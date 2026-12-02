@@ -12,11 +12,12 @@
  * name in its `replaces`, and for one minor version `init --template <old>`
  * scaffolds the successor with a notice. Nothing else holds the map: every
  * function here inverts the lists of the catalogue it is handed, so
- * `sovrium templates --json` and `init` can never disagree on it. Pure, so the
- * unit tests drive it with a fixture catalogue.
+ * `sovrium templates --json` and `init` can never disagree on it. The old
+ * `sovrium/<name>-template` repository addresses are read here too, as local
+ * aliases of the embedded templates. Pure, so the unit tests drive it with a
+ * fixture catalogue.
  */
 
-import { templateRepositoryUrl } from '@/cli/commands/templates-render'
 import type { TemplateCatalog, TemplateCatalogEntry } from '@/cli/commands/templates-catalog'
 
 /** A name `--template` resolved to: the slug to scaffold, and the retired name it came from. */
@@ -44,34 +45,37 @@ export const resolveTemplateSlug = (
   return successor === undefined ? undefined : { slug: successor, replaced: name }
 }
 
-/** `https://github.com/sovrium/airtable-alternative` → `sovrium/airtable-alternative`. */
-export const templateRepositoryName = (slug: string): string =>
-  templateRepositoryUrl(slug).replace(/^https:\/\/github\.com\//, '')
+/**
+ * An old `sovrium/<name>-template` address: bare, `gh:`-prefixed or a full
+ * `https://github.com/` URL, with an optional `.git`, trailing slash or `#ref`.
+ */
+const OLD_REPOSITORY_RE =
+  /^(?:gh:|https:\/\/github\.com\/)?sovrium\/([A-Za-z0-9._-]+)-template(?:\.git)?\/?(?:#.*)?$/i
 
 /**
- * The template an old `sovrium/<name>-template` repository address now points
- * at, for the hint a 404 on it prints. A retired name maps to its successor
- * first (the old repository is gone even while its slug still ships); a live
- * slug's `-template` spelling maps to the slug itself, whose repository is now
- * `-alternative`. `undefined` for another owner, another spelling, or a
- * repository that is still the template's live address (the starter's).
+ * The bundled template an old `sovrium/<name>-template` address stands for.
+ *
+ * Those repositories were copies of the templates this binary embeds, and they
+ * are gone, so the address is read as a LOCAL alias: `init` scaffolds the
+ * embedded template and never reaches the network. `name` is what `init`
+ * resolves next (a retired name still prints its rename notice there) and
+ * `slug` the template it opens. `undefined` for any other address, another
+ * owner, or a name no template answers to: those stay remote references.
  */
 export const aliasForRepository = (
   catalog: TemplateCatalog,
-  owner: string,
-  repo: string
-): { readonly slug: string; readonly replaced: string } | undefined => {
-  const suffix = '-template'
-  if (owner.toLowerCase() !== 'sovrium' || !repo.endsWith(suffix)) return undefined
-  const name = repo.slice(0, -suffix.length)
-  const slug = successorOf(catalog, name) ?? (Object.hasOwn(catalog, name) ? name : undefined)
-  if (slug === undefined || templateRepositoryName(slug) === `sovrium/${repo}`) return undefined
-  return { slug, replaced: name }
+  reference: string
+): { readonly name: string; readonly slug: string } | undefined => {
+  const name = OLD_REPOSITORY_RE.exec(reference)?.[1]
+  if (name === undefined) return undefined
+  const resolved = resolveTemplateSlug(catalog, name)
+  return resolved === undefined ? undefined : { name, slug: resolved.slug }
 }
 
-/** The line a 404 on a renamed template repository adds. */
+/** The line `init` prints when an old repository address opened the bundled template. */
 export const renderRepositoryHint = (slug: string): string =>
-  `The template was renamed: use --template ${slug}, or ${templateRepositoryName(slug)}.`
+  `The template repositories were removed, so this scaffolds the bundled ${slug} template ` +
+  `with no download: use --template ${slug}.`
 
 /**
  * The notice `init` prints when a retired name opened its successor: both

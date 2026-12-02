@@ -216,7 +216,7 @@ const HELP_TEXT = [
   '  sovrium skills --target all                        # Skills for Claude Code and other agents',
   '  sovrium init ./my-app --typescript                 # Scaffold a typed app.ts',
   '  sovrium init ./my-app --template webflow           # Scaffold from template',
-  '  sovrium init ./my-app --template sovrium/airtable-alternative  # Scaffold from a GitHub repo',
+  '  sovrium init ./my-app --template your-org/your-repo  # Scaffold from a GitHub repo',
   '  sovrium seed app.yaml --mode replace               # Deterministic full refresh',
   '  sovrium import ./contacts.csv --write              # Migrate a CSV export into app.yaml',
   '  sovrium migrate app.yaml                           # Migrate without starting the app',

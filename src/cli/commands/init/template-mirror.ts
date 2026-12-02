@@ -6,13 +6,14 @@
  */
 
 /**
- * The two files only a template's published repository carries:
- * `README.md` and the MIT `LICENSE`.
+ * The `README.md` and MIT `LICENSE` of a per-template repository.
  *
- * Every release mirrors each template to `github.com/sovrium/<slug>-template`.
- * Those two files are statements about THAT repository — where it comes from,
- * how to use it, under which licence it is offered — so `sovrium init` never
- * writes them into a user's project.
+ * Those repositories are retired: no release publishes a template to its own
+ * GitHub repository any more. A template ships only inside the binary, and its
+ * source is `src/templates/<slug>` of the public repository. The two files are
+ * statements about such a repository (where it comes from, how to use it,
+ * under which licence it is offered), so `sovrium init` never writes them into
+ * a user's project.
  *
  * The README has one fixed outline: the title and tagline, a "Built with
  * Sovrium" line, then "Use this template", "What's inside" (the manifest's),
@@ -129,7 +130,7 @@ const aboutThisRepository = (slug: string): string =>
     ].join('\n')
   )
 
-/** The `README.md` of a template's published repository. */
+/** The `README.md` of a retired per-template repository. */
 export const renderTemplateReadme = (
   manifest: TemplateManifest,
   facts: TemplateFacts,
@@ -155,7 +156,7 @@ export const renderTemplateReadme = (
     .join('\n')
     .replace(/\n+$/, '\n')
 
-/** The MIT licence every published template repository carries. */
+/** The MIT licence a retired per-template repository carried. */
 export const TEMPLATE_LICENSE_MIT = [
   'MIT License',
   '',

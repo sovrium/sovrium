@@ -21,14 +21,14 @@ Usage: sovrium init [dir] [options]
 ```bash
 sovrium init ./my-app                          # blank starter
 sovrium init ./my-app --template airtable --name acme-crm
-sovrium init ./my-app --template sovrium/airtable-alternative#v2
+sovrium init ./my-app --template airtable
 sovrium init ./my-app --typescript
 ```
 
 Every scaffold writes a config, a `CLAUDE.md` for the template's domain, the agent skills under `.claude/skills/` (see **Agent Skills**), `.env.example`, `.gitignore`, `public/`, and the design-agent records `PRODUCT.md` and `DESIGN.md` with `.impeccable/design.json` (see **DESIGN.md for Design Agents**).
 
 - **`--name`** sets the app name, by default the directory name.
-- **`--template`** takes a bundled template (see `sovrium templates`) or a GitHub repository as `owner/repo`, `gh:owner/repo` or `https://github.com/owner/repo`, with an optional `#ref`. A template named after a tool includes a "Coming from <tool>" section in its `CLAUDE.md`.
+- **`--template`** takes a bundled template (see `sovrium templates`) or a GitHub repository as `owner/repo`, `gh:owner/repo` or `https://github.com/owner/repo`, with an optional `#ref`. An old `sovrium/<name>-template` address scaffolds the bundled template of that name, with no download. A template named after a tool includes a "Coming from <tool>" section in its `CLAUDE.md`.
 - **`--typescript`** writes `app.ts` with `sovrium.d.ts` and `tsconfig.json`, instead of YAML.
 - **`--force`** overwrites an existing config. Nothing else `init` finds is ever overwritten: an existing `.gitignore`, `.env.example`, `public/`, `PRODUCT.md` or `DESIGN.md` stays, and nothing is written beside an existing `DESIGN.md`.
 

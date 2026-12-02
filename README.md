@@ -278,8 +278,8 @@ reads, `sovrium init my-app --from <tool>:<source>` scaffolds it without its dem
 your data in (for example
 `AIRTABLE_TOKEN=pat… sovrium init ./my-app --from airtable:appX9kQ2vLmN7`); for a tool you
 export as a file, scaffold with `--template`, then run `sovrium import <file>` in the project.
-Each one is also published as its own GitHub repository, which the same flag reads when given
-`<owner>/<repo>` instead of a name (for example `sovrium/airtable-alternative`), and each can be
+Every template ships inside the binary: `sovrium init ./my-app --template <slug>` scaffolds it
+with no download, and its files are in [`src/templates/<slug>`](src/templates). Each can also be
 opened from the desktop app. A template name from an earlier release still scaffolds its
 successor, with a notice, until the next minor release.
 
@@ -288,26 +288,26 @@ successor, with a notice, until the next minor release.
 
 <br />
 
-| Template                                                                    | Alternative to  | What it is                                                                       |
-| --------------------------------------------------------------------------- | --------------- | -------------------------------------------------------------------------------- |
-| [`hello-world`](https://github.com/sovrium/hello-world-template)            | —               | The one-page starter: the first page after `sovrium init`.                       |
-| [`airtable`](https://github.com/sovrium/airtable-alternative)               | Airtable        | Fernhill & Co: linked tables as grids, boards, calendars, galleries, and a form. |
-| [`baserow`](https://github.com/sovrium/baserow-alternative)                 | Baserow         | Copperleaf Tea Co: stock in linked tables, saved views, a delivery form.         |
-| [`google-sheets`](https://github.com/sovrium/google-sheets-alternative)     | Google Sheets   | Harbourline Studio: a team expense sheet, saved views, budgets, a summary.       |
-| [`zite`](https://github.com/sovrium/zite-alternative)                       | Zite            | Fieldnote Studios: kit loans in linked tables, with an assistant.                |
-| [`typeform`](https://github.com/sovrium/typeform-alternative)               | Typeform        | Northlight: a one-question-per-screen survey, its results and a panel.           |
-| [`tally`](https://github.com/sovrium/tally-alternative)                     | Tally           | Lumen Labs: a product waitlist with link sources, a score and invites.           |
-| [`google-forms`](https://github.com/sovrium/google-forms-alternative)       | Google Forms    | Riverside Makers: workshop sign-up in steps, seats, a waitlist, its sheet.       |
-| [`jotform`](https://github.com/sovrium/jotform-alternative)                 | Jotform         | Brightwell Clinic: a patient intake with upload, signature and review.           |
-| [`fillout`](https://github.com/sovrium/fillout-alternative)                 | Fillout         | Harbor & Co: three hiring forms, link parameters and a candidate pipeline.       |
-| [`microsoft-forms`](https://github.com/sovrium/microsoft-forms-alternative) | Microsoft Forms | Meridian: staff requests, a manager approval list and a scored check.            |
-| [`zapier`](https://github.com/sovrium/zapier-alternative)                   | Zapier          | Birch & Co: shop orders from a webhook, a digest, failures, runs kept.           |
-| [`make`](https://github.com/sovrium/make-alternative)                       | Make            | Ferrybox: support requests routed by filters, parcels iterated, runs kept.       |
-| [`n8n`](https://github.com/sovrium/n8n-alternative)                         | n8n             | Bramblewood: leads scored, split by IF and Switch, failures caught.              |
-| [`notion`](https://github.com/sovrium/notion-alternative)                   | Notion          | Larkspur Labs: a wiki, projects, tasks and meeting notes in one app.             |
-| [`webflow`](https://github.com/sovrium/webflow-alternative)                 | Webflow         | Kestrel & Finch: a studio site with a blog, team, case studies, contact.         |
-| [`supabase`](https://github.com/sovrium/supabase-alternative)               | Supabase        | Fieldbook: a backend with owner-only rows, a private bucket and API keys.        |
-| [`retool`](https://github.com/sovrium/retool-alternative)                   | Retool          | Alder & Pine Supply: customers, orders, refund approvals, a dashboard.           |
+| Template                                           | Alternative to  | What it is                                                                       |
+| -------------------------------------------------- | --------------- | -------------------------------------------------------------------------------- |
+| [`hello-world`](src/templates/hello-world)         | —               | The one-page starter: the first page after `sovrium init`.                       |
+| [`airtable`](src/templates/airtable)               | Airtable        | Fernhill & Co: linked tables as grids, boards, calendars, galleries, and a form. |
+| [`baserow`](src/templates/baserow)                 | Baserow         | Copperleaf Tea Co: stock in linked tables, saved views, a delivery form.         |
+| [`google-sheets`](src/templates/google-sheets)     | Google Sheets   | Harbourline Studio: a team expense sheet, saved views, budgets, a summary.       |
+| [`zite`](src/templates/zite)                       | Zite            | Fieldnote Studios: kit loans in linked tables, with an assistant.                |
+| [`typeform`](src/templates/typeform)               | Typeform        | Northlight: a one-question-per-screen survey, its results and a panel.           |
+| [`tally`](src/templates/tally)                     | Tally           | Lumen Labs: a product waitlist with link sources, a score and invites.           |
+| [`google-forms`](src/templates/google-forms)       | Google Forms    | Riverside Makers: workshop sign-up in steps, seats, a waitlist, its sheet.       |
+| [`jotform`](src/templates/jotform)                 | Jotform         | Brightwell Clinic: a patient intake with upload, signature and review.           |
+| [`fillout`](src/templates/fillout)                 | Fillout         | Harbor & Co: three hiring forms, link parameters and a candidate pipeline.       |
+| [`microsoft-forms`](src/templates/microsoft-forms) | Microsoft Forms | Meridian: staff requests, a manager approval list and a scored check.            |
+| [`zapier`](src/templates/zapier)                   | Zapier          | Birch & Co: shop orders from a webhook, a digest, failures, runs kept.           |
+| [`make`](src/templates/make)                       | Make            | Ferrybox: support requests routed by filters, parcels iterated, runs kept.       |
+| [`n8n`](src/templates/n8n)                         | n8n             | Bramblewood: leads scored, split by IF and Switch, failures caught.              |
+| [`notion`](src/templates/notion)                   | Notion          | Larkspur Labs: a wiki, projects, tasks and meeting notes in one app.             |
+| [`webflow`](src/templates/webflow)                 | Webflow         | Kestrel & Finch: a studio site with a blog, team, case studies, contact.         |
+| [`supabase`](src/templates/supabase)               | Supabase        | Fieldbook: a backend with owner-only rows, a private bucket and API keys.        |
+| [`retool`](src/templates/retool)                   | Retool          | Alder & Pine Supply: customers, orders, refund approvals, a dashboard.           |
 
 </details>
 

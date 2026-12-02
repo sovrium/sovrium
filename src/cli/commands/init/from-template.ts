@@ -15,7 +15,12 @@
 import { mkdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { Effect } from 'effect'
-import { renderAliasNotice, resolveTemplateSlug } from '@/cli/commands/init/template-aliases'
+import {
+  aliasForRepository,
+  renderAliasNotice,
+  renderRepositoryHint,
+  resolveTemplateSlug,
+} from '@/cli/commands/init/template-aliases'
 import { declaresDemo, demoNotice, isDemoFile } from '@/cli/commands/init/template-demo'
 import {
   isScaffoldedTemplateFile,
@@ -77,6 +82,19 @@ const templateDirOf = (templateName: string): string | undefined =>
  */
 export const scaffoldedTemplateName = (templateName: string): string =>
   templateDirOf(templateName) ?? templateName
+
+/**
+ * The `--template` value `init` goes on with: an old `sovrium/<name>-template`
+ * address becomes the bundled name it stands for, with a hint on stderr, so it
+ * never reaches the network; any other value is returned unchanged.
+ */
+export const localTemplateName = (templateName: string | undefined): string | undefined => {
+  if (templateName === undefined) return undefined
+  const alias = aliasForRepository(templateCatalog(), templateName)
+  if (alias === undefined) return templateName
+  printStderr(renderRepositoryHint(alias.slug))
+  return alias.name
+}
 
 /**
  * Templates that ship with a user-facing front-end and benefit from a

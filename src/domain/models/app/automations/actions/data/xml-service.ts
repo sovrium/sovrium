@@ -155,6 +155,28 @@ const nodeCountOf = (xml: string): number =>
   xml.matchAll(MARKUP).reduce((count, [whole, cdata]) => count + nodesOf(whole, cdata), 0)
 
 /**
+ * The document rebuilt from the one leftmost {@link MARKUP} scan: the text
+ * between two pieces of markup is kept byte for byte, and each piece of markup
+ * becomes what `rewrite` returns for it. This is a tokeniser, not a cleaner: a
+ * piece is never matched again inside what was rebuilt, and nothing here is
+ * output a browser renders (the result is either parsed as XML or searched for
+ * character references).
+ */
+const rewriteMarkup = (
+  xml: string,
+  rewrite: (whole: string, cdata: string | undefined) => string
+): string => {
+  const { rebuilt, end } = xml.matchAll(MARKUP).reduce(
+    (acc, match) => ({
+      rebuilt: acc.rebuilt + xml.slice(acc.end, match.index) + rewrite(match[0], match[1]),
+      end: match.index + match[0].length,
+    }),
+    { rebuilt: '', end: 0 }
+  )
+  return rebuilt + xml.slice(end)
+}
+
+/**
  * The first forbidden control character a well-formed document writes as a
  * character reference, or `undefined`. A reference inside a comment, an
  * instruction or a CDATA section is literal text there, so those are set aside
@@ -163,19 +185,16 @@ const nodeCountOf = (xml: string): number =>
 const referencedControlOf = (xml: string): number | undefined =>
   !xml.includes('&#')
     ? undefined
-    : xml
-        .replace(MARKUP, (whole, cdata: string | undefined) =>
-          cdata !== undefined || /^<[!?]/.test(whole) ? '' : whole
-        )
+    : rewriteMarkup(xml, (whole, cdata) =>
+        cdata !== undefined || /^<[!?]/.test(whole) ? '' : whole
+      )
         .matchAll(NUMERIC_REFERENCE)
         .map(([, hex, dec]) => (hex !== undefined ? parseInt(hex, 16) : parseInt(dec ?? '', 10)))
         .find(isForbiddenControl)
 
 /** Each CDATA section as the escaped text it holds, so it reads literally and in place. */
 const inlineCdata = (xml: string): string =>
-  xml.replace(MARKUP, (whole, content: string | undefined) =>
-    content === undefined ? whole : escapeText(content)
-  )
+  rewriteMarkup(xml, (whole, cdata) => (cdata === undefined ? whole : escapeText(cdata)))
 
 /** The first inherited name among an object's keys, at any depth, or `undefined`. */
 const firstInheritedName = (value: unknown): string | undefined => {

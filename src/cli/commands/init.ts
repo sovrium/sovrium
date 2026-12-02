@@ -17,6 +17,7 @@ import {
 import { assertNotABundleUrl } from '@/cli/commands/init/from-bundle-source'
 import {
   isWebFacingTemplate,
+  localTemplateName,
   scaffoldFromTemplate,
   scaffoldedTemplateName,
 } from '@/cli/commands/init/from-template'
@@ -189,7 +190,9 @@ export const handleInitCommand = async (options: InitCommandOptions = {}): Promi
     : scaffoldProject(options)
 
 const scaffoldProject = async (options: InitCommandOptions): Promise<void> => {
-  const { templateName, outputDir, positionalDir, appName } = options
+  const { outputDir, positionalDir, appName } = options
+  // An old `sovrium/<name>-template` address is a local alias: read it first.
+  const templateName = localTemplateName(options.templateName)
   // `=== true` rather than a destructuring default: a default counts as a
   // branch against this function's complexity budget, and it is already at it.
   const forceFlag = options.forceFlag === true

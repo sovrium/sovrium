@@ -115,11 +115,21 @@ interface OdsCell {
   readonly currency: string | undefined
 }
 
+/**
+ * The text nodes of one paragraph, in order, joined: each line break element
+ * is a line feed and every other element contributes only the text it holds.
+ * The tags are split on, never removed from a string that is scanned again,
+ * and the result is a plain-text cell value, escaped wherever it is drawn.
+ */
+const textOfParagraph = (content: string): string =>
+  content
+    .split(/<text:line-break\s*\/>/)
+    .map((line) => line.split(/<[^>]+>/).join(''))
+    .join('\n')
+
 const textOfCell = (inner: string | undefined): string =>
   elementsOf(inner ?? '', PARAGRAPH_TAGS)
-    .map(({ inner: content }) =>
-      decode((content ?? '').replace(/<text:line-break\s*\/>/g, '\n').replace(/<[^>]+>/g, ''))
-    )
+    .map(({ inner: content }) => decode(textOfParagraph(content ?? '')))
     .join('\n')
 
 const cellOf = (attributes: string, inner: string | undefined): OdsCell => {

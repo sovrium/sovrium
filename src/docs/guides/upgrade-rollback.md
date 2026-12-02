@@ -243,6 +243,7 @@ For API clients:
 For the CLI:
 
 - `sovrium init` offers one template per tool `sovrium import` reads, plus `hello-world`. The twenty job templates are gone; until 0.49, `--template` with an old name (`crm`, `blog`, `api-only`…) scaffolds its successor and says so. Run `sovrium templates` for the list.
+- The `sovrium/<name>-template` repositories on GitHub are gone, `hello-world-template` included. A link to one printed by 0.47 or earlier (in `sovrium templates --json`, a guide or a hint from `sovrium init`) leads nowhere. `--template sovrium/<name>-template` still works: it scaffolds the bundled template of that name, with no download. Pass the template's name to be explicit: `sovrium init my-app --template airtable`.
 
 For your pages:
 

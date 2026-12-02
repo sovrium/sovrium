@@ -13,8 +13,8 @@ concurrency:
 
 # NOTHING at the top level, and every job states its own block. The default
 # token used to carry `contents`/`packages`/`id-token`/`attestations: write`
-# into every lane, so a compromised third-party action in a Homebrew push or a
-# template-mirror push could rewrite the release, push a GHCR image and mint OIDC tokens.
+# into every lane, so a compromised third-party action in a Homebrew push
+# could rewrite the release, push a GHCR image and mint OIDC tokens.
 # Now each job holds only what its own steps do:
 #
 #   contents: write      — the jobs that create, upload to, or un-draft the
@@ -24,7 +24,7 @@ concurrency:
 #                          lanes, the desktop installers, the combined checksums
 #   packages: write      — `build-docker` alone (GHCR push)
 #   contents: read       — everything else (checkout of this public repo);
-#                          the tap and template jobs write elsewhere with
+#                          the tap jobs write elsewhere with
 #                          their OWN secrets, never with this token
 #
 # `Workflow Pins` (scripts/drift/check-workflow-pins.ts) fails on any `write`
@@ -38,8 +38,7 @@ concurrency:
 # founder's required reviewer, so a `v*` tag pushed on any commit by any write
 # credential no longer yields a signed release on its own: someone approves the
 # run first. Those jobs are `build-desktop`, `sign-release`, `publish-release`,
-# `update-homebrew`, `update-scoop` and `publish-templates` (the template
-# mirrors' write token). `Workflow Pins` rule (c) fails on a job
+# `update-homebrew` and `update-scoop`. `Workflow Pins` rule (c) fails on a job
 # that reads one of those secrets outside the environment. The GitHub settings
 # this assumes are listed in docs/infrastructure/release/release-script.md
 # ("GitHub settings this workflow assumes").
@@ -123,6 +122,39 @@ jobs:
           if [ ! -s "$NOTES_FILE" ]; then
             printf 'Release %s\n' "$TAG" > "$NOTES_FILE"
           fi
+
+          # Carry forward the notes of every earlier version whose GitHub release
+          # was never published (v0.48.0: tagged, its run failed after the tag,
+          # superseded by 0.48.1). Those notes are in CHANGELOG.md and in the
+          # binary, but on no release page, so the first published release after
+          # them carries them. The walk goes back through CHANGELOG.md's sections
+          # and stops at the first version GitHub shows as published; a draft or
+          # a missing release counts as unpublished. At most five, and a section
+          # that would take the body past GitHub's 125 000-character limit is
+          # linked instead of inlined, because a failed `gh release create` here
+          # stops the whole release.
+          PREVIOUS=$(grep -oE '^## \[[0-9][^]]*\]' CHANGELOG.md | sed -E 's/^## \[(.*)\]$/\1/' \
+            | awk -v v="$VERSION" 'seen { print } $0 == v { seen = 1 }' | head -n 5)
+          for PREV in $PREVIOUS; do
+            DRAFT=$(gh release view "v${PREV}" --json isDraft --jq '.isDraft' 2>/dev/null || echo missing)
+            [ "$DRAFT" = "false" ] && break
+            SECTION_FILE="${RUNNER_TEMP:-/tmp}/release-notes-${PREV}.md"
+            awk -v v="$PREV" '
+              $0 ~ "^## \\[?" v "\\]" { found = 1; next }
+              found && /^## \[?[0-9]/  { exit }
+              found                     { print }
+            ' CHANGELOG.md > "$SECTION_FILE"
+            [ -s "$SECTION_FILE" ] || continue
+            printf '\n## Also in this release: %s\n\n%s was tagged but its release was never published, so its changes are listed here.\n\n' \
+              "$PREV" "v${PREV}" >> "$NOTES_FILE"
+            if [ $(( $(wc -m < "$NOTES_FILE") + $(wc -m < "$SECTION_FILE") )) -lt 120000 ]; then
+              cat "$SECTION_FILE" >> "$NOTES_FILE"
+            else
+              printf 'See [the %s section of CHANGELOG.md](https://github.com/%s/blob/%s/CHANGELOG.md).\n' \
+                "$PREV" "${{ github.repository }}" "$TAG" >> "$NOTES_FILE"
+            fi
+            echo "Carried the unpublished v${PREV} notes into ${TAG}'s release body"
+          done
           # Created as a draft so binary jobs can append .tar.gz assets —
           # immutable releases reject asset uploads once published. The
           # publish-release job flips --draft=false after all assets land.
@@ -1536,7 +1568,7 @@ jobs:
           # The installer script, from this tag's tree, published as a release
           # asset beside its signature: what `sovrium.com/install` serves is
           # taken from the release the website pins (its fetch-install-script.ts
-          # prefers this asset), and `verify-mirrors` compares the two.
+          # prefers this asset), and `verify-install-scripts` compares the two.
           cp install.sh assets/install.sh
           ASSETS+=("assets/install.sh")
           # Its Windows twin, run as `irm <release>/install.ps1 | iex`.
@@ -1864,7 +1896,8 @@ jobs:
   # `publish-release` needs `build-desktop`, so on v0.28.0 — where the release
   # published fine with five engines and three desktop lanes went red — the
   # failure propagated straight past a SUCCESSFUL `publish-release` and skipped
-  # the Homebrew tap, the Scoop bucket and the template mirrors.
+  # the Homebrew tap and the Scoop bucket (and the template mirrors, retired
+  # since).
   # `brew install sovrium` was still serving 0.25.0 afterwards, and nothing in
   # the run said so: the jobs were grey, not red.
   #
@@ -1877,8 +1910,8 @@ jobs:
   # success" already means "the engines shipped".
   #
   # `!cancelled()` rather than `always()`: `always()` also fires on a CANCELLED
-  # run, so cancelling a release after the un-draft would still push the taps
-  # and publish the template mirrors. `!cancelled()` breaks the failure propagation
+  # run, so cancelling a release after the un-draft would still push the taps.
+  # `!cancelled()` breaks the failure propagation
   # the same way and stops on a cancel.
   #
   # The run still ends RED when a desktop lane fails: the failed job is part of
@@ -1889,10 +1922,12 @@ jobs:
   # builds its own Linux binaries, so no desktop lane is among its ancestors.
   #
   # If one of these jobs fails for its OWN reason, the repair is its manual
-  # companion workflow, never a re-run of this one — `update-taps-manual.yml`,
-  # `publish-templates-manual.yml`.
+  # companion workflow, never a re-run of this one — `update-taps-manual.yml`.
   #
-  # The chain ends at `verify-mirrors`. The demo fleet is deployed by the
+  # The chain ends at `verify-install-scripts`. No template repository is
+  # mirrored from this workflow any more: `sovrium init` reads the templates
+  # embedded in the binary, and the standalone template repositories were
+  # retired with 0.48.1. The demo fleet is deployed by the
   # website repository at its pinned engine version, not by this workflow.
   update-homebrew:
     name: Update Homebrew Formula
@@ -2028,92 +2063,20 @@ jobs:
           git commit -m "sovrium ${VERSION}"
           git push
 
-  # ── Publish src/templates/ to standalone template repos ─────
-  # Each tool alternative lands in sovrium/<slug>-alternative and the starter in
-  # sovrium/hello-world-template (`repoName` in publish-template-repos.ts, the
-  # one place the rule is written). `--create` bootstraps a repository the
-  # catalog names that GitHub does not hold yet, so a new template publishes
-  # on the release that ships it; an existing repository is only reconciled.
-  # Mirrors only ever reflect a PUBLISHED release: this job runs after
-  # publish-release, from the tag's own tree (CI validated these configs
-  # against this exact binary), and stamps .sovrium-version to match — a
-  # mirror can never be newer than the binary it pins. The publisher loop is
-  # resilient (one bad repo does not skip the rest) and fails LOUD: if any
-  # mirror fails, the job exits non-zero and this run turns red. The binary
-  # release itself already published (publish-release ran earlier), so
-  # distribution is never blocked — a red here flags a post-release sync gap.
-  publish-templates:
-    name: Publish template repositories
+  # ── Verify sovrium.com serves this release's install scripts ─
+  # It holds no release secret (`github.token` reads the public release), so the
+  # job needs no environment approval. It was the first step of the retired
+  # `verify-mirrors` job, which also asserted the template mirrors; those are
+  # gone, and this check is the one that stays.
+  verify-install-scripts:
+    name: Verify the served install scripts
     permissions:
       contents: read
     needs: [publish-release]
     # See update-homebrew for why this is not the implicit `success()`.
     if: ${{ !cancelled() && needs.publish-release.result == 'success' }}
-    # TEMPLATES_PUBLISH_TOKEN writes to every template repository, and with
-    # `--create` it creates a missing one, which needs its Administration
-    # permission. It is a release secret like the tap token: an environment
-    # secret of `release`, read only here. It reaches the environment in the
-    # same wave as update-homebrew and update-scoop, so it shares their approval.
-    environment: release
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout sovrium repo
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: package.json
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Read version
-        id: version
-        run: |
-          TAG="${{ github.ref_name }}"
-          VERSION="${TAG#v}"
-          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
-
-      - name: Verify templates publish token is configured
-        env:
-          TEMPLATES_PUBLISH_TOKEN: ${{ secrets.TEMPLATES_PUBLISH_TOKEN }}
-        run: |
-          if [ -z "${TEMPLATES_PUBLISH_TOKEN}" ]; then
-            echo "TEMPLATES_PUBLISH_TOKEN secret is not configured — skipping template repo publish."
-            exit 1
-          fi
-
-      - name: Publish template repositories
-        env:
-          GH_TOKEN: ${{ secrets.TEMPLATES_PUBLISH_TOKEN }}
-        run: |
-          bun run scripts/build/publish-template-repos.ts \
-            --version "${{ steps.version.outputs.version }}" \
-            --create
-
-  # ── Verify every template mirror landed at this release ─────
-  # The last job of the chain: asserts each template repo (sovrium/<slug>-alternative,
-  # and sovrium/hello-world-template for the starter) carries the
-  # v<version> tag AND a .sovrium-version matching this release. Fails red on any
-  # lagging mirror (no continue-on-error). It also compares the installer script
-  # sovrium.com serves with this release's (a warning naming the release while
-  # the site serves an older published release's, red for anything else).
-  # It holds no release secret: the mirrors are public, so `github.token` reads
-  # their tags and stamps, and the job needs no environment approval.
-  verify-mirrors:
-    name: Verify template mirrors
-    permissions:
-      contents: read
-    needs: [publish-templates]
-    # Same reason as update-homebrew: without `!cancelled()` this job inherits
-    # `build-desktop`'s failure through the chain, three jobs away.
-    if: ${{ !cancelled() && needs.publish-templates.result == 'success' }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout sovrium repo
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
       - name: Read version
         id: version
         run: |
@@ -2127,8 +2090,7 @@ jobs:
       # the install.sh of SOME published release of this repository — this
       # one, or an older one until the website bumps its pin (a warning naming
       # it; the pin may lag several releases). A script no published release
-      # shipped is an error. Runs before the mirror assertion, which runs
-      # whatever this step concludes (`!cancelled()` there).
+      # shipped is an error.
       #
       # `sovrium.com/install.ps1` gets the same comparison against the
       # `install.ps1` asset, with one difference: until the website serves it
@@ -2190,40 +2152,6 @@ jobs:
           compare install.sh https://sovrium.com/install warning || FAILED=1
           compare install.ps1 https://sovrium.com/install.ps1 notice || FAILED=1
           exit "${FAILED}"
-
-      # Runs even when the install-script comparison above failed: a suspect
-      # installer must not hide a lagging mirror, nor the reverse. Spelled
-      # `!cancelled()`, this file's always() that still stops on a cancel.
-      - name: Assert each mirror is at this release
-        if: ${{ !cancelled() }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          VERSION="${{ steps.version.outputs.version }}"
-          TAG="v${VERSION}"
-          MISLAG=0
-          for slug in $(jq -r 'keys[]' src/templates/catalog.json); do
-            # Same rule as `repoName` in scripts/build/publish-template-repos.ts.
-            if [ "$slug" = "hello-world" ]; then
-              repo="sovrium/${slug}-template"
-            else
-              repo="sovrium/${slug}-alternative"
-            fi
-            stamped=$(gh api "repos/${repo}/contents/.sovrium-version" \
-              -H "Accept: application/vnd.github.raw" 2>/dev/null | tr -d '[:space:]' || true)
-            tagged=$(gh api "repos/${repo}/git/refs/tags/${TAG}" --jq '.ref' 2>/dev/null || true)
-            if [ "$stamped" != "$VERSION" ] || [ -z "$tagged" ]; then
-              echo "MISLAG: ${repo} (stamped='${stamped}' tag='${tagged}', expected ${VERSION}/${TAG})"
-              MISLAG=1
-            else
-              echo "OK: ${repo} @ ${VERSION}"
-            fi
-          done
-          if [ "$MISLAG" -ne 0 ]; then
-            echo "FAIL: one or more mirrors lag ${VERSION}"
-            exit 1
-          fi
-          echo "OK: all template mirrors at ${VERSION}"
 
   # ── Build and push multi-arch Docker image ──────────────────
   # Pushes the VERSIONED tag only. `:latest` is what `docker pull` with no tag

@@ -1,3 +1,9 @@
+## [0.48.1](https://github.com/sovrium/sovrium/compare/v0.48.0...v0.48.1) (2026-12-02)
+
+### Bug Fixes
+
+- **cli**: point each template's repository at its files in the Sovrium repository
+
 ## [0.48.0](https://github.com/sovrium/sovrium/compare/v0.47.1...v0.48.0) (2026-12-02)
 
 ### BREAKING CHANGES

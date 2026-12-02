@@ -3,6 +3,23 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "0.48.1",
+      "date": "2026-12-02",
+      "compareUrl": "https://github.com/sovrium/sovrium/compare/v0.48.0...v0.48.1",
+      "sections": [
+        {
+          "kind": "fixes",
+          "heading": "Bug Fixes",
+          "entries": [
+            {
+              "scope": "cli",
+              "text": "point each template's repository at its files in the Sovrium repository"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.48.0",
       "date": "2026-12-02",
       "compareUrl": "https://github.com/sovrium/sovrium/compare/v0.47.1...v0.48.0",

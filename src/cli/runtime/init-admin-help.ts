@@ -59,7 +59,7 @@ export const INIT_HELP_TEXT = [
   '  sovrium init ./my-app --typescript                 # Scaffold a typed app.ts',
   '  sovrium init ./my-app --template webflow           # Scaffold from a bundled template',
   '  sovrium init ./my-app --template airtable --no-demo  # The template without its demo',
-  '  sovrium init ./my-app --template sovrium/airtable-alternative  # Scaffold from a GitHub repo',
+  '  sovrium init ./my-app --template your-org/your-repo  # Scaffold from a GitHub repo',
   '  sovrium init ./my-app --from airtable:appX9kQ2vLmN7  # Your Airtable base, as an app',
   '  sovrium init ./crm --from-url https://example.com/starters/crm.yaml  # Fork one config',
   '  sovrium init --from-url https://example.com/starters/crm.yaml --inspect  # Look first',

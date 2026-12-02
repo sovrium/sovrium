@@ -9,12 +9,16 @@
  * The wrapper files rendered beside a template's config from its
  * `template.yaml`, and the one place they are written.
  *
- * Two trees receive them. A project scaffolded by `sovrium init --template`
- * gets `CLAUDE.md` and `.env.example`. The published template repository built
- * by `scripts/build/publish-template-repos.ts` gets those two plus its own
- * `README.md`, the MIT `LICENSE`, and, for a web-facing template with a
- * `public/`, `public/README.md`. Both write each file only where the tree has
- * none, so a file the template checks in, or the user already wrote, wins.
+ * A project scaffolded by `sovrium init --template` gets `CLAUDE.md` and
+ * `.env.example`, each written only where the project has none, so a file the
+ * template checks in, or the user already wrote, wins. A template ships only
+ * inside the binary; its source is `src/templates/<slug>` of the public
+ * repository, and no separate template repository is published.
+ *
+ * The `published` option renders three more files (`README.md`, the MIT
+ * `LICENSE` and, for a web-facing template with a `public/`,
+ * `public/README.md`). They were written for the per-template repositories,
+ * which are retired; `init` never asks for them.
  */
 
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
@@ -35,16 +39,17 @@ export interface TemplateWrapperSource {
 
 /**
  * Which wrappers to render. `demo` is false under `init --no-demo`, which drops
- * the manifest's demo line from `CLAUDE.md`. `published` asks for the published
- * repository's own files as well; `webFacing` is the catalogue's headless rule,
- * the same one `init` applies when it decides on a `public/`.
+ * the manifest's demo line from `CLAUDE.md`. `published` asks for the files of
+ * the retired per-template repositories as well, which `init` never does;
+ * `webFacing` is the catalogue's headless rule, the same one `init` applies when
+ * it decides on a `public/`.
  */
 export interface TemplateWrapperOptions {
   readonly demo: boolean
   readonly published?: { readonly webFacing: boolean }
 }
 
-/** The published repository's own files, which a project never receives. */
+/** The retired per-template repositories' own files, which a project never receives. */
 const publishedWrappers = (
   { slug, manifest, facts }: TemplateWrapperSource,
   webFacing: boolean

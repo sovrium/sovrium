@@ -33,18 +33,18 @@ sovrium templates --json | jq -r '.templates[].slug'
 
 Each template object has exactly these keys, every one always present:
 
-| Key           | What it holds                                                                                                                                                          |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `slug`        | The name to pass to `sovrium init --template`                                                                                                                          |
-| `name`        | The template's display name                                                                                                                                            |
-| `description` | One line saying what the app is                                                                                                                                        |
-| `category`    | The gallery category it belongs to                                                                                                                                     |
-| `topics`      | A list of keywords                                                                                                                                                     |
-| `headless`    | `true` for an API or MCP template, `false` for a website, as every template shipped today is                                                                           |
-| `repository`  | The public repository holding the same template, `https://github.com/sovrium/<slug>-alternative`, or `https://github.com/sovrium/hello-world-template` for the starter |
-| `archetype`   | The skeleton the template is built on: `tables-base`, `forms`, `automations` or `none` for a template with a tree of its own. `null` for the starter                   |
-| `importFrom`  | The `sovrium import` tools whose data this template is made to receive, such as `["airtable"]`. Empty when it receives none                                            |
-| `replaces`    | The earlier template names this template takes over from. Empty when it takes over from none                                                                           |
+| Key           | What it holds                                                                                                                                        |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `slug`        | The name to pass to `sovrium init --template`                                                                                                        |
+| `name`        | The template's display name                                                                                                                          |
+| `description` | One line saying what the app is                                                                                                                      |
+| `category`    | The gallery category it belongs to                                                                                                                   |
+| `topics`      | A list of keywords                                                                                                                                   |
+| `headless`    | `true` for an API or MCP template, `false` for a website, as every template shipped today is                                                         |
+| `repository`  | Where the template's files can be read in the public Sovrium repository, at this binary's version                                                    |
+| `archetype`   | The skeleton the template is built on: `tables-base`, `forms`, `automations` or `none` for a template with a tree of its own. `null` for the starter |
+| `importFrom`  | The `sovrium import` tools whose data this template is made to receive, such as `["airtable"]`. Empty when it receives none                          |
+| `replaces`    | The earlier template names this template takes over from. Empty when it takes over from none                                                         |
 
 ## Next
 

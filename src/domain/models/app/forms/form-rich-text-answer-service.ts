@@ -56,12 +56,13 @@ export const formRichTextToolbar = (toolbar?: readonly string[]): readonly strin
   return ACTION_ORDER.filter((action) => requested.has(action) && !NEVER_ON_A_FORM.has(action))
 }
 
-/** Whether an HTML answer holds no text once its tags are removed and its spaces trimmed. */
+/**
+ * Whether an HTML answer holds no text: every run of text between two tags is
+ * blank once its non-breaking spaces count as spaces. The answer is only read
+ * here, never rewritten: what is stored is the canonical sanitizer's output.
+ */
 export const isRichTextAnswerEmpty = (html: string): boolean =>
-  html
-    .replace(/<[^>]*>/g, '')
-    .replace(/&nbsp;|&#160;|&#xa0;/gi, ' ')
-    .trim() === ''
+  html.split(/<[^>]*>/).every((text) => text.replace(/&nbsp;|&#160;|&#xa0;/gi, ' ').trim() === '')
 
 /** One answer as it is stored: cleaned HTML, or `null` when it holds no text. */
 export const normaliseRichTextAnswer = (answer: string): string | null => {

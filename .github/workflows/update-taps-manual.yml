@@ -1,0 +1,192 @@
+name: Manual tap & bucket update (backfill)
+
+# Manually-triggered companion to release.yml's update-homebrew and update-scoop
+# jobs.
+#
+# Use cases:
+#   - a release whose automatic tap/bucket update failed or was skipped,
+#   - re-pointing the tap at a release after repairing its assets,
+#   - updating one of the two without touching the other (set "target").
+#
+# Why this exists at all: on v0.28.0 the release published correctly with five
+# engines, three desktop lanes went red, and BOTH of these jobs were skipped —
+# a job with no `if:` defaults to `success()` over its whole ancestor chain, and
+# `publish-release` needs `build-desktop`. `brew install sovrium` was left at
+# 0.25.0 with nothing in CI able to catch it up. release.yml's `if:` conditions
+# stop that recurring; this workflow is the repair for the times it already did,
+# and for a tap push that fails for its own reason (an expired token, a GitHub
+# outage) after the release is out of draft.
+#
+# It does NOT build, publish or touch the GitHub Release. It regenerates the two
+# manifests from the release's published .sha256 assets and pushes them.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Published release version to point the tap/bucket at (e.g. 0.28.0 — reads the assets of v0.28.0)'
+        required: true
+        type: string
+      target:
+        description: 'Which to update'
+        required: false
+        type: choice
+        default: both
+        options:
+          - both
+          - homebrew
+          - scoop
+      dry_run:
+        description: 'Generate and print the manifests without pushing'
+        required: false
+        type: boolean
+        default: false
+
+# Read-only at the top level: the tap and the bucket are written with their OWN
+# token, never with this one.
+permissions:
+  contents: read
+
+# The dispatch inputs, ONCE, as environment variables. Every `run:` below reads
+# "${VERSION}" / "${TARGET}" / "${DRY_RUN}" — never an `inputs.*` expression inside a
+# script, the expression-injection shape.
+env:
+  VERSION: ${{ inputs.version }}
+  TARGET: ${{ inputs.target }}
+  DRY_RUN: ${{ inputs.dry_run }}
+
+# Never two of these at once against the same two repositories.
+concurrency:
+  group: update-taps-manual
+  cancel-in-progress: false
+
+jobs:
+  update-taps:
+    name: Update the tap and the bucket (manual)
+    # HOMEBREW_TAP_TOKEN is a `release` environment secret, and this job writes
+    # with it exactly as release.yml's update-homebrew/update-scoop do, so the
+    # same reviewer approves it (Workflow Pins rule (c)).
+    environment: release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate the requested version
+        run: |
+          if ! printf '%s' "${VERSION}" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'; then
+            echo "::error::'${VERSION}' is not a release version (expected e.g. 0.28.0, no leading v)"
+            exit 1
+          fi
+
+      # The TAG's tree, not the branch this was dispatched from. Both generator
+      # scripts belong to the release they describe; running a newer one against
+      # an older release is how a formula acquires a field that release's assets
+      # do not have.
+      - name: Checkout the tagged tree
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: v${{ inputs.version }}
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      # Both generators fetch each binary's .sha256 over plain HTTPS, and GitHub
+      # serves 404 on a DRAFT release's assets to unauthenticated clients. That
+      # is the same trap that makes update-homebrew wait for publish-release in
+      # release.yml, and here it would surface as an unexplained fetch failure —
+      # so it is stated up front instead.
+      - name: Verify the release is published
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          STATE=$(gh release view "v${VERSION}" --repo "${{ github.repository }}" --json isDraft --jq '.isDraft')
+          if [ "${STATE}" != "false" ]; then
+            echo "::error::v${VERSION} is still a draft. Its assets 404 for the unauthenticated fetches both generators make. Publish it first."
+            exit 1
+          fi
+          echo "v${VERSION} is published."
+
+      - name: Verify tap token is configured
+        env:
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          if [ -z "$HOMEBREW_TAP_TOKEN" ]; then
+            echo "::error::HOMEBREW_TAP_TOKEN secret is not set — it is the token for BOTH sovrium/homebrew-tap and sovrium/scoop-bucket. Configure it under repo Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+
+      # ── Homebrew ────────────────────────────────────────────
+      - name: Generate the Homebrew formula
+        if: inputs.target == 'both' || inputs.target == 'homebrew'
+        run: |
+          bun run scripts/build/update-homebrew-formula.ts \
+            --version "${VERSION}" \
+            --output sovrium.rb
+          echo '--- sovrium.rb ---'
+          cat sovrium.rb
+
+      - name: Checkout homebrew-tap repo
+        if: (inputs.target == 'both' || inputs.target == 'homebrew') && inputs.dry_run != true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sovrium/homebrew-tap
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          path: homebrew-tap
+
+      - name: Update the formula and push
+        if: (inputs.target == 'both' || inputs.target == 'homebrew') && inputs.dry_run != true
+        run: |
+          mkdir -p homebrew-tap/Formula
+          cp sovrium.rb homebrew-tap/Formula/sovrium.rb
+
+          cd homebrew-tap
+          git config user.name "Sovrium CI"
+          git config user.email "ci@sovrium.com"
+          git add Formula/sovrium.rb
+          git diff --cached --quiet && echo "No changes to formula" && exit 0
+          git commit -m "sovrium ${VERSION}"
+          git push
+
+      # ── Scoop ───────────────────────────────────────────────
+      - name: Generate the Scoop manifest
+        if: inputs.target == 'both' || inputs.target == 'scoop'
+        run: |
+          bun run scripts/build/update-scoop-manifest.ts \
+            --version "${VERSION}" \
+            --output sovrium.json
+          echo '--- sovrium.json ---'
+          cat sovrium.json
+
+      - name: Checkout scoop-bucket repo
+        if: (inputs.target == 'both' || inputs.target == 'scoop') && inputs.dry_run != true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sovrium/scoop-bucket
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          path: scoop-bucket
+
+      - name: Update the manifest and push
+        if: (inputs.target == 'both' || inputs.target == 'scoop') && inputs.dry_run != true
+        run: |
+          mkdir -p scoop-bucket/bucket
+          cp sovrium.json scoop-bucket/bucket/sovrium.json
+
+          cd scoop-bucket
+          git config user.name "Sovrium CI"
+          git config user.email "ci@sovrium.com"
+          git add bucket/sovrium.json
+          git diff --cached --quiet && echo "No changes to manifest" && exit 0
+          git commit -m "sovrium ${VERSION}"
+          git push
+
+      - name: Say what happened
+        run: |
+          if [ "${DRY_RUN}" = "true" ]; then
+            echo "Dry run — the manifests above were generated and nothing was pushed."
+          else
+            echo "Pushed v${VERSION} to: ${TARGET}."
+            echo "Verify with: brew info sovrium  /  scoop info sovrium"
+          fi

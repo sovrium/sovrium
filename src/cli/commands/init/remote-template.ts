@@ -9,7 +9,9 @@
  * Remote template scaffolding for `sovrium init --template <owner>/<repo>`.
  *
  * Bare template names (`airtable`, `webflow`) keep resolving against the embedded
- * `TEMPLATE_MAP` — offline, deterministic, no network ever. A template ref
+ * `TEMPLATE_MAP` — offline, deterministic, no network ever — and so does an
+ * old `sovrium/<name>-template` address, a local alias read before this module
+ * is reached (`template-aliases.ts`). A template ref
  * routes here only when it is remote-SHAPED: `owner/repo`, `gh:owner/repo`,
  * or a full `https://github.com/owner/repo` URL, each with an optional
  * `#ref` (branch / tag / sha). Only github.com is supported.
@@ -18,10 +20,9 @@
  * fetch → `Bun.Archive` extraction pattern as `update.ts`, which needs no
  * system `tar` on PATH), then copied with
  * init's additive rules: an existing file is never clobbered (`--force`
- * clobbers `app.yaml` only) and `.git/` never lands. The published
- * `sovrium/<slug>-template` mirrors ship their own `CLAUDE.md`, README, and
- * deploy manifests, so nothing is overwritten here — CLAUDE.md is generated
- * only when the template ships none. The agent skills come from the binary,
+ * clobbers `app.yaml` only) and `.git/` never lands. A repository may ship its
+ * own `CLAUDE.md`, README and deploy manifests, so nothing is overwritten
+ * here — CLAUDE.md is generated only when the template ships none. The agent skills come from the binary,
  * never from the template tree.
  *
  * A template is somebody else's project, and it may contain code: an `app.ts`
@@ -37,7 +38,6 @@
 import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
-import { Effect } from 'effect'
 import {
   codeSitesInTree,
   containsCode,
@@ -46,8 +46,6 @@ import {
   type CodeSites,
 } from '@/cli/commands/init/code-notice'
 import { CLAUDE_MD_BODY } from '@/cli/commands/init/scaffold-content'
-import { aliasForRepository, renderRepositoryHint } from '@/cli/commands/init/template-aliases'
-import { readEmbeddedTemplateCatalog } from '@/cli/commands/templates-catalog'
 import { stopCommand } from '@/cli/runtime/run-command'
 import { validateOutboundUrl } from '@/infrastructure/egress/validate-outbound-url'
 import { withFetchTimeout } from '@/infrastructure/egress/with-fetch-timeout'
@@ -124,17 +122,6 @@ export const parseRemoteTemplateRef = (input: string): RemoteTemplateRef => {
   return validateRefSegments(input, segments, ref)
 }
 
-/**
- * The rename hint a 404 on an old `sovrium/<name>-template` address adds, or
- * `''`. A catalogue that does not decode costs the hint, never the refusal.
- */
-const renamedRepositoryHint = (refSpec: RemoteTemplateRef): string => {
-  const catalog = Effect.runSync(Effect.result(readEmbeddedTemplateCatalog))
-  if (catalog._tag === 'Failure') return ''
-  const alias = aliasForRepository(catalog.success, refSpec.owner, refSpec.repo)
-  return alias === undefined ? '' : `\n${renderRepositoryHint(alias.slug)}`
-}
-
 /** Tarball origin — overridable ONLY for tests (`SOVRIUM_TEMPLATE_HOST`). */
 const tarballOrigin = (): string =>
   process.env['SOVRIUM_TEMPLATE_HOST'] ?? 'https://codeload.github.com'
@@ -157,8 +144,7 @@ const downloadTarball = async (refSpec: RemoteTemplateRef, tempDir: string): Pro
   )
   if (response.status === 404) {
     return fail(
-      `repository or ref not found: ${refSpec.owner}/${refSpec.repo}${refSpec.ref ? `#${refSpec.ref}` : ''}` +
-        renamedRepositoryHint(refSpec)
+      `repository or ref not found: ${refSpec.owner}/${refSpec.repo}${refSpec.ref ? `#${refSpec.ref}` : ''}`
     )
   }
   if (!response.ok) {
@@ -270,7 +256,7 @@ export const scaffoldFromRemoteTemplate = async (
       )
     }
 
-    // The mirrors ship a project CLAUDE.md of their own; generate one only
+    // A repository may ship a project CLAUDE.md of its own; generate one only
     // when the remote template carries none (additive, like everything else).
     if (!(await Bun.file(join(targetDir, 'CLAUDE.md')).exists())) {
       await writeFile(join(targetDir, 'CLAUDE.md'), `# ${refSpec.repo}\n\n${CLAUDE_MD_BODY}`)

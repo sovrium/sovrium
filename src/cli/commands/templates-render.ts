@@ -16,26 +16,19 @@
 import { isHeadlessEntry } from './templates-catalog'
 import type { TemplateCatalog } from './templates-catalog'
 
-/** The GitHub organisation the release publishes each template repository under. */
-const TEMPLATE_REPOSITORY_ORG = 'https://github.com/sovrium'
-
-/** The starter, whose repository keeps the name it was first published under. */
-const STARTER_SLUG = 'hello-world'
+/** The public Sovrium repository, whose tree holds every template the binary embeds. */
+const SOVRIUM_REPOSITORY = 'https://github.com/sovrium/sovrium'
 
 /**
- * The public repository the release publishes for a template:
- * `https://github.com/sovrium/<slug>-alternative`. Every template but the
- * starter is named after the tool it is an alternative to (`airtable` →
- * `airtable-alternative`), so the repository reads as what a visitor searched
- * for. The starter is an alternative to nothing and keeps
- * `https://github.com/sovrium/hello-world-template`, the address `install.sh`
- * and every guide already print. The suffix exists only on the repository
- * name; the slug `init --template` takes has none.
+ * Where a template's files can be read: its directory in the public Sovrium
+ * repository, at the tag of the binary that prints it
+ * (`https://github.com/sovrium/sovrium/tree/v<version>/src/templates/<slug>`).
+ * The tag pins the address to the exact files this binary scaffolds, so the
+ * link never shows a newer or older template than the one `init` writes.
+ * `version` is what `sovrium --version` prints, without its `v`.
  */
-export const templateRepositoryUrl = (slug: string): string =>
-  slug === STARTER_SLUG
-    ? `${TEMPLATE_REPOSITORY_ORG}/${slug}-template`
-    : `${TEMPLATE_REPOSITORY_ORG}/${slug}-alternative`
+export const templateRepositoryUrl = (slug: string, version: string): string =>
+  `${SOVRIUM_REPOSITORY}/tree/v${version}/src/templates/${slug}`
 
 /**
  * One row of the `--json` document: exactly these ten keys, every one always
@@ -79,7 +72,7 @@ export const buildTemplatesDocument = (
     category: entry.category,
     topics: entry.topics,
     headless: isHeadlessEntry(entry),
-    repository: templateRepositoryUrl(slug),
+    repository: templateRepositoryUrl(slug, engine),
     archetype: entry.archetype ?? null,
     importFrom: entry.importFrom ?? [],
     replaces: entry.replaces ?? [],
