@@ -16,16 +16,19 @@ import { StorageService } from '@/application/ports/services/storage-service'
 import { readStorageRoom } from '@/application/use-cases/buckets/bucket-file-programs'
 import { uploadTypeAllowed } from '@/application/use-cases/buckets/signed-upload-constraints'
 import { judgeBucketUpload } from '@/application/use-cases/buckets/upload-policy'
+import {
+  acquireUploadSpool,
+  finishedSpool,
+  reservedUploadBytes,
+} from '@/application/use-cases/buckets/upload-receiving'
 import { canonicalMimeType } from '@/domain/kernel/identity/mime-types'
 import { signedUploadResponseSchema } from '@/domain/models/api/buckets/files'
 import { objectAlreadyStored, signedUploadFailure } from '@/presentation/api/buckets/file-writes'
 import { objectStoredAt } from '@/presentation/api/buckets/signed-link-conditions'
 import {
   acquireUploadHolding,
-  acquireUploadSpool,
   capPassedByDeclaredLength,
   declaredBodyLength,
-  finishedSpool,
   holdingRefusedResponse,
   isReceived,
   receiveRawUpload,
@@ -33,14 +36,15 @@ import {
   type ReceivedFile,
 } from '@/presentation/api/buckets/streamed-upload'
 import { payloadTooLarge, storageErrorBody } from '@/presentation/api/runtime/auth-helpers'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import {
   answerFailures,
   respondWith,
   runHandlerEffect,
 } from '@/presentation/api/runtime/run-effect'
 import { storeUnlessCut } from '@/presentation/api/runtime/upload-body'
+import type { UploadSpool } from '@/application/ports/services/upload-spools'
 import type { Bucket } from '@/domain/models/app/buckets'
-import type { UploadSpool } from '@/infrastructure/storage/upload-spool'
 import type { Context } from 'hono'
 
 /** Parameters for a verified signed-upload request. */
@@ -67,11 +71,11 @@ const judgeSignedFile = (
 ): string | Response => {
   const { path, contentType, requestType } = claims
   const name = path.split('/').at(-1) ?? path
-  const judged = judgeBucketUpload(bucketConfig, {
-    name,
-    bytes: file.sample,
-    declaredType: requestType,
-  })
+  const judged = judgeBucketUpload(
+    bucketConfig,
+    { name, bytes: file.sample, declaredType: requestType },
+    requestEnv(c)
+  )
   if ('reason' in judged) return c.json(storageErrorBody(judged.message, 'BAD_REQUEST'), 400)
   if (contentType !== '' && !judged.vouched.includes(canonicalMimeType(contentType))) {
     return c.json(
@@ -126,10 +130,11 @@ export async function storeSignedUpload(
           const room = yield* readStorageRoom
           // Decided from the headers, before any of the body is read: a declared
           // size past the URL's cap or the quota is refused as the bytes would be.
-          const declaredCap = capPassedByDeclaredLength(declaredBodyLength(c), {
-            maxBytes: maxSize,
-            room,
-          })
+          const declaredCap = capPassedByDeclaredLength(
+            declaredBodyLength(c),
+            { maxBytes: maxSize, room },
+            yield* reservedUploadBytes
+          )
           if (declaredCap !== undefined) return unreceivedResponse(c, declaredCap, refusals(c))
           // Its place among the uploads in progress, refused before its body is read.
           const holding = yield* acquireUploadHolding(c, declaredBodyLength(c))

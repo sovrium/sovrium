@@ -14,6 +14,7 @@
  * ```
  */
 import { escapeRegExp } from '../sanitize/escape-regexp'
+import { decodeSegment } from '../url/parse-url'
 
 export type RouteParams = Readonly<Record<string, string>>
 
@@ -125,20 +126,6 @@ export function fillRoutePattern(pattern: string, params: RouteParams): string {
       return params[name] ?? segment
     })
     .join('/')
-}
-
-/**
- * A captured segment as the person wrote it: `enduser%40example.com` is the
- * address `enduser@example.com`. A segment that is not valid percent-encoding
- * (a bare `%`) is kept as it arrived rather than refused.
- */
-export const decodeSegment = (value: string): string => {
-  if (!value.includes('%')) return value
-  try {
-    return decodeURIComponent(value)
-  } catch {
-    return value
-  }
 }
 
 /**

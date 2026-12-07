@@ -6,6 +6,7 @@
  */
 
 import { type ReactElement } from 'react'
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import {
   resolveInterpreterString,
   resolveInterpreterStringOverrides,
@@ -98,7 +99,7 @@ function formNames(props: ElementProps): {
   readonly 'data-testid'?: string
   readonly className: string
 } {
-  const { id, 'data-testid': testId, className } = props as Record<string, unknown>
+  const { id, 'data-testid': testId, className } = props
   return {
     className: resolveClasses(computeFormLayoutClasses(), undefined, authorClass(className)),
     ...(typeof id === 'string' && { id }),
@@ -116,8 +117,8 @@ function hostProps(props: ElementProps): ElementProps {
     'data-testid': _testId,
     className: _className,
     ...rest
-  } = omitInternalMarkers(props) as Record<string, unknown>
-  return rest as ElementProps
+  } = omitInternalMarkers(props)
+  return rest
 }
 
 /**
@@ -157,7 +158,7 @@ function buildUpdateFormAction(tableName: string, recordId: string): string {
 
 /** The form's declared `layout`, if any. */
 function readLayout(component?: Component): string | undefined {
-  const layout = (component as Record<string, unknown> | undefined)?.['layout']
+  const layout = component !== undefined && 'layout' in component ? component.layout : undefined
   return typeof layout === 'string' ? layout : undefined
 }
 
@@ -186,7 +187,7 @@ export function renderCrudUpdateForm(
   buckets?: Buckets,
   context: CrudFormRenderContext = {}
 ): ReactElement {
-  const record = (props._record ?? {}) as Record<string, unknown>
+  const record = isRecord(props._record) ? props._record : {}
   const isReadOnly = props._readOnly === true
   const table = tables?.find((t) => t.name === action.table)
   const resolvedFields = withWriteOnlyControls(
@@ -204,7 +205,7 @@ export function renderCrudUpdateForm(
   const formName = `Edit ${tableLabel(table ?? { name: action.table }, (text) => localize(text, context))}`
   const rawFields = applyCrudFieldOverrides(resolvedFields, action.fields, context)
   const submitBtn = readSubmitButtonProps(action, context, component)
-  const restProps = omitInternalMarkers(props) as Record<string, unknown>
+  const restProps = omitInternalMarkers(props)
   // PG-04: when the page filter detects that the
   // synthesized CRUD update would be denied by table-level update permissions,
   // it stamps `_readOnly: true` on the component's props. Propagate that to
@@ -244,13 +245,13 @@ export function renderCrudUpdateForm(
 
   return (
     <div
-      {...hostProps(restProps as ElementProps)}
+      {...hostProps(restProps)}
       data-island="crud-form"
       data-island-props={islandProps}
     >
       <form
         aria-label={formName}
-        {...formNames(restProps as ElementProps)}
+        {...formNames(restProps)}
         method="POST"
         action={formAction}
         data-action-type="crud"
@@ -303,9 +304,10 @@ export function renderAutomationForm(
   buckets?: Buckets,
   context: CrudFormRenderContext = {}
 ): ReactElement {
-  const componentRecord = (component ?? {}) as Record<string, unknown>
-  const dataSource = componentRecord['dataSource'] as { table?: string } | undefined
-  const tableName = dataSource?.table ?? ''
+  const dataSource =
+    component !== undefined && 'dataSource' in component ? component.dataSource : undefined
+  const tableName =
+    dataSource !== undefined && 'table' in dataSource ? (dataSource.table ?? '') : ''
   // Bound to no table, the form draws the fields that declare their own control.
   const resolved =
     tableName === ''
@@ -384,10 +386,9 @@ function readSubmitButtonProps(
   readonly label?: string
   readonly variant?: string
 } {
-  const componentProps = (component?.props ?? {}) as Record<string, unknown>
-  const rawLabel =
-    action.submitLabel ??
-    (typeof componentProps['label'] === 'string' ? (componentProps['label'] as string) : undefined)
+  const componentProps = component?.props ?? {}
+  const propsLabel = componentProps['label']
+  const rawLabel = action.submitLabel ?? (typeof propsLabel === 'string' ? propsLabel : undefined)
   return {
     label: rawLabel !== undefined ? localize(rawLabel, context) : undefined,
     variant: typeof componentProps['variant'] === 'string' ? componentProps['variant'] : undefined,

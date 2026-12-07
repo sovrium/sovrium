@@ -15,11 +15,11 @@ export class OAuthServerDatabaseError extends Data.TaggedError('OAuthServerDatab
 /**
  * A registered OAuth client, as the surfaces above this port see it.
  *
- * `clientSecret` is deliberately ABSENT. Two readers exist — token
- * introspection, which needs only the `public` flag, and the consent screen,
- * which needs the display identity — and neither has any business holding the
- * stored digest. A field absent from the record cannot be rendered into a
- * consent page or an introspection response by accident.
+ * `clientSecret` is deliberately ABSENT. Its reader, the consent screen, needs
+ * the display identity and has no business holding the stored digest. A field
+ * absent from the record cannot be rendered into a consent page by accident.
+ * Nor is the stored `public` flag: no client introspects without
+ * authenticating, so nothing reads it.
  *
  * `redirectUris` is normalised to a string array HERE rather than by each
  * caller: the column is a JSON blob whose element types the database does not
@@ -31,7 +31,6 @@ export interface OAuthClientRecord {
   readonly clientId: string
   readonly name: string | undefined
   readonly disabled: boolean
-  readonly public: boolean
   readonly redirectUris: ReadonlyArray<string>
   /**
    * RFC 7591 `software_statement` — a JWT signed by a trusted issuer asserting
@@ -53,23 +52,7 @@ export interface OAuthClientRecord {
 }
 
 /**
- * One issued, non-revoked OAuth access token.
- *
- * Revoked tokens are DELETED from the backing table rather than flagged, so a
- * miss and a revocation are the same answer here — which is what lets the
- * introspection handler report `active: false` for both without a second read
- * and without branching on a status column.
- */
-export interface OAuthAccessTokenRecord {
-  readonly clientId: string
-  readonly userId: string | null
-  readonly scopes: ReadonlyArray<string> | null
-  readonly expiresAt: Date
-  readonly createdAt: Date
-}
-
-/**
- * Read port over the OAuth provider's client and access-token tables.
+ * Read port over the OAuth provider's client table.
  *
  * READ-ONLY by construction, and that is the point of its shape. Better Auth's
  * `@better-auth/oauth-provider` owns every WRITE to these tables — registration,
@@ -77,9 +60,8 @@ export interface OAuthAccessTokenRecord {
  * second implementation of a protocol this project deliberately does not
  * re-implement ("Framework
  * bypass detection"). What Sovrium adds on top is narrower than the plugin
- * covers and reads only: an RFC 7662 introspection path for PUBLIC clients,
- * which upstream answers for confidential clients alone, and a branded consent
- * screen that has to show who is asking.
+ * covers and reads only: a branded consent screen that has to show who is
+ * asking.
  *
  * Introduced in W5b of the layout programme to retire the live `db` handle from
  * `auth-routes.ts` and `oauth-consent-routes.ts`, the two files that held one.
@@ -91,24 +73,10 @@ export class OAuthServerRepository extends Context.Service<
      * The registered client bearing this `client_id`, or `undefined` for a miss.
      *
      * A DISABLED client is still returned — `disabled` is on the record and the
-     * caller decides. The consent screen refuses it; introspection never reaches
-     * the flag because a disabled client cannot have a live token.
+     * caller decides. The consent screen refuses it.
      */
     readonly findClientByClientId: (
       clientId: string
     ) => Effect.Effect<OAuthClientRecord | undefined, OAuthServerDatabaseError>
-
-    /**
-     * The access-token row for this opaque token value, or `undefined`.
-     *
-     * Expiry is NOT applied here. The introspection response distinguishes
-     * "expired" from "wrong client" in neither its body nor its status, but the
-     * caller still needs `expiresAt` to build the `exp` claim of an active
-     * answer, so filtering in the repository would have forced a second read for
-     * the live case to save a branch on the dead one.
-     */
-    readonly findAccessToken: (
-      token: string
-    ) => Effect.Effect<OAuthAccessTokenRecord | undefined, OAuthServerDatabaseError>
   }
 >()('OAuthServerRepository') {}

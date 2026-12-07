@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { fieldLiteralOf } from '@/domain/models/app/tables/checkbox-literal-service'
 import type { Context } from 'hono'
 
@@ -81,26 +82,27 @@ export function parseFilterParameter(config: {
     return { success: true, filter: undefined }
   }
 
-  try {
+  const parsed = parseJsonText(filterParam)
+  if (parsed !== undefined) {
     return {
       success: true,
-      filter: withFieldLiterals(JSON.parse(filterParam), fieldTypeOf) as FilterParameter,
+      filter: withFieldLiterals(parsed, fieldTypeOf) as FilterParameter,
     }
-  } catch {
-    // Try field:value simple equality format (e.g., "priority:high")
-    const colonIdx = filterParam.indexOf(':')
-    if (colonIdx > 0) {
-      const field = filterParam.substring(0, colonIdx)
-      const value = fieldLiteralOf(fieldTypeOf?.(field), filterParam.substring(colonIdx + 1))
-      return { success: true, filter: { and: [{ field, operator: 'equals', value }] } }
-    }
+  }
 
-    return {
-      success: false,
-      error: c.json(
-        { success: false, message: 'Invalid filter parameter', code: 'BAD_REQUEST' },
-        400
-      ),
-    }
+  // Try field:value simple equality format (e.g., "priority:high")
+  const colonIdx = filterParam.indexOf(':')
+  if (colonIdx > 0) {
+    const field = filterParam.substring(0, colonIdx)
+    const value = fieldLiteralOf(fieldTypeOf?.(field), filterParam.substring(colonIdx + 1))
+    return { success: true, filter: { and: [{ field, operator: 'equals', value }] } }
+  }
+
+  return {
+    success: false,
+    error: c.json(
+      { success: false, message: 'Invalid filter parameter', code: 'BAD_REQUEST' },
+      400
+    ),
   }
 }

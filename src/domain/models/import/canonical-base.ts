@@ -32,6 +32,7 @@
  */
 
 import { Schema } from 'effect'
+import { isValidEmail } from '@/domain/kernel/sanitize/email-validation'
 import { ImportSourceToolSchema } from './import-source'
 
 /** A link from one record to another, by the source ids of both. */
@@ -66,7 +67,7 @@ export const CanonicalAttachmentSchema = Schema.Struct({
 export const CanonicalUserRefSchema = Schema.Struct({
   kind: Schema.Literal('user').annotate({ description: 'A collaborator of the source tool' }),
   email: Schema.String.annotate({ description: "The collaborator's email address" }).check(
-    Schema.isPattern(/^[^\s@]+@[^\s@]+$/)
+    Schema.makeFilter((v: string) => (isValidEmail(v) ? undefined : 'an email address'))
   ),
 }).annotate({
   identifier: 'CanonicalUserRef',

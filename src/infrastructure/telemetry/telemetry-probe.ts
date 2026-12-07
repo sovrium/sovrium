@@ -58,6 +58,7 @@
  * them: a probe is not an export, and specs that count exports must not see it.
  */
 
+import { withFetchTimeout, type FetchLike } from '@/infrastructure/egress/with-fetch-timeout'
 import { getTelemetryConfig } from './telemetry-config'
 import type { TelemetryConfig } from '@/domain/models/process-env/telemetry/telemetry'
 
@@ -86,14 +87,6 @@ export type ProbeOutcome =
 /** What the operator should be told, if anything. */
 export type ProbeVerdict =
   { readonly level: 'silent' } | { readonly level: 'warn'; readonly message: string }
-
-/**
- * The one capability this module needs from `fetch`, declared structurally
- * rather than as `typeof fetch`. The global type carries runtime-specific extras
- * (Bun adds `preconnect`), so requiring it would force every test stub through a
- * cast — a cast that would also hide a genuine signature drift.
- */
-export type FetchLike = (input: string, init?: Readonly<RequestInit>) => Promise<Response>
 
 /** Injectable seams so the probe is testable without a network. */
 export interface ProbeDeps {
@@ -242,12 +235,12 @@ export const buildProbeTargets = (
 
 const attempt = async (target: ProbeTarget, deps: ProbeDeps): Promise<ProbeOutcome> => {
   try {
-    const response = await deps.fetchImpl(target.url, {
-      method: 'POST',
-      headers: { ...target.headers },
-      body: target.body,
-      signal: AbortSignal.timeout(deps.timeoutMs ?? PROBE_TIMEOUT_MS),
-    })
+    const response = await withFetchTimeout(
+      target.url,
+      { method: 'POST', headers: { ...target.headers }, body: target.body },
+      deps.timeoutMs ?? PROBE_TIMEOUT_MS,
+      { fetchImpl: deps.fetchImpl }
+    )
     return { kind: 'status', status: response.status }
   } catch (error) {
     return { kind: 'unreachable', detail: error instanceof Error ? error.message : String(error) }

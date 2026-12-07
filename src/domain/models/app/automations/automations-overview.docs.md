@@ -29,11 +29,10 @@ An automation needs `trigger` (or a `triggers` list of up to ten, never both) an
 
 `timeout` bounds the run, from 1000 to 3600000 milliseconds. Without one, a run gets 15 minutes; **Retry & Failure Handling** covers timeouts.
 
-`aiAccess` lets an AI client start the automation through the MCP server. It needs a `manual` trigger.
+An automation with a `manual` trigger is also an MCP tool. An AI client connected to an account may start it exactly when that account may start it by name.
 
 :::details When an automation is refused
 
-- `aiAccess` on an automation with no manual trigger is refused at load. Add a `manual` trigger.
 - `sovrium import` writes each missing parameter as `{{todo.<name>}}` and sets `enabled: false`. Once you switch the automation on, `sovrium validate` and startup refuse it until every placeholder holds a real value, naming the step and the parameter.
 
 :::

@@ -30,6 +30,7 @@
  */
 
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { TYPE_SCALE_STEPS } from '../../type-scale'
 import {
   adapterError,
@@ -37,7 +38,6 @@ import {
   hasOwnKey,
   kebabSegment,
   ownValue,
-  parseJson,
   resolveAliases,
   unresolvedAlias,
   type AdapterResult,
@@ -202,7 +202,7 @@ const sidecarColorMeta = (
 ): { readonly ok: true; readonly meta: JsonObject | undefined } | { readonly ok: false } => {
   const file = source.files.find((candidate) => candidate.path === DESIGN_MD_SIDECAR)
   if (file === undefined) return { ok: true, meta: undefined }
-  const document = parseJson(file.text)
+  const document = parseJsonText(file.text)
   if (!isRecord(document)) return { ok: false }
   const extensions = ownValue(document, 'extensions')
   const meta = isRecord(extensions) ? ownValue(extensions, 'colorMeta') : undefined

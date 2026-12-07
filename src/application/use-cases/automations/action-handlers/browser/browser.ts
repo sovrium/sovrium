@@ -369,7 +369,7 @@ export const handleBrowserRun = decodedHandler(
         stateKey,
       }).pipe(Effect.onError(() => opened.session.close))
     }).pipe(
-      Effect.map((outcome) => withMaskedAddresses(outcome, app, runContext)),
+      Effect.flatMap((outcome) => withMaskedAddresses(outcome, app, runContext)),
       Effect.catchTag('AutomationStateDatabaseError', (error) =>
         Effect.succeed(failed(`the idempotency key could not be read: ${String(error.cause)}`))
       ),

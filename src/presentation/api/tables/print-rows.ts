@@ -35,6 +35,7 @@ import { csvCellValue, relationshipFieldNames, type ExportRecord } from './expor
 import { languageCellValue, type CsvColumn } from './export-language-columns'
 import { exportColumnsOf } from './export-render'
 import type { ExportRows } from './export-read'
+import type { ProcessEnvShape } from '@/application/ports/services/process-env'
 import type { App } from '@/domain/models/app'
 
 /** The page language a print is drawn in, and the locale its values are written in. */
@@ -100,10 +101,10 @@ export const printLanguageOf = (app: App, asked: string | undefined): PrintLangu
 }
 
 /** The date of printing, in the page's language and the operator's zone. */
-export const printedOnText = (locale: string): string =>
+export const printedOnText = (locale: string, env: ProcessEnvShape): string =>
   new Intl.DateTimeFormat(locale, {
     dateStyle: 'long',
-    timeZone: parseSovriumTimezone(process.env).zoneId,
+    timeZone: parseSovriumTimezone(env).zoneId,
   }).format(renderNow())
 
 /** The file name an attachment item prints as: its name, else its storage key's last segment. */
@@ -278,14 +279,17 @@ export const formatWithinBytes = <R>(
   return from(0, 0)
 }
 
-/** One reader's export as the print document draws it, under `title`, a cut cell ending with `cutWords`. */
+/**
+ * One reader's export as the print document draws it, under `title`, a cut
+ * cell ending with `cutWords`, dated in the zone `env` names.
+ */
 export const printRowsOf = (
   app: App,
   read: ExportRows,
   language: PrintLanguage,
-  text: { readonly title: string; readonly cutWords: string }
+  setup: { readonly title: string; readonly cutWords: string; readonly env: ProcessEnvShape }
 ): PrintRows => {
-  const { title, cutWords } = text
+  const { title, cutWords, env } = setup
   const rows = withStampedFields(read)
   const columns = exportColumnsOf(rows)
   const cell = cellReader(app, rows, language)
@@ -299,7 +303,7 @@ export const printRowsOf = (
     lang: language.lang,
     locale: language.locale,
     title,
-    printedOn: printedOnText(language.locale),
+    printedOn: printedOnText(language.locale, env),
     columns: columns.map((column) => headingOf(app, rows, column, language.lang)),
     rows: printed,
     matched: rows.matched ?? rows.records.length,

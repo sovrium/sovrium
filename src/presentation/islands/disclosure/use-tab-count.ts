@@ -7,6 +7,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { toApiConditions } from '../runtime/records-api'
+import { createRecordsClient, createViewRecordsClient } from '../runtime/rpc-client'
 import type { DataFilter } from '@/domain/models/app/pages/components/data-source'
 
 /** What a counted tab binds to: a table, and its filter or view. */
@@ -25,19 +26,26 @@ export interface TabCountLabel {
   readonly other: string
 }
 
+const origin = typeof window === 'undefined' ? '' : window.location.origin
+const records = createRecordsClient(origin)
+const views = createViewRecordsClient(origin)
+
 /**
- * Where a count is asked: through a view, its records route counts what the
- * view serves this reader (`pagination.total`, one row asked for); bound to the
- * table, its aggregate.
+ * Ask for a count: through a view, its records route counts what the view
+ * serves this reader (`pagination.total`, one row asked for); bound to the
+ * table, its aggregate. Each name is encoded once, here: the client puts it in
+ * the path as given.
  */
-const countUrl = (source: TabCountSource): string => {
+const askCount = (source: TabCountSource) => {
   const conditions = toApiConditions(source.filter)
-  const params = new URLSearchParams(source.view === undefined ? {} : { limit: '1' })
-  if (conditions.length > 0) params.set('filter', JSON.stringify({ and: conditions }))
-  const route =
-    source.view === undefined ? 'aggregate' : `views/${encodeURIComponent(source.view)}/records`
-  const query = params.size === 0 ? '' : `?${params.toString()}`
-  return `${window.location.origin}/api/tables/${encodeURIComponent(source.table)}/${route}${query}`
+  const filter = conditions.length > 0 ? { filter: JSON.stringify({ and: conditions }) } : {}
+  const tableId = encodeURIComponent(source.table)
+  return source.view === undefined
+    ? records.api.tables[':tableId'].aggregate.$get({ param: { tableId }, query: filter })
+    : views.api.tables[':tableId'].views[':viewId'].records.$get({
+        param: { tableId, viewId: encodeURIComponent(source.view) },
+        query: { limit: '1', ...filter },
+      })
 }
 
 /** The figure an answer carries: the aggregate's count, or a view page's total. */
@@ -59,7 +67,7 @@ const figureOf = (
  */
 const readCount = async (source: TabCountSource): Promise<number | null> => {
   try {
-    const response = await fetch(countUrl(source), { credentials: 'same-origin' })
+    const response = await askCount(source)
     if (!response.ok) return null
     return figureOf(
       (await response.json()) as Parameters<typeof figureOf>[0],

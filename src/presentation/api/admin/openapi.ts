@@ -11,6 +11,7 @@ import {
   liftEmailSuppressionRequestSchema,
   liftEmailSuppressionResponseSchema,
 } from '@/domain/models/api/admin/email/suppressions'
+import { disconnectAiClientResponseSchema } from '@/domain/models/api/admin/mcp/connected-clients'
 import { clearTransformCacheResponseSchema } from '@/domain/models/api/admin/storage/transform-cache'
 import {
   adminUserGroupsUpdateRequestSchema,
@@ -74,6 +75,28 @@ export const adminGroup: StaticGroupSpec = {
         400: effectJsonResponse(errorResponseSchema, 'Not exactly one address'),
         404: effectJsonResponse(errorResponseSchema, 'Not an administrator'),
         409: effectJsonResponse(errorResponseSchema, 'A bounce or complaint entry, without force'),
+      },
+    },
+    {
+      method: 'post',
+      pathTemplate: '/api/admin/mcp/clients/{id}/disconnect',
+      summary: "End an AI client's connection to an account",
+      description:
+        'Ends the grant `id` names, as `GET /api/admin/mcp/clients` lists it: the client can ' +
+        'no longer refresh its access, and its current access token is refused on its next ' +
+        'request, exactly as when the person disconnects it herself. It does not stop her ' +
+        'connecting again. Each disconnect writes one `ai_client.disconnected` audit entry. ' +
+        'Admin only; every other caller, and an id naming no standing grant, receives 404.',
+      operationIdBase: 'disconnectAdminMcpClient',
+      parameters: effectParameters(
+        Schema.Struct({
+          id: Schema.String.annotate({ description: 'The grant, as the list names it' }),
+        }),
+        'path'
+      ),
+      responses: {
+        200: effectJsonResponse(disconnectAiClientResponseSchema, 'The connection has ended'),
+        404: effectJsonResponse(errorResponseSchema, 'Not an administrator, or no such grant'),
       },
     },
     {

@@ -36,6 +36,7 @@ import {
 } from '@/application/ports/repositories/agents/admin-agent-conversations-repository'
 import { ProcessEnv } from '@/application/ports/services/process-env'
 import { decodeSafe } from '@/domain/kernel/config-parsing/decode'
+import { parseJsonRecord } from '@/domain/kernel/format/json-text'
 import {
   agentConversationsListResponseSchema,
   agentConversationDetailResponseSchema,
@@ -149,16 +150,11 @@ export function encodeConversationsCursor(value: string, id: string): string {
 export function decodeConversationsCursor(
   cursor: string
 ): { readonly value: string; readonly id: string } | null {
-  try {
-    const decoded = JSON.parse(Buffer.from(cursor, 'base64').toString('utf8')) as {
-      readonly value?: unknown
-      readonly id?: unknown
-    }
-    if (typeof decoded.value !== 'string' || typeof decoded.id !== 'string') return null
-    return { value: decoded.value, id: decoded.id }
-  } catch {
-    return null
-  }
+  const decoded = parseJsonRecord(Buffer.from(cursor, 'base64').toString('utf8'))
+  const value = decoded?.['value']
+  const id = decoded?.['id']
+  if (typeof value !== 'string' || typeof id !== 'string') return null
+  return { value, id }
 }
 
 // ─── List use case ────────────────────────────────────────────────────────────

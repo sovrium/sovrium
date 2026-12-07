@@ -17,6 +17,7 @@
  * them in right after the node ({@link spreadFollowers}), the marker removed.
  */
 
+import { componentFields } from './component-rewrite'
 import type { Component } from '@/domain/models/app/pages/components'
 
 /** The key carrying a node's trailing siblings from the resolver to its parent list. */
@@ -30,7 +31,7 @@ export const followedBy = (
 
 const followersOf = (entry: unknown): readonly Component[] | undefined => {
   if (typeof entry !== 'object' || entry === null || !(FOLLOWED_BY in entry)) return undefined
-  const followers = (entry as Readonly<Record<string, unknown>>)[FOLLOWED_BY]
+  const followers = entry[FOLLOWED_BY]
   return Array.isArray(followers) ? (followers as readonly Component[]) : undefined
 }
 
@@ -42,8 +43,8 @@ export const spreadFollowers = <T>(entries: readonly T[]): readonly T[] => {
   if (!entries.some((entry) => followersOf(entry) !== undefined)) return entries
   return entries.flatMap((entry) => {
     const followers = followersOf(entry)
-    if (followers === undefined) return [entry]
-    const { [FOLLOWED_BY]: _dropped, ...node } = entry as Readonly<Record<string, unknown>>
+    if (followers === undefined || typeof entry !== 'object' || entry === null) return [entry]
+    const { [FOLLOWED_BY]: _dropped, ...node } = componentFields(entry)
     return [node as T, ...(followers as readonly T[])]
   })
 }

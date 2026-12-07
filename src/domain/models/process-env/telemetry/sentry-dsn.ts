@@ -20,6 +20,8 @@
  * `parseTelemetryConfig` (unset → silently off).
  */
 
+import { parseUrl } from '@/domain/kernel/url/parse-url'
+
 /** A parsed Sentry DSN with its derived envelope-ingest endpoint. */
 export interface SentryDsn {
   /** URL scheme without the trailing colon, e.g. `https`. */
@@ -72,13 +74,12 @@ export const parseSentryDsn = (raw: string): SentryDsn => {
   }
 }
 
-/** Wrap `new URL` so a non-URL DSN throws the grammar-reminder message. */
-// eslint-disable-next-line functional/prefer-immutable-types -- URL is an intrinsically mutable platform class
-const toUrl = (raw: string): URL => {
-  try {
-    return new URL(raw)
-  } catch {
+/** The DSN as a URL; a non-URL DSN throws the grammar-reminder message. */
+const toUrl = (raw: string): Readonly<URL> => {
+  const url = parseUrl(raw)
+  if (url === undefined) {
     // eslint-disable-next-line functional/no-throw-statements -- fail-loud: surface the bad DSN at boot
     throw new Error(invalidDsnMessage(raw))
   }
+  return url
 }

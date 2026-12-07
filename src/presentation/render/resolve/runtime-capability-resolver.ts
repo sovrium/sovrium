@@ -13,7 +13,7 @@
  * Every predicate here reads the ENVIRONMENT, and that is what decides the
  * home. `src/domain/models/app/<slug>/`
  * may not reach `src/domain/models/process-env/**` — the boundary keeps
- * `process.env` parsers out of the feature models, and out of the island tree
+ * environment parsers out of the feature models, and out of the island tree
  * that reads them (standing rule S4). `presentation-render` is granted both,
  * because the SSR tree legitimately reads the environment at render time.
  *
@@ -61,9 +61,9 @@ const RUNTIME_PREDICATES: Readonly<
  *
  * `isAiProviderConfigured` takes its snapshot as an argument precisely "so it
  * stays trivially testable", and resolving here preserves that: the gate in the
- * renderer receives facts rather than reaching for `process.env` mid-render.
+ * renderer receives facts rather than reaching for the environment mid-render.
  * The precedent for the cheaper alternative exists — `isAiDisabled()` in
- * `ai-chat-component.tsx` reads `process.env` directly — and it is defensible;
+ * `ai-chat-component.tsx` reads the process environment directly — and it is defensible;
  * it is not preferred, because a gate reading ambient state cannot be
  * unit-tested per case.
  *

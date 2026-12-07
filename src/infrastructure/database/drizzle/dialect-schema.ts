@@ -16,8 +16,8 @@ import {
   teamMembers as authTeamMembersPg,
   organizations as authOrganizationsPg,
   oauthClients as authOauthClientsPg,
-  oauthAccessTokens as authOauthAccessTokensPg,
   oauthClientResources as authOauthClientResourcesPg,
+  oauthResources as authOauthResourcesPg,
   apiKeys as authApiKeysPg,
   passkeys as authPasskeysPg,
 } from '@/infrastructure/auth/better-auth/schema'
@@ -30,7 +30,10 @@ import {
   replaceHolds as replaceHoldsPg,
 } from './schema/storage'
 import { apiKeys as authApiKeysSqlite } from './schema-sqlite/auth-api-key-tables'
-import { oauthClientResources as authOauthClientResourcesSqlite } from './schema-sqlite/auth-oauth-resource-tables'
+import {
+  oauthClientResources as authOauthClientResourcesSqlite,
+  oauthResources as authOauthResourcesSqlite,
+} from './schema-sqlite/auth-oauth-resource-tables'
 import { passkeys as authPasskeysSqlite } from './schema-sqlite/auth-passkey-tables'
 import {
   users as authUsersSqlite,
@@ -42,7 +45,6 @@ import {
   teamMembers as authTeamMembersSqlite,
   organizations as authOrganizationsSqlite,
   oauthClients as authOauthClientsSqlite,
-  oauthAccessTokens as authOauthAccessTokensSqlite,
 } from './schema-sqlite/auth-tables'
 import { formSubmissions as formSubmissionsSqlite } from './schema-sqlite/form-submissions'
 import { identityStamp as identityStampSqlite } from './schema-sqlite/identity-stamp'
@@ -51,6 +53,7 @@ import {
   owedObjectDeletes as owedObjectDeletesSqlite,
   replaceHolds as replaceHoldsSqlite,
 } from './schema-sqlite/storage'
+import type { SqliteTwinOf } from '../sql/dialect-sql-strategy'
 
 /** The dialect the per-call selectors resolve against, read once from the environment. */
 const dialectMemo = new Map<'dialect', 'postgres' | 'sqlite'>()
@@ -68,27 +71,6 @@ const resolveDialect = (): 'postgres' | 'sqlite' => {
 
 /** Whether the active engine is SQLite: the running layer's, or the environment's before it. */
 export const isSqliteDialect = (): boolean => resolveDialect() === 'sqlite'
-
-/** What a column stands for in JavaScript, whichever engine stores it. */
-type ColumnData<C> = C extends { readonly _: { readonly data: infer Data } } ? Data : never
-
-/** The columns a Drizzle table declares, or nothing for an object that is not one. */
-type ColumnsOf<T> = T extends { readonly _: { readonly columns: infer Columns } } ? Columns : never
-
-/**
- * The SQLite twin of a PostgreSQL table object: every column under the same
- * property name, carrying the same JavaScript data type. A column added to one
- * tree and not to the other fails the call that pairs them.
- */
-type Compatible<P> = {
-  readonly _: {
-    readonly columns: {
-      readonly [K in keyof ColumnsOf<P>]: {
-        readonly _: { readonly data: ColumnData<ColumnsOf<P>[K]> }
-      }
-    }
-  }
-}
 
 /**
  * Forget the memoised dialect, so the next selector reads the environment
@@ -122,7 +104,7 @@ export const resetDialectCache = (): void => {
  * ```
  *
  * The return type is `typeof pgVariant`, so column-access autocomplete works
- * as if SQLite mode didn't exist. `Compatible` is what makes that claim sound:
+ * as if SQLite mode didn't exist. `SqliteTwinOf` is what makes that claim sound:
  * the SQLite variant must declare every column the PostgreSQL one does, with
  * the same JavaScript data type, or the call fails the typecheck. Dialect
  * resolution memoizes after the first call.
@@ -133,7 +115,7 @@ export const resetDialectCache = (): void => {
  * `.from(authUsersTable())`); the generic is the standard for the module-init
  * resolution pattern used across `src/infrastructure/database/repositories/`.
  */
-export const resolveDialectSchema = <P, S extends Compatible<P>>(pg: P, sqlite: S): P =>
+export const resolveDialectSchema = <P, S extends SqliteTwinOf<P>>(pg: P, sqlite: S): P =>
   resolveDialect() === 'sqlite' ? (sqlite as unknown as P) : pg
 
 /**
@@ -284,12 +266,12 @@ export const authOauthClientsTable = (): typeof authOauthClientsPg =>
   resolveDialectSchema(authOauthClientsPg, authOauthClientsSqlite)
 
 /**
- * The Better Auth `oauth_access_token` (`auth.oauth_access_token` /
- * `auth_oauth_access_token`) Drizzle table object for the active dialect. Same
- * rationale as {@link authUsersTable}.
+ * The Better Auth `oauth_resource` table (`auth.oauth_resource` /
+ * `auth_oauth_resource`), the protected resources a token may be issued for,
+ * for the active dialect. Same rationale as {@link authUsersTable}.
  */
-export const authOauthAccessTokensTable = (): typeof authOauthAccessTokensPg =>
-  resolveDialectSchema(authOauthAccessTokensPg, authOauthAccessTokensSqlite)
+export const authOauthResourcesTable = (): typeof authOauthResourcesPg =>
+  resolveDialectSchema(authOauthResourcesPg, authOauthResourcesSqlite)
 
 /**
  * The Better Auth `oauth_client_resource` join table for the active dialect.

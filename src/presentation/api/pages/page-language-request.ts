@@ -27,6 +27,7 @@
  */
 
 import { validateLanguageSubdirectory } from '@/domain/models/app/languages/language-detection'
+import { classifyRenderablePath } from '@/domain/models/app/pages/page-cacheability'
 import {
   DRAFT_ROBOTS_DIRECTIVE,
   declaresDraftAddresses,
@@ -34,7 +35,6 @@ import {
   withPublishedAddresses,
 } from '@/domain/models/app/pages/page-languages-service'
 import { resolvePageLanguage } from '@/presentation/render/page/page-lang-resolver'
-import { decidePageCache } from './page-cache-decision'
 import { renderWithCache, type PageRequestContext } from './page-render-pipeline'
 import type { HonoAppConfig } from '../../../application/ports/contracts/hono-app-config'
 import type { App } from '@/domain/models/app'
@@ -44,9 +44,9 @@ import type { Context } from 'hono'
 const isDraftRequest = (
   { app }: HonoAppConfig,
   path: string,
-  { detectedLanguage, urlLanguage, session, previewMode }: PageRequestContext
+  { detectedLanguage, urlLanguage }: PageRequestContext
 ): boolean => {
-  const { page } = decidePageCache(app, path, { session, previewMode }).classification
+  const { page } = classifyRenderablePath(app, path)
   if (page === undefined || page.languages === undefined) return false
   const { lang } = resolvePageLanguage(page, app.languages, detectedLanguage, urlLanguage)
   return !isPagePublishedIn(page, app.languages, lang)

@@ -23,10 +23,12 @@ import { MAX_TIMER_MS } from '@/domain/models/process-env/ai/speech'
 import { bucketUploadTimeoutMs } from '@/domain/models/process-env/bucket-upload-timeout'
 import {
   getActivityRateLimitRetryAfter,
-  getTablesRateLimitRetryAfter,
   isActivityRateLimitExceeded,
-  isTablesRateLimitExceeded,
   recordActivityRateLimitRequest,
+} from '@/presentation/api/auth/activity-rate-limit'
+import {
+  getTablesRateLimitRetryAfter,
+  isTablesRateLimitExceeded,
   recordTablesRateLimitRequest,
 } from '@/presentation/api/auth/auth-route-utils'
 import {
@@ -44,6 +46,8 @@ import { isBucketUploadRoute, uploadDeadline } from '@/presentation/api/middlewa
 import { redirectRefusedFormPost } from '@/presentation/api/runtime/form-flash'
 import { rateLimitedResponse } from '@/presentation/api/runtime/rate-limit-response'
 import { markAnswered } from '@/presentation/api/runtime/request-answered'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
+import type { ProcessEnvShape } from '@/application/ports/services/process-env'
 import type { ContextWithSession } from '@/presentation/api/middleware/auth'
 import type { Context, Hono, MiddlewareHandler } from 'hono'
 
@@ -102,7 +106,7 @@ export const tablesRateLimitCallerKey = (
  * caller as each read's `GET` ({@link tablesRateLimitCallerKey}).
  */
 export const admitBatchedReads = (c: Context, reads: number): TablesReadsVerdict =>
-  admitTablesReadsReleasable(tablesRateLimitCallerKey(c), reads)
+  admitTablesReadsReleasable(tablesRateLimitCallerKey(c), reads, requestEnv(c))
 
 /**
  * {@link admitBatchedReads} for a request whose reader was resolved by the
@@ -114,7 +118,8 @@ export const admitBatchedReadsAs = (
   c: Context,
   userId: string | undefined,
   reads: number
-): TablesReadsVerdict => admitTablesReadsReleasable(tablesRateLimitCallerKey(c, userId), reads)
+): TablesReadsVerdict =>
+  admitTablesReadsReleasable(tablesRateLimitCallerKey(c, userId), reads, requestEnv(c))
 
 /** A refused records request: a page form lands on a page, anything else gets the JSON 429. */
 const tablesRefusal = async (c: Context, retryAfter: number): Promise<Response> =>
@@ -127,15 +132,16 @@ const tablesRefusal = async (c: Context, retryAfter: number): Promise<Response> 
 const applyReadModelRateLimit = (honoApp: Hono): Hono =>
   honoApp.use('/api/read-models/*', async (c, next) => {
     const callerKey = tablesRateLimitCallerKey(c)
+    const env = requestEnv(c)
     const { method, path } = c.req
     if (isBatchedReadEnv(c.env)) {
       await next()
       return
     }
-    if (isTablesRateLimitExceeded(method, path, callerKey)) {
-      return tablesRefusal(c, getTablesRateLimitRetryAfter(method, path, callerKey))
+    if (isTablesRateLimitExceeded(method, path, callerKey, env)) {
+      return tablesRefusal(c, getTablesRateLimitRetryAfter(method, path, callerKey, env))
     }
-    recordTablesRateLimitRequest(method, path, callerKey)
+    recordTablesRateLimitRequest(method, path, callerKey, env)
     await next()
   })
 
@@ -152,19 +158,21 @@ export const applyTablesRateLimitMiddleware = (honoApp: Hono): Hono => {
     applyReadModelRateLimit(honoApp)
       .use('/api/tables', async (c, next) => {
         const callerKey = tablesRateLimitCallerKey(c)
+        const env = requestEnv(c)
         const { method } = c.req
         const path = '/api/tables'
 
-        if (isTablesRateLimitExceeded(method, path, callerKey)) {
-          return tablesRefusal(c, getTablesRateLimitRetryAfter(method, path, callerKey))
+        if (isTablesRateLimitExceeded(method, path, callerKey, env)) {
+          return tablesRefusal(c, getTablesRateLimitRetryAfter(method, path, callerKey, env))
         }
 
-        recordTablesRateLimitRequest(method, path, callerKey)
+        recordTablesRateLimitRequest(method, path, callerKey, env)
 
         await next()
       })
       .use('/api/tables/*', async (c, next) => {
         const callerKey = tablesRateLimitCallerKey(c)
+        const env = requestEnv(c)
         const { method } = c.req
         const { path } = c.req
 
@@ -179,22 +187,23 @@ export const applyTablesRateLimitMiddleware = (honoApp: Hono): Hono => {
           return
         }
 
-        if (isTablesRateLimitExceeded(method, path, callerKey)) {
-          return tablesRefusal(c, getTablesRateLimitRetryAfter(method, path, callerKey))
+        if (isTablesRateLimitExceeded(method, path, callerKey, env)) {
+          return tablesRefusal(c, getTablesRateLimitRetryAfter(method, path, callerKey, env))
         }
 
-        recordTablesRateLimitRequest(method, path, callerKey)
+        recordTablesRateLimitRequest(method, path, callerKey, env)
 
         await next()
       })
       // A database function's call is a data read: the records API's own limit.
       .use('/api/database-functions/*', async (c, next) => {
         const callerKey = tablesRateLimitCallerKey(c)
+        const env = requestEnv(c)
         const { method, path } = c.req
-        if (isTablesRateLimitExceeded(method, path, callerKey)) {
-          return tablesRefusal(c, getTablesRateLimitRetryAfter(method, path, callerKey))
+        if (isTablesRateLimitExceeded(method, path, callerKey, env)) {
+          return tablesRefusal(c, getTablesRateLimitRetryAfter(method, path, callerKey, env))
         }
-        recordTablesRateLimitRequest(method, path, callerKey)
+        recordTablesRateLimitRequest(method, path, callerKey, env)
         await next()
       })
   )
@@ -209,29 +218,31 @@ export const applyActivityRateLimitMiddleware = (honoApp: Hono): Hono => {
   return honoApp
     .use('/api/activity', async (c, next) => {
       const ip = getRequestRateLimitKey(c)
+      const env = requestEnv(c)
       const { method } = c.req
       const path = '/api/activity'
 
-      if (isActivityRateLimitExceeded(method, path, ip)) {
-        const retryAfter = getActivityRateLimitRetryAfter(method, path, ip)
+      if (isActivityRateLimitExceeded(method, path, ip, env)) {
+        const retryAfter = getActivityRateLimitRetryAfter(method, path, ip, env)
         return rateLimitedResponse(c, retryAfter)
       }
 
-      recordActivityRateLimitRequest(method, path, ip)
+      recordActivityRateLimitRequest(method, path, ip, env)
 
       await next()
     })
     .use('/api/activity/*', async (c, next) => {
       const ip = getRequestRateLimitKey(c)
+      const env = requestEnv(c)
       const { method } = c.req
       const { path } = c.req
 
-      if (isActivityRateLimitExceeded(method, path, ip)) {
-        const retryAfter = getActivityRateLimitRetryAfter(method, path, ip)
+      if (isActivityRateLimitExceeded(method, path, ip, env)) {
+        const retryAfter = getActivityRateLimitRetryAfter(method, path, ip, env)
         return rateLimitedResponse(c, retryAfter)
       }
 
-      recordActivityRateLimitRequest(method, path, ip)
+      recordActivityRateLimitRequest(method, path, ip, env)
 
       await next()
     })
@@ -304,11 +315,16 @@ const gatewayTimeout =
  * The general `/api/*` deadline, for an engine route mounted outside `/api/*`
  * that should answer within it all the same (a form's password prompt posts).
  */
-export const apiGatewayTimeout = () => gatewayTimeout(apiTimeoutMs(), apiTimeoutMs())
+export const apiGatewayTimeout = (env: ProcessEnvShape) =>
+  gatewayTimeout(apiTimeoutMs(env), apiTimeoutMs(env))
 
-export const applyRequestGuards = (honoApp: Hono): Hono => {
-  const timeoutMs = apiTimeoutMs()
-  const bodyLimitBytes = apiBodyLimitBytes()
+/**
+ * Mount the deadlines and the body limit on `honoApp`, each read from `env`,
+ * the server's environment as its composition root hands it.
+ */
+export const applyRequestGuards = (honoApp: Hono, env: ProcessEnvShape): Hono => {
+  const timeoutMs = apiTimeoutMs(env)
+  const bodyLimitBytes = apiBodyLimitBytes(env)
 
   // Every timeout is built by `gatewayTimeout`, which raises a FRESH exception
   // per request rather than `hono/timeout`'s default one. That default is a
@@ -322,13 +338,13 @@ export const applyRequestGuards = (honoApp: Hono): Hono => {
   // and a distinct identity.
   const defaultTimeout = gatewayTimeout(timeoutMs, timeoutMs)
   const routeTimeouts = ROUTE_DEADLINES.map((row) => {
-    const ceiling = row.apiCeilingMs(timeoutMs)
+    const ceiling = row.apiCeilingMs(timeoutMs, env)
     return {
       row,
       middleware: ceiling === undefined ? undefined : gatewayTimeout(ceiling, timeoutMs),
     }
   })
-  const uploadTimeout = uploadDeadline(timeoutMs, bucketUploadTimeoutMs())
+  const uploadTimeout = uploadDeadline(timeoutMs, bucketUploadTimeoutMs(env))
 
   return honoApp
     .use('/api/*', async (c, next) => {

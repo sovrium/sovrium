@@ -39,6 +39,8 @@ The model never answers from memory. It calls a tool (query, change, trigger), S
 - A table she may not read, or whose list shows her no row, reads like a table the app does not have. The model is not told it exists.
 - A field she may neither read nor write is treated as absent. A field she may read but not write is refused with `404`, and so is a table she may list but not write.
 - A record a row-level rule hides, a record in the trash and a missing record all answer as not found. Nothing is written.
+- A create the table's create rule refuses her answers `404`, as the records API does. Nothing is written.
+- A value another record already holds in a `unique` field writes nothing, and the reply names that field. When only records she may not read hold it, chat answers `404` and names no field.
 - Counts, totals, averages, filters and sorts run only over fields and rows she may read.
 - A delete through chat moves records to the trash, where they can be restored.
 - An agent named by the component reads under its own declared role instead.

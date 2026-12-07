@@ -54,6 +54,7 @@ import {
 import { defineFlags, flag } from '@/cli/runtime/flag-schema'
 import { prepareProjectData } from '@/cli/runtime/project-data'
 import { stopCommand, withFlagsAsync } from '@/cli/runtime/run-command'
+import { parseJsonRecord, parseJsonText } from '@/domain/kernel/format/json-text'
 import { parseDataDir } from '@/domain/models/process-env/data-dir'
 import { parseProjectDir } from '@/domain/models/process-env/desktop'
 import { ensurePrivateDirectory } from '@/infrastructure/filesystem/private-modes'
@@ -64,6 +65,7 @@ import {
   readLockFile,
   type LockFileData,
 } from '@/infrastructure/server/lock-file'
+import { lockLiveness } from '@/infrastructure/server/lock-liveness'
 import { getStatusFilePath, readStatusDocument } from '@/infrastructure/server/status-file'
 import type { StartedSession } from './start'
 import type { App } from '@/domain/models/app'
@@ -83,11 +85,16 @@ export interface DevCommandOptions {
 /** Where the panel's "Learn more" link points when the environment names nothing else. */
 export const DEV_MANUAL_URL = 'https://sovrium.com/en/docs'
 
-/** The live instance a lock file names, or `undefined` (no file, unreadable, or a dead pid). */
+/** Whether a lock names an instance that exists AND answers where it says it serves. */
+const isServing = async (lock: LockFileData): Promise<boolean> =>
+  typeof lock.pid === 'number' && (await lockLiveness(lock, isProcessRunning)) === 'serving'
+
+/** The serving instance a lock file names, or `undefined` (no file, unreadable, or stale). */
 const readLiveLock = async (path: string): Promise<OtherInstance | undefined> => {
   try {
-    const lock = JSON.parse(await readFile(path, 'utf-8')) as LockFileData
-    return typeof lock.pid === 'number' && isProcessRunning(lock.pid) ? lock : undefined
+    // Not a JSON object (an array, a scalar, not JSON at all) names no instance.
+    const lock = parseJsonRecord(await readFile(path, 'utf-8')) as LockFileData | undefined
+    return lock !== undefined && (await isServing(lock)) ? lock : undefined
   } catch {
     return undefined
   }
@@ -155,9 +162,9 @@ const prepareData = (input: {
 /** The records a seed report says the run created, summed over its tables; `undefined` when unreadable. */
 const createdRecordsIn = async (reportPath: string): Promise<number | undefined> => {
   try {
-    const report = JSON.parse(await readFile(reportPath, 'utf-8')) as {
-      readonly tables?: ReadonlyArray<{ readonly created?: unknown }>
-    }
+    const report = parseJsonText(await readFile(reportPath, 'utf-8')) as
+      { readonly tables?: ReadonlyArray<{ readonly created?: unknown }> } | null | undefined
+    if (report === undefined || report === null) return undefined
     return (report.tables ?? []).reduce(
       (sum, table) => sum + (typeof table.created === 'number' ? table.created : 0),
       0
@@ -277,7 +284,8 @@ const runDevSession = async (options: DevCommandOptions): Promise<void> => {
   const { devDir, other } = await enterDevEnvironment()
   // Before any config is read, so the answer holds on a config saved mid-edit.
   const lock = await readLockFile()
-  if (lock !== undefined && isProcessRunning(lock.pid)) {
+  // A pid that exists but serves nothing (a half-exited session) is stale: boot over it.
+  if (lock !== undefined && (await isServing(lock))) {
     return printRunningSession(lock, devDir, options.configFile, other)
   }
   // An invalid config, or a DATABASE_URL dev may not use, exits 1 here, before anything is written.
@@ -326,7 +334,7 @@ const printBootedSession = async (input: {
   const { app, started, devDir, email, password, options } = input
   const { adminConsoleLocator, deferredStartupParts } =
     await import('@/infrastructure/server/startup-phase-report')
-  const { configToolName } = await import('@/application/use-cases/config/config-mcp-tools')
+  const { servedConfigToolName } = await import('@/application/use-cases/config/config-mcp-tools')
   const { resolveListenUnix } = await import('@/domain/models/process-env/server-lifecycle')
   const { url, startupReport } = started.server
   const openUrl = devOpenUrl(app, url)
@@ -351,7 +359,7 @@ const printBootedSession = async (input: {
       data: { kept: input.kept, ...input.prepared },
       configPath: input.configFile,
       statusPath: getStatusFilePath(),
-      statusTool: configToolName(app.name, 'status'),
+      statusTool: servedConfigToolName(app.name, 'status'),
       other: input.other,
       boot: deferredStartupParts(
         started.server.config,

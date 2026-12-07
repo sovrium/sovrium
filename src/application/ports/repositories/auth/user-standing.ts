@@ -16,4 +16,8 @@ export interface UserStanding {
   readonly email?: string | null
   /** Whether it was proved: asked by the list and by a `runAs` account's check. */
   readonly emailVerified?: boolean | null
+  /** Whether the account is banned; read with `isBanInForce`, with {@link banExpires}. */
+  readonly banned?: boolean | null
+  /** When the ban ends, if it has an end date. */
+  readonly banExpires?: Date | null
 }

@@ -17,6 +17,7 @@ import { formOfferingAnswerCopy } from '@/domain/models/app/forms/form-answer-co
 import { evaluateAvailabilityWindow } from '@/domain/models/app/forms/form-availability-flow'
 import { isOutgoingEmailConfigured } from '@/domain/models/process-env/email-transport'
 import { renderNow } from '@/presentation/render/page/render-clock'
+import { renderEnv } from '@/presentation/render/page/render-env'
 import { renderClosedFormNotice } from './form-closed-renderer'
 import { composerWrapper } from './form-composer'
 import { withoutUncheckableDurations } from './form-date-time-field'
@@ -88,7 +89,7 @@ export function findFormForReader(
   const form = app.forms?.find((f) => f.name === name)
   if (form === undefined) return undefined
   const confirmed = ctx.session?.emailVerified === true && (ctx.session.email ?? '') !== ''
-  const offered = formOfferingAnswerCopy(form, confirmed && isOutgoingEmailConfigured(process.env))
+  const offered = formOfferingAnswerCopy(form, confirmed && isOutgoingEmailConfigured(renderEnv()))
   return formForReader(offered, app, ctx.formReaders?.[name])
 }
 

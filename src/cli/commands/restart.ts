@@ -15,6 +15,7 @@ import {
   removeLockFile,
   waitForProcessExit,
 } from '@/infrastructure/server/lock-file'
+import { lockLiveness } from '@/infrastructure/server/lock-liveness'
 
 /**
  * The command line that starts `configFile` with the program running now.
@@ -39,9 +40,15 @@ const relaunchCommand = (configFile: string): readonly string[] => {
 export const handleRestartCommand = async (configFile?: string): Promise<void> => {
   const { spawn } = await import('node:child_process')
   const lockData = await readLockFile()
+  const liveness =
+    lockData === undefined ? undefined : await lockLiveness(lockData, isProcessRunning)
+
+  // A pid that serves nothing is not the server the lock describes: drop the
+  // lock without signalling it, and start the new server as over an exited one.
+  if (liveness === 'silent') await removeLockFile()
 
   // If server is running, stop it first
-  if (lockData && isProcessRunning(lockData.pid)) {
+  if (lockData && liveness === 'serving') {
     try {
       process.kill(lockData.pid, 'SIGTERM')
     } catch {

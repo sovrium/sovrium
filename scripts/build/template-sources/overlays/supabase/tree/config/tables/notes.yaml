@@ -142,14 +142,3 @@ views:
     filters: { field: tags, operator: contains, value: todo }
     sorts:
       - { field: created_at, direction: asc }
-
-# What an AI assistant connected over MCP may do with a key: list and read the
-# notes its owner may read, and nothing more.
-aiAccess:
-  description: >-
-    Notes written in the Fieldbook app: each has a title, a body, tags, an
-    optional team and its owner. Use this when the user asks what they wrote
-    about a subject, or what their team noted.
-  operations:
-    - list
-    - read

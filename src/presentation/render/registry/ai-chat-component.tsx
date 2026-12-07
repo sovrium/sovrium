@@ -40,6 +40,7 @@
 
 import { isAiProviderConfigured } from '@/domain/models/process-env/ai/ai-providers'
 import { computeAiChatPanelClasses } from '@/presentation/design/ai-chat-composition-classes'
+import { renderEnv } from '@/presentation/render/page/render-env'
 import { hostClassName } from '@/presentation/render/registry/island-host-attributes'
 import { resolveChildTranslation } from '../i18n/translation-handler'
 import { getAiChatLabels, type AiChatLabels } from './ai-chat-labels'
@@ -58,7 +59,7 @@ const DEFAULT_CHAT_HEIGHT_PX = 400
  * working chat backend, so the panel shows the degraded notice with no live
  * send control rather than a chat box that silently fails on send.
  */
-const isAiDisabled = (): boolean => !isAiProviderConfigured(process.env)
+const isAiDisabled = (): boolean => !isAiProviderConfigured(renderEnv())
 
 const SPECIMEN_STATUSES: ReadonlySet<string> = new Set<AiChatSpecimenStatus>([
   'idle',
@@ -161,7 +162,7 @@ interface VoiceInputProps {
 const readVoiceInput = (component: unknown): VoiceInputProps | undefined => {
   const declared = (component as { readonly voiceInput?: unknown } | undefined)?.voiceInput
   if (typeof declared !== 'object' || declared === null) return undefined
-  const { mode, language } = declared as Record<string, unknown>
+  const { mode, language } = declared as { readonly mode?: unknown; readonly language?: unknown }
   return {
     ...((mode === 'draft' || mode === 'send') && { mode }),
     ...(typeof language === 'string' && { language }),
@@ -175,7 +176,9 @@ const readVoiceInput = (component: unknown): VoiceInputProps | undefined => {
  * looks the chat up by that id.
  */
 const readUploads = (component: unknown): { readonly chatId: string } | undefined => {
-  const { id, attachments } = (component ?? {}) as Readonly<Record<string, unknown>>
+  const chat = component as { readonly id?: unknown; readonly attachments?: unknown } | undefined
+  const id = chat?.id
+  const attachments = chat?.attachments
   return typeof id === 'string' && typeof attachments === 'object' && attachments !== null
     ? { chatId: id }
     : undefined
@@ -187,7 +190,10 @@ const readUploads = (component: unknown): { readonly chatId: string } | undefine
  * each answer ends with the tokens its turn used (`showUsage: true`).
  */
 const windowFeatures = (component: unknown, uploads: ReturnType<typeof readUploads>) => {
-  const { conversations, showUsage } = (component ?? {}) as Readonly<Record<string, unknown>>
+  const chat = component as
+    { readonly conversations?: unknown; readonly showUsage?: unknown } | undefined
+  const conversations = chat?.conversations
+  const showUsage = chat?.showUsage
   return {
     ...(uploads !== undefined && { uploads }),
     ...(conversations === true && { conversations: true }),

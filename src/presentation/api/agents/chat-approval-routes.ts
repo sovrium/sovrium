@@ -54,6 +54,7 @@ import {
 } from '@/presentation/api/agents/chat-stream-events'
 import { errorBody, notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import {
   answerFailures,
   runHandlerStream,
@@ -137,7 +138,8 @@ const handleChatApproval = async (
   app: App | undefined
 ): Promise<Response | TypedResponse<unknown>> => {
   const userId = getSessionContext(c)?.userId
-  if (process.env.AI_PROVIDER === undefined || userId === undefined) return notFound(c, NOT_FOUND)
+  if (requestEnv(c)['AI_PROVIDER'] === undefined || userId === undefined)
+    return notFound(c, NOT_FOUND)
   const body = await validateRequest(c, decisionBodySchema)
   if (!body.success) return body.response
   const approvalId = c.req.param('approvalId') ?? ''

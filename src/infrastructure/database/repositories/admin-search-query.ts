@@ -11,6 +11,7 @@ import {
   ADMIN_SEARCH_FTS_TABLE,
 } from '@/infrastructure/database/lookup/admin-search-fts-ddl'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
+import { dialectSqlStrategyFor } from '@/infrastructure/database/sql/dialect-sql-strategy'
 import { entityIdOfIndexRow } from './admin-search-record-key'
 import type { AdminSearchIndexHit } from '@/application/ports/repositories/admin-search-repository'
 import type { AdminSearchEntityType } from '@/domain/models/api/admin/search/search'
@@ -26,8 +27,7 @@ import type { Dialect, DatabaseService } from '@/infrastructure/database/drizzle
  * restated in a second place.
  */
 export const adminSearchContentTableRef = (kind: DatabaseDialect): SQL =>
-  // sql-literal: identifier -- a module constant naming the search content table
-  kind === 'sqlite' ? sql.raw(ADMIN_SEARCH_CONTENT_TABLE) : sql.raw('system."_admin_search_index"')
+  dialectSqlStrategyFor(kind).systemTableRef('_admin_search_index')
 
 /**
  * Build the SQLite FTS5 MATCH expression from a raw query: split into
@@ -104,9 +104,10 @@ export const searchAdminIndex = (
   dialect: Dialect,
   query: string
 ): Promise<readonly AdminSearchIndexHit[]> =>
-  dialect.kind === 'sqlite'
-    ? searchSqlite({ client: db, dialect }, query)
-    : searchPostgres({ client: db, dialect }, query)
+  dialect.sql.byEngine({ sqlite: searchSqlite, postgres: searchPostgres })(
+    { client: db, dialect },
+    query
+  )
 
 /** What a rebuild keeps: the kinds it produces, and the config-derived rows it lists in full. */
 export interface AdminSearchPruneInput {

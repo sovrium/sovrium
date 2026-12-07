@@ -16,6 +16,7 @@
  * its sources. Writing the field is the caller's door's own check.
  */
 
+import { parseJsonOr } from '@/domain/kernel/format/json-text'
 import { storedFormOf } from '@/domain/models/app/tables/ai-typed-value-service'
 import { isFieldReadableByCaller } from '@/domain/models/app/tables/field-read-filter-service'
 import { isAiComputeFieldType } from '@/domain/models/app/tables/fields/field-types/ai/ai-field-types'
@@ -111,15 +112,8 @@ const isPlainObject = (value: unknown): value is Readonly<Record<string, unknown
   value !== null && typeof value === 'object' && !Array.isArray(value)
 
 /** A JSON value a write may carry as its text. */
-const parsedIfText = (value: unknown): unknown => {
-  if (typeof value !== 'string') return value
-  try {
-    // @effect-diagnostics effect/preferSchemaOverJson:off
-    return JSON.parse(value) as unknown
-  } catch {
-    return value
-  }
-}
+const parsedIfText = (value: unknown): unknown =>
+  typeof value === 'string' ? parseJsonOr(value, value) : value
 
 /** Why a category is refused, or `undefined`: one the field lists. */
 const categoryRefusal = (rules: ReviewedValueRules, value: unknown): string | undefined => {

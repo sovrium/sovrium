@@ -6,6 +6,7 @@
  */
 
 import { APIError } from 'better-auth/api'
+import { parseJsonRecord } from '@/domain/kernel/format/json-text'
 import { isAdminTier } from '@/domain/models/app/auth/roles'
 import { resolveSsoRole, ssoSignUpAllowed } from '@/domain/models/app/auth/sso/sso-service'
 import { logError } from '@/infrastructure/logging/logger'
@@ -58,16 +59,10 @@ export const refuseClosedSsoSignUp =
 /** Whether a verified ID token asserts `email_verified: true` (its payload was verified upstream). */
 const idTokenAssertsVerifiedEmail = (idToken: unknown): boolean => {
   if (typeof idToken !== 'string') return false
-  try {
-    const payload = JSON.parse(
-      Buffer.from(idToken.split('.')[1] ?? '', 'base64url').toString()
-    ) as {
-      readonly email_verified?: unknown
-    }
-    return payload.email_verified === true || payload.email_verified === 'true'
-  } catch {
-    return false
-  }
+  const verified = parseJsonRecord(
+    Buffer.from(idToken.split('.')[1] ?? '', 'base64url').toString()
+  )?.['email_verified']
+  return verified === true || verified === 'true'
 }
 
 /** @public — named in the declarations of the auth instance. */

@@ -13,8 +13,10 @@
  *
  * A key-value block names each key by the entry's `keyLabels`, else in
  * sentence case (`retry_after` reads « Retry after »), and reads a list of
- * plain values as a list in the page language (`a, b, and c`). The stored
- * value keeps its keys.
+ * plain values as a list in the page language (`a, b, and c`). The entry's
+ * `valueLabels` names the plain values it prints, at any depth and each item of
+ * a list, never a key; a value it leaves out prints as stored. The stored
+ * value keeps its keys and its values.
  */
 
 import { readableName } from '@/domain/models/app/auth/readable-name-service'
@@ -38,14 +40,31 @@ const keyLabeller =
       ? (keyLabels[key] ?? readableName(key))
       : readableName(key)
 
+/** The words a plain value prints as: the entry's label for it, else the value as stored. */
+type ValueLabeller = (value: string) => string
+
+/** A labeller over an entry's `valueLabels`, own keys only, like {@link keyLabeller}. */
+const valueLabeller =
+  (valueLabels: Readonly<Record<string, string>> | undefined): ValueLabeller =>
+  (value) =>
+    valueLabels !== undefined && Object.hasOwn(valueLabels, value)
+      ? (valueLabels[value] ?? value)
+      : value
+
+/** The labeller of a block with no `valueLabels`: every value as stored. */
+const asStored: ValueLabeller = (value) => value
+
 /** A list holding only strings, numbers and booleans. */
 const isPlainList = (value: unknown): value is ReadonlyArray<string | number | boolean> =>
   Array.isArray(value) &&
   value.every((item) => ['string', 'number', 'boolean'].includes(typeof item))
 
 /** A list of plain values joined as a list in the page language, its values as stored. */
-const joinedList = (values: ReadonlyArray<string | number | boolean>): string => {
-  const items = values.map(String)
+const joinedList = (
+  values: ReadonlyArray<string | number | boolean>,
+  labelOf: ValueLabeller
+): string => {
+  const items = values.map((value) => labelOf(String(value)))
   try {
     return new Intl.ListFormat(resolvePageLocale(), {
       type: 'conjunction',
@@ -67,11 +86,11 @@ function coerceStructured(value: unknown): unknown {
 }
 
 /** Render a leaf readably; serialize a nested object/array instead of `[object Object]`. */
-function formatScalar(value: unknown): string {
+function formatScalar(value: unknown, labelOf: ValueLabeller = asStored): string {
   if (value === null || value === undefined) return ''
-  if (isPlainList(value)) return joinedList(value)
+  if (isPlainList(value)) return joinedList(value, labelOf)
   if (typeof value === 'object') return JSON.stringify(value)
-  return String(value)
+  return labelOf(String(value))
 }
 
 /** One labelled `name: value` line inside a list item or a key-value block. */
@@ -125,10 +144,12 @@ const isEmptyLeaf = (value: unknown): boolean =>
 function TermPairs({
   entries,
   labelOf,
+  valueOf,
   nested = false,
 }: {
   readonly entries: ReadonlyArray<readonly [string, unknown]>
   readonly labelOf: KeyLabeller
+  readonly valueOf: ValueLabeller
   readonly nested?: boolean
 }) {
   return (
@@ -142,7 +163,7 @@ function TermPairs({
         >
           <dt className="text-muted-foreground text-xs font-medium">{labelOf(name)}</dt>
           <dd className="text-foreground text-sm break-words whitespace-pre-wrap">
-            {isEmptyLeaf(val) ? EMPTY_MARK : formatScalar(val)}
+            {isEmptyLeaf(val) ? EMPTY_MARK : formatScalar(val, valueOf)}
           </dd>
         </div>
       ))}
@@ -159,9 +180,11 @@ function TermPairs({
 function KeyValueBlock({
   data,
   labelOf,
+  valueOf,
 }: {
   readonly data: unknown
   readonly labelOf: KeyLabeller
+  readonly valueOf: ValueLabeller
 }): ReactElement {
   if (typeof data !== 'object' || data === null || Array.isArray(data)) {
     return <div className="flex flex-col gap-1">{renderObjectPairs(data)}</div>
@@ -177,6 +200,7 @@ function KeyValueBlock({
         <TermPairs
           entries={pairs}
           labelOf={labelOf}
+          valueOf={valueOf}
         />
       )}
       {groups.map(([title, group]) => (
@@ -190,6 +214,7 @@ function KeyValueBlock({
           <TermPairs
             entries={Object.entries(group)}
             labelOf={labelOf}
+            valueOf={valueOf}
             nested
           />
         </div>
@@ -224,12 +249,15 @@ export function StructuredValue({
   renderAs,
   value,
   keyLabels,
+  valueLabels,
 }: {
   readonly renderAs: string
   /** The stored value; a JSON string is parsed into the structure it holds. */
   readonly value: unknown
   /** A key-value block's words for its keys, already resolved server-side. */
   readonly keyLabels?: Readonly<Record<string, string>> | undefined
+  /** A key-value block's words for the plain values it prints, already resolved server-side. */
+  readonly valueLabels?: Readonly<Record<string, string>> | undefined
 }): ReactElement {
   const data = coerceStructured(value)
   if (renderAs === 'list') return <StructuredList data={data} />
@@ -238,6 +266,7 @@ export function StructuredValue({
       <KeyValueBlock
         data={data}
         labelOf={keyLabeller(keyLabels)}
+        valueOf={valueLabeller(valueLabels)}
       />
     )
   }

@@ -16,6 +16,7 @@
  * resolution helpers.
  */
 
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { resolveInterpreterString } from '@/domain/models/app/languages/translation-resolver'
 import {
   CONFIRM_AFFIRM_LABEL_ATTR,
@@ -319,12 +320,11 @@ export function buildConfirmAttributes(
       ? { 'data-confirm': rawConfirm, ...labelAttrs }
       : {}
   }
-  if (rawConfirm !== null && typeof rawConfirm === 'object') {
+  // A decoded `confirm` is a string or a `ConfirmObject`, never a list.
+  if (isRecord(rawConfirm)) {
     return elementProps['data-confirm-config'] === undefined
       ? {
-          'data-confirm-config': JSON.stringify(
-            withPrintedConfirmWords(rawConfirm as Readonly<Record<string, unknown>>)
-          ),
+          'data-confirm-config': JSON.stringify(withPrintedConfirmWords(rawConfirm)),
           ...labelAttrs,
         }
       : {}

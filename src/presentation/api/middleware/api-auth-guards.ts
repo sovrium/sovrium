@@ -38,6 +38,7 @@ import {
   applyRequestGuards,
   applyTablesRateLimitMiddleware,
 } from '@/presentation/api/middleware/request-guards'
+import type { ProcessEnvShape } from '@/application/ports/services/process-env'
 import type { App } from '@/domain/models/app'
 import type { createAuthInstance } from '@/infrastructure/auth/better-auth/auth'
 import type { Hono, MiddlewareHandler } from 'hono'
@@ -92,7 +93,8 @@ const unlessEmbedTurn =
 export const applyApiAuthGuards = (
   honoWithHealth: Hono,
   app: App,
-  auth?: Readonly<ReturnType<typeof createAuthInstance>>
+  auth: Readonly<ReturnType<typeof createAuthInstance>> | undefined,
+  env: ProcessEnvShape
 ) => {
   // Apply request timeout + body-size guards before rate limiting / auth so
   // oversized or slow requests are rejected as early as possible.
@@ -104,7 +106,7 @@ export const applyApiAuthGuards = (
   // The write contract leads every guard of a write route but the CORS answer: a
   // malformed mutation id is refused before a body, a session or a table is read.
   const honoWithGuards = applyApiIpCeiling(
-    applyRequestGuards(applyWriteContract(applyDataApiCors(honoWithHealth), app)),
+    applyRequestGuards(applyWriteContract(applyDataApiCors(honoWithHealth), app), env),
     app,
     auth !== undefined
   )

@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { migrationHintForRemovedActionsKey } from './actions/removed-keys'
 import { migrationHintForRemovedAnalyticsKey } from './analytics/removed-keys'
 import { readModelKeyHint } from './app-read-model-binding-validation'
 import { migrationHintForRemovedAuthKey } from './auth/removed-keys'
@@ -56,7 +57,7 @@ const RENAMED_DESIGN_COMPONENT_KEYS: ReadonlyMap<string, string> = new Map(
  * the shared modules every data component spreads (its `search` box), a data source (its `system` read
  * included), an `onSuccess`, a `sidebar`, a `comments` thread, the promoted
  * component types and the repurposed ones, then one module per area of the app (`tables`, `auth`,
- * `automations`, `connections`, `analytics`, `languages`, a page's `meta`, a page itself). `undefined` when none of
+ * `automations`, action templates, `connections`, `analytics`, `languages`, a page's `meta`, a page itself). `undefined` when none of
  * them knows the key.
  *
  * @param path - Dotted path of the node holding the key.
@@ -94,6 +95,7 @@ const HINT_LOOKUPS: readonly HintLookup[] = [
   (path, _discriminant, key) => migrationHintForRemovedTablesKey(path, key),
   (path, _discriminant, key) => migrationHintForRemovedAuthKey(path, key),
   (path, _discriminant, key) => migrationHintForRemovedAutomationsKey(path, key),
+  (path, _discriminant, key) => migrationHintForRemovedActionsKey(path, key),
   (path, _discriminant, key) => migrationHintForRemovedConnectionsKey(path, key),
   (path, _discriminant, key) => migrationHintForRemovedAnalyticsKey(path, key),
   (path, _discriminant, key) => migrationHintForRemovedLanguagesKey(path, key),

@@ -6,10 +6,10 @@
  */
 
 import { Data, Effect } from 'effect'
-import { runAsServerWrite } from '@/infrastructure/auth/better-auth/server-write-context'
 import type { ScimGroupRow, ScimUserRow } from './scim-resources'
 import type { App } from '@/domain/models/app'
 import type { createAuthInstance } from '@/infrastructure/auth/better-auth/auth'
+import type { AuthRuntime } from '@/infrastructure/auth/better-auth/server-runtime'
 
 /**
  * SCIM's reads and writes, through Better Auth's own adapters — the ones its
@@ -23,6 +23,12 @@ import type { createAuthInstance } from '@/infrastructure/auth/better-auth/auth'
 
 type AuthInstance = Readonly<ReturnType<typeof createAuthInstance>>
 export type ScimAuthContext = Awaited<AuthInstance['$context']>
+
+/**
+ * Runs one write as the server's own, inside the library's endpoint context;
+ * handed in from the auth runtime the composition root loaded at boot.
+ */
+export type ScimServerWrite = AuthRuntime['runAsServerWrite']
 
 /** The reason a deactivated account carries, shown nowhere a stranger can read. */
 const DEACTIVATED_REASON = 'Deactivated by the identity provider'
@@ -104,7 +110,8 @@ export const UNVERIFIED_ACCOUNT_DETAIL =
  */
 export const createUser = async (
   ctx: ScimAuthContext,
-  data: { readonly email: string; readonly name: string }
+  data: { readonly email: string; readonly name: string },
+  runAsServerWrite: ScimServerWrite
 ): Promise<ScimUserRow> =>
   (await runAsServerWrite(ctx, () =>
     ctx.internalAdapter.createUser(

@@ -7,12 +7,7 @@
 
 import { isProductionNodeEnv } from '@/domain/models/process-env/dev-mode'
 import { isPublicOriginEnv } from '@/domain/models/process-env/public-origin'
-
-/**
- * The process environment, read through an alias: the build's `define`
- * replaces a literal `process.env.NODE_ENV`, and this must be the deployer's.
- */
-const { env } = process
+import { renderEnv } from '@/presentation/render/page/render-env'
 
 /**
  * Whether plain-http origins are dropped: the deployment is reachable from
@@ -21,7 +16,13 @@ const { env } = process
  * never set `NODE_ENV`, so the address is what decides; `NODE_ENV=production`
  * still drops them behind a loopback bind, as it always has.
  */
-const dropsPlainHttp = (): boolean => isPublicOriginEnv(env) || isProductionNodeEnv(env['NODE_ENV'])
+const dropsPlainHttp = (): boolean => {
+  // The render's environment record, never a literal `NODE_ENV` member read off
+  // the process: the build's `define` replaces that one, and this must be the
+  // deployer's.
+  const env = renderEnv()
+  return isPublicOriginEnv(env) || isProductionNodeEnv(env['NODE_ENV'])
+}
 
 /**
  * The `onSuccess.allowOrigins` list a page is handed: the config's list, less

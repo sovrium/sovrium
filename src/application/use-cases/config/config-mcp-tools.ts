@@ -52,6 +52,8 @@
  * @see [internal ref] (A8)
  */
 
+import { servedEngineToolName } from '@/domain/models/app/auth/mcp-tool-name-service'
+
 // ---------------------------------------------------------------------------
 // Tool definitions
 // ---------------------------------------------------------------------------
@@ -147,6 +149,36 @@ export const configToolName = (
   appName: string,
   suffix: ConfigToolSuffix | ConfigWriteToolSuffix
 ): string => `${appName}_config_${suffix}`
+
+/**
+ * The name a client is SHOWN for one config tool, on every transport: the same
+ * rule as every other MCP tool (`servedEngineToolName`), so an app named
+ * `@acme/crm` serves `acme_crm_config_status`.
+ */
+export const servedConfigToolName = (
+  appName: string,
+  suffix: ConfigToolSuffix | ConfigWriteToolSuffix
+): string => servedEngineToolName(configToolName(appName, suffix))
+
+/** `tools` under the names a client is shown for them. */
+export const asServedConfigTools = (
+  tools: ReadonlyArray<ConfigToolDefinition>
+): ReadonlyArray<ConfigToolDefinition> =>
+  tools.map((tool) => ({ ...tool, name: servedEngineToolName(tool.name) }))
+
+/**
+ * The full name of the config tool a client called `served`, or `undefined`
+ * when it names none of this app's tools. Takes the same `writeEnabled` as
+ * {@link compileConfigTools}.
+ */
+export const configToolNamedAs = (
+  appName: string,
+  served: string,
+  options: ConfigToolCompileOptions = {}
+): string | undefined =>
+  [...CONFIG_TOOL_SUFFIXES, ...(options.writeEnabled === true ? CONFIG_WRITE_TOOL_SUFFIXES : [])]
+    .map((suffix) => configToolName(appName, suffix))
+    .find((full) => servedEngineToolName(full) === served)
 
 /**
  * The write tools' descriptions.

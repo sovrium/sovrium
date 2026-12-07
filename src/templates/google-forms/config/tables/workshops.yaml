@@ -149,9 +149,6 @@ views:
     groupBy:
       field: track
 
-# The assistant may read the workshops to answer questions about them.
-aiAccess: true
-
 # The organisers plan the workshops; only an admin removes one, since its
 # registrations go with it.
 permissions:

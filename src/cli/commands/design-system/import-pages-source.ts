@@ -31,6 +31,7 @@
 import { lstat, readdir, stat } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, normalize, relative, resolve, sep } from 'node:path'
 import { refuse } from '@/cli/commands/app-prelude'
+import { parseJsonRecord } from '@/domain/kernel/format/json-text'
 
 /** The design tools whose page drawings the import reads, as `--from` names them. */
 export const PAGE_FORMATS = ['claude-design', 'figma', 'penpot'] as const
@@ -153,17 +154,8 @@ const joinPath = (folder: string, name: string): string =>
 /** Whether the bytes of a JSON file name the Figma page document format. */
 const isFigmaPageBytes = (bytes: Uint8Array | undefined): boolean => {
   if (bytes === undefined) return false
-  try {
-    const parsed = JSON.parse(new TextDecoder().decode(bytes)) as unknown
-    return (
-      typeof parsed === 'object' &&
-      parsed !== null &&
-      (parsed as Readonly<Record<string, unknown>>)['format'] === FIGMA_PAGE_FORMAT
-    )
-  } catch {
-    // Not JSON at all: certainly not a Figma page document.
-    return false
-  }
+  // Not a JSON object at all: certainly not a Figma page document.
+  return parseJsonRecord(bytes)?.['format'] === FIGMA_PAGE_FORMAT
 }
 
 /** The tool's files in one folder of a view: page documents, Penpot files, or a canvas project. */

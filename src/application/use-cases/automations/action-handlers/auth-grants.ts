@@ -45,7 +45,7 @@
 import { Effect } from 'effect'
 import { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import { UserAccessRepository } from '@/application/ports/repositories/auth/user-access-repository'
-import { grantRecordsRefusal } from '@/application/use-cases/tables/mint-user-access-grant'
+import { grantRecordsRefusal } from '@/application/use-cases/tables/user-access-grants'
 import { SYSTEM_USER_ID } from '@/domain/models/app/auth/guest-session'
 import {
   validateUserAccessChange,

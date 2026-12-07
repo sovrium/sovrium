@@ -362,7 +362,7 @@ export const handleBrowserAgent = decodedHandler(
       }
       return yield* parked === undefined ? startFresh(run) : resumeParked(run, parked)
     }).pipe(
-      Effect.map((outcome) => withMaskedAddresses(outcome, app, runContext)),
+      Effect.flatMap((outcome) => withMaskedAddresses(outcome, app, runContext)),
       Effect.withSpan('automations.handle-browser-agent', { attributes: actionAttributes(action) })
     )
 )

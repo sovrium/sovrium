@@ -13,6 +13,7 @@ import {
   type ApprovalDecisionClaims,
   type UnsubscribeClaims,
 } from '@/application/ports/services/email-link-tokens'
+import { parseJsonRecord } from '@/domain/kernel/format/json-text'
 import { deriveSubkey } from '@/infrastructure/crypto/root-secret'
 
 /** How long an unsubscribe link stays good. */
@@ -62,15 +63,10 @@ export const parseUnsubscribeClaims = (
   now: number
 ): UnsubscribeClaims | undefined => {
   if (text === undefined) return undefined
-  try {
-    const parsed = JSON.parse(text) as Record<string, unknown>
-    const { a, c, m, e } = parsed
-    if (typeof a !== 'string' || typeof c !== 'string' || typeof m !== 'string') return undefined
-    if (typeof e !== 'number' || e < now) return undefined
-    return { address: a, category: c, ref: m }
-  } catch {
-    return undefined
-  }
+  const { a, c, m, e } = parseJsonRecord(text) ?? {}
+  if (typeof a !== 'string' || typeof c !== 'string' || typeof m !== 'string') return undefined
+  if (typeof e !== 'number' || e < now) return undefined
+  return { address: a, category: c, ref: m }
 }
 
 /** Parse opened approval-decision claims, refusing a malformed payload (an expiry is the caller's). */
@@ -78,15 +74,10 @@ export const parseApprovalDecisionClaims = (
   text: string | undefined
 ): ApprovalDecisionClaims | undefined => {
   if (text === undefined) return undefined
-  try {
-    const { k, r, u, d, e } = JSON.parse(text) as Record<string, unknown>
-    if (k !== 'approval-decision' || typeof r !== 'string' || typeof u !== 'string')
-      return undefined
-    if ((d !== 'approve' && d !== 'reject') || typeof e !== 'number') return undefined
-    return { request: r, recipient: u, decision: d, expiresAt: e }
-  } catch {
-    return undefined
-  }
+  const { k, r, u, d, e } = parseJsonRecord(text) ?? {}
+  if (k !== 'approval-decision' || typeof r !== 'string' || typeof u !== 'string') return undefined
+  if ((d !== 'approve' && d !== 'reject') || typeof e !== 'number') return undefined
+  return { request: r, recipient: u, decision: d, expiresAt: e }
 }
 
 /** Seal and open approval-decision links under their own key. */
@@ -112,15 +103,11 @@ export const parseAccessRequestDecisionClaims = (
   text: string | undefined
 ): AccessRequestDecisionClaims | undefined => {
   if (text === undefined) return undefined
-  try {
-    const { k, r, u, d, e } = JSON.parse(text) as Record<string, unknown>
-    if (k !== 'access-request-decision' || typeof r !== 'string' || typeof u !== 'string')
-      return undefined
-    if ((d !== 'approve' && d !== 'decline') || typeof e !== 'number') return undefined
-    return { request: r, recipient: u, decision: d, expiresAt: e }
-  } catch {
+  const { k, r, u, d, e } = parseJsonRecord(text) ?? {}
+  if (k !== 'access-request-decision' || typeof r !== 'string' || typeof u !== 'string')
     return undefined
-  }
+  if ((d !== 'approve' && d !== 'decline') || typeof e !== 'number') return undefined
+  return { request: r, recipient: u, decision: d, expiresAt: e }
 }
 
 /** Seal and open access-request decision links under their own key. */

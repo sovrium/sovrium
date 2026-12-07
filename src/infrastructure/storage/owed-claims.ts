@@ -18,13 +18,14 @@
  */
 
 import { Clock, Effect } from 'effect'
+import { isAbandonedS3Request } from '@/domain/errors/s3-timeout-error'
 import { fileStorageMetadataTable } from '@/infrastructure/database/drizzle/dialect-schema'
 import { withPromiseTransaction } from '@/infrastructure/database/transaction'
 import { logError } from '@/infrastructure/logging/logger'
 import { claimRow, deleteStaleClaims, isSentClaim, type CatalogClaim } from './catalog-claim'
 import { oweByteDeletes } from './owed-ledger'
 import { releaseStaleHoldsIn } from './replace-hold'
-import { ABANDONED_UPLOAD_WAIT_MS, isAbandonedS3Request } from './s3-call-policy'
+import { ABANDONED_UPLOAD_WAIT_MS } from './s3-call-policy'
 import { attemptStorage, logThenSwallow, storeCodeOf, toStorageError } from './storage-attempt'
 import { owingStoreOf, type OwingStore } from './store-identity'
 import type { StorageError } from '@/application/ports/services/storage-service'

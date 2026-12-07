@@ -30,6 +30,7 @@ import {
 import { throwIfPageFaultInjected } from '@/presentation/api/runtime/page-fault-injection'
 import { watchPageRead } from '@/presentation/api/runtime/page-read-failure'
 import { regionsAskedOf, regionsRun } from '@/presentation/api/runtime/region-partial'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import { absolutizeSharingImage } from '@/presentation/render/page/sharing-image-address'
 import { resolveRequestBaseUrl } from '../runtime/request-origin'
 import { callerTableReaders } from './caller-table-reader'
@@ -226,7 +227,7 @@ export async function renderWithCache(
   reqCtx: PageRequestContext,
   c: Context
 ): Promise<Response | undefined> {
-  throwIfPageFaultInjected(c.req.path)
+  throwIfPageFaultInjected(c)
   const asked = regionsAskedOf(c)
   if (asked === 'refused')
     return c.text('Bad Request', 400, { 'Cache-Control': 'private, no-store' })
@@ -253,6 +254,15 @@ const withRegionsAsked = async (
   return { regions, renderCtx: { ...readers, regions: regions?.request } }
 }
 
+/** {@link decidePageCache} for `c`, read against the environment of the server answering it. */
+const cacheDecisionFor = (
+  c: Context,
+  config: HonoAppConfig,
+  path: string,
+  renderCtx: Parameters<typeof decidePageCache>[2]
+): ReturnType<typeof decidePageCache> =>
+  decidePageCache(config.app, path, { ...renderCtx, ...credentialOf(c, config) }, requestEnv(c))
+
 /** {@link renderWithCache}, for a request that asks for the page (`asked` absent) or some of its regions. */
 async function answerPage(
   config: HonoAppConfig,
@@ -265,7 +275,7 @@ async function answerPage(
   // none, and is answered 503 when that read failed (`page-read-failure.ts`).
   const { renderCtx: readers, readFailed } = watchedRenderContext(c, config, reqCtx)
   const { regions, renderCtx } = await withRegionsAsked(app, asked, readers)
-  const decision = decidePageCache(app, path, { ...renderCtx, ...credentialOf(c, config) })
+  const decision = cacheDecisionFor(c, config, path, renderCtx)
   // Its own read failed: the page saying so, answered 503 and never stored.
   const send = pageSender(config, decision.classification.page, c, { ...reqCtx, regions })
   // A page that reads the app's data counts once against its address's ceiling, at the door

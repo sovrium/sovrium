@@ -10,6 +10,7 @@ import {
   resolveSecretInString,
 } from '@/application/use-cases/automations/resolve-env-vars'
 import { constantTimeEqual } from '@/presentation/api/runtime/constant-time-equal'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import { webhookNotFound } from './webhook-refusals'
 import type { App } from '@/domain/models/app'
 import type { Trigger } from '@/domain/models/app/automations/trigger'
@@ -55,7 +56,7 @@ export const answerVerificationHandshake = (
   if (mode === undefined && getIsEventMethod) return undefined
   const expected = resolveSecretInString(
     verification.verifyToken,
-    buildEnvLookup(app.env, process.env)
+    buildEnvLookup(app.env, requestEnv(c))
   )
   const challenge = c.req.query('hub.challenge') ?? ''
   const valid = mode === 'subscribe' && presentsToken(c, expected) && isEchoable(challenge)

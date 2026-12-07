@@ -175,8 +175,7 @@ export function buildCrudIslandProps(ctx: CrudIslandPropsInput): string {
  * not opt into auto-save (preserving the default manual-save behavior).
  */
 export function readAutoSaveConfig(component?: Component): AutoSaveConfig | undefined {
-  const componentRecord = (component ?? {}) as Record<string, unknown>
-  return componentRecord['autoSave'] as AutoSaveConfig | undefined
+  return component !== undefined && 'autoSave' in component ? component.autoSave : undefined
 }
 
 /** The island props of a form whose submit runs an automation. */

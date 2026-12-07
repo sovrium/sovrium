@@ -20,8 +20,8 @@
  * - **A sign-in is waiting on a page of its own**: the code field takes focus
  *   as the page opens, the reader having just typed a password elsewhere.
  * - **Where that sign-in was headed**, kept on the server beside the attempt:
- *   a code form naming no `onSuccess.navigate` sends the reader there once the
- *   code is right. Never read from the page's own address.
+ *   the code form sends the reader there once the code is right, ahead of its
+ *   own `onSuccess`. Never read from the page's own address.
  *
  * Runs on the tree with its references already inlined, so a code form placed
  * through a template or a library block is reached like any other.

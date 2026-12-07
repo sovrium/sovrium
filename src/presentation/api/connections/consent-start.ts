@@ -10,6 +10,7 @@ import { Effect } from 'effect'
 import { saveOAuthState } from '@/application/use-cases/connections/oauth-state'
 import { generateCodeVerifier, generateOAuthState } from '@/domain/kernel/identity/pkce'
 import { logError } from '@/infrastructure/logging/logger'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import { connectionError } from './error-envelopes'
 import { buildAuthorizeUrl, isPkceActive, resolveOAuth2PropsEnv } from './oauth-flow'
 import { requireAuthCodeFields, type OAuth2Props } from './oauth2-props'
@@ -49,7 +50,7 @@ export const openConsent = Effect.fn('connections.consent-open')(function* (
 > {
   const fieldsCheck = requireAuthCodeFields(
     c,
-    resolveOAuth2PropsEnv(input.props, app),
+    resolveOAuth2PropsEnv(input.props, app, requestEnv(c)),
     `/api/connections/${input.name}/callback`
   )
   if ('response' in fieldsCheck) return { response: fieldsCheck.response }

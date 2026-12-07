@@ -25,6 +25,7 @@ import {
   resolveSystemOptions,
   type SystemOptionReaders,
 } from '@/presentation/render/resolve/system-option-source-resolver'
+import { componentFields } from './component-rewrite'
 import { resolveFilters, scopeTablesOf } from './current-user-resolver'
 import { withFilterBarFields } from './filter-bar-fields-resolver'
 import { readRowsForCaller } from './record-read-gate'
@@ -298,10 +299,10 @@ async function resolveFormFieldSources(
 /** Resolve ONE field's `optionsSource`, stripping the binding. */
 async function resolveFormField(field: unknown, ctx: SelectOptionSourceContext): Promise<unknown> {
   if (typeof field !== 'object' || field === null) return field
-  const source = (field as Record<string, unknown>)['optionsSource']
+  const source = componentFields(field)['optionsSource']
   if (typeof source !== 'object' || source === null) return field
 
-  const { optionsSource: _resolved, ...rest } = field as Record<string, unknown>
+  const { optionsSource: _resolved, ...rest } = componentFields(field)
   const options = await resolveBindingOptions(
     source as SelectOptionSource | SelectSystemOptionSource,
     ctx

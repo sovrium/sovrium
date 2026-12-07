@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import {
   declaresTranslatable,
   recordLanguageOrder,
@@ -52,9 +53,8 @@ export const withLanguageTargets = (
     translatable.has(name) ? codes.map((code) => `${name}.${code}`) : []
   const added = fields.tableFields.flatMap((name) =>
     targetsOf(name).map((target, index) => {
-      const { required: _required, ...meta } = (fields.fieldMeta[name] ?? {}) as Readonly<
-        Record<string, unknown>
-      >
+      const entry = fields.fieldMeta[name]
+      const { required: _required, ...meta } = isRecord(entry) ? entry : {}
       const label = typeof meta['label'] === 'string' ? meta['label'] : name
       const code = codes[index] ?? ''
       return [target, { ...meta, label: `${label} (${languageLabel(languages, code)})` }] as const

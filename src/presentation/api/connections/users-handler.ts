@@ -5,9 +5,8 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { Data, Effect } from 'effect'
-import { ConnectionRepository } from '@/application/ports/repositories/connections/connection-repository'
-import { ConnectionTokenRepository } from '@/application/ports/repositories/connections/connection-token-repository'
+import { Effect } from 'effect'
+import { listConnectionUsers } from '@/application/use-cases/connections/connection-row-actions'
 import { getUserRole, getUserRoles } from '@/application/use-cases/tables/user-role'
 import { connectionUsersResponseSchema } from '@/domain/models/api/connections'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
@@ -48,11 +47,6 @@ import type { Context } from 'hono'
  *     role promotion) and should not appear in the connected-users
  *     roster.
  */
-class UsersHandlerError extends Data.TaggedError('UsersHandlerError')<{
-  readonly operation: string
-  readonly cause: unknown
-}> {}
-
 interface ConnectionDef {
   readonly name: string
   readonly type: string
@@ -101,24 +95,6 @@ const dropAdminUsers = <T extends { readonly userId: string }>(app: App, entries
     ),
     (roles) => entries.filter((entry) => !isAdminEquivalent(roles.get(entry.userId) ?? '', app))
   )
-
-/** Every user holding a token of the connection called `name`. */
-const listConnectionUsers = (name: string) =>
-  Effect.gen(function* () {
-    const connRepo = yield* ConnectionRepository
-    const row = yield* connRepo
-      .findByName(name)
-      .pipe(Effect.mapError((cause) => new UsersHandlerError({ operation: 'findByName', cause })))
-    if (row === undefined) return []
-    const tokenRepo = yield* ConnectionTokenRepository
-    return yield* tokenRepo
-      .listUsersForConnection({ connectionId: String(row['id']) })
-      .pipe(
-        Effect.mapError(
-          (cause) => new UsersHandlerError({ operation: 'listUsersForConnection', cause })
-        )
-      )
-  })
 
 export function handleListUsers(c: Context, app: App): Promise<Response> {
   return runHandlerEffect(

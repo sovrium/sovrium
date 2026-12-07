@@ -11,17 +11,11 @@
  * `interactive-components.ts` because that file already brushes against the
  * 400-line `max-lines` cap; extracting these builders keeps the dispatcher
  * itself focused on the registry shape (one `case 'link': …` arrow per
- * component-type) and lets the prestyle wiring grow without forcing the
- * dispatcher to host its own `Set<...>` vocabularies + per-component class
- * resolution.
+ * component-type).
  *
- * The shape mirrors the existing `buildButtonClassName` / `buildBadgeClassName`
- * / `buildAlertClassName` helpers that already live inside
- * `interactive-components.ts` — same `(componentRaw, authorClassName) =>
- * mergedClassName` signature, same "schema vocabulary → typed enum → helper
- * call" flow. Two helpers (link + icon) hit the threshold where extraction
- * pays off; status-badge / breadcrumb / pagination stay inlined where their
- * dispatchers live because they don't have shared vocabulary sets.
+ * Neither builder reads the component: the schema gives a link and an icon no
+ * style vocabulary of their own, so each paints its recipe's defaults under the
+ * author's className.
  */
 
 import { type ButtonVariant } from '@/presentation/design/button-default-classes'
@@ -31,9 +25,6 @@ import { yieldOutlineToAuthor } from '@/presentation/render/styling/outline-yiel
 import {
   computeIconClasses,
   computeLinkClasses,
-  type IconSize,
-  type IconTone,
-  type LinkVariant,
 } from '../../design/interactive-content-default-classes'
 
 /**
@@ -73,10 +64,6 @@ export const variantFromButtonClassName = (
     .find((variant) => variant !== undefined)
 }
 
-const LINK_VARIANTS = new Set<LinkVariant>(['default', 'subtle', 'destructive'])
-const ICON_SIZES = new Set<IconSize>(['sm', 'md', 'lg', 'xl'])
-const ICON_TONES = new Set<IconTone>(['default', 'muted', 'primary'])
-
 /**
  * Merge the recipe defaults with the author's `className` so the author wins
  * any same-property conflict. Shared across the component-registry renderers
@@ -114,9 +101,8 @@ export const mergePrestyle = (
   yieldOutlineToAuthor(resolveClasses(replaceDefaults ? '' : defaults, undefined, authorClassName))
 
 /**
- * Build the merged className for a `link` component. Validates the schema's
- * `variant` field against the prestyled vocabulary; unknown values fall back
- * to `computeLinkClasses`' own `'default'` so a typo doesn't crash.
+ * Build the merged className for a `link` component: the link recipe under the
+ * author's className.
  *
  * With the accessibility floor armed (`floorArmed`), the recipe's focus block
  * gives way on the same terms as the floor it replays: the floor already left
@@ -125,16 +111,11 @@ export const mergePrestyle = (
  * survive and hide the browser's focus outline.
  */
 export const buildLinkClassName = (
-  componentRaw: Record<string, unknown>,
   authorClassName: string | undefined,
   replaceDefaults = false,
   floorArmed = false
 ): string => {
-  const rawVariant = componentRaw['variant']
-  const variant = LINK_VARIANTS.has(rawVariant as LinkVariant)
-    ? (rawVariant as LinkVariant)
-    : undefined
-  const recipe = computeLinkClasses(variant ? { variant } : {})
+  const recipe = computeLinkClasses()
   return mergePrestyle(
     floorArmed ? floorGivingWayTo(recipe, authorClassName) : recipe,
     authorClassName,
@@ -143,27 +124,16 @@ export const buildLinkClassName = (
 }
 
 /**
- * Build the merged className for an `icon` component. Validates `iconSize`
- * and `tone` against the prestyled vocabularies; unknown values fall back
- * to `computeIconClasses`' own defaults (`md` / `default`).
+ * Build the merged className for an `icon` component: the icon recipe under
+ * the author's className.
  *
- * A pixel `props.size` (passed as `pixelSize`) with no `iconSize` drops the
- * size class, so the author's size is the one drawn.
+ * A pixel `props.size` (passed as `pixelSize`) drops the size class, so the
+ * author's size is the one drawn.
  */
 export const buildIconClassName = (
-  componentRaw: Record<string, unknown>,
   authorClassName: string | undefined,
   pixelSize?: unknown
-): string => {
-  const rawSize = componentRaw['iconSize']
-  const rawTone = componentRaw['tone']
-  const size = ICON_SIZES.has(rawSize as IconSize) ? (rawSize as IconSize) : undefined
-  const tone = ICON_TONES.has(rawTone as IconTone) ? (rawTone as IconTone) : undefined
-  // A pixel `props.size` with no `iconSize` is drawn at that size: a size
-  // class would beat the SVG's own width/height attributes at the cascade.
-  const sized = size !== undefined || pixelSize === undefined
-  return mergePrestyle(
-    computeIconClasses({ ...(size ? { size } : {}), ...(tone ? { tone } : {}), sized }),
-    authorClassName
-  )
-}
+): string =>
+  // A pixel `props.size` is drawn at that size: a size class would beat the
+  // SVG's own width/height attributes at the cascade.
+  mergePrestyle(computeIconClasses({ sized: pixelSize === undefined }), authorClassName)

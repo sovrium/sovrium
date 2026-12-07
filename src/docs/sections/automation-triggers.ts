@@ -223,7 +223,7 @@ export const automationTriggers = defineSection({
         'manual trigger',
         'requiredRole',
         'inputSchema',
-        'aiAccess',
+        'MCP tool',
         'automation-call trigger',
         'sub-workflow',
         'automation-failure trigger',

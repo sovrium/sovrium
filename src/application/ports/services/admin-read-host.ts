@@ -6,6 +6,7 @@
  */
 
 import { Context, type Effect } from 'effect'
+import type { LocalAiProbe } from './local-ai-probe'
 import type { StorageFootprintRepository } from '@/application/ports/repositories/admin/storage-footprint-repository'
 import type { StorageService } from '@/application/ports/services/storage-service'
 import type { KeptServerFailureReport } from '@/domain/kernel/url/issue-report-address'
@@ -48,11 +49,12 @@ export class AdminReadHost extends Context.Service<
      * The environmental footprint body for `app`, assembled from the live
      * telemetry, the database footprint and the object store's total. Validated
      * by the read against its wire schema. Both stores are read off the domain
-     * services the read runs on, never built per call.
+     * services the read runs on, never built per call; the local model's
+     * reachability through the probe port.
      */
     readonly footprintOverview: (
       app: App
-    ) => Effect.Effect<unknown, never, StorageService | StorageFootprintRepository>
+    ) => Effect.Effect<unknown, never, StorageService | StorageFootprintRepository | LocalAiProbe>
     /**
      * Encode rows as CSV text, header row first (written even for zero rows),
      * in `columns` order — the one encoder every CSV export shares, so an HTTP

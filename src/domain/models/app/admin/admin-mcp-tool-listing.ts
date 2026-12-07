@@ -7,49 +7,38 @@
 
 /**
  * Pure, display-only MCP tool listing for the admin dashboard's **MCP** docs
- * page (the admin dashboard MCP connect requirement / system docs).
+ * page and `GET /api/admin/mcp/tools`.
  *
- * The MCP server (`/mcp`) exposes a config-derived tool catalog: one tool per
- * `(table, operation)` pair, per action template, and per manual-trigger
- * automation that opts into `aiAccess`. The authoritative wire-format compiler
- * is `src/infrastructure/server/route-setup/mcp/tool-compiler.ts` (`compileMcpTools`),
- * but that lives in the infrastructure layer and emits full JSON-Schema input
- * shapes. The MCP docs PAGE only needs to *show the operator which tools their
- * config exposes* — names + a one-line description + a category — so this domain
- * util re-derives the same `name` convention without the wire-format weight, and
- * is therefore safe to import from the application surface builder (which may not
- * reach into infrastructure).
+ * The MCP server (`/mcp`) compiles the config's whole catalogue: five tools per
+ * table (`read`, `list`, `create`, `update`, `delete`) and one per automation
+ * with a manual trigger. Which of them one account is OFFERED is decided per
+ * caller, by the same table and trigger permissions as the records API; this
+ * listing shows the operator the catalogue itself, never one account's view.
+ * The authoritative wire-format compiler is `compileMcpTools`
+ * (`presentation/api/mcp/tool-compiler.ts`); this domain module re-derives the
+ * same names and descriptions through the shared builders of
+ * `auth/mcp-tool-name-service`, so the application layer can read it.
  *
- * It is intentionally a faithful name-mirror of `compileMcpTools`: the tool
- * `name`s here MUST match what the server actually advertises, so an operator
- * reading the docs and an AI reading `tools/list` see the same identifiers.
+ * A table whose rows live in an outside database is no tool, and an action
+ * template is never one.
  */
 
 import {
-  buildActionToolDescription,
+  TABLE_TOOL_OPERATIONS,
   buildAutomationToolDescription,
+  buildAutomationToolName,
   buildTableToolDescription,
   buildTableToolName,
-  isAiAccessEnabled,
-} from '@/domain/models/app/auth/ai-access'
+  servedToolName,
+} from '@/domain/models/app/auth/mcp-tool-name-service'
 import type { App } from '@/domain/models/app'
-import type { AiAccess, AiAccessOperation } from '@/domain/models/app/auth/ai-access'
-
-/** The five CRUD operations a table exposes to MCP when `aiAccess` is on (default set). */
-const DEFAULT_TABLE_OPERATIONS: ReadonlyArray<AiAccessOperation> = [
-  'read',
-  'list',
-  'create',
-  'update',
-  'delete',
-]
 
 /** The display category a tool belongs to (drives the docs-page grouping). */
-export type McpToolCategory = 'table' | 'action' | 'automation'
+export type McpToolCategory = 'table' | 'automation'
 
 /** One config-derived MCP tool, projected for display on the MCP docs page. */
 export interface McpToolListing {
-  /** The exact tool name the server advertises (`{appName}_{...}`). */
+  /** The exact tool name the server advertises (`servedToolName` of `{appName}_{...}`). */
   readonly name: string
   /** Which config entity the tool derives from — drives the docs-page grouping. */
   readonly category: McpToolCategory
@@ -57,77 +46,35 @@ export interface McpToolListing {
   readonly description: string
 }
 
-/** Resolve a table's exposed operations (declared subset, else all five CRUD verbs). */
-function resolveOperations(access: AiAccess | undefined): ReadonlyArray<AiAccessOperation> {
-  if (access === undefined || typeof access === 'boolean') return DEFAULT_TABLE_OPERATIONS
-  return access.operations ?? DEFAULT_TABLE_OPERATIONS
-}
+/** Every table's five tools, as `compileMcpTools` names and describes them. */
+const listTableTools = (app: App): ReadonlyArray<McpToolListing> =>
+  (app.tables ?? [])
+    // A table with a `source` lives in an outside database and offers no tool.
+    .filter((table) => table.source === undefined)
+    .flatMap((table) =>
+      TABLE_TOOL_OPERATIONS.map((operation) => ({
+        name: servedToolName(buildTableToolName(app.name, table.name, operation), operation),
+        category: 'table' as const,
+        description: buildTableToolDescription(table.name, operation),
+      }))
+    )
 
-/**
- * Mirror `compileMcpTools`' table-tool naming + description.
- *
- * The description comes from the SHARED {@link buildTableToolDescription} the
- * wire compiler also calls, because this listing's whole job is to show the
- * operator what their AI client actually receives. A description that reads
- * well here but differs from the wire is worse than no listing at all — which
- * is exactly what happened while this function inlined the default sentence and
- * silently dropped the author's `aiAccess.description` override.
- */
-function listTableTools(appName: string, app: App): ReadonlyArray<McpToolListing> {
-  return (app.tables ?? []).flatMap((table) => {
-    if (!isAiAccessEnabled(table.aiAccess)) return []
-    return resolveOperations(table.aiAccess).map((operation) => ({
-      name: buildTableToolName(appName, table.name, operation),
-      category: 'table' as const,
-      description: buildTableToolDescription(table.name, operation, table.aiAccess),
+/** Every manual automation's tool, as `compileMcpTools` names and describes it. */
+const listAutomationTools = (app: App): ReadonlyArray<McpToolListing> =>
+  (app.automations ?? [])
+    .filter((automation) => automation.triggers.some((trigger) => trigger.type === 'manual'))
+    .map((automation) => ({
+      name: servedToolName(buildAutomationToolName(app.name, automation.name)),
+      category: 'automation' as const,
+      description: buildAutomationToolDescription(automation.name, automation.description),
     }))
-  })
-}
-
-/** Mirror `compileMcpTools`' action-template naming + description (identical to the wire). */
-function listActionTools(appName: string, app: App): ReadonlyArray<McpToolListing> {
-  return (app.actions ?? []).flatMap((template) => {
-    if (!isAiAccessEnabled(template.aiAccess)) return []
-    return [
-      {
-        name: `${appName}_action_${template.name}`,
-        category: 'action' as const,
-        description: buildActionToolDescription(template.name, template.aiAccess),
-      },
-    ]
-  })
-}
-
-/** Mirror `compileMcpTools`' automation naming (manual triggers only) + description. */
-function listAutomationTools(appName: string, app: App): ReadonlyArray<McpToolListing> {
-  return (app.automations ?? []).flatMap((automation) => {
-    if (!isAiAccessEnabled(automation.aiAccess)) return []
-    if (!automation.triggers.some((trigger) => trigger.type === 'manual')) return []
-    return [
-      {
-        name: `${appName}_automation_${automation.name}`,
-        category: 'automation' as const,
-        description: buildAutomationToolDescription(automation.name, automation.aiAccess),
-      },
-    ]
-  })
-}
 
 /**
- * List the MCP tools the running app config exposes, in the same source order
- * the server compiles them (tables → actions → automations). Returns an empty
- * array when no config entity opts into `aiAccess` — the docs page renders its
- * "no tools exposed yet" guidance state in that case.
- *
- * The tool `name`s are a faithful mirror of
- * `compileMcpTools` (`infrastructure/.../mcp/tool-compiler.ts`) so the docs an
- * operator reads match the identifiers an AI discovers over `tools/list`.
+ * List the MCP tools the running app config compiles, in the order the server
+ * compiles them (tables, then automations). Empty for a config with no table
+ * and no manual automation: the docs page renders its own empty state then.
  */
-export function listMcpTools(app: App): ReadonlyArray<McpToolListing> {
-  const appName = app.name
-  return [
-    ...listTableTools(appName, app),
-    ...listActionTools(appName, app),
-    ...listAutomationTools(appName, app),
-  ]
-}
+export const listMcpTools = (app: App): ReadonlyArray<McpToolListing> => [
+  ...listTableTools(app),
+  ...listAutomationTools(app),
+]

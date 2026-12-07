@@ -24,6 +24,7 @@
  * so it is stripped before inference; the text it protected is kept as text.
  */
 
+import { isValidEmail } from '@/domain/kernel/sanitize/email-validation'
 import { INFERRED_KINDS } from './field-type-mappings'
 
 /** One inferred column kind. */
@@ -40,7 +41,6 @@ const CURRENCY = /^[$€£]\s?-?\d{1,3}(?:,?\d{3})*(?:\.\d+)?$/
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 const DATETIME = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?$/
 const TIME = /^\d{2}:\d{2}(?::\d{2})?$/
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const URL_VALUE = /^https?:\/\/\S+$/i
 
 /** The characters a spreadsheet guards with a leading apostrophe. */
@@ -68,7 +68,7 @@ const TEXT_FITS: Readonly<Record<InferredKind, (text: string) => boolean>> = {
   date: (text) => DATE.test(text) && isRealDate(text),
   datetime: (text) => DATETIME.test(text) && isRealDate(text),
   time: (text) => TIME.test(text),
-  email: (text) => EMAIL.test(text),
+  email: isValidEmail,
   url: (text) => URL_VALUE.test(text),
   'list-validation': () => false,
   'checkbox-validation': () => false,

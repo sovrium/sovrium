@@ -5,6 +5,8 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { parseJsonText } from '../format/json-text'
+
 /**
  * True when the `Content-Type` header (any casing — RFC 7230 §3.2 makes HTTP
  * field names case-insensitive) declares a JSON media type. Matches the
@@ -33,15 +35,12 @@ export const parseJsonResponseBody = (
 ): unknown => {
   if (body === undefined || body === '') return undefined
   const looksJson = isJsonContentType(headers)
-  try {
-    // The response shape is arbitrary upstream JSON (no single schema
-    // applies); we expose it as an opaque object for dotted-path templating.
-    const parsed: unknown = JSON.parse(body)
-    if (typeof parsed === 'object' && parsed !== null) return parsed
-    // Bare JSON primitive — only surface it when the header explicitly says
-    // JSON; otherwise leave non-JSON responses untouched.
-    return looksJson ? parsed : undefined
-  } catch {
-    return undefined
-  }
+  // The response shape is arbitrary upstream JSON (no single schema
+  // applies); we expose it as an opaque object for dotted-path templating.
+  // Text that is no JSON parses to `undefined`, the answer either branch gives.
+  const parsed = parseJsonText(body)
+  if (typeof parsed === 'object' && parsed !== null) return parsed
+  // Bare JSON primitive — only surface it when the header explicitly says
+  // JSON; otherwise leave non-JSON responses untouched.
+  return looksJson ? parsed : undefined
 }

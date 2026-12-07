@@ -24,6 +24,7 @@
 
 import { sql } from 'drizzle-orm'
 import { Data, Effect } from 'effect'
+import { parseJsonOr } from '@/domain/kernel/format/json-text'
 import {
   recordTitleFields,
   recordTitleOf,
@@ -61,12 +62,7 @@ export interface RecordAttachmentLink {
  */
 const parseCell = (raw: unknown): unknown => {
   if (typeof raw !== 'string' || !(raw.startsWith('[') || raw.startsWith('{'))) return raw
-  try {
-    // @effect-diagnostics effect/preferSchemaOverJson:off
-    return JSON.parse(raw)
-  } catch {
-    return raw
-  }
+  return parseJsonOr(raw, raw)
 }
 
 /**

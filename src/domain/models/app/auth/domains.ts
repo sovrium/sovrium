@@ -6,6 +6,7 @@
  */
 
 import { Schema } from 'effect'
+import { parseUrl } from '@/domain/kernel/url/parse-url'
 
 /**
  * Claimed email domains (`auth.domains`).
@@ -131,12 +132,8 @@ export type AuthDomains = Schema.Schema.Type<typeof AuthDomainsSchema>
 
 /** The ASCII (`xn--`) form of a domain written with other characters, or `undefined`. */
 const asciiFormOf = (value: string): string | undefined => {
-  try {
-    const ascii = new URL(`http://${value}`).hostname
-    return ascii === value.toLowerCase() ? undefined : ascii
-  } catch {
-    return undefined
-  }
+  const ascii = parseUrl(`http://${value}`)?.hostname
+  return ascii === undefined || ascii === value.toLowerCase() ? undefined : ascii
 }
 
 const allowedShapeRefusal = (value: string): true | string => {

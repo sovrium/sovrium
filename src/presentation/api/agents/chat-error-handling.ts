@@ -132,12 +132,12 @@ export interface ChatErrorConfig {
 }
 
 /**
- * Read the chat error-handling env vars from `process.env`. All three are
+ * Read the chat error-handling env vars from `env`. All three are
  * optional. The timeout and the retries default to "disabled"; the message
  * length defaults to a cap on a hosted provider and to no limit on a local one.
  */
 export const resolveChatErrorConfig = (
-  env: Readonly<Record<string, string | undefined>> = process.env
+  env: Readonly<Record<string, string | undefined>>
 ): ChatErrorConfig => ({
   timeoutMs: parsePositiveIntEnv(env.AI_CHAT_TIMEOUT),
   maxMessageLength: resolveChatMaxMessageLength(env),

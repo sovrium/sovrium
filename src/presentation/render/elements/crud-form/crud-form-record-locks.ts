@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { lockedOnRecord, nextValuesOf, recordLocked } from '@/presentation/design/locks-verdict'
 import type { ResolvedFieldDef } from './crud-form-types'
 
@@ -46,8 +47,8 @@ export function withHeldLabels<T extends ResolvedFieldDef>(
   fields: readonly T[],
   held: unknown
 ): readonly T[] {
-  if (typeof held !== 'object' || held === null) return fields
-  const labels = held as Readonly<Record<string, unknown>>
+  if (!isRecord(held)) return fields
+  const labels = held
   return fields.map((field) =>
     typeof labels[field.name] === 'string' ? { ...field, heldLabel: labels[field.name] } : field
   )

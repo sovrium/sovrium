@@ -10,6 +10,7 @@ import {
   OAuthClientError,
   OAuthClientRegistrar,
 } from '@/application/ports/services/oauth-client-registrar'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { SIGN_IN_CLIENT_SCOPES } from '@/domain/models/app/automations/actions/auth/oauth-client-validation'
 import { Database, type DatabaseService } from '@/infrastructure/database/drizzle/layer'
 import type { Auth } from '@/domain/models/app/auth'
@@ -85,14 +86,10 @@ const metadataOf = (row: Readonly<Record<string, unknown>>): Readonly<Record<str
   const raw = row['metadata']
   if (typeof raw === 'object' && raw !== null) return raw as Readonly<Record<string, unknown>>
   if (typeof raw !== 'string') return {}
-  try {
-    const parsed: unknown = JSON.parse(raw)
-    return typeof parsed === 'object' && parsed !== null
-      ? (parsed as Readonly<Record<string, unknown>>)
-      : {}
-  } catch {
-    return {}
-  }
+  const parsed = parseJsonText(raw)
+  return typeof parsed === 'object' && parsed !== null
+    ? (parsed as Readonly<Record<string, unknown>>)
+    : {}
 }
 
 /**

@@ -14,7 +14,6 @@ import {
 import { redactEmail } from '@/domain/kernel/sanitize/email-redaction'
 import { readableAddress } from '@/domain/models/app/auth/anonymous-sign-in-service'
 import { isBanInForce } from '@/domain/models/app/auth/ban-standing-service'
-import { endAccountSessions, writeAccountBan } from '@/infrastructure/database/account-ban'
 import {
   authUsersTable,
   authSessionsTable,
@@ -27,6 +26,7 @@ import {
   type MembersOverDatabase,
 } from '@/infrastructure/database/drizzle/layer'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
+import { endBannedAccountAccess, endLiftedBanConnections, writeAccountBan } from '../../account-ban'
 import * as contactReads from './user-contact-repository-live'
 
 /**
@@ -223,8 +223,10 @@ const members: MembersOverDatabase<typeof AuthRepository> = {
   banUser: (db) => (userId: string, reason?: string) =>
     wrap(() => writeAccountBan(db, userId, reason)),
 
-  endUserSessions: (db) => (userId: string) =>
-    wrap(() => endAccountSessions(db, userId)).pipe(Effect.asVoid),
+  endUserSessions: (db, dialect) => (userId: string) =>
+    wrap(() => endBannedAccountAccess(db, dialect, userId)),
+  endUserConnections: (db, dialect) => (userId: string) =>
+    wrap(() => endLiftedBanConnections(db, dialect, userId)),
 
   unbanUser: (db) => (userId: string) =>
     wrap(() => {

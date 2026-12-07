@@ -34,12 +34,15 @@
  * nested binding's own template is left alone: its tokens name its own rows.
  */
 
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { parseJsonArrayCell, parseJsonObjectCell } from '@/domain/kernel/sql/sqlite-json-cell'
 import { parseBucketFileUrl } from '@/domain/kernel/url/bucket-file-url'
 import { isPublicAttachmentBucket } from '@/domain/models/app/buckets/bucket-file-access-validation'
 import { SYSTEM_BUCKET_NAME } from '@/domain/models/app/buckets/bucket-identity'
 import { resolveFieldBucket } from '@/domain/models/app/buckets/field-bucket'
 import { resolveStoragePublicAccess } from '@/domain/models/process-env/storage/storage-public-access'
+import { renderEnv } from '@/presentation/render/page/render-env'
+import { componentFields } from './component-rewrite'
 import type { SignFileUrl } from '@/application/ports/services/page-renderer'
 import type { App } from '@/domain/models/app'
 import type { Component } from '@/domain/models/app/pages/components'
@@ -70,8 +73,8 @@ const rewriteTokens = (text: string, columns: ReadonlySet<string>): string =>
 const rewriteTemplate = (value: unknown, columns: ReadonlySet<string>): unknown => {
   if (typeof value === 'string') return rewriteTokens(value, columns)
   if (Array.isArray(value)) return value.map((item) => rewriteTemplate(item, columns))
-  if (typeof value !== 'object' || value === null) return value
-  const node = value as Readonly<Record<string, unknown>>
+  if (!isRecord(value)) return value
+  const node = value
   return Object.fromEntries(
     Object.entries(node).map(([key, child]) => [
       key,
@@ -121,7 +124,7 @@ const firstFileOf = (value: unknown): StoredFile | undefined => {
   const first: unknown = Array.isArray(parsed) ? parsed[0] : parsed
   if (typeof first === 'string') return first === '' ? undefined : { key: first }
   return typeof first === 'object' && first !== null
-    ? fileFromObject(first as Readonly<Record<string, unknown>>)
+    ? fileFromObject(componentFields(first))
     : undefined
 }
 
@@ -200,7 +203,7 @@ export function attachmentAddressing(input: {
   const attachments = new Set(fields.filter((f) => ATTACHMENT_TYPES.has(f.type)).map((f) => f.name))
   const names = namedColumns(template, attachments)
   if (sign === undefined || names.size === 0) return undefined
-  const { defaultPublic } = resolveStoragePublicAccess(process.env)
+  const { defaultPublic } = resolveStoragePublicAccess(renderEnv())
   const columns: readonly ColumnAddress[] = [...names].map((field) => {
     const bucket = resolveFieldBucket(app, tableName, field) ?? SYSTEM_BUCKET_NAME
     const declared = app.buckets?.find((candidate) => candidate.name === bucket)
@@ -210,7 +213,8 @@ export function attachmentAddressing(input: {
     rewrite: <T>(tree: T): T => rewriteBound(tree, names) as T,
     address: async (row) => {
       const parts = await Promise.all(columns.map((column) => rowParts(row, column, sign)))
-      return Object.assign({}, row, ...parts) as Record<string, unknown>
+      const addressed: Record<string, unknown> = Object.assign({}, row, ...parts)
+      return addressed
     },
   }
 }

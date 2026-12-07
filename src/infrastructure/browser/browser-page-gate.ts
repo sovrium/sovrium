@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { parseUrl } from '@/domain/kernel/url/parse-url'
 import { sleep, StepError, type CdpSend } from './browser-cdp'
 import { settle } from './browser-page-find'
 import { decideSend, gatesSends, isExemptGesture, isSend } from './browser-send-gate'
@@ -40,13 +41,7 @@ export const failRequest = (
 ): Promise<unknown> =>
   send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' }, timeoutMs)
 
-const originOf = (url: string): string | undefined => {
-  try {
-    return new URL(url).origin
-  } catch {
-    return undefined
-  }
-}
+const originOf = (url: string): string | undefined => parseUrl(url)?.origin
 
 /** Continue a request the guard let through. */
 const continuePaused = async (

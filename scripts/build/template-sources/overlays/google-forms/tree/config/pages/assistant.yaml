@@ -1,8 +1,8 @@
 # An assistant that reads the registrations and the workshops: "summarise the
-# accessibility notes for the first session", "who is on the waitlist?", "what do the
-# electronics newcomers already own?". It reads as a member does, through
-# config/agents/registrations-assistant.yaml and each table's `aiAccess`, and
-# changes nothing.
+# accessibility notes for the first session", "who is on the waitlist?", "what
+# do the electronics newcomers already own?". It reads as the person asking,
+# through config/agents/registrations-assistant.yaml, and leaves changes to
+# the pages.
 #
 # It needs an AI provider at runtime: set AI_PROVIDER (`ollama` for a model
 # running on your own machine) and, if the provider needs one, AI_MODEL.

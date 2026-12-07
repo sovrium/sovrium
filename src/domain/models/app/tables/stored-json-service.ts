@@ -21,6 +21,7 @@
  * stays the string it was, and every other column passes unchanged.
  */
 
+import { parseJsonOr } from '@/domain/kernel/format/json-text'
 import { isUserListField } from './user-list-field-service'
 
 /**
@@ -46,14 +47,6 @@ export interface StoredJsonTable {
   }[]
 }
 
-const decoded = (value: string): unknown => {
-  try {
-    return JSON.parse(value) as unknown
-  } catch {
-    return value
-  }
-}
-
 /** `row` with every TEXT-stored list or JSON column of `table` decoded to its structure. */
 export const decodeStoredJsonColumns = (
   table: StoredJsonTable | undefined,
@@ -70,6 +63,8 @@ export const decodeStoredJsonColumns = (
   if (textColumns.length === 0) return row
   return {
     ...row,
-    ...Object.fromEntries(textColumns.map((column) => [column, decoded(row[column] as string)])),
+    ...Object.fromEntries(
+      textColumns.map((column) => [column, parseJsonOr(row[column] as string, row[column])])
+    ),
   }
 }

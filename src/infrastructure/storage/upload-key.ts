@@ -6,34 +6,12 @@
  */
 
 /**
- * Shared storage-key convention for file uploads.
- *
- * The public upload route (`POST /api/buckets/:name/files` → `persistUpload`)
- * and the admin console upload route (`POST /api/admin/buckets/:name/files`)
- * derive the storage key from the original filename with a random per-upload
- * UUID prefix: `<uuid>-<filename>`. The `sovrium seed` resolver (`@asset:file`
- * references) keeps the same shape with a derived prefix instead
- * (`buildSeededStorageKey`, below). The random prefix avoids filename collisions
- * across uploads while keeping the human-readable filename as a suffix for
- * debugging convenience; the download / signed-URL paths strip the prefix again
- * via `stripUuidPrefix` so the original filename surfaces in
- * `Content-Disposition`.
- *
- * Keeping this single helper as the source of truth means the admin echo
- * (`bucketFileItemSchema.key`) and any later download URL agree on exactly the
- * same key shape the public route already produces.
- *
- * ## Why here and not `@/domain/utils/storage-key`
- *
- * That module owns the INVERSE (`stripStorageKeyUuidPrefix`), so co-locating
- * the two halves of one convention is the obvious instinct — and it is wrong.
- * The strip is a deterministic string transform; this is an entropy source
- * (`crypto.randomUUID()`), and the domain layer is pure by construction. The
- * split is therefore principled, not accidental: keep the generator here.
+ * The storage key `sovrium seed` gives a file it uploads (`@asset:file`
+ * references). An upload's own key, `<uuid>-<filename>` with a random prefix,
+ * is drawn by the `buildUploadStorageKey` use-case
+ * (`application/use-cases/buckets/upload-key.ts`); a seeded key keeps the same
+ * shape with a DERIVED prefix, so a replay of an unchanged seed is a no-op.
  */
-export function buildUploadStorageKey(filename: string): string {
-  return `${crypto.randomUUID()}-${filename}`
-}
 
 /** What identifies one seeded attachment slot, for {@link buildSeededStorageKey}. */
 export interface SeededAssetSlot {
@@ -56,7 +34,7 @@ const sha256Hex = (input: string | Uint8Array): string =>
 
 /**
  * The storage key of a file `sovrium seed` uploads: `<prefix>-<filename>`, the
- * same shape as {@link buildUploadStorageKey}, but the prefix is DERIVED rather
+ * same shape as an upload's key (`buildUploadStorageKey`), but the prefix is DERIVED rather
  * than drawn — from the row (table and key), the field, the position in it and
  * the SHA-256 of the bytes.
  *

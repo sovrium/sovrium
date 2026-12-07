@@ -28,6 +28,7 @@ import {
   sharedReferenceMessage,
 } from '@/domain/kernel/config-parsing/shared-reference-guard'
 import { BUNDLE_MAX_STORED_BYTES } from '@/domain/kernel/format/bounded-gunzip'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { lookupPath } from '../resolve-trigger-data'
 import { buildRunContextView, rawActionProps } from './run-context-resolution'
 import { starterFileGate, type StarterFileGate } from './starter-file-gate'
@@ -259,17 +260,6 @@ interface ValidateBundleResult {
 
 const decodeBundleManifest = Schema.decodeUnknownOption(bundleManifestSchema)
 
-/** JSON text as a value, or `undefined` when it is not JSON. */
-// @effect-diagnostics effect/preferSchemaOverJson:off
-const parseJsonEntry = (bytes: Uint8Array | undefined): unknown => {
-  if (bytes === undefined) return undefined
-  try {
-    return JSON.parse(new TextDecoder().decode(bytes)) as unknown
-  } catch {
-    return undefined
-  }
-}
-
 const summarise = (manifest: BundleManifest): BundleManifestSummary => ({
   app: { name: manifest.app.name, slug: manifest.app.slug },
   configHash: manifest.configHash,
@@ -281,7 +271,7 @@ const summarise = (manifest: BundleManifest): BundleManifestSummary => ({
 const configErrors = (entries: ReadonlyMap<string, Uint8Array>): readonly string[] => {
   const bytes = entries.get(BUNDLE_CONFIG_ENTRY)
   if (bytes === undefined) return []
-  const config = parseJsonEntry(bytes)
+  const config = parseJsonText(bytes)
   if (config === undefined) return [`${BUNDLE_CONFIG_ENTRY} is not JSON`]
   const decoded = decodeAppConfigObject(config)
   return decoded.valid ? [] : decoded.errors
@@ -312,7 +302,7 @@ const judgeBundleEntries = (
   if (raw === undefined) {
     return invalid([`${objectKey} is not a bundle archive: it holds no ${BUNDLE_MANIFEST_ENTRY}`])
   }
-  const manifest = decodeBundleManifest(parseJsonEntry(raw))
+  const manifest = decodeBundleManifest(parseJsonText(raw))
   if (Option.isNone(manifest)) {
     return invalid([`${BUNDLE_MANIFEST_ENTRY} is not a bundle manifest`])
   }

@@ -200,9 +200,6 @@ views:
 # spreadsheet: Nadia marks the rows she wants to look at again.
 cellColors: true
 
-# The assistant may read the expense sheet, as the person asking may.
-aiAccess: true
-
 # A question about one expense is asked on the expense itself, in its
 # Activity tab, and the person who paid it is told in the bell.
 comments:

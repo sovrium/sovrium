@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { servesMountedOperator } from '@/domain/models/app/auth/anonymous-grant-service'
 import { SIGNED_OUT_VISITOR_ROLE } from '@/domain/models/app/auth/permission-evaluation'
 import { CHOICE_FIELD_TYPES } from '@/domain/models/app/pages/components/component-types/form-controls/select-options-from-validation'
@@ -18,6 +19,7 @@ import {
   CANONICAL_READ_POLICY,
   type TableLike,
 } from '@/domain/models/app/tables/read-access-plan-service'
+import { componentFields } from './component-rewrite'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 import type { Page } from '@/domain/models/app/pages'
@@ -140,7 +142,7 @@ const ownOptions = (
   ctx: SelectOptionsFromContext
 ): readonly OptionItem[] | typeof NOT_FOUND | undefined =>
   typeof optionsFrom === 'object' && optionsFrom !== null
-    ? bindingOptions(optionsFrom as Record<string, unknown>, ctx)
+    ? bindingOptions(componentFields(optionsFrom), ctx)
     : undefined
 
 /** A node rebuilt with its resolved options (omitted when empty) and children. */
@@ -163,8 +165,8 @@ function rebuilt(
 /** One node, its `optionsFrom` resolved and every descendant walked. */
 function resolveNode(node: unknown, ctx: SelectOptionsFromContext): unknown {
   if (Array.isArray(node)) return resolveList(node, ctx)
-  if (typeof node !== 'object' || node === null) return node
-  const record = node as Readonly<Record<string, unknown>>
+  if (!isRecord(node)) return node
+  const record = node
   if ('$ref' in record || 'component' in record) return node
   const own = ownOptions(record['optionsFrom'], ctx)
   const children = resolveNode(record['children'], ctx)

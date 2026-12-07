@@ -61,6 +61,40 @@ A host that runs several apps with the `instance` actions keeps one engine per v
 
 :::
 
+## Upgrading from 0.48 to 0.49
+
+0.49 removes `aiAccess`. An AI client connected over MCP now does exactly what its signed-in account can do, under the same `permissions` as the records API. Before you restart:
+
+- **Delete every `aiAccess` key.** `sovrium validate` refuses a config that still carries one, naming where.
+- **Review your roles before you turn `MCP_ENABLED` on.** Every table an account may read or change is a tool for its AI client, and every manual automation it may start.
+- **Start an action template from a manual automation.** A template is no longer an MCP tool.
+
+:::details Keys 0.49 removes, and what replaces them
+
+| Removed                  | Replace with                                                                                                                                                                                          |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tables[].aiAccess`      | The table's `permissions`: every table is five MCP tools, offered to the accounts its `permissions` admit, with its field rules. Keep a table from someone's AI client by keeping it from their role. |
+| `automations[].aiAccess` | The manual trigger's `requiredRole`: every automation with a manual trigger is an MCP tool for exactly the accounts that may start it by name, admins when unset, narrowed by `permissions.trigger`.  |
+| `actions[].aiAccess`     | A manual automation that calls the template with `$ref`: a template is no longer an MCP tool. Choose who may start that automation with its trigger's `requiredRole`.                                 |
+
+The rules that kept an `aiAccess` offer away from `instance` actions go with it. A manual automation holding an `instance` action is started only by the accounts its trigger admits, whoever asks.
+
+:::
+
+:::details Warnings 0.49 keeps, refused from 0.50
+
+0.49 still starts a config holding one of these, and prints the same warning as 0.48. Fix them now: 0.50 refuses them.
+
+- A table, link table or view stored under the name of one of the engine's indexes, or under a name starting with `sqlite_`, on PostgreSQL.
+- A unique rule whose `name` another rule or one of the engine's indexes already holds.
+- A component whose `mode: single` binding finds its record by a `param` field the view leaves out.
+- A button's, row action's or record button's `visibleWhen` or `disabledWhen` testing a write-only field's own value.
+- Action templates that reach each other through `$ref`.
+- A filled value such as `$param.<name>` placed in your own HTML where it is written empty, such as inside a `<script>`.
+- A short link destination written as a path a browser sends elsewhere (`/\example.com`), and a filter value that only looks like a relative date (`$today+1m`).
+
+:::
+
 ## Upgrading from 0.47 to 0.48
 
 0.48 removes options the engine now decides itself, and refuses formulas, SQL pieces, classes and patterns it could not run safely. `sovrium validate` names each refusal and its fix. Before you restart:
@@ -210,19 +244,19 @@ Most of these were never read, or now have one value for every app: delete the k
 - **A view written as a `query` with `permissions`, a `feed` or a page binding.** Describe the view with fields, filters and sorts instead.
 - **A piece of SQL holding a second statement.** A check constraint, and the `where` of a unique rule, must also be a formula over its table's fields.
 - **A `matches` condition or an `extract.pattern` using back-references, look-around, Unicode properties, inline flags or a control escape**, an escaped letter that names nothing, a class range ending in a class, or too long or too large to run. The refusal suggests a rewrite.
-- **A short link destination written as a path a browser sends elsewhere** (`/\example.com`) warns until 0.49 and is no longer followed. Write `https://example.com`.
+- **A short link destination written as a path a browser sends elsewhere** (`/\example.com`) warns until 0.50, which refuses it, and is no longer followed. Write `https://example.com`.
 - **A field named `rowid`, `oid`, `ctid`, `xmin`, `xmax`, `cmin`, `cmax` or `tableoid`.** Rename it under its id.
-- **A table stored under the name of one of the engine's indexes on SQLite, such as `account_userid_idx`, or under a name starting with `sqlite_`.** A start on SQLite refuses it; elsewhere 0.48 warns and 0.49 refuses it. Rename the table under its id.
-- **An action template or a manual automation with `aiAccess` that reaches an `instance` action**, directly or through another template or a called automation, whatever `SOVRIUM_HOST_ACTIONS` says. Remove `aiAccess` and start the operation from an automation a person or a schedule starts.
-- **An automation started by a record event on a table an AI client can write that reaches an instance action.** Remove the write from the table's aiAccess, or start the operation from a trigger only your team can fire.
+- **A table stored under the name of one of the engine's indexes on SQLite, such as `account_userid_idx`, or under a name starting with `sqlite_`.** A start on SQLite refuses it; elsewhere 0.48 and 0.49 warn and 0.50 refuses it. Rename the table under its id.
+- **An action template or a manual automation with `aiAccess` that reaches an `instance` action**, directly or through another template or a called automation, whatever `SOVRIUM_HOST_ACTIONS` says. Remove `aiAccess` and start the operation from an automation a person or a schedule starts. 0.49 removes `aiAccess` and this refusal with it (see **Upgrading from 0.48 to 0.49**).
+- **An automation started by a record event on a table an AI client can write that reaches an instance action.** Remove the write from the table's aiAccess, or start the operation from a trigger only your team can fire. 0.49 removes `aiAccess` and this refusal with it (see **Upgrading from 0.48 to 0.49**).
 - **Two unique rules of one table giving the same `name`.** One index could hold only one of them. Give each rule its own name, or leave one unnamed.
-- **An `automation-failure` automation that reaches an instance action while watching a run an AI client can start**: one naming such an automation, or one with no `automations` list while anything is offered to AI clients. Watch only automations your team starts, or start the operation from a trigger only your team can fire.
+- **An `automation-failure` automation that reaches an instance action while watching a run an AI client can start**: one naming such an automation, or one with no `automations` list while anything is offered to AI clients. Watch only automations your team starts, or start the operation from a trigger only your team can fire. 0.49 removes `aiAccess` and this refusal with it (see **Upgrading from 0.48 to 0.49**).
 - **An `email/suppress` or `email/unsuppress` step started, directly or through `automation/call`, by a `manual` trigger whose `requiredRole` is not an admin role, or by a `record` trigger on new rows of a table anyone can add rows to without signing in.** Give the manual trigger an admin `requiredRole` (or none), restrict who may add rows, or start the step from a signed webhook or a schedule.
 - **An `email/suppress` or `email/unsuppress` step started, directly or through `automation/call`, by an `auth` trigger on `signUp`, `signIn` or `signOut` while `auth.allowSignUp` is `true`, or by an inbound `email` trigger.** Trigger on `emailVerified` instead, or let the recipient leave through the unsubscribe link every bulk send carries.
 - **A `browser/run` step in an action template whose `goto` reads a secret or undeclared variable, or goes to a host outside `allowedHosts`.** The same step in an automation was already refused, and a value an automation passes in `$vars` counts. Declare the variable `secret: false` if it holds no credential, or type the secret with a `fill` step.
 - **A `goto` reading `$env` through `lookup`, `[…]` or an `#each` block while any variable is secret.** Name the variable instead: `{{$env.BASE_URL}}`.
 - **An automation or action template reaching more than 10,000 steps through its templates and calls.** Reduce how many times a template is used inside another.
-- **Action templates that reach each other through `$ref`** warn until 0.49, which refuses them. Remove one of the `$ref` steps.
+- **Action templates that reach each other through `$ref`** warn until 0.50, which refuses them. Remove one of the `$ref` steps.
 - **An automation started by a form or an unsigned webhook that reaches `email/suppress` through `automation/call`**, at any depth. Start the suppressing automation from a signed webhook, a schedule or a record trigger.
 - **An `openImport` action on a dropdown menu row inside a sub-menu (`children`).** Such a row never ran. Move it to the top level of the menu.
 - **A form message override `sovrium.form.<key>` that names no engine message, or uses a placeholder its message does not take.** The refusal names the nearest known key.
@@ -242,7 +276,7 @@ For API clients:
 
 For the CLI:
 
-- `sovrium init` offers one template per tool `sovrium import` reads, plus `hello-world`. The twenty job templates are gone; until 0.49, `--template` with an old name (`crm`, `blog`, `api-only`…) scaffolds its successor and says so. Run `sovrium templates` for the list.
+- `sovrium init` offers one template per tool `sovrium import` reads, plus `hello-world`. The twenty job templates are gone; until 0.50, `--template` with an old name (`crm`, `blog`, `api-only`…) scaffolds its successor and says so. Run `sovrium templates` for the list.
 - The `sovrium/<name>-template` repositories on GitHub are gone, `hello-world-template` included. A link to one printed by 0.47 or earlier (in `sovrium templates --json`, a guide or a hint from `sovrium init`) leads nowhere. `--template sovrium/<name>-template` still works: it scaffolds the bundled template of that name, with no download. Pass the template's name to be explicit: `sovrium init my-app --template airtable`.
 
 For your pages:
@@ -269,7 +303,7 @@ For your data:
 - An uploaded PDF, image, Office file or archive is checked against its content. Save a mislabelled file again in its real format.
 - An agent's daily token budget is kept in the database and checked before every model call.
 - On SQLite, a new record of a table keyed by `uuid` or `text` gets an 8-4-4-4-12 id. Stored ids keep their form, and a table created before 0.48 keeps 32 hex characters until a config change rebuilds it.
-- Relative dates (`$today`, `$now-1h`) in view, count, rollup and lookup filters now resolve when the rows are read. On PostgreSQL an app with such a filter now starts. A value that only looks like one (`$today+1m`) is warned about, and refused from 0.49.
+- Relative dates (`$today`, `$now-1h`) in view, count, rollup and lookup filters now resolve when the rows are read. On PostgreSQL an app with such a filter now starts. A value that only looks like one (`$today+1m`) is warned about, and refused from 0.50.
 - A redirect `to` or a short link destination may end in a fragment (`/#questions`). The query and campaign parameters go before it.
 - Every table keeps an activity trail, a table that declared `activityLog: false` included. An update's activity entry holds only the fields it changed, and a save that changes nothing writes no entry. A client that compared `before` with `after` reads the change directly.
 - The engine builds a `sovrium_…` index for each way a view, a data source, a row rule or the retention sweep reads a table, at most eight a table, and drops its own when no read needs them. Upgrading drops nothing: `sovrium advise --database` names each older index a derived one covers as `superseded-index`.

@@ -7,6 +7,7 @@
 
 import { symmetricDecrypt } from 'better-auth/crypto'
 import { inArray } from 'drizzle-orm'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { resolveAuthSecret } from '@/infrastructure/auth/auth-secret'
 import { jwks as jwksPg } from '@/infrastructure/auth/better-auth/schema'
 import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
@@ -86,9 +87,10 @@ const withEventLoopKeptAlive = async <A>(work: () => Promise<A>): Promise<A> => 
  * deployment that deliberately opted out of encryption.
  */
 const isReadable = async (privateKey: string, secret: string): Promise<boolean> => {
+  const payload = parseJsonText(privateKey)
+  if (payload === undefined) return false
+  if (typeof payload !== 'string') return true
   try {
-    const payload: unknown = JSON.parse(privateKey)
-    if (typeof payload !== 'string') return true
     await symmetricDecrypt({ key: secret, data: payload })
     return true
   } catch {

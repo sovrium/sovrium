@@ -53,6 +53,7 @@
  */
 
 import { and, eq, isNull, sql } from 'drizzle-orm'
+import { parseJsonOr } from '@/domain/kernel/format/json-text'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
 import { AVATAR_BUCKET_NAME, avatarStorageKeyFromUrl } from '@/domain/models/app/auth/avatar-url'
 import { SYSTEM_BUCKET_NAME } from '@/domain/models/app/buckets/bucket-identity'
@@ -123,15 +124,7 @@ export const recoverBinding = (
  * parsed `jsonb`; SQLite hands the JSON back verbatim as TEXT. A non-JSON
  * string is a bare storage key, not an error.
  */
-const parseMaybeJson = (raw: string): unknown => {
-  if (!raw.startsWith('{')) return raw
-  try {
-    // @effect-diagnostics effect/preferSchemaOverJson:off
-    return JSON.parse(raw)
-  } catch {
-    return raw
-  }
-}
+const parseMaybeJson = (raw: string): unknown => (raw.startsWith('{') ? parseJsonOr(raw, raw) : raw)
 
 /** The attachment field types: their cells hold a key, a metadata object, or a list of them. */
 const ATTACHMENT_TYPES: ReadonlySet<string> = new Set(['single-attachment', 'multiple-attachments'])

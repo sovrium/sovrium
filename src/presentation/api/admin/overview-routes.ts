@@ -5,12 +5,14 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { Effect } from 'effect'
+import { clearImageVariants } from '@/application/use-cases/buckets/image-variants'
 import { decodeSafe } from '@/domain/kernel/config-parsing/decode'
 import {
   clearTransformCacheResponseSchema,
   type ClearTransformCacheResponse,
 } from '@/domain/models/api/admin/storage/transform-cache'
-import { clearTransformCache } from '@/infrastructure/storage/transform-cache'
+import { runHandlerEffect } from '@/presentation/api/runtime/run-effect'
 import type { Context, Hono } from 'hono'
 
 /**
@@ -28,9 +30,17 @@ import type { Context, Hono } from 'hono'
  *
  * The operation is idempotent: clearing an already-empty cache is a success.
  */
-function handleDeleteTransformCache(c: Context): Response {
-  const cleared = clearTransformCache()
+const handleDeleteTransformCache = (c: Context): Promise<Response> =>
+  runHandlerEffect(
+    c,
+    Effect.map(clearImageVariants, (cleared) => clearedResponse(c, cleared))
+  )
 
+/** The clear's answer: what it dropped, through its published schema. */
+function clearedResponse(
+  c: Context,
+  cleared: { readonly entries: number; readonly bytes: number }
+): Response {
   // Response gate (S4 hard allow-list): an explicit literal rather than a
   // spread of the cache primitive's return value, so the body carries exactly
   // these four scalars however that primitive later evolves.

@@ -48,7 +48,8 @@ Accounts used: anonymous, <role A>, <role B>, admin
 - Retention: log-like tables, chats, logs:      <values>
 - AI_CHAT_RATE_LIMIT set:                       <value>
 - Agents: role, trigger, approval on irreversible actions: <per agent>
-- MCP_ENABLED, aiAccess tables, MCP_EXPOSE_INTERNALS: <values>
+- MCP_ENABLED, MCP_EXPOSE_INTERNALS:            <values>
+- With MCP on, what each role's AI client reaches: <tables and manual automations per role>
 
 ## Findings (from the report template in SKILL.md, highest first)
 

@@ -18,6 +18,8 @@
  * `DENY`.
  */
 
+import { Effect } from 'effect'
+import { ProcessEnv, type ProcessEnvShape } from '@/application/ports/services/process-env'
 import {
   FORM_EMBED_PLAYER_ORIGINS,
   formDrawsMedia,
@@ -36,15 +38,18 @@ export const FORM_PAGE_STRUCTURAL_DIRECTIVES =
  * The origins allowed to frame `form`, when it opts in and the operator named
  * some; `undefined` otherwise, and the form keeps refusing every frame.
  */
-const embeddingOriginsOf = (form: Readonly<Form>): readonly string[] | undefined => {
+const embeddingOriginsOf = (
+  form: Readonly<Form>,
+  env: ProcessEnvShape
+): readonly string[] | undefined => {
   if (form.embed?.enabled !== true) return undefined
-  const origins = formEmbedOriginsOf(process.env)
+  const origins = formEmbedOriginsOf(env)
   return origins.length === 0 ? undefined : origins
 }
 
 /** Every origin a framed form page answers in `frame-ancestors`, after `'self'`. */
-const frameAncestorsOf = (origins: readonly string[]): string => {
-  const instance = parseFrameAncestors(process.env['SOVRIUM_FRAME_ANCESTORS'])
+const frameAncestorsOf = (origins: readonly string[], env: ProcessEnvShape): string => {
+  const instance = parseFrameAncestors(env['SOVRIUM_FRAME_ANCESTORS'])
   const shared = instance._tag === 'Origins' ? instance.origins : []
   return ["'self'", ...new Set([...origins, ...shared])].join(' ')
 }
@@ -68,11 +73,12 @@ const mediaDirectivesOf = (form: Readonly<Form>): string | undefined =>
 /** The CSP a form page answers with, when it differs from the platform's. */
 const formPagePolicyOf = (
   form: Readonly<Form>,
-  origins: readonly string[] | undefined
+  origins: readonly string[] | undefined,
+  env: ProcessEnvShape
 ): string | undefined => {
   const media = mediaDirectivesOf(form)
   if (origins === undefined && media === undefined) return undefined
-  const ancestors = origins === undefined ? "'none'" : frameAncestorsOf(origins)
+  const ancestors = origins === undefined ? "'none'" : frameAncestorsOf(origins, env)
   const base = `frame-ancestors ${ancestors}; ${FORM_PAGE_STRUCTURAL_DIRECTIVES}`
   return media === undefined ? base : `${base}; ${media}`
 }
@@ -81,19 +87,21 @@ const formPagePolicyOf = (
  * A rendered form page as its form answers it: for an embeddable form, the
  * bridge that tells the framing site what happened; the CSP naming who may
  * frame it and, for a form drawing media, what that media may load. The page
- * and no headers for any other form.
+ * and no headers for any other form. The framing origins are the operator's,
+ * read off `ProcessEnv`.
  */
-export const asEmbeddableFormPage = (
-  form: Readonly<Form>,
-  html: string
-): { readonly html: string; readonly headers: Readonly<Record<string, string>> } => {
-  const origins = embeddingOriginsOf(form)
-  const policy = formPagePolicyOf(form, origins)
-  const headers: Readonly<Record<string, string>> =
-    policy === undefined ? {} : { 'Content-Security-Policy': policy }
-  if (origins === undefined) return { html, headers }
-  return { html: withFormEmbedBridge(html, form, origins), headers }
-}
+export const asEmbeddableFormPage = (form: Readonly<Form>, html: string) =>
+  Effect.map(
+    ProcessEnv,
+    (env): { readonly html: string; readonly headers: Readonly<Record<string, string>> } => {
+      const origins = embeddingOriginsOf(form, env)
+      const policy = formPagePolicyOf(form, origins, env)
+      const headers: Readonly<Record<string, string>> =
+        policy === undefined ? {} : { 'Content-Security-Policy': policy }
+      if (origins === undefined) return { html, headers }
+      return { html: withFormEmbedBridge(html, form, origins), headers }
+    }
+  )
 
 /**
  * `GET /forms/embed.js`: the launcher another website loads. Plain JavaScript,

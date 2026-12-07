@@ -22,6 +22,7 @@
 
 import { createAuthMiddleware } from 'better-auth/api'
 import { generateRandomString, symmetricDecrypt, symmetricEncrypt } from 'better-auth/crypto'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { endpointSucceeded } from './hook-context'
 import type { AuthMiddlewareCtx } from './hook-context'
 
@@ -43,17 +44,15 @@ const storedCodes = async (
   row: TwoFactorRow | null
 ): Promise<readonly string[] | undefined> => {
   if (typeof row?.backupCodes !== 'string') return undefined
-  try {
-    const parsed: unknown = JSON.parse(
-      await symmetricDecrypt({ key: ctx.context.secretConfig, data: row.backupCodes })
-    )
-    return Array.isArray(parsed) && parsed.every((code) => typeof code === 'string')
-      ? (parsed as readonly string[])
-      : undefined
-  } catch {
-    // Stored another way: the codes are made again.
-    return undefined
-  }
+  // Stored another way (it does not decrypt, or is not a list): the codes are made again.
+  const decrypted = await symmetricDecrypt({
+    key: ctx.context.secretConfig,
+    data: row.backupCodes,
+  }).catch((): undefined => undefined)
+  const parsed = decrypted === undefined ? undefined : parseJsonText(decrypted)
+  return Array.isArray(parsed) && parsed.every((code) => typeof code === 'string')
+    ? (parsed as readonly string[])
+    : undefined
 }
 
 /** Codes encrypted as the library stores them. */

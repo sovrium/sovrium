@@ -108,7 +108,7 @@ Bound to the table instead, a component may narrow it with its own `dataSource.f
 
 - A `filter`, `sort` or `fields` beside `view` is refused: the view owns them.
 - A binding to a view written as a `query` is refused.
-- A `mode: single` binding whose `param` names a field the view leaves out can never find a record. On a page's own `dataSource` it is refused at load. On a component it loads with a warning, and is refused from 0.49.0. Add the field to the view's `fields`, or address the record by its id.
+- A `mode: single` binding whose `param` names a field the view leaves out can never find a record. On a page's own `dataSource` it is refused at load. On a component it loads with a warning, and is refused from 0.50.0. Add the field to the view's `fields`, or address the record by its id.
 
 :::
 

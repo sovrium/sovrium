@@ -7,6 +7,7 @@
 
 import { Effect, Console } from 'effect'
 import { StaticGenerationError } from '@/application/errors/static-generation-error'
+import { parseUrl } from '@/domain/kernel/url/parse-url'
 import type { FileSystemLike } from './generate-static-helpers'
 
 /**
@@ -14,12 +15,8 @@ import type { FileSystemLike } from './generate-static-helpers'
  * Security: Use proper hostname checking to avoid substring matching vulnerabilities
  */
 export const isGitHubPagesUrl = (url: string): boolean => {
-  try {
-    const { hostname } = new URL(url)
-    return hostname === 'github.io' || hostname.endsWith('.github.io')
-  } catch {
-    return false
-  }
+  const hostname = parseUrl(url)?.hostname
+  return hostname !== undefined && (hostname === 'github.io' || hostname.endsWith('.github.io'))
 }
 
 /**

@@ -19,6 +19,7 @@ import { anonymousWebhookDestinationWarnings } from '@/domain/models/app/automat
 import { sessionWebhookCacheWarnings } from '@/domain/models/app/automations/trigger/webhook-session-validation'
 import { postgresOnlyRefusalWarnings } from '@/domain/models/app/config-sql-validation'
 import { mutedContrastWarnings } from '@/domain/models/app/design/muted-contrast-service'
+import { missingSignInPageWarnings } from '@/domain/models/app/pages/built-in-sign-in-page-service'
 import { slugFieldUniquenessWarnings } from '@/domain/models/app/pages/collection-slug-field-validation'
 import { formUserFieldOptionWarnings } from '@/domain/models/app/pages/form-user-field-options-validation'
 import { aggregateRowRuleNotices } from '@/domain/models/app/tables/aggregate-row-rule-notice-service'
@@ -196,6 +197,7 @@ const configWarnings = async (
   ...anonymousWebhookDestinationWarnings(parsed),
   ...slugFieldUniquenessWarnings(app),
   ...formUserFieldOptionWarnings(app),
+  ...missingSignInPageWarnings(app),
   ...mutedContrastWarnings(app.design),
   ...engineReadingWarnings(app),
   ...undeclaredMcpServerWarnings(app),

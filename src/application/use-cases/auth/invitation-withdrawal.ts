@@ -14,14 +14,23 @@
 
 import { Effect } from 'effect'
 import { invitationCall, InvitationServiceError } from '@/application/ports/services/invitations'
+import { recordEndedConnections } from '@/application/use-cases/auth/ai-client-trail'
 import { banUnderLastAdminRail } from '@/application/use-cases/auth/last-admin-rail'
+import { recordBan } from '@/application/use-cases/auth/record-user-acts'
 import { noWayInWithdrawal } from '@/domain/models/app/auth/invitee-standing-service'
 import { logError } from '@/infrastructure/logging/logger'
+import type { OAuthEndingCause } from '@/application/ports/contracts/auth-hook-policies'
 import type {
   InvitationStore,
   InvitationTokenRow,
 } from '@/application/ports/contracts/invitation-services'
+import type { AuditLogRepository } from '@/application/ports/repositories/admin/audit-log-repository'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
+import type { OAuthConnectionRecord } from '@/application/ports/repositories/auth/oauth-connection-repository'
+import type {
+  InvitationBanCause,
+  UserActAuthor,
+} from '@/application/use-cases/auth/record-user-acts'
 import type { AdminRoleResolvable } from '@/domain/models/app/auth/roles'
 
 /** What a withdrawal answers: the id it removed, a rail refusal, or a failure. */
@@ -123,18 +132,71 @@ const withdrawInvitation = <R>(
     }))
   )
 
+/** What a withdrawal needs from the outside: the account rows, and the audit trail. */
+type WithdrawalServices = AuthRepository | AuditLogRepository
+
+/**
+ * Who a withdrawal's ban is recorded as made by, and why: the administrator
+ * for a revoke, the account the invitation was for on a decline (done holding
+ * only the link's token, so there is no session to name).
+ */
+interface WithdrawalBanAct {
+  readonly cause: InvitationBanCause & OAuthEndingCause
+  readonly authorFor: (userId: string) => UserActAuthor
+}
+
+/**
+ * Put a withdrawal's ban that stood on the audit trail, as every other ban
+ * that stands is: the ban, then one `ai_client.disconnected` entry per
+ * connection it ended, under the same cause and actor. Both already stand, so
+ * the trail never holds them back: a write that fails, even by a defect, is
+ * logged with its cause and the withdrawal goes on.
+ */
+const recordWithdrawalBan = (
+  userId: string,
+  act: WithdrawalBanAct,
+  ended: ReadonlyArray<OAuthConnectionRecord>
+): Effect.Effect<void, never, WithdrawalServices> => {
+  const author = act.authorFor(userId)
+  return Effect.all(
+    [
+      recordBan({ author, userId, expiresAt: null, cause: act.cause }).pipe(trailNeverHoldsBack),
+      recordEndedConnections(userId, ended, { cause: act.cause, author }).pipe(trailNeverHoldsBack),
+    ],
+    { discard: true }
+  )
+}
+
+/** Absorb a failed trail write after logging it: the act it records already stands. */
+const trailNeverHoldsBack = <R>(
+  write: Effect.Effect<void, never, R>
+): Effect.Effect<void, never, R> =>
+  write.pipe(
+    // effect-swallow: logged here; the ban or the ending already stands, and a missing entry is the lesser harm than a withdrawal refused because of it.
+    Effect.catchCause((cause) =>
+      Effect.sync(() => {
+        logError('[admin-invitation] the audit entry of a withdrawal could not be written', cause)
+      })
+    )
+  )
+
 /**
  * A ban through the last-administrator rail: a refusal is `onRefused`, and a
  * ban whose write did not apply fails, so the invitation stays and the
- * withdrawal answers a failure rather than a success it did not achieve.
+ * withdrawal answers a failure rather than a success it did not achieve. A
+ * ban that stood is recorded.
  */
 const railedBanOrFail =
-  (app: AdminRoleResolvable, onRefused: AccountOutcome) =>
-  (userId: string): Effect.Effect<AccountOutcome, InvitationServiceError, AuthRepository> =>
+  (app: AdminRoleResolvable, onRefused: AccountOutcome, act: WithdrawalBanAct) =>
+  (userId: string): Effect.Effect<AccountOutcome, InvitationServiceError, WithdrawalServices> =>
     banUnderLastAdminRail(userId, undefined, app).pipe(
       Effect.flatMap((ban) => {
         if (ban._tag === 'Refused') return Effect.succeed(onRefused)
-        if (ban._tag === 'Written') return Effect.succeed<AccountOutcome>('banned')
+        if (ban._tag === 'Written') {
+          return recordWithdrawalBan(userId, act, ban.endedConnections).pipe(
+            Effect.as<AccountOutcome>('banned')
+          )
+        }
         const cause = new Error('the ban did not apply')
         return Effect.fail(new InvitationServiceError({ operation: 'ban the invitee', cause }))
       })
@@ -143,11 +205,23 @@ const railedBanOrFail =
 /**
  * A revoke's steps: an account that got in another way is banned and signed
  * out everywhere through the last-administrator rail, and one the rail keeps
- * is `refused`, the revoke writing nothing.
+ * is `refused`, the revoke writing nothing. The ban is the administrator's.
  */
-const revokeSteps = (app: AdminRoleResolvable): WithdrawalSteps<AuthRepository> => {
-  const railedBan = railedBanOrFail(app, 'refused')
+const revokeSteps = (
+  app: AdminRoleResolvable,
+  adminId: string
+): WithdrawalSteps<WithdrawalServices> => {
+  const railedBan = railedBanOrFail(app, 'refused', {
+    cause: 'invitation_revoked',
+    authorFor: () => ({ kind: 'user', userId: adminId }),
+  })
   return { usable: railedBan, unerasable: railedBan, unvouched: railedBan }
+}
+
+/** A decline's ban is the account's own act: the link it holds was for it. */
+const DECLINE_BAN: WithdrawalBanAct = {
+  cause: 'invitation_declined',
+  authorFor: (userId) => ({ kind: 'user', userId }),
 }
 
 /**
@@ -160,20 +234,24 @@ const revokeSteps = (app: AdminRoleResolvable): WithdrawalSteps<AuthRepository> 
 const declineSteps = (
   store: InvitationStore,
   app: AdminRoleResolvable
-): WithdrawalSteps<AuthRepository> => ({
+): WithdrawalSteps<WithdrawalServices> => ({
   usable: () => Effect.succeed('kept'),
   unerasable: (userId) =>
-    invitationCall('ban the invitee', () => store.banAccount(userId)).pipe(Effect.as('banned')),
-  unvouched: railedBanOrFail(app, 'kept'),
+    invitationCall('ban the invitee', () => store.banAccount(userId)).pipe(
+      Effect.flatMap((ended) => recordWithdrawalBan(userId, DECLINE_BAN, ended)),
+      Effect.as('banned')
+    ),
+  unvouched: railedBanOrFail(app, 'kept', DECLINE_BAN),
 })
 
-/** Revoke: {@link revokeSteps}, then the row. */
+/** Revoke by the administrator `adminId`: {@link revokeSteps}, then the row. */
 export const withdrawByRevoke = (
   store: InvitationStore,
   invitation: Readonly<InvitationTokenRow>,
-  app: AdminRoleResolvable
-): Effect.Effect<WithdrawalResult, never, AuthRepository> =>
-  withdrawInvitation(store, invitation, revokeSteps(app)).pipe(
+  app: AdminRoleResolvable,
+  adminId: string
+): Effect.Effect<WithdrawalResult, never, WithdrawalServices> =>
+  withdrawInvitation(store, invitation, revokeSteps(app, adminId)).pipe(
     Effect.withSpan('auth.withdraw-invitation.revoke')
   )
 
@@ -182,7 +260,7 @@ export const withdrawByDecline = (
   store: InvitationStore,
   invitation: Readonly<InvitationTokenRow>,
   app: AdminRoleResolvable
-): Effect.Effect<WithdrawalResult, never, AuthRepository> =>
+): Effect.Effect<WithdrawalResult, never, WithdrawalServices> =>
   withdrawInvitation(store, invitation, declineSteps(store, app)).pipe(
     Effect.withSpan('auth.withdraw-invitation.decline')
   )

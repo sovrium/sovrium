@@ -6,6 +6,7 @@
  */
 
 import { Effect } from 'effect'
+import { ProcessEnv } from '@/application/ports/services/process-env'
 import { TemplateEngine } from '@/application/ports/services/template-engine'
 import { loadPausedAutomationNames } from '@/application/use-cases/automations/paused-automation-names'
 import { buildEnvLookup } from '@/application/use-cases/automations/resolve-env-vars'
@@ -249,7 +250,7 @@ const runWebhookGates = (c: Context, app: App) =>
       return { status: 'reject', response: webhookNotFound(c) }
     }
     const raw = yield* readRawBody(c, method)
-    const envLookup = buildEnvLookup(app.env, process.env)
+    const envLookup = buildEnvLookup(app.env, yield* ProcessEnv)
     if (!runWebhookAuth(c, trigger, raw.text, envLookup).ok) {
       return { status: 'reject', response: webhookUnauthorized(c) }
     }

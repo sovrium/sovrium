@@ -205,7 +205,8 @@ env:
     section: 'AI clients'
     description: |-
       Set to true to let an AI client (Claude, ChatGPT, Cursor, any MCP client)
-      read and edit the tables, as the person whose API key or sign-in it uses.
+      read and edit the tables, as the person who signed it in (read only, or read and
+      change): that person's role decides what it may read and change.
     example: 'true'
 demo:
   seed: true

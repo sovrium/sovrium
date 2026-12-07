@@ -13,8 +13,6 @@ trigger:
   requiredRole: member
 # An AI client connected over MCP (MCP_ENABLED=true) may press it too, as the
 # person whose key it uses: "send BC-1044 to the warehouse again".
-aiAccess:
-  description: Send one order to the warehouse again. Use it when someone says the warehouse did not get an order. Takes the order's record id.
 actions:
   # Until the warehouse is set up, the press says so, by name, instead of
   # failing on a missing address.

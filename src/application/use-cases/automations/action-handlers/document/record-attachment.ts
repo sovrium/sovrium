@@ -7,6 +7,7 @@
 
 import { Effect } from 'effect'
 import { TableRepository } from '@/application/ports/repositories/tables/table-repository'
+import { parseJsonOr } from '@/domain/kernel/format/json-text'
 import { parseJsonObjectCell } from '@/domain/kernel/sql/sqlite-json-cell'
 import { parseBucketFileUrl } from '@/domain/kernel/url/bucket-file-url'
 import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
@@ -36,16 +37,9 @@ export const attachmentKey = (value: unknown): string | undefined => {
 
 /** The cells of an attachment field: a multiple-attachments field holds a list. */
 export const attachmentCells = (value: unknown): readonly unknown[] => {
-  const parsed = typeof value === 'string' && value.startsWith('[') ? safeJson(value) : value
+  const parsed =
+    typeof value === 'string' && value.startsWith('[') ? parseJsonOr(value, value) : value
   return Array.isArray(parsed) ? parsed : value === null || value === undefined ? [] : [value]
-}
-
-const safeJson = (text: string): unknown => {
-  try {
-    return JSON.parse(text) as unknown
-  } catch {
-    return text
-  }
 }
 
 /**

@@ -11,6 +11,8 @@
  * the caller's right to list its shares, is gone. Loaded with the dialog only.
  */
 
+import { readAddress } from '../runtime/island-read'
+
 /** One share of the record, as its list answers it. */
 export interface ListedShare {
   readonly id: string
@@ -49,7 +51,7 @@ const sharesPath = (table: string, recordId: string): string =>
 
 /** The record's list of shares; `undefined` when the caller may no longer list them. */
 export async function readShares(table: string, recordId: string): Promise<ShareList | undefined> {
-  const res = await fetch(sharesPath(table, recordId), { credentials: 'include' })
+  const res = await readAddress(sharesPath(table, recordId))
   if (!res.ok) return undefined
   return (await res.json()) as ShareList
 }

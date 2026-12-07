@@ -122,8 +122,8 @@ const isLateSection = (component: PageComponent, templates: Components | undefin
  */
 export const lateSlotsOf = (page: Page, templates: Components | undefined): readonly number[] => {
   const components = page.components ?? []
-  const fields = page as Readonly<Record<string, unknown>>
-  if (['markdown', 'contentDir', 'collection'].some((key) => fields[key] !== undefined)) return []
+  if (page.markdown !== undefined || page.contentDir !== undefined) return []
+  if (page.collection !== undefined) return []
   if (declaresMainRegion(components, templates)) return []
   const banner = leadingBannerCount(components, templates)
   return components.flatMap((component, index) =>

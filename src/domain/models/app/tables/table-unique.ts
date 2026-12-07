@@ -47,7 +47,7 @@ export const TableUniqueEntrySchema = Schema.Struct({
     Schema.String.pipe(
       Schema.annotate({
         description:
-          "Name of the unique index in the database. Without it the engine names the index itself. Give the name of an index already in the database to keep that name: the engine rebuilds that index once if it does not hold the rule as declared. Index names are shared by the whole database, not kept per table: give each rule a name no other rule and none of the engine's indexes uses. A name already taken is warned about, and refused from 0.49.0.",
+          "Name of the unique index in the database. Without it the engine names the index itself. Give the name of an index already in the database to keep that name: the engine rebuilds that index once if it does not hold the rule as declared. Index names are shared by the whole database, not kept per table: give each rule a name no other rule and none of the engine's indexes uses. A name already taken is warned about, and refused from 0.50.0.",
         examples: ['uq_pages_tenant_slug'],
       }),
       Schema.check(

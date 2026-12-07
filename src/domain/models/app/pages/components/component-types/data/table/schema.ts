@@ -352,14 +352,15 @@ export const tableFields = {
    * (the default) keeps the grid and scrolls it sideways; `rows` turns each row
    * into a two-line item — the first column as its title, the next two as its
    * second line — below the `sm` breakpoint only; `rows-always` draws those
-   * items at every width. One key for one question (how a row reads), so an
+   * items at every width; each item ends with its row's actions, as buttons
+   * or as one Actions menu. One key for one question (how a row reads), so an
    * author cannot write a contradictory pair.
    */
   phoneLayout: Schema.optional(
     Schema.Literals(['scroll', 'rows', 'rows-always']).annotate({
       defaultNote: 'scroll',
       description:
-        'How the rows read: scroll (default, the grid scrolls sideways on a phone), rows (below the sm breakpoint each row becomes a two-line item, the first column as its title and the next two beneath it) or rows-always (those items at every width). Read as items, the grid keeps what it offers: its sortable columns are reached from a Sort by control beside Group by, a selectable grid puts a checkbox at the start of each item, and an item opens what its row opens.',
+        'How the rows read: scroll (default, the grid scrolls sideways on a phone), rows (below the sm breakpoint each row becomes a two-line item, the first column as its title and the next two beneath it) or rows-always (those items at every width). Read as items, the grid keeps what it offers: its sortable columns are reached from a Sort by control beside Group by, a selectable grid puts a checkbox at the start of each item, an item opens what its row opens, and it ends with its row’s actions, as buttons or as one Actions menu.',
     })
   ),
   /**

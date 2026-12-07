@@ -21,6 +21,7 @@
 import { Context } from 'effect'
 import { Hono } from 'hono'
 import { AssetStore } from '@/application/ports/services/asset-store'
+import { ProcessEnv } from '@/application/ports/services/process-env'
 import { ServerEnv } from '@/application/ports/services/server-env'
 import { displayNameOf } from '@/domain/models/app/display-name-service'
 import { mountedInvitationPages } from '@/domain/models/app/pages/invitation-link-service'
@@ -48,13 +49,16 @@ import { setupAdminMountRoutes } from '@/presentation/api/admin/mount-routes'
 import { fireAgentSchedule } from '@/presentation/api/agents/agent-schedule-runner'
 import { setupAuthMiddleware } from '@/presentation/api/auth/auth-middleware'
 import { setupAuthRoutes } from '@/presentation/api/auth/better-auth-routes'
+import { setupOauthConnectedAppsRoutes } from '@/presentation/api/auth/oauth-connected-apps-routes'
 import { setupOauthConsentRoutes } from '@/presentation/api/auth/oauth-consent-routes'
 import { createApiRoutes } from '@/presentation/api/compose-api-routes'
 import { setupFormRuntimeAssetRoutes } from '@/presentation/api/forms/form-runtime-asset-routes'
 import { lockPasswordPagesOn } from '@/presentation/api/forms/page-password-routes'
 import { setupLinkRoutes } from '@/presentation/api/links/routes'
+import { aiChangeJudgeOf } from '@/presentation/api/mcp/change-reach'
 import { setupMcpRoutes } from '@/presentation/api/mcp/routes'
 import { accountGateFor } from '@/presentation/api/middleware/account-gate'
+import { authorizeGetOnly } from '@/presentation/api/middleware/authorize-get-only'
 import { consoleNetworkGateFor } from '@/presentation/api/middleware/console-network-gate'
 import { crossSiteRequestGuard } from '@/presentation/api/middleware/cross-site-request-guard'
 import { guestRouteFenceFor } from '@/presentation/api/middleware/guest-route-fence'
@@ -200,7 +204,11 @@ const mountApiStack = (
         setupAuthRoutes(
           setupAuthMiddleware(
             setupOpenApiRoutes(
-              createApiRoutes(app, honoWithBootstrap as Hono, authInstance, getSession),
+              createApiRoutes(app, honoWithBootstrap as Hono, authInstance, {
+                getSession,
+                runAsServerWrite: runtime?.runAsServerWrite,
+                env: Context.get(config.domainContext, ProcessEnv),
+              }),
               app,
               authInstance
             ),
@@ -214,12 +222,15 @@ const mountApiStack = (
             invitations: invitationServicesOf(config, authInstance, database),
             // An approved access request reaches this runtime's security-event stream.
             publishSecurityEvent: securityEventPublisherOf(config.domainContext).publish,
+            // The consent doors judge "can change something" by the AI tools themselves.
+            aiChangeJudge: aiChangeJudgeOf(app, config.domainContext),
           }
         ),
         app,
         {
           domainContext: config.domainContext,
           authInstance,
+          tokenRuntime: runtime,
           // The two file-backed facts the A8 config tools publish.
           // Supplied HERE because this is the one composition root
           // that may name both `infrastructure-server` and the
@@ -230,6 +241,8 @@ const mountApiStack = (
           // The admin read tools answer against the same host the
           // admin routes build, which belongs to the admin slug.
           makeAdminReadHost,
+          // An OAuth token a network rule ignores reaches this runtime's security events.
+          refusedHere: securityEventPublisherOf(config.domainContext).publish,
         }
       )
     ),
@@ -281,22 +294,28 @@ const mountSiteStack = async (
         // `/s/...` and render a terminal 404 rather than calling `next()`.
         // `/oauth/consent` takes the same slot for the same reason. Better Auth
         // redirects the browser here mid-authorization; mounted after the page
-        // routes, that redirect would land on `/:lang/*`'s terminal 404.
-        setupOauthConsentRoutes(
-          setupDesignSystemShareRoutes(
-            setupLinkRoutes(
-              setupDevReloadRoute(
-                await setupStaticAssets(
-                  setupSeoRoutes(honoWithApi, app, config.fetchSitemapRecords),
-                  app,
-                  config.publicDir,
-                  Context.get(config.domainContext, AssetStore).realpaths
+        // routes, that redirect would land on `/:lang/*`'s terminal 404. So
+        // does `/oauth/connected-apps`, the page the consent screen links to.
+        setupOauthConnectedAppsRoutes(
+          setupOauthConsentRoutes(
+            setupDesignSystemShareRoutes(
+              setupLinkRoutes(
+                setupDevReloadRoute(
+                  await setupStaticAssets(
+                    setupSeoRoutes(honoWithApi, app, config.fetchSitemapRecords),
+                    app,
+                    config.publicDir,
+                    Context.get(config.domainContext, AssetStore).realpaths
+                  ),
+                  config.staticRender !== true && isLiveReloadEligible()
                 ),
-                config.staticRender !== true && isLiveReloadEligible()
+                app
               ),
               app
             ),
-            app
+            app,
+            getSession,
+            aiChangeJudgeOf(app, config.domainContext)
           ),
           app,
           getSession
@@ -337,7 +356,8 @@ const mountSiteStack = async (
 }
 
 /**
- * The access gates, ahead of every route and in this order: the console's
+ * The access gates, ahead of every route and in this order: the OAuth
+ * authorization address held to GET (`authorize-get-only.ts`); the console's
  * network (`SOVRIUM_CONSOLE_ALLOWED_NETWORKS`), which answers 404 before any
  * session is read; then the account gate, which judges a signed-in account
  * against the app's access rules once, so pages, the console, the API and MCP
@@ -349,6 +369,8 @@ const mountAccessGates = (
   { app, renderNotFoundPage, domainContext }: AppConfig,
   { authInstance }: AuthContext
 ): Readonly<Hono> => {
+  // First: an authorization started by POST is answered before anything is read.
+  if (authInstance !== undefined) honoApp.use('*', authorizeGetOnly)
   const consoleBasePaths = adminMountsFor(app).map((mount) => mount.basePath)
   const events = securityEventPublisherOf(domainContext)
   const consoleGate = consoleNetworkGateFor({
@@ -382,6 +404,10 @@ export async function createHonoApp(config: AppConfig): Promise<Readonly<Hono>> 
 
   const authContext = await resolveAuthContext(app, config.domainContext, config.listener)
 
+  // This server's environment, as its domain runtime was built with it. Every
+  // request helper reads the same object off the services the guard chain
+  // publishes first (`request-env.ts`).
+  const env = Context.get(config.domainContext, ProcessEnv)
   const guarded = mountGuardChain(new Hono(), {
     app,
     domainContext: config.domainContext,
@@ -395,7 +421,7 @@ export async function createHonoApp(config: AppConfig): Promise<Readonly<Hono>> 
   // cookie, the mark follows it on the way out (`session-mark.ts`).
   const marked = mountSessionMark(guarded)
   const honoWithLogger = mountAccessGates(
-    mountRequestMiddleware(mountReadPasswordCacheHeaders(marked, app), app, configHash),
+    mountRequestMiddleware(mountReadPasswordCacheHeaders(marked, app), configHash),
     config,
     authContext
   )
@@ -415,6 +441,6 @@ export async function createHonoApp(config: AppConfig): Promise<Readonly<Hono>> 
   // The routes that bound part of a request themselves, read by the listener's idle guard.
   return declareRequestPhaseOwner(
     attachErrorBoundary(honoWithRoutes, { app, renderNotFoundPage, renderErrorPage, notFoundBody }),
-    routeOwnedPhases()
+    routeOwnedPhases(env)
   )
 }

@@ -14,8 +14,7 @@
  *   - the HTTP method and path the admin route mounts,
  *   - the MCP tool suffix, description and JSON input shape,
  *   - the request schemas and the response wire schema the OpenAPI fragment publishes,
- *   - the use-case binding: decode the raw request, run the read, and write the
- *     admin audit event the read owes (or none),
+ *   - the use-case binding: decode the raw request, run the read, write the audit event it owes,
  *   - the one noun failure messages are built from.
  *
  * The binding is Hono-free and transport-free: it reads a plain record of raw parameters (the
@@ -32,6 +31,7 @@ import { ProcessEnv, type ProcessEnvShape as Env } from '@/application/ports/ser
 import { emitAuditEvent } from '@/application/use-cases/admin/audit-log-emit'
 import { resolveActor } from '@/application/use-cases/admin/resolve-actor'
 import { decodeSafe } from '@/domain/kernel/config-parsing/decode'
+import { declaredApp } from '@/domain/models/app/pages/built-in-sign-in-page-service'
 import type { AdminReadError, AdminReadServices } from './admin-read-services'
 import type { AuditLogRepository } from '@/application/ports/repositories/admin/audit-log-repository'
 import type {
@@ -303,11 +303,10 @@ const readAuditEvents = (
 ]
 
 /**
- * Close an authored definition over its input type, yielding the
- * surface-neutral {@link AdminReadOperation} both adapters consume.
- *
- * The audit event is written ONLY on `Ok`: a refused, not-found or
- * schema-failed read writes none — the not-found case in particular, since an
+ * Close an authored definition over its input type, read over the app as its
+ * author declared it ({@link declaredApp}: never a page the engine added), into
+ * the surface-neutral {@link AdminReadOperation} both adapters consume. Audited
+ * ONLY on `Ok`: a refused, not-found or schema-failed read writes none, since an
  * audit row per probe would itself be an enumeration surface.
  */
 export const defineAdminRead = <I>(definition: AdminReadDefinition<I>): AdminReadOperation => {
@@ -316,8 +315,9 @@ export const defineAdminRead = <I>(definition: AdminReadDefinition<I>): AdminRea
     ...described,
     parameterNames: [...definition.pathParams, ...definition.queryParams],
     auditAction: audit?.action,
-    run: (request) =>
+    run: (served) =>
       Effect.gen(function* () {
+        const request = { ...served, app: declaredApp(served.app) }
         const decoded = decode(request.raw, request.app, yield* ProcessEnv)
         if (decoded._tag !== 'Ok') return decoded
         const outcome = yield* read(request.app, decoded.input, request)
@@ -331,7 +331,7 @@ export const defineAdminRead = <I>(definition: AdminReadDefinition<I>): AdminRea
         return outcome
       }).pipe(
         Effect.withSpan('admin.read-operation', {
-          attributes: { 'admin.read.operation': definition.id, transport: request.transport },
+          attributes: { 'admin.read.operation': definition.id, transport: served.transport },
         })
       ),
   }

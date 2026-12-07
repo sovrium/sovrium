@@ -7,6 +7,7 @@
 
 import { isLoopbackHostname } from '@/domain/kernel/url/loopback-host'
 import { isPrivateOutboundHost } from '@/domain/kernel/url/outbound-host-class'
+import { parseUrl } from '@/domain/kernel/url/parse-url'
 import { isOpenToEveryone, toPermissionValue } from './auth/permission-evaluation'
 import { requirementCovers, twoFactorRequirementOf } from './auth/two-factor-requirement-service'
 
@@ -126,11 +127,7 @@ const isReference = (value: string): boolean => value.includes('$env.') || value
 /** Whether a string is a URL that carries a password. */
 const urlCarriesPassword = (value: string): boolean => {
   if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(value)) return false
-  try {
-    return new URL(value).password !== ''
-  } catch {
-    return false
-  }
+  return (parseUrl(value)?.password ?? '') !== ''
 }
 
 const isSecretProperty = (property: string, parent: Entry): boolean => {
@@ -237,13 +234,7 @@ const envDefaultSecrets = (app: AdvisedApp): readonly AdviseFinding[] =>
 const baseUrlFindings = (environment: AdviseEnvironment): readonly AdviseFinding[] => {
   const raw = environment.baseUrl?.trim()
   if (raw === undefined || raw === '' || !raw.toLowerCase().startsWith('http://')) return []
-  const host = (() => {
-    try {
-      return new URL(raw).hostname
-    } catch {
-      return undefined
-    }
-  })()
+  const host = parseUrl(raw)?.hostname
   if (host === undefined || isLoopbackHostname(host)) return []
   return [
     finding({
@@ -335,11 +326,10 @@ const hostsOf = (value: unknown, path: string): readonly { path: string; host: s
     if (typeof child !== 'string') return hostsOf(child, childPath)
     if (property === 'host') return [{ path: childPath, host: child }]
     if (property !== 'baseUrl' || isReference(child)) return []
-    try {
-      return [{ path: childPath, host: new URL(child).hostname.replace(/^\[|\]$/g, '') }]
-    } catch {
-      return []
-    }
+    const hostname = parseUrl(child)?.hostname
+    return hostname === undefined
+      ? []
+      : [{ path: childPath, host: hostname.replace(/^\[|\]$/g, '') }]
   })
 }
 

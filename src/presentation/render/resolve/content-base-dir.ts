@@ -5,6 +5,9 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { declaredContentDir } from '@/domain/models/process-env/content-dir'
+import { renderEnv } from '@/presentation/render/page/render-env'
+
 /**
  * Content base-directory anchor for relative markdown/contentDir paths.
  *
@@ -23,9 +26,10 @@
  * the resolvers fall back to `process.cwd()` so non-docs apps (and existing
  * callers) keep their current behaviour.
  *
- * Reading the env var here (rather than threading a value through the SSR call
- * chain) keeps the wiring inside the presentation-rendering layer and avoids a
- * cross-layer dependency from `infrastructure-server` into this module.
+ * Reading the env var from the render's environment (`render-env.ts`) rather
+ * than threading a value through the SSR call chain keeps the wiring inside the
+ * presentation-rendering layer and avoids a cross-layer dependency from
+ * `infrastructure-server` into this module.
  */
 
 /**
@@ -33,7 +37,4 @@
  * `SOVRIUM_CONTENT_DIR` env override when set, otherwise `process.cwd()`
  * (the historical default).
  */
-export const getContentBaseDir = (): string => {
-  const override = process.env['SOVRIUM_CONTENT_DIR']
-  return typeof override === 'string' && override.length > 0 ? override : process.cwd()
-}
+export const getContentBaseDir = (): string => declaredContentDir(renderEnv()) ?? process.cwd()

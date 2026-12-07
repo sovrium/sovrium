@@ -39,7 +39,7 @@ import {
   computeProgressTrackClasses,
 } from '../../design/feedback-default-classes'
 import type { ComponentRenderer } from './component-dispatch-config'
-import type { Component } from '@/domain/models/app/pages/components'
+import type { ComponentOfType } from '@/domain/models/app/pages/components'
 import type { StepRailStep } from '@/presentation/design/step-rail'
 import type { ReactElement } from 'react'
 
@@ -71,7 +71,7 @@ interface ProgressFields {
 }
 
 /** Resolve the numeric value/max/percent triple from the component fields. */
-function resolveProgressNumbers(c: Record<string, unknown>): {
+function resolveProgressNumbers(c: Partial<ComponentOfType<'progress'>>): {
   readonly value: number
   readonly max: number
   readonly percent: number
@@ -84,11 +84,11 @@ function resolveProgressNumbers(c: Record<string, unknown>): {
 
 /** Resolve the progress fields from the component definition + raw props. */
 function resolveProgressFields(
-  component: Component | undefined,
+  component: ComponentOfType<'progress'> | undefined,
   rawProps: Record<string, unknown> | undefined,
   componentType: string | undefined
 ): ProgressFields {
-  const c = (component ?? {}) as Record<string, unknown>
+  const c: Partial<ComponentOfType<'progress'>> = component ?? {}
   const props = rawProps ?? {}
   const { value, max, percent } = resolveProgressNumbers(c)
   return {
@@ -267,7 +267,11 @@ function renderSteps(f: ProgressFields): ReactElement {
  * Progress component renderer — dispatches to the step, circle or linear
  * variant.
  */
-export const progressComponent: ComponentRenderer = ({ component, rawProps, elementProps }) => {
+export const progressComponent: ComponentRenderer<'progress'> = ({
+  component,
+  rawProps,
+  elementProps,
+}) => {
   const fields = resolveProgressFields(component, rawProps, hostComponentType(elementProps))
   if (fields.variant === 'steps') return renderSteps(fields)
   return fields.variant === 'circle' ? renderCircle(fields) : renderLinear(fields)

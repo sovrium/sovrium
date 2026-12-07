@@ -250,11 +250,3 @@ rowLevelPermissions:
   read:
     when: { field: for_hire, operator: eq, value: true }
     exemptRoles: [admin, member]
-
-aiAccess:
-  description: >-
-    The camera, lens, audio and lighting kit. Use this when the user asks what
-    is available, what is out, where an item is kept or what it is worth.
-  operations:
-    - read
-    - list

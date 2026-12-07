@@ -8,6 +8,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { APIError, createAuthEndpoint, getSessionFromCtx } from 'better-auth/api'
 import { Option, Schema } from 'effect'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import {
   DEVICE_NAME_MAX_LENGTH,
   DEVICE_RETURN_HEADER,
@@ -68,12 +69,8 @@ const readRawBody = async (request: Request | undefined): Promise<Record<string,
   if (contentType.includes('application/x-www-form-urlencoded')) {
     return Object.fromEntries(new URLSearchParams(text))
   }
-  try {
-    const parsed: unknown = JSON.parse(text)
-    return typeof parsed === 'object' && parsed !== null ? (parsed as Record<string, unknown>) : {}
-  } catch {
-    return {}
-  }
+  const parsed = parseJsonText(text)
+  return typeof parsed === 'object' && parsed !== null ? (parsed as Record<string, unknown>) : {}
 }
 
 const isAbsent = (value: unknown): boolean => value === undefined || value === null

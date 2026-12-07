@@ -22,6 +22,8 @@
  *    array it spells, as a client writing the records API would have sent it.
  */
 
+import { parseJsonText } from '@/domain/kernel/format/json-text'
+
 /** The field types whose column holds a number or a key, where `''` is no value. */
 const NULL_WHEN_EMPTY_FIELD_TYPES: ReadonlySet<string> = new Set([
   'integer',
@@ -50,12 +52,8 @@ interface TableShape {
 const parseStructuredJson = (value: string): unknown => {
   const trimmed = value.trim()
   if (!(trimmed.startsWith('{') || trimmed.startsWith('['))) return undefined
-  try {
-    const parsed: unknown = JSON.parse(trimmed)
-    return typeof parsed === 'object' && parsed !== null ? parsed : undefined
-  } catch {
-    return undefined
-  }
+  const parsed = parseJsonText(trimmed)
+  return typeof parsed === 'object' && parsed !== null ? parsed : undefined
 }
 
 /** `value` written by a template to a field of `type`, as the column expects it. */

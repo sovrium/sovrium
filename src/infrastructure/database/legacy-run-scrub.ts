@@ -32,6 +32,7 @@
  */
 
 import { sql } from 'drizzle-orm'
+import { parseJsonOr } from '@/domain/kernel/format/json-text'
 import { readStoredRecords } from '@/domain/models/app/automations/run-record-refs-service'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { logError, logInfo } from '@/infrastructure/logging/logger'
@@ -56,12 +57,7 @@ interface LegacyRun {
 
 /** A JSON column as stored: parsed on SQLite, where it is text. */
 const parsedJson = (value: unknown): unknown => {
-  if (typeof value !== 'string') return value
-  try {
-    return JSON.parse(value) as unknown
-  } catch {
-    return value
-  }
+  return typeof value === 'string' ? parseJsonOr(value, value) : value
 }
 
 /**

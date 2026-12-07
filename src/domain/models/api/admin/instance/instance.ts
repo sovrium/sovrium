@@ -122,7 +122,7 @@ export type InstanceTable = typeof instanceTableSchema.Type
 export const instanceFactsResponseSchema = Schema.Struct({
   origin: Schema.String.annotate({
     description:
-      'The instance\'s resolved public origin, no trailing slash. BASE_URL, else the proxy/Host headers, else the request URL: the order the docs pages already encode. Config composes "$record.origin/api" and "$record.origin/mcp" from it.',
+      'The instance\'s resolved public origin, no trailing slash. BASE_URL, else the proxy/Host headers, else the request URL: the order the docs pages already encode. Config composes "$record.origin/api", and the MCP address from it and `mcpMountPath`.',
     examples: ['https://app.example.com'],
   }),
   version: Schema.NullOr(Schema.String).annotate({
@@ -154,17 +154,31 @@ export const instanceFactsResponseSchema = Schema.Struct({
   }),
   mcpToolCount: Schema.Finite.annotate({
     description:
-      'Total MCP tools this config exposes. Zero is the common configuration, and the MCP page gates its honest empty state on it.',
+      'Total MCP tools this config compiles: five per table and one per manual automation. Zero only for a config with neither, and the MCP page gates its empty state on it.',
   }),
   mcpToolCountTable: Schema.Finite.annotate({
     description:
       'MCP tools in the `table` category. The MCP page gates that category\'s heading on `{ field: mcpToolCountTable, gt: 0 }`, which is why the count is published and the heading word "Data" is not.',
   }),
-  mcpToolCountAction: Schema.Finite.annotate({
-    description: "MCP tools in the `action` category; gates that category's heading.",
-  }),
   mcpToolCountAutomation: Schema.Finite.annotate({
     description: "MCP tools in the `automation` category; gates that category's heading.",
+  }),
+  mcpEnabled: Schema.Boolean.annotate({
+    description:
+      'Whether the MCP endpoint is served (`MCP_ENABLED`). The MCP page gates its connection steps on it and, when false, says the endpoint is off instead of printing steps that lead nowhere.',
+  }),
+  mcpMountPath: Schema.String.annotate({
+    description:
+      'The path the MCP endpoint is mounted at (`MCP_MOUNT_PATH`, `/mcp` by default), the same value the OAuth resource identifier is built from. Config composes the endpoint address from `origin` and this path, so it never writes `/mcp` itself.',
+    examples: ['/mcp'],
+  }),
+  publicBaseUrl: Schema.Boolean.annotate({
+    description:
+      'Whether `BASE_URL` names an address a hosted AI client can reach: set, and not a loopback host. False while it is unset or loopback, which is when the MCP page asks for the public https address.',
+  }),
+  apiNetworkRule: Schema.Boolean.annotate({
+    description:
+      'Whether a network rule (`auth.networkAccess`) limits the API for some role: a rule naming the `api` surface or naming none. The MCP page warns then that AI clients calling from their vendor’s servers are refused outside the listed networks.',
   }),
   generatedAt: looseIsoDateTime({
     description:

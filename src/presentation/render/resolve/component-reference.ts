@@ -5,6 +5,8 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { componentFields } from './component-rewrite'
+
 /**
  * Whether a page node NAMES a component template rather than being a component.
  *
@@ -95,7 +97,7 @@ export interface ExpandedReference {
  */
 export const expandedReferenceOf = (node: unknown): ExpandedReference | undefined => {
   if (typeof node !== 'object' || node === null) return undefined
-  const marker = (node as Record<string, unknown>)[EXPANDED_REFERENCE_KEY]
+  const marker = componentFields(node)[EXPANDED_REFERENCE_KEY]
   if (typeof marker !== 'object' || marker === null) return undefined
   const { name } = marker as { readonly name?: unknown }
   return typeof name === 'string' ? (marker as ExpandedReference) : undefined

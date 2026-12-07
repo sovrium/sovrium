@@ -50,6 +50,6 @@ export function toIslandChild(
     ...((child as SidebarSubItem).childrenProps === undefined
       ? {}
       : { childrenProps: (child as SidebarSubItem).childrenProps }),
-    current: (child as Record<string, unknown>)[CURRENT_ENTRY_KEY] === true,
+    current: CURRENT_ENTRY_KEY in child && child[CURRENT_ENTRY_KEY] === true,
   }
 }

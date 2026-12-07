@@ -21,6 +21,7 @@
  */
 
 import { Effect } from 'effect'
+import { forgettingImageVariants } from '@/application/use-cases/buckets/image-variants'
 import { announceSignatureMoves } from '@/application/use-cases/signatures/announce-signature-moves'
 import {
   signSignatureRequest,
@@ -28,7 +29,6 @@ import {
 } from '@/application/use-cases/signatures/sign-signature-request'
 import { NotFoundError } from '@/domain/errors'
 import { signResponseSchema } from '@/domain/models/api/signatures/sign'
-import { evictTransformCacheForKey } from '@/infrastructure/storage/transform-cache'
 import { getRequestTrustedClientIp } from '@/presentation/api/middleware/client-ip'
 import { isCrossSite } from '@/presentation/api/middleware/cross-site-request-guard'
 import { signingSessionOf } from '@/presentation/api/middleware/signing-session'
@@ -37,6 +37,7 @@ import { readUploadedBytes } from '@/presentation/api/runtime/multipart-file'
 import { shapedJson, toErrorResponse } from '@/presentation/api/runtime/run-effect'
 import { SIGNING_REFUSAL_STATUS } from '@/presentation/api/runtime/signing-refusal-status'
 import { formNotFound } from './submission-refusals'
+import type { SigningSessionSeal } from '@/application/ports/services/signing-session-seal'
 import type { App } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
 import type { Context } from 'hono'
@@ -128,14 +129,16 @@ interface Submission {
 export const isFlowBound = (
   { c, form }: Submission,
   body: Readonly<Record<string, unknown>>
-): boolean => {
+): Effect.Effect<boolean, never, SigningSessionSeal> => {
   const bound = flowBoundSignatureOf(form)
-  if (bound === undefined) return false
-  return (
-    signingSessionOf(c) !== undefined ||
-    [bound.name, `${bound.name}.typedName`, `${bound.name}.consent`].some(
-      (key) => body[key] !== undefined
-    )
+  if (bound === undefined) return Effect.succeed(false)
+  return Effect.map(
+    signingSessionOf(c),
+    (signerId) =>
+      signerId !== undefined ||
+      [bound.name, `${bound.name}.typedName`, `${bound.name}.consent`].some(
+        (key) => body[key] !== undefined
+      )
   )
 }
 
@@ -152,20 +155,19 @@ export const answerFlowBound = (
   Effect.gen(function* () {
     if (isCrossSite(c, [])) return forbidden(c, 'Cross-site request refused')
     const bound = flowBoundSignatureOf(form)
-    const signerId = signingSessionOf(c)
+    const signerId = yield* signingSessionOf(c)
     if (bound === undefined || signerId === undefined) return formNotFound(c)
     // effect-swallow: a drawing that cannot be read is the client's malformed answer, refused as one.
     const answer = yield* Effect.result(answerOf(body, bound.name))
     if (answer._tag === 'Failure') return formNotFound(c)
     const signed = yield* Effect.result(
-      signSignatureRequest({
+      forgettingImageVariants(signSignatureRequest)({
         ...{ app, token: undefined, signerId, boundTo: { flow: bound.flow, signer: bound.signer } },
         ...answer.success,
         network: {
           ipAddress: getRequestTrustedClientIp(c),
           userAgent: c.req.header('user-agent'),
         },
-        forgetDerivedVariants: evictTransformCacheForKey,
       })
     )
     if (signed._tag === 'Failure') return refusedResponse(c, signed.failure)

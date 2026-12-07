@@ -38,6 +38,9 @@
  *   and attachment are the operator's (`SOVRIUM_EMAIL_INBOUND_MAX_BYTES`,
  *   `SOVRIUM_EMAIL_INBOUND_ATTACHMENT_MAX_BYTES`), and a sender starts at most
  *   20 runs an hour and an automation 500 a day.
+ * - `aiAccess` offered a manual automation to AI clients over MCP: every
+ *   automation with a manual trigger is now a tool for exactly the accounts
+ *   its trigger admits.
  * - An `instance/health` step's `timeoutMs` is the operator's
  *   `SOVRIUM_INSTANCE_HEALTH_TIMEOUT_MS`.
  */
@@ -71,8 +74,20 @@ const STEP_PATH = /^automations\[\d+\]\.(?:.*\.)?actions\[\d+\]$/
 const IN_MEMORY_STEPS =
   'a `date`, `data`, `crypto` or `flow` operator, `filter/continue`, `path/branch` or `automation/return`'
 
+/** One automation. */
+const AUTOMATION_PATH = /^automations\[\d+\]$/
+
 /** Keys removed from `automations`, `agents` or a node under either. */
 const REMOVED_IN_AUTOMATIONS: readonly RemovedOnNode[] = [
+  [
+    AUTOMATION_PATH,
+    new Map([
+      [
+        'aiAccess',
+        "`aiAccess` has been removed from automations: an AI client connected over MCP now does exactly what its signed-in user can do, so every automation with a manual trigger is a tool for exactly the accounts that may start it by name: its trigger's `requiredRole` (admins when unset), narrowed by `permissions.trigger`. Delete the key, and choose who may start the automation with `requiredRole`.",
+      ],
+    ]),
+  ],
   [
     STEP_PROPS_PATH,
     new Map([

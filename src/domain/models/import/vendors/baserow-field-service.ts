@@ -32,6 +32,7 @@
  */
 
 import { arrayOf, isRecord } from '@/domain/kernel/config-parsing/plain-object'
+import { isValidEmail } from '@/domain/kernel/sanitize/email-validation'
 import type { CanonicalField, CanonicalRecord, CanonicalValue } from '../canonical-base'
 
 export type Json = Readonly<Record<string, unknown>>
@@ -167,9 +168,7 @@ const attachmentOf = (value: unknown, context: CellContext): CanonicalValue | un
 /** A collaborator: an email (the export), or `{ id, name }` (the API, which gives no email). */
 const userOf = (value: unknown): CanonicalValue | undefined => {
   const email = isRecord(value) ? value['email'] : value
-  return typeof email === 'string' && /^[^\s@]+@[^\s@]+$/.test(email)
-    ? { kind: 'user', email }
-    : undefined
+  return typeof email === 'string' && isValidEmail(email) ? { kind: 'user', email } : undefined
 }
 
 /** A cell kept as text: a list's items joined, an object's `value` or `name`. */

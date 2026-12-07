@@ -11,6 +11,7 @@ import {
   outboundText,
   type OutboundResponse,
 } from '@/application/ports/services/outbound-http'
+import { parseJsonOr } from '@/domain/kernel/format/json-text'
 import { HTTP_REQUEST_TIMEOUT_MS } from '@/domain/kernel/time/timeouts'
 import { ConnectionCallActionSchema } from '@/domain/models/app/automations/actions/connection'
 import { resolveBaseUrl } from '@/domain/models/app/connections/connection-base-url-service'
@@ -83,11 +84,7 @@ interface PageAnswer {
 
 const decodeBody = (text: string): unknown => {
   if (text === '') return undefined
-  try {
-    return JSON.parse(text) as unknown
-  } catch {
-    return text
-  }
+  return parseJsonOr(text, text)
 }
 
 const readAnswer = (response: OutboundResponse): PageAnswer => ({

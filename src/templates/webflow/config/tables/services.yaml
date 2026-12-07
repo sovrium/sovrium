@@ -108,14 +108,3 @@ permissions:
   create: [admin, editor]
   update: [admin, editor]
   delete: [admin]
-
-# What an AI client reaches over MCP (the operator turns the server on with
-# MCP_ENABLED) and what the Assistant may read: it acts as the person asking,
-# with her role, so a visitor's rules still hold.
-aiAccess:
-  description: >-
-    What the studio sells, with each service's length and starting price.
-    Use this when the user asks what the studio offers or what it costs.
-  operations:
-    - read
-    - list

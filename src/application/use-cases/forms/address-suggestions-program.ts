@@ -21,6 +21,7 @@
 
 import { Data, Effect } from 'effect'
 import { OutboundHttp, outboundText } from '@/application/ports/services/outbound-http'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import {
   addressLookupUrl,
   isJsonMediaType,
@@ -60,17 +61,6 @@ export interface AddressLookup {
   readonly language: string
   /** The countries the question narrows its suggestions to. */
   readonly countries?: ReadonlyArray<string>
-}
-
-/** The JSON of a geocoder's answer, or the reason it holds none. */
-const parsed = (
-  text: string
-): { readonly ok: true; readonly value: unknown } | { readonly ok: false } => {
-  try {
-    return { ok: true, value: JSON.parse(text) as unknown }
-  } catch {
-    return { ok: false }
-  }
 }
 
 const unavailable = (reason: string) =>
@@ -113,8 +103,8 @@ export const addressSuggestionsProgram = (
     if (!isJsonMediaType(mediaType)) {
       return yield* unavailable(`the geocoder answered ${mediaType ?? 'no media type'}, not JSON`)
     }
-    const json = parsed(outboundText(response))
-    const suggestions = json.ok ? readGeocoderAnswer(json.value) : undefined
+    const json = parseJsonText(outboundText(response))
+    const suggestions = json === undefined ? undefined : readGeocoderAnswer(json)
     if (suggestions === undefined) return yield* unavailable('the answer was not a list')
     return suggestions
   }).pipe(Effect.withSpan('forms.address-suggestions'))

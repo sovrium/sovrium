@@ -338,6 +338,7 @@ export const images = defineSection({
         'ETag',
         'LRU',
         'STORAGE_TRANSFORM_CACHE_MAX_SIZE',
+        'STORAGE_TRANSFORM_CACHE_TTL_SECONDS',
         'immutable',
       ],
       order: 8620,

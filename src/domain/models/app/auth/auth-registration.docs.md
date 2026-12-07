@@ -55,6 +55,8 @@ A sign-up form asks for an email and a password. Add `name` to its `fields` to a
       - { name: password, label: Password }
 ```
 
+A sign-up form on a sign-in page an application's sign-in request opened continues that request: at once when the new account is signed in, or once the address is confirmed from its mailed link, which checks the request again (see **OAuth Server**).
+
 To show a "Create an account" link only while sign-up is open, gate it with `visibility: { declares: auth.signUp }`. `unlessDeclares: auth.signUp` shows a component only while it is closed.
 
 :::details What a sign-up page says when it refuses

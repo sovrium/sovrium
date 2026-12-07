@@ -6,6 +6,7 @@
  */
 
 import { sql, type SQL } from 'drizzle-orm'
+import { parseJsonRecord } from '@/domain/kernel/format/json-text'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { deletePendingPhoneCodes } from './account-purge-phone-codes'
 import type { Dialect, TransactionOn } from '@/infrastructure/database/drizzle/layer'
@@ -78,14 +79,9 @@ export const verificationRowsOf = (
 
 /** The invitee an invitation envelope names, when `invitedBy` is `inviterId`. */
 const inviteeOfInvitationSentBy = (value: string, inviterId: string): string | undefined => {
-  try {
-    const parsed = JSON.parse(value) as { readonly userId?: unknown; readonly invitedBy?: unknown }
-    return parsed.invitedBy === inviterId && typeof parsed.userId === 'string'
-      ? parsed.userId
-      : undefined
-  } catch {
-    return undefined
-  }
+  const parsed = parseJsonRecord(value)
+  const userId = parsed?.['userId']
+  return parsed?.['invitedBy'] === inviterId && typeof userId === 'string' ? userId : undefined
 }
 
 /**

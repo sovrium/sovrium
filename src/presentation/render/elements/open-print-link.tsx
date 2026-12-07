@@ -42,7 +42,7 @@ export function renderOpenPrintLink(options: {
     type: _type,
     disabled: _disabled,
     ...linkProps
-  } = omitInternalMarkers(props) as Record<string, unknown>
+  } = omitInternalMarkers(props)
   const lang = printLanguageCode(options.lang?.currentLang, options.lang?.languages)
   const href = toSafeAssetUrl(openPrintHref(action, lang))
   return (

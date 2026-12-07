@@ -6,6 +6,7 @@
  */
 
 import { Schema } from 'effect'
+import { isBareMailbox } from '@/domain/kernel/sanitize/email-validation'
 
 // ---------------------------------------------------------------------------
 // Email a view as a file: POST /api/tables/:table/export/email
@@ -18,24 +19,20 @@ export const EMAIL_EXPORT_MAX_RECIPIENTS = 10
 export const EMAIL_EXPORT_MAX_MESSAGE_LENGTH = 2000
 
 /**
- * One address: a single mailbox, `local@domain.tld`, with no space, no line
- * break and no control character, so it can never add a header to the mail.
- */
-const SINGLE_ADDRESS =
-  // eslint-disable-next-line no-control-regex -- refusing every control character in an address is the point
-  /^[^\s@<>,;"\u0000-\u001F\u007F]+@[^\s@<>,;"\u0000-\u001F\u007F]+\.[^\s@<>,;"\u0000-\u001F\u007F]+$/
-
-/**
  * The body of an email export. Each address is one mailbox; the format is the
  * file's; the view, when named, narrows the rows and columns as it does on
  * the page; the message is written as plain text.
  */
 export const emailExportRequestSchema = Schema.Struct({
   to: Schema.Array(
-    Schema.String.check(
-      Schema.isPattern(SINGLE_ADDRESS, {
-        message: 'each address must be a single email address, with no line break',
-      })
+    // One bare mailbox, `local@domain.tld`: no space, no line break, no
+    // control character, so it can never add a header to the mail.
+    Schema.String.annotate({ format: 'email' }).check(
+      Schema.makeFilter((v: string) =>
+        isBareMailbox(v)
+          ? undefined
+          : 'each address must be a single email address, with no line break'
+      )
     )
   )
     .check(Schema.isMinLength(1), Schema.isMaxLength(EMAIL_EXPORT_MAX_RECIPIENTS))

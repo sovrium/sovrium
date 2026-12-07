@@ -149,30 +149,32 @@ const ftsCandidatePredicate = (
   const tokens = toFtsTokens(query)
   if (tokens.length === 0) return undefined
 
-  if (dialect.kind === 'sqlite') {
-    // Expressed as `id IN (SELECT …)` rather than a JOIN on purpose: the FTS5
-    // mirror carries columns of the SAME NAMES as the base table, so a joined
-    // shape would make every unqualified reference in the label expression
-    // ambiguous. A semi-join keeps the outer query — and `labelExpression` —
-    // byte-identical to the unaccelerated one.
-    //
-    // `CAST(id AS TEXT)` because `record_id` is TEXT (a Sovrium primary key may
-    // be an integer or a string, and SQLite does not compare across storage
-    // classes in `IN`).
-    const ftsTable = sqliteFtsTableName(physicalTable)
-    return sql`CAST(id AS TEXT) IN (
+  return dialect.sql.byEngine({
+    sqlite: () => {
+      // Expressed as `id IN (SELECT …)` rather than a JOIN on purpose: the FTS5
+      // mirror carries columns of the SAME NAMES as the base table, so a joined
+      // shape would make every unqualified reference in the label expression
+      // ambiguous. A semi-join keeps the outer query — and `labelExpression` —
+      // byte-identical to the unaccelerated one.
+      //
+      // `CAST(id AS TEXT)` because `record_id` is TEXT (a Sovrium primary key may
+      // be an integer or a string, and SQLite does not compare across storage
+      // classes in `IN`).
+      const ftsTable = sqliteFtsTableName(physicalTable)
+      return sql`CAST(id AS TEXT) IN (
       SELECT ${sql.identifier(SQLITE_FTS_RECORD_ID_COLUMN)}
       FROM ${sql.identifier(ftsTable)}
       WHERE ${sql.identifier(ftsTable)} MATCH ${toSqliteFtsMatch(tokens)}
     )`
-  }
-
-  // Postgres: the expression MUST be byte-identical to the one the GIN index was
-  // built over, or the planner silently falls back to a sequential scan — which
-  // is the exact cost this predicate exists to remove. Both come from
-  // `pgSearchVectorExpression`; do not inline it here.
-  // sql-literal: ddl -- must stay byte-identical to the GIN index expression; columns are the table's declared text fields
-  return sql`${sql.raw(pgSearchVectorExpression(columns, mapColumns, castColumns))} @@ to_tsquery('simple', ${toPgTsQuery(tokens)})`
+    },
+    // Postgres: the expression MUST be byte-identical to the one the GIN index was
+    // built over, or the planner silently falls back to a sequential scan — which
+    // is the exact cost this predicate exists to remove. Both come from
+    // `pgSearchVectorExpression`; do not inline it here.
+    postgres: () =>
+      // sql-literal: ddl -- must stay byte-identical to the GIN index expression; columns are the table's declared text fields
+      sql`${sql.raw(pgSearchVectorExpression(columns, mapColumns, castColumns))} @@ to_tsquery('simple', ${toPgTsQuery(tokens)})`,
+  })()
 }
 
 /** The reader's row-level read rule as one condition, or `undefined` when none narrows the scan. */

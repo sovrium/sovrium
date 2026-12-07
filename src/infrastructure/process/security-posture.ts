@@ -41,6 +41,7 @@
  */
 
 import { isLoopbackHostname } from '@/domain/kernel/url/loopback-host'
+import { parseUrl } from '@/domain/kernel/url/parse-url'
 import { isBehindDeclaredProxy } from '@/domain/kernel/url/request-base-url'
 import { parseCorsEnvConfig, parseCorsOrigins } from '@/domain/models/process-env/cors'
 import {
@@ -163,12 +164,13 @@ export const isLoopbackHost = (host: string | undefined): boolean => isLoopbackH
  * `http://localhost` and is a public host anyone can register.
  */
 export const isLoopbackOrigin = (origin: string): boolean => {
-  try {
-    const parsed = new URL(origin)
-    return parsed.protocol === 'http:' && parsed.hostname !== '' && isLoopbackHost(parsed.hostname)
-  } catch {
-    return false
-  }
+  const parsed = parseUrl(origin)
+  return (
+    parsed !== undefined &&
+    parsed.protocol === 'http:' &&
+    parsed.hostname !== '' &&
+    isLoopbackHost(parsed.hostname)
+  )
 }
 
 /**
@@ -199,11 +201,7 @@ export const resolveBindHostname = (bindHost?: string): string => {
 
 const parseHostFromUrl = (rawUrl: string | undefined): string | undefined => {
   if (rawUrl === undefined || rawUrl === '') return undefined
-  try {
-    return new URL(rawUrl).hostname
-  } catch {
-    return undefined
-  }
+  return parseUrl(rawUrl)?.hostname
 }
 
 /**
@@ -245,11 +243,7 @@ export const isStrictlyLocalOrigin = (): boolean =>
 export const resolveCanonicalOrigin = (): string | undefined => {
   const baseUrl = declaredBaseUrl(env)
   if (baseUrl === undefined) return undefined
-  try {
-    return new URL(baseUrl).origin
-  } catch {
-    return undefined
-  }
+  return parseUrl(baseUrl)?.origin
 }
 
 /**

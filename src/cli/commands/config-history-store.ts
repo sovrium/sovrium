@@ -23,6 +23,7 @@
 
 import { readFile, readdir } from 'node:fs/promises'
 import { join, relative, resolve } from 'node:path'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { isPathWithin } from '@/domain/models/process-env/desktop'
 import { readRegularFile, recordFileOf } from './config-history-copy'
 import {
@@ -91,11 +92,8 @@ const readRecord = async (dir: string, name: string) => {
     readFile(join(dir, name, `${name}.json`), 'utf-8').catch(() => undefined)
   )
   if (text === undefined) return undefined
-  try {
-    return parseVersionRecord(JSON.parse(text))
-  } catch {
-    return undefined
-  }
+  const parsed = parseJsonText(text)
+  return parsed === undefined ? undefined : parseVersionRecord(parsed)
 }
 
 /** One version, read from its directory and its record. */

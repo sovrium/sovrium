@@ -110,7 +110,8 @@ env:
     section: 'Connect your AI (optional)'
     description: |-
       Set to true to serve the MCP endpoint at /mcp, so an AI client reads and writes the
-      projects, tasks and meeting notes with a person's API key, as that person.
+      projects, tasks and meeting notes as the person who signed it in (read only, or read and
+      change) or whose API key it sends, within that person's role.
     example: 'true'
   - name: 'MCP_CLIENT_SERVERS'
     section: 'The research server (optional)'

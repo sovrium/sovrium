@@ -1,6 +1,7 @@
 # The studio's assistant: answers questions about the expenses and the budget
-# lines from the records, never from memory, and changes nothing. It answers
-# once an AI provider is set (`AI_PROVIDER`); until then its page says so.
+# lines from the records, never from memory, and its prompt leaves every
+# change to the pages. It answers once an AI provider is set (`AI_PROVIDER`);
+# until then its page says so.
 name: spending-assistant
 role: member
 systemPrompt: |
@@ -22,6 +23,8 @@ tools:
     - record.read
 # Who may ask it: everyone at the studio. Each person's questions are answered
 # from the rows she may read, so a member's answers count only her expenses.
+# In a chat it acts as the person asking, and could write only what she may,
+# once she confirms; `role` and `tools` bind a run with nobody chatting.
 permissions:
   type: agent
   trigger: [admin, member]

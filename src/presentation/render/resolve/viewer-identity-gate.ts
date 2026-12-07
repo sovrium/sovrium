@@ -36,6 +36,7 @@ import {
   type ViewerIdentity,
 } from '@/domain/models/app/pages/component-session-visibility-service'
 import { pruneNodes } from '@/presentation/render/resolve/visibility-filter'
+import { componentFields } from './component-rewrite'
 import type { Page } from '@/domain/models/app/pages'
 
 /**
@@ -46,7 +47,7 @@ const withoutCondition = (node: object): object => {
   const { props } = node as { readonly props?: Readonly<Record<string, unknown>> }
   const fromProps = props?.['visibility']
   if (typeof fromProps === 'object' && fromProps !== null) {
-    const { condition: _answered, ...rest } = fromProps as Readonly<Record<string, unknown>>
+    const { condition: _answered, ...rest } = componentFields(fromProps)
     return { ...node, props: { ...props, visibility: rest } }
   }
   const { condition: _answered, ...rest } = visibilityOf<Record<string, unknown>>(node) ?? {}

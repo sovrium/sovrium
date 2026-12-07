@@ -67,12 +67,35 @@
  */
 
 import { Data, Effect } from 'effect'
-import { OAuthServerRepository } from '@/application/ports/repositories/auth/oauth-server-repository'
+import { ProcessEnv, type ProcessEnvShape } from '@/application/ports/services/process-env'
+import { findOAuthServerClient } from '@/application/use-cases/auth/oauth-caller-standing'
+import { listOAuthConnections } from '@/application/use-cases/auth/oauth-connections'
+import { fillPlaceholders } from '@/domain/kernel/format/placeholder-format'
 import { loginPageOf, signInRedirectPath } from '@/domain/models/app/auth/login-page-service'
+import {
+  displayedClientName,
+  identifyingHost,
+} from '@/domain/models/app/auth/oauth-client-identity-service'
+import { NO_GRANT_ROLE } from '@/domain/models/app/auth/permission-evaluation'
+import { isAdminTier } from '@/domain/models/app/auth/roles'
+import { toGrantingRole } from '@/domain/models/app/auth/roles/granting-role-service'
+import { roleSegments } from '@/domain/models/app/auth/roles/role-write-validation'
+import { resolveInterpreterString } from '@/domain/models/app/languages/translation-resolver'
+import { mcpHttpToolsMountedIn } from '@/domain/models/process-env/mcp-http-tools'
 import { logError } from '@/infrastructure/logging/logger'
 import { answerNotFound, runHandlerEffect } from '@/presentation/api/runtime/run-effect'
 import { renderOAuthConsentDocument } from '../../render/page/oauth-consent-document'
-import type { OAuthConsentColors } from '../../render/page/oauth-consent-document'
+import {
+  aiChangesNothingFor,
+  aiReachOf,
+  type AiChangeJudge,
+  type AiReach,
+} from './connected-app-rows'
+import { failurePageResponse } from './oauth-failure-doors'
+import type {
+  OAuthConsentColors,
+  OAuthConsentWords,
+} from '../../render/page/oauth-consent-document'
 import type { OAuthClientRecord } from '@/application/ports/repositories/auth/oauth-server-repository'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
@@ -88,28 +111,25 @@ const consentColors = (app: App): OAuthConsentColors => {
   }
 }
 
+/** The reach the screen names: the tables and automations, or nothing at all while MCP is off. */
+const reachField = (reach: AiReach | undefined) =>
+  reach === undefined ? {} : { aiTables: reach.tables, aiAutomations: reach.automations }
+
 /**
- * Normalize a `redirect_uris` column value into a list of strings.
- *
- * The column is `text[]` under Postgres and a JSON-encoded array under SQLite,
- * so Drizzle hands back a real array on both dialects — but the SQLite `json`
- * mode types as `unknown`, and a hand-written row could hold anything. Filter
- * rather than trust: a non-string entry is dropped, and a column that is not an
- * array at all yields an empty list, which the caller treats as a miss.
+ * Who is connecting, and whether the console scope would list her anything
+ * (an admin-tier role), which the screen words differently.
  */
-/**
- * Whether a third party attested this client's metadata.
- *
- * Registration is self-service, so `client_name` is worth exactly nothing on
- * its own. Two things are worth something: an RFC 7591 `software_statement`
- * (a JWT signed by a trusted issuer asserting the client's metadata) and a
- * Client ID Metadata Document (`client_discovery_id` — upstream's
- * domain-verified answer for the MCP case, via `@better-auth/cimd`). Absent
- * both, the screen says so.
- */
-const isAttested = (client: Readonly<OAuthClientRecord>): boolean =>
-  (client.softwareStatement !== undefined && client.softwareStatement.length > 0) ||
-  (client.clientDiscoveryId !== undefined && client.clientDiscoveryId.length > 0)
+const consentAccountOf = (app: App, session: SessionInfo) => ({
+  email: session.email,
+  role: session.role,
+  adminTier: roleSegments(session.role).some((segment) => isAdminTier(segment, { auth: app.auth })),
+})
+
+/** The screen's words in the app's default language, `sovrium.oauthConsent.*` overrides applied. */
+const consentWords =
+  (app: App, lang: string): OAuthConsentWords =>
+  (key, values = {}) =>
+    fillPlaceholders(resolveInterpreterString(key, lang, app.languages), values)
 
 /**
  * The sign-in redirect for a signed-out visitor: the app's sign-in page
@@ -131,10 +151,72 @@ export const signInRedirectFor = (requestUrl: string, loginPage: string): string
   return signInRedirectPath(loginPage, `${pathname}${search}`)
 }
 
+/**
+ * What the screen says the client will reach as her (the tables and the
+ * manual automations, named only while the AI tools exist, MCP on: the whole
+ * grant, whatever access she then chooses), and whether she is asked what it
+ * may do:
+ * an account the AI tools let change nothing is told it will only read. A
+ * person already connected to the client is asked starting from the access
+ * that connection has, so Allow keeps it unless she changes it.
+ */
+const reachAndAccessOf = (
+  app: App,
+  session: SessionInfo,
+  asked: { readonly clientId: string; readonly judge: AiChangeJudge | undefined }
+) =>
+  Effect.gen(function* () {
+    const reach = yield* aiReachOf(app, session)
+    if (yield* aiChangesNothingFor(asked.judge, session)) {
+      return { reach, access: 'read-only' as const }
+    }
+    const standing = (yield* listOAuthConnections(session.userId)).find(
+      (connection) => connection.clientId === asked.clientId
+    )
+    return {
+      reach,
+      access: 'ask' as const,
+      ...(standing === undefined ? {} : { currentAccess: standing.access }),
+    }
+    // A failed read is a defect: on a page, the error boundary answers it.
+  }).pipe(Effect.orDie)
+
+/** Whether the account holds no role the app grants, the one the AI tools refuse outright (while mounted). */
+const hasNothingToShare = (app: App, session: SessionInfo, env: ProcessEnvShape): boolean =>
+  mcpHttpToolsMountedIn(env) && toGrantingRole(session.role, app) === NO_GRANT_ROLE
+
+/** The notice that replaces Allow for an account with nothing to share, with a way back that denies. */
+const noAccessPage = (
+  c: Context,
+  app: App,
+  input: {
+    readonly session: SessionInfo
+    readonly clientName: string | undefined
+    readonly oauthQuery: string
+    readonly loginPage: string
+  }
+): Response => {
+  const lang = app.languages?.default ?? 'en'
+  const name = input.clientName ?? consentWords(app, lang)('oauthConsent.unnamedClient')
+  return failurePageResponse(c, app, {
+    reason: 'no-access',
+    status: 200,
+    values: { email: input.session.email ?? '', client: name },
+    back: { client: name, oauthQuery: input.oauthQuery, loginPage: input.loginPage },
+  })
+}
+
 /** The page tier's session reader did not answer. */
 class ConsentSessionReadError extends Data.TaggedError('ConsentSessionReadError')<{
   readonly cause: unknown
 }> {}
+
+/** The client as the consent screen names it: its name as every screen shows it, and who vouches for it. */
+const consentClientOf = (client: OAuthClientRecord) => ({
+  name: displayedClientName(client.name),
+  redirectUris: client.redirectUris,
+  identifiedBy: identifyingHost(client),
+})
 
 /** The session reader's failure is a defect: on a page, the error boundary answers it. */
 const readConsentSession = (
@@ -148,6 +230,32 @@ const readConsentSession = (
     })
   )
 
+/**
+ * The client the screen may show, or `undefined`: unknown, disabled, or with
+ * no registered redirect URI. A client with no address to show is refused, the
+ * address being the whole security property of this screen.
+ *
+ * A database failure answers exactly like a miss. A 500 that a valid client_id
+ * does not produce would turn this page into an oracle for whether a guessed
+ * client_id exists, which is why the failure is mapped to `undefined` here
+ * rather than allowed to reach the error handler.
+ */
+const lookUpShownClient = (clientId: string) =>
+  findOAuthServerClient(clientId).pipe(
+    Effect.tapCause((cause) =>
+      Effect.sync(() => logError('[oauth-consent] client lookup failed', cause))
+    ),
+    // effect-swallow: see the comment above — the 404 IS the security
+    // property here, so the failure may not reach the error handler. The
+    // cause is logged on the way past (E6).
+    Effect.orElseSucceed((): OAuthClientRecord | undefined => undefined),
+    Effect.map((client) =>
+      client === undefined || client.disabled || client.redirectUris.length === 0
+        ? undefined
+        : client
+    )
+  )
+
 /** The consent screen for one request, as one program. */
 const consentResponse = (
   c: Context,
@@ -155,6 +263,7 @@ const consentResponse = (
   input: {
     readonly getSession: (headers: Headers) => Promise<SessionInfo | undefined>
     readonly loginPage: string
+    readonly judge: AiChangeJudge | undefined
   }
 ) =>
   Effect.gen(function* () {
@@ -167,51 +276,37 @@ const consentResponse = (
     const clientId = c.req.query('client_id')
     if (clientId === undefined || clientId.length === 0) return yield* answerNotFound(c)
 
-    // A database failure answers exactly like a miss. A 500 that a valid
-    // client_id does not produce would turn this page into an oracle for
-    // whether a guessed client_id exists — which is why the failure is mapped
-    // to `undefined` here rather than allowed to reach the error handler.
-    const lookup = Effect.gen(function* () {
-      const repository = yield* OAuthServerRepository
-      return yield* repository.findClientByClientId(clientId)
-    }).pipe(
-      Effect.tapCause((cause) =>
-        Effect.sync(() => logError('[oauth-consent] client lookup failed', cause))
-      ),
-      // effect-swallow: see the comment above — the 404 IS the security
-      // property here, so the failure may not reach the error handler. The
-      // cause is logged on the way past (E6).
-      Effect.orElseSucceed((): OAuthClientRecord | undefined => undefined)
-    )
-    const client = yield* lookup
+    const client = yield* lookUpShownClient(clientId)
+    if (client === undefined) return yield* answerNotFound(c)
 
-    if (!client || client.disabled) return yield* answerNotFound(c)
-
-    const { redirectUris } = client
-    // A client with no usable registered redirect URI has no address to show,
-    // and the address is the whole security property of this screen. Refuse
-    // rather than render an identity-free consent prompt.
-    if (redirectUris.length === 0) return yield* answerNotFound(c)
-
+    // Forwarded verbatim: Better Auth signs this query and re-reads it at
+    // `POST /oauth2/consent`, so rebuilding it would invalidate the signature.
+    const oauthQuery = new URL(c.req.url).search.replace(/^\?/, '')
+    const lang = app.languages?.default ?? 'en'
+    // An account with no role the app grants has nothing the AI tools would let
+    // the client use: it is told so, and can only go back, which denies.
+    if (hasNothingToShare(app, session, yield* ProcessEnv)) {
+      const clientName = displayedClientName(client.name)
+      return noAccessPage(c, app, { session, clientName, oauthQuery, loginPage })
+    }
     const scopes = (c.req.query('scope') ?? '').split(' ').filter((scope) => scope.length > 0)
+    const { reach, ...access } = yield* reachAndAccessOf(app, session, {
+      clientId,
+      judge: input.judge,
+    })
 
     return c.html(
       renderOAuthConsentDocument(
-        {
-          name: client.name,
-          redirectUris,
-          verified: isAttested(client),
-        },
+        consentClientOf(client),
         {
           scopes,
-          // Forwarded verbatim: Better Auth signs this query and re-reads it at
-          // `POST /oauth2/consent`, so rebuilding it would invalidate the
-          // signature.
-          oauthQuery: new URL(c.req.url).search.replace(/^\?/, ''),
+          oauthQuery,
           loginPage,
+          account: consentAccountOf(app, session),
+          ...reachField(reach),
+          ...access,
         },
-        app.name,
-        consentColors(app)
+        { appName: app.name, lang, word: consentWords(app, lang), colors: consentColors(app) }
       ),
       200,
       {
@@ -229,17 +324,19 @@ const consentResponse = (
  * @param honoApp - Hono application instance.
  * @param app - Decoded app configuration.
  * @param getSession - the page tier's session reader (same binding checks as the API).
+ * @param judge - whether the AI tools let an account change nothing (absent: none served).
  * @returns The Hono app with the consent screen chained (unchanged without auth).
  */
 export function setupOauthConsentRoutes(
   honoApp: Readonly<Hono>,
   app: App,
-  getSession: ((headers: Headers) => Promise<SessionInfo | undefined>) | undefined
+  getSession: ((headers: Headers) => Promise<SessionInfo | undefined>) | undefined,
+  judge?: AiChangeJudge
 ): Readonly<Hono> {
   if (!app.auth || getSession === undefined) return honoApp
   const loginPage = loginPageOf(app.auth)
 
   return honoApp.get('/oauth/consent', (c) =>
-    runHandlerEffect(c, consentResponse(c, app, { getSession, loginPage }))
+    runHandlerEffect(c, consentResponse(c, app, { getSession, loginPage, judge }))
   )
 }

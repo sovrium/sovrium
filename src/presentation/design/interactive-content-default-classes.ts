@@ -44,23 +44,20 @@
  *                                 without a gap. Helper returns the radius
  *                                 hint only; consumers compose it with the
  *                                 normal `computeButtonDefaultClasses`.
- *   - LINK                      — the inline `<a>` mark with three tonal
- *                                 variants (`default` / `subtle` /
- *                                 `destructive`). A hover is a COLOUR change
+ *   - LINK                      — the inline `<a>` mark in the primary
+ *                                 tone. A hover is a COLOUR change
  *                                 and nothing else; the only underline the
  *                                 recipe draws is the keyboard-focus mark, in
  *                                 the focus-ring colour. An `aria-disabled`
  *                                 anchor is made inert rather than merely
  *                                 marked. See `LINK_SHARED` for both rulings.
- *   - ICON                      — Lucide-rendered `<svg>` with a `shrink-0`
- *                                 size class (`sm` / `md` / `lg` / `xl`)
- *                                 and a tone class (`default` / `muted` /
- *                                 `primary`). Icons inherit color via
- *                                 `currentColor`, and the `default` tone names
- *                                 no colour at all so an icon reads against
+ *   - ICON                      — Lucide-rendered `<svg>` at `size-4`,
+ *                                 `shrink-0`. Icons inherit color via
+ *                                 `currentColor`, and the recipe names no
+ *                                 colour at all so an icon reads against
  *                                 whatever fill it lands in — naming one is
  *                                 how a chevron came to stroke black on a
- *                                 black button. See `ICON_TONE`.
+ *                                 black button. See `ICON_TONE_CLASS`.
  *   - IMAGE                     — `rounded-lg object-cover` for the bare
  *                                 variant; no border on any variant.
  *   - IFRAME                    — `rounded-lg border` on the page
@@ -98,7 +95,6 @@
  * `typography-default-classes.ts`.
  */
 
-import { cva } from 'class-variance-authority'
 import { TOKENS as T, withVarFallback as v } from '@/presentation/design/css-var'
 
 // ──────────────────────────────────────────────────────────────────────────────
@@ -171,37 +167,18 @@ export const computeButtonGroupItemClasses = ({
 }): string => BUTTON_GROUP_ITEM[position]
 
 // ──────────────────────────────────────────────────────────────────────────────
-// LINK — inline `<a>` mark with three tonal variants
+// LINK — inline `<a>` mark in the primary tone
 // ──────────────────────────────────────────────────────────────────────────────
 
 /**
- * Link variant vocabulary aligned with the schema's role-driven palette:
- *
- *   - `'default'`     — the workhorse inline link. Primary tone at rest,
- *     deepening to the primary HOVER tone under the pointer.
- *   - `'subtle'`      — secondary link tone (`muted-foreground`) for links
- *     embedded in chrome copy (footer / navigation), resolving to full ink
- *     on hover while the resting state stays quiet.
- *   - `'destructive'` — danger-tone link (`sv-error-fg`) for the rare
- *     inline "Delete" / "Revoke" call-to-action that lives in copy.
- *
- * Every variant answers a hover with a COLOUR and nothing else — see the note
+ * The link's tone: primary at rest, deepening to the primary HOVER tone under
+ * the pointer. A hover answers with a COLOUR and nothing else — see the note
  * on {@link LINK_SHARED} for why the rule under the word is gone.
  */
-export type LinkVariant = 'default' | 'subtle' | 'destructive'
-
-const LINK_VARIANT = cva('', {
-  variants: {
-    variant: {
-      default: ['text-primary', `hover:text-[${v('sv-primary-hover', T.primaryHover)}]`].join(' '),
-      subtle: ['text-muted-foreground', 'hover:text-foreground'].join(' '),
-      destructive: [
-        `text-[${v('sv-error-fg', T.errorFg)}]`,
-        `hover:text-[${v('sv-error-700', T.error700)}]`,
-      ].join(' '),
-    },
-  },
-})
+const LINK_TONE_CLASS = [
+  'text-primary',
+  `hover:text-[${v('sv-primary-hover', T.primaryHover)}]`,
+].join(' ')
 
 /**
  * A link's keyboard-focus affordance — an underline in the focus-ring colour
@@ -222,15 +199,15 @@ const LINK_FOCUS_CLASS = [
 ].join(' ')
 
 /**
- * What every link variant shares: the underline METRICS, the focus mark, the
+ * What the link recipe adds to its tone: the underline METRICS, the focus mark, the
  * inert treatment of a disabled anchor, and the transition.
  *
  * ─── NO HOVER UNDERLINE, AND NO PROSE MODE EITHER (THE STANDALONE-LINK RECIPE RULE clause 4) ────────
  *
  * There is no `hover:underline` here: a standalone link answers a pointer with a
- * COLOUR, not with a rule under the word. Each {@link LINK_VARIANT} carries that
- * colour, because the right one depends on the resting tone — no underline and
- * nothing in its place would be a worse affordance still.
+ * COLOUR, not with a rule under the word. {@link LINK_TONE_CLASS} carries that
+ * colour — no underline and nothing in its place would be a worse affordance
+ * still.
  *
  * The rule permits an inline link INSIDE PROSE to keep its underline, which
  * reads like a second mode on {@link computeLinkClasses}. It is not one.
@@ -262,48 +239,31 @@ const LINK_SHARED = [
 
 /**
  * Compute the default className for an inline `<a>` rendered by the
- * `link` component-type. Paints the tonal variant (default / subtle /
- * destructive) plus the shared focus + inert recipe, so links read as legible
- * inline marks without competing with surrounding body copy.
+ * `link` component-type: the primary tone plus the shared focus + inert
+ * recipe, so links read as legible inline marks without competing with
+ * surrounding body copy.
  *
  * A hover is a colour change and nothing else; keyboard focus draws an
  * underline in the focus-ring colour. See {@link LINK_SHARED}.
  */
-export const computeLinkClasses = ({
-  variant = 'default',
-}: {
-  readonly variant?: LinkVariant
-} = {}): string => [LINK_VARIANT({ variant: variant }), LINK_SHARED].join(' ')
+export const computeLinkClasses = (): string => [LINK_TONE_CLASS, LINK_SHARED].join(' ')
 
 // ──────────────────────────────────────────────────────────────────────────────
 // ICON — Lucide `<svg>` wrapper tone + sizing class
 // ──────────────────────────────────────────────────────────────────────────────
 
 /**
- * Icon size vocabulary. Backed by Tailwind sizing utilities (`w-* h-*`) so
- * the helper paints both width and height in one shot — Lucide icons are
+ * The icon's size: shadcn/ui draws an icon at `size-4` (16px). A Tailwind
+ * sizing utility paints both width and height in one shot — Lucide icons are
  * square by convention.
- *
- *   - `'sm'` — 12px (alongside small body text).
- *   - `'md'` — 16px (alongside default body text).
- *   - `'lg'` — 20px (alongside section titles / list-item rows).
- *   - `'xl'` — 24px (focal icon in empty states / hero blocks).
  */
-export type IconSize = 'sm' | 'md' | 'lg' | 'xl'
-
-const SIZES = { sm: 'size-3', md: 'size-4', lg: 'size-5', xl: 'size-6' }
-const ICON_SIZE = cva('', { variants: { size: SIZES } })
+const ICON_SIZE_CLASS = 'size-4'
 
 /**
- * Icon tone vocabulary. Lucide icons inherit color via `currentColor`, so
- * the helper paints `text-*` on the SVG itself — both the stroke and the
- * fill resolve through the inherited color cascade.
+ * The icon's tone: INHERITED. Lucide icons take `currentColor`, so `text-current`
+ * resolves both the stroke and the fill through whatever the icon sits in.
  *
- *   - `'default'` — INHERITED. Takes `currentColor` from whatever it sits in.
- *   - `'muted'`   — chrome tone (`muted-foreground`). Status / leading affordances.
- *   - `'primary'` — accent tone (`primary`). Brand-call-out icons.
- *
- * ─── WHY THE DEFAULT NAMES NO COLOUR AT ALL ────────────────────────────────
+ * ─── WHY THE ICON NAMES NO COLOUR AT ALL ───────────────────────────────────
  *
  * Not `foreground`, which is the right colour on a page and the WRONG one inside a
  * filled control: it OVERRIDES the fill's own foreground instead of inheriting
@@ -314,14 +274,10 @@ const ICON_SIZE = cva('', { variants: { size: SIZES } })
  * icon painted over it.
  *
  * Inheriting costs nothing on an ordinary page, where `currentColor` resolves
- * to the body foreground — which is `foreground`. An author naming `muted` or
- * `primary` is choosing a colour on purpose and still gets it; this default is
- * about the case where nobody chose one.
+ * to the body foreground — which is `foreground`. An author who wants a colour
+ * names it in their className.
  */
-export type IconTone = 'default' | 'muted' | 'primary'
-
-const TONES = { default: 'text-current', muted: 'text-muted-foreground', primary: 'text-primary' }
-const ICON_TONE = cva('', { variants: { tone: TONES } })
+const ICON_TONE_CLASS = 'text-current'
 
 /**
  * Compute the default className for an `icon` component: shadcn/ui draws an
@@ -331,21 +287,15 @@ const ICON_TONE = cva('', { variants: { tone: TONES } })
  *
  * `sized: false` drops the size class. A class beats the SVG's own
  * `width`/`height` attributes at the cascade, so an author who passes a pixel
- * `props.size` (and no `iconSize`) must get no size class, or their size
- * would be drawn at 16px whatever they wrote.
+ * `props.size` must get no size class, or their size would be drawn at 16px
+ * whatever they wrote.
  */
 export const computeIconClasses = ({
-  size = 'md',
-  tone = 'default',
   sized = true,
 }: {
-  readonly size?: IconSize
-  readonly tone?: IconTone
   readonly sized?: boolean
 } = {}): string =>
-  [sized ? ICON_SIZE({ size: size }) : '', 'shrink-0', ICON_TONE({ tone: tone })]
-    .filter(Boolean)
-    .join(' ')
+  [sized ? ICON_SIZE_CLASS : '', 'shrink-0', ICON_TONE_CLASS].filter(Boolean).join(' ')
 
 // ──────────────────────────────────────────────────────────────────────────────
 // IMAGE — radius + object-fit slot

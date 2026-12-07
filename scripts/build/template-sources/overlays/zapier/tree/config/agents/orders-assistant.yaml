@@ -1,17 +1,17 @@
-# The assistant on the Assistant page. It only reads: it answers the team's
-# questions about the orders, their lines, the buyers and the failures, and
-# changes none of them. It acts with the `member` role, so it sees what a
-# member sees. The agent has no model of its own: it asks the model the server
-# names in AI_MODEL (or the provider's default, such as a local Ollama model),
-# so this file works with whichever provider you choose.
-#
-# Access is checked twice: the agent may only read a table that is BOTH listed
-# under `tools.tables` here AND open to AI with the table's own `aiAccess`.
+# The assistant on the Assistant page. It answers the team's questions about
+# the orders, their lines, the buyers and the failures, and its prompt leaves
+# every change to the pages.
+# In a chat it acts as the person asking: it reads only what she may read,
+# and could write only what she may write, once she confirms. Its `role` and
+# `tools` bind a run with nobody chatting (a schedule, an automation step); in
+# a chat, `role` sets its rate limit.
+# The agent has no model of its own: it asks the model the server names in
+# AI_MODEL (or the provider's default, such as a local Ollama model), so this
+# file works with whichever provider you choose.
 #
 # `permissions.trigger` says who may talk to it, and who may read it back (its
-# prompt and its tables) at /api/agents. It acts as a member, so only the team
-# (admin, member) may use it: a viewer never reaches it, since it would read
-# the failures her own role does not.
+# prompt and its tables) at /api/agents. Only the team (admin, member) may
+# use it: a viewer never reaches it.
 name: orders-assistant
 role: member
 permissions:

@@ -56,7 +56,7 @@ export function renderIcon(
     'data-stroke-width': _dataStrokeWidth,
     'data-aria-label': _dataAriaLabel,
     ...restProps
-  } = omitInternalMarkers(props) as Record<string, unknown>
+  } = omitInternalMarkers(props)
 
   const testId = iconName ? `icon-${iconName}` : 'icon'
   const colorProps = iconColor !== undefined ? { 'data-color': iconColor } : {}

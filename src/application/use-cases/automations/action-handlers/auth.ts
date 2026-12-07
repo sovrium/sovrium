@@ -38,7 +38,12 @@
  * Better Auth's admin plugin clears via its native `unbanUser` API. The
  * reinstated user can sign in again immediately. A ban that was really lifted
  * is recorded as `user.unbanned`; running it for an account that was not
- * banned records nothing.
+ * banned records nothing. Lifting a ban restores no connection the account
+ * gave an OAuth client (an AI client such as Claude): when the account is
+ * banned they end first, as the administrator's unban ends them, so a
+ * connection a ban written straight to the account left standing does not
+ * come back; if they cannot be ended the ban is kept and the step fails. An
+ * account that was not banned keeps its connections.
  *
  * `auth/createUser` — provision a new user account.
  *
@@ -62,11 +67,9 @@
  */
 
 import { Data, Effect } from 'effect'
-import {
-  AuthRepository,
-  type AuthDatabaseError,
-} from '@/application/ports/repositories/auth/auth-repository'
+import { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import { ConfigAccountProvisioner } from '@/application/ports/services/account-provisioner'
+import { recordEndedConnections } from '@/application/use-cases/auth/ai-client-trail'
 import {
   assignRoleUnderLastAdminRail,
   banUnderLastAdminRail,
@@ -79,12 +82,11 @@ import {
 } from '@/application/use-cases/auth/record-user-acts'
 import { isGivableRole } from '@/domain/models/app/auth/anonymous-sign-in-service'
 import { roleChangeOf } from '@/domain/models/app/auth/roles/role-write-validation'
-import { logError } from '@/infrastructure/logging/logger'
+import { endConnectionsBeforeUnban, mutateUser, unbanKept } from './auth-account-writes'
 import { unknownAccountOutcome } from './record/caller-gate'
 import { actionAttributes, stringProp } from './shared'
 import type { ActionHandler, ActionOutcome, AutomationContext } from './shared'
 import type { App } from '@/domain/models/app'
-import type { Context } from 'effect'
 
 /**
  * Look up whether a user row exists for `userId` via `AuthRepository`. The
@@ -127,39 +129,6 @@ const requireExistingUser = (
     }
     return 'ok' as const
   })
-
-/**
- * Run a best-effort user mutation through `AuthRepository` (the `unbanUser`
- * handler; `assignRole` and `banUser` write under the last-admin rail, which
- * reports whether the write applied). The column payload stays behind the port
- * instead of travelling as a Drizzle `$inferInsert` patch through the
- * application layer.
- *
- * Yields whether the write applied. A transient DB error degrades to `false`
- * rather than crashing the run (callers have already confirmed the row exists
- * via `requireExistingUser`), and the caller records nothing for it.
- */
-const mutateUser = (
-  run: (
-    repo: Context.Service.Shape<typeof AuthRepository>
-  ) => Effect.Effect<void, AuthDatabaseError>
-): Effect.Effect<boolean, never, AuthRepository> =>
-  Effect.gen(function* () {
-    const repo = yield* AuthRepository
-    yield* run(repo)
-    return true
-  }).pipe(
-    // The automation run is deliberately not failed by a write that did not
-    // apply — but a lifted ban that never landed is a SECURITY-relevant no-op,
-    // so it is logged rather than left without a trace.
-    Effect.tapCause((cause) =>
-      Effect.sync(() => {
-        logError('[automations] auth mutation did not apply', cause)
-      })
-    ),
-    // effect-swallow: logged above; a write that did not apply is reported as `false`, which records nothing on the audit trail.
-    Effect.orElseSucceed(() => false)
-  )
 
 /**
  * `auth/assignRole` — assign a role to an existing user.
@@ -247,11 +216,9 @@ export const handleAuthBanUser: ActionHandler = (action, app, automation) =>
     // automation by name. `auth/banUser` sets no end, and its reason stays on
     // the account row, never on the trail.
     if (banned._tag === 'Written') {
-      yield* recordBan({
-        author: { kind: 'automation', automation: automation.name },
-        userId,
-        expiresAt: null,
-      })
+      const author = { kind: 'automation', automation: automation.name } as const
+      yield* recordBan({ author, userId, expiresAt: null })
+      yield* recordEndedConnections(userId, banned.endedConnections, { cause: 'ban', author })
     }
 
     return {
@@ -281,10 +248,24 @@ export const handleAuthUnbanUser: ActionHandler = (action, _app, automation) =>
 
     // Read BEFORE the write: afterwards the columns say "not banned" whether or
     // not a ban was lifted, and lifting a ban nobody had records nothing.
-    const wasBanned = yield* readUserBannedById(userId)
+    // effect-swallow: the reader logs the cause; an unreadable state keeps the ban, since read as "not banned" the lift would leave the connections standing.
+    const read = yield* Effect.result(readUserBannedById(userId))
+    if (read._tag === 'Failure')
+      return unbanKept(userId, 'whether the account is banned could not be read')
+    const wasBanned = read.success
+    // A banned account's connections end before its ban is lifted, and a
+    // failure keeps the ban, so a retry still finds it banned and ends them.
+    const author = { kind: 'automation', automation: automation.name } as const
+    if (wasBanned === true) {
+      const ended = yield* endConnectionsBeforeUnban(userId)
+      if (ended === undefined) {
+        return unbanKept(userId, "the account's connections to OAuth clients could not be ended")
+      }
+      yield* recordEndedConnections(userId, ended, { cause: 'unban', author })
+    }
     const lifted = yield* mutateUser((repo) => repo.unbanUser(userId))
     if (lifted && wasBanned === true) {
-      yield* recordUnban({ author: { kind: 'automation', automation: automation.name }, userId })
+      yield* recordUnban({ author, userId })
     }
 
     return {

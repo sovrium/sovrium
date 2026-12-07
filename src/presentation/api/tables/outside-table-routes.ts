@@ -41,6 +41,7 @@ import {
 import { SOURCE_RETRY_AFTER_SECONDS } from '@/domain/errors/table-source-error'
 import { ValidationError } from '@/domain/errors/validation-error'
 import { decodeSafe } from '@/domain/kernel/config-parsing/decode'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { decodeRecordId } from '@/domain/kernel/url/record-id-segment'
 import {
   createRecordRequestSchema,
@@ -127,12 +128,8 @@ const isFilterNode = (node: unknown): node is QueryFilterNode => {
 /** The caller's `?filter=`, a filter tree, or the refusal of one that is not. */
 const filterOf = (raw: string | undefined): QueryFilterNode | undefined | ValidationError => {
   if (raw === undefined || raw === '') return undefined
-  try {
-    const parsed: unknown = JSON.parse(raw)
-    return isFilterNode(parsed) ? parsed : new ValidationError('Invalid filter parameter')
-  } catch {
-    return new ValidationError('Invalid filter parameter')
-  }
+  const parsed = parseJsonText(raw)
+  return isFilterNode(parsed) ? parsed : new ValidationError('Invalid filter parameter')
 }
 
 /** The caller's `?sort=field:asc,other:desc`. */

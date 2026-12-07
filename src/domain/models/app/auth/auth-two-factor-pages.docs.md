@@ -27,11 +27,13 @@ pages:
           onSuccess: { navigate: /apps }
 ```
 
-An account without two-step signs in at once. Without `onSuccess` on the code form, the reader lands where the sign-in form was headed.
+An account without two-step signs in at once. Once the code is checked, the reader lands where her sign-in was headed: the way back in the sign-in page's address (`callbackURL`, then `redirect`), exactly as written, fragment included, else the sign-in form's `onSuccess`. The code form's own `onSuccess` is used only when neither names a destination.
+
+A way back naming the sign-in page or this code page is ignored, as if absent.
 
 ## The code on the sign-in page
 
-Without `onTwoFactor`, the sign-in form stays put and asks for the code. A `verifyTwoFactor` form on the same page finishes the sign-in. Rename the message under `sovrium.twoFactor.pendingSignIn`.
+Without `onTwoFactor`, the sign-in form stays put and asks for the code. A `verifyTwoFactor` form on the same page finishes the sign-in, and follows the page's way back ahead of its own `onSuccess`, as the sign-in form does. Rename the message under `sovrium.twoFactor.pendingSignIn`.
 
 ```yaml
 - type: form

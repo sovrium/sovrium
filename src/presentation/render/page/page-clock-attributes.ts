@@ -7,6 +7,7 @@
 
 import { dateTimeGlueOf } from '@/domain/models/app/tables/cell-value-format'
 import { parseSovriumTimezone } from '@/domain/models/process-env/timezone'
+import { renderEnv } from '@/presentation/render/page/render-env'
 
 /**
  * What `<html>` tells the islands about the clock they print dates with: the
@@ -19,7 +20,7 @@ import { parseSovriumTimezone } from '@/domain/models/process-env/timezone'
 export function pageClockAttributes(lang: string): Readonly<Record<string, string>> {
   const glue = dateTimeGlueOf(lang)
   return {
-    'data-timezone': parseSovriumTimezone(process.env).zoneId,
+    'data-timezone': parseSovriumTimezone(renderEnv()).zoneId,
     ...(glue === undefined ? {} : { 'data-datetime-glue': glue }),
   }
 }

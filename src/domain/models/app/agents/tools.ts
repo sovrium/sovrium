@@ -138,33 +138,41 @@ const browserGrantIsWhole = (capabilities: {
 }): boolean => capabilities.actions.includes('browser.use') === (capabilities.browser !== undefined)
 
 /**
- * AgentCapabilitiesSchema defines the tool allowlist for an agent.
+ * AgentCapabilitiesSchema defines what an agent's unattended runs may use.
  *
- * This implements a double-gate security model:
- * 1. RBAC gate: Does the agent's role have permission for this table/action?
- * 2. Allowlist gate: Is this table/action in the agent's capabilities?
+ * An unattended run (a schedule, an automation step) has no person behind it,
+ * so it acts as the agent's `role`, narrowed by this allowlist: both the role
+ * and the allowlist must admit a table or an action.
  *
- * Both gates must pass. An agent without capabilities has NO access (secure by default).
+ * In a chat the agent acts as the person talking to it: the data tools cover
+ * every table that person may use, whatever `tables` lists, while `actions`
+ * still decides the agent's non-data actions (email, HTTP, AI, files, browser,
+ * manual, state, auth).
  */
 export const AgentCapabilitiesSchema = Schema.Struct({
-  /** Table names the agent can access (must reference tables defined in the schema) */
-  tables: Schema.Array(
-    Schema.String.pipe(
-      Schema.annotate({ description: 'Table name the agent can access' }),
+  /** Tables an unattended run may use (must reference tables defined in the schema) */
+  tables: Schema.optional(
+    Schema.Array(
+      Schema.String.pipe(
+        Schema.annotate({ description: 'Table name an unattended run of the agent may use' }),
+        Schema.check(Schema.isMinLength(1))
+      )
+    ).pipe(
+      Schema.annotate({
+        description:
+          'Tables an unattended run (a schedule, an automation step) may use, within the agent’s `role`. In a chat the agent uses the person’s tables instead: every table that person may use, whether listed here or not. Each name must be a table of the app.',
+        defaultNote: 'none: an unattended run reaches no table',
+        examples: [['tickets', 'customers']],
+      }),
       Schema.check(Schema.isMinLength(1))
     )
-  ).pipe(
-    Schema.annotate({
-      description: 'Table names the agent can access (must reference tables defined in the schema)',
-      examples: [['tickets', 'customers']],
-    }),
-    Schema.check(Schema.isMinLength(1))
   ),
 
   /** Action types the agent can perform */
   actions: Schema.Array(AgentActionSchema).pipe(
     Schema.annotate({
-      description: 'Action types the agent can perform',
+      description:
+        'Action types the agent may perform. The `record.*` actions bind unattended runs only: in a chat the data tools follow the person’s tables. The other actions (email, HTTP, AI, files, browser, manual, state, auth) are the agent’s in a chat as in an unattended run.',
       examples: [['record.read', 'record.update']],
     }),
     Schema.check(Schema.isMinLength(1))
@@ -177,7 +185,7 @@ export const AgentCapabilitiesSchema = Schema.Struct({
     identifier: 'AgentCapabilities',
     title: 'Agent Capabilities',
     description:
-      'Tool allowlist defining which tables and actions an agent can access. Implements double-gate security (RBAC + allowlist).',
+      'What an unattended run of the agent may use, within its `role`: the tables and the actions. In a chat the agent uses the person’s tables, and `actions` still decides its non-data actions.',
   }),
   Schema.check(
     Schema.makeFilter(browserGrantIsWhole, {

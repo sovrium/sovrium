@@ -41,6 +41,7 @@ import {
   type AccessRequestRequirements,
   type AccessRequestRouteDeps,
 } from './access-request-route-deps'
+import type { LiveConnections } from '@/application/ports/services/live-connections'
 import type { Context, Hono } from 'hono'
 
 /** Requests one address may make to the decision links per minute. */
@@ -135,14 +136,12 @@ const linkProgram = (
   decide: boolean
 ): Effect.Effect<AccessRequestLinkAnswer, unknown, AccessRequestRequirements> =>
   decide
-    ? Effect.map(
+    ? Effect.flatMap(
         decideAccessRequestByLink(token, deps.app, address, deps.emailHandlers),
-        (decided): AccessRequestLinkAnswer => {
-          if ('settled' in decided && decided.settled !== undefined) {
-            afterDecision(deps, decided.settled)
-          }
-          return decided.answer
-        }
+        (decided): Effect.Effect<AccessRequestLinkAnswer, never, LiveConnections> =>
+          'settled' in decided && decided.settled !== undefined
+            ? Effect.as(afterDecision(deps, decided.settled), decided.answer)
+            : Effect.succeed(decided.answer)
       )
     : previewAccessRequestByLink(token, deps.app, address)
 

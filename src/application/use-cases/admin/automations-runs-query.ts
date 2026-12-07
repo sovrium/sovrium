@@ -15,6 +15,7 @@
  */
 
 import { decodeSafe } from '@/domain/kernel/config-parsing/decode'
+import { parseJsonRecord } from '@/domain/kernel/format/json-text'
 import { zonedEndOfIsoDate, zonedStartOfIsoDate } from '@/domain/kernel/time/zoned-calendar'
 import { automationsRunsListQuerySchema } from '@/domain/models/api/admin/automations'
 import { routineRunSources } from '@/domain/models/app/automations/routine-run-service'
@@ -37,16 +38,11 @@ export function encodeRunsCursor(startedAt: string, id: string): string {
 export function decodeRunsCursor(
   cursor: string
 ): { readonly startedAt: string; readonly id: string } | null {
-  try {
-    const decoded = JSON.parse(Buffer.from(cursor, 'base64').toString('utf8')) as {
-      readonly startedAt?: unknown
-      readonly id?: unknown
-    }
-    if (typeof decoded.startedAt !== 'string' || typeof decoded.id !== 'string') return null
-    return { startedAt: decoded.startedAt, id: decoded.id }
-  } catch {
-    return null
-  }
+  const decoded = parseJsonRecord(Buffer.from(cursor, 'base64').toString('utf8'))
+  const startedAt = decoded?.['startedAt']
+  const id = decoded?.['id']
+  if (typeof startedAt !== 'string' || typeof id !== 'string') return null
+  return { startedAt, id }
 }
 
 // ─── Request decoding ─────────────────────────────────────────────────────────

@@ -7,6 +7,7 @@
 
 import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { loginPageOf } from '@/domain/models/app/auth/login-page-service'
 import type { Auth } from '@/domain/models/app/auth/auth'
 
@@ -150,10 +151,8 @@ const isSessionFile = (value: unknown): value is DevSessionFile =>
 
 /** The session record, or `undefined` when there is none or it cannot be read. */
 export const readDevSession = async (devDir: string): Promise<DevSessionFile | undefined> => {
-  try {
-    const parsed: unknown = JSON.parse(await readFile(devSessionPath(devDir), 'utf-8'))
-    return isSessionFile(parsed) ? parsed : undefined
-  } catch {
-    return undefined
-  }
+  const text = await readFile(devSessionPath(devDir), 'utf-8').catch(() => undefined)
+  if (text === undefined) return undefined
+  const parsed = parseJsonText(text)
+  return isSessionFile(parsed) ? parsed : undefined
 }

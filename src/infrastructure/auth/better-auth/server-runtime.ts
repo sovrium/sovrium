@@ -20,10 +20,13 @@
  *   - `presentation/api/compose-api-routes.ts`  → `createAuthInstance`
  *   - `presentation/api/openapi/routes.ts`      → `createAuthInstance`
  *   - `presentation/api/auth/better-auth-routes.ts` → the `@better-auth/oauth-provider` metadata handlers
- *   - `presentation/api/mcp/auth.ts`            → `createMcpProtectedRequestHandler`
+ *   - `presentation/api/mcp/`                   → `checkMcpAccessToken`, `mcpTokenChallenge`, `screenMcpAccessToken`
+ *   - `presentation/api/mcp/`, `auth/auth-intercept-routes.ts` → the MCP resource's identity (`mcpResourcePath`, `mcpResourceIdentifier`, `mcpTokenIssuer`)
+ *   - `presentation/api/auth/oauth-failure-doors.ts` → `isSignedAuthorizeRequest`
+ *   - `presentation/api/auth/scim-store.ts`     → `runAsServerWrite`
  *
  * Each of those uses an `import type` (erased at transpile) plus a value that
- * arrives as a PARAMETER or through one `await import(...)` of this module.
+ * arrives as a PARAMETER: the composition root hands each the runtime below.
  * This module is the one place that still names the package as a value, and
  * `resolveAuthContext` (`server/hono-auth-context.ts`, called by
  * `createHonoApp`) loads it with a single `await import(...)` guarded by
@@ -43,8 +46,19 @@
  */
 
 import type { createAuthInstance as CreateAuthInstance } from './auth'
+import type { isSignedAuthorizeRequest as IsSignedAuthorizeRequest } from './authorize-request-signature'
 import type { rekeyUnreadableJwks as RekeyUnreadableJwks } from './jwks-rekey'
-import type { createMcpProtectedRequestHandler as CreateMcpProtectedRequestHandler } from '@better-auth/mcp'
+import type {
+  mcpResourceIdentifier as McpResourceIdentifier,
+  mcpResourcePath as McpResourcePath,
+  mcpTokenIssuer as McpTokenIssuer,
+} from './mcp-resource-identity'
+import type {
+  checkMcpAccessToken as CheckMcpAccessToken,
+  mcpTokenChallenge as McpTokenChallenge,
+} from './mcp-token-check'
+import type { screenMcpAccessToken as ScreenMcpAccessToken } from './mcp-token-screen'
+import type { runAsServerWrite as RunAsServerWrite } from './server-write-context'
 import type {
   oauthProviderAuthServerMetadata as OauthProviderAuthServerMetadata,
   oauthProviderOpenIdConfigMetadata as OauthProviderOpenIdConfigMetadata,
@@ -54,9 +68,13 @@ export {
   oauthProviderAuthServerMetadata,
   oauthProviderOpenIdConfigMetadata,
 } from '@better-auth/oauth-provider'
-export { createMcpProtectedRequestHandler } from '@better-auth/mcp'
 export { createAuthInstance } from './auth'
+export { isSignedAuthorizeRequest } from './authorize-request-signature'
 export { rekeyUnreadableJwks } from './jwks-rekey'
+export { checkMcpAccessToken, mcpTokenChallenge } from './mcp-token-check'
+export { mcpResourceIdentifier, mcpResourcePath, mcpTokenIssuer } from './mcp-resource-identity'
+export { screenMcpAccessToken } from './mcp-token-screen'
+export { runAsServerWrite } from './server-write-context'
 
 /**
  * The shape a caller receives from `await import('./server-runtime')`.
@@ -74,7 +92,14 @@ export { rekeyUnreadableJwks } from './jwks-rekey'
 export interface AuthRuntime {
   readonly oauthProviderAuthServerMetadata: typeof OauthProviderAuthServerMetadata
   readonly oauthProviderOpenIdConfigMetadata: typeof OauthProviderOpenIdConfigMetadata
-  readonly createMcpProtectedRequestHandler: typeof CreateMcpProtectedRequestHandler
+  readonly checkMcpAccessToken: typeof CheckMcpAccessToken
+  readonly mcpTokenChallenge: typeof McpTokenChallenge
+  readonly screenMcpAccessToken: typeof ScreenMcpAccessToken
+  readonly mcpResourcePath: typeof McpResourcePath
+  readonly mcpResourceIdentifier: typeof McpResourceIdentifier
+  readonly mcpTokenIssuer: typeof McpTokenIssuer
+  readonly isSignedAuthorizeRequest: typeof IsSignedAuthorizeRequest
+  readonly runAsServerWrite: typeof RunAsServerWrite
   readonly createAuthInstance: typeof CreateAuthInstance
   readonly rekeyUnreadableJwks: typeof RekeyUnreadableJwks
 }

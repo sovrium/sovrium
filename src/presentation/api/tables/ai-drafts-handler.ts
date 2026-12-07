@@ -37,6 +37,7 @@ import { logError } from '@/infrastructure/logging/logger'
 import { agentCallRefusalResponse } from '@/presentation/api/runtime/agent-call-refusal'
 import { errorBody, notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import { answerFailures, runHandlerEffect, shapedJson } from '@/presentation/api/runtime/run-effect'
 import { validateRequest } from '@/presentation/api/runtime/validate-request'
 import {
@@ -130,7 +131,7 @@ export async function handleAiDrafts(
     )
   }
   if (app === undefined) return notFound(c)
-  if (!isAiProviderConfigured(process.env)) {
+  if (!isAiProviderConfigured(requestEnv(c))) {
     return c.json(
       errorBody({
         error: 'AI provider not configured — the assistant is currently unavailable.',

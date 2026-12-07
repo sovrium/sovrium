@@ -52,7 +52,7 @@ export interface ScimGroupRow {
 
 /** The origin resource locations are written under: `BASE_URL`, else the request's. */
 export const scimOrigin = (c: Context): string => {
-  return readRequestOriginSettings().baseUrl ?? new URL(c.req.url).origin
+  return readRequestOriginSettings(c).baseUrl ?? new URL(c.req.url).origin
 }
 
 const iso = (date: Date | null | undefined): string => (date ?? new Date(0)).toISOString()

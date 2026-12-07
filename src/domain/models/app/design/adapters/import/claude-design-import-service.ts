@@ -17,11 +17,11 @@
  */
 
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import {
   adapterError,
   adapterOk,
   namesDark,
-  parseJson,
   resolveAliases,
   unresolvedAlias,
   type AdapterResult,
@@ -172,8 +172,8 @@ const tokensDocument = (source: ImportSource): unknown => {
   const entry =
     files.find((file) => file.path === source.entry) ??
     files.find((file) => file.path === 'tokens.json') ??
-    files.find((file) => isClaudeDesignTokens(parseJson(file.text)))
-  return entry === undefined ? undefined : parseJson(entry.text)
+    files.find((file) => isClaudeDesignTokens(parseJsonText(file.text)))
+  return entry === undefined ? undefined : parseJsonText(entry.text)
 }
 
 /** Claude Design tokens → canonical tokens. */

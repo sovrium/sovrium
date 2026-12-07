@@ -1,8 +1,8 @@
-# Connect your AI: the assistant you already use reads the projects, the
-# tasks and the meeting notes over MCP, with a key that acts as its owner. The
-# tools it gets come from each table's `aiAccess` block (list, read, create and
-# update here, each within the key owner's own permissions). The server is switched
-# on by whoever runs the app, through the environment, never by this file.
+# Connect your AI: the assistant you already use reads and writes the
+# workspace over MCP, with a key that acts as its owner. It can do what that
+# person's role can do, and nothing more: the same tables, fields and rules as
+# the app itself. The server is switched on by whoever runs the app, through
+# the environment, never by this file.
 name: connect-ai
 path: /connect-ai
 access:

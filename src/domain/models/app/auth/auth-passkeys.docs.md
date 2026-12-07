@@ -40,6 +40,8 @@ A sign-in form with the `passkey` strategy draws a passkey button. The user pick
 
 With passkeys on, the browser also offers a saved passkey inside the email field of every email sign-in form.
 
+On a sign-in page an application's sign-in request opened, signing in with a passkey continues that request (see **OAuth Server**).
+
 :::details Why a passkey ceremony is refused
 
 - A passkey works only on the host it was created on, taken from `BASE_URL`. A ceremony from any other origin is refused. Moving the app to a new domain means registering new passkeys there.

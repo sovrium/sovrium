@@ -7,6 +7,7 @@
 
 import { Data, Effect } from 'effect'
 import { PdfToolkit } from '@/application/ports/services/pdf-toolkit'
+import { ProcessEnv, type ProcessEnvShape } from '@/application/ports/services/process-env'
 import { selectPages } from '@/domain/models/app/automations/page-range-service'
 import {
   DEFAULT_RENDERER_MAX_OUTPUT_BYTES,
@@ -41,8 +42,10 @@ import { PdfMergeSettings } from './settings'
 export const MAX_MERGE_INPUTS = 100
 
 /** The page and size limits a merge shares with the renderer (`RENDERER_MAX_*`). */
-const mergeLimits = (): { readonly maxPages: number; readonly maxOutputBytes: number } => {
-  const parsed = parseRendererEnv(process.env)
+const mergeLimits = (
+  env: ProcessEnvShape
+): { readonly maxPages: number; readonly maxOutputBytes: number } => {
+  const parsed = parseRendererEnv(env)
   return parsed.ok
     ? parsed.config
     : { maxPages: DEFAULT_RENDERER_MAX_PAGES, maxOutputBytes: DEFAULT_RENDERER_MAX_OUTPUT_BYTES }
@@ -102,7 +105,7 @@ const mergeInputs = (props: { readonly inputs: unknown }, scope: FileRefScope) =
         message: `inputs names ${String(inputs.length)} files, above the ${String(MAX_MERGE_INPUTS)}-input limit of a merge`,
       })
     }
-    const limits = mergeLimits()
+    const limits = mergeLimits(yield* ProcessEnv)
     // Read one input at a time, stopping at the first that takes the page total past the limit.
     const parts = yield* Effect.reduce(
       inputs,

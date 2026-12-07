@@ -74,9 +74,9 @@ const emailAnswerOf = (body: ChallengeRequest): ChallengeIssueInput['emailAnswer
     : { challengeId: body.challengeId, code: body.code }
 }
 
-const challengeResponse = (c: Context, app: App, body: ChallengeRequest) =>
+const challengeResponse = (c: Context, app: App, signerId: string, body: ChallengeRequest) =>
   issueSignatureChallenge({
-    ...{ app, token: undefined, signerId: signingSessionOf(c) ?? '', channel: body.channel },
+    ...{ app, token: undefined, signerId, channel: body.channel },
     address: getRequestRateLimitKey(c),
     emailAnswer: emailAnswerOf(body),
   }).pipe(
@@ -87,12 +87,19 @@ const challengeResponse = (c: Context, app: App, body: ChallengeRequest) =>
   )
 
 /** `POST /api/signatures/challenge`. */
-export async function handleChallenge(c: Context, app: App): Promise<Response> {
-  // No signing session, nothing to read: the one not-found answer.
-  if (signingSessionOf(c) === undefined) return signingNotFound(c)
-  const { decoded } = await decodeJsonBody(c, challengeRequestSchema)
-  if (!decoded.success) return malformed(c)
-  return runHandlerEffect(c, challengeResponse(c, app, decoded.data))
+export function handleChallenge(c: Context, app: App): Promise<Response> {
+  return runHandlerEffect(
+    c,
+    Effect.gen(function* () {
+      // No signing session, nothing to read: the one not-found answer.
+      const signerId = yield* signingSessionOf(c)
+      if (signerId === undefined) return signingNotFound(c)
+      // effect-promise: total -- decodeJsonBody answers an unreadable body as a failed decode, never rejects.
+      const { decoded } = yield* Effect.promise(() => decodeJsonBody(c, challengeRequestSchema))
+      if (!decoded.success) return malformed(c)
+      return yield* challengeResponse(c, app, signerId, decoded.data)
+    })
+  )
 }
 
 /**

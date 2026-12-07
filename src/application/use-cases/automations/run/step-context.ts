@@ -155,7 +155,6 @@ interface BuildStepContextInput {
   readonly startedByHand?: boolean
   readonly startedAsGuest?: boolean
   readonly writeOnly?: WriteOnlyInheritance
-  readonly propsFinal?: boolean
   readonly callDepth?: number
   readonly recordEventDepth?: number
   readonly visitedAutomations?: ReadonlySet<string>
@@ -232,7 +231,6 @@ export const buildStepContext = (input: BuildStepContextInput): StepContext => {
       automation: automationContext,
       runProgram: input.runProgram,
     }),
-    ...(input.propsFinal === true ? { propsFinal: true as const } : {}),
     ...messageDerivedOf(automationContext, input.steps ?? automation.actions),
     calledActions: createRunCalledActions(),
   }

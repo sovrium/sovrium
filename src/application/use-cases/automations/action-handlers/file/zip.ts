@@ -20,6 +20,8 @@
  * the PKZIP APPNOTE for the STORE (method 0) case.
  */
 
+import { Chunk } from 'effect'
+
 export interface ZipEntry {
   readonly name: string
   readonly bytes: Uint8Array
@@ -175,7 +177,8 @@ const payloadFor = (
 
 const buildZip = (entries: ReadonlyArray<ZipEntry>, deflate: boolean): Uint8Array => {
   const encoder = new TextEncoder()
-  const prepared = entries.reduce<{ items: PreparedEntry[]; offset: number }>(
+  // `Chunk.append`, not an array spread: a spread copies the list per entry.
+  const walked = entries.reduce<{ items: Chunk.Chunk<PreparedEntry>; offset: number }>(
     (state, entry) => {
       const nameBytes = encoder.encode(entry.name)
       const payload = payloadFor(entry.bytes, deflate)
@@ -188,10 +191,11 @@ const buildZip = (entries: ReadonlyArray<ZipEntry>, deflate: boolean): Uint8Arra
         localHeaderOffset: state.offset,
       }
       const localSize = LOCAL_HEADER_SIZE + nameBytes.length + payload.data.length
-      return { items: [...state.items, item], offset: state.offset + localSize }
+      return { items: Chunk.append(state.items, item), offset: state.offset + localSize }
     },
-    { items: [], offset: 0 }
+    { items: Chunk.empty(), offset: 0 }
   )
+  const prepared = { items: Chunk.toReadonlyArray(walked.items), offset: walked.offset }
 
   const localSection = prepared.items.flatMap((entry) => [localHeaderFor(entry), entry.data])
   const centralSection = prepared.items.map((entry) => centralHeaderFor(entry))

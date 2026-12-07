@@ -26,6 +26,7 @@
  */
 
 import { mapStringsDeep } from '@/domain/kernel/config-parsing/map-strings-deep'
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import {
   isSigningPageName,
   substituteSigningVars,
@@ -68,13 +69,13 @@ const padFactsOf = (signing: SigningPage): SigningPadFacts => {
 /** `node` with every `signature-pad` in it handed `facts`, at any depth. */
 const withPadFacts = (node: unknown, facts: SigningPadFacts): unknown => {
   if (Array.isArray(node)) return node.map((child: unknown) => withPadFacts(child, facts))
-  if (node === null || typeof node !== 'object') return node
-  const record = node as Readonly<Record<string, unknown>>
+  if (!isRecord(node)) return node
+  const record = node
   const walked = Object.fromEntries(
     Object.entries(record).map(([key, value]) => [key, withPadFacts(value, facts)])
   )
   if (record['type'] !== 'signature-pad') return walked
-  const props = (record['props'] ?? {}) as Readonly<Record<string, unknown>>
+  const props = isRecord(record['props']) ? record['props'] : {}
   return { ...walked, props: { ...props, [SIGNING_FLOW_PROP]: facts } }
 }
 

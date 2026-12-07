@@ -32,6 +32,7 @@ import {
   STORAGE_KEY_UUID_PREFIX_LENGTH,
 } from '@/domain/kernel/identity/storage-key'
 import { isAdmittedBy, judgeUpload } from '@/domain/kernel/identity/upload-claims'
+import type { ProcessEnvShape } from '@/application/ports/services/process-env'
 import type { ByteSample } from '@/domain/kernel/identity/attachment-content-type'
 import type { Bucket } from '@/domain/models/app/buckets'
 
@@ -231,13 +232,15 @@ export const checkBucketUploadPath = (
  *
  * A bucket-level limit wins over `STORAGE_MAX_FILE_SIZE`, which wins over the
  * 100MB default. The tier travels with the number so the refusal can name which
- * knob the operator has to turn.
+ * knob the operator has to turn. `env` is the environment the global cap is
+ * read from.
  */
 export const resolveMaxFileSize = (
-  bucket: Readonly<Bucket>
+  bucket: Readonly<Bucket>,
+  env: ProcessEnvShape
 ): { readonly limit: number; readonly tier: 'bucket' | 'global' } | undefined => {
   if (bucket.maxFileSize !== undefined) return { limit: bucket.maxFileSize, tier: 'bucket' }
-  const globalMaxEnv = process.env['STORAGE_MAX_FILE_SIZE']
+  const globalMaxEnv = env['STORAGE_MAX_FILE_SIZE']
   const globalMax = globalMaxEnv ? parseInt(globalMaxEnv, 10) : DEFAULT_MAX_FILE_SIZE
   if (!Number.isFinite(globalMax) || globalMax <= 0) return undefined
   return { limit: globalMax, tier: 'global' }
@@ -252,9 +255,10 @@ export const resolveMaxFileSize = (
  */
 export const checkUploadFile = (
   bucket: Readonly<Bucket>,
-  file: Readonly<UploadCandidate>
+  file: Readonly<UploadCandidate>,
+  env: ProcessEnvShape
 ): UploadRejection | undefined => {
-  const shape = checkUploadShape(bucket, file)
+  const shape = checkUploadShape(bucket, file, env)
   if (shape) return shape
 
   if (!isMimeTypeAllowed(bucket, file.type)) {
@@ -272,9 +276,10 @@ export const checkUploadFile = (
  */
 export const checkUploadSize = (
   bucket: Readonly<Bucket>,
-  size: number
+  size: number,
+  env: ProcessEnvShape
 ): UploadRejection | undefined => {
-  const sizeLimit = resolveMaxFileSize(bucket)
+  const sizeLimit = resolveMaxFileSize(bucket, env)
   if (sizeLimit === undefined || size <= sizeLimit.limit) return undefined
   return {
     reason: 'file-too-large',
@@ -285,9 +290,10 @@ export const checkUploadSize = (
 /** The rules a file is held to before its content is read: its name, then its size. */
 export const checkUploadShape = (
   bucket: Readonly<Bucket>,
-  file: Readonly<Pick<UploadCandidate, 'name' | 'size'>>
+  file: Readonly<Pick<UploadCandidate, 'name' | 'size'>>,
+  env: ProcessEnvShape
 ): UploadRejection | undefined =>
-  checkUploadFilename(file.name) ?? checkUploadSize(bucket, file.size)
+  checkUploadFilename(file.name) ?? checkUploadSize(bucket, file.size, env)
 
 /**
  * Every rule a posted file is held to in `bucket`: its name and size
@@ -302,9 +308,10 @@ export const judgeBucketUpload = (
     /** The whole file, or a sample of one read as a stream (its `length` is the file's). */
     readonly bytes: Uint8Array | ByteSample
     readonly declaredType: string
-  }
+  },
+  env: ProcessEnvShape
 ): { readonly type: string; readonly vouched: readonly string[] } | UploadRejection =>
-  checkUploadShape(bucket, { name: file.name, size: file.bytes.length }) ??
+  checkUploadShape(bucket, { name: file.name, size: file.bytes.length }, env) ??
   judgeUploadContent(bucket, file)
 
 /**

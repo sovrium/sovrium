@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import type { Design } from '@/domain/models/app/design'
 
 /**
@@ -55,7 +56,7 @@ export function substituteThemeTokens(value: unknown, design?: Design): unknown 
     // Navigate through the design object using functional reduce
     const result = path.reduce<unknown>((acc, key) => {
       if (acc && typeof acc === 'object' && key in acc) {
-        return (acc as Record<string, unknown>)[key]
+        return Reflect.get(acc, key) as unknown
       }
       // Return a sentinel to indicate path not found
       return undefined
@@ -108,7 +109,7 @@ function resolveShorthandToken(category: string, tokenName: string, design?: Des
     motionMember === undefined ? design[category as keyof Design] : design.motion?.[motionMember]
   if (table === null || typeof table !== 'object') return literal
 
-  const value = (table as Record<string, unknown>)[tokenName]
+  const value: unknown = Reflect.get(table, tokenName)
   return value === undefined ? literal : String(value)
 }
 
@@ -187,9 +188,9 @@ export function substitutePropsThemeTokens(
       const fullSyntaxResolved = substituteThemeTokens(value, design)
       const shorthandResolved = resolveShorthandThemeTokens(fullSyntaxResolved, design)
       return { ...acc, [key]: shorthandResolved }
-    } else if (value && typeof value === 'object' && !Array.isArray(value)) {
+    } else if (isRecord(value)) {
       // Recursively handle nested objects (like style props)
-      return { ...acc, [key]: substitutePropsThemeTokens(value as Record<string, unknown>, design) }
+      return { ...acc, [key]: substitutePropsThemeTokens(value, design) }
     } else {
       return { ...acc, [key]: value }
     }

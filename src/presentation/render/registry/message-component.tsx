@@ -14,13 +14,19 @@ import {
 } from '../../design/message-default-classes'
 import { splitSlots } from '../elements/slot-children'
 import { omitInternalMarkers } from '../props/internal-marker-props'
+import { keyOf } from '../resolve/component-rewrite'
 import { REPLY_SUMMARY_KEY } from '../resolve/conversation-extras'
 import { AUTHOR_CONTINUED_KEY } from '../resolve/message-author-resolver'
 import { avatarComponent } from './avatar-component'
 import { mergePrestyle } from './interactive-prestyle-builders'
 import { ReplySummary } from './reply-summary'
-import type { ComponentDispatchConfig, ComponentRenderer } from './component-dispatch-config'
+import type {
+  ComponentDispatchConfig,
+  ComponentRegistry,
+  ComponentRenderer,
+} from './component-dispatch-config'
 import type { Languages } from '@/domain/models/app/languages'
+import type { ComponentOfType } from '@/domain/models/app/pages/components'
 import type { ReactElement } from 'react'
 
 /** The BCP 47 locale of the page language, for formatting the time. */
@@ -48,12 +54,11 @@ const renderTime = (timestamp: string, locale: string): ReactElement => {
 
 /** The author's picture or initials, or an empty spacer on a turn that continues a run. */
 const renderAvatar = (
-  source: Readonly<Record<string, unknown>>,
-  config: ComponentDispatchConfig,
+  source: Partial<ComponentOfType<'message'>>,
+  config: ComponentDispatchConfig<'message'>,
   continued: boolean
 ): ReactElement | undefined => {
-  const avatar = source['avatar'] as
-    { readonly src?: string; readonly initials?: string } | undefined
+  const avatar = source.avatar as { readonly src?: string; readonly initials?: string } | undefined
   if (avatar === undefined) return undefined
   if (continued)
     return (
@@ -64,13 +69,14 @@ const renderAvatar = (
     )
   const drawn = avatarComponent({
     ...config,
+    type: 'avatar',
     elementPropsWithSpacing: { 'data-component-type': 'avatar' },
     component: {
       type: 'avatar',
       src: avatar.src,
       initials: avatar.initials,
-      label: typeof source['author'] === 'string' ? source['author'] : undefined,
-    } as ComponentDispatchConfig['component'],
+      label: typeof source.author === 'string' ? source.author : undefined,
+    },
   })
   return (
     <div
@@ -121,13 +127,13 @@ const renderSlot = (
  *
  * Source: src/domain/models/app/pages/components/component-types/display/message.ts
  */
-const messageComponent: ComponentRenderer = (config) => {
+const messageComponent: ComponentRenderer<'message'> = (config) => {
   const { elementPropsWithSpacing, component, renderedChildren, currentLang, languages } = config
-  const source = (component ?? {}) as Readonly<Record<string, unknown>>
-  const continued = source[AUTHOR_CONTINUED_KEY] === true
-  const align = source['align'] === 'end' ? 'end' : 'start'
-  const author = typeof source['author'] === 'string' && !continued ? source['author'] : undefined
-  const timestamp = typeof source['timestamp'] === 'string' ? source['timestamp'] : undefined
+  const source: Partial<ComponentOfType<'message'>> = component ?? {}
+  const continued = keyOf(source, AUTHOR_CONTINUED_KEY) === true
+  const align = source.align === 'end' ? 'end' : 'start'
+  const author = typeof source.author === 'string' && !continued ? source.author : undefined
+  const timestamp = typeof source.timestamp === 'string' ? source.timestamp : undefined
   const slots = splitSlots('message', component, renderedChildren)
   const header = slots['header'] ?? []
   const footer = slots['footer'] ?? []
@@ -149,7 +155,7 @@ const messageComponent: ComponentRenderer = (config) => {
         {slots['$children']}
         {renderSlot('message-footer', footer, computeMessageFooterClasses())}
         <ReplySummary
-          summary={source[REPLY_SUMMARY_KEY]}
+          summary={keyOf(source, REPLY_SUMMARY_KEY)}
           config={config}
           locale={localeOf(currentLang, languages)}
         />
@@ -161,4 +167,4 @@ const messageComponent: ComponentRenderer = (config) => {
 /** The message renderer, keyed by type. */
 export const messageComponents = {
   message: messageComponent,
-} as const satisfies Readonly<Record<string, ComponentRenderer>>
+} as const satisfies ComponentRegistry

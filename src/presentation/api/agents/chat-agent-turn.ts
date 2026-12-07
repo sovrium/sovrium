@@ -17,20 +17,25 @@
  * What a chat turn adds to the runtime:
  *
  *  - its own tools — `query_<table>` / `count_<table>` over the tables the
- *    caller may read (narrowed to an agent's allowlist), and `browser_use` for
+ *    person chatting may read, with or without an agent, and `browser_use` for
  *    an agent granted it — run by {@link runChatTableTool};
- *  - for a declared agent, its allowlisted actions as tools, which the runtime
- *    resolves through the agent's gates like on every other surface;
+ *  - for a declared agent, its actions as tools: the record actions on her
+ *    tables and its other declared actions, which the runtime resolves through
+ *    the agent's gates like on every other surface;
  *  - the operator-tunable `AI_CHAT_TIMEOUT` deadline and `AI_CHAT_MAX_RETRIES`
  *    retry policy on every model call, and `AI_CHAT_MAX_TOOL_ITERATIONS`
  *    tool rounds.
  */
 
 import { Effect } from 'effect'
-import { DynamicRecordRepository } from '@/application/ports/repositories/tables/dynamic-record-repository'
 import { AiService } from '@/application/ports/services/ai-service'
+import { ProcessEnv } from '@/application/ports/services/process-env'
 import { dispatchAgentAction } from '@/application/use-cases/agents/agent-action-dispatch'
 import { type AgentTurnSpec } from '@/application/use-cases/agents/agent-runtime'
+import {
+  pinTurnRecordReader,
+  type TurnRecordReader,
+} from '@/application/use-cases/agents/chat-turn/turn-record-reader'
 import { logError } from '@/infrastructure/logging/logger'
 import { agentCallRefusalResponse } from '@/presentation/api/runtime/agent-call-refusal'
 import { errorBody } from '@/presentation/api/runtime/auth-helpers'
@@ -72,20 +77,11 @@ import type { Agent } from '@/domain/models/app/agents/agent'
 import type { Context } from 'hono'
 
 /**
- * The tables a turn's tools may reach: the RBAC-readable set for the acting
- * role, narrowed for an agent-bound turn to the agent's declared allowlist.
- *
- * The RBAC gate runs FIRST and through the same code either way, so an
- * allowlist can only ever subtract — it never grants an agent a table its role
- * cannot read.
+ * The tables a turn's tools may reach: the ones the person chatting may read,
+ * with or without an agent. An agent's `tools.tables` binds its unattended
+ * runs only, so it narrows nothing here.
  */
-const resolveTurnToolTables = (input: ChatTurnInput) =>
-  Effect.map(toToolCallTables(input.app, input.reader), (tables) =>
-    tables.filter(
-      (table) =>
-        input.agent?.toolTables === undefined || input.agent.toolTables.includes(table.name)
-    )
-  )
+const resolveTurnToolTables = (input: ChatTurnInput) => toToolCallTables(input.app, input.reader)
 
 /**
  * The per-agent provider overrides an agent-bound turn layers onto every model
@@ -112,13 +108,13 @@ const declaredAgent = (input: ChatTurnInput): Agent | undefined =>
     : input.app?.agents?.find((candidate) => candidate.name === input.agent?.name)
 
 /**
- * The person a declared agent answers on this turn — her grants cap each call,
- * and its record actions run as her. None in an app without sign-in, where
- * there is nobody to judge.
+ * The person a declared agent answers on this turn: the agent acts as her, so
+ * her grants judge each call and its record actions run as her — a visitor
+ * signed in to nothing included. None on a turn without a declared agent.
  */
 const turnCaller = (input: ChatTurnInput): AgentCaller | undefined => {
-  const person = input.reader.answering
-  if (person === undefined) return undefined
+  if (declaredAgent(input) === undefined) return undefined
+  const person = input.reader
   return {
     userId: person.userId,
     grantOn: (table) => ({
@@ -151,10 +147,9 @@ const callWithRetries =
  * failed lookup rather than ending the turn.
  */
 const runTableTool =
-  (scope: ChatToolScope, dynamicRecords: DynamicRecordRepository['Service']) =>
+  (scope: ChatToolScope, onTurnRecords: TurnRecordReader) =>
   (call: ChatToolCall): Effect.Effect<OtherToolResult, never, StepRequirements> =>
-    runChatTableTool(call, scope).pipe(
-      Effect.provideService(DynamicRecordRepository, dynamicRecords),
+    onTurnRecords(runChatTableTool(call, scope)).pipe(
       // effect-swallow: the model reads the failure as the tool's result and the turn goes on; the defect is logged here.
       Effect.catchDefect((defect) =>
         Effect.sync(() => {
@@ -201,7 +196,7 @@ const turnTools = (
     readonly tables: ReadonlyArray<ToolCallTable>
     readonly agent: Agent | undefined
     readonly caller: AgentCaller | undefined
-    readonly dynamicRecords: DynamicRecordRepository['Service']
+    readonly onTurnRecords: TurnRecordReader
     readonly chargeMember: AgentTurnSpec<StepRequirements>['chargeMember']
   }
 ): AgentTurnSpec<StepRequirements>['tools'] => {
@@ -221,7 +216,7 @@ const turnTools = (
         ...(agentName !== undefined && { agentName }),
         charged: { agent, chargeMember: turn.chargeMember },
       },
-      turn.dynamicRecords
+      turn.onTurnRecords
     ),
   }
 }
@@ -232,10 +227,11 @@ const turnTools = (
  */
 export const chatTurnSpec = (input: ChatTurnInput, options: ChatTurnSpecOptions) =>
   Effect.gen(function* () {
-    const errorConfig = resolveChatErrorConfig()
+    const env = yield* ProcessEnv
+    const errorConfig = resolveChatErrorConfig(env)
     const tables = yield* resolveTurnToolTables(input)
     // The one service its lookups read that a step's requirements do not hold.
-    const dynamicRecords = yield* DynamicRecordRepository
+    const onTurnRecords = yield* pinTurnRecordReader()
     const agent = declaredAgent(input)
     const caller = turnCaller(input)
     const { app } = input
@@ -249,7 +245,7 @@ export const chatTurnSpec = (input: ChatTurnInput, options: ChatTurnSpecOptions)
       requestedById,
       chatActor: input.actorName,
       caller,
-      tools: turnTools(input, { tables, agent, caller, dynamicRecords, chargeMember }),
+      tools: turnTools(input, { tables, agent, caller, onTurnRecords, chargeMember }),
       messages: [
         { role: 'system', content: input.systemPrompt },
         ...options.history,
@@ -261,7 +257,7 @@ export const chatTurnSpec = (input: ChatTurnInput, options: ChatTurnSpecOptions)
       toolDefinitions: turnToolDefinitions(input, tables, agent),
       // `AI_CHAT_MAX_TOOL_ITERATIONS` counts tool ROUNDS; the runtime counts
       // model calls, one more than the rounds they bracket.
-      maxSteps: resolveMaxToolIterations() + 1,
+      maxSteps: resolveMaxToolIterations(env) + 1,
       model: {
         ...agentProviderOverrides(input.agent),
         ...(errorConfig.timeoutMs !== undefined && { timeoutMs: errorConfig.timeoutMs }),

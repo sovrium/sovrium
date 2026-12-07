@@ -9,6 +9,7 @@
    co-located with the helper wording them; never part of client-side HMR. */
 
 import { resolveInterpreterString } from '@/domain/models/app/languages/translation-resolver'
+import { renderEnv } from '@/presentation/render/page/render-env'
 import { questionWidthAttribute, type SharedRowWidth } from './form-question-width'
 import { secureAssessmentHref } from './form-secure-assessment-link'
 import type { App } from '@/domain/models/app'
@@ -78,7 +79,7 @@ const practiceOf = (form: Readonly<Form>, word: Word): QuizPracticeView | undefi
 
 /** The Take a Test link: the form's address on the configured `BASE_URL`, or none. */
 const secureAssessmentOf = (form: Readonly<Form>, word: Word) => {
-  const href = secureAssessmentHref(Bun.env, form)
+  const href = secureAssessmentHref(renderEnv(), form)
   if (href === undefined || form.quiz?.lockdown?.secureAssessment !== true) return {}
   return { secureAssessment: { href, label: word('form.quizSecureAssessment') } }
 }

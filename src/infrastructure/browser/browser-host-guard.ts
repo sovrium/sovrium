@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { parseUrl } from '@/domain/kernel/url/parse-url'
 import {
   allowedConnectSources,
   hostOf,
@@ -86,13 +87,7 @@ export type GuardDecision =
   /** A response that is not a page (a download, a file): failed, and reported for a top frame. */
   | { readonly kind: 'not-document'; readonly topFrame: boolean }
 
-const originOf = (url: string): string | undefined => {
-  try {
-    return new URL(url).origin
-  } catch {
-    return undefined
-  }
-}
+const originOf = (url: string): string | undefined => parseUrl(url)?.origin
 
 const headerOf = (request: PausedRequest, name: string): string =>
   request.headers.find((header) => header.name.toLowerCase() === name)?.value ?? ''

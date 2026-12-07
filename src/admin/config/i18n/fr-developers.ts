@@ -54,30 +54,67 @@ export default {
 
   'admin.mcp.heading': 'MCP',
   'admin.mcp.blurb':
-    'Connecte ton IA (Claude, Cursor…) à cette instance via MCP. Émets un identifiant, colle la config dans ton client, et ton IA atteint les outils ci-dessous — lecture et écriture de données, actions et automatisations.',
-  'admin.mcp.endpoint.heading': 'Point d’accès MCP',
-  'admin.mcp.endpoint.blurb':
-    'Ton serveur MCP est monté à cette adresse. Colle-la telle quelle dans la config de ton client IA.',
+    'Connecte un client IA, comme Claude ou Cursor, à cette app via MCP. Il agit par les outils listés en bas de cette page.',
+  'admin.mcp.connect.heading': 'Connecter Claude',
+  'admin.mcp.connect.blurb':
+    'Chaque personne connecte Claude à son propre compte. Donne-lui cette adresse.',
+  'admin.mcp.connect.step1': 'Dans Claude, ajoute un connecteur personnalisé.',
+  'admin.mcp.connect.step2': 'Colle cette adresse comme URL du connecteur.',
+  'admin.mcp.connect.step3':
+    'Connecte-toi avec ton compte sur cette app, choisis ce que Claude pourra faire, puis clique sur Autoriser.',
+  'admin.mcp.connect.reach':
+    'Claude agit alors comme cette personne et n’atteint que ce que son compte permet. Il ne fait que lire, sauf si elle choisit Lecture et modification.',
+  'admin.mcp.connect.off.title': 'MCP est désactivé sur cette app',
+  'admin.mcp.connect.off.body':
+    'Claude ne peut pas encore s’y connecter. Mets MCP_ENABLED=true et redémarre l’app : les étapes pour connecter Claude s’affichent ici.',
+  'admin.mcp.connect.baseUrl.title': 'Claude a besoin d’une adresse publique',
+  'admin.mcp.connect.baseUrl.body':
+    'Claude atteint cette app par internet. Mets BASE_URL sur l’adresse https publique de l’app et redémarre avant que quelqu’un s’y connecte.',
+  'admin.mcp.connect.roles':
+    'Le client IA d’une personne peut faire ce que son rôle lui permet. Vérifie tes rôles avant d’activer MCP_ENABLED.',
+  'admin.mcp.connect.network.title': 'Claude sur le web risque d’être refusé',
+  'admin.mcp.connect.network.body':
+    'Cette app n’accepte son API que depuis les réseaux listés dans networkAccess. Claude sur le web, l’application de bureau et le mobile appellent depuis les serveurs d’Anthropic : on peut se connecter, mais chaque appel est refusé. Ajoutez à la règle les adresses qu’Anthropic publie pour ses serveurs, ou utilisez Claude Code depuis un réseau autorisé.',
+  'admin.mcp.clients.heading': 'Clients IA connectés',
+  'admin.mcp.clients.blurb':
+    'Qui a connecté quel client IA à son compte. Déconnecter coupe l’accès de ce client tout de suite ; la personne peut le reconnecter.',
+  'admin.mcp.clients.col.account': 'Compte',
+  'admin.mcp.clients.col.client': 'Client',
+  'admin.mcp.clients.col.access': 'Accès',
+  'admin.mcp.clients.access.read': 'Lecture seule',
+  'admin.mcp.clients.access.full': 'Lecture et modification',
+  'admin.mcp.clients.col.identifiedBy': 'Identifié par',
+  'admin.mcp.clients.col.connected': 'Connecté le',
+  'admin.mcp.clients.col.lastUsed': 'Dernière utilisation',
+  'admin.mcp.clients.col.actions': 'Actions',
+  'admin.mcp.clients.registered': 'Client enregistré, non vérifié',
+  'admin.mcp.clients.never': 'Jamais',
+  'admin.mcp.clients.empty': 'Personne n’a encore connecté de client IA.',
+  'admin.mcp.clients.disconnect': 'Déconnecter',
+  'admin.mcp.clients.confirm.title': 'Déconnecter $record.name de $record.account.email ?',
+  'admin.mcp.clients.confirm.body':
+    'Le client cesse de fonctionner pour ce compte tout de suite. La personne peut le reconnecter ; pour l’en empêcher, bannis le compte.',
+  'admin.mcp.clients.disconnectFailed':
+    'Impossible de déconnecter ce client. Recharge la page et réessaie.',
   'admin.mcp.endpoint.filename': 'Point d’accès',
   'admin.mcp.credential.heading': 'Émettre un identifiant',
   'admin.mcp.credential.blurb':
-    'Enregistre un client MCP pour obtenir un identifiant. La réponse renvoie un « client_id » et un « client_secret » à coller dans ton client IA. Lance-la connecté en tant qu’admin — sans session, le point d’accès répond 401, et « $SOVRIUM_SESSION » porte ton cookie de connexion.',
+    'Claude n’en a pas besoin. N’enregistre un client à la main que s’il ne peut pas se connecter par un navigateur ; pour un script, une clé d’API est plus simple. Lance la commande connecté en tant qu’admin : « $SOVRIUM_SESSION » porte ton cookie de connexion, et sans lui le point d’accès répond 401. La réponse renvoie un « client_id » et un « client_secret » à coller dans ce client.',
   'admin.mcp.credential.comment':
     '# POST /api/auth/oauth2/register — émettre un identifiant MCP (RFC 7591)',
   'admin.mcp.credential.anonymous':
-    'Claude Desktop, Cursor et ChatGPT Dev Mode s’enregistrent eux-mêmes avant qu’aucune session de navigateur n’existe. Pour le leur permettre, mets « SOVRIUM_OAUTH_ANONYMOUS_CLIENT_REGISTRATION=true » — l’enregistrement accepte alors n’importe quel appelant, plafonné à 20 par minute et par IP.',
+    'Certains clients s’enregistrent eux-mêmes avant toute connexion. Pour le leur permettre, mets « SOVRIUM_OAUTH_ANONYMOUS_CLIENT_REGISTRATION=true » : l’enregistrement accepte alors n’importe quel appelant, jusqu’à 20 par minute et par IP, et ces clients apparaissent comme non vérifiés sur l’écran de consentement. Claude n’en a pas besoin : il s’identifie par l’adresse de son document de métadonnées.',
   'admin.mcp.config.heading': 'Configuration de référence',
   'admin.mcp.config.filename': 'Config du client MCP',
   'admin.mcp.config.blurb':
-    'La config MCP à coller dans ton client, avec le point d’accès déjà réglé sur l’adresse de cette instance.',
+    'Pour un client qui lit ses serveurs dans un fichier de config. Le point d’accès est déjà réglé sur l’adresse de cette app.',
   'admin.mcp.tools.heading': 'Outils disponibles',
   'admin.mcp.tools.region': 'Outils MCP disponibles',
   'admin.mcp.tools.data': 'Données',
-  'admin.mcp.tools.actions': 'Actions',
   'admin.mcp.tools.automations': 'Automatisations',
   'admin.mcp.tools.empty': 'Aucun outil exposé pour l’instant',
   'admin.mcp.tools.emptyHint':
-    'Ajoute « aiAccess » à une table, une action ou une automatisation manuelle dans ta config d’app pour l’exposer ici comme outil MCP.',
+    'Cette app n’a ni table ni automatisation manuelle : un client IA n’a rien à utiliser.',
 
   // ── Journal des versions (`/changelog`) ─────────────────────────────────
   'admin.changelog.heading': 'Journal des versions',
@@ -150,7 +187,7 @@ export default {
   'admin.locked.audit.schema.redactionNotice':
     'La configuration depuis laquelle cette instance a démarré, exactement telle qu’elle tourne. Les identifiants sont expurgés avant la construction de la page.',
   'admin.locked.audit.mcp.exposureNotice':
-    'Tu décides de ce que ton IA peut faire : rien n’est exposé par défaut.',
+    'Ton IA ne peut faire que ce que ton compte permet : c’est ton rôle qui décide.',
 
   'admin.schema.readOnly.heading': 'La configuration vit dans le code',
 } as const

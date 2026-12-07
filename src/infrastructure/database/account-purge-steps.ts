@@ -180,6 +180,32 @@ export async function shedDesignSystemShareMinterIdentifier(
 }
 
 /**
+ * Delete the comments the erased user wrote: signed in (`user_id`, which its
+ * `ON DELETE CASCADE` would remove anyway; named so this list stays the answer
+ * to "what does erasure delete?"), and as a guest under her address, matched
+ * without regard to case since a guest types it as she likes. Soft-deleted
+ * rows go too. A reply someone else wrote to one of hers is theirs and stays.
+ */
+export async function deleteCommentsOf(
+  { tx, dialect }: TransactionOn,
+  userId: string,
+  erasedEmail: string | undefined
+): Promise<void> {
+  await executeRawOn(
+    dialect.kind,
+    tx,
+    sql`DELETE FROM ${dialect.sql.systemTableRef('record_comments')} WHERE user_id = ${userId}`
+  )
+  if (erasedEmail === undefined || erasedEmail === '') return
+  await executeRawOn(
+    dialect.kind,
+    tx,
+    sql`DELETE FROM ${dialect.sql.systemTableRef('record_comments')}
+          WHERE guest_email IS NOT NULL AND lower(guest_email) = ${erasedEmail.toLowerCase()}`
+  )
+}
+
+/**
  * Delete the erased user's rows from the config-gated, user-owned `system`
  * tables that exist in this database.
  *

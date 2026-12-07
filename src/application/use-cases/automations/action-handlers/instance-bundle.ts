@@ -10,6 +10,7 @@ import {
   InstanceSupervisor,
   InstanceSupervisorError,
 } from '@/application/ports/services/instance-supervisor'
+import { ProcessEnv } from '@/application/ports/services/process-env'
 import {
   StorageService,
   UNATTRIBUTED_BUCKET,
@@ -26,6 +27,7 @@ import {
   BUNDLE_MAX_UNPACKED_BYTES,
   gunzipBounded,
 } from '@/domain/kernel/format/bounded-gunzip'
+import { parseJsonRecord } from '@/domain/kernel/format/json-text'
 import { decodeBase64 } from '@/domain/kernel/identity/ed25519'
 import {
   ENGINE_LINK_ENTRY,
@@ -57,16 +59,12 @@ const storageMessage = (key: string, error: Readonly<StorageError>): string =>
 
 /** The entry paths a manifest lists, read loosely: its schema is checked later. */
 const manifestPaths = (manifest: Readonly<Uint8Array>): readonly string[] => {
-  try {
-    const parsed = JSON.parse(new TextDecoder().decode(manifest)) as { readonly entries?: unknown }
-    return Array.isArray(parsed.entries)
-      ? parsed.entries
-          .map((entry: unknown) => (isRecord(entry) ? entry['path'] : undefined))
-          .filter((path): path is string => typeof path === 'string')
-      : []
-  } catch {
-    return []
-  }
+  const entries = parseJsonRecord(manifest)?.['entries']
+  return Array.isArray(entries)
+    ? entries
+        .map((entry: unknown) => (isRecord(entry) ? entry['path'] : undefined))
+        .filter((path): path is string => typeof path === 'string')
+    : []
 }
 
 /**
@@ -143,7 +141,8 @@ export const verifiedBundleOf = Effect.fn('automations.instance-verify-bundle')(
   if (manifest === undefined) {
     return yield* refuse(`instance: the bundle holds no ${BUNDLE_MANIFEST_ENTRY}`)
   }
-  const badSignature = manifestSignatureProblem(manifest, signed)
+  const env = yield* ProcessEnv
+  const badSignature = manifestSignatureProblem(manifest, { ...signed, env })
   if (badSignature !== undefined) return yield* refuse(`instance: ${badSignature}`)
   const entries = yield* supervisor.readBundleEntries(tar)
   if (entries === undefined) return yield* refuse('instance: the bundle is not a tar.gz archive')
@@ -153,6 +152,6 @@ export const verifiedBundleOf = Effect.fn('automations.instance-verify-bundle')(
       `instance: the bundle holds ${reserved}, but ${ENGINE_LINK_ENTRY} is reserved: the host links the engine a release runs on there`
     )
   }
-  const verified = verifySignedBundle({ entries, ...signed })
+  const verified = verifySignedBundle({ entries, ...signed, env })
   return verified._tag === 'Refused' ? yield* refuse(`instance: ${verified.reason}`) : verified
 })

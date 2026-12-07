@@ -42,12 +42,16 @@
 
 import { randomBytes } from 'node:crypto'
 import { Data, Effect } from 'effect'
-import { ConnectionRepository } from '@/application/ports/repositories/connections/connection-repository'
-import { ConnectionTokenRepository } from '@/application/ports/repositories/connections/connection-token-repository'
 import {
   OAuthStateStore,
   type OAuthStateEntry,
 } from '@/application/ports/services/oauth-state-store'
+import {
+  disconnectConnectionById,
+  findConnectionRow,
+  storeExchangedToken,
+  type ConnectionRow,
+} from '@/application/use-cases/connections/connection-row-actions'
 import { generateCodeVerifier, generateOAuthState } from '@/domain/kernel/identity/pkce'
 import { toSafeRedirectPath } from '@/domain/kernel/url/redirect-safety'
 import { connectionAuthorizeResponseSchema } from '@/domain/models/api/admin/connections/connections'
@@ -58,7 +62,6 @@ import {
   exchangeCodeForToken,
   isPkceActive,
   resolveOAuth2PropsEnv,
-  type OAuthTokenResponse,
 } from '@/presentation/api/connections/oauth-flow'
 import {
   requireAuthCodeFields,
@@ -67,13 +70,13 @@ import {
 } from '@/presentation/api/connections/oauth2-props'
 import { requireSession, notFound } from '@/presentation/api/runtime/auth-helpers'
 import { requestLogAttributes } from '@/presentation/api/runtime/context-helpers'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import { answerFailures, runHandlerEffect, shapedJson } from '@/presentation/api/runtime/run-effect'
 import { actionError } from './connection-action-errors'
 import { consumeCallbackState } from './connection-callback-state'
+import type { ConnectionRepository } from '@/application/ports/repositories/connections/connection-repository'
 import type { App } from '@/domain/models/app'
 import type { Context, Hono } from 'hono'
-
-type ConnectionRow = Record<string, unknown>
 
 /** Tagged failure type for the admin connection-action Effect programs. */
 class AdminConnectionActionError extends Data.TaggedError('AdminConnectionActionError')<{
@@ -108,15 +111,7 @@ const lookupConnection = (
   c: Context,
   key: { readonly by: 'id' | 'name'; readonly value: string }
 ): Effect.Effect<LookupResult, never, ConnectionRepository> =>
-  Effect.gen(function* () {
-    const connRepo = yield* ConnectionRepository
-    const op = key.by === 'id' ? connRepo.findById(key.value) : connRepo.findByName(key.value)
-    return yield* op.pipe(
-      Effect.mapError(
-        (cause) => new AdminConnectionActionError({ operation: `find_${key.by}`, cause })
-      )
-    )
-  }).pipe(
+  findConnectionRow(key).pipe(
     Effect.match({
       onFailure: (failure): LookupResult => {
         logError('[admin] connection lookup failed', failure, requestLogAttributes(c))
@@ -154,7 +149,11 @@ const resolveAuthorizeProps = (
   // audience support env refs per the prop schema) BEFORE field validation so
   // every downstream consumer (buildAuthorizeUrl, the /token exchange) sees the
   // real values, not the literal `$env.…` string.
-  const resolvedProps = resolveOAuth2PropsEnv(conn.props as unknown as OAuth2Props, app)
+  const resolvedProps = resolveOAuth2PropsEnv(
+    conn.props as unknown as OAuth2Props,
+    app,
+    requestEnv(c)
+  )
   // REC-3: the schema marks authorizationUrl/tokenUrl/redirectUri optional
   // (clientCredentials only needs tokenUrl). Enforce them so we never call
   // new URL(undefined).
@@ -292,7 +291,11 @@ const resolveCallback = (c: Context, app: App, userId: string) =>
     // Resolve `$env.VAR` placeholders before the /token exchange so the
     // clientId/clientSecret/tokenUrl/redirectUri sent to the provider are the
     // real values, not literal `$env.…` strings.
-    const resolvedProps = resolveOAuth2PropsEnv(conn.props as unknown as OAuth2Props, app)
+    const resolvedProps = resolveOAuth2PropsEnv(
+      conn.props as unknown as OAuth2Props,
+      app,
+      requestEnv(c)
+    )
     const fieldsCheck = requireAuthCodeFields(
       c,
       resolvedProps,
@@ -313,48 +316,6 @@ const resolveCallback = (c: Context, app: App, userId: string) =>
       codeVerifier: entry.codeVerifier,
       returnTo: entry.returnTo,
     } satisfies ResolvedCallback
-  })
-
-/**
- * Persist the exchanged token (encrypted at rest) into the store the
- * connection's `scope` dictates — the SHARED row for `app` scope (the
- * default), the operator's own row for `user` scope.
- *
- * `app` scope writes no per-user row on purpose: `connection_tokens.user_id`
- * is `ON DELETE cascade`, so filing a company-wide credential under the
- * operator who happened to click Connect makes offboarding them silently
- * delete it.
- */
-const persistToken = (input: {
-  readonly connectionId: string
-  readonly userId: string
-  readonly scope: 'app' | 'user'
-  readonly tokens: OAuthTokenResponse
-  readonly accessToken: string
-  readonly tokenFields: Readonly<Record<string, string>> | undefined
-}) =>
-  Effect.gen(function* () {
-    const tokenRepo = yield* ConnectionTokenRepository
-    const common = {
-      connectionId: input.connectionId,
-      accessToken: input.accessToken,
-      ...(input.tokens.refresh_token !== undefined
-        ? { refreshToken: input.tokens.refresh_token }
-        : {}),
-      ...(typeof input.tokens.expires_in === 'number'
-        ? { expiresAt: new Date(Date.now() + input.tokens.expires_in * 1000) }
-        : {}),
-      ...(input.tokenFields !== undefined ? { tokenFields: input.tokenFields } : {}),
-    }
-    const write =
-      input.scope === 'app'
-        ? Effect.asVoid(tokenRepo.upsertForApp(common))
-        : Effect.asVoid(tokenRepo.upsertForUser({ ...common, userId: input.userId }))
-    yield* write.pipe(
-      Effect.mapError(
-        (cause) => new AdminConnectionActionError({ operation: 'persistToken', cause })
-      )
-    )
   })
 
 function handleCallback(c: Context, app: App): Promise<Response> | Response {
@@ -381,12 +342,16 @@ function handleCallback(c: Context, app: App): Promise<Response> | Response {
         }
 
         const persistResult = yield* Effect.result(
-          persistToken({
+          storeExchangedToken({
             connectionId: ctx.connectionId,
             userId: ctx.userId,
             scope: ctx.scope,
-            tokens: exchange.tokens,
             accessToken,
+            refreshToken: exchange.tokens.refresh_token,
+            expiresInSeconds:
+              typeof exchange.tokens.expires_in === 'number'
+                ? exchange.tokens.expires_in
+                : undefined,
             tokenFields: exchange.fields,
           })
         )
@@ -415,36 +380,7 @@ function handleDisconnect(c: Context): Promise<Response> | Response {
   const id = c.req.param('id')
   if (id === undefined || id === '') return notFound(c, 'No such connection')
 
-  const disconnect = Effect.gen(function* () {
-    const connRepo = yield* ConnectionRepository
-    const row = yield* connRepo
-      .findById(id)
-      .pipe(
-        Effect.mapError((cause) => new AdminConnectionActionError({ operation: 'find_id', cause }))
-      )
-    if (row === undefined) return { found: false as const }
-    const tokenRepo = yield* ConnectionTokenRepository
-    const connectionId = String(row['id'])
-    // Clear BOTH stores. Clearing only the shared row would leave a
-    // pre-upgrade per-user row behind, and the adoption on the injection
-    // path would then resurrect the credential the operator just revoked —
-    // on the cron jobs, which are exactly the callers nobody is watching.
-    yield* tokenRepo
-      .deleteForConnection(connectionId)
-      .pipe(
-        Effect.mapError(
-          (cause) => new AdminConnectionActionError({ operation: 'deleteForConnection', cause })
-        )
-      )
-    yield* tokenRepo
-      .deleteForApp({ connectionId })
-      .pipe(
-        Effect.mapError(
-          (cause) => new AdminConnectionActionError({ operation: 'deleteForApp', cause })
-        )
-      )
-    return { found: true as const }
-  })
+  const disconnect = disconnectConnectionById(id)
   return runHandlerEffect(
     c,
     Effect.match(disconnect, {

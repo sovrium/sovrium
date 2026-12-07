@@ -22,6 +22,7 @@
  */
 
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 
 type Json = Readonly<Record<string, unknown>>
 
@@ -30,12 +31,8 @@ export const N8N_SET_NODE = 'n8n-nodes-base.set'
 
 /** A JSON text read as the list or object its type names, else `undefined`. */
 const parsedJson = (text: string, type: 'array' | 'object'): unknown => {
-  try {
-    const parsed: unknown = JSON.parse(text)
-    return (type === 'array' ? Array.isArray(parsed) : isRecord(parsed)) ? parsed : undefined
-  } catch {
-    return undefined
-  }
+  const parsed = parseJsonText(text)
+  return (type === 'array' ? Array.isArray(parsed) : isRecord(parsed)) ? parsed : undefined
 }
 
 /** A number written as text, or `undefined` when it is not one. */

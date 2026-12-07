@@ -3,6 +3,431 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "0.49.0",
+      "date": "2026-12-07",
+      "compareUrl": "https://github.com/sovrium/sovrium/compare/v0.48.2...v0.49.0",
+      "sections": [
+        {
+          "kind": "breaking",
+          "heading": "BREAKING CHANGES",
+          "entries": [
+            {
+              "scope": "mcp",
+              "text": "an AI client connected over MCP does exactly what its user can do"
+            },
+            {
+              "scope": "agents",
+              "text": "an agent in a chat acts with the full access of the person chatting"
+            }
+          ]
+        },
+        {
+          "kind": "features",
+          "heading": "Features",
+          "entries": [
+            {
+              "scope": "ai",
+              "text": "introduce the MCP server by the app's own name, description, address and icons"
+            },
+            {
+              "scope": "auth",
+              "text": "show why connecting an AI client failed on a page of the app"
+            },
+            {
+              "scope": "auth",
+              "text": "let a person choose whether a connected AI client may change anything"
+            },
+            {
+              "scope": "ai",
+              "text": "offer an OAuth connection the app's tools, and the console only on request"
+            },
+            {
+              "scope": "ai",
+              "text": "give every MCP tool a title and a name AI clients accept"
+            },
+            {
+              "scope": "auth",
+              "text": "record the life of each AI client connection on the audit trail"
+            },
+            {
+              "scope": "admin",
+              "text": "let an operator see and disconnect the AI clients people connected"
+            },
+            {
+              "scope": "auth",
+              "text": "serve a built-in sign-in page when an app declares none"
+            },
+            {
+              "scope": "auth",
+              "text": "add a connected apps page where a person sees and disconnects her AI clients"
+            },
+            {
+              "scope": "auth",
+              "text": "let a signed-in person list and disconnect the AI clients connected to her account"
+            },
+            {
+              "scope": "auth",
+              "text": "make the OAuth consent screen say who vouches for a client, who is connecting and what it will reach"
+            },
+            {
+              "scope": "auth",
+              "text": "let an OAuth client identify itself by its metadata document, so Claude connects without registration"
+            },
+            {
+              "scope": "ai",
+              "text": "serve MCP clients that speak an older protocol revision"
+            }
+          ]
+        },
+        {
+          "kind": "fixes",
+          "heading": "Bug Fixes",
+          "entries": [
+            {
+              "scope": "pages",
+              "text": "stop an infinite-scroll grid loading rows nobody scrolled to"
+            },
+            {
+              "scope": "config",
+              "text": "say the refusals warned since 0.48 come in 0.50.0"
+            },
+            {
+              "scope": "pages",
+              "text": "keep the #fragment of an address a form moves on to"
+            },
+            {
+              "scope": "list",
+              "text": "keep the focus on the same record when a list is drawn in another order"
+            },
+            {
+              "scope": "forms",
+              "text": "give back the submit of a form whose run moves on to its own page"
+            },
+            {
+              "scope": "pages",
+              "text": "keep a record page still when other records change, and never draw the page left after a move"
+            },
+            {
+              "scope": "tables",
+              "text": "an edited relationship cell shows the related record's label again"
+            },
+            {
+              "scope": "automations",
+              "text": "config types accept `items` and `times` on loop steps"
+            },
+            {
+              "scope": "buckets",
+              "text": "a changed or deleted image is no longer served in an older size, and cached sizes are remade every 10 minutes"
+            },
+            {
+              "scope": "ai",
+              "text": "the assistant refuses a record it may not create and says when a value is already taken"
+            },
+            {
+              "scope": "mcp",
+              "text": "report the MCP server as enabled only when it is serving its tools"
+            },
+            {
+              "scope": "mcp",
+              "text": "accept every enabled spelling when preparing the MCP server's own sign-in client"
+            },
+            {
+              "scope": "auth",
+              "text": "refuse AI connection requests while the MCP server is not serving its tools"
+            },
+            {
+              "scope": "auth",
+              "text": "stop naming tables and automations as reachable by AI tools when the MCP server is not mounted"
+            },
+            {
+              "scope": "cli",
+              "text": "never signal a process that does not serve the lock in stop, restart and reload"
+            },
+            {
+              "scope": "cli",
+              "text": "treat a lock whose process no longer serves as stale in dev and start"
+            },
+            {
+              "scope": "tables",
+              "text": "answer an unknown record time as null instead of the current time"
+            },
+            {
+              "scope": "tables",
+              "text": "keep a row's inline actions on its phone item"
+            },
+            {
+              "scope": "security",
+              "text": "report an OAuth token a network rule ignores as a security event"
+            },
+            {
+              "scope": "auth",
+              "text": "answer the authorization address to GET only"
+            },
+            {
+              "scope": "automations",
+              "text": "bound the email check on webhook values"
+            },
+            {
+              "scope": "rendering",
+              "text": "retry a document render whose browser was still shutting down"
+            },
+            {
+              "scope": "auth",
+              "text": "bound open client registration and sweep clients nobody connected"
+            },
+            {
+              "scope": "auth",
+              "text": "include a connected client's access in the account data export"
+            },
+            {
+              "scope": "auth",
+              "text": "answer the sign-in library's read of one consent by id as an unknown address"
+            },
+            {
+              "scope": "auth",
+              "text": "bound the name and addresses an OAuth client gives itself"
+            },
+            {
+              "scope": "ai",
+              "text": "check MCP tool names for collisions across every tool an instance could serve"
+            },
+            {
+              "scope": "cli",
+              "text": "serve the config tools over stdio under the names AI clients accept"
+            },
+            {
+              "scope": "auth",
+              "text": "grant the console scope only when a client asks for it, and say what it lists on the consent screen"
+            },
+            {
+              "scope": "auth",
+              "text": "record on the audit log the ban that withdrawing an invitation makes"
+            },
+            {
+              "scope": "ai",
+              "text": "serve actions and automations as destructive by default, and never serve a hint that contradicts the operation"
+            },
+            {
+              "scope": "ai",
+              "text": "hold every MCP request with a signed-in token to its account's budget"
+            },
+            {
+              "scope": "auth",
+              "text": "refuse token introspection to a client that holds no secret"
+            },
+            {
+              "scope": "ai",
+              "text": "count an MCP request carrying a valid sign-in token against its person, not its address"
+            },
+            {
+              "scope": "auth",
+              "text": "answer an MCP token of an account outside the allowed domains as no credential"
+            },
+            {
+              "scope": "auth",
+              "text": "keep a ban when whether the account is banned cannot be read"
+            },
+            {
+              "scope": "auth",
+              "text": "lift a ban without disconnecting AI clients unless the account was banned"
+            },
+            {
+              "scope": "auth",
+              "text": "end a banned account's AI client connections even when its sessions cannot be ended"
+            },
+            {
+              "scope": "auth",
+              "text": "refuse an opaque token once its connection has ended"
+            },
+            {
+              "scope": "auth",
+              "text": "ignore a way back that leads into signing in again"
+            },
+            {
+              "scope": "auth",
+              "text": "keep a ban when its AI client connections cannot be ended"
+            },
+            {
+              "scope": "auth",
+              "text": "end AI client connections when a ban is lifted or an account is removed"
+            },
+            {
+              "scope": "auth",
+              "text": "send a reader on where her sign-in was headed once her two-step code is checked"
+            },
+            {
+              "scope": "auth",
+              "text": "refuse a code or refresh token at the token endpoint once its client is disconnected"
+            },
+            {
+              "scope": "auth",
+              "text": "ask for the second step on the built-in sign-in page of an app signing in by mailed link"
+            },
+            {
+              "scope": "auth",
+              "text": "keep a sign-in destination's fragment and spelling through the second step"
+            },
+            {
+              "scope": "auth",
+              "text": "read the profile endpoint's access token the way the provider reads it"
+            },
+            {
+              "scope": "auth",
+              "text": "report a disconnected client's token inactive on introspection"
+            },
+            {
+              "scope": "auth",
+              "text": "end connected clients when two-step verification is turned on"
+            },
+            {
+              "scope": "auth",
+              "text": "end connected clients on a ban by an automation or an invitation revoke"
+            },
+            {
+              "scope": "auth",
+              "text": "continue an application's sign-in request through single sign-on and social providers"
+            },
+            {
+              "scope": "auth",
+              "text": "continue an application's sign-in request after a passkey sign-in"
+            },
+            {
+              "scope": "auth",
+              "text": "continue an application's sign-in request after a sign-up"
+            },
+            {
+              "scope": "auth",
+              "text": "continue an application's sign-in request after a mailed sign-in link"
+            },
+            {
+              "scope": "auth",
+              "text": "end a connected client's access when its account is banned or its password is reset"
+            },
+            {
+              "scope": "ai",
+              "text": "accept MCP sign-in tokens on a new database's first boot"
+            },
+            {
+              "scope": "auth",
+              "text": "limit how many unknown OAuth clients one address can name, and clear the ones nobody connected"
+            },
+            {
+              "scope": "database",
+              "text": "restore a SQLite backup holding OAuth clients into PostgreSQL"
+            },
+            {
+              "scope": "auth",
+              "text": "name on the consent screen only the tables whose tools the account is offered"
+            },
+            {
+              "scope": "auth",
+              "text": "keep a connected OAuth client working for a day when its metadata host is down"
+            },
+            {
+              "scope": "auth",
+              "text": "connect an OAuth client through the browser on SQLite"
+            },
+            {
+              "scope": "account",
+              "text": "erase the guest comments left under the erased address"
+            },
+            {
+              "scope": "auth",
+              "text": "stop trusting single sign-on providers' sites for signed-in writes"
+            },
+            {
+              "scope": "forms",
+              "text": "send no referrer from resume and edit link pages"
+            },
+            {
+              "scope": "auth",
+              "text": "bound the whole fetch of a client's metadata document, name lookup included"
+            },
+            {
+              "scope": "auth",
+              "text": "name on the consent screen every table the account reaches through a group"
+            },
+            {
+              "scope": "cli",
+              "text": "read large app bundles in time proportional to their size"
+            },
+            {
+              "scope": "automations",
+              "text": "refuse oversized archive directories before reading them"
+            },
+            {
+              "scope": "ai",
+              "text": "make OAuth sign-in follow a custom MCP mount path"
+            },
+            {
+              "scope": "auth",
+              "text": "serve the authorization-server metadata at every discovery address"
+            },
+            {
+              "scope": "ai",
+              "text": "judge MCP tools by the table's permissions for every role, and keep no write-only value in the tool-call trail"
+            },
+            {
+              "scope": "auth",
+              "text": "refuse a banned account's token on the OAuth profile endpoint"
+            },
+            {
+              "scope": "auth",
+              "text": "name BASE_URL when sign-in refuses a plain-http public address"
+            },
+            {
+              "scope": "ai",
+              "text": "name the reason an MCP token is refused, and accept local DPoP clients"
+            },
+            {
+              "scope": "ai",
+              "text": "check MCP sign-in tokens inside the server, so a server behind a proxy accepts them"
+            },
+            {
+              "scope": "auth",
+              "text": "refuse a banned account's OAuth token on every request"
+            },
+            {
+              "scope": "ai",
+              "text": "name BASE_URL when MCP refuses a plain-http public address"
+            },
+            {
+              "scope": "ai",
+              "text": "leave message text out of the raw MCP AI message tools"
+            },
+            {
+              "scope": "ai",
+              "text": "offer an MCP action template only to callers who may make its change"
+            },
+            {
+              "scope": "ai",
+              "text": "refuse a list page outside 1 to 100 over MCP as the records API does"
+            },
+            {
+              "scope": "ai",
+              "text": "answer an automation the caller may not start as an unknown MCP tool"
+            },
+            {
+              "scope": "ai",
+              "text": "answer a record the caller cannot see like a missing one over MCP"
+            },
+            {
+              "scope": "analytics",
+              "text": "limit beacons per address and delete expired events in a daily sweep"
+            },
+            {
+              "scope": "connections",
+              "text": "keep network error text out of a failed token exchange answer"
+            },
+            {
+              "scope": "forms",
+              "text": "answer the generic sentence for any unmapped submission failure"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.48.2",
       "date": "2026-12-02",
       "compareUrl": "https://github.com/sovrium/sovrium/compare/v0.48.1...v0.48.2",

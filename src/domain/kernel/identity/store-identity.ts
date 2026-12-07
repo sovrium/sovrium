@@ -23,6 +23,7 @@
  * plain string, compared through the predicates, which never reinterpret it.
  */
 
+import { parseUrl } from '../url/parse-url'
 import type { Brand } from 'effect'
 
 /** A store's name, built by one of this module's constructors. */
@@ -81,13 +82,7 @@ export const localLocationOf = (identity: string): string | undefined =>
   identity.startsWith(LOCAL) ? identity.slice(LOCAL.length) : undefined
 
 /** An endpoint's host (and port), without the scheme, a user name, a path or a query. */
-const endpointHost = (endpoint: string): string => {
-  try {
-    return new URL(endpoint).host
-  } catch {
-    return 'unparsed-endpoint'
-  }
-}
+const endpointHost = (endpoint: string): string => parseUrl(endpoint)?.host ?? 'unparsed-endpoint'
 
 /** The identity of an object store: its endpoint's host and its bucket. */
 export const s3StoreIdentity = (endpoint: string, bucket: string): StoreIdentity =>

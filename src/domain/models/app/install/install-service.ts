@@ -49,10 +49,11 @@ const iconAddress = (href: string): string => {
 }
 
 /**
- * The icons of the home page's favicon set a manifest lists: the 192 and 512
- * pixel entries, and an SVG icon, which scales to both — in declared order.
+ * The entries of the home page's favicon set an app is shown by outside its
+ * pages (a manifest, an MCP client's list): the 192 and 512 pixel entries, and
+ * an SVG icon, which scales to both — in declared order.
  */
-const manifestIcons = (homeIcons: readonly HomeIcon[]): readonly ManifestIcon[] =>
+export const appIconsOf = (homeIcons: readonly HomeIcon[]): readonly HomeIcon[] =>
   homeIcons
     .filter((icon) => icon.rel === 'icon' || icon.rel === 'apple-touch-icon')
     .filter(
@@ -60,11 +61,14 @@ const manifestIcons = (homeIcons: readonly HomeIcon[]): readonly ManifestIcon[] 
         (icon.sizes !== undefined && MANIFEST_SIZES.has(icon.sizes)) ||
         icon.type === 'image/svg+xml'
     )
-    .map((icon) => ({
-      src: iconAddress(icon.href),
-      sizes: icon.sizes ?? 'any',
-      ...(icon.type === undefined ? {} : { type: icon.type }),
-    }))
+
+/** The icons of the home page's favicon set a manifest lists ({@link appIconsOf}). */
+const manifestIcons = (homeIcons: readonly HomeIcon[]): readonly ManifestIcon[] =>
+  appIconsOf(homeIcons).map((icon) => ({
+    src: iconAddress(icon.href),
+    sizes: icon.sizes ?? 'any',
+    ...(icon.type === undefined ? {} : { type: icon.type }),
+  }))
 
 /**
  * The engine's neutral default icon, as a manifest lists it: the 32 pixel ICO

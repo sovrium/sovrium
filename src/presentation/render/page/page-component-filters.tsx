@@ -31,6 +31,7 @@ import {
   type FormRefExpansionContext,
 } from '@/presentation/render/forms/form-ref-resolver'
 import { resolvePageLanguage } from '@/presentation/render/page/page-lang-resolver'
+import { renderEnv } from '@/presentation/render/page/render-env'
 import { isSpecimenDrawing } from '@/presentation/render/page/specimen-drawing'
 import { markDrawerFieldAccess } from '@/presentation/render/props/resolve-record-drawer-access'
 import { markRelatedGuestCaller } from '@/presentation/render/props/resolve-record-drawer-related'
@@ -178,9 +179,10 @@ export function gatePageComponents(
   // Resolved ONCE for the request (see R7 below): the sign-in forms' recovery
   // link reads its `email` member rather than the environment.
   const hostApp = input.hostApp ?? app
-  const runtimeCapabilities = resolveRuntimeCapabilities(hostApp, process.env)
+  const env = renderEnv()
+  const runtimeCapabilities = resolveRuntimeCapabilities(hostApp, env)
   const oauthFiltered = markSignInForms(
-    stripUnconfiguredOAuthForms(authStripped, app, process.env, isSpecimenDrawing()),
+    stripUnconfiguredOAuthForms(authStripped, app, env, isSpecimenDrawing()),
     app,
     runtimeCapabilities.includes('email')
   )

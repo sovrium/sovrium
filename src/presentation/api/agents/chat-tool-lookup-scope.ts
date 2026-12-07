@@ -23,9 +23,7 @@
  *    value cannot confirm it.
  *
  * The rows are judged for the PERSON the tool answers: the signed-in caller,
- * the person a declared agent answers, or a visitor signed in to nothing. A
- * declared agent answering no one reads every row of a table it may read, so
- * nothing is judged for it.
+ * or a visitor signed in to nothing.
  */
 
 import { Effect } from 'effect'
@@ -50,12 +48,10 @@ import type { LinkReader } from '@/application/use-cases/tables/linked-row-visib
 import type { App } from '@/domain/models/app'
 
 /**
- * Who a tool's lookups are judged for ({@link ChatReader}): the person a
- * declared agent answers, the signed-in caller, or a visitor signed in to
- * nothing (the guest session) — `undefined` for an agent answering no one.
+ * Who a tool's lookups are judged for ({@link ChatReader}): the signed-in
+ * caller, or a visitor signed in to nothing (the guest session).
  */
-export const chatLinkReader = (reader: ChatReader): LinkReader | undefined => {
-  if (reader.answering !== undefined) return chatLinkReader(reader.answering)
+export const chatLinkReader = (reader: ChatReader): LinkReader => {
   if (reader.userId !== undefined) {
     return {
       session: buildSyntheticSession(reader.userId),
@@ -63,7 +59,6 @@ export const chatLinkReader = (reader: ChatReader): LinkReader | undefined => {
       groups: reader.groups,
     }
   }
-  if (reader.agent === true) return undefined
   return { session: buildGuestSession(), role: reader.role, groups: [] }
 }
 

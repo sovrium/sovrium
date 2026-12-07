@@ -36,6 +36,7 @@ import {
 import { computeFormLayoutClasses } from '@/presentation/design/form-layout-classes'
 import { useDeferredComponent } from '../parts/deferred-component'
 import { AuthFieldRow } from './auth-form-fields'
+import { signInDestination } from './sign-in-destination'
 import { TwoFactorNoticeView } from './two-factor-notice'
 import type { AccountMethodFormProps } from './account-method-form'
 
@@ -149,6 +150,16 @@ export function AccountLinkBoundary(input: AccountMethodBoundaryProps): ReactEle
 }
 
 /**
+ * Where the form sends the reader once it succeeds. A code typed on the sign-in
+ * page itself goes where that page's way back says, as its sign-in form does;
+ * a code page of its own never reads its address (the server kept the way back).
+ */
+const codeDestination = (input: AccountMethodBoundaryProps): string | undefined =>
+  input.method === 'verifyTwoFactor' && document.querySelector('[data-action-method=login]')
+    ? signInDestination(input.redirectUrl)
+    : input.redirectUrl
+
+/**
  * The account form once loaded; its server-drawn shape until then. A code form
  * with no sign-in waiting draws its notice at once: it needs nothing the form loads.
  */
@@ -158,6 +169,7 @@ export function AccountMethodBoundary(input: AccountMethodBoundaryProps): ReactE
   const [typed, setTyped] = useState<Readonly<Record<string, string>>>({})
   const props: AccountMethodFormProps = {
     ...input,
+    redirectUrl: codeDestination(input),
     fields: input.fields ?? NO_FIELDS,
     submitLabel: input.submitLabel ?? '',
     pendingLabel: input.pendingLabel ?? '',

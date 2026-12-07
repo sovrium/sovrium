@@ -265,10 +265,6 @@ export class AnalyticsRepository extends Context.Service<
     readonly getTargets: (
       params: AnalyticsQueryParams
     ) => Effect.Effect<readonly TargetBreakdownEntry[], AnalyticsDatabaseError>
-    readonly deleteOlderThan: (
-      appName: string,
-      cutoff: Date
-    ) => Effect.Effect<number, AnalyticsDatabaseError>
     /**
      * Rows that may still carry a field the `audience-only` profile excludes,
      * one page at a time, for the start-up sweep.

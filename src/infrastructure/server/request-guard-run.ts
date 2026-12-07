@@ -12,6 +12,7 @@
  * steps (the timers, the cut, the race) live beside it in the guard.
  */
 
+import { parseUrl } from '@/domain/kernel/url/parse-url'
 import { MAX_SILENT_ANSWER_SECONDS } from '@/domain/models/process-env/server-lifecycle'
 import {
   BACKSTOP_MARGIN_SECONDS,
@@ -26,13 +27,8 @@ import {
 } from '@/infrastructure/server/request-phase-owners'
 
 /** The path a request names, without its query, which may carry a token. */
-export const pathOf = (url: string): string => {
-  try {
-    return new URL(url, 'http://localhost').pathname
-  } catch {
-    return url.split('?')[0] ?? url
-  }
-}
+export const pathOf = (url: string): string =>
+  parseUrl(url, 'http://localhost')?.pathname ?? url.split('?')[0] ?? url
 
 /** The part of the live `Bun.Server` the guard needs: the per-request timeout. */
 export interface BackstopServer {

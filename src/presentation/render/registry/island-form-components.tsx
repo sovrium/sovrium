@@ -14,22 +14,22 @@ import { hostComponentType } from '@/presentation/render/registry/island-host-at
 import { AccordionSkeleton } from './accordion-skeleton'
 import { renderBottomBarNav } from './bottom-bar-nav'
 import { buildAccordionItems } from './island-accordion-items'
-import { asRecord, baseProps, controlLabel, pickFromComponent } from './island-form-props'
+import { baseProps, controlLabel, pickFromComponent } from './island-form-props'
 import { renderSsrNavItem } from './island-nav-ssr'
 import { islandTabsComponent } from './island-tabs-component'
 import { menuPanelPartClasses } from './menu-panel-parts'
 import { recordPickerComponent } from './record-picker-component'
 import { selectComponents } from './select-component'
-import type { ComponentRenderer, DispatchableComponentType } from './component-dispatch-config'
+import type { ComponentRegistry } from './component-dispatch-config'
 import type { ElemProps, RawProps } from './island-form-props'
 import type { SsrNavItem } from './island-nav-ssr'
+import type { ComponentOfType } from '@/domain/models/app/pages/components'
 import type { NavItem } from '@/domain/models/app/pages/components/shared-schemas'
 
-function buildCheckboxProps(rawProps: RawProps, elementProps: ElemProps, component?: unknown) {
-  const c = asRecord(component)
+function buildCheckboxProps(rawProps: RawProps, elementProps: ElemProps, component?: object) {
   return {
-    checked: pickFromComponent(c, rawProps, 'checked'),
-    indeterminate: pickFromComponent(c, rawProps, 'indeterminate'),
+    checked: pickFromComponent(component, rawProps, 'checked'),
+    indeterminate: pickFromComponent(component, rawProps, 'indeterminate'),
     disabled: rawProps?.disabled,
     label: controlLabel(rawProps),
     name: rawProps?.name,
@@ -39,16 +39,16 @@ function buildCheckboxProps(rawProps: RawProps, elementProps: ElemProps, compone
 }
 
 /** Form, navigation, and interactive island components */
-export const islandFormComponents: Partial<Record<DispatchableComponentType, ComponentRenderer>> = {
+export const islandFormComponents: ComponentRegistry = {
   'record-picker': recordPickerComponent,
   ...selectComponents,
   accordion: ({ component, elementProps, currentLang, languages }) => {
     // `accordionType`, `defaultOpen`, `children` are top-level fields, as in tabs.
-    const c = asRecord(component)
+    const c: Partial<ComponentOfType<'accordion'>> = component ?? {}
     const props = {
-      items: buildAccordionItems(c['children'], currentLang, languages),
-      accordionType: (c['accordionType'] as 'single' | 'multiple' | undefined) ?? 'single',
-      defaultOpen: c['defaultOpen'] as readonly string[] | undefined,
+      items: buildAccordionItems(c.children, currentLang, languages),
+      accordionType: c.accordionType ?? 'single',
+      defaultOpen: c.defaultOpen,
       ...baseProps(elementProps),
     }
     return (
@@ -58,7 +58,7 @@ export const islandFormComponents: Partial<Record<DispatchableComponentType, Com
         data-island-props={JSON.stringify(props)}
         data-testid={elementProps['data-testid'] as string | undefined}
       >
-        <AccordionSkeleton rawChildren={c['children']} />
+        <AccordionSkeleton rawChildren={c.children} />
       </div>
     )
   },
@@ -90,7 +90,7 @@ export const islandFormComponents: Partial<Record<DispatchableComponentType, Com
     // `options`, `defaultValue`, `orientation` live at the component top level
     // (siblings of `props`) per the radio-group schema. See pickFromComponent
     // doc-comment for the full lookup contract.
-    const c = asRecord(component)
+    const c = component
     const props = {
       options: pickFromComponent(c, rawProps, 'options'),
       defaultValue: pickFromComponent(c, rawProps, 'defaultValue'),
@@ -116,7 +116,7 @@ export const islandFormComponents: Partial<Record<DispatchableComponentType, Com
   },
 
   switch: ({ rawProps, elementProps, component }) => {
-    const c = asRecord(component) // `checked` and `size` are top-level fields (switch.ts)
+    const c = component // `checked` and `size` are top-level fields (switch.ts)
     const props = {
       checked: pickFromComponent(c, rawProps, 'checked'),
       disabled: rawProps?.disabled,
@@ -144,7 +144,7 @@ export const islandFormComponents: Partial<Record<DispatchableComponentType, Com
   },
 
   slider: ({ rawProps, elementProps, component }) => {
-    const c = asRecord(component) // `min`…`showValue` are top-level fields (slider.ts)
+    const c = component // `min`…`showValue` are top-level fields (slider.ts)
     const props = {
       min: pickFromComponent(c, rawProps, 'min'),
       max: pickFromComponent(c, rawProps, 'max'),
@@ -172,7 +172,7 @@ export const islandFormComponents: Partial<Record<DispatchableComponentType, Com
 
   toggle: ({ rawProps, elementProps, component }) => {
     // `pressed`, `toggleType`, `size` and `toggleVariant` are top-level fields (toggle.ts).
-    const c = asRecord(component)
+    const c = component
     const props = {
       pressed: pickFromComponent(c, rawProps, 'pressed'),
       disabled: rawProps?.disabled,
@@ -204,11 +204,16 @@ export const islandFormComponents: Partial<Record<DispatchableComponentType, Com
 
   'toggle-group': ({ rawProps, elementProps, component }) => {
     // `OptionsSchema` `{ label, value }` becomes the island's `{ id, label }` items.
-    const c = asRecord(component)
+    const c = component
     const rawOptions = pickFromComponent(c, rawProps, 'options') ?? rawProps?.items
     const items = Array.isArray(rawOptions)
       ? rawOptions.map((option) => {
-          const o = option as Record<string, unknown>
+          const o = option as {
+            readonly value?: unknown
+            readonly id?: unknown
+            readonly label?: unknown
+            readonly disabled?: unknown
+          }
           return {
             id: (o.value ?? o.id ?? '') as string,
             label: (o.label ?? o.value ?? o.id ?? '') as string,
@@ -247,7 +252,7 @@ export const islandFormComponents: Partial<Record<DispatchableComponentType, Com
     // `menus` is a top-level schema field (a sibling of `props`), read like
     // every other form-control field through `pickFromComponent`.
     const props = {
-      menus: pickFromComponent(asRecord(component), rawProps, 'menus'),
+      menus: pickFromComponent(component, rawProps, 'menus'),
       ...baseProps(elementProps),
     }
     return (
@@ -348,7 +353,7 @@ export const islandFormComponents: Partial<Record<DispatchableComponentType, Com
   },
 
   'scroll-area': ({ rawProps, elementProps, component, renderedChildren }) => {
-    const c = asRecord(component)
+    const c = component
     const scrollAreaHeight = pickFromComponent(c, rawProps, 'scrollAreaHeight') as
       string | undefined
     const scrollOrientation = pickFromComponent(c, rawProps, 'scrollOrientation') as

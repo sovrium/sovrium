@@ -12,18 +12,18 @@
  */
 
 import { Effect } from 'effect'
-import {
-  AutomationRunRepository,
-  type PersistedRun,
-  type PersistedStep,
-} from '@/application/ports/repositories/automations/automation-run-repository'
-import { findPendingApprovalId } from '@/application/use-cases/automations/list-automation-approvals'
+import { judgedRunOf } from '@/application/use-cases/automations/judged-run'
 import {
   findReadableRun,
   loadRunAccess,
   type ReadableRun,
   type RunAccess,
 } from '@/application/use-cases/automations/run-access'
+import {
+  listRunsOfAutomation,
+  listRunsPage,
+  loadRunDetail,
+} from '@/application/use-cases/automations/run-history-reads'
 import { loadRunLinks } from '@/application/use-cases/automations/run-links'
 import {
   listRunsByNameResponseSchema,
@@ -47,7 +47,13 @@ import {
   triggerNameFilterOf,
 } from './run-list-body'
 import { publishedNestedSteps } from './run-nested-steps'
-import { judgedRunOf, runDetailAsSeenByCaller, runsAsSeenByCaller } from './run-step-output-reach'
+import { runDetailAsSeenByCaller, runsAsSeenByCaller } from './run-step-output-reach'
+import type {
+  ListRunsOptions,
+  PersistedRun,
+  PersistedStep,
+  RunReaderScope,
+} from '@/application/ports/repositories/automations/automation-run-repository'
 import type { App } from '@/domain/models/app'
 import type { Context } from 'hono'
 
@@ -128,20 +134,13 @@ const runsByNameProgram = (c: Context, app: App, name: string) =>
     // DB-backed read: list runs by name, then enrich each with its steps.
     // Returns a flat array (newest first; `listByAutomationName` already
     // orders by created_at DESC at the SQL level).
-    const program = Effect.gen(function* () {
-      const repo = yield* AutomationRunRepository
-      const runs = yield* repo.listByAutomationName(name, readableBy)
-      return yield* Effect.forEach(runs, (run) =>
-        Effect.gen(function* () {
-          const steps = yield* repo.findStepsByRunId(run.id)
-          return {
-            run,
-            steps,
-            detail: { ...buildDbRunDetailBody(app, run, steps), ...runOriginOf(run) },
-          }
-        })
-      )
-    })
+    const program = Effect.map(listRunsOfAutomation(name, readableBy), (runs) =>
+      runs.map(({ run, steps }) => ({
+        run,
+        steps,
+        detail: { ...buildDbRunDetailBody(app, run, steps), ...runOriginOf(run) },
+      }))
+    )
 
     const result = yield* Effect.result(program)
     if (result._tag === 'Failure') {
@@ -179,10 +178,30 @@ export function handleListRuns(c: Context, app: App): Promise<Response> {
   return runHandlerEffect(c, answerFailures(c, listRunsProgram(c, app)))
 }
 
+/** The store's filters for a runs-list query, restricted to what the caller may read. */
+const listRunsOptionsOf = (
+  app: App,
+  query: ReturnType<typeof readListRunsQuery>,
+  readableBy: RunReaderScope | undefined
+): ListRunsOptions => {
+  const { automationName, status, triggerName, page, pageSize } = query
+  return {
+    ...(automationName !== undefined ? { automationName } : {}),
+    ...(status !== undefined ? { status } : {}),
+    ...(triggerName === undefined
+      ? {}
+      : { triggerName: triggerNameFilterOf(app, automationName, triggerName) }),
+    ...(page !== undefined ? { page } : {}),
+    ...(pageSize !== undefined ? { pageSize } : {}),
+    ...(readableBy !== undefined ? { readableBy } : {}),
+  }
+}
+
 /** One page of the runs the caller may read, each as she may read it. */
 const listRunsProgram = (c: Context, app: App) =>
   Effect.gen(function* () {
-    const { automationName, status, triggerName, page, pageSize } = readListRunsQuery(c)
+    const query = readListRunsQuery(c)
+    const { page, pageSize } = query
     // In the query, not after it: the total must count only the runs listed.
     const access = yield* gateRunAccess(c, app)
     if (!access.ok) return access.response
@@ -192,21 +211,7 @@ const listRunsProgram = (c: Context, app: App) =>
     // (an API automation runs spec reads `run.attempt`). The N+1 cost is acceptable
     // for the runs API (typically paginated to ≤50 rows); a JOIN-based reader
     // could replace this if the cost becomes material.
-    const program = Effect.gen(function* () {
-      const repo = yield* AutomationRunRepository
-      const result = yield* repo.listAll({
-        ...(automationName !== undefined ? { automationName } : {}),
-        ...(status !== undefined ? { status } : {}),
-        ...(triggerName === undefined
-          ? {}
-          : { triggerName: triggerNameFilterOf(app, automationName, triggerName) }),
-        ...(page !== undefined ? { page } : {}),
-        ...(pageSize !== undefined ? { pageSize } : {}),
-        ...(readableBy !== undefined ? { readableBy } : {}),
-      })
-      const stepsPerRun = yield* Effect.forEach(result.runs, (run) => repo.findStepsByRunId(run.id))
-      return { ...result, stepsPerRun }
-    })
+    const program = listRunsPage(listRunsOptionsOf(app, query, readableBy))
 
     const result = yield* Effect.result(program)
     if (result._tag === 'Failure') {
@@ -295,22 +300,6 @@ export const buildDbRunDetailBody = (
 })
 
 /**
- * Effect program that loads the run + its steps from the DB-backed
- * repository. Returns `undefined` when the run id has no row, which the
- * route reports as 404. Errors propagate so the route can report them.
- */
-const loadDbRunDetail = (id: string) =>
-  Effect.gen(function* () {
-    const repo = yield* AutomationRunRepository
-    const run = yield* repo.findById(id)
-    if (run === undefined) return undefined
-    const steps = yield* repo.findStepsByRunId(id)
-    // The pending request the run waits on, so a client can resolve it.
-    const approvalId = yield* findPendingApprovalId(id)
-    return { run, steps, approvalId }
-  })
-
-/**
  * Handle GET /api/automations/runs/:id
  *
  * Returns the runDetailSchema shape — run metadata plus per-step execution
@@ -335,7 +324,7 @@ const runDetailProgram = (c: Context, app: App, id: string) =>
     if (!gate.ok) return gate.response
 
     // effect-swallow: a detail that cannot be read answers the 404 an unknown id does.
-    const dbResult = yield* Effect.result(loadDbRunDetail(id))
+    const dbResult = yield* Effect.result(loadRunDetail(id))
     if (dbResult._tag === 'Failure' || dbResult.success === undefined) {
       return notFound(c, 'Run not found')
     }

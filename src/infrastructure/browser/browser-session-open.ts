@@ -7,6 +7,7 @@
 
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { closeView, sandboxLaunchHint } from '@/infrastructure/export/webview-lifecycle'
 import { logError } from '@/infrastructure/logging/logger'
 import { isSsrfRelaxed } from '@/infrastructure/process/security-posture'
@@ -53,12 +54,8 @@ export interface ChromeOpenInput {
 /** The cookies a stored jar holds, in the shape `Network.setCookies` takes. */
 const cookiesOf = (jar: string | undefined): unknown[] => {
   if (jar === undefined) return []
-  try {
-    const parsed: unknown = JSON.parse(jar)
-    return Array.isArray(parsed) ? parsed : []
-  } catch {
-    return []
-  }
+  const parsed = parseJsonText(jar)
+  return Array.isArray(parsed) ? parsed : []
 }
 
 /** The local-network permissions Chrome asks a page for before it reaches a private address. */

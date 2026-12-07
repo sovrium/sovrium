@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { parseJsonOr } from '@/domain/kernel/format/json-text'
 import {
   isExplicitUserValue,
   type AiComputeKind,
@@ -27,14 +28,8 @@ const canonical = (value: unknown): unknown => {
 }
 
 /** A JSON kind's value as read: a driver may hand back the text of the JSON it stores. */
-const parsedJson = (value: unknown): unknown => {
-  if (typeof value !== 'string') return value
-  try {
-    return JSON.parse(value) as unknown
-  } catch {
-    return value
-  }
-}
+const parsedJson = (value: unknown): unknown =>
+  typeof value === 'string' ? parseJsonOr(value, value) : value
 
 /**
  * A value in the form the field stores it, as text two spellings of one value

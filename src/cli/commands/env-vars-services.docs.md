@@ -73,17 +73,19 @@ Email goes over SMTP; `EMAIL_PROVIDER` switches to the HTTP API of Brevo, Resend
 
 Off by default. Enabling it requires an `auth` block: the endpoint authenticates on the request's own header. The first eight rows apply to the HTTP route; `MCP_CONFIG_WRITE` applies to the local `sovrium mcp` only.
 
-| Variable                    | Default           | Description                                                                                                                          |
-| --------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `MCP_ENABLED`               | `false`           | Master switch; the route is mounted only when true                                                                                   |
-| `MCP_TRANSPORT`             | `streamable-http` | `streamable-http` mounts the route; `stdio` un-mounts it and reads no stdin                                                          |
-| `MCP_MOUNT_PATH`            | `/mcp`            | Route prefix under `streamable-http`                                                                                                 |
-| `MCP_RATE_LIMIT_PER_MINUTE` | `60`              | Requests per credential per minute                                                                                                   |
-| `MCP_RATE_LIMIT_PER_DAY`    | `5000`            | Requests per credential per day                                                                                                      |
-| `MCP_AUDIT_ENABLED`         | `true`            | Log every tool call to the audit trail                                                                                               |
-| `MCP_EXPOSE_INTERNALS`      | `true`            | Expose internal tables read-only to admin-equivalent roles (`admin` and the app's highest role)                                      |
-| `MCP_CONFIRM_DESTRUCTIVE`   | `true`            | Mark delete tools destructive so clients confirm first                                                                               |
-| `MCP_CONFIG_WRITE`          | `false`           | `sovrium mcp` only: offer the config write tools, when the project is named explicitly. Inert on the HTTP route, which warns at boot |
+With MCP on, `BASE_URL` must be the public `https` address people reach. An `http` address is refused unless its host is loopback. If `BASE_URL` is unset and the server listens beyond loopback, it starts and warns. A client that binds its token to a key (DPoP) signs each request for the server's address, so it needs `BASE_URL` on any server that is not local.
+
+| Variable                    | Default           | Description                                                                                                                                      |
+| --------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `MCP_ENABLED`               | `false`           | Master switch; the route is mounted only when true                                                                                               |
+| `MCP_TRANSPORT`             | `streamable-http` | `streamable-http` mounts the route; `stdio` un-mounts it and reads no stdin                                                                      |
+| `MCP_MOUNT_PATH`            | `/mcp`            | Route prefix under `streamable-http`. OAuth sign-in names this address as the resource, so after it changes each connected client signs in again |
+| `MCP_RATE_LIMIT_PER_MINUTE` | `60`              | Requests per credential per minute                                                                                                               |
+| `MCP_RATE_LIMIT_PER_DAY`    | `5000`            | Requests per credential per day                                                                                                                  |
+| `MCP_AUDIT_ENABLED`         | `true`            | Log every tool call to the audit trail                                                                                                           |
+| `MCP_EXPOSE_INTERNALS`      | `true`            | Expose internal tables read-only to admin-equivalent roles (`admin` and the app's highest role)                                                  |
+| `MCP_CONFIRM_DESTRUCTIVE`   | `true`            | Accepted and no longer read: update, delete and automation tools are always marked destructive                                                   |
+| `MCP_CONFIG_WRITE`          | `false`           | `sovrium mcp` only: offer the config write tools, when the project is named explicitly. Inert on the HTTP route, which warns at boot             |
 
 The retired strategy and static-token variables refuse the boot. Your own agents calling other servers use `MCP_CLIENT_SERVERS`, `MCP_CLIENT_TIMEOUT` and the per-server `MCP_AUTH_TYPE_{NAME}`, `MCP_AUTH_TOKEN_{NAME}`, `MCP_AUTH_HEADER_{NAME}`: see **Client Mode**.
 

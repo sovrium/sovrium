@@ -96,7 +96,7 @@ const dryRunOf = (value: unknown) => {
 
 export const handleAppSeed: ActionHandler = (action, app, _automation, runContext) =>
   Effect.gen(function* () {
-    const gate = yield* switchOf(runEnvOf(runContext))
+    const gate = yield* switchOf(yield* runEnvOf(runContext))
     const props = propsOf(action)
     const mode = yield* modeOf(props['mode'])
     yield* gateOf(gate, mode)

@@ -5,6 +5,8 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+
 /**
  * The layout-intent keys a data component's island reads, per type: how big a
  * KPI's value is drawn and in which tone, whether a gallery leads with a
@@ -35,7 +37,7 @@ export const layoutIntentProps = (
 ): Readonly<Record<string, unknown>> =>
   Object.fromEntries(
     (LAYOUT_INTENT_KEYS[type] ?? []).flatMap((key) => {
-      const value = (component as Readonly<Record<string, unknown>>)[key]
+      const value = isRecord(component) ? component[key] : undefined
       return value === undefined ? [] : [[key, value]]
     })
   )

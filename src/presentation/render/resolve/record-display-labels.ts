@@ -15,6 +15,7 @@
  */
 
 import { displayLabelText, pageRecordOf } from '@/presentation/render/props/record-value-format'
+import { componentFields } from './component-rewrite'
 import type { DataSourceDb } from './data-source-contracts'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
@@ -36,9 +37,7 @@ export function recordLabelsOf(
   record: Readonly<Record<string, unknown>>
 ): Readonly<Record<string, unknown>> | undefined {
   const block = record[RECORD_DISPLAY_KEY]
-  return typeof block === 'object' && block !== null
-    ? (block as Readonly<Record<string, unknown>>)
-    : undefined
+  return typeof block === 'object' && block !== null ? componentFields(block) : undefined
 }
 
 /**
@@ -53,7 +52,7 @@ export function recordDisplayOf(
   if (typeof fieldName !== 'string') return undefined
   const block = record[RECORD_DISPLAY_KEY]
   if (block === null || typeof block !== 'object') return undefined
-  return displayLabelText((block as Readonly<Record<string, unknown>>)[fieldName])
+  return displayLabelText(componentFields(block)[fieldName])
 }
 
 /** Who a record's labels are read for, through which database, on which table. */

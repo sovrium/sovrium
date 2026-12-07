@@ -24,8 +24,9 @@
 
 import { dirname, relative, sep } from 'node:path'
 import { Data, Effect } from 'effect'
-import { canonicalJson } from '@/application/use-cases/admin/boot-ledger-diff'
 import { triggerConfigAppliedAutomations } from '@/application/use-cases/automations/trigger-config-applied'
+import { canonicalJson } from '@/domain/kernel/format/canonical-json'
+import { declaredApp } from '@/domain/models/app/pages/built-in-sign-in-page-service'
 import { serverNow } from '@/domain/models/process-env/dev-clock'
 import { collectConfigGraphFiles } from '@/infrastructure/config'
 import { ConfigApplyRepositoryLive } from '@/infrastructure/database/repositories/automations/config-apply-repository-live'
@@ -105,7 +106,7 @@ const fileHashesOf = (configPath: string): Effect.Effect<DigestMap | undefined> 
 export const configApplyDigestsOf = (
   app: App
 ): Pick<ConfigApplyState, 'version' | 'pageHashes'> => {
-  const written = JSON.parse(JSON.stringify(app)) as Readonly<Record<string, unknown>>
+  const written = JSON.parse(JSON.stringify(declaredApp(app))) as Readonly<Record<string, unknown>>
   return {
     version: sha256Hex(canonicalJson(written)),
     pageHashes: pageHashesOf(written['pages']),

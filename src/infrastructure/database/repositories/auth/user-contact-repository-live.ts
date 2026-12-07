@@ -211,7 +211,7 @@ export const findActiveAccountsWithRoles =
 
 /**
  * The account's standing as one row: its role, its confirmed second factor,
- * its address and whether that address was proved. `rows[0]` is `undefined`
+ * its address and whether that address was proved, and its ban. `rows[0]` is `undefined`
  * for an absent row and `{ role: null }` for a NULL role: the two answers the
  * port keeps apart, without a second read.
  */
@@ -224,6 +224,8 @@ export const findUserRole = (db: PortableDb) => (userId: string) =>
         twoFactorEnabled: users.twoFactorEnabled,
         email: users.email,
         emailVerified: users.emailVerified,
+        banned: users.banned,
+        banExpires: users.banExpires,
       })
       .from(users)
       .where(eq(users.id, userId))

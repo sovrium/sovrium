@@ -18,6 +18,7 @@
 
 import { createHmac } from 'node:crypto'
 import { resolveStorageSigningSecret } from '@/application/use-cases/buckets/signing-secret'
+import { canonicalJson } from '@/domain/kernel/format/canonical-json'
 import {
   notePageSessionMark,
   SESSION_MARK_ATTRIBUTE,
@@ -33,6 +34,7 @@ import {
   partialEchoHeaders,
   READER_HEADER,
 } from '@/presentation/api/runtime/content-partial'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import {
   loadsInFull,
   MAIN_REGION_ID,
@@ -42,6 +44,7 @@ import {
   leadingBannerCount,
   splitTrailingFooter,
 } from '@/presentation/render/page/page-main-layout'
+import type { ProcessEnvShape } from '@/application/ports/services/process-env'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 import type { Components } from '@/domain/models/app/components'
 import type { Page } from '@/domain/models/app/pages'
@@ -102,30 +105,16 @@ const chromeIn = (html: string, attribute: string, stamp: string): string => {
   return element?.replace(`${attribute}=""`, `${attribute}="" ${stamp}`) ?? ''
 }
 
-/**
- * A value as one stable string: keys in order, absent ones left out, so the
- * same state always reads the same.
- */
-function canonicalJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`
-  if (value !== null && typeof value === 'object') {
-    const record = value as Readonly<Record<string, unknown>>
-    const entries = Object.keys(record)
-      .filter((key) => record[key] !== undefined)
-      .toSorted()
-      .map((key) => `${JSON.stringify(key)}:${canonicalJson(record[key])}`)
-    return `{${entries.join(',')}}`
-  }
-  return JSON.stringify(value) ?? 'null'
-}
-
 const sortedSet = (values: readonly string[] | undefined): readonly string[] | undefined =>
   values === undefined ? undefined : [...new Set(values)].toSorted()
 
-/** The key the reader keys are signed with: derived from the server's auth secret, once. */
+/**
+ * The key the reader keys are signed with: derived from the server's auth
+ * secret as `env` holds it, once.
+ */
 let readerSecret: Buffer | undefined
-const defaultReaderSecret = (): Buffer =>
-  (readerSecret ??= createHmac('sha256', resolveStorageSigningSecret(process.env))
+export const readerSecretOf = (env: ProcessEnvShape): Buffer =>
+  (readerSecret ??= createHmac('sha256', resolveStorageSigningSecret(env))
     .update('sovrium-page-reader-key')
     .digest())
 
@@ -177,10 +166,7 @@ const readerStateOf = (session: SessionInfo): Readonly<Record<string, unknown>> 
  * is, test a guessed id against it, or match it with another app's.
  * `anonymous` for a visitor.
  */
-export function readerKeyOf(
-  session: SessionInfo | undefined,
-  secret: Buffer = defaultReaderSecret()
-): string {
+export function readerKeyOf(session: SessionInfo | undefined, secret: Buffer): string {
   if (session === undefined) return 'anonymous'
   return createHmac('sha256', secret)
     .update(canonicalJson(readerStateOf(session)))
@@ -214,7 +200,9 @@ export function pageReaderOf(
   eligible: boolean
 ): PageReader | undefined {
   const mark = notePageSessionMark(c, session !== undefined)
-  return eligible ? { reader: readerKeyOf(session), mark } : undefined
+  return eligible
+    ? { reader: readerKeyOf(session, readerSecretOf(requestEnv(c))), mark }
+    : undefined
 }
 
 /** `html` with `stamps` written into the opening tag of its region, or as it is without one. */

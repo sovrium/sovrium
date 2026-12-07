@@ -25,6 +25,7 @@ import { X509Certificate } from 'node:crypto'
 import { Effect } from 'effect'
 import { CliExit, fromAsyncValue, type CliStop, type CommandArgs } from '@/cli/runtime/run-command'
 import { decodeSafe } from '@/domain/kernel/config-parsing/decode'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { exportManifestSchema } from '@/domain/models/api/signatures/export'
 import { cryptographicCheckLines } from '@/domain/models/app/signatures/signature-export-crypto-service'
 import {
@@ -49,7 +50,7 @@ const MAX_EXPORT_BYTES = 1024 * 1024 * 1024
 /** The parsed export, or `undefined` for a file that is not JSON. */
 const readExport = async (path: string): Promise<unknown> => {
   try {
-    return JSON.parse(await Bun.file(path).text()) as unknown
+    return parseJsonText(await Bun.file(path).text())
   } catch {
     return undefined
   }

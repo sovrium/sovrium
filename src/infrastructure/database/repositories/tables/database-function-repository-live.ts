@@ -297,11 +297,13 @@ export const DatabaseFunctionRepositoryLive = Layer.effect(
     const gate = makeCallGate(concurrentCallBoundOf(requestPoolSize()))
     return DatabaseFunctionRepository.of({
       call: (input) =>
-        database.dialect.kind !== 'postgres'
-          ? Effect.fail(new DatabaseFunctionCallError({ reason: 'failed' }))
-          : callDatabaseFunction(getPgDb(database), input, gate).pipe(
+        database.dialect.sql.byEngine({
+          sqlite: () => Effect.fail(new DatabaseFunctionCallError({ reason: 'failed' })),
+          postgres: () =>
+            callDatabaseFunction(getPgDb(database), input, gate).pipe(
               Effect.withSpan('tables.database-function-call')
             ),
+        })(),
     })
   })
 )

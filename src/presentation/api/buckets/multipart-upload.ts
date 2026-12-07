@@ -11,6 +11,7 @@ import {
   type StorageRoom,
 } from '@/application/use-cases/buckets/bucket-file-programs'
 import { resolveUploadBucket } from '@/application/use-cases/buckets/resolve-bucket'
+import { buildUploadStorageKey } from '@/application/use-cases/buckets/upload-key'
 import {
   checkBucketUploadPath,
   checkUploadShape,
@@ -19,14 +20,12 @@ import {
   resolveMaxFileSize,
   type UploadRejection,
 } from '@/application/use-cases/buckets/upload-policy'
-import { buildUploadStorageKey } from '@/infrastructure/storage/upload-key'
+import { acquireUploadSpool, finishedSpool } from '@/application/use-cases/buckets/upload-receiving'
 import { persistUpload, uploadAdmittedByFileRule } from '@/presentation/api/buckets/file-writes'
 import { refuseUnlessOwnerOrAdmin } from '@/presentation/api/buckets/object-ownership-gate'
 import {
-  acquireUploadSpool,
   holdingRefusedResponse,
   acquireUploadHolding,
-  finishedSpool,
   isReceived,
   receiveMultipartUpload,
   unreceivedResponse,
@@ -36,6 +35,7 @@ import { denyWrite } from '@/presentation/api/buckets/write-gate'
 import { storageErrorBody, notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import { multipartBoundaryOf } from '@/presentation/api/runtime/multipart-stream'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import { answerFailures, runHandlerEffect } from '@/presentation/api/runtime/run-effect'
 import { storeUnlessCut } from '@/presentation/api/runtime/upload-body'
 import { rejectUpload } from '@/presentation/api/runtime/upload-rejection'
@@ -44,10 +44,11 @@ import type {
   AuthDatabaseError,
   AuthRepository,
 } from '@/application/ports/repositories/auth/auth-repository'
+import type { ProcessEnvShape } from '@/application/ports/services/process-env'
 import type { UploadHolding } from '@/application/ports/services/upload-ledger'
+import type { UploadSpool } from '@/application/ports/services/upload-spools'
 import type { App } from '@/domain/models/app'
 import type { Bucket } from '@/domain/models/app/buckets'
-import type { UploadSpool } from '@/infrastructure/storage/upload-spool'
 import type { Context } from 'hono'
 
 /**
@@ -70,13 +71,14 @@ type PostedFile = NonNullable<ReceivedMultipart['file']>
 const judgePosted = (
   bucket: Bucket,
   file: PostedFile,
-  explicitPath: string | undefined
+  explicitPath: string | undefined,
+  env: ProcessEnvShape
 ): { readonly mimeType: string } | UploadRejection => {
-  const judged = judgeBucketUpload(bucket, {
-    name: file.name,
-    bytes: file.sample,
-    declaredType: file.declaredType,
-  })
+  const judged = judgeBucketUpload(
+    bucket,
+    { name: file.name, bytes: file.sample, declaredType: file.declaredType },
+    env
+  )
   if ('reason' in judged) return judged
   const pathRejection =
     explicitPath === undefined ? undefined : checkBucketUploadPath(bucket, explicitPath)
@@ -101,14 +103,16 @@ const receivePosted = (
 ): Effect.Effect<ReceivedMultipart | Response> =>
   // effect-promise: total -- `receiveMultipartUpload` answers every failure of the body or the spool as an outcome, never a rejection.
   Effect.promise(async () => {
+    const env = requestEnv(c)
     const receipt = await receiveMultipartUpload(c, {
       spool,
-      caps: { maxBytes: resolveMaxFileSize(bucket)?.limit, ...held },
-      refuseName: (name) => checkUploadShape(bucket, { name, size: 0 }),
+      caps: { maxBytes: resolveMaxFileSize(bucket, env)?.limit, ...held },
+      refuseName: (name) => checkUploadShape(bucket, { name, size: 0 }, env),
     })
     if (isReceived(receipt)) return receipt
     return unreceivedResponse(c, receipt, {
-      tooLarge: (size) => rejectUpload(c, checkUploadSize(bucket, size) ?? tooLargeFallback(size)),
+      tooLarge: (size) =>
+        rejectUpload(c, checkUploadSize(bucket, size, env) ?? tooLargeFallback(size)),
       refused: (rejection) => rejectUpload(c, rejection),
     })
   })
@@ -137,7 +141,7 @@ const storePosted = (c: Context, write: PostedWrite) =>
     const { app, bucket, session, file, mimeType, explicitPath } = write
     // The bucket's conditions come first, so a refused caller is answered
     // alike whether or not a file is stored at the path.
-    const key = explicitPath ?? buildUploadStorageKey(file.name)
+    const key = explicitPath ?? (yield* buildUploadStorageKey(file.name))
     const upload = { app, bucket, session, mimeType, key, replaces: explicitPath !== undefined }
     if (!(yield* uploadAdmittedByFileRule(upload))) return notFound(c, 'Resource not found')
 
@@ -207,7 +211,7 @@ export function createHandlePostBucketFile(app: App, mayUpload: UploadGate) {
       const { file, fields } = received
       if (file === undefined) return noFileProvided(c)
       const explicitPath = fields.get('path')
-      const judged = judgePosted(bucket, file, explicitPath)
+      const judged = judgePosted(bucket, file, explicitPath, requestEnv(c))
       if ('reason' in judged) return rejectUpload(c, judged)
       return yield* storePosted(c, { app, bucket, session, spool, file, explicitPath, ...judged })
     })

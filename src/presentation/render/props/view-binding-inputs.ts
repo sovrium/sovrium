@@ -20,6 +20,7 @@
  * a table-bound grid; edits go to the table's records, on the view's columns.
  */
 
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { buttonUrlForReader } from '@/domain/models/app/tables/fields/field-types/advanced/button-url-redaction-service'
 import { findViewByKey } from '@/domain/models/app/tables/views/view-read-service'
 import type { TypeSpecificResolvedInputs } from './resolve-type-specific-inputs'
@@ -60,8 +61,9 @@ function withViewButtonUrl(meta: unknown, served: (name: string) => boolean): un
   )?.button
   if (button?.action !== 'url' || typeof button.url !== 'string') return meta
   const url = buttonUrlForReader(button.url, (name) => name !== 'id' && !served(name))
-  if (url === button.url) return meta
-  const { button: _dropped, ...rest } = meta as Readonly<Record<string, unknown>>
+  // A meta carrying a `button` is an object: the guard only says so to the compiler.
+  if (url === button.url || !isRecord(meta)) return meta
+  const { button: _dropped, ...rest } = meta
   return url === undefined ? rest : { ...rest, button: { ...button, url } }
 }
 

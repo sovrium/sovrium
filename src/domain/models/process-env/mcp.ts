@@ -6,6 +6,8 @@
  */
 
 import { Schema, SchemaGetter } from 'effect'
+import { isLoopbackHostname } from '@/domain/kernel/url/loopback-host'
+import { resolveBindHost } from './server-lifecycle'
 
 /**
  * MCP environment configuration.
@@ -21,8 +23,9 @@ import { Schema, SchemaGetter } from 'effect'
  *
  * Following the env-var pattern established by DATABASE_URL, STORAGE_PROVIDER,
  * AUTH_SECRET, and AI_PROVIDER: infrastructure concerns are operator
- * config (env vars), schema-author concerns are app/business intent (declared
- * in `app.tables[].aiAccess`, `app.automations[].aiAccess`, etc.).
+ * config (env vars), schema-author concerns are app/business intent. What an
+ * AI client may do is what its signed-in user may do: the tables' and the
+ * automations' own `permissions` decide it.
  *
  * Default: MCP_ENABLED=false. Operator must explicitly opt in.
  *
@@ -41,9 +44,6 @@ import { Schema, SchemaGetter } from 'effect'
 // Helper: BooleanFromString — env vars are always strings
 // ---------------------------------------------------------------------------
 
-// EFFECT 4: `Schema.transform(from, to, {strict, decode, encode})` ->
-// `from.pipe(Schema.decodeTo(to, {decode, encode}))` with each side a
-// `SchemaGetter` (migration/v3-to-v4.md:14284); `strict` no longer exists.
 /** The three spellings {@link BooleanFromString} decodes as `true`. */
 const TRUTHY_ENV_VALUES: ReadonlySet<string> = new Set(['true', 'TRUE', '1'])
 
@@ -126,7 +126,7 @@ export const McpEnvSchema = Schema.Struct({
     BooleanFromString.pipe(
       Schema.annotate({
         description:
-          'Compile destructiveHint=true onto delete tools and non-idempotent automations (MCP_CONFIRM_DESTRUCTIVE). Default: true. Affects client UX (auto-approve vs. confirm).',
+          'Accepted and no longer read (MCP_CONFIRM_DESTRUCTIVE): update, delete and automation tools are always compiled with destructiveHint=true. Default: true.',
       })
     )
   ),
@@ -206,6 +206,10 @@ export const resolveMcpEnv = (parsed: McpEnvConfig): ResolvedMcpEnvConfig => ({
 export const parseMcpConfigWrite = (env: Readonly<Record<string, string | undefined>>): boolean =>
   TRUTHY_ENV_VALUES.has(env.MCP_CONFIG_WRITE ?? '')
 
+/** `MCP_ENABLED` as the schema decodes it, read alone: sign-in needs the switch only. */
+export const parseMcpEnabled = (env: Readonly<Record<string, string | undefined>>): boolean =>
+  TRUTHY_ENV_VALUES.has(env.MCP_ENABLED ?? '')
+
 /**
  * What an HTTP-served instance tells an operator who set `MCP_CONFIG_WRITE`.
  *
@@ -240,7 +244,7 @@ const RETIRED_TOKEN_VARS = ['MCP_TOKEN_ADMIN', 'MCP_TOKEN_MEMBER', 'MCP_TOKEN_VI
  * defaults to `false`, so the blast radius is exactly the instances that opted
  * in — and those operators need to act, not to read a warning.
  *
- * The three rules:
+ * The four rules:
  *
  *  1. **A still-set `MCP_TOKEN_*` refuses the boot.** These are read off the
  *     RAW env rather than off the decoded config, because the fields no longer
@@ -254,7 +258,13 @@ const RETIRED_TOKEN_VARS = ['MCP_TOKEN_ADMIN', 'MCP_TOKEN_MEMBER', 'MCP_TOKEN_VI
  *     with the same scoping. `oauth2` is accepted as a documented no-op: it
  *     asks for what it now always gets, so refusing a correct config would be
  *     gratuitous.
- *  3. **`MCP_ENABLED=true` requires `app.auth`.** Both surviving credentials
+ *  3. **An `http` `BASE_URL` on a host that is not loopback refuses the boot.**
+ *     An MCP access token works like a password, and over plain http it can be
+ *     read on the way. The sign-in library refuses this origin too, but in
+ *     words that never name the setting to change, so the refusal is made here
+ *     first, naming `BASE_URL`. `SOVRIUM_ALLOW_INSECURE` does not lift it:
+ *     the sign-in library would refuse the same origin anyway.
+ *  4. **`MCP_ENABLED=true` requires `app.auth`.** Both surviving credentials
  *     are Better Auth plugins, so an app without `app.auth` offers no way for
  *     anyone to authenticate to `/mcp`; leaving the route open on such an
  *     instance is strictly worse than the tokens it replaces. The message keeps
@@ -280,11 +290,92 @@ export const validateMcpEnv = (
     return 'MCP_AUTH_STRATEGY=token names a strategy that no longer exists. /mcp now dispatches on the header a request carries: x-api-key is verified as an API key, Authorization: Bearer as an OAuth access token. Unset MCP_AUTH_STRATEGY (oauth2 is still accepted as a deprecated no-op).'
   }
 
-  if (context?.authConfigured === false) {
-    return 'MCP_ENABLED=true requires app.auth to be configured. Both MCP credentials — API keys and OAuth access tokens — are Better Auth plugins, so without app.auth nobody can authenticate to /mcp. Either configure app.auth or unset MCP_ENABLED.'
-  }
+  return mcpBaseUrlRefusal(env ?? {}) ?? missingAuthRefusal(context?.authConfigured)
+}
 
-  return undefined
+/** Rule 4 of {@link validateMcpEnv}: MCP needs `app.auth`. */
+const missingAuthRefusal = (authConfigured: boolean | undefined): string | undefined =>
+  authConfigured === false
+    ? 'MCP_ENABLED=true requires app.auth to be configured. Both MCP credentials — API keys and OAuth access tokens — are Better Auth plugins, so without app.auth nobody can authenticate to /mcp. Either configure app.auth or unset MCP_ENABLED.'
+    : undefined
+
+/**
+ * Why MCP may not start on this `BASE_URL`, or `undefined` when it may: an
+ * `http` address on a host that is not loopback. Rule 3 of
+ * {@link validateMcpEnv}; whether MCP is on is the caller's question.
+ *
+ * @public
+ */
+export const mcpBaseUrlRefusal = (
+  env: Readonly<Record<string, string | undefined>>
+): string | undefined => {
+  const raw = plainHttpPublicBaseUrl(env)
+  return raw === undefined
+    ? undefined
+    : `MCP_ENABLED=true needs BASE_URL to be the public https address people reach, and "${raw}" is plain http on a host that is not loopback. Sign-in tokens would cross the network unencrypted. ${HTTPS_BASE_URL_FIX}`
+}
+
+/**
+ * The same refusal with MCP off: sign-in includes an OAuth server that refuses
+ * a plain-http public address either way.
+ *
+ * @public
+ */
+export const signInBaseUrlRefusal = (
+  env: Readonly<Record<string, string | undefined>>
+): string | undefined => {
+  const raw = plainHttpPublicBaseUrl(env)
+  return raw === undefined
+    ? undefined
+    : `Sign-in (app.auth) needs BASE_URL to be the public https address people reach, and "${raw}" is plain http on a host that is not loopback. The OAuth server that sign-in includes refuses to start on it, and SOVRIUM_ALLOW_INSECURE does not change that. ${HTTPS_BASE_URL_FIX}`
+}
+
+const HTTPS_BASE_URL_FIX = // the fix both refusals end on
+  'Set BASE_URL to the https address of this deployment (an http address is accepted only for localhost, 127.x.x.x or ::1).'
+
+/** `BASE_URL` as written when it is plain http on a host that is not loopback, else `undefined`. */
+const plainHttpPublicBaseUrl = (
+  env: Readonly<Record<string, string | undefined>>
+): string | undefined => {
+  const raw = env['BASE_URL']?.trim() ?? ''
+  const url = raw === '' || !URL.canParse(raw) ? undefined : new URL(raw)
+  return url?.protocol === 'http:' && !isLoopbackHostname(url.hostname) ? raw : undefined
+}
+
+/**
+ * The boot gate for a plain-http public `BASE_URL`, run where the sign-in
+ * library's MCP plugin is built (`plugins/oauth-server.ts`). That plugin is
+ * built for every app with sign-in, MCP on or off, and refuses this origin in
+ * words that never name `BASE_URL`. So the refusal is made here first: rule 3
+ * of {@link validateMcpEnv} when MCP is on, the sign-in wording when it is off.
+ * It refuses exactly the origins the plugin would refuse.
+ *
+ * @throws Error carrying {@link mcpBaseUrlRefusal} or {@link signInBaseUrlRefusal}.
+ * @public
+ */
+export const parseOAuthServerBaseUrl = (
+  env: Readonly<Record<string, string | undefined>>
+): void => {
+  const refusal = parseMcpEnabled(env) ? mcpBaseUrlRefusal(env) : signInBaseUrlRefusal(env)
+  // eslint-disable-next-line functional/no-throw-statements -- a boot-time refusal: the caller turns it into a startup failure before the port binds.
+  if (refusal !== undefined) throw new Error(refusal)
+}
+
+/**
+ * The warning an MCP boot prints when `BASE_URL` is unset but the server listens
+ * beyond loopback (`SOVRIUM_BIND_HOST=0.0.0.0`, for instance), or `undefined`
+ * when there is nothing to say. Such a server has no fixed public address to
+ * write into its sign-in tokens, so it starts (the operator may be testing) and
+ * says what to set. One line, so it reads as one warning.
+ *
+ * @public
+ */
+export const mcpBaseUrlNotice = (
+  env: Readonly<Record<string, string | undefined>>
+): string | undefined => {
+  if ((env['BASE_URL']?.trim() ?? '') !== '') return undefined
+  if (isLoopbackHostname(resolveBindHost(env).host)) return undefined
+  return '[mcp] BASE_URL is not set, and this server listens beyond loopback. MCP sign-in tokens name the address in BASE_URL: set it to the public https address people reach, or remote MCP clients will not be able to sign in.'
 }
 
 // ---------------------------------------------------------------------------

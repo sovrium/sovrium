@@ -38,8 +38,8 @@ type Json = Readonly<Record<string, unknown>>
 
 /**
  * The automation name a run started from action template `<name>` over MCP
- * carries, as `synthesizeAutomation` in `presentation/api/mcp/action-call.ts`
- * names it.
+ * carries. An action template is no longer an MCP tool, but the runs it
+ * started before stay in the history under this name, and are read as before.
  */
 const MCP_ACTION_RUN_PREFIX = 'mcp-action:'
 

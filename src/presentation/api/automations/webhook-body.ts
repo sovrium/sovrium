@@ -5,13 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-const parseJsonOrUndefined = (raw: string): unknown => {
-  try {
-    return JSON.parse(raw)
-  } catch {
-    return undefined
-  }
-}
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 
 /** The media type of a `Content-Type` value, lower-cased, its parameters dropped. */
 const mediaTypeOf = (contentType: string | undefined): string =>
@@ -90,8 +84,8 @@ export const decodeWebhookBody = (raw: string, contentType: string | undefined):
   if (raw === '') return undefined
   const mediaType = mediaTypeOf(contentType)
   if (mediaType === 'application/x-www-form-urlencoded') return decodeFormFields(raw)
-  if (mediaType === '' || isJsonMediaType(mediaType)) return parseJsonOrUndefined(raw)
-  return parseJsonOrUndefined(raw) ?? raw
+  if (mediaType === '' || isJsonMediaType(mediaType)) return parseJsonText(raw)
+  return parseJsonText(raw) ?? raw
 }
 
 /**

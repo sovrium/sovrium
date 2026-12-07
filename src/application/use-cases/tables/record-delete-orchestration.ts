@@ -93,8 +93,8 @@ export interface RecordDeleteInput {
   readonly userGroups?: readonly string[]
   /** Whether the write waits for its webhook deliveries; unnamed, the caller's receipt decides. */
   readonly deliveryMode?: DeliveryMode
-  /** Forgets every derived variant of a stored file a purge deleted. */
-  readonly forgetDerivedVariants: (key: string) => void
+  /** Also forgets the derived variants of a stored file a purge deleted (storage forgets them already). */
+  readonly forgetDerivedVariants?: ((key: string) => void) | undefined
 }
 
 /**

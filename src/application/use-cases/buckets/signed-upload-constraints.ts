@@ -19,6 +19,7 @@ import {
 } from '@/application/use-cases/buckets/upload-policy'
 import { inferMimeFromKey } from '@/domain/kernel/identity/mime-types'
 import { declaresBucketFileRule } from '@/domain/models/app/buckets/bucket-file-rule-service'
+import type { ProcessEnvShape } from '@/application/ports/services/process-env'
 import type { Bucket } from '@/domain/models/app/buckets'
 
 /** Default upload size limit when `maxSize` is not specified (10 MB). */
@@ -74,8 +75,12 @@ const parseRequestedMaxSize = (maxSize: unknown): number | undefined | 'invalid'
  * `STORAGE_MAX_FILE_SIZE`, else 100 MB, the rule the upload route applies. A
  * caller may narrow the cap, never widen it.
  */
-export const clampUploadMaxSize = (requested: number | undefined, bucket: Bucket): number =>
-  Math.min(requested ?? DEFAULT_UPLOAD_MAX_SIZE, resolveMaxFileSize(bucket)?.limit ?? Infinity)
+export const clampUploadMaxSize = (
+  requested: number | undefined,
+  bucket: Bucket,
+  env: ProcessEnvShape
+): number =>
+  Math.min(requested ?? DEFAULT_UPLOAD_MAX_SIZE, resolveMaxFileSize(bucket, env)?.limit ?? Infinity)
 
 /**
  * Resolve the upload constraints for a sign request body. Returns the
@@ -88,7 +93,8 @@ export const clampUploadMaxSize = (requested: number | undefined, bucket: Bucket
 export function resolveUploadConstraints(
   body: SignRequestBody,
   bucket: Bucket,
-  uploadedBy: string | undefined
+  uploadedBy: string | undefined,
+  env: ProcessEnvShape
 ): UploadConstraints | 'invalid' | 'type-not-allowed' {
   const { contentType } = body
   if (contentType !== undefined && typeof contentType !== 'string') return 'invalid'
@@ -97,7 +103,7 @@ export function resolveUploadConstraints(
   const type = contentType ?? ''
   if (type !== '' && !isMimeTypeAllowed(bucket, type)) return 'type-not-allowed'
   return withUploader(
-    { contentType: type, maxSize: clampUploadMaxSize(requested, bucket) },
+    { contentType: type, maxSize: clampUploadMaxSize(requested, bucket, env) },
     uploadedBy
   )
 }
@@ -109,10 +115,11 @@ export function resolveUploadConstraints(
 export function constraintsForSign(
   operation: 'download' | 'upload',
   body: SignRequestBody,
-  signer: { readonly bucket: Bucket; readonly uploadedBy: string | undefined }
+  signer: { readonly bucket: Bucket; readonly uploadedBy: string | undefined },
+  env: ProcessEnvShape
 ): UploadConstraints | undefined | 'invalid' | 'type-not-allowed' {
   if (operation !== 'upload') return undefined
-  return resolveUploadConstraints(body, signer.bucket, signer.uploadedBy)
+  return resolveUploadConstraints(body, signer.bucket, signer.uploadedBy, env)
 }
 
 /** The 400 a refused set of upload constraints earns, by reason. */

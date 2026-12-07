@@ -30,7 +30,7 @@ import { pickCompField, resolveUploadActionUrl } from './island-overlay-props-bu
 import type { ComponentRenderer } from './component-dispatch-config'
 import type { ReactElement } from 'react'
 
-export const fileUploadComponent: ComponentRenderer = ({
+export const fileUploadComponent: ComponentRenderer<'file-upload'> = ({
   elementProps,
   component,
   rawProps,
@@ -39,7 +39,7 @@ export const fileUploadComponent: ComponentRenderer = ({
   buckets,
 }) => {
   const uiStrings = resolveInterpreterStringOverrides(['fileUpload.'], currentLang, languages)
-  const c = (component ?? {}) as Record<string, unknown>
+  const c = component
   const maxFiles = pickCompField<number>(c, rawProps, 'maxFiles')
   const dropZone = pickCompField<boolean>(c, rawProps, 'dropZone')
   const compact = pickCompField<boolean>(c, rawProps, 'compact')

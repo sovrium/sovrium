@@ -32,6 +32,7 @@ import {
   type AdminFormsDatabaseError,
 } from '@/application/ports/repositories/forms/admin-forms-repository'
 import { decodeSafe } from '@/domain/kernel/config-parsing/decode'
+import { parseJsonRecord } from '@/domain/kernel/format/json-text'
 import { toFiniteCount } from '@/domain/kernel/sql/count-coercion'
 import {
   formAdminDetailResponseSchema,
@@ -119,16 +120,10 @@ export function decodeFormsCursor(
   cursor: string,
   forms: ReadonlyArray<{ readonly name: string }>
 ): number {
-  try {
-    const decoded = JSON.parse(Buffer.from(cursor, 'base64').toString('utf8')) as {
-      readonly afterName?: unknown
-    }
-    if (typeof decoded.afterName !== 'string') return 0
-    const idx = forms.findIndex((f) => f.name === decoded.afterName)
-    return idx === -1 ? 0 : idx + 1
-  } catch {
-    return 0
-  }
+  const afterName = parseJsonRecord(Buffer.from(cursor, 'base64').toString('utf8'))?.['afterName']
+  if (typeof afterName !== 'string') return 0
+  const idx = forms.findIndex((f) => f.name === afterName)
+  return idx === -1 ? 0 : idx + 1
 }
 
 // ─── Forms-list use case ─────────────────────────────────────────────────────

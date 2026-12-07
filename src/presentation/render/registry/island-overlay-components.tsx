@@ -43,11 +43,7 @@ import { withOpenSpecimen } from './open-overlay-components'
 import { overlayLoadingLabel } from './overlay-loading-label'
 import { buildPopoverProps, popoverTriggerAttributes } from './popover-props-builder'
 import { renderRecordBoundDrawer } from './record-bound-drawer'
-import type {
-  ComponentDispatchConfig,
-  ComponentRenderer,
-  DispatchableComponentType,
-} from './component-dispatch-config'
+import type { ComponentDispatchConfig, ComponentRegistry } from './component-dispatch-config'
 import type { ReactElement } from 'react'
 
 /** Rendered components as one HTML string, for an island to inject. */
@@ -109,9 +105,7 @@ const drawnOpenMenu = (
     : undefined
 
 /** Overlay and feedback island components: dialog, alert-dialog, modal, tooltip, popover, drawer, dropdown-menu, context-menu */
-export const islandOverlayComponents: Partial<
-  Record<DispatchableComponentType, ComponentRenderer>
-> = {
+export const islandOverlayComponents: ComponentRegistry = {
   dialog: withOpenSpecimen('dialog', (context) => {
     const translated = withTranslatedProps(context)
     const { rawProps, elementProps, renderedChildren, component } = translated
@@ -358,8 +352,7 @@ export const islandOverlayComponents: Partial<
   // before hydration exactly as they will after, and the island only adds the
   // right-click / long-press behaviour over them.
   'context-menu': ({ rawProps, elementProps, component, renderedChildren }) => {
-    const c = (component ?? {}) as Record<string, unknown>
-    const menuItems = withResolvedMenuItemIcons(c['menuItems'] ?? rawProps?.menuItems)
+    const menuItems = withResolvedMenuItemIcons(component?.menuItems ?? rawProps?.menuItems)
     const childrenHtml = renderToStaticMarkup(createElement(Fragment, null, ...renderedChildren))
     const className = computeContextMenuTriggerClasses(elementProps.className as string | undefined)
     const props = {

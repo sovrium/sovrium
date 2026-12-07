@@ -15,9 +15,8 @@ import { Schema } from 'effect'
  * Wire-format annotations attached to each MCP tool definition. The field
  * names use the `Hint` suffix per the MCP spec 2025-06 (e.g. `readOnlyHint`),
  * which is what AI clients read off the wire to drive auto-approve vs.
- * confirmation UX. Compiled by the MCP server from the entity's
- * `aiAccess.annotations` (which uses non-suffixed names internally) plus
- * sensible defaults derived from the operation type.
+ * confirmation UX. Compiled by the MCP server from what each tool does: its
+ * operation on a table, or an automation's run.
  */
 export const McpToolWireAnnotationsSchema = Schema.Struct({
   readOnlyHint: Schema.optional(Schema.Boolean),
@@ -47,7 +46,7 @@ export type McpToolWireAnnotations = typeof McpToolWireAnnotationsSchema.Type
  * ChatGPT Dev Mode, Cursor) consume from `tools/list`.
  *
  * Each tool represents a capability that external AI clients can invoke
- * (e.g. `{appName}_contacts_list`, `{appName}_action_archive_record`,
+ * (e.g. `{appName}_contacts_list`, `{appName}_automation_archive-record`,
  * `{appName}_automation_send_quarterly_report`).
  *
  * **Lives under `models/mcp/`** (not `models/api/`) because MCP transports
@@ -61,7 +60,7 @@ export const mcpToolDefinitionSchema = Schema.Struct({
     Schema.check(Schema.isMinLength(1)),
     Schema.annotate({
       description:
-        'Tool name with appName prefix (e.g. crm_contacts_list, crm_action_archive_record).',
+        'Tool name with appName prefix (e.g. crm_contacts_list, crm_automation_archive-record).',
     })
   ),
   description: Schema.String.pipe(
@@ -76,7 +75,7 @@ export const mcpToolDefinitionSchema = Schema.Struct({
     identifier: 'McpToolDefinition',
     title: 'MCP Tool Definition (wire format)',
     description:
-      "A single tool entry returned by tools/list. Compiled from the schema author's aiAccess declarations on tables, automations, and action templates.",
+      'A single tool entry returned by tools/list: one per table operation and one per manual automation, offered to the accounts their permissions admit.',
   })
 )
 

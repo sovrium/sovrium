@@ -53,10 +53,11 @@ const sqliteTableName = (entry: Readonly<InternalTableEntry>): string =>
   entry.schema === 'auth' ? `auth_${entry.name}` : sqliteSystemTableName(entry.name)
 
 const columnsQuery = (dialect: Dialect, entry: Readonly<InternalTableEntry>): SQL =>
-  dialect.kind === 'sqlite'
-    ? sql`SELECT name AS column_name, type AS data_type FROM pragma_table_info(${sqliteTableName(entry)})`
-    : sql`SELECT column_name, data_type FROM information_schema.columns
-          WHERE table_schema = ${entry.schema} AND table_name = ${entry.name}`
+  dialect.sql.byEngine({
+    sqlite: sql`SELECT name AS column_name, type AS data_type FROM pragma_table_info(${sqliteTableName(entry)})`,
+    postgres: sql`SELECT column_name, data_type FROM information_schema.columns
+          WHERE table_schema = ${entry.schema} AND table_name = ${entry.name}`,
+  })
 
 const POSTGRES_NUMBER_TYPES = new Set([
   'smallint',
@@ -192,14 +193,14 @@ const toColumn =
   (row: Readonly<Record<string, unknown>>): McpInternalColumn => {
     const name = String(row['column_name'])
     const dataType = String(row['data_type'] ?? '')
-    if (dialect.kind !== 'sqlite') return { name, kind: postgresColumnKind(dataType) }
-    const kind = sqliteColumnKind(dataType)
-    const table = sqliteTableName(entry)
-    if (kind === 'text' && SCHEMA_JSON_COLUMNS.get(table)?.has(name) === true) {
-      return { name, kind: 'json' }
+    const sqliteKind = (): McpInternalColumnKind => {
+      const kind = sqliteColumnKind(dataType)
+      const table = sqliteTableName(entry)
+      if (kind === 'text' && SCHEMA_JSON_COLUMNS.get(table)?.has(name) === true) return 'json'
+      return kind === 'number-or-boolean' && isSqliteTimeColumn(table, name) ? 'time' : kind
     }
-    const isTime = kind === 'number-or-boolean' && isSqliteTimeColumn(table, name)
-    return { name, kind: isTime ? 'time' : kind }
+    const postgresKind = (): McpInternalColumnKind => postgresColumnKind(dataType)
+    return { name, kind: dialect.sql.byEngine({ postgres: postgresKind, sqlite: sqliteKind })() }
   }
 
 /**
@@ -207,9 +208,10 @@ const toColumn =
  * milliseconds (`timestamp_ms`) on SQLite.
  */
 const instantValue = (dialect: Dialect, instant: Date): SQL =>
-  dialect.kind === 'sqlite'
-    ? sql`${instant.getTime()}`
-    : sql`CAST(${instant.toISOString()} AS timestamptz)`
+  dialect.sql.byEngine({
+    sqlite: sql`${instant.getTime()}`,
+    postgres: sql`CAST(${instant.toISOString()} AS timestamptz)`,
+  })
 
 /**
  * An ISO instant (validated upstream) as the epoch milliseconds a SQLite time
@@ -237,13 +239,13 @@ const POSTGRES_CASTS: Partial<Record<McpInternalColumnKind, string>> = {
  * affinity to the operand by itself.
  */
 const typedValue = (dialect: Dialect, equality: McpInternalEquality): SQL => {
-  if (dialect.kind === 'sqlite' && equality.kind === 'time')
-    return sql`${epochMillis(equality.value)}`
   const value = sql`${equality.value}`
   const cast = POSTGRES_CASTS[equality.kind]
-  if (dialect.kind === 'sqlite' || cast === undefined) return value
-  // sql-literal: keyword -- `cast` is a value of the fixed POSTGRES_CASTS table
-  return sql`CAST(${value} AS ${sql.raw(cast)})`
+  return dialect.sql.byEngine({
+    sqlite: () => (equality.kind === 'time' ? sql`${epochMillis(equality.value)}` : value),
+    // sql-literal: keyword -- `cast` is a value of the fixed POSTGRES_CASTS table
+    postgres: () => (cast === undefined ? value : sql`CAST(${value} AS ${sql.raw(cast)})`),
+  })()
 }
 
 /**
@@ -255,8 +257,11 @@ const typedValue = (dialect: Dialect, equality: McpInternalEquality): SQL => {
  */
 const comparedColumn = (dialect: Dialect, equality: McpInternalEquality): SQL => {
   const column = sql.identifier(equality.column)
-  return equality.kind === 'time' && dialect.kind !== 'sqlite'
-    ? sql`date_trunc('milliseconds', ${column})`
+  return equality.kind === 'time'
+    ? dialect.sql.byEngine({
+        postgres: sql`date_trunc('milliseconds', ${column})`,
+        sqlite: sql`${column}`,
+      })
     : sql`${column}`
 }
 
@@ -340,11 +345,13 @@ export const answeredRows = <Row extends object>(
   tableName: string,
   rows: ReadonlyArray<Row>
 ): ReadonlyArray<Row> =>
-  dialect.kind === 'sqlite'
-    ? rows.map(
+  dialect.sql.byEngine({
+    sqlite: () =>
+      rows.map(
         (row) => withSqliteInstants(tableName, row as Readonly<Record<string, unknown>>) as Row
-      )
-    : rows
+      ),
+    postgres: () => rows,
+  })()
 
 const members: MembersOverDatabase<typeof McpInternalsRepository> = {
   listColumns: (db, dialect) => (entry: Readonly<InternalTableEntry>) =>

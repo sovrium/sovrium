@@ -6,6 +6,7 @@
  */
 
 import { Cause, Effect, Option } from 'effect'
+import { ProcessEnv, type ProcessEnvShape } from '@/application/ports/services/process-env'
 import {
   isStorageObjectNotFound,
   StorageService,
@@ -180,9 +181,9 @@ export const catalogBucket = (storage: Effect.Success<typeof StorageService>, ke
   )
 
 /** The operator's public storage paths, as the files API reads them; `undefined` when unreadable. */
-const publicStorageAccess = (): StoragePublicAccess | undefined => {
+const publicStorageAccess = (env: ProcessEnvShape): StoragePublicAccess | undefined => {
   try {
-    return resolveStoragePublicAccess(process.env)
+    return resolveStoragePublicAccess(env)
   } catch (error) {
     // Boot refuses a malformed value, so this is not expected; it refuses, never opens.
     logError('[automations] the public storage paths could not be read', error)
@@ -208,12 +209,12 @@ export interface CatalogEntry {
  * configuration no longer declares serves no one.
  */
 const bucketServes = (
-  app: App,
+  { app, env }: { readonly app: App; readonly env: ProcessEnvShape },
   entry: { readonly key: string; readonly bucket: string },
   caller: BucketFileCaller | undefined
 ): boolean => {
   const bucket = resolveDownloadBucket(app, entry.bucket)
-  const publicAccess = publicStorageAccess()
+  const publicAccess = publicStorageAccess(env)
   return (
     bucket !== undefined &&
     publicAccess !== undefined &&
@@ -240,11 +241,11 @@ const bucketServes = (
  * asks here, so a wider rule is written here alone.
  */
 export const starterMayReach = (
-  app: App,
-  automation: AutomationContext,
+  judge: Readonly<{ app: App; automation: AutomationContext; env: ProcessEnvShape }>,
   entry: CatalogEntry,
   standing: StarterStanding
 ): boolean => {
+  const { app, automation } = judge
   if (standing.kind === 'open') return true
   const { bucket, key } = entry
   if (automation.writtenFiles?.has(bucket ?? UNATTRIBUTED_BUCKET, key) === true) return true
@@ -253,7 +254,8 @@ export const starterMayReach = (
   if (isChatAttachmentKey(key)) return false
   if (automation.readFiles?.has(bucket, key) === true) return true
   return (
-    !attachmentFieldBuckets(app).has(bucket) && bucketServes(app, { key, bucket }, standing.caller)
+    !attachmentFieldBuckets(app).has(bucket) &&
+    bucketServes(judge, { key, bucket }, standing.caller)
   )
 }
 
@@ -303,7 +305,7 @@ export const starterFileGate =
       if (!(yield* isStored(storage, key))) return CALLER_REFUSAL
       const entry = yield* readEntry(storage, key)
       if (entry === null) return CALLER_REFUSAL
-      if (starterMayReach(app, automation, entry, standing)) {
+      if (starterMayReach({ app, automation, env: yield* ProcessEnv }, entry, standing)) {
         const judged = { standing, action: 'download' } as const
         return (yield* starterPassesCondition(app, automation, entry, judged))
           ? NO_REFUSAL

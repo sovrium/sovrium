@@ -14,7 +14,7 @@ import {
 } from '../../design/collapsible-default-classes'
 import { omitInternalMarkers } from '../props/internal-marker-props'
 import { mergePrestyle } from './interactive-prestyle-builders'
-import type { ComponentRenderer } from './component-dispatch-config'
+import type { ComponentRegistry, ComponentRenderer } from './component-dispatch-config'
 import type { ReactElement } from 'react'
 
 /**
@@ -129,29 +129,29 @@ const renderHydrated = (
   </div>
 )
 
-const collapsibleComponent: ComponentRenderer = ({
+const collapsibleComponent: ComponentRenderer<'collapsible'> = ({
   elementPropsWithSpacing,
   renderedChildren,
   component,
   currentLang,
   languages,
 }) => {
-  const source = (component ?? {}) as Readonly<Record<string, unknown>>
-  const rawLabel = typeof source['triggerLabel'] === 'string' ? source['triggerLabel'] : ''
+  const rawLabel = typeof component?.triggerLabel === 'string' ? component.triggerLabel : ''
   const { className: authorClassName, ...rest } = omitInternalMarkers(elementPropsWithSpacing)
   const view: CollapsibleView = {
     rest,
     className: mergePrestyle(computeCollapsibleClasses(), authorClassName as string | undefined),
     label: String(resolveTranslationTokensDeep(rawLabel, currentLang, languages)),
-    open: source['defaultOpen'] === true,
+    open: component?.defaultOpen === true,
     children: renderedChildren,
   }
-  if (source['hydrate'] !== true) return renderDetails(view)
-  const base = typeof rest['id'] === 'string' ? rest['id'] : regionIdOf(JSON.stringify(source))
+  if (component?.hydrate !== true) return renderDetails(view)
+  const base =
+    typeof rest['id'] === 'string' ? rest['id'] : regionIdOf(JSON.stringify(component ?? {}))
   return renderHydrated(view, `${base}-content`)
 }
 
 /** The collapsible renderer, keyed by type. */
 export const collapsibleComponents = {
   collapsible: collapsibleComponent,
-} as const satisfies Readonly<Record<string, ComponentRenderer>>
+} as const satisfies ComponentRegistry

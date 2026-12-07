@@ -6,6 +6,7 @@
  */
 
 import { Effect } from 'effect'
+import { forgettingImageVariants } from '@/application/use-cases/buckets/image-variants'
 import { recordWriteRequester } from '@/application/use-cases/tables/record-create-orchestration'
 import {
   type DeleteMode,
@@ -20,10 +21,13 @@ import {
   restoreRecordResponseSchema,
 } from '@/domain/models/api/tables/tables'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
-import { evictTransformCacheForKey } from '@/infrastructure/storage/transform-cache'
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getTableContext } from '@/presentation/api/runtime/context-helpers'
 import { readFormBody } from '@/presentation/api/runtime/request-body'
+import {
+  RESTRICT_DELETE_CODE,
+  RESTRICT_DELETE_MESSAGE,
+} from '@/presentation/api/runtime/restrict-delete-refusal'
 import {
   answerFailures,
   respondWith,
@@ -96,11 +100,10 @@ function runDelete(
   }
 ) {
   const { userRole, userGroups } = getTableContext(c)
-  return deleteRecordWithSideEffects({
+  return forgettingImageVariants(deleteRecordWithSideEffects)({
     ...input,
     requester: recordWriteRequester(input.session.userId, userRole),
     userGroups,
-    forgetDerivedVariants: evictTransformCacheForKey,
   }).pipe(withWebhookReceipt(c), Effect.result)
 }
 
@@ -115,8 +118,8 @@ function softDeleteResultToResponse(c: Context, result: DeleteResult) {
       c.json(
         {
           success: false,
-          message: 'Cannot delete record: child records exist and onDelete is set to restrict',
-          code: 'CONFLICT',
+          message: RESTRICT_DELETE_MESSAGE,
+          code: RESTRICT_DELETE_CODE,
         },
         400
       )

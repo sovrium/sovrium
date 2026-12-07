@@ -7,7 +7,7 @@
 
 import { Effect } from 'effect'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
-import { UserAccessRepository } from '@/application/ports/repositories/auth/user-access-repository'
+import { accessibleRecordIdsOf } from '@/application/use-cases/tables/user-access-grants'
 import {
   activeScopeGetResponseSchema,
   activeScopeSetResponseSchema,
@@ -88,31 +88,6 @@ const getScopeTablesIfEnabled = (app: App): readonly string[] | undefined => {
   return scopeTables
 }
 
-/**
- * Look up the user's flattened `record_ids` for a given (userId, tableSlug)
- * pair from the `user_access` junction. Returns an empty array on any
- * error (e.g. junction table missing because scopeTables was reconfigured
- * mid-run). Equivalent to the `fetchUserAssignments` resolver in
- * `data-source-repository-live.ts` but routed through the
- * UserAccessRepository port so the route layer stays consistent with the
- * R-1 audit pattern (no raw `bun:sql` in handlers).
- */
-const fetchAccessibleRecordIds = (userId: string, tableSlug: string) =>
-  Effect.gen(function* () {
-    const repo = yield* UserAccessRepository
-    return yield* repo.list({ userId })
-  }).pipe(
-    // effect-swallow: an unreadable junction reads as no access, which refuses (see above).
-    Effect.result,
-    Effect.map((result) =>
-      result._tag === 'Failure'
-        ? []
-        : result.success
-            .filter((row) => row.tableSlug === tableSlug)
-            .flatMap((row) => row.recordIds)
-    )
-  )
-
 interface PostBody {
   readonly recordId?: unknown
 }
@@ -140,7 +115,7 @@ async function handleSetActiveScope(c: Context, app: App): Promise<Response> {
 
   return runHandlerEffect(
     c,
-    Effect.flatMap(fetchAccessibleRecordIds(session.userId, tableSlug), (accessible) => {
+    Effect.flatMap(accessibleRecordIdsOf(session.userId, tableSlug), (accessible) => {
       if (validateActiveAssignment(recordId, accessible) === undefined) {
         // Denied: recordId is not in the caller's accessible scope.
         return Effect.succeed(respondForbidden(c))
@@ -181,7 +156,7 @@ async function handleGetActiveScope(c: Context, app: App): Promise<Response> {
 
   return runHandlerEffect(
     c,
-    Effect.flatMap(fetchAccessibleRecordIds(session.userId, tableSlug), (accessible) =>
+    Effect.flatMap(accessibleRecordIdsOf(session.userId, tableSlug), (accessible) =>
       // API contract intentionally diverges from the SSR resolver: on
       // tamper we return null (not the fallback) so clients can distinguish
       // "no active scope" from "your cookie was rejected". The SSR resolver

@@ -24,9 +24,7 @@ import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
  * dialect rather than once at import, so one process can hold both engines
  * (the reservation's contract is pinned on each).
  */
-const usageOn = (dialect: Dialect): typeof usagePg =>
-  // eslint-disable-next-line sovrium/no-double-assertion -- the SQLite mirror declares every column of the PostgreSQL table with the same JS type (resolveDialectSchema's own claim), and the queries read only those columns
-  dialect.kind === 'sqlite' ? (usageSqlite as unknown as typeof usagePg) : usagePg
+const usageOn = (dialect: Dialect): typeof usagePg => dialect.sql.schemaTable(usagePg, usageSqlite)
 
 /** Wrap a DB promise, adapting failures to AiAgentDailyUsageDatabaseError. */
 const wrap = makeDbWrap((cause) => new AiAgentDailyUsageDatabaseError({ cause }))

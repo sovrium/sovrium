@@ -1,8 +1,8 @@
 # Ask the support-assistant agent about the requests, in plain words: which
 # urgent requests are still open, what a customer wrote before, which
-# follow-ups are due. It reads the tables as a member does and changes
-# nothing. Without an AI provider (AI_PROVIDER), the chat says what to set
-# instead of answering.
+# follow-ups are due. It reads the tables as the person asking, and leaves
+# changes to the pages. Without an AI provider (AI_PROVIDER), the chat says
+# what to set instead of answering.
 name: assistant
 path: /assistant
 access:

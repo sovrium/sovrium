@@ -60,7 +60,7 @@ export function collectReplacedAttachments(
  */
 export const deleteStoredFiles = (
   refs: readonly ReplacedAttachment[],
-  forgetDerivedVariants: (key: string) => void
+  forgetDerivedVariants?: (key: string) => void
 ) =>
   Effect.forEach(
     refs.filter(({ key }) => !isSignatureNamespaceKey(key)),
@@ -68,7 +68,7 @@ export const deleteStoredFiles = (
       Effect.gen(function* () {
         const storage = yield* StorageService
         yield* storage['delete'](key, bucket)
-        yield* Effect.sync(() => forgetDerivedVariants(key))
+        yield* Effect.sync(() => forgetDerivedVariants?.(key))
       }).pipe(
         Effect.tapCause((cause) =>
           Effect.sync(() =>

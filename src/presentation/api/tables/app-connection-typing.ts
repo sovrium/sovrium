@@ -12,16 +12,18 @@
  */
 
 import { typingNameOfProgram } from '@/application/use-cases/auth/user-presence-programs'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { logError } from '@/infrastructure/logging/logger'
-import { recordActivityChannel } from '@/infrastructure/realtime/app-connections'
-import { publishToChannel } from '@/infrastructure/realtime/channel-manager'
 import { runOnRequest } from '@/presentation/api/runtime/run-effect'
-import type { WatchedRecord } from './app-connection-follow'
+import { recordActivityOf, type WatchedRecord } from './app-connection-follow'
 import type { App } from '@/domain/models/app'
+import type { RequestRealtime } from '@/presentation/api/runtime/request-realtime'
 import type { Context } from 'hono'
 
 /** Who a typing frame names, and whether she may send one. */
 export interface TypingOwner {
+  /** The channel her typing frames are published on. */
+  readonly realtime: Pick<RequestRealtime, 'channels'>
   readonly app: App
   readonly userId: string
   /** Whether her role is shown presence (`auth.presence.visibleTo`). */
@@ -45,8 +47,8 @@ export const typingRelay = (owner: TypingOwner, watched: () => WatchedRecord | u
   const publish = (typing: boolean): void => {
     const record = watched()
     if (record === undefined) return
-    const { table, recordId, pagePath } = record
-    publishToChannel(recordActivityChannel(owner.app.name, table, recordId), {
+    const { pagePath } = record
+    owner.realtime.channels.publish(recordActivityOf(owner.app.name, record), {
       type: 'typing',
       userId: owner.userId,
       ...(owner.name !== undefined && { name: owner.name }),
@@ -101,12 +103,8 @@ export const typingNameOf = async (
 /** Read a client frame as an object, or nothing. */
 export const parseClientFrame = (data: unknown): Readonly<Record<string, unknown>> => {
   if (typeof data !== 'string') return {}
-  try {
-    const parsed: unknown = JSON.parse(data)
-    return typeof parsed === 'object' && parsed !== null
-      ? (parsed as Readonly<Record<string, unknown>>)
-      : {}
-  } catch {
-    return {}
-  }
+  const parsed = parseJsonText(data)
+  return typeof parsed === 'object' && parsed !== null
+    ? (parsed as Readonly<Record<string, unknown>>)
+    : {}
 }

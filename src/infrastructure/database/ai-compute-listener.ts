@@ -13,6 +13,7 @@ import {
 import { AiService } from '@/application/ports/services/ai-service'
 import { ProcessEnv } from '@/application/ports/services/process-env'
 import { driverErrorCodeOf } from '@/domain/errors/driver-failure'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
 import { areSourcesEmpty } from '@/domain/models/app/tables/ai-compute-baseline'
 import { showSourcesOf } from '@/domain/models/app/tables/ai-compute-build-request'
@@ -347,10 +348,5 @@ const handlePayload = async (
 const requesterEntry = (requesterId: string | undefined): { readonly requesterId?: string } =>
   requesterId === undefined ? {} : { requesterId }
 
-const parsePayload = (raw: string): AiComputePayload | undefined => {
-  try {
-    return JSON.parse(raw) as AiComputePayload
-  } catch {
-    return undefined
-  }
-}
+const parsePayload = (raw: string): AiComputePayload | undefined =>
+  parseJsonText(raw) as AiComputePayload | undefined

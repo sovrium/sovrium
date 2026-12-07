@@ -5,7 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { sql } from 'drizzle-orm'
+import { sql, type SQL } from 'drizzle-orm'
 import { Effect } from 'effect'
 import {
   AdminSearchRepository,
@@ -59,8 +59,7 @@ import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 const wrap = makeDbWrap((cause) => new AdminSearchDatabaseError({ cause }))
 
 /** Coerce an upsert row's `updatedAt` to the column's native form. */
-const updatedAtValue = (dialect: Dialect, date: Date): number | Date =>
-  dialect.kind === 'sqlite' ? date.getTime() : date
+const updatedAtValue = (dialect: Dialect, date: Date): SQL => dialect.sql.bindInstant(date)
 
 // ─── Per-source readers (each resilient: a bad source yields []) ──────────────
 //

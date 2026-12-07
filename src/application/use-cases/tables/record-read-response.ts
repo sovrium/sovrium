@@ -52,11 +52,16 @@ export const toGetRecordResponse = (parts: {
   }
 }
 
-/** A create or update echo: system fields at the root, user fields nested and flat (sheets nested only). */
+/**
+ * A create or update echo: system fields at the root, user fields nested and
+ * flat (sheets nested only), and the labels of the related records and
+ * accounts the write named (`_display`), when it named any.
+ */
 export const toWriteEchoResponse = (
   transformed: TransformedRecord,
   fields: Readonly<TransformedRecord['fields']>,
-  sheets: ReadonlySet<string> | ReadonlyMap<string, string>
+  sheets: ReadonlySet<string> | ReadonlyMap<string, string>,
+  display?: Readonly<Record<string, string | readonly string[]>> | undefined
 ) => ({
   ...rootAliasesOf(fields, sheets),
   id: transformed.id,
@@ -66,4 +71,5 @@ export const toWriteEchoResponse = (
   ...(transformed.createdBy ? { createdBy: transformed.createdBy } : {}),
   ...(transformed.updatedBy ? { updatedBy: transformed.updatedBy } : {}),
   ...(transformed.deletedBy ? { deletedBy: transformed.deletedBy } : {}),
+  ...(display === undefined ? {} : { _display: display }),
 })

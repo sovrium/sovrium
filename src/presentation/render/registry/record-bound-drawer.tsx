@@ -6,6 +6,7 @@
  */
 
 import { renderToStaticMarkup } from 'react-dom/server'
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { fillPlaceholders } from '@/domain/kernel/format/placeholder-format'
 import {
   resolveInterpreterString,
@@ -44,6 +45,7 @@ import { drawerCanEdit } from './record-drawer-edit-right'
 import { withSystemDateTime } from './record-drawer-system-instants'
 import type { ComponentRenderer } from './component-dispatch-config'
 import type { Languages } from '@/domain/models/app/languages'
+import type { ComponentOfType } from '@/domain/models/app/pages/components'
 import type { ReactElement } from 'react'
 
 /**
@@ -147,8 +149,8 @@ function localizedRecordFields(
  * unchanged.
  */
 function withRequiredWords(entry: unknown, locale: DrawerFieldLocale): unknown {
-  if (typeof entry !== 'object' || entry === null) return entry
-  const { required, name, label } = entry as Readonly<Record<string, unknown>>
+  if (!isRecord(entry)) return entry
+  const { required, name, label } = entry
   if (required !== true) return entry
   const shown = typeof label === 'string' ? label : String(name)
   const requiredMessage = fillPlaceholders(
@@ -165,8 +167,8 @@ function withRequiredWords(entry: unknown, locale: DrawerFieldLocale): unknown {
  * English, so an English page's payload is unchanged.
  */
 function withClearWords(entry: unknown, locale: DrawerFieldLocale): unknown {
-  if (typeof entry !== 'object' || entry === null) return entry
-  const { type, name, label } = entry as Readonly<Record<string, unknown>>
+  if (!isRecord(entry)) return entry
+  const { type, name, label } = entry
   if (type !== 'relationship') return entry
   const resolve = (key: string) =>
     resolveInterpreterString(key, locale.currentLang, locale.languages)
@@ -298,7 +300,7 @@ const recordNounProp = (
  * being a component type, but it is still its own ISLAND, and the marker it
  * emits is what selects that island.
  */
-export const renderRecordBoundDrawer: ComponentRenderer = ({
+export const renderRecordBoundDrawer: ComponentRenderer<'sheet'> = ({
   rawProps,
   elementProps,
   component,
@@ -310,23 +312,23 @@ export const renderRecordBoundDrawer: ComponentRenderer = ({
   design,
   buckets,
 }) => {
-  const comp = (component ?? {}) as Record<string, unknown>
-  const role = comp['role'] === 'region' ? 'region' : 'dialog'
+  const comp: Partial<ComponentOfType<'sheet'>> = component ?? {}
+  const role = comp.role === 'region' ? 'region' : 'dialog'
   // `dataSource` is discriminated: `{ table }` (DB-table fetch + PATCH) OR
   // `{ system }` (CAP-2 system DETAIL-endpoint binding — READ-ONLY). The island
   // branches on which key is present; a system source forces `canEdit` off.
-  const dataSource = comp['dataSource'] as
+  const dataSource = comp.dataSource as
     { readonly table?: string; readonly system?: unknown } | undefined
   const { title, titleFromRecord } = drawerTitle(rawProps, dataSource, currentLang, languages)
   const recordFields = withDropZoneWords(
-    localizedRecordFields(comp['recordFields'], component, tables, {
+    localizedRecordFields(comp.recordFields, component, tables, {
       ...{ languages, currentLang, ...badgeFormOf(design) },
       ...{ access: readDrawerFieldAccess(rawProps), system: dataSource?.system !== undefined },
     }),
     { buckets, currentLang, languages }
   )
   const props = {
-    id: comp['id'] as string | undefined,
+    id: comp.id,
     title,
     ...(titleFromRecord ? recordNounProp(tables, dataSource?.table, currentLang, languages) : {}),
     ...genericSheetProp({ rawProps, component, tables, languages, currentLang, session, design }),
@@ -358,7 +360,7 @@ export const renderRecordBoundDrawer: ComponentRenderer = ({
     related: relatedSectionsOf(comp, { tables, rawProps, session, languages, currentLang }),
     deepLink: deepLinkProp(rawProps),
     // Previous / Next through the opening list, and the record's own page.
-    navigation: comp['navigation'],
+    navigation: comp.navigation,
     // The author's class reaches the surface the reader sees — the host is a
     // hidden marker, and the surface is portaled out of it.
     ...{ className: authorClassName(rawProps), drawerSize: drawerSizeOf(comp, rawProps) },

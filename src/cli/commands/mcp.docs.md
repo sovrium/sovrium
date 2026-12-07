@@ -77,7 +77,7 @@ The session still answers, and each tool returns this as an ordinary result:
 
 ## The four tools
 
-Tools are named after your app: an app `crm` gets `crm_config_read` and its siblings. All four are reads, marked `readOnlyHint`.
+Tools are named after your app: an app `crm` gets `crm_config_read` and its siblings. The name follows the rule the HTTP server uses, so an app named `@acme/crm` gets `acme_crm_config_read`. All four are reads, marked `readOnlyHint`.
 
 | Tool               | Arguments       | Returns                                                                                              |
 | ------------------ | --------------- | ---------------------------------------------------------------------------------------------------- |

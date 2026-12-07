@@ -11,10 +11,9 @@
  * Every surface resolves its tool calls here and nowhere else, one at a time,
  * in this order:
  *
- *  1. **allowlist and role** — the action and its table must be in the agent's
- *     `tools`, and its role must hold the table permission; on a chat turn the
- *     person chatting must hold it too, since an agent's reach is a ceiling on
- *     her, never a grant;
+ *  1. **allowlist and role** — with nobody asking, the agent's `tools` and
+ *     role; on a chat turn it acts as the person chatting: her standing judges
+ *     a record action, and `tools.actions` any other;
  *  2. **rate limit**, then 3. **limits** — the agent's action ceiling and its
  *     `maxActionsPerMinute` window ({@link AgentGuard});
  *  4. **approval** — a call the agent's approval rule covers is held as a
@@ -137,7 +136,7 @@ export interface AgentToolContext<R> {
   readonly app: App | undefined
   /** The account that started the turn, when a person did. */
   readonly requestedById?: string | undefined
-  /** On a chat turn, the person chatting — a ceiling on the agent's reach. */
+  /** On a chat turn, the person chatting — the agent acts as her, with her standing. */
   readonly caller?: AgentCaller | undefined
   /** On a chat turn, who is chatting — the actor of the rows a non-action tool logs. */
   readonly chatActor?: string | undefined
@@ -188,7 +187,7 @@ const refused = (
   refusal,
 })
 
-/** The gates of steps 1–3: allowlist and role (agent, then caller), rate limit, window. */
+/** The gates of steps 1–3: allowlist and role (or her standing in a chat), rate limit, window. */
 const gateRefusal = (
   agent: Agent,
   call: ChatToolCall,
@@ -196,7 +195,8 @@ const gateRefusal = (
 ): Effect.Effect<AgentToolResult['refusal'], never, AgentGuard> =>
   Effect.gen(function* () {
     const table = toolCallTable(call.arguments)
-    const refusal = agentToolRefusal(agent, { action: call.name, table }, context.app)
+    const inChat = context.caller !== undefined
+    const refusal = agentToolRefusal(agent, { action: call.name, table }, context.app, inChat)
     if (refusal !== undefined) return refusal
     if (
       context.caller !== undefined &&

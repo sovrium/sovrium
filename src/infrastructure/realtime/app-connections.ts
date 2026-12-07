@@ -17,6 +17,7 @@
  */
 
 import { currentRealtimeHub } from './current-realtime-hub'
+import type { PersonConnection } from '@/application/ports/services/online-people'
 
 /** One hub's open app connections, per person. */
 export interface AppConnectionCounts {
@@ -79,17 +80,6 @@ export const userNotificationsChannel = (userId: string): string => `user-notifi
 /** The channel one record's live events travel on: its comment changes and its typing. */
 export const recordActivityChannel = (appId: string, table: string, recordId: string): string =>
   `record-activity:${appId}:${table}:${recordId}`
-
-/** One open app connection, counted for its person in the hub it opened on. */
-export interface PersonConnection {
-  /** Whether it is her first open connection. */
-  readonly first: boolean
-  /**
-   * Count it out; `true` when it was her last. Acts on the hub it was counted
-   * in, even once that server has stopped, and counts out once.
-   */
-  readonly disconnect: () => boolean
-}
 
 const UNCOUNTED: PersonConnection = { first: false, disconnect: () => false }
 

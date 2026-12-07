@@ -18,6 +18,7 @@ import { OPERATOR_FIX_GUIDANCE, operatorFixOf } from '@/domain/errors/operator-f
 import { authorshipWriteWarnings } from '@/domain/models/app/automations/authorship-write-validation'
 import { anonymousWebhookDestinationWarnings } from '@/domain/models/app/automations/trigger/webhook-anonymous-destination-validation'
 import { sessionWebhookCacheWarnings } from '@/domain/models/app/automations/trigger/webhook-session-validation'
+import { missingSignInPageWarnings } from '@/domain/models/app/pages/built-in-sign-in-page-service'
 import { formUserFieldOptionWarnings } from '@/domain/models/app/pages/form-user-field-options-validation'
 import {
   isStrictPortBoot,
@@ -35,6 +36,7 @@ import {
   readLockFile,
   removeLockFile,
 } from '@/infrastructure/server/lock-file'
+import { listenPhrase, lockLiveness } from '@/infrastructure/server/lock-liveness'
 import {
   findPortHolderPid,
   isPortFree,
@@ -216,6 +218,8 @@ const runStart = async (
   anonymousWebhookDestinationWarnings(app).forEach((warning) => printStderr(`Warning: ${warning}`))
   // A page form's choice list on a user column is read by no control.
   formUserFieldOptionWarnings(app).forEach((warning) => printStderr(`Warning: ${warning}`))
+  // No page at the sign-in path: the engine serves its own there, unbranded.
+  missingSignInPageWarnings(app).forEach((warning) => printStderr(`Warning: ${warning}`))
   const envOptions = parseStartOptions()
   // Fallback chain: explicit --publicDir flag wins; otherwise SOVRIUM_PUBLIC_DIR
   // env var; otherwise the anchored `./public` next to the config file. The
@@ -261,7 +265,11 @@ const runStart = async (
 
   // Check for existing lock file (stale or active)
   const existingLock = await readLockFile()
-  if (existingLock && isProcessRunning(existingLock.pid)) {
+  // A pid that exists is not enough: a half-exited server, or a program handed
+  // the pid after a reboot, exists and serves nothing.
+  const liveness =
+    existingLock === undefined ? undefined : await lockLiveness(existingLock, isProcessRunning)
+  if (existingLock && liveness === 'serving') {
     // Active server — refuse to start
     return stopCommand(
       1,
@@ -272,7 +280,9 @@ const runStart = async (
   await refuseBusyStrictPort(options)
   if (existingLock) {
     // Stale lock — clean up and continue
-    printStderr(`Removing stale lock file (PID ${existingLock.pid} is not running)`)
+    const why =
+      liveness === 'silent' ? `does not answer on ${listenPhrase(existingLock)}` : 'is not running'
+    printStderr(`Removing stale lock file (PID ${existingLock.pid} ${why})`)
     await removeLockFile()
   }
 

@@ -6,6 +6,7 @@
  */
 
 import { isAPIError } from 'better-auth/api'
+import { parseJsonRecord } from '@/domain/kernel/format/json-text'
 import { logWarning } from '@/infrastructure/logging/logger'
 
 /**
@@ -122,13 +123,7 @@ export const holdSamlErrorAddress = async (ctx: RelayStateCtx): Promise<void> =>
   const adapter = ctx.context.internalAdapter
   if (state === undefined || adapter === undefined) return
   const stored = await adapter.findVerificationValue(`auth-state:${state}`).catch(() => undefined)
-  const errorURL = (() => {
-    try {
-      return (JSON.parse(String(stored?.value ?? '')) as { readonly errorURL?: unknown }).errorURL
-    } catch {
-      return undefined
-    }
-  })()
+  const errorURL = parseJsonRecord(String(stored?.value ?? ''))?.['errorURL']
   if (typeof errorURL !== 'string' || errorURL === '') return
   if (errorAddresses.size >= HELD_ERROR_ADDRESSES) {
     const oldest = errorAddresses.keys().next().value

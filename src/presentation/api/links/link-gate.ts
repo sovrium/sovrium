@@ -18,14 +18,13 @@
 
 import { Effect } from 'effect'
 import {
-  LinkRepository,
-  type LinkRecord,
-} from '@/application/ports/repositories/links/link-repository'
-import {
   buildEnvLookup,
   resolveEnvInString,
 } from '@/application/use-cases/automations/resolve-env-vars'
+import { findStoredLink } from '@/application/use-cases/links'
 import { constantTimeEqual } from '@/presentation/api/runtime/constant-time-equal'
+import type { LinkRecord } from '@/application/ports/repositories/links/link-repository'
+import type { ProcessEnvShape } from '@/application/ports/services/process-env'
 import type { App } from '@/domain/models/app'
 import type { ResolvableLink } from '@/domain/models/app/links/link-resolver'
 import type { Context } from 'hono'
@@ -38,11 +37,16 @@ import type { Context } from 'hono'
  * not gated; an EMPTY string when the variable is declared but unset, which
  * keeps the gate closed rather than accidentally opening it to everyone who
  * submits an empty form ({@link verifyPassword} rejects an empty expected value).
+ * The variable is read off `env`.
  */
-export const gatePassword = (app: App, link: ResolvableLink): string | undefined =>
+export const gatePassword = (
+  app: App,
+  link: ResolvableLink,
+  env: ProcessEnvShape
+): string | undefined =>
   link.password === undefined
     ? undefined
-    : resolveEnvInString(link.password, buildEnvLookup(app.env, process.env))
+    : resolveEnvInString(link.password, buildEnvLookup(app.env, env))
 
 /**
  * Whether the visitor supplied the right password.
@@ -108,18 +112,10 @@ export const resolveDeclaredOrStored = (
   slug: string
 ) =>
   Effect.gen(function* () {
-    const program = Effect.gen(function* () {
-      const repository = yield* LinkRepository
-      return yield* repository.findBySlug({ appName: app.name, slug })
-    })
-
-    const row = yield* program.pipe(
-      // A database that cannot answer must not take the config links down with
-      // it: a config-declared link is fully resolvable from memory, so the
-      // failure degrades the overlay, not the redirect.
-      // effect-swallow: stated in full two lines up — a config-declared link resolves entirely from memory, so losing the database row costs the overlay and nothing else.
-      Effect.orElseSucceed(() => undefined)
-    )
+    // A database that cannot answer reads as no row: a config-declared link is
+    // fully resolvable from memory, so the failure degrades the overlay, not
+    // the redirect.
+    const row = yield* findStoredLink(app.name, slug)
 
     const overlayDisabled = row?.disabledAt !== null && row?.disabledAt !== undefined
 

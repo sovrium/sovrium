@@ -13,7 +13,8 @@
  * Nothing of another recipient is read here: the list names only her own.
  */
 
-import { useQuery } from '@tanstack/react-query'
+import { readAddress } from '../runtime/island-read'
+import { usePlannedQuery } from '../runtime/planned-query'
 
 /** The words the host resolved: the line under the title and each level's name. */
 export interface ShareWords {
@@ -31,7 +32,7 @@ export interface ShareWords {
 type Received = { readonly table?: unknown; readonly recordId?: unknown; readonly level?: unknown }
 
 async function fetchReceived(): Promise<readonly Received[]> {
-  const res = await fetch('/api/shares', { credentials: 'include' })
+  const res = await readAddress('/api/shares')
   if (!res.ok) return []
   return ((await res.json()) as { readonly shares?: readonly Received[] }).shares ?? []
 }
@@ -42,8 +43,10 @@ export function useSharedLevel(
   recordId: string | undefined,
   sharing: boolean
 ): string | undefined {
-  const { data } = useQuery({
+  const { data } = usePlannedQuery({
     queryKey: ['sovrium', 'shares-received'],
+    // No record write changes which shares name her.
+    meta: { reads: [], class: 'derived' },
     queryFn: fetchReceived,
     enabled: sharing && recordId !== undefined,
   })

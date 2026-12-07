@@ -602,7 +602,6 @@ export const AUTH_OPTION_ROOTS: readonly string[] = [
   'forms[].access',
   'forms[].availability',
   'buckets[].permissions',
-  'tables[].aiAccess',
   'agents[].permissions',
   'env[]',
 ]
@@ -644,7 +643,7 @@ const renderAuthOptions = (): string =>
     lead:
       'Every option that decides who can sign in and what each visitor, member, agent or ' +
       'automation may reach — authentication, page and form access, anti-spam and opening ' +
-      'hours, bucket permissions, AI access to tables, agent permissions and secret ' +
+      'hours, bucket permissions, agent permissions and secret ' +
       'environment defaults — with the command that prints its full entry from the binary you run.',
     body: renderOptionSections(AUTH_OPTION_ROOTS.flatMap(authSections)),
   })
@@ -658,18 +657,14 @@ const renderAuthOptions = (): string =>
  * its options sit on the `ai-chat` component and the transcribe action, and its
  * infrastructure is environment only.
  */
-export const AGENT_OPTION_ROOTS: readonly string[] = [
-  'agents[]',
-  'tables[].aiAccess',
-  'automations[].aiAccess',
-]
+export const AGENT_OPTION_ROOTS: readonly string[] = ['agents[]']
 
 const renderAgentOptions = (): string =>
   renderReference({
     title: 'Sovrium agent options',
     lead:
-      "Every option of the app's own AI agents, and of the AI access a table or an automation " +
-      'grants, with the command that prints its full entry from the binary you run. Providers, ' +
+      "Every option of the app's own AI agents, with the command that prints its full entry " +
+      'from the binary you run. Providers, ' +
       `models and speech-to-text are environment variables: \`sovrium docs ${targetAddress({ article: 'env-vars-ai' })}\`.`,
     body: renderOptionSections(AGENT_OPTION_ROOTS.map((path) => ({ path }))),
   })

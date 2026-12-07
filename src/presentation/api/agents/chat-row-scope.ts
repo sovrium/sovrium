@@ -9,8 +9,7 @@
  * Which rows of a table a chat read may answer with: the reader's row scope
  * (`readerRowScope`, the one use case every row-scoped chat read asks), with
  * the rows the records list admits her read once per turn ({@link chatReaderRows}).
- * For an agent answering a person, the rows both row rules admit. Who reads,
- * and which tables and columns, is `chat-read-scope.ts`.
+ * Who reads, and which tables and columns, is `chat-read-scope.ts`.
  */
 
 import {
@@ -25,10 +24,7 @@ import type { Effect } from 'effect'
 /** The rows of one table a chat read may answer with (`ReaderRowScope`). */
 export type ChatRowScope = ReaderRowScope
 
-/**
- * The rows of `tableName` a chat read for `reader` may answer with: for an
- * agent answering a person, the rows both row rules admit.
- */
+/** The rows of `tableName` a chat read for `reader` may answer with. */
 export const resolveChatRowScope = (
   app: App | undefined,
   tableName: string,

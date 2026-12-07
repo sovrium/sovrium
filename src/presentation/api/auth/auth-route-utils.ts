@@ -6,7 +6,8 @@
  */
 
 /**
- * Rate-limit wiring for admin / auth-endpoints / tables / activity.
+ * Rate-limit wiring for admin / auth-endpoints / tables; the activity
+ * limiter, on the same window, is `activity-rate-limit.ts`.
  *
  * Four separate sliding windows share the same map-of-timestamps math; that
  * math lives in the shared `createSlidingWindowLimiter()` primitive (see
@@ -15,7 +16,7 @@
  *
  * Critical contract preservation: the admin window is **1 second**
  * (`ADMIN_CONFIG.windowMs = 1000`); auth / tables / activity use
- * `getRateLimitWindowMs()` (env-overridable, default 60_000 ms). These
+ * `getRateLimitWindowMs(env)` (env-overridable, default 60_000 ms). These
  * differ by 60× by design — admin endpoints intentionally allow 10 req/s
  * during dashboard polling while user-facing auth is brute-force-prevented
  * at 20 req/min. A naive consolidation that uses one window everywhere
@@ -34,6 +35,7 @@ import {
   resolveRateLimitWrites,
 } from '@/domain/models/process-env/records-rate-limits'
 import { createSlidingWindowLimiter } from '@/infrastructure/process/sliding-window-limiter'
+import type { ProcessEnvShape } from '@/application/ports/services/process-env'
 import type { SlidingWindowConfig } from '@/infrastructure/process/sliding-window-limiter'
 
 // ---------------------------------------------------------------------------
@@ -41,7 +43,8 @@ import type { SlidingWindowConfig } from '@/infrastructure/process/sliding-windo
 // ---------------------------------------------------------------------------
 
 /**
- * Get rate limit window duration in milliseconds from environment variable.
+ * Get rate limit window duration in milliseconds from `env`, the caller's
+ * environment (a request's is `requestEnv(c)`).
  * Defaults to 60 seconds (production) if not set. Never `NaN` or zero: the
  * boot refuses a value that is not a whole number of seconds above zero, and
  * this falls back to the default rather than trust one.
@@ -50,7 +53,8 @@ import type { SlidingWindowConfig } from '@/infrastructure/process/sliding-windo
  * NOT used by the admin limiter — admin uses a hardcoded 1-second window
  * (see ADMIN_CONFIG below). Used by auth / tables / activity.
  */
-export const getRateLimitWindowMs = (): number => resolveRateLimitWindowSeconds(process.env) * 1000
+export const getRateLimitWindowMs = (env: ProcessEnvShape): number =>
+  resolveRateLimitWindowSeconds(env) * 1000
 
 interface EndpointRateLimitConfig {
   readonly windowMs: number
@@ -64,7 +68,7 @@ interface EndpointRateLimitConfig {
 /**
  * Admin window is intentionally 1 second (NOT 60 seconds like the other
  * three limiters in this file). 10 requests per second matches dashboard
- * polling cadence. If you change this, read `getRateLimitWindowMs()` above
+ * polling cadence. If you change this, read `getRateLimitWindowMs` above
  * and confirm the discrepancy is still intentional.
  */
 const ADMIN_CONFIG: SlidingWindowConfig = { windowMs: 1000, maxRequests: 10 }
@@ -82,8 +86,10 @@ export const recordRateLimitRequest = (ip: string): readonly number[] =>
 
 const authLimiter = createSlidingWindowLimiter()
 
-const getAuthRateLimitConfigs = (): Readonly<Record<string, EndpointRateLimitConfig>> => {
-  const windowMs = getRateLimitWindowMs()
+/** The auth budgets, every configurable one over `windowMs`. */
+const authRateLimitConfigs = (
+  windowMs: number
+): Readonly<Record<string, EndpointRateLimitConfig>> => {
   return {
     '/api/auth/sign-in/email': {
       windowMs,
@@ -180,30 +186,48 @@ const getAuthRateLimitConfigs = (): Readonly<Record<string, EndpointRateLimitCon
   }
 }
 
+/** The auth budgets under the window `env` sets. */
+const getAuthRateLimitConfigs = (
+  env: ProcessEnvShape
+): Readonly<Record<string, EndpointRateLimitConfig>> =>
+  authRateLimitConfigs(getRateLimitWindowMs(env))
+
 /**
  * The paths the auth rate-limit middleware is mounted on: exactly the keys of
  * the budget table, so a route cannot carry a budget without being guarded,
- * or be guarded without a budget.
+ * or be guarded without a budget. The paths do not depend on the window, so
+ * any window lists them: they are read at mount, before any request.
  */
-export const getAuthRateLimitedPaths = (): readonly string[] =>
-  Object.keys(getAuthRateLimitConfigs())
+export const getAuthRateLimitedPaths = (): readonly string[] => Object.keys(authRateLimitConfigs(0))
 
 const getAuthRateLimitKey = (endpoint: string, ip: string): string => `${endpoint}:${ip}`
 
-export const isAuthRateLimitExceeded = (endpoint: string, ip: string): boolean => {
-  const config = getAuthRateLimitConfigs()[endpoint]
+export const isAuthRateLimitExceeded = (
+  endpoint: string,
+  ip: string,
+  env: ProcessEnvShape
+): boolean => {
+  const config = getAuthRateLimitConfigs(env)[endpoint]
   if (!config) return false
   return authLimiter.isExceeded(getAuthRateLimitKey(endpoint, ip), config)
 }
 
-export const recordAuthRateLimitRequest = (endpoint: string, ip: string): readonly number[] => {
-  const config = getAuthRateLimitConfigs()[endpoint]
+export const recordAuthRateLimitRequest = (
+  endpoint: string,
+  ip: string,
+  env: ProcessEnvShape
+): readonly number[] => {
+  const config = getAuthRateLimitConfigs(env)[endpoint]
   if (!config) return []
   return authLimiter.record(getAuthRateLimitKey(endpoint, ip), config)
 }
 
-export const getAuthRateLimitRetryAfter = (endpoint: string, ip: string): number => {
-  const config = getAuthRateLimitConfigs()[endpoint]
+export const getAuthRateLimitRetryAfter = (
+  endpoint: string,
+  ip: string,
+  env: ProcessEnvShape
+): number => {
+  const config = getAuthRateLimitConfigs(env)[endpoint]
   if (!config) return 0
   return authLimiter.getRetryAfter(getAuthRateLimitKey(endpoint, ip), config.windowMs)
 }
@@ -228,7 +252,8 @@ const DATABASE_FUNCTION_CALLS = '/api/database-functions/'
 
 /**
  * Which budget a `/api/tables*` request draws on, and its size, for the caller
- * named by `callerKey` (`user:<id>`, `key:<digest>` or `ip:<address>`):
+ * named by `callerKey` (`user:<id>`, `key:<digest>` or `ip:<address>`), under
+ * the budgets `env` sets:
  *
  * - an API key: its own budget, every method together;
  * - a write (POST, PATCH, PUT, DELETE): the caller's one write budget,
@@ -246,9 +271,10 @@ const DATABASE_FUNCTION_CALLS = '/api/database-functions/'
 export const tablesBudgetOf = (
   method: string,
   path: string,
-  callerKey: string
+  callerKey: string,
+  env: ProcessEnvShape
 ): { readonly bucket: string; readonly config: EndpointRateLimitConfig } | undefined => {
-  const windowMs = getRateLimitWindowMs()
+  const windowMs = getRateLimitWindowMs(env)
   // A HEAD runs the GET handler (Hono answers it with the GET route, body
   // dropped), so it is a read like any other; a method's case never changes
   // which budget it draws on.
@@ -260,17 +286,17 @@ export const tablesBudgetOf = (
   if (path.startsWith(DATABASE_FUNCTION_CALLS)) {
     // A call is a POST; a preflight to the path is not counted.
     if (verb !== 'POST') return undefined
-    const maxRequests = signedIn ? resolveRateLimitReads(process.env) : ANONYMOUS_TABLES_READS
+    const maxRequests = signedIn ? resolveRateLimitReads(env) : ANONYMOUS_TABLES_READS
     return { bucket: 'call', config: { windowMs, maxRequests } }
   }
   if (TABLES_WRITE_METHODS.has(verb)) {
     return {
       bucket: 'write',
-      config: { windowMs, maxRequests: resolveRateLimitWrites(process.env) },
+      config: { windowMs, maxRequests: resolveRateLimitWrites(env) },
     }
   }
   if (verb !== 'GET') return undefined
-  const maxRequests = signedIn ? resolveRateLimitReads(process.env) : ANONYMOUS_TABLES_READS
+  const maxRequests = signedIn ? resolveRateLimitReads(env) : ANONYMOUS_TABLES_READS
   return {
     bucket: `read:${path === '/api/tables' ? 'list' : 'records'}`,
     config: { windowMs, maxRequests },
@@ -282,9 +308,10 @@ const tablesKey = (bucket: string, callerKey: string): string => `${bucket}:${ca
 export const isTablesRateLimitExceeded = (
   method: string,
   path: string,
-  callerKey: string
+  callerKey: string,
+  env: ProcessEnvShape
 ): boolean => {
-  const budget = tablesBudgetOf(method, path, callerKey)
+  const budget = tablesBudgetOf(method, path, callerKey, env)
   if (!budget) return false
   return tablesLimiter.isExceeded(tablesKey(budget.bucket, callerKey), budget.config)
 }
@@ -292,9 +319,10 @@ export const isTablesRateLimitExceeded = (
 export const recordTablesRateLimitRequest = (
   method: string,
   path: string,
-  callerKey: string
+  callerKey: string,
+  env: ProcessEnvShape
 ): readonly number[] => {
-  const budget = tablesBudgetOf(method, path, callerKey)
+  const budget = tablesBudgetOf(method, path, callerKey, env)
   if (!budget) return []
   return tablesLimiter.record(tablesKey(budget.bucket, callerKey), budget.config)
 }
@@ -303,9 +331,10 @@ export const recordTablesRateLimitRequest = (
 export const getTablesRateLimitRetryAfter = (
   method: string,
   path: string,
-  callerKey: string
+  callerKey: string,
+  env: ProcessEnvShape
 ): number => {
-  const budget = tablesBudgetOf(method, path, callerKey)
+  const budget = tablesBudgetOf(method, path, callerKey, env)
   if (!budget) return 0
   return tablesLimiter.getRetryAfter(tablesKey(budget.bucket, callerKey), budget.config.windowMs)
 }
@@ -314,58 +343,13 @@ export const getTablesRateLimitRetryAfter = (
 const BATCHED_READ_PATH = '/api/tables/batch/records'
 
 /**
- * The records read budget of `callerKey`, as a batch of reads spends it: the
- * limiter, the key its instants are kept under, and the budget's size.
- * `undefined` when such a read is not counted for that caller.
+ * The records read budget of `callerKey` under `env`, as a batch of reads
+ * spends it: the limiter, the key its instants are kept under, and the
+ * budget's size. `undefined` when such a read is not counted for that caller.
  */
-export const recordsReadBudgetOf = (callerKey: string) => {
-  const budget = tablesBudgetOf('GET', BATCHED_READ_PATH, callerKey)
+export const recordsReadBudgetOf = (callerKey: string, env: ProcessEnvShape) => {
+  const budget = tablesBudgetOf('GET', BATCHED_READ_PATH, callerKey, env)
   return budget === undefined
     ? undefined
     : { limiter: tablesLimiter, key: tablesKey(budget.bucket, callerKey), config: budget.config }
 }
-
-// ---------------------------------------------------------------------------
-// Activity rate limiter — per-method:path config, env-derived window default 60s
-// ---------------------------------------------------------------------------
-
-const activityLimiter = createSlidingWindowLimiter()
-
-const getActivityRateLimitConfigs = (): Readonly<Record<string, EndpointRateLimitConfig>> => {
-  const windowMs = getRateLimitWindowMs()
-  return {
-    'GET:/api/activity': { windowMs, maxRequests: 60 },
-    'GET:/api/activity/*': { windowMs, maxRequests: 60 },
-  }
-}
-
-const resolveActivityConfigKey = (method: string, path: string): string => {
-  const exactKey = `${method}:${path}`
-  return getActivityRateLimitConfigs()[exactKey] ? exactKey : `${method}:/api/activity/*`
-}
-
-const getActivityRateLimitKey = (method: string, path: string, ip: string): string =>
-  `${resolveActivityConfigKey(method, path)}:${ip}`
-
-export const isActivityRateLimitExceeded = (method: string, path: string, ip: string): boolean => {
-  const config = getActivityRateLimitConfigs()[resolveActivityConfigKey(method, path)]
-  if (!config) return false
-  return activityLimiter.isExceeded(getActivityRateLimitKey(method, path, ip), config)
-}
-
-export const recordActivityRateLimitRequest = (
-  method: string,
-  path: string,
-  ip: string
-): readonly number[] => {
-  const config = getActivityRateLimitConfigs()[resolveActivityConfigKey(method, path)]
-  if (!config) return []
-  return activityLimiter.record(getActivityRateLimitKey(method, path, ip), config)
-}
-
-/**
- * Uses `getRateLimitWindowMs()` directly rather than the per-config windowMs
- * (the values are identical today).
- */
-export const getActivityRateLimitRetryAfter = (method: string, path: string, ip: string): number =>
-  activityLimiter.getRetryAfter(getActivityRateLimitKey(method, path, ip), getRateLimitWindowMs())

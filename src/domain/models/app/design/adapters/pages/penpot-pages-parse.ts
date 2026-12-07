@@ -39,9 +39,9 @@ import {
   nestsDeeperThan,
 } from '@/domain/kernel/config-parsing/json-nesting-depth'
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { FIGMA_PAGE_DOCUMENT_FORMAT } from '@/domain/models/api/admin/design-system/adapter-figma-pages'
 import { pageExportStampSchema } from '@/domain/models/api/admin/design-system/page-design-tree'
-import { parseJson, type ImportSource } from '../import/canonical-tokens-service'
 import { COUNTER_AXIS_OF_ALIGN, PRIMARY_AXIS_OF_JUSTIFY } from './figma-pages-layout'
 import { readFigmaPageDocument, type FigmaPageReading } from './figma-pages-parse'
 import {
@@ -56,6 +56,7 @@ import {
   PENPOT_ROOT_FRAME_ID,
   isSafePenpotEntryName,
 } from './penpot-pages-format'
+import type { ImportSource } from '../import/canonical-tokens-service'
 import type { PenpotArchiveEntry } from './penpot-pages-export'
 import type {
   FigmaPageDocument,
@@ -127,7 +128,7 @@ const charactersOf = (content: unknown): string => {
 
 /** A JSON-encoded record of strings, `{}` when it is not one. */
 const recordOfText = (text: string | undefined): Readonly<Record<string, string>> => {
-  const value = text === undefined ? undefined : parseJson(text)
+  const value = text === undefined ? undefined : parseJsonText(text)
   return isRecord(value)
     ? Object.fromEntries(
         Object.entries(value).flatMap(([key, item]) =>
@@ -292,7 +293,7 @@ const boardLayersOf = (board: Json, shapes: Shapes): readonly FigmaPageNode[] | 
 
 /** The export stamp a board carries, and whether it was a valid one. */
 const stampOf = (tag: Readonly<Record<string, string>>) => {
-  const decoded = decodeSafe(pageExportStampSchema)(parseJson(tag['stamp'] ?? ''))
+  const decoded = decodeSafe(pageExportStampSchema)(parseJsonText(tag['stamp'] ?? ''))
   return decoded.success
     ? { exported: decoded.data, stamped: true }
     : { exported: [] as FigmaPageDocument['exported'], stamped: false }
@@ -351,7 +352,7 @@ const readPage = (
 
 /** The ids of the files the manifest names, or why it is no Penpot manifest. */
 const filesOfManifest = (text: string | undefined): readonly string[] | string => {
-  const manifest = text === undefined ? undefined : parseJson(text)
+  const manifest = text === undefined ? undefined : parseJsonText(text)
   if (!isRecord(manifest)) return 'The Penpot file holds no readable manifest.json.'
   if (manifest['type'] !== PENPOT_EXPORT_TYPE || manifest['version'] !== 1) {
     return `The Penpot file's manifest is not a "${PENPOT_EXPORT_TYPE}" version 1 export.`
@@ -415,7 +416,7 @@ export const parsePenpotFile = (
   const documents = new Map(
     entries
       .filter((entry) => entry.path.endsWith('.json'))
-      .map((entry) => [entry.path, parseJson(entry.text)] as const)
+      .map((entry) => [entry.path, parseJsonText(entry.text)] as const)
   )
   // A shape's text content is walked recursively; nesting past the bound would
   // overflow that walk, so the file is refused before anything is read.
@@ -439,7 +440,7 @@ export const parsePenpotFile = (
 /** Whether a source's files are a Penpot export: its manifest names the Penpot export format. */
 export const isPenpotExport = (files: readonly PenpotArchiveEntry[]): boolean => {
   const manifest = files.find((file) => file.path === PENPOT_MANIFEST_PATH)
-  const value = manifest === undefined ? undefined : parseJson(manifest.text)
+  const value = manifest === undefined ? undefined : parseJsonText(manifest.text)
   return isRecord(value) && value['type'] === PENPOT_EXPORT_TYPE
 }
 

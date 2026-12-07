@@ -43,7 +43,7 @@ export const backlinksComponent: ComponentRenderer<'backlinks'> = (config): Reac
     'data-testid': dataTestId,
     className,
     ...rest
-  } = omitInternalMarkers(config.elementPropsWithSpacing) as Record<string, unknown>
+  } = omitInternalMarkers(config.elementPropsWithSpacing)
   return (
     <section
       {...rest}

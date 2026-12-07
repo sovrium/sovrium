@@ -6,6 +6,7 @@
  */
 
 import { originFor } from '@/domain/kernel/identity/release-signature'
+import { parseUrl } from '@/domain/kernel/url/parse-url'
 import { resolveReleaseDownloadHost } from '@/domain/models/process-env/release-download'
 import { withFetchTimeout } from '@/infrastructure/egress/with-fetch-timeout'
 import type { CliFailure } from '@/infrastructure/logging/cli-output'
@@ -79,7 +80,8 @@ const versionFromLatestDownload = async (env: Env): Promise<string | undefined> 
     const response = await withFetchTimeout(url, { redirect: 'manual' }, LOOKUP_TIMEOUT_MS)
     const location = response.headers.get('location')
     if (response.status < 300 || response.status >= 400 || location === null) return undefined
-    return versionFromReleaseUrl(new URL(location, url).pathname)
+    const target = parseUrl(location, url)
+    return target === undefined ? undefined : versionFromReleaseUrl(target.pathname)
   } catch {
     return undefined
   }

@@ -29,7 +29,7 @@ Anyone allowed to write the field can set, replace or clear it. A read only says
 
 - Filter, sort, group, aggregate or search on it: the API answers `404`, as for a missing field.
 - Make it `unique` or `fullTextSearch`, read it from a formula, lookup, rollup or relationship label, group or sort a view on it, or offer it as a form choice. The config is refused.
-- Test its value in a button's, row action's or record button's `visibleWhen` or `disabledWhen`. This is deprecated now and refused from 0.49.0. Test `_writeOnly.<field>` in `visibility.record` instead, and guard the automation the control starts.
+- Test its value in a button's, row action's or record button's `visibleWhen` or `disabledWhen`. This is deprecated now and refused from 0.50.0. Test `_writeOnly.<field>` in `visibility.record` instead, and guard the automation the control starts.
 
 :::
 

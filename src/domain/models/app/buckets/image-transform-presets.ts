@@ -18,6 +18,7 @@
  * layer, and the env-var read happens at the route / server-startup boundary.
  */
 
+import { parseJsonOr } from '@/domain/kernel/format/json-text'
 import { parseTransformParams } from './image-transform-params'
 import type { TransformParseResult } from './image-transform-params'
 
@@ -92,13 +93,7 @@ export const parsePresetEnv = (raw: string | undefined): PresetParseResult => {
     return { ok: true, presets: new Map() }
   }
 
-  const parsed = ((): unknown => {
-    try {
-      return JSON.parse(raw)
-    } catch {
-      return Symbol.for('parse-error')
-    }
-  })()
+  const parsed = parseJsonOr(raw, Symbol.for('parse-error'))
 
   if (parsed === Symbol.for('parse-error')) {
     return { ok: false, error: 'STORAGE_TRANSFORM_PRESETS is not valid JSON' }

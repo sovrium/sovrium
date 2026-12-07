@@ -57,7 +57,7 @@ Error: Invalid port number "99999". Must be between 0 and 65535 (0 = auto-select
 Error: Server already running (PID: 12345, port: 3000)
 ```
 
-An instance is already running. Stop it with `sovrium stop`. A lock left by a crashed process is removed on its own, so this message always means a live instance.
+An instance is already running. Stop it with `sovrium stop`. A lock left by a process that crashed or no longer answers on its port is removed on its own, so this message always means an instance that is serving. `sovrium stop` clears such a lock too, and never signals the process it names.
 
 ## "Unsupported DATABASE_URL scheme"
 

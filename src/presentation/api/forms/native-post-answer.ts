@@ -143,10 +143,15 @@ interface PostedPage {
 /**
  * The headers of the page drawn again that its answer keeps: who may frame it
  * and what it may load (an embeddable form, a form drawing media), and the
- * features it grants (a recorder's microphone). Without them a refused post in
+ * features it grants (a recorder's microphone), and the referrer it sends (none,
+ * for a page whose address carries an edit link). Without them a refused post in
  * a frame on another site would be refused the frame.
  */
-const PAGE_POLICY_HEADERS = ['content-security-policy', 'permissions-policy'] as const
+const PAGE_POLICY_HEADERS = [
+  'content-security-policy',
+  'permissions-policy',
+  'referrer-policy',
+] as const
 
 const pagePoliciesOf = (page: Response): Readonly<Record<string, string>> =>
   Object.fromEntries(

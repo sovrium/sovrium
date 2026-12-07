@@ -5,8 +5,9 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { useQuery } from '@tanstack/react-query'
 import { requestIdOf } from '../runtime/console-request-id'
+import { readAddress } from '../runtime/island-read'
+import { usePlannedQuery } from '../runtime/planned-query'
 
 /**
  * The report read behind "Report on GitHub" — the console's link to the prefilled bug report the
@@ -210,10 +211,7 @@ const reportAddressOf = (body: unknown): string | null => {
 
 /** Ask a report read for its address: `'none'` on a 404, `'failed'` on any other miss. */
 const readReportAddress = async (endpoint: string): Promise<ReportRead> => {
-  const response = await fetch(endpoint, {
-    credentials: 'include',
-    headers: { Accept: 'application/json' },
-  })
+  const response = await readAddress(endpoint, { accept: 'application/json' })
   if (response.status === 404) return { state: 'none' }
   if (!response.ok) return { state: 'failed' }
   const body: unknown = await response.json().catch(() => undefined)
@@ -231,8 +229,10 @@ export const requestReportEndpoint = (requestId: string): string =>
 
 /** One failure's report read; an `undefined` endpoint means there is none to ask. */
 export function useReportRead(endpoint: string | undefined): ReportRead {
-  const { data, isError } = useQuery({
+  const { data, isError } = usePlannedQuery({
     queryKey: ['report-address', endpoint],
+    // A report address is no table's rows: read once, never after a write.
+    meta: { reads: [], class: 'derived' },
     queryFn: () => readReportAddress(endpoint ?? ''),
     enabled: endpoint !== undefined,
     retry: false,

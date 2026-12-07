@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { parseJsonRecord } from '@/domain/kernel/format/json-text'
 import { knownMailDisplayNameOf } from '@/domain/models/app/display-name-service'
 import { withTokenOnce } from '../../email/auth-link-emails'
 import { changeEmailEmail, type ChangeEmailStep } from '../../email/change-email-emails'
@@ -77,15 +78,11 @@ const changeEmailConfirmationHandler =
 
 /** The `requestType` an email-verification token was minted for, read from its own payload. */
 const requestTypeOf = (token: string): string | undefined => {
-  try {
-    const payload = JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString()) as {
-      readonly requestType?: unknown
-    }
-    return typeof payload.requestType === 'string' ? payload.requestType : undefined
-  } catch {
-    // Not a token Better Auth minted for a change: the sign-up verification.
-    return undefined
-  }
+  const requestType = parseJsonRecord(
+    Buffer.from(token.split('.')[1] ?? '', 'base64url').toString()
+  )?.['requestType']
+  // Not a token Better Auth minted for a change: the sign-up verification.
+  return typeof requestType === 'string' ? requestType : undefined
 }
 
 /**

@@ -131,9 +131,6 @@ views:
     groupBy:
       field: route
 
-# The support assistant may read this table (config/agents/support-assistant.yaml).
-aiAccess: true
-
 # Agents work the requests; only an admin deletes one. The depot dispatcher
 # reads no request: they hold the customers' addresses. The count, the check
 # digit and the suggested category are the workflows' to write, so a person

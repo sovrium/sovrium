@@ -21,6 +21,7 @@
 
 import { Effect } from 'effect'
 import { AutomationRunRepository } from '@/application/ports/repositories/automations/automation-run-repository'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { logError } from '@/infrastructure/logging/logger'
 import { maskValues } from './write-only-values'
 import type { PersistedRun } from '@/application/ports/repositories/automations/automation-run-repository'
@@ -32,21 +33,12 @@ type HandedHolder = { readonly handedValues?: readonly string[] | undefined }
 export const withHandedValuesMasked = (run: HandedHolder, value: unknown): unknown =>
   maskValues(value, run.handedValues ?? [])
 
-/** JSON text as its value, or `undefined` when it does not parse. */
-const parsedJson = (text: string): unknown => {
-  try {
-    return JSON.parse(text) as unknown
-  } catch {
-    return undefined
-  }
-}
-
 /**
  * The handed values a raw run row's column holds: a list the driver decoded,
  * or the JSON text SQLite keeps when a row is read as it is stored.
  */
 export const handedListOf = (stored: unknown): readonly string[] => {
-  const list = typeof stored === 'string' ? parsedJson(stored) : stored
+  const list = typeof stored === 'string' ? parseJsonText(stored) : stored
   return Array.isArray(list)
     ? list.filter((value): value is string => typeof value === 'string')
     : []

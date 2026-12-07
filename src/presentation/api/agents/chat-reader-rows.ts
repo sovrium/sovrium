@@ -79,8 +79,7 @@ const keptRead = (
 /**
  * The rows of `tableName` the records list admits `reader` and the grants
  * behind them — asked for a person, signed in or not, once per turn
- * ({@link withChatTurnReads}). A declared agent reads with the reach its
- * config gives it, so `undefined` (as for a reader with no identity at all).
+ * ({@link withChatTurnReads}).
  */
 export const chatReaderRows = (
   app: App | undefined,
@@ -95,8 +94,8 @@ export const chatReaderRows = (
   })
 
 /**
- * True unless the records list admits `reader` no row of `tableName` — or, for
- * an agent answering a person, admits her none. The chat names no such table:
+ * True unless the records list admits `reader` no row of `tableName`. The chat
+ * names no such table:
  * not in its context, not among the tools it offers the model, since the list
  * answers her as one that does not exist.
  */
@@ -107,11 +106,7 @@ export const chatReaderListsTable = (
 ): Effect.Effect<boolean, never, DataSourceRepository> =>
   Effect.gen(function* () {
     const rows = yield* chatReaderRows(app, tableName, reader)
-    if (rows?.admission.kind === 'no-row') return false
-    return (
-      reader.answering === undefined ||
-      (yield* chatReaderListsTable(app, tableName, reader.answering))
-    )
+    return rows?.admission.kind !== 'no-row'
   })
 
 /** The `tables` {@link chatReaderListsTable} keeps, in their order. */

@@ -64,7 +64,7 @@ A check calling a function outside the formula language, or naming something tha
 - A database's own row names: `rowid`, `oid`, `ctid`, `xmin`, `xmax`, `cmin`, `cmax`, `tableoid`. A name that only contains one, such as `row_id`, is fine.
 - Two tables with the same stored name: `Open Deals`, `open_deals` and `open-deals` all become `open_deals`.
 - A stored name the engine uses itself (`user_access`, `design_system_specimens`) or a many-to-many link table already takes. A link table is named source first: `orders_clients`.
-- On SQLite, a table, link table or view stored under the name of one of the engine's indexes (SQLite keeps indexes and tables in one namespace, letter case ignored), or under a name starting with `sqlite_`. On PostgreSQL the same config starts with a warning until 0.49, which refuses it on both engines; so do the two webhook delivery log indexes, `idx_webhook_deliveries_webhook_name` and `idx_webhook_deliveries_created_at`, in an app without webhooks.
+- On SQLite, a table, link table or view stored under the name of one of the engine's indexes (SQLite keeps indexes and tables in one namespace, letter case ignored), or under a name starting with `sqlite_`. On PostgreSQL the same config starts with a warning until 0.50, which refuses it on both engines; so do the two webhook delivery log indexes, `idx_webhook_deliveries_webhook_name` and `idx_webhook_deliveries_created_at`, in an app without webhooks.
 - A duplicate index or constraint name, or one not matching the identifier pattern.
 - A primary key, index, `unique` entry, permission, view, webhook or formula naming a missing field.
 - A `count`, `rollup` or `lookup` naming no `relationship` field of its table.

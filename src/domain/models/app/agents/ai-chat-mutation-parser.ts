@@ -30,6 +30,7 @@
  *  - update  — "Set all overdue invoices to status 'late'" (bulk → confirm)
  */
 
+import { firstEmailAddress } from '@/domain/kernel/sanitize/email-redaction'
 import { findReferencedTable, findSelectOptionMention, QUOTED_RE } from './ai-chat-parsing'
 
 /** Minimal field shape the mutation parser reads. */
@@ -70,9 +71,6 @@ export type MutationIntent =
       readonly filter?: { readonly column: string; readonly value: string }
     }
 
-/** An email-shaped token, used to map the `email` field type from free text. */
-const EMAIL_RE = /[\w.+-]+@[\w-]+\.[\w.-]+/
-
 /** A phone-shaped token (digits with optional dashes/spaces, 7+ chars). */
 const PHONE_RE = /\b[\d][\d\s-]{5,}[\d]\b/
 
@@ -83,7 +81,7 @@ const PHONE_RE = /\b[\d][\d\s-]{5,}[\d]\b/
  * validation can reject it.
  */
 const extractEmailValue = (message: string): string | undefined => {
-  const wellFormed = message.match(EMAIL_RE)?.[0]
+  const wellFormed = firstEmailAddress(message)
   if (wellFormed !== undefined) return wellFormed
   const quoted = message.match(QUOTED_RE)?.[1]
   if (quoted !== undefined && /not.?valid|invalid|@/i.test(quoted)) return quoted

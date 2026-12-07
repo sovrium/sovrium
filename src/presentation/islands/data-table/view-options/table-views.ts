@@ -5,7 +5,8 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { useQuery } from '@tanstack/react-query'
+import { fetchCoalesced } from '../../runtime/coalesced-read'
+import { usePlannedQuery } from '../../runtime/planned-query'
 import { seededQueryOptions, takeSeededRefusal } from '../../runtime/seed-page-data'
 import type { ViewLayout } from './view-layout'
 import type { ViewSection } from '@/domain/models/app/tables/views/section'
@@ -66,7 +67,7 @@ const listedViewsOf = (listed: unknown): readonly ListedView[] =>
 async function fetchViews(table: string): Promise<readonly ListedView[]> {
   // A refusal the page's data block carries answers the list: none, and nothing is sent.
   if (takeSeededRefusal(viewsAddress(table)) !== undefined) return []
-  const response = await fetch(viewsAddress(table), { credentials: 'same-origin' })
+  const response = await fetchCoalesced(viewsAddress(table))
   if (!response.ok) return []
   return listedViewsOf((await response.json()) as unknown)
 }
@@ -78,8 +79,10 @@ async function fetchViews(table: string): Promise<readonly ListedView[]> {
  * Not read at all when `enabled` is false.
  */
 export function useTableViews(table: string, enabled = true) {
-  return useQuery({
+  return usePlannedQuery({
     queryKey: ['data-table-views', table],
+    // The views a table declares are its config, not its rows: no write changes them.
+    meta: { reads: [], class: 'derived' },
     queryFn: () => fetchViews(table),
     staleTime: Infinity,
     enabled,

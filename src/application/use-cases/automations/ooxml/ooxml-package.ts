@@ -7,6 +7,7 @@
 
 import { buildDeflatedZip, type ZipEntry } from '../action-handlers/file/zip'
 import {
+  readZipDeclaredEntryCount,
   readZipDirectory,
   readZipEntries,
   type ZipReadEntry,
@@ -16,7 +17,9 @@ import {
  * Opening an Office package a USER supplied — a template uploaded to a bucket —
  * without letting it decide how much memory the read costs ([internal ref] D8.9).
  *
- * The directory is read first, without inflating anything, and held to three
+ * The entry count the archive declares is checked before its directory is
+ * walked, so a package cannot make the walk itself the expensive part. The
+ * directory is then read, without inflating anything, and held to three
  * limits: how many entries, how many bytes they declare in total, and how far
  * any one entry claims to expand. Only then are the entries read, each bounded
  * by the size it declared — an entry that inflates past its own declaration is
@@ -64,12 +67,13 @@ export const readOoxmlPackage = (
   bytes: Uint8Array,
   limits: OoxmlPackageLimits = DEFAULT_OOXML_PACKAGE_LIMITS
 ): OoxmlPackageRead => {
-  const directory = readZipDirectory(bytes)
+  const declared = readZipDeclaredEntryCount(bytes)
+  if (declared !== undefined && declared > limits.maxEntries) {
+    return tooLarge(`holds ${declared} entries, more than the ${limits.maxEntries} allowed`)
+  }
+  const directory = readZipDirectory(bytes, { maxEntries: limits.maxEntries })
   if (directory === undefined) {
     return { ok: false, reason: 'not_a_package', message: 'is not a ZIP container' }
-  }
-  if (directory.length > limits.maxEntries) {
-    return tooLarge(`holds ${directory.length} entries, more than the ${limits.maxEntries} allowed`)
   }
   const total = directory.reduce((sum, entry) => sum + entry.uncompressedSize, 0)
   if (total > limits.maxTotalUncompressedBytes) {
@@ -87,7 +91,10 @@ export const readOoxmlPackage = (
       `entry ${bomb.name} claims to expand more than ${limits.maxCompressionRatio} times`
     )
   }
-  const entries = readZipEntries(bytes, { boundByDeclaredSize: true })
+  const entries = readZipEntries(bytes, {
+    boundByDeclaredSize: true,
+    maxEntries: limits.maxEntries,
+  })
   return entries === undefined
     ? { ok: false, reason: 'not_a_package', message: 'is not a readable ZIP container' }
     : { ok: true, entries }

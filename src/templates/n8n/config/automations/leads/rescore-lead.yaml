@@ -26,8 +26,6 @@ trigger:
       leadId: { type: [string, number], description: The id of the lead to score again }
 # An AI client connected over MCP (MCP_ENABLED=true) may run it too, as the
 # person whose key it uses: "score Orbit Analytics again".
-aiAccess:
-  description: Score one lead again and hand it to its team. Takes the lead's record id as leadId.
 actions:
   # A member may not write the score, so this run only asks: it stamps the
   # lead, and complete-lead (which runs as the app) scores and routes it.

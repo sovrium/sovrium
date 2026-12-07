@@ -208,7 +208,7 @@ const moveDependents = <RA>(
               [config.end]: storedValueOf(move.end, rule.kind),
             },
             // A move changes two dates: no stored file is replaced.
-            ...{ isSqlite, forgetDerivedVariants: () => undefined },
+            isSqlite,
             ...(writer.requester === undefined ? {} : { requester: writer.requester }),
             ...(writer.deliveryMode === undefined ? {} : { deliveryMode: writer.deliveryMode }),
           },

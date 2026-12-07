@@ -14,12 +14,11 @@ import { Effect } from 'effect'
 import { mirrorApprovalCreate } from '@/application/use-cases/agents/approval'
 import { requiresApproval } from '@/domain/models/app/agents/agent-gate-validation'
 import { buildApprovalRecord } from '@/domain/models/app/agents/approval-record-service'
-import { releaseConcurrencySlot } from '@/infrastructure/ai/agents/agent-limits'
 import { agentCallRefusalResponse } from '@/presentation/api/runtime/agent-call-refusal'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import { recordAgentActivity } from './agent-activity-log'
 import { callAgentAi } from './agent-ai-call'
-import { checkLimitGates } from './agent-execution-gates'
+import { withinLimitGates } from './agent-execution-gates'
 import { mirrorBestEffort, toMirrorRecord } from './approval-mirror'
 import { answerCompleted, answerPendingApproval } from './approval-presenter'
 import { openApproval, recordFeedAction } from './approval-store-access'
@@ -78,7 +77,6 @@ export const runAgentAction = (
 ) =>
   Effect.gen(function* () {
     const { app, agent } = target
-    const { name: agentName } = agent
 
     // A member past her allowance (`limits.perMember`) → 429 before the provider is called.
     const overAllowance = yield* agentAllowanceRefusal(c, app ?? {}, agent)
@@ -86,14 +84,9 @@ export const runAgentAction = (
 
     // Rate + concurrency gates. A `queued`
     // response is returned WITHOUT calling the AI provider — the action is
-    // deferred, not executed.
-    const limitGate = checkLimitGates(c, agent)
-    if (limitGate) return limitGate
-
-    // A concurrency slot is now held — release it on every exit path below.
-    return yield* executeWithinSlot(c, agent, body, action).pipe(
-      Effect.ensuring(Effect.sync(() => releaseConcurrencySlot(agentName)))
-    )
+    // deferred, not executed. Past them, a concurrency slot is held for the
+    // run and released on every exit path.
+    return yield* withinLimitGates(c, agent, {}, executeWithinSlot(c, agent, body, action))
   })
 
 /**

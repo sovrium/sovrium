@@ -177,8 +177,11 @@ export const ERASURE_COVERAGE: Readonly<Record<string, ErasureCoverageEntry>> = 
   },
   'system.record_comments': {
     verdict: 'delete',
-    columns: ['user_id'],
-    reason: 'Comments the user authored. Cascades; named.',
+    columns: ['user_id', 'guest_email'],
+    reason:
+      'Comments the user authored: signed in by `user_id` (cascades; named), and as a ' +
+      'guest under her address by `guest_email`, matched without regard to case. ' +
+      'Replies by other people stay.',
   },
   'system.comment_read_state': {
     verdict: 'delete',

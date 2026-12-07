@@ -7,6 +7,7 @@
 
 import { Schema } from 'effect'
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+import { isValidEmail } from '@/domain/kernel/sanitize/email-validation'
 import { operationBodyIssue } from './operation-body-validation'
 
 /**
@@ -531,13 +532,14 @@ export const operationsIssue = (connection: {
 const isRuntimeValue = (value: unknown): boolean =>
   typeof value === 'string' && (value.includes('{{') || value.includes('$env.'))
 
-const FORMAT_PATTERNS: Readonly<Record<string, RegExp>> = {
-  date: /^\d{4}-\d{2}-\d{2}$/,
-  'date-time': /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/,
-  email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
-  uri: /^[a-z][a-z0-9+.-]*:\S+$/i,
-  uuid: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
-  iban: /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/,
+const FORMAT_CHECKS: Readonly<Record<string, (value: string) => boolean>> = {
+  date: (value) => /^\d{4}-\d{2}-\d{2}$/.test(value),
+  'date-time': (value) =>
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/.test(value),
+  email: isValidEmail,
+  uri: (value) => /^[a-z][a-z0-9+.-]*:\S+$/i.test(value),
+  uuid: (value) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value),
+  iban: (value) => /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(value),
 }
 
 /** Whether a literal fits its declared type; a `file` literal is a key, `data:` URI or URL. */
@@ -587,8 +589,8 @@ const itemsIssue = (name: string, param: OperationParam, value: unknown): string
 }
 
 const formatIssue = (name: string, param: OperationParam, value: unknown): string | undefined => {
-  const pattern = param.format === undefined ? undefined : FORMAT_PATTERNS[param.format]
-  if (typeof value !== 'string' || pattern === undefined || pattern.test(value)) return undefined
+  const fits = param.format === undefined ? undefined : FORMAT_CHECKS[param.format]
+  if (typeof value !== 'string' || fits === undefined || fits(value)) return undefined
   return `parameter '${name}' expects the ${param.format ?? ''} format but got ${describeValue(value)}`
 }
 

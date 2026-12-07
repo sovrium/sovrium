@@ -6,6 +6,7 @@
  */
 
 import { Effect, Option } from 'effect'
+import { ProcessEnv, type ProcessEnvShape } from '@/application/ports/services/process-env'
 import {
   isStorageObjectNotFound,
   UNATTRIBUTED_BUCKET,
@@ -92,11 +93,12 @@ const keyIsStored = (storage: Storage, key: string): Effect.Effect<boolean | und
   )
 
 /** The constraints bound into the link: its content type and the deployment's size cap. */
-const bindConstraints = (bucket: Bucket, contentType: string | undefined) =>
+const bindConstraints = (bucket: Bucket, contentType: string | undefined, env: ProcessEnvShape) =>
   resolveUploadConstraints(
-    { contentType: contentType ?? '', maxSize: resolveMaxFileSize(bucket)?.limit },
+    { contentType: contentType ?? '', maxSize: resolveMaxFileSize(bucket, env)?.limit },
     bucket,
-    undefined
+    undefined,
+    env
   )
 
 /**
@@ -123,7 +125,8 @@ export const signUploadLink = (
     if (stored === undefined) return softError(`failed to sign url for ${key}`)
     if (stored) return softError(`a file is already stored at ${key}`)
 
-    const constraints = bindConstraints(bucket, request.contentType)
+    const env = yield* ProcessEnv
+    const constraints = bindConstraints(bucket, request.contentType, env)
     if (typeof constraints === 'string') return softError(constraintRefusalMessage(constraints))
 
     const expiresIn = clampUploadLinkLifetime(request.expiresIn)
@@ -136,9 +139,9 @@ export const signUploadLink = (
         constraints,
       },
       {
-        secret: resolveStorageSigningSecret(process.env),
+        secret: resolveStorageSigningSecret(env),
         now: Date.now(),
-        origin: linkOrigin(process.env),
+        origin: linkOrigin(env),
       }
     )
     return {
@@ -154,8 +157,13 @@ export const signUploadLink = (
  * `automation` scope bound into its token: it reaches the key as the
  * automation's own `file` actions do, and no link a sign route hands out can
  * be altered into one. Its lifetime is held to the range of any signed URL.
+ * `env` holds the signing secret and the published origin.
  */
-export const signDownloadLink = (key: string, expiresIn: number): ActionOutcome => {
+export const signDownloadLink = (
+  key: string,
+  expiresIn: number,
+  env: ProcessEnvShape
+): ActionOutcome => {
   const lifetime = clampUploadLinkLifetime(expiresIn)
   const { signedUrl, expiresAt } = mintSignedUrl(
     {
@@ -166,9 +174,9 @@ export const signDownloadLink = (key: string, expiresIn: number): ActionOutcome 
       scope: 'automation',
     },
     {
-      secret: resolveStorageSigningSecret(process.env),
+      secret: resolveStorageSigningSecret(env),
       now: Date.now(),
-      origin: linkOrigin(process.env),
+      origin: linkOrigin(env),
     }
   )
   return {

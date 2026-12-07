@@ -60,6 +60,7 @@ import { readCappedSubmission, readSubmissionBody } from './submission-fields'
 import { formNameRequired, formNotFound } from './submission-refusals'
 import { detectJsonClient } from './submission-responses'
 import type { FormRenderers } from './form-renderers'
+import type { ProcessEnvShape } from '@/application/ports/services/process-env'
 import type { App } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
 import type { Context, Hono } from 'hono'
@@ -97,7 +98,7 @@ const respondWithForm = (
     const closed = yield* closedReasonFor(c, form, session)
     if (closed !== undefined) {
       // A frame on another site shows the notice too: the closed page is the form's page.
-      const notice = asEmbeddableFormPage(
+      const notice = yield* asEmbeddableFormPage(
         form,
         renderers.renderClosedForm(app, form, closed.reason, { activeLang, ...closed.at })
       )
@@ -129,13 +130,13 @@ const respondWithForm = (
       })
     )
     // A form other sites may open: the bridge to the framing site, and who may frame it.
-    const { html: page, headers } = asEmbeddableFormPage(
+    const { html: page, headers } = yield* asEmbeddableFormPage(
       form,
       yield* withEarlierAnswersList(c, app, shown, { session, visitor, html })
     )
     // A form drawing tracking pixels names their hosts, and only theirs, in its policy.
     const policy = withTrackerPolicy(shown, headers, serve)
-    return c.html(page, 200, formPageHeaders(form, policy, session !== undefined, app))
+    return c.html(page, 200, formPageHeaders(form, policy, serve, app))
   })
 
 /**
@@ -245,16 +246,16 @@ const PASS_ON = new Response(null, { status: 404 })
  * as an alias for the canonical GET.
  *
  * `renderers` are injected by the caller (infrastructure/server) so this
- * file does not import directly from `presentation-rendering`.
+ * file does not import directly from `presentation-rendering`; `env` is the
+ * server's environment, which sizes the prompt's own guards.
  */
 export function chainFormRoutes<T extends Hono>(
   honoApp: T,
   app: App,
-  renderers: Readonly<FormRenderers>
+  renderers: Readonly<FormRenderers>,
+  env: ProcessEnvShape
 ): T {
   const uploads = formUploadHandlers(honoApp, app, renderers)
-  // The prompt's posts sit outside /api/*, so they carry its guards themselves.
-  const unlockGuards = unlockPostGuards()
   registerFormReadPages(honoApp, app, renderers)
   const withCanonical = honoApp
     // The launcher another website loads, before `/forms/:name` would take its name.
@@ -263,7 +264,7 @@ export function chainFormRoutes<T extends Hono>(
     .get('/forms/:name/qr.svg', formQrCodeHandler(app))
     .post('/api/forms/:name/submissions', uploads.submit)
     // A shared password typed at the form's prompt, posted where it was drawn.
-    .post('/forms/:name', ...unlockGuards, (c) => handlePostUnlock(c, app))
+    .post('/forms/:name', ...unlockPostGuards(env), (c) => handlePostUnlock(c, app))
     .post('/api/forms/:name/unlock', (c) => handlePostUnlock(c, app))
     // Save and resume: keep a half-filled answer, mail its resume link.
     .post('/api/forms/:name/drafts', uploads.draft)
@@ -291,8 +292,7 @@ export function chainFormRoutes<T extends Hono>(
     // A timed form's signed start, for a page placing it with `formRef`.
     .get('/api/forms/:name/clock', (c) => handleGetFormClock(c, app))
 
-  // Register custom-path aliases. Each form with a `path` is reachable
-  // both at `/forms/{name}` (canonical) and at the configured path.
+  // Custom-path aliases: a form with a `path` is reached at `/forms/{name}` and at that path.
   //
   // The alias is a second doorway into the same form, so it runs the SAME
   // `respondWithForm` chain — access gate, then availability, then render.
@@ -310,7 +310,7 @@ export function chainFormRoutes<T extends Hono>(
     // The form's prompt posts its password back to this address too. A post
     // that reaches no prompt (a draft, a caller the gate turns away, a form
     // with no password) goes on to whatever answers an undeclared address.
-    acc.post(form.path, ...unlockGuards, async (c, next) => {
+    acc.post(form.path, ...unlockPostGuards(env), async (c, next) => {
       const answer = await handlePostUnlock(c, app, form.name, PASS_ON)
       if (answer !== PASS_ON) return answer
       await next()

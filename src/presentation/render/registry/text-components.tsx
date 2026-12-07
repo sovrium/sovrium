@@ -12,7 +12,8 @@ import * as Renderers from '../elements'
 import { omitInternalMarkers } from '../props/internal-marker-props'
 import { isAuthoredEmpty } from '../resolve/authored-empty-text'
 import { kbdComponent } from './kbd-component'
-import type { ComponentRenderer, DispatchableComponentType } from './component-dispatch-config'
+import type { ComponentRegistry, ComponentRenderer } from './component-dispatch-config'
+import type { ComponentOfType } from '@/domain/models/app/pages/components'
 
 /**
  * The elements a `text` draws as themselves with nothing but its props and
@@ -56,12 +57,11 @@ const HEADING_LEVELS: Record<string, number> = {
  * present.
  */
 function resolveSessionBinding(
-  componentRaw: Record<string, unknown>,
+  binding: { readonly session?: unknown },
   elementProps: Record<string, unknown>,
   content: string | undefined
 ): { readonly props: Record<string, unknown>; readonly content: string | undefined } {
-  const sessionField =
-    typeof componentRaw['session'] === 'string' ? componentRaw['session'] : undefined
+  const sessionField = typeof binding.session === 'string' ? binding.session : undefined
   const template =
     sessionField !== undefined
       ? `$session.${sessionField}`
@@ -105,14 +105,14 @@ export function bindSessionContent(
 const resolvedToNothing = (
   content: string | undefined,
   renderedChildren: readonly unknown[],
-  component: Record<string, unknown>,
+  component: Partial<ComponentOfType<'text'>>,
   props: Record<string, unknown>
 ): boolean =>
   typeof content === 'string' &&
   content === '' &&
   renderedChildren.length === 0 &&
   !isAuthoredEmpty(component) &&
-  component['session'] === undefined &&
+  component.session === undefined &&
   props['id'] === undefined &&
   props['role'] === undefined &&
   props['aria-live'] === undefined
@@ -135,7 +135,7 @@ function omitLanguageScriptPayload(props: Record<string, unknown>): Record<strin
  *
  * These components render text content and typography elements.
  */
-export const textComponents: Partial<Record<DispatchableComponentType, ComponentRenderer>> = {
+export const textComponents: ComponentRegistry = {
   // `kbd` — a key or a chord, as keycaps. It sits with the text family because
   // that is what it is: an inline element inside a sentence. In its own module
   // for the reason the standalone `code` block is in one: the `text:` renderer
@@ -151,7 +151,7 @@ export const textComponents: Partial<Record<DispatchableComponentType, Component
     resolvedToNothing(
       context.content,
       context.renderedChildren,
-      (context.component ?? {}) as Record<string, unknown>,
+      context.component ?? {},
       context.elementProps
     )
       ? null
@@ -218,18 +218,22 @@ function renderText({
   component,
   rawProps,
   designStyles,
-}: Parameters<ComponentRenderer>[0]): ReturnType<ComponentRenderer> {
+}: Parameters<ComponentRenderer<'text'>>[0]): ReturnType<ComponentRenderer> {
   if (rawProps?.['format'] === 'markdown' && typeof content === 'string') {
     return renderMarkdownText(elementProps, content, designStyles)
   }
-  const c = (component ?? {}) as Record<string, unknown>
-  const element = typeof c['element'] === 'string' ? c['element'] : ''
+  const declared: Partial<ComponentOfType<'text'>> = component ?? {}
+  const element = typeof declared.element === 'string' ? declared.element : ''
 
   // CLIENT-SIDE session binding: a `session`
   // field or a `$session.<field>` content token emits a `data-session-template`
   // marker + an anon-safe SSR placeholder; the global enhancer fills it from the
   // caller's own session. A no-op (props/content unchanged) when absent.
-  const { props: sProps, content: sContent } = resolveSessionBinding(c, elementProps, content)
+  const { props: sProps, content: sContent } = resolveSessionBinding(
+    declared,
+    elementProps,
+    content
+  )
 
   const headingLevel = HEADING_LEVELS[element]
   if (headingLevel !== undefined) {
@@ -243,7 +247,7 @@ function renderText({
   const plainRenderer = PLAIN_TEXT_RENDERERS.get(element)
   if (plainRenderer !== undefined) return plainRenderer(sProps, sContent, renderedChildren)
   if (element === 'label') {
-    return renderLabelText(sProps, sContent, renderedChildren, c['required'] === true)
+    return renderLabelText(sProps, sContent, renderedChildren, declared.required === true)
   }
   return Renderers.renderTextElement(sProps, sContent, renderedChildren)
 }

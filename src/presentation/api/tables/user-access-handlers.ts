@@ -13,7 +13,7 @@ import {
 import {
   mintUserAccessGrant,
   type GrantValueRefusal,
-} from '@/application/use-cases/tables/mint-user-access-grant'
+} from '@/application/use-cases/tables/user-access-grants'
 import { getUserRole } from '@/application/use-cases/tables/user-role'
 import {
   userAccessListResponseSchema,

@@ -12,6 +12,8 @@ import {
   resolveDevName,
   type DevNoticeEnvConfig,
 } from '@/domain/models/process-env/dev-notice'
+import { renderEnv } from '@/presentation/render/page/render-env'
+import type { ProcessEnvShape } from '@/application/ports/services/process-env'
 
 /**
  * The notice's render-ready shape: only the slots that actually have content.
@@ -36,7 +38,7 @@ const presence = (value: string | undefined): string | undefined => {
 
 /**
  * Pure resolver — exported so the mapping is directly testable without touching
- * `process.env`. Returns `undefined` when the master switch is off, which is
+ * the process environment. Returns `undefined` when the master switch is off, which is
  * the single gate every injection point renders through.
  */
 export const resolveDevNoticeDisplayConfig = (
@@ -61,15 +63,22 @@ export const resolveDevNoticeDisplayConfig = (
 }
 
 /**
- * Resolved ONCE at module load rather than per render.
+ * Resolved ONCE per environment record rather than per render.
  *
- * `process.env` is fixed for the lifetime of a server process, so parsing it on
- * every page render would repeat an Effect Schema decode thousands of times for
- * a value that cannot change. A module-level constant is the memoization — no
- * mutable cache, no invalidation logic, and it is evaluated after the process
- * environment is populated (env exists before any module body runs).
+ * The environment is fixed for the lifetime of a server process, so parsing it
+ * on every page render would repeat an Effect Schema decode thousands of times
+ * for a value that cannot change. The renders of one server all read the same
+ * record (`render-env.ts`: the live process environment, never a copy), so it
+ * is decoded once, on the first render, and kept beside that record.
  */
-const RESOLVED_DEV_NOTICE = resolveDevNoticeDisplayConfig(parseDevNoticeEnvConfig(process.env))
+const resolvedByEnv = new WeakMap<object, DevNoticeDisplayConfig | undefined>()
+
+const resolvedDevNotice = (env: ProcessEnvShape): DevNoticeDisplayConfig | undefined => {
+  if (resolvedByEnv.has(env)) return resolvedByEnv.get(env)
+  const resolved = resolveDevNoticeDisplayConfig(parseDevNoticeEnvConfig(env))
+  resolvedByEnv.set(env, resolved)
+  return resolved
+}
 
 /**
  * The process-wide dev-notice display configuration, or `undefined` when
@@ -81,4 +90,4 @@ const RESOLVED_DEV_NOTICE = resolveDevNoticeDisplayConfig(parseDevNoticeEnvConfi
  * opt-in polarity can never drift apart across surfaces.
  */
 export const getDevNoticeDisplayConfig = (): DevNoticeDisplayConfig | undefined =>
-  RESOLVED_DEV_NOTICE
+  resolvedDevNotice(renderEnv())

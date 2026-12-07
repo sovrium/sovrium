@@ -128,3 +128,19 @@ export const chargeMemberTurn = Effect.fn('agents.member-allowance.charge')(
       Effect.orElseSucceed(() => undefined)
     )
 )
+
+/**
+ * The charge of each model call of a turn `member` started, on the usage store
+ * the turn's services hold now; `undefined` when the turn counts nobody's
+ * tokens.
+ */
+export const memberTurnChargeOf = Effect.fn('agents.member-allowance.turn-charge')(function* (
+  member: MemberOnAgent | undefined
+) {
+  if (member === undefined) return undefined
+  const usage = yield* AiMemberUsageRepository
+  return (tokens: number): Effect.Effect<void> =>
+    chargeMemberTurn({ ...member, tokens }).pipe(
+      Effect.provideService(AiMemberUsageRepository, usage)
+    )
+})

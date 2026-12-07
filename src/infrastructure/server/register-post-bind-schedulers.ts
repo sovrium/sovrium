@@ -9,6 +9,7 @@ import { Effect } from 'effect'
 import { logHourlyMaintenance } from '@/infrastructure/scheduling/hourly-maintenance'
 import { registerAccountPurgeScheduler } from '@/infrastructure/scheduling/register-account-purge'
 import { registerActivityLogRetentionScheduler } from '@/infrastructure/scheduling/register-activity-log-retention'
+import { registerAnalyticsRetentionScheduler } from '@/infrastructure/scheduling/register-analytics-retention'
 import { registerApprovalExpiryScheduler } from '@/infrastructure/scheduling/register-approval-expiry'
 import { registerApprovalReminderScheduler } from '@/infrastructure/scheduling/register-approval-reminders'
 import { registerAuthExpiredRowsSweepScheduler } from '@/infrastructure/scheduling/register-auth-expired-rows-sweep'
@@ -63,6 +64,8 @@ export const registerPostBindSchedulers = (app: App) =>
     // Guest accounts unused for `deleteAfter`, erased: at boot (awaited), then hourly.
     registerGuestAccountSweepScheduler(app),
     registerActivityLogRetentionScheduler,
+    // Analytics events past `analytics.retentionDays`: daily at 03:20, never on a request.
+    registerAnalyticsRetentionScheduler(app),
     registerTableRetentionScheduler(app),
     // Repeating record templates: every minute, each template at the minutes its cron names.
     registerRecordTemplateScheduler(app),
@@ -102,8 +105,9 @@ export const registerPostBindSchedulers = (app: App) =>
     registerCredentialRequestSweepScheduler(app),
     // Received email past its trigger's retention, with its files and runs: at boot, then hourly.
     registerInboundEmailSweepScheduler(app),
-    // One line: the minute of the hour the hourly jobs above share.
-    logHourlyMaintenance(app.name),
+    // One line: the minute of the hour the hourly jobs above share, naming
+    // those that apply to this app; none when no hourly job applies.
+    logHourlyMaintenance(app),
     registerWeeklyDigestScheduler(app),
     // The weekly summary's boot catch-up: one summary for a week missed
     // while the server was down. Post-bind, because it reads every domain

@@ -13,7 +13,7 @@ import {
 import { hostComponentType } from '@/presentation/render/registry/island-host-attributes'
 import { synthesizedComponent } from '@/presentation/render/resolve/component-rewrite'
 import { localizeChildLabel, resolveInterpreterStringOverrides } from './island-child-label'
-import { asRecord, baseProps, pickFromComponent } from './island-form-props'
+import { baseProps, pickFromComponent } from './island-form-props'
 import type { ComponentRenderer } from './component-dispatch-config'
 import type { ElemProps, RawProps } from './island-form-props'
 import type { ComponentDesignResolution } from '@/presentation/design/resolve-component-classes'
@@ -42,10 +42,10 @@ const drawsClearControl = (rawProps: RawProps): boolean =>
 function buildSelectProps(
   rawProps: RawProps,
   elementProps: ElemProps,
-  component?: unknown,
+  component?: object,
   designStyles?: ComponentDesignResolution
 ) {
-  const c = asRecord(component)
+  const c = component
   return {
     options: withEmptyOption(
       pickFromComponent(c, rawProps, 'options'),
@@ -158,7 +158,7 @@ export const comboboxComponent: ComponentRenderer = (context) =>
   themedSelect('combobox')({
     ...context,
     // Drawn as a `select` with type-ahead on: the node handed on is a select's.
-    component: synthesizedComponent({ ...asRecord(context.component), searchable: true }),
+    component: synthesizedComponent({ ...context.component, searchable: true }),
   })
 
 /**
@@ -170,7 +170,7 @@ export const nativeSelectComponent: ComponentRenderer = (context) =>
   selectComponent({
     ...context,
     // Drawn as a `select` on its platform branch: the node handed on is a select's.
-    component: synthesizedComponent({ ...asRecord(context.component), native: true }),
+    component: synthesizedComponent({ ...context.component, native: true }),
   })
 
 /** The select family's renderers, keyed by type, for the island form registry. */

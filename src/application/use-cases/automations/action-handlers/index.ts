@@ -7,7 +7,7 @@
 
 // The public surface of the action-handler directory. The dispatch table and
 // the not-registered fallback live in `registry.ts`; external callers
-// (`run-automation.ts`, `run/action-invokers.ts`, `api/mcp/action-call.ts`)
+// (`run-automation.ts`, `run/action-invokers.ts`)
 // keep importing from this module path regardless of internal file structure.
 export { defaultActionHandlers, missingActionHandler } from './registry'
 export { actionKey } from './shared'

@@ -102,7 +102,7 @@ To onboard a person, send an invitation instead of `create-user`. They choose th
 
 :::details What the audit log records
 
-- `user.role.changed` (old and new role), `user.impersonation.started` and `.stopped`, `user.banned` (with `expiresAt`, `null` for no end), `user.unbanned` and `user.password.set`. Read them at `GET /api/admin/audit-log`.
+- `user.role.changed` (old and new role), `user.impersonation.started` and `.stopped`, `user.banned` (with `expiresAt`, `null` for no end, and `cause` when withdrawing an invitation made the ban), `user.unbanned` and `user.password.set`. Read them at `GET /api/admin/audit-log`.
 - Each entry names the admin and the account by id. Refused requests and writes that change nothing record nothing. Re-banning records.
 - The ban reason and anything derived from a password are never recorded.
 - Entries outlive an erased account, carrying only an id. An erased admin's entries keep the admin's tier, without id or address.

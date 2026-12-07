@@ -16,7 +16,30 @@ import { makeByteaStorage } from './bytea-storage'
 import { makeLocalStorage } from './local-storage'
 import { findMissingS3EnvVar } from './s3-reachability'
 import { makeS3Storage } from './s3-storage'
+import { evictTransformCacheForKey } from './transform-cache'
 import { validateUploadSpoolEnv } from './upload-spool'
+
+type Storage = StorageService['Service']
+
+/**
+ * The storage service, forgetting the image variants of every key it deletes
+ * or writes over, whichever door the write came through: a route, an
+ * automation step, a sweep. The download path answers a variant from the
+ * transform cache before it reaches storage, so a variant must go the moment
+ * the bytes it was made from do. Forgotten whatever the write's outcome: a
+ * failed write may have changed the bytes, and forgetting costs one transform.
+ */
+/** Forget a key's image variants once the write on it ends, however it ends. */
+const forget = (key: string) => Effect.ensuring(Effect.sync(() => evictTransformCacheForKey(key)))
+
+export const forgettingVariantsOnWrite = (storage: Storage): Storage =>
+  StorageService.of({
+    ...storage,
+    upload: (key, content, mimeType, target) =>
+      storage.upload(key, content, mimeType, target).pipe(forget(key)),
+    delete: (key, bucket) => storage.delete(key, bucket).pipe(forget(key)),
+    deleteUncataloguedBytes: (key) => storage.deleteUncataloguedBytes(key).pipe(forget(key)),
+  })
 
 /**
  * `parseStorageEnvConfig()` applies the dialect-aware defaults (PostgreSQL with
@@ -45,9 +68,11 @@ export const StorageServiceLive = Layer.effect(
     const config = parseStorageEnvConfig(process.env)
     const database = yield* Database
     const { client } = database
-    if (config.provider === 's3') return yield* makeS3Storage(config, client)
-    if (config.provider === 'local') return yield* makeLocalStorage(config.directory, client)
+    if (config.provider === 's3')
+      return forgettingVariantsOnWrite(yield* makeS3Storage(config, client))
+    if (config.provider === 'local')
+      return forgettingVariantsOnWrite(yield* makeLocalStorage(config.directory, client))
     // Auto-fallback: bytea (DATABASE_URL is set).
-    return yield* makeByteaStorage(database)
+    return forgettingVariantsOnWrite(yield* makeByteaStorage(database))
   })
 )

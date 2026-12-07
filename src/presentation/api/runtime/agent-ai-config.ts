@@ -18,12 +18,13 @@
  * default" (`AI_MODEL`, else `llama3.1` on Ollama).
  */
 
+import type { ProcessEnvShape } from '@/application/ports/services/process-env'
 import type { Agent } from '@/domain/models/app/agents/agent'
 
 /**
  * Resolve the effective request temperature using the shared precedence:
  *  1. the agent's `temperature` override;
- *  2. the `AI_TEMPERATURE` env var;
+ *  2. `AI_TEMPERATURE` in `env`, the caller's environment;
  *  3. `fallback` — the caller's own default policy when neither is set.
  *
  * Callers that want "send a temperature only when configured" pass
@@ -34,17 +35,23 @@ import type { Agent } from '@/domain/models/app/agents/agent'
  * numeric fallback yields `number`, an `undefined` fallback yields
  * `number | undefined`.
  */
-export function resolveAgentTemperature(agent: Agent, fallback: number): number
 export function resolveAgentTemperature(
   agent: Agent,
-  fallback: number | undefined
+  fallback: number,
+  env: ProcessEnvShape
+): number
+export function resolveAgentTemperature(
+  agent: Agent,
+  fallback: number | undefined,
+  env: ProcessEnvShape
 ): number | undefined
 export function resolveAgentTemperature(
   agent: Agent,
-  fallback: number | undefined
+  fallback: number | undefined,
+  env: ProcessEnvShape
 ): number | undefined {
   if (agent.temperature !== undefined) return agent.temperature
-  const envTemp = process.env.AI_TEMPERATURE
+  const envTemp = env['AI_TEMPERATURE']
   if (envTemp !== undefined) {
     const parsed = Number(envTemp)
     if (Number.isFinite(parsed)) return parsed

@@ -22,6 +22,7 @@
  */
 
 import { Data, Effect } from 'effect'
+import { closeLiveConnectionsOnGrantChange } from '@/application/use-cases/auth/close-live-connections'
 import { recordAttributesChange } from '@/application/use-cases/auth/record-user-acts'
 import { NotFoundError, ValidationError } from '@/domain/errors'
 import {
@@ -32,7 +33,6 @@ import {
   storedAttributesOf,
   validateAttributeWrite,
 } from '@/domain/models/app/auth/attributes-validation'
-import { closeUserConnections } from '@/infrastructure/realtime/connection-counter'
 import {
   answerFailures,
   respondWith,
@@ -94,7 +94,7 @@ const setUserAttributes = Effect.fn('auth.set-user-attributes')(function* (
     ctx.internalAdapter.updateUser(userId, { attributes: verdict.values })
   )
   // A live connection whose rows the values decided is closed, as a role change closes it.
-  closeUserConnections(userId)
+  yield* closeLiveConnectionsOnGrantChange(userId)
   return yield* respondWith(
     c,
     Effect.succeed({ success: true as const, userId, attributes: verdict.values }),

@@ -4,13 +4,7 @@
 
 > Generated from the Sovrium schema by scripts/build/generate-skill-references.ts — do not edit. It carries no version on purpose: when it and the binary you run disagree, the binary is right.
 
-Every option of the app's own AI agents, and of the AI access a table or an automation grants, with the command that prints its full entry from the binary you run. Providers, models and speech-to-text are environment variables: `sovrium docs configuration/env-vars-ai`.
-
-## Contents
-
-- [`agents[]`](#agents)
-- [`tables[].aiAccess`](#tablesaiaccess)
-- [`automations[].aiAccess`](#automationsaiaccess)
+Every option of the app's own AI agents, with the command that prints its full entry from the binary you run. Providers, models and speech-to-text are environment variables: `sovrium docs configuration/env-vars-ai`.
 
 ## `agents[]`
 
@@ -19,7 +13,7 @@ Every option of the app's own AI agents, and of the AI access a table or an auto
 | `sovrium docs config agents[]` | object | Complete AI agent configuration including identity, model parameters, approval workflows, tool access, limits, permissions, and scheduling. |
 | `sovrium docs config agents[].name` | string | Unique kebab-case identifier for this agent |
 | `sovrium docs config agents[].description` | string | What this agent is for, in one line (up to 2,000 characters, no line break). The operator console draws it under the agent name, and the admin agents list carries it on the agent item. Display text only: the agent never reads it, so it is not a prompt; write instructions in `systemPrompt`. |
-| `sovrium docs config agents[].role` | string | Auth role this agent operates as (must exist in auth.roles) |
+| `sovrium docs config agents[].role` | string | The role an unattended run (a schedule, an automation step) acts as; it must exist in `auth.roles`. In a chat the agent acts as the person talking to it, with that person’s tables, and this role still sets its rate limit and the level an approval escalates from. |
 | `sovrium docs config agents[].temperature` | number | Temperature override for LLM responses (0-1 inclusive) |
 | `sovrium docs config agents[].maxTokens` | number | Maximum output tokens override (positive integer) |
 | `sovrium docs config agents[].systemPrompt` | string | System prompt defining agent personality and behavioral rules |
@@ -34,10 +28,10 @@ Every option of the app's own AI agents, and of the AI access a table or an auto
 | `sovrium docs config agents[].approval.escalation` | object | Escalation configuration for pending approval requests. |
 | `sovrium docs config agents[].approval.escalation.after` | number | Seconds before escalation triggers (must be less than timeout) |
 | `sovrium docs config agents[].approval.escalation.to` | string | Role to escalate to (must reference a role defined in auth.roles) |
-| `sovrium docs config agents[].tools` | object | Tool allowlist defining which tables and actions an agent can access. Implements double-gate security (RBAC + allowlist). |
-| `sovrium docs config agents[].tools.tables` | array | Table names the agent can access (must reference tables defined in the schema) |
-| `sovrium docs config agents[].tools.tables[]` | string | Table name the agent can access |
-| `sovrium docs config agents[].tools.actions` | array | Action types the agent can perform |
+| `sovrium docs config agents[].tools` | object | What an unattended run of the agent may use, within its `role`: the tables and the actions. In a chat the agent uses the person’s tables, and `actions` still decides its non-data actions. |
+| `sovrium docs config agents[].tools.tables` | array | Tables an unattended run (a schedule, an automation step) may use, within the agent’s `role`. In a chat the agent uses the person’s tables instead: every table that person may use, whether listed here or not. Each name must be a table of the app. |
+| `sovrium docs config agents[].tools.tables[]` | string | Table name an unattended run of the agent may use |
+| `sovrium docs config agents[].tools.actions` | array | Action types the agent may perform. The `record.*` actions bind unattended runs only: in a chat the data tools follow the person’s tables. The other actions (email, HTTP, AI, files, browser, manual, state, auth) are the agent’s in a chat as in an unattended run. |
 | `sovrium docs config agents[].tools.actions[]` | enum | Action type the agent can perform (type.operator format) |
 | `sovrium docs config agents[].tools.browser` | object | The hosts and stored sessions an agent granted `browser.use` may reach. Required with `browser.use`, refused without it. |
 | `sovrium docs config agents[].tools.browser.allowedHosts` | array | Every host the browser may reach for this agent. A start address on another host is refused, and a request any page makes to another host is blocked, whatever a page tells the agent. |
@@ -91,39 +85,3 @@ Every option of the app's own AI agents, and of the AI access a table or an auto
 | `sovrium docs config agents[].embed.enabled` | boolean | Lets the agent be opened as a chat widget on another website by the launcher script `/agents/embed.js`. The sites allowed to show it are named by the operator in `SOVRIUM_AGENT_EMBED_ORIGINS`; until one is named, no other site may frame it. An embedded agent answers visitors who are not signed in. |
 | `sovrium docs config agents[].embed.title` | string | The title shown at the top of the widget. |
 | `sovrium docs config agents[].embed.greeting` | string | The first message the widget shows, before the visitor writes. |
-
-## `tables[].aiAccess`
-
-| Option | Kind | What it does |
-| --- | --- | --- |
-| `sovrium docs config tables[].aiAccess` | boolean \| object | Per-entity declaration of MCP/AI exposure intent. Boolean shorthand (true = enabled with defaults) or rich config object. Schema author declares; operator activates via MCP_ENABLED env var. |
-| `sovrium docs config tables[].aiAccess.description` | string | Hand-written description shown to the AI client. Overrides auto-generated descriptions. The single biggest UX lever for steering AI behavior: explain when to use this tool, what context the AI needs, and any non-obvious constraints. |
-| `sovrium docs config tables[].aiAccess.operations` | array | Subset of CRUD operations to expose. Defaults to all 5 (read, list, create, update, delete) for tables. Automations and actions ignore this field; they expose a single invocation tool. |
-| `sovrium docs config tables[].aiAccess.operations[]` | enum | One CRUD operation to expose as a tool: `read` and `list` are the two reads, `create`, `update` and `delete` the three writes. |
-| `sovrium docs config tables[].aiAccess.fieldExposure` | enum | Field exposure mode. Defaults to permissioned (only fields the connecting role can read/write per RBAC). |
-| `sovrium docs config tables[].aiAccess.whitelistFields` | array | Fields to expose when fieldExposure=whitelist. Required and must be non-empty when fieldExposure=whitelist; ignored otherwise. |
-| `sovrium docs config tables[].aiAccess.whitelistFields[]` | string | One field name to expose, spelled as the table declares it. |
-| `sovrium docs config tables[].aiAccess.annotations` | object | Risk hints exposed to MCP clients to drive auto-approve vs. confirmation UX. Optional; sensible defaults are derived from the operation type when unset. |
-| `sovrium docs config tables[].aiAccess.annotations.readOnly` | boolean | Marks the table's tools as read-only for MCP clients (readOnlyHint), which may then run them without asking. Applies only when every exposed operation is read or list; on a table that also exposes create, update or delete, read tools are always read-only and write tools never are, whatever this says. |
-| `sovrium docs config tables[].aiAccess.annotations.destructive` | boolean | Tool performs destructive operations (delete, send email, charge card); clients should require explicit confirmation. Maps to MCP destructiveHint. |
-| `sovrium docs config tables[].aiAccess.annotations.idempotent` | boolean | Calling the tool twice with the same args is safe (no duplicate side effects). Maps to MCP idempotentHint. |
-| `sovrium docs config tables[].aiAccess.annotations.openWorld` | boolean | Tool reaches outside the local app (external API, network call). Maps to MCP openWorldHint. |
-| `sovrium docs config tables[].aiAccess.requireConfirmation` | boolean | Force destructiveHint=true on the resulting MCP tool regardless of operation type. Use for automations/actions whose effects are non-reversible (e.g. sending emails) even if technically idempotent. |
-
-## `automations[].aiAccess`
-
-| Option | Kind | What it does |
-| --- | --- | --- |
-| `sovrium docs config automations[].aiAccess` | boolean \| object | Per-entity declaration of MCP/AI exposure intent. Boolean shorthand (true = enabled with defaults) or rich config object. Schema author declares; operator activates via MCP_ENABLED env var. |
-| `sovrium docs config automations[].aiAccess.description` | string | Hand-written description shown to the AI client. Overrides auto-generated descriptions. The single biggest UX lever for steering AI behavior: explain when to use this tool, what context the AI needs, and any non-obvious constraints. |
-| `sovrium docs config automations[].aiAccess.operations` | array | Subset of CRUD operations to expose. Defaults to all 5 (read, list, create, update, delete) for tables. Automations and actions ignore this field; they expose a single invocation tool. |
-| `sovrium docs config automations[].aiAccess.operations[]` | enum | One CRUD operation to expose as a tool: `read` and `list` are the two reads, `create`, `update` and `delete` the three writes. |
-| `sovrium docs config automations[].aiAccess.fieldExposure` | enum | Field exposure mode. Defaults to permissioned (only fields the connecting role can read/write per RBAC). |
-| `sovrium docs config automations[].aiAccess.whitelistFields` | array | Fields to expose when fieldExposure=whitelist. Required and must be non-empty when fieldExposure=whitelist; ignored otherwise. |
-| `sovrium docs config automations[].aiAccess.whitelistFields[]` | string | One field name to expose, spelled as the table declares it. |
-| `sovrium docs config automations[].aiAccess.annotations` | object | Risk hints exposed to MCP clients to drive auto-approve vs. confirmation UX. Optional; sensible defaults are derived from the operation type when unset. |
-| `sovrium docs config automations[].aiAccess.annotations.readOnly` | boolean | Marks the table's tools as read-only for MCP clients (readOnlyHint), which may then run them without asking. Applies only when every exposed operation is read or list; on a table that also exposes create, update or delete, read tools are always read-only and write tools never are, whatever this says. |
-| `sovrium docs config automations[].aiAccess.annotations.destructive` | boolean | Tool performs destructive operations (delete, send email, charge card); clients should require explicit confirmation. Maps to MCP destructiveHint. |
-| `sovrium docs config automations[].aiAccess.annotations.idempotent` | boolean | Calling the tool twice with the same args is safe (no duplicate side effects). Maps to MCP idempotentHint. |
-| `sovrium docs config automations[].aiAccess.annotations.openWorld` | boolean | Tool reaches outside the local app (external API, network call). Maps to MCP openWorldHint. |
-| `sovrium docs config automations[].aiAccess.requireConfirmation` | boolean | Force destructiveHint=true on the resulting MCP tool regardless of operation type. Use for automations/actions whose effects are non-reversible (e.g. sending emails) even if technically idempotent. |

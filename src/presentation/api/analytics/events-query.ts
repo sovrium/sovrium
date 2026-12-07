@@ -19,7 +19,7 @@
  */
 
 import { Effect } from 'effect'
-import { AnalyticsRepository } from '@/application/ports/repositories/analytics/analytics-repository'
+import { queryEvents } from '@/application/use-cases/analytics/query-events'
 import { analyticsRangeEnd } from '@/domain/models/app/analytics/analytics-range-service'
 import { toEventsResponse } from '@/presentation/api/analytics/events-response'
 import type { AnalyticsProfile } from '@/domain/models/app/analytics/analytics-profile-service'
@@ -101,18 +101,16 @@ export const refusesEventType = (c: Context, profile: AnalyticsProfile): boolean
 }
 
 /**
- * The events read, as an Effect declaring `AnalyticsRepository` in its `R`.
- *
- * The requirement is DECLARED here and discharged at the call site, which is
- * the shape E1 asks for. A page the response schema refuses fails like a failed
- * read. Under `audience-only` the read is pinned to custom events, so the
+ * The events read through the `queryEvents` use-case, shaped through the
+ * endpoint's published contract. The use-case DECLARES `AnalyticsRepository`
+ * in its `R`, discharged at the call site, which is the shape E1 asks for. A
+ * page the response schema refuses fails like a failed read. Under `audience-only` the read is pinned to custom events, so the
  * page's `total` counts them alone, and their identifiers are withheld.
  */
 export const readEvents = (appName: string, params: EventsQuery, profile: AnalyticsProfile) =>
   Effect.gen(function* () {
-    const repo = yield* AnalyticsRepository
     const audienceOnly = profile === 'audience-only'
-    const page = yield* repo.listEvents({
+    const page = yield* queryEvents({
       appName,
       eventType: audienceOnly ? CUSTOM_EVENT_TYPE : params.eventType,
       eventName: params.eventName,

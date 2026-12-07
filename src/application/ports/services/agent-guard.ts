@@ -23,12 +23,26 @@ export interface TokenReservation {
   readonly tokens: number
 }
 
+/** Whether a check counts the attempt (the default) or only asks. */
+export interface AgentLimitCheck {
+  /** `false`: decide without recording, for a gate whose run is charged later. */
+  readonly record?: boolean
+}
+
+/** An agent's rate-limit decision. */
+export interface AgentRateDecision {
+  readonly limited: boolean
+  /** Whole seconds until the window admits the agent again (a refusal only). */
+  readonly retryAfter: number
+}
+
 /**
  * Agent Guard Port
  *
  * The process-wide counters an agent's declared limits are checked against:
- * its action rate limit, its per-minute action window, and its daily token
- * budget, reserved before each model call and settled after it. The DECISIONS
+ * its action rate limit, its per-minute action window, its in-flight task
+ * slots, and its daily token budget, reserved before each model call and
+ * settled after it. The DECISIONS
  * (what a limit resolves to, which role gets which ceiling) are domain rules;
  * this port is the state they are applied to, so every surface that runs an
  * agent counts against the same windows ([internal ref] D2).
@@ -45,6 +59,36 @@ export class AgentGuard extends Context.Service<
       readonly role: string
       readonly maxActionsPerMinute: number
     }) => Effect.Effect<AgentGuardRefusal | undefined>
+    /**
+     * The agent's action rate limit alone: the shared chat limiter, keyed by
+     * the agent's name, when the operator set `AI_CHAT_RATE_LIMIT`; the
+     * ceiling of its role otherwise. An admitted attempt is recorded unless
+     * `record` is `false`; a refused one never is.
+     */
+    readonly checkRateLimit: (
+      agent: { readonly name: string; readonly role: string },
+      options: AgentLimitCheck
+    ) => Effect.Effect<AgentRateDecision>
+    /**
+     * The agent's `maxActionsPerMinute` window alone: `true` when it is spent
+     * (the action is deferred). An admitted action is recorded unless
+     * `record` is `false`; a deferred one never is.
+     */
+    readonly checkActionWindow: (
+      agent: { readonly name: string; readonly maxActionsPerMinute: number },
+      options: AgentLimitCheck
+    ) => Effect.Effect<boolean>
+    /**
+     * Take one of the agent's `maxConcurrentTasks` slots: `false`, taking
+     * nothing, when every slot is held. A slot taken is owed one
+     * `releaseTaskSlot`.
+     */
+    readonly acquireTaskSlot: (agent: {
+      readonly name: string
+      readonly maxConcurrentTasks: number
+    }) => Effect.Effect<boolean>
+    /** Give back a slot `acquireTaskSlot` took. */
+    readonly releaseTaskSlot: (agentName: string) => Effect.Effect<void>
     /**
      * Reserve a model call's estimate of the agent's day before the call
      * starts: added only while the stored day plus the estimate stays within

@@ -6,6 +6,7 @@
  */
 
 import { isLoopbackHostname } from '@/domain/kernel/url/loopback-host'
+import { parseUrl } from '@/domain/kernel/url/parse-url'
 import { resolveBindHost } from './server-lifecycle'
 
 type Env = Readonly<Record<string, string | undefined>>
@@ -14,11 +15,7 @@ type Env = Readonly<Record<string, string | undefined>>
 const baseUrlHost = (env: Env): string | undefined => {
   const raw = env['BASE_URL']?.trim() ?? ''
   if (raw === '') return undefined
-  try {
-    return new URL(raw).hostname
-  } catch {
-    return undefined
-  }
+  return parseUrl(raw)?.hostname
 }
 
 /**

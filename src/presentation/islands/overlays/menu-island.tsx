@@ -33,11 +33,11 @@ const NO_MENU_ITEMS: readonly MenuItem[] = []
  * panel (Base UI's default 0 snaps it shut). The `group` marker drives the
  * chevron's rotate-on-open. `host` is where the menu sits on the page — the
  * popup is portaled out of it — so an item's `close` finds the overlay around it.
+ * The panel opens below the trigger, start-aligned; the config does not choose
+ * the side, and Base UI flips it at the viewport edge.
  */
 export default function MenuIsland({
   menuItems = NO_MENU_ITEMS,
-  floatingSide = 'bottom',
-  floatingAlign = 'start',
   footerContent,
   popupVariant = 'default',
   openOnHover,
@@ -62,8 +62,8 @@ export default function MenuIsland({
         />
         <MenuPanel
           menuItems={shownItems}
-          floatingSide={floatingSide}
-          floatingAlign={floatingAlign}
+          floatingSide="bottom"
+          floatingAlign="start"
           popupVariant={popupVariant}
           footerContent={footerContent}
           host={host}

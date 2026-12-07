@@ -24,6 +24,7 @@
  */
 
 import { Effect } from 'effect'
+import { forgettingImageVariants } from '@/application/use-cases/buckets/image-variants'
 import { BookingTimesUnavailableError } from '@/application/use-cases/forms/booking-busy-times-program'
 import { bookingEventFile } from '@/application/use-cases/forms/booking-event-program'
 import {
@@ -44,7 +45,6 @@ import { bookingAnswerOf } from '@/domain/models/app/forms/form-booking-answer-s
 import { bookingSequence } from '@/domain/models/app/forms/form-booking-words-service'
 import { hashAccessToken, issueAccessToken } from '@/infrastructure/forms/access-token'
 import { isEmailConfigured } from '@/infrastructure/process/env'
-import { evictTransformCacheForKey } from '@/infrastructure/storage/transform-cache'
 import { isOwnOrigin } from '@/presentation/api/middleware/cross-site-request-guard'
 import { shapedJson } from '@/presentation/api/runtime/run-effect'
 import { validateRequest } from '@/presentation/api/runtime/validate-request'
@@ -260,10 +260,9 @@ const handleCancel = (c: Context, app: App, render: BookingPageRenderer) =>
     Effect.gen(function* () {
       const opened = yield* openedFor(c, app, deadLink)
       if (opened instanceof Response) return opened
-      const done = yield* cancelBookingProgram({
+      const done = yield* forgettingImageVariants(cancelBookingProgram)({
         app,
         opened,
-        forgetDerivedVariants: evictTransformCacheForKey,
       }).pipe(Effect.catchTag('BookingLinkDeadError', () => Effect.void))
       if (done === undefined) return deadLink(c)
       const zone = zoneOf(opened)
@@ -313,13 +312,12 @@ const handleReschedule = (c: Context, app: App) =>
       const answer = yield* Effect.promise(() => moveAnswerOf(c))
       if (answer instanceof Response) return answer
       const next = issueAccessToken()
-      const moved = yield* rescheduleBookingProgram({
+      const moved = yield* forgettingImageVariants(rescheduleBookingProgram)({
         app,
         opened,
         start: answer.start,
         timezone: answer.timezone,
         nextDigest: next.hash,
-        forgetDerivedVariants: evictTransformCacheForKey,
       }).pipe(Effect.result)
       if (moved._tag === 'Failure') return moveRefusal(c, moved.failure)
       if (moved.success === undefined) return deadLink(c)

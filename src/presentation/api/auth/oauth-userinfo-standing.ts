@@ -11,27 +11,29 @@
  *
  * The endpoint takes an OAuth access token, which the account gate cannot
  * judge (`getSession` does not resolve one). So the profile is asked of Better
- * Auth first, and the account its `sub` names is then judged by the same two
- * rules `/mcp` applies to a token (`runtime/oauth-caller-standing.ts`): from
- * an address the account's network rules do not allow on the `api` surface,
- * the request is answered as the same request carrying no token; an account
- * that must still enrol a second factor is answered the canonical 404. The
- * profile Better Auth produced is discarded either way.
+ * Auth first, and the account its `sub` names is then judged by the same
+ * rules `/mcp` applies to a token (`runtime/oauth-caller-standing.ts`): a
+ * banned account, an account outside the allowed email domains, or a request
+ * from an address the account's network rules do not allow on the `api`
+ * surface, is answered as the same request carrying no token; an account that
+ * must still enrol a second factor is answered the canonical 404. The profile
+ * Better Auth produced is discarded either way. So is the profile of a token
+ * whose connection has ended (a disconnect, a ban, a password reset).
  *
- * Mounted only when the app declares one of those rules, ahead of Better
- * Auth's catch-all.
+ * A ban can apply to any app with sign-in, so the check runs wherever the auth
+ * routes are mounted, ahead of Better Auth's catch-all: one account read per
+ * served profile.
  */
 
 import { Effect } from 'effect'
-import { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
-import { restrictsEmailDomains } from '@/domain/models/app/auth/allowed-email-domains-service'
-import { networkRulesOf } from '@/domain/models/app/auth/network-access-service'
-import { twoFactorRequirementOf } from '@/domain/models/app/auth/two-factor-requirement-service'
+import { findTokenSubject } from '@/application/use-cases/auth/oauth-caller-standing'
 import { logError } from '@/infrastructure/logging/logger'
 import { runDomainPromise } from '@/infrastructure/logging/request-effect'
+import { presentedTokenStands } from '@/presentation/api/auth/oauth-token-standing'
 import {
   refusedOAuthCallerAnswer,
   withoutCredential,
+  type OAuthRefusalAnswers,
   type OAuthSubjectRow,
 } from '@/presentation/api/runtime/oauth-caller-standing'
 import type { App } from '@/domain/models/app'
@@ -57,10 +59,7 @@ const profileSubject = async (response: Response): Promise<string | undefined> =
 const subjectRow = (c: Context, subject: string): Promise<OAuthSubjectRow | undefined> =>
   runDomainPromise(
     c,
-    Effect.gen(function* () {
-      const authRepository = yield* AuthRepository
-      return yield* authRepository.findUserRole(subject)
-    }).pipe(
+    findTokenSubject(subject).pipe(
       Effect.tapCause((cause) =>
         Effect.sync(() => logError('[oauth-userinfo] subject lookup failed', cause))
       ),
@@ -69,17 +68,45 @@ const subjectRow = (c: Context, subject: string): Promise<OAuthSubjectRow | unde
     )
   )
 
+/**
+ * The access token the provider reads from the request, read the provider's
+ * way: the `Authorization` header (`Bearer` or `DPoP`), else the LAST posted
+ * `access_token`, as the provider keeps the last of a repeated form field.
+ * Reading the first instead would let `access_token=x&access_token=<token>`
+ * have one token judged and another served. `undefined` when nothing is read
+ * the provider's way, which a served profile then refuses.
+ */
+export const presentedUserinfoToken = async (request: Request): Promise<string | undefined> => {
+  const authorization = (request.headers.get('authorization') ?? '').trim()
+  const header = /^(Bearer|DPoP)\s+(.+)$/i.exec(authorization)
+  if (header !== null) return header[2]!.trim()
+  if (authorization !== '' || request.method !== 'POST') return undefined
+  const form = await request.formData().catch(() => undefined)
+  const posted = form?.getAll('access_token').at(-1)
+  return typeof posted === 'string' && posted !== '' ? posted : undefined
+}
+
+/**
+ * Whether the connection a served profile's token was issued on still stands
+ * (`oauth-token-standing.ts`), as `/mcp` judges it. An opaque token
+ * is judged by its stored row against the person's consents. A profile served
+ * for a token this cannot read is refused: the provider never serves one
+ * without a token, so an unread token is one read differently, never none.
+ */
+const connectionStands = async (c: Context): Promise<boolean> => {
+  const token = await presentedUserinfoToken(c.req.raw.clone())
+  return token !== undefined && presentedTokenStands(c, token)
+}
+
 /** Serve the profile endpoint, holding the account its token names to the app's access rules. */
 export const setupOauthUserinfoStanding = (
   honoApp: Readonly<Hono>,
   authInstance: Readonly<ReturnType<typeof createAuthInstance>>,
-  app?: App
+  app?: App,
+  refusedHere?: OAuthRefusalAnswers['refusedHere']
 ): Readonly<Hono> => {
-  const declaresRules =
-    networkRulesOf(app?.auth).length > 0 ||
-    twoFactorRequirementOf(app?.auth) !== undefined ||
-    restrictsEmailDomains(app?.auth)
-  if (app === undefined || !declaresRules) return honoApp
+  // `setupAuthRoutes` mounts this only for an app with an `auth` block.
+  if (app === undefined) return honoApp
   const answerWithoutToken = (c: Context) => () =>
     authInstance.handler(withoutCredential(c.req.raw))
   return honoApp.on(['GET', 'POST'], USERINFO_PATH, async (c) => {
@@ -87,7 +114,8 @@ export const setupOauthUserinfoStanding = (
     const subject = await profileSubject(answered)
     if (subject === undefined) return answered
     const row = await subjectRow(c, subject)
-    if (row === undefined) return answerWithoutToken(c)()
-    return (await refusedOAuthCallerAnswer(c, app, row, answerWithoutToken(c))) ?? answered
+    if (row === undefined || !(await connectionStands(c))) return answerWithoutToken(c)()
+    const answers = { answerWithoutToken: answerWithoutToken(c), refusedHere }
+    return (await refusedOAuthCallerAnswer(c, app, { ...row, id: subject }, answers)) ?? answered
   })
 }

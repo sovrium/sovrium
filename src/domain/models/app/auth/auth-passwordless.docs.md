@@ -76,6 +76,8 @@ A password-reset request form (`method: resetPassword`) takes the same success p
 
 An opened link goes to the way back the sign-in page was opened with, then to the form's `onSuccess.navigate`, then to `auth.landingPath`, then to `/`.
 
+A link asked for on a page an application's sign-in request opened continues that request instead (see **OAuth Server**). The request is checked again when the link is opened: one altered on the way or past its lifetime is dropped, and the link lands as above. When the account owes its second step, the link stops at the sign-in page with the request kept, and checking the code there continues it.
+
 :::details When a link has expired or was already used
 
 - It brings the reader back to the page she asked for it on, with her way back kept, and that page says the link has expired. Ask for a new link there.

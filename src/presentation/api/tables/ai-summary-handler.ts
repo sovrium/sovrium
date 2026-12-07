@@ -31,6 +31,7 @@
  */
 
 import { Effect } from 'effect'
+import { ProcessEnv } from '@/application/ports/services/process-env'
 import { writeViewSummary } from '@/application/use-cases/agents/view-summary'
 import { aiSummaryRequestSchema, aiSummaryResponseSchema } from '@/domain/models/api/ai/summaries'
 import { ApiErrorCode } from '@/domain/models/api/error'
@@ -54,6 +55,7 @@ import { logError } from '@/infrastructure/logging/logger'
 import { agentCallRefusalResponse } from '@/presentation/api/runtime/agent-call-refusal'
 import { errorBody, notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import { answerFailures, runHandlerEffect, shapedJson } from '@/presentation/api/runtime/run-effect'
 import { validateRequest } from '@/presentation/api/runtime/validate-request'
 import {
@@ -155,7 +157,7 @@ const summaryAsk = (
     table,
     view: view === undefined || columns === undefined ? view : { ...view, fields: [...columns] },
     reader,
-    maxRows: parseSovriumAiSummaryMaxRows(process.env),
+    maxRows: parseSovriumAiSummaryMaxRows(requestEnv(c)),
     visibleFields: columns,
   }
 }
@@ -175,7 +177,11 @@ const summarise = (c: Context, app: App, admitted: AdmittedAiAction, body: AiSum
     const read = yield* readAdmittedExportRows(scoped, gate)
     if (read instanceof Response) return notFound(c)
     const all = summaryGrid(read)
-    const rows = summaryRowsWithin(all.header, all.rows, parseSovriumAiSummaryMaxChars(process.env))
+    const rows = summaryRowsWithin(
+      all.header,
+      all.rows,
+      parseSovriumAiSummaryMaxChars(yield* ProcessEnv)
+    )
     const grid = { header: all.header, rows }
     const chargeMember = yield* aiMemberCharge(admitted)
     const source = `Table '${table.name}'${view === undefined ? '' : `, view '${view.name}'`}.`
@@ -220,7 +226,7 @@ export async function handleAiSummary(
     )
   }
   if (app === undefined) return notFound(c)
-  if (!isAiProviderConfigured(process.env)) {
+  if (!isAiProviderConfigured(requestEnv(c))) {
     return c.json(
       errorBody({
         error: 'AI provider not configured — the assistant is currently unavailable.',

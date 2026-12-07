@@ -31,6 +31,7 @@ import { lstat, readdir } from 'node:fs/promises'
 import { basename, extname, join, relative, resolve } from 'node:path'
 import { Schema } from 'effect'
 import { refuse } from '@/cli/commands/app-prelude'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { normaliseSourcePath } from '@/domain/models/app/design/adapters/import/dtcg-import-service'
 import { addressForDisplay } from '@/domain/models/import/capability-url-service'
 import {
@@ -94,15 +95,8 @@ const decodeManifest = Schema.decodeUnknownResult(ImportSnapshotManifestSchema)
 
 const readManifest = async (folder: string, display: string): Promise<ImportSnapshotManifest> => {
   const text = await Bun.file(join(folder, IMPORT_SNAPSHOT_MANIFEST)).text()
-  const parsed = (() => {
-    try {
-      return JSON.parse(text) as unknown
-    } catch {
-      // Not JSON at all: reported as an unreadable manifest just below.
-      return undefined
-    }
-  })()
-  const decoded = decodeManifest(parsed)
+  // Not JSON at all (`undefined`): reported as an unreadable manifest just below.
+  const decoded = decodeManifest(parseJsonText(text))
   if (decoded._tag === 'Failure') {
     return refuse(
       `Error: "${display}/${IMPORT_SNAPSHOT_MANIFEST}" is not a snapshot manifest the import reads.\n\n` +

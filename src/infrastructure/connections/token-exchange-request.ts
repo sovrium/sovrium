@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { OAUTH_CALLBACK_TIMEOUT_MS } from '@/domain/kernel/time/timeouts'
 import {
   guardedFetch,
@@ -81,7 +82,8 @@ export const requestExchangedToken = async (
       return { ok: false, error: `token_endpoint_${range}_${String(response.status)}` }
     }
     if (response.truncated) return { ok: false, error: 'token_response_too_large' }
-    const answer: unknown = JSON.parse(guardedText(response))
+    const answer = parseJsonText(guardedText(response))
+    if (answer === undefined) return { ok: false, error: 'token_request_failed' }
     const token = readPath(answer, request.tokenPath)
     if (typeof token !== 'string' || token === '') {
       return { ok: false, error: 'token_response_missing_token' }

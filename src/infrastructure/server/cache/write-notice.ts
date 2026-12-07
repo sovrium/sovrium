@@ -6,6 +6,7 @@
  */
 
 import { Data, Effect } from 'effect'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import {
   CREATE_NOTIFICATION_KEY_TABLE,
   freshNotificationKey,
@@ -86,16 +87,12 @@ export const readWriteNotice = (
 ): WriteNotice | undefined => {
   const payload = verifiedPayload(key, raw)
   if (payload === undefined) return undefined
-  try {
-    const parsed: unknown = JSON.parse(payload)
-    if (typeof parsed !== 'object' || parsed === null) return undefined
-    const body = parsed as { readonly t?: unknown; readonly all?: unknown }
-    if (body.all === true) return { kind: 'all' }
-    return isTableList(body.t) && body.t.length > 0 ? { kind: 'tables', tables: body.t } : undefined
-  } catch {
-    // A payload that is not JSON was signed by no notice this module writes.
-    return undefined
-  }
+  // A payload that is not JSON was signed by no notice this module writes.
+  const parsed = parseJsonText(payload)
+  if (typeof parsed !== 'object' || parsed === null) return undefined
+  const body = parsed as { readonly t?: unknown; readonly all?: unknown }
+  if (body.all === true) return { kind: 'all' }
+  return isTableList(body.t) && body.t.length > 0 ? { kind: 'tables', tables: body.t } : undefined
 }
 
 /**

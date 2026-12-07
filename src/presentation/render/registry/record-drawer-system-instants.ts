@@ -5,6 +5,8 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+
 /** The instant types a drawer entry prints as a date-time. */
 const INSTANT_ENTRY_TYPES: ReadonlySet<string> = new Set([
   'datetime',
@@ -19,8 +21,8 @@ const INSTANT_ENTRY_TYPES: ReadonlySet<string> = new Set([
  * the only way its grid prints the instant, and the drawer prints it the same.
  */
 export function withSystemDateTime(entry: unknown, system: boolean): unknown {
-  if (!system || typeof entry !== 'object' || entry === null) return entry
-  const { type } = entry as Readonly<Record<string, unknown>>
+  if (!system || !isRecord(entry)) return entry
+  const { type } = entry
   return typeof type === 'string' && INSTANT_ENTRY_TYPES.has(type)
     ? { ...entry, format: 'datetime' }
     : entry

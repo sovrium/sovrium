@@ -25,6 +25,7 @@ import {
   AdminReadHost,
   type AdminReadHostFactory,
 } from '@/application/ports/services/admin-read-host'
+import { ProcessEnv, type ProcessEnvShape } from '@/application/ports/services/process-env'
 import { resolveRuntimeLabel } from '@/domain/models/process-env/database/database-dialect'
 import { exportRecordsToCsv } from '@/infrastructure/export/csv-exporter'
 import { readIssueReportFacts } from '@/infrastructure/logging/issue-report-facts'
@@ -55,8 +56,8 @@ const instanceStartedAt = (): string => onDevTimeline(readServerBootInstant()).t
  * built without commit injection) or when it is not a valid 7-40-char hex
  * fragment — both are accepted by the response schema regex.
  */
-const buildCommit = (): string => {
-  const sha = process.env['SOVRIUM_COMMIT_SHA']
+const buildCommit = (env: ProcessEnvShape): string => {
+  const sha = env['SOVRIUM_COMMIT_SHA']
   return typeof sha === 'string' && /^[0-9a-f]{7,40}$/.test(sha) ? sha : 'unknown'
 }
 
@@ -69,10 +70,11 @@ const buildCommit = (): string => {
 const configVersion: Effect.Effect<ConfigVersionResponse> = Effect.gen(function* () {
   // effect-promise: total -- getSovriumVersion falls back to package.json and then to '0.0.0', and never rejects
   const version = yield* Effect.promise(() => getSovriumVersion())
+  const env = yield* ProcessEnv
   return {
     version,
-    commit: buildCommit(),
-    runtime: resolveRuntimeLabel(process.env),
+    commit: buildCommit(env),
+    runtime: resolveRuntimeLabel(env),
     nodeVersion: Bun.version,
     startedAt: instanceStartedAt(),
   }

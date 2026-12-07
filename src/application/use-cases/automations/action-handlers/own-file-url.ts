@@ -35,6 +35,7 @@
  */
 
 import { Effect, Option } from 'effect'
+import { ProcessEnv, type ProcessEnvShape } from '@/application/ports/services/process-env'
 import {
   isStorageObjectNotFound,
   StorageService,
@@ -42,7 +43,8 @@ import {
   type StorageError,
 } from '@/application/ports/services/storage-service'
 import { verifiedDownloadBinding } from '@/application/use-cases/buckets/signed-download-binding'
-import { decodeSegment, parseBucketFileUrl } from '@/domain/kernel/url/bucket-file-url'
+import { parseBucketFileUrl } from '@/domain/kernel/url/bucket-file-url'
+import { decodeSegment, parseUrl } from '@/domain/kernel/url/parse-url'
 import { logError } from '@/infrastructure/logging/logger'
 import type { RunWrittenFiles } from './run-written-files'
 
@@ -51,16 +53,19 @@ const FILES_PATH = /^\/api\/buckets\/[^/]+\/files\/.+$/
 
 /** `text` read as an http(s) URL; `undefined` for anything else. */
 export const httpUrlOf = (text: string): Readonly<URL> | undefined => {
-  try {
-    const url = new URL(text)
-    return /^https?:$/.test(url.protocol) ? url : undefined
-  } catch {
-    return undefined
-  }
+  const url = parseUrl(text)
+  return url !== undefined && /^https?:$/.test(url.protocol) ? url : undefined
 }
 
-/** The key a signed download link the app minted names, while it is valid; else `undefined`. */
-export const signedLinkKey = (url: Readonly<URL>, now: number): string | undefined => {
+/**
+ * The key a signed download link the app minted names, while it is valid; else
+ * `undefined`. `env` holds the signing secret.
+ */
+export const signedLinkKey = (
+  url: Readonly<URL>,
+  now: number,
+  env: ProcessEnvShape
+): string | undefined => {
   const bucket = SIGNED_PATH.exec(url.pathname)?.[1]
   if (bucket === undefined) return undefined
   const query = Object.fromEntries(url.searchParams.entries())
@@ -68,10 +73,8 @@ export const signedLinkKey = (url: Readonly<URL>, now: number): string | undefin
   const expires = Number(query['expires'])
   if (!path || !token || !Number.isFinite(expires) || query['op'] === 'upload') return undefined
   if (now > expires) return undefined
-  return verifiedDownloadBinding(query, { bucket: decodeSegment(bucket), path, expires }, token) ===
-    undefined
-    ? undefined
-    : path
+  const binding = { bucket: decodeSegment(bucket), path, expires }
+  return verifiedDownloadBinding(query, binding, token, env) === undefined ? undefined : path
 }
 
 /** The key a bucket file URL names, decoded as the files route decodes it, on any host. */
@@ -120,7 +123,7 @@ export const ownStoredKeyOfUrl = (
   Effect.gen(function* () {
     const url = httpUrlOf(source)
     if (url === undefined) return undefined
-    const signed = signedLinkKey(url, Date.now())
+    const signed = signedLinkKey(url, Date.now(), yield* ProcessEnv)
     if (signed !== undefined) return signed
     const key = filesUrlKey(url)
     if (key === undefined) return undefined

@@ -6,6 +6,7 @@
  */
 
 import { Context, Data } from 'effect'
+import type { EndedOAuthConnections } from './oauth-connection-repository'
 import type { UserStanding } from './user-standing'
 import type { Effect } from 'effect'
 
@@ -237,8 +238,10 @@ export class AuthRepository extends Context.Service<
     ) => Effect.Effect<string | undefined, AuthDatabaseError>
     /** Write a ban: `banned = true`, and `ban_reason` only when a reason is supplied. */
     readonly banUser: (userId: string, reason?: string) => Effect.Effect<void, AuthDatabaseError>
-    /** Sign an account out everywhere: every session ends and its live connections close. */
-    readonly endUserSessions: (userId: string) => Effect.Effect<void, AuthDatabaseError>
+    /** End a banned account's sessions, live and OAuth connections; answers the OAuth ones ended. */
+    readonly endUserSessions: (userId: string) => EndedOAuthConnections<AuthDatabaseError>
+    /** End the account's OAuth connections alone, before its ban is lifted; answers those ended. */
+    readonly endUserConnections: (userId: string) => EndedOAuthConnections<AuthDatabaseError>
     /**
      * Re-enable a previously banned account — the inverse of {@link banUser}.
      * Writes an explicit `banned = false` (rather than null) so the column

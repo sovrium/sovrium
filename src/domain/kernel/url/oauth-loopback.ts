@@ -23,6 +23,8 @@
  * three loopback spellings.
  */
 
+import { parseUrl } from './parse-url'
+
 /**
  * The three hosts on which a cleartext `http` redirect URI is legal — and only
  * for an `application_type: "native"` client.
@@ -51,25 +53,21 @@ const NATIVE_HTTP_LOOPBACK_HOSTS: ReadonlySet<string> = new Set(['localhost', '1
  * could resolve.
  */
 export function isNativeHttpLoopbackOrigin(origin: string): boolean {
-  try {
-    const url = new URL(origin)
-    if (url.protocol !== 'http:') return false
-    // NORMALISE the IPv6 literal to its BRACKETED spelling, which is the one
-    // RFC 8252 §7.3 names and the one the authorization server compares against.
-    //
-    // The retired builder re-bracketed unconditionally on a comment asserting
-    // that `hostname` "yields `::1` unbracketed". It does not: measured on Bun's
-    // WHATWG `URL`, `new URL('http://[::1]:5005').hostname` is already `[::1]`,
-    // so that code produced `[[::1]]`, matched nothing, and published `web` for
-    // an http loopback origin — the one value the server refuses
-    // `400 invalid_redirect_uri`. Latent because nobody serves the console on
-    // `[::1]`; caught here by the unit test that exercises all three spellings.
-    const bare = url.hostname.replace(/^\[|\]$/g, '')
-    const host = bare.includes(':') ? `[${bare}]` : bare
-    return NATIVE_HTTP_LOOPBACK_HOSTS.has(host)
-  } catch {
-    return false
-  }
+  const url = parseUrl(origin)
+  if (url?.protocol !== 'http:') return false
+  // NORMALISE the IPv6 literal to its BRACKETED spelling, which is the one
+  // RFC 8252 §7.3 names and the one the authorization server compares against.
+  //
+  // The retired builder re-bracketed unconditionally on a comment asserting
+  // that `hostname` "yields `::1` unbracketed". It does not: measured on Bun's
+  // WHATWG `URL`, `new URL('http://[::1]:5005').hostname` is already `[::1]`,
+  // so that code produced `[[::1]]`, matched nothing, and published `web` for
+  // an http loopback origin — the one value the server refuses
+  // `400 invalid_redirect_uri`. Latent because nobody serves the console on
+  // `[::1]`; caught here by the unit test that exercises all three spellings.
+  const bare = url.hostname.replace(/^\[|\]$/g, '')
+  const host = bare.includes(':') ? `[${bare}]` : bare
+  return NATIVE_HTTP_LOOPBACK_HOSTS.has(host)
 }
 
 /** The `application_type` a client registering on this origin must send. */

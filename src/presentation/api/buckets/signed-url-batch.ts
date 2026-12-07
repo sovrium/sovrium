@@ -26,6 +26,7 @@ import {
 import { buildSignedUrl, refuseUnlessSignable } from '@/presentation/api/buckets/signed-urls'
 import { storageErrorBody, notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import {
   answerFailures,
   respondWith,
@@ -180,13 +181,14 @@ function signBatchEntries(
     .find((rejection) => rejection !== undefined)
   if (pathRejection) return refused(pathRejection.message)
   const signer = { bucket: bucketConfig, uploadedBy: getSessionContext(c)?.userId }
+  const env = requestEnv(c)
   const resolved: readonly ResolvedBatchEntry[] = files.map((file) => {
     const operation = operationOf(file)
     return {
       path: pathOf(file) as string,
       operation,
       expiresInSeconds: resolveExpiresIn(file.expiresIn),
-      constraints: constraintsForSign(operation, file, signer),
+      constraints: constraintsForSign(operation, file, signer, env),
     }
   })
   if (resolved.some((entry) => entry.expiresInSeconds === undefined)) {

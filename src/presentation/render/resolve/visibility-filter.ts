@@ -184,7 +184,7 @@ function pruneChildren(node: object, rule: PruneRule): object {
   const pruned = children.flatMap((child) => (rule.keep(child) ? [pruneNode(child, rule)] : []))
   if (isSameList(pruned, children)) return node
   return {
-    ...(node as Record<string, unknown>),
+    ...node,
     children: pruned,
     ...labelsFollowingChildren(node, children as readonly unknown[], rule.keep),
   }

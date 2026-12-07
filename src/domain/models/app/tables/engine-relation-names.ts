@@ -23,7 +23,7 @@
  *   its `system_` prefix on SQLite, out of the app's way. The list stays as
  *   the place such a name would go.
  * - WARNED now: a configuration using the name works on some engine today, so
- *   it is warned about in this release and refused from 0.49.0, the way a
+ *   it is warned about in this release and refused from 0.50.0, the way a
  *   deprecated value is. A start on an engine that cannot create it is refused
  *   at once ({@link engineThatCannotCreate}).
  *
@@ -48,7 +48,7 @@
 export const REFUSED_ENGINE_RELATION_NAMES: ReadonlyMap<string, string> = new Map<string, string>()
 
 /**
- * The names warned now and refused from 0.49.0: every other engine relation
+ * The names warned now and refused from 0.50.0: every other engine relation
  * an app table could be stored under. Most are the indexes over the engine's
  * tables, which SQLite keeps in one namespace with the app's tables, letter
  * case ignored, and PostgreSQL keeps in its `auth` and `system` schemas, out
@@ -290,7 +290,7 @@ export const refusedEngineRelationOf = (stored: string): string | undefined =>
   REFUSED_ENGINE_RELATION_NAMES.get(stored.toLowerCase())
 
 /**
- * Whether `stored` is warned about now and refused from 0.49.0: one of
+ * Whether `stored` is warned about now and refused from 0.50.0: one of
  * {@link WARNED_ENGINE_RELATION_NAMES}, or a name under the prefix SQLite keeps
  * for its own objects.
  */

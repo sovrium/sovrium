@@ -20,6 +20,8 @@
  *   admins, it grants nothing.
  */
 
+import { parseJsonRecord } from '@/domain/kernel/format/json-text'
+
 /** The two languages a credential link's pages speak. */
 export type CredentialLinkLanguage = 'en' | 'fr'
 
@@ -39,14 +41,7 @@ const MAX_ID_TOKEN_LENGTH = 16_384
 const payloadOf = (idToken: string): Readonly<Record<string, unknown>> | undefined => {
   const segment = idToken.split('.')[1]
   if (segment === undefined || segment === '') return undefined
-  try {
-    const parsed: unknown = JSON.parse(Buffer.from(segment, 'base64url').toString('utf8'))
-    return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
-      ? (parsed as Readonly<Record<string, unknown>>)
-      : undefined
-  } catch {
-    return undefined
-  }
+  return parseJsonRecord(Buffer.from(segment, 'base64url').toString('utf8'))
 }
 
 /** The longest account label kept: an email address's own limit. */

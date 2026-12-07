@@ -24,6 +24,12 @@ export interface McpToolCallAuditEntry {
    */
   readonly callerId: string
   readonly callerRole: string
+  /**
+   * The stored row id of the OAuth client whose access token made the call
+   * (`oauth_client.id`, never its `client_id`, which for a client identified
+   * by its metadata document is an address); `undefined` for an API key.
+   */
+  readonly oauthClientId: string | undefined
   readonly inputArgs: Record<string, unknown>
   readonly result: unknown | undefined
   readonly errorMessage: string | undefined
@@ -42,7 +48,7 @@ export interface McpToolCallAuditEntry {
  * an admin client reads them by name, so camel-casing them here would be a wire
  * break dressed as a style fix.
  *
- * The twelve fields are the whole projection, and the omissions are the point:
+ * The thirteen fields are the whole projection, and the omissions are the point:
  * `session_id` and `request_id` are columns of the backing table and are NOT
  * here. `ai_tool_calls` declares `denylistFields: []`, so the generic internals
  * dispatcher — which answers `SELECT *` — would put both on the wire. This
@@ -61,6 +67,7 @@ export const TOOL_CALL_LEDGER_COLUMNS = [
   'caller_role',
   'caller_id',
   'caller_type',
+  'oauth_client_id',
   'tool_name',
   'input',
   'output',
@@ -76,6 +83,8 @@ export interface McpToolCallAuditRow {
   readonly caller_role: string
   readonly caller_id: string
   readonly caller_type: string
+  /** The OAuth client the call came through, by its stored row id; null for an API key. */
+  readonly oauth_client_id: string | null
   readonly tool_name: string
   readonly input: unknown
   readonly output: unknown

@@ -4,7 +4,7 @@
 
 > Generated from the Sovrium schema by scripts/build/generate-skill-references.ts — do not edit. It carries no version on purpose: when it and the binary you run disagree, the binary is right.
 
-Every option that decides who can sign in and what each visitor, member, agent or automation may reach — authentication, page and form access, anti-spam and opening hours, bucket permissions, AI access to tables, agent permissions and secret environment defaults — with the command that prints its full entry from the binary you run.
+Every option that decides who can sign in and what each visitor, member, agent or automation may reach — authentication, page and form access, anti-spam and opening hours, bucket permissions, agent permissions and secret environment defaults — with the command that prints its full entry from the binary you run.
 
 ## Contents
 
@@ -15,7 +15,6 @@ Every option that decides who can sign in and what each visitor, member, agent o
 - [`buckets[].permissions`](#bucketspermissions)
 - [`buckets[].permissions.fileRules`](#bucketspermissionsfilerules)
 - [`buckets[].permissions.fileRules.download`](#bucketspermissionsfilerulesdownload)
-- [`tables[].aiAccess`](#tablesaiaccess)
 - [`agents[].permissions`](#agentspermissions)
 - [`env[]`](#env)
 
@@ -200,7 +199,7 @@ Every option that decides who can sign in and what each visitor, member, agent o
 | `sovrium docs config auth.scopeTables[]` | string | Table slug from app.tables[].name (e.g., "clients", "projects") |
 | `sovrium docs config auth.landingPath` | string | Engine-resolver mount path. Sessions navigating here are redirected to the matching role.defaultLanding. Must start with /. Must be backed by a co-located page declaration that acts as the unauthenticated-access guard. |
 | `sovrium docs config auth.noAccessPath` | string | Fallback path when no role.defaultLanding matches the session. Defaults to /403. |
-| `sovrium docs config auth.loginPage` | string | Path of the app’s sign-in page. Every engine redirect that sends a signed-out visitor to sign in lands here, carrying the way back. An app-relative path: it starts with a single / and carries no host, query or fragment. |
+| `sovrium docs config auth.loginPage` | string | Path of the app’s sign-in page. Every engine redirect that sends a signed-out visitor to sign in lands here, carrying the way back. When no page of the app answers at this path, the engine serves its own sign-in page there, offering the ways in the app enables. An app-relative path: it starts with a single / and carries no host, query or fragment. |
 
 ## `pages[].access`
 
@@ -288,24 +287,6 @@ One row per action. Every action takes the options listed for `buckets[].permiss
 | `sovrium docs config buckets[].permissions.fileRules.download` | object | Which files of this bucket the caller may download. It also decides which files a listing returns and for which files a download link is minted, including the link a record reader receives for an attachment. |
 | `sovrium docs config buckets[].permissions.fileRules.download.when` | object | The condition a stored file must meet for this action: a `field`, `operator`, `value` triple, or an `and`/`or` group of them. `field` is `uploadedBy`, `folder`, `key` or `mimeType`; `operator` is `eq`, `neq` or `in` (`contains` is refused, since each field holds one value); `value` is a literal or a `$currentUser` reference such as `$currentUser.id`. A file the condition does not admit is answered as a file that does not exist. |
 | `sovrium docs config buckets[].permissions.fileRules.download.exemptRoles` | array | Roles this condition does not narrow: a caller holding one acts on every file the action's permission lets her reach. Administrators are never narrowed. Each entry must be a role the app declares. |
-
-## `tables[].aiAccess`
-
-| Option | Kind | What it does |
-| --- | --- | --- |
-| `sovrium docs config tables[].aiAccess` | boolean \| object | Per-entity declaration of MCP/AI exposure intent. Boolean shorthand (true = enabled with defaults) or rich config object. Schema author declares; operator activates via MCP_ENABLED env var. |
-| `sovrium docs config tables[].aiAccess.description` | string | Hand-written description shown to the AI client. Overrides auto-generated descriptions. The single biggest UX lever for steering AI behavior: explain when to use this tool, what context the AI needs, and any non-obvious constraints. |
-| `sovrium docs config tables[].aiAccess.operations` | array | Subset of CRUD operations to expose. Defaults to all 5 (read, list, create, update, delete) for tables. Automations and actions ignore this field; they expose a single invocation tool. |
-| `sovrium docs config tables[].aiAccess.operations[]` | enum | One CRUD operation to expose as a tool: `read` and `list` are the two reads, `create`, `update` and `delete` the three writes. |
-| `sovrium docs config tables[].aiAccess.fieldExposure` | enum | Field exposure mode. Defaults to permissioned (only fields the connecting role can read/write per RBAC). |
-| `sovrium docs config tables[].aiAccess.whitelistFields` | array | Fields to expose when fieldExposure=whitelist. Required and must be non-empty when fieldExposure=whitelist; ignored otherwise. |
-| `sovrium docs config tables[].aiAccess.whitelistFields[]` | string | One field name to expose, spelled as the table declares it. |
-| `sovrium docs config tables[].aiAccess.annotations` | object | Risk hints exposed to MCP clients to drive auto-approve vs. confirmation UX. Optional; sensible defaults are derived from the operation type when unset. |
-| `sovrium docs config tables[].aiAccess.annotations.readOnly` | boolean | Marks the table's tools as read-only for MCP clients (readOnlyHint), which may then run them without asking. Applies only when every exposed operation is read or list; on a table that also exposes create, update or delete, read tools are always read-only and write tools never are, whatever this says. |
-| `sovrium docs config tables[].aiAccess.annotations.destructive` | boolean | Tool performs destructive operations (delete, send email, charge card); clients should require explicit confirmation. Maps to MCP destructiveHint. |
-| `sovrium docs config tables[].aiAccess.annotations.idempotent` | boolean | Calling the tool twice with the same args is safe (no duplicate side effects). Maps to MCP idempotentHint. |
-| `sovrium docs config tables[].aiAccess.annotations.openWorld` | boolean | Tool reaches outside the local app (external API, network call). Maps to MCP openWorldHint. |
-| `sovrium docs config tables[].aiAccess.requireConfirmation` | boolean | Force destructiveHint=true on the resulting MCP tool regardless of operation type. Use for automations/actions whose effects are non-reversible (e.g. sending emails) even if technically idempotent. |
 
 ## `agents[].permissions`
 

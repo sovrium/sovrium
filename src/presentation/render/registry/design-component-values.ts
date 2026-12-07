@@ -17,6 +17,7 @@
  */
 
 import { measureContrast } from '@/domain/kernel/color/color-contrast'
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import {
   DEFAULT_SHADCN_LIGHT_VALUES,
   DEFAULT_SV_LIGHT_VALUES,
@@ -224,9 +225,9 @@ const serialise = (value: unknown, depth: number): readonly string[] => {
     })
   }
 
-  if (typeof value !== 'object' || value === null) return []
+  if (!isRecord(value)) return []
 
-  return Object.entries(value as Record<string, unknown>).flatMap(([key, entry]) => {
+  return Object.entries(value).flatMap(([key, entry]) => {
     if (key === 'props' && depth === 0) return []
     if (isScalar(entry)) return [`${pad}${key}: ${String(entry)}`]
     const nested = serialise(entry, depth + 1)

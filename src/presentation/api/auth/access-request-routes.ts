@@ -207,7 +207,7 @@ const run = async (
       c,
       Effect.gen(function* () {
         const answer = yield* program(yield* withRole(caller, deps.app))
-        afterDecision(deps, answer)
+        yield* afterDecision(deps, answer)
         return toResponse(c, answer)
       }).pipe(Effect.provideService(InvitationsService, deps.invitations))
     )

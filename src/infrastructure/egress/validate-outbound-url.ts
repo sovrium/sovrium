@@ -10,6 +10,7 @@ import {
   isReachableByListedHost,
   type OutboundHostClass,
 } from '@/domain/kernel/url/outbound-host-class'
+import { parseUrl } from '@/domain/kernel/url/parse-url'
 import {
   isListedPrivateOutboundHost,
   isSsrfRelaxed,
@@ -98,14 +99,6 @@ export function validateOutboundUrl(
     return { ok: true, url: parsed }
   }
   return reject(rawUrl, reason)
-}
-
-const parseUrl = (rawUrl: string): URL | undefined => {
-  try {
-    return new URL(rawUrl)
-  } catch {
-    return undefined
-  }
 }
 
 const reject = (url: string, reason: OutboundUrlReason): ValidateOutboundUrlResult => ({

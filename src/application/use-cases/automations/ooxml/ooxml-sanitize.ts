@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { Chunk } from 'effect'
 import {
   childElements,
   isElement,
@@ -213,14 +214,27 @@ export const stripLinkedMedia = (root: XmlElement): XmlElement => {
 // Field codes
 // ---------------------------------------------------------------------------
 
+/** One complex field still open: the instruction elements read so far. */
+interface OpenField {
+  readonly instr: Chunk.Chunk<XmlElement>
+  readonly inInstruction: boolean
+}
+
+/**
+ * The fields open at this point, innermost first, as a linked stack: pushing,
+ * popping and replacing the innermost field cost the same at any depth.
+ */
+type OpenFields = { readonly field: OpenField; readonly outer: OpenFields } | undefined
+
+/**
+ * The walk's state. Both lists grow through `Chunk`, never an array spread: a
+ * spread copies the list for each element added, and a part decides how many
+ * markers it holds, so the walk would cost their count squared.
+ */
 interface FieldWalk {
-  /** Nesting of the complex fields open at this point, innermost last. */
-  readonly open: ReadonlyArray<{
-    readonly instr: ReadonlyArray<XmlElement>
-    readonly inInstruction: boolean
-  }>
+  readonly open: OpenFields
   /** Instruction elements of the fields already found to fetch. */
-  readonly blanked: ReadonlyArray<XmlElement>
+  readonly blanked: Chunk.Chunk<XmlElement>
 }
 
 /** The prefixes WordprocessingML is written with in one part. */
@@ -228,36 +242,46 @@ type WordPrefixes = ReadonlySet<string>
 
 /** Close the innermost field: its instruction is judged as a whole, then dropped. */
 const closeField = (walk: FieldWalk): FieldWalk => {
-  const field = walk.open.at(-1)
-  if (field === undefined) return walk
-  const instruction = field.instr.map(ownText).join('')
+  if (walk.open === undefined) return walk
+  const { field, outer } = walk.open
+  const instruction = Chunk.toReadonlyArray(field.instr).map(ownText).join('')
   return {
-    open: walk.open.slice(0, -1),
-    blanked: FETCHING_FIELD.test(instruction) ? [...walk.blanked, ...field.instr] : walk.blanked,
+    open: outer,
+    blanked: FETCHING_FIELD.test(instruction)
+      ? Chunk.appendAll(walk.blanked, field.instr)
+      : walk.blanked,
   }
 }
+
+/** Replace the innermost open field. */
+const withInnermost = (walk: FieldWalk, open: NonNullable<OpenFields>, field: OpenField) => ({
+  ...walk,
+  open: { field, outer: open.outer },
+})
 
 /** Advance the walk over one `w:fldChar` or `w:instrText`, in document order. */
 const stepField =
   (w: WordPrefixes) =>
   (walk: FieldWalk, element: XmlElement): FieldWalk => {
+    const { open } = walk
     if (isNamed(element.name, w, 'instrText')) {
-      const field = walk.open.at(-1)
-      if (field === undefined || !field.inInstruction) return walk
-      return {
-        ...walk,
-        open: [...walk.open.slice(0, -1), { ...field, instr: [...field.instr, element] }],
-      }
+      if (open === undefined || !open.field.inInstruction) return walk
+      return withInnermost(walk, open, {
+        ...open.field,
+        instr: Chunk.append(open.field.instr, element),
+      })
     }
     const type = attributeIn(element, w, 'fldCharType') ?? ''
     if (type === 'begin') {
-      return { ...walk, open: [...walk.open, { instr: [], inInstruction: true }] }
+      return {
+        ...walk,
+        open: { field: { instr: Chunk.empty(), inInstruction: true }, outer: open },
+      }
     }
     if (type === 'separate') {
-      const field = walk.open.at(-1)
-      return field === undefined
+      return open === undefined
         ? walk
-        : { ...walk, open: [...walk.open.slice(0, -1), { ...field, inInstruction: false }] }
+        : withInnermost(walk, open, { ...open.field, inInstruction: false })
     }
     return type === 'end' ? closeField(walk) : walk
   }
@@ -277,7 +301,9 @@ export const stripFetchingFields = (root: XmlElement): XmlElement => {
   const w = prefixesBoundTo(root, WORD_NAMESPACES, 'w')
   const markers = fieldMarkers(root, w)
   const blanked = new Set(
-    markers.reduce<FieldWalk>(stepField(w), { open: [], blanked: [] }).blanked
+    Chunk.toReadonlyArray(
+      markers.reduce<FieldWalk>(stepField(w), { open: undefined, blanked: Chunk.empty() }).blanked
+    )
   )
   return replaceElements(root, (element) => {
     if (blanked.has(element)) return [withChildren(element, [])]

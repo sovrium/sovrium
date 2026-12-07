@@ -6,41 +6,18 @@
  */
 
 import { Effect } from 'effect'
-import { zonedInstantDaysBefore } from '@/domain/kernel/time/zoned-calendar'
-import { AnalyticsRepository } from '../../ports/repositories/analytics/analytics-repository'
-import type { AnalyticsDatabaseError } from '../../ports/repositories/analytics/analytics-repository'
+import { RetentionSweeps } from '@/application/ports/services/retention-sweeps'
 
 /**
- * Default retention period in days when not configured
+ * Run the analytics retention sweep once, on demand: the same sweep the daily
+ * cron runs. Deletes the events of `appName` (and of the default app name)
+ * older than `retentionDays`, 365 when unset, counted in calendar days of the
+ * operator timezone. Answers how many events it deleted.
  */
-const DEFAULT_RETENTION_DAYS = 365
-
-/**
- * Purge analytics data older than the configured retention period.
- *
- * Deletes page view records that exceed the retention window.
- * Returns the number of records deleted.
- *
- * The window is counted in calendar days on the wall clock of `timeZone` (the
- * operator timezone), so a day across a DST change is the 23 or 25 hours a
- * clock shows — never the host's POSIX `TZ`, which a `Date`'s local setters
- * would silently follow.
- *
- * @param appName - Application name to scope deletion
- * @param retentionDays - Number of days to retain (default: 365)
- * @param timeZone - IANA zone the calendar days are counted in (operator timezone)
- * @returns Number of deleted records
- */
-export const purgeOldAnalyticsData = (
+export const purgeOldAnalyticsData = Effect.fn('analytics.purge-old-analytics-data')(function* (
   appName: string,
-  retentionDays: number | undefined,
-  timeZone: string
-): Effect.Effect<number, AnalyticsDatabaseError, AnalyticsRepository> =>
-  Effect.gen(function* () {
-    const repo = yield* AnalyticsRepository
-
-    const days = retentionDays ?? DEFAULT_RETENTION_DAYS
-    const cutoff = zonedInstantDaysBefore(new Date(), timeZone, days)
-
-    return yield* repo.deleteOlderThan(appName, cutoff)
-  }).pipe(Effect.withSpan('analytics.purge-old-analytics-data'))
+  retentionDays: number | undefined
+) {
+  const sweeps = yield* RetentionSweeps
+  return yield* sweeps.purgeExpiredAnalyticsEvents(appName, retentionDays)
+})

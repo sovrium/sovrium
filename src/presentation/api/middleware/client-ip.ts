@@ -27,6 +27,8 @@ import {
   TRUSTED_PROXY_HOPS_DEFAULT,
 } from '@/domain/models/process-env/proxy'
 import { logError, logWarning } from '@/infrastructure/logging/logger'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
+import type { ProcessEnvShape } from '@/application/ports/services/process-env'
 import type { Context } from 'hono'
 
 /**
@@ -55,12 +57,14 @@ let cachedSettings: ClientAddressSettings | undefined
  * Here that is caught and degraded to the safe default rather than 500-ing
  * every request: refusing to serve is a worse outcome than keying strictly, and
  * the error is logged so the operator can see the cause.
+ *
+ * @param env - the environment of the request that decodes it first
  */
-export const trustedProxyHops = (): number => {
+export const trustedProxyHops = (env: ProcessEnvShape): number => {
   if (cachedHops !== undefined) return cachedHops
   const resolved = ((): number => {
     try {
-      return parseTrustedProxyHops(process.env)
+      return parseTrustedProxyHops(env)
     } catch (error) {
       logError(
         '[client-ip] TRUSTED_PROXY_HOPS is not a valid hop count, falling back to 0 (no forwarding header trusted)',
@@ -73,12 +77,13 @@ export const trustedProxyHops = (): number => {
   return resolved
 }
 
-/** The operator's declarations for this process, decoded once. */
-export const clientAddressSettings = (): ClientAddressSettings => {
+/** The operator's declarations for this process, decoded once, from the environment of `c`. */
+export const clientAddressSettings = (c: Context): ClientAddressSettings => {
   if (cachedSettings !== undefined) return cachedSettings
+  const env = requestEnv(c)
   const settings: ClientAddressSettings = {
-    trustedProxyHops: trustedProxyHops(),
-    clientIpHeader: resolveTrustedClientIpHeader(process.env),
+    trustedProxyHops: trustedProxyHops(env),
+    clientIpHeader: resolveTrustedClientIpHeader(env),
   }
   cachedSettings = settings
   return settings
@@ -158,7 +163,7 @@ export const getRequestClientIp = (c: Context): string => {
   const caller = inProcessCaller(c)
   if (caller !== undefined) return automationCallerKey(caller)
   const header = headerReaderOf(c)
-  const settings = clientAddressSettings()
+  const settings = clientAddressSettings(c)
   notify(clientAddressNoticeOf(header, settings))
   const { clientAddress } = resolveClientAddress(header, socketPeerOf(c), settings)
   return clientAddress.startsWith(AUTOMATION_KEY_PREFIX) ? CLIENT_IP_FALLBACK : clientAddress
@@ -192,7 +197,7 @@ export const getRequestRateLimitKey = (c: Context): string => toRateLimitKey(get
  * comparison silently turns "no information" into "different information".
  */
 export const getRequestTrustedClientIp = (c: Context): string | undefined =>
-  resolveVouchedAddress(headerReaderOf(c), clientAddressSettings())
+  resolveVouchedAddress(headerReaderOf(c), clientAddressSettings(c))
 
 /**
  * The address a form's country rule may look up, or `undefined` when none may:
@@ -202,5 +207,5 @@ export const getRequestTrustedClientIp = (c: Context): string | undefined =>
  */
 export const getRequestCountryAddress = (c: Context): string | undefined =>
   inProcessCaller(c) === undefined
-    ? resolveCountryGateAddress(headerReaderOf(c), socketPeerOf(c), clientAddressSettings())
+    ? resolveCountryGateAddress(headerReaderOf(c), socketPeerOf(c), clientAddressSettings(c))
     : undefined

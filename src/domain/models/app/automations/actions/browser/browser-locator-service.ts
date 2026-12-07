@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { LOCATOR_KINDS } from './step-locator'
 
 /**
@@ -111,9 +112,5 @@ export const jsonObjectIn = (reply: string): unknown => {
   const start = reply.indexOf('{')
   const end = reply.lastIndexOf('}')
   if (start === -1 || end < start) return undefined
-  try {
-    return JSON.parse(reply.slice(start, end + 1)) as unknown
-  } catch {
-    return undefined
-  }
+  return parseJsonText(reply.slice(start, end + 1))
 }

@@ -6,7 +6,7 @@
  */
 
 import { blankToUndefined } from '@/domain/kernel/config-parsing/blank-text'
-import { decodeSegment } from '@/domain/kernel/matching/route-matcher'
+import { decodeSegment } from '@/domain/kernel/url/parse-url'
 
 /**
  * How a derived trail is built beyond its segments.

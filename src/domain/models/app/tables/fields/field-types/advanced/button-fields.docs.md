@@ -122,6 +122,6 @@ A presence flag treats a missing value, an empty text, list or object alike. `vi
 
 - The server judges the condition on the whole record, even fields the reader may not read. The page only learns the button is disabled.
 - A direct press answers `404` for a hidden button, and `409 ACTION_DISABLED` with the reason for a disabled one.
-- A condition on a write-only field's own value (`disabledWhen: { field: api_key, isEmpty: true }`) prints a warning and is refused from 0.49.0. Use `visibility.record` on `_writeOnly.<field>`, and a guard step in the automation.
+- A condition on a write-only field's own value (`disabledWhen: { field: api_key, isEmpty: true }`) prints a warning and is refused from 0.50.0. Use `visibility.record` on `_writeOnly.<field>`, and a guard step in the automation.
 
 :::

@@ -15,6 +15,7 @@ import {
   type EmailExportAction,
 } from '@/domain/models/app/pages/page-email-export-service'
 import { isOutgoingEmailConfigured } from '@/domain/models/process-env/email-transport'
+import { renderEnv } from '@/presentation/render/page/render-env'
 import { writeGateRoles } from './write-permission-gates'
 import type { OpenImportGateContext } from './open-import-gate'
 
@@ -41,7 +42,7 @@ export function isOpenEmailExportAdmitted(node: unknown, ctx: OpenImportGateCont
   if (action === undefined) return true
   if (ctx.session === undefined || ctx.granted !== undefined) return false
   // An instance that sends no mail draws no button its route would refuse.
-  if (!isOutgoingEmailConfigured(process.env)) return false
+  if (!isOutgoingEmailConfigured(renderEnv())) return false
   const target = resolveEmailExportAction(ctx.app, action)
   const roles = writeGateRoles(ctx.session)
   return (

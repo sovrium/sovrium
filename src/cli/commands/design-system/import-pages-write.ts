@@ -33,6 +33,7 @@
 
 import { dirname, join } from 'node:path'
 import { renderYamlFragment } from '@/cli/commands/library/wire'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { patchYamlEntryInPlace } from './import-pages-yaml'
 import { writeAtomically } from './import-write'
 import type { Options } from 'prettier'
@@ -101,12 +102,8 @@ const patchFlowYaml = (
   const { head, body } = splitLeadingComments(lines)
   const text = body.join(eol)
   if (!text.trimStart().startsWith('{')) return undefined
-  try {
-    JSON.parse(text)
-  } catch {
-    // A flow mapping YAML reads but JSON does not: not ours to re-lay out.
-    return undefined
-  }
+  // A flow mapping YAML reads but JSON does not: not ours to re-lay out.
+  if (parseJsonText(text) === undefined) return undefined
   return [...head, patchJsonPages(text, patches)].join(eol)
 }
 
@@ -259,14 +256,8 @@ export const writePageSidecar = async (
   const file = Bun.file(path)
   const previous = (await file.exists()) ? await file.text() : undefined
   if (previous !== undefined) {
-    const held = (() => {
-      try {
-        return nameOf(JSON.parse(previous) as unknown)
-      } catch {
-        // Not JSON: certainly not this page's sidecar.
-        return undefined
-      }
-    })()
+    // Not JSON (`undefined`, no name): certainly not this page's sidecar.
+    const held = nameOf(parseJsonText(previous))
     if (held !== entry['name']) return { foreign: path }
   }
   const next = await formatPageSidecar(entry)

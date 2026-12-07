@@ -48,6 +48,7 @@
  * addressable tab set pays one `Object.keys` and nothing else.
  */
 
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import type { Page } from '@/domain/models/app/pages'
 
 /**
@@ -90,8 +91,8 @@ function boundParam(
 
 /** Annotate one node and, whatever it is, its children. */
 function annotate(node: unknown, declared: ReadonlySet<string>): unknown {
-  if (typeof node !== 'object' || node === null || Array.isArray(node)) return node
-  const record = node as Record<string, unknown>
+  if (!isRecord(node)) return node
+  const record = node
   // A `$ref` placeholder is not a component yet; expansion happens downstream.
   if ('$ref' in record) return node
   const children = childrenOf(record)

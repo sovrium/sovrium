@@ -6,6 +6,7 @@
  */
 
 import { mapStringsDeep } from '@/domain/kernel/config-parsing/map-strings-deep'
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { fillKeyedEntry } from '@/domain/kernel/url/action-url'
 import {
   isRecordFieldRef,
@@ -24,6 +25,7 @@ import {
   substituteRecordInPanels,
   withCrumbText,
 } from './record-crumb-text'
+import type { ConfirmObject } from '@/domain/models/app/pages/components/confirm-gate'
 
 /**
  * `$record.*` template substitution for the non-prop/content/children surfaces of
@@ -48,7 +50,7 @@ import {
  * automation-button renderer's `resolveInputDataRecordVars` share this loop.
  */
 export function substituteRecordInInputData(
-  inputData: Record<string, unknown>,
+  inputData: Readonly<Record<string, unknown>>,
   record: Readonly<Record<string, unknown>>,
   substitute: (value: string, record: Readonly<Record<string, unknown>>) => string
 ): Record<string, unknown> {
@@ -83,11 +85,11 @@ const EXTERNAL_REFERENCE = /url\(|image-set\(|attr\(|expression\(/i
  * a table field, which is the one row value an operator does not author.
  */
 function substituteRecordInStyle(style: unknown, record: Record<string, unknown>): unknown {
-  if (style === null || typeof style !== 'object' || Array.isArray(style)) {
+  if (!isRecord(style)) {
     return mapStringsDeep(style, (value) => substituteRecordVars(value, record))
   }
   return Object.fromEntries(
-    Object.entries(style as Record<string, unknown>).flatMap(([property, value]) => {
+    Object.entries(style).flatMap(([property, value]) => {
       if (typeof value !== 'string') return [[property, value] as const]
       const resolved = substituteRecordVars(value, record)
       const fromRecord = value.includes('$record.')
@@ -168,13 +170,9 @@ function substituteRecordInAction(action: unknown, record: Record<string, unknow
     return { ...action, value: substituteRecordVars(value, record) }
   }
   const { inputData } = action as { inputData?: unknown }
-  if (inputData === null || typeof inputData !== 'object' || Array.isArray(inputData)) return action
-  const substituted = substituteRecordInInputData(
-    inputData as Record<string, unknown>,
-    record,
-    substituteRecordVars
-  )
-  return { ...(action as Record<string, unknown>), inputData: substituted }
+  if (!isRecord(inputData)) return action
+  const substituted = substituteRecordInInputData(inputData, record, substituteRecordVars)
+  return { ...action, inputData: substituted }
 }
 
 /**
@@ -189,7 +187,7 @@ function substituteRecordInFields(fields: unknown, record: Record<string, unknow
     const { defaultValue } = field as { defaultValue?: unknown }
     if (typeof defaultValue !== 'string') return field
     return {
-      ...(field as Record<string, unknown>),
+      ...field,
       defaultValue: substituteRecordVars(defaultValue, record),
     }
   })
@@ -217,24 +215,21 @@ function substituteRecordInConfirm(confirm: unknown, raw: Record<string, unknown
   if (confirm === null || typeof confirm !== 'object') return undefined
   const fill = (value: unknown): unknown =>
     typeof value === 'string' ? substituteRecordVars(value, prose) : value
-  const { title, message, input } = confirm as Record<string, unknown>
-  const matchValue =
-    input !== null && typeof input === 'object'
-      ? (input as Record<string, unknown>)['matchValue']
-      : undefined
+  // The app config was decoded at boot: an object gate is a `ConfirmObject`.
+  const { title, message, input } = confirm as ConfirmObject
+  const matchValue = input?.matchValue
   // Every other leaf (`confirmLabel`, `cancelLabel`, `input.label`) keeps the
   // stored value — the label naming the phrase must print what is typed.
-  const stored = mapStringsDeep(confirm, (value) => substituteRecordVars(value, record)) as Record<
-    string,
-    unknown
-  >
+  const stored = mapStringsDeep(confirm, (value) =>
+    substituteRecordVars(value, record)
+  ) as ConfirmObject
   return {
     ...stored,
     ...(title !== undefined && { title: fill(title) }),
     ...(message !== undefined && { message: fill(message) }),
     ...(matchValue !== undefined && {
       input: {
-        ...(stored['input'] as Record<string, unknown>),
+        ...stored.input,
         matchValue:
           typeof matchValue === 'string'
             ? substituteRecordVars(matchValue, record, toInertTemplateValue)
@@ -299,7 +294,7 @@ export function buildRecordTemplatePatch(
     ...(items !== undefined && { items }),
     ...(panels !== undefined && { panels }),
     ...editSelectRecordPatch(component, record),
-    ...avatarRungsOf(component as Readonly<Record<string, unknown>>, record),
+    ...avatarRungsOf(component, record),
   }
 }
 

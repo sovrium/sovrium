@@ -19,6 +19,8 @@
  * an address nobody meant. Pure: the environment is a parameter.
  */
 
+import { parseUrl } from '@/domain/kernel/url/parse-url'
+
 type Env = Readonly<Record<string, string | undefined>>
 
 /** The variable naming the video service. */
@@ -44,17 +46,15 @@ interface ReadAddress {
 }
 
 const readAddress = (raw: string): ReadAddress | undefined => {
-  try {
-    const url = new URL(raw)
-    return {
-      protocol: url.protocol,
-      hostname: url.hostname,
-      userinfo: url.username !== '' || url.password !== '',
-      extras: url.search !== '' || url.hash !== '',
-    }
-  } catch {
-    return undefined
-  }
+  const url = parseUrl(raw)
+  return url === undefined
+    ? undefined
+    : {
+        protocol: url.protocol,
+        hostname: url.hostname,
+        userinfo: url.username !== '' || url.password !== '',
+        extras: url.search !== '' || url.hash !== '',
+      }
 }
 
 /** Why the address cannot be a video service, or `undefined` when it can. */

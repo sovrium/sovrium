@@ -22,6 +22,7 @@
  */
 
 import { setCookie } from 'hono/cookie'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { findPageRoute } from '@/domain/kernel/matching/localized-path'
 import { escapeHtmlAttribute } from '@/domain/kernel/sanitize/html-escaping'
 import { resolveRedirectAgainst } from '@/domain/kernel/url/redirect-resolution'
@@ -136,21 +137,17 @@ export function flashDeclaredToast(
 
 /** The toast a cookie carries, or `undefined` for anything else. */
 export function decodeFlash(raw: string): FormFlash | undefined {
-  try {
-    const parsed: unknown = JSON.parse(raw)
-    if (!isNode(parsed) || typeof parsed['message'] !== 'string') return undefined
-    const message = parsed['message'].slice(0, 500)
-    const variant = typeof parsed['variant'] === 'string' ? parsed['variant'] : undefined
-    const wait = parsed['retryAfter']
-    const retryAfter =
-      typeof wait === 'number' && Number.isInteger(wait) && wait > 0 ? wait : undefined
-    return {
-      message,
-      ...(variant === undefined ? {} : { variant }),
-      ...(retryAfter === undefined ? {} : { retryAfter }),
-    }
-  } catch {
-    return undefined
+  const parsed = parseJsonText(raw)
+  if (!isNode(parsed) || typeof parsed['message'] !== 'string') return undefined
+  const message = parsed['message'].slice(0, 500)
+  const variant = typeof parsed['variant'] === 'string' ? parsed['variant'] : undefined
+  const wait = parsed['retryAfter']
+  const retryAfter =
+    typeof wait === 'number' && Number.isInteger(wait) && wait > 0 ? wait : undefined
+  return {
+    message,
+    ...(variant === undefined ? {} : { variant }),
+    ...(retryAfter === undefined ? {} : { retryAfter }),
   }
 }
 

@@ -16,6 +16,7 @@ import {
 } from '@/domain/models/app/analytics/analytics-enabled'
 import { TEMPLATE_ASSET_KINDS, resolveAssetKind } from '@/domain/models/app/assets/asset'
 import { isSignUpOpen } from '@/domain/models/app/auth/sign-up-service'
+import { isEngineBuiltPage } from '@/domain/models/app/pages/built-in-sign-in-page-service'
 import {
   componentTreeHasMatch,
   placedTemplatesOf,
@@ -195,7 +196,8 @@ const CAPABILITY_PREDICATES: Readonly<
   'analytics.full': analyticsKeepsEveryEvent,
   decisions: (app) => (app.decisions?.length ?? 0) > 0,
   signatures: (app) => (app.signatures?.length ?? 0) > 0,
-  pages: (app) => (app.pages?.length ?? 0) > 0,
+  // A page the engine added to run the app (its own sign-in page) is not one it declares.
+  pages: (app) => (app.pages ?? []).some((page) => !isEngineBuiltPage(page)),
   components: (app) => (app.components?.length ?? 0) > 0,
   'assets.templates': (app) =>
     (app.assets ?? []).some((entry) => {

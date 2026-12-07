@@ -58,12 +58,13 @@ import { isGuestSession } from '@/domain/models/app/auth/guest-session'
 import { logError } from '@/infrastructure/logging/logger'
 import { currentRealtimeHub } from './current-realtime-hub'
 import { runRecheckSweep, type SessionState } from './recheck-sweep'
-
-/** Why a connection is being closed: the WebSocket close code and reason it carries. */
-export interface ConnectionCloseCause {
-  readonly code: number
-  readonly reason: 'grant-changed' | 'session-ended'
-}
+import type {
+  ConnectionCloseCause,
+  ConnectionHooks,
+  ConnectionPool,
+  ConnectionRegistration,
+  RecheckSweep,
+} from '@/application/ports/services/live-connections'
 
 /** The subscriber's grant changed: reconnect, and be judged again. */
 export const GRANT_CHANGED: ConnectionCloseCause = {
@@ -77,34 +78,6 @@ export const SESSION_ENDED: ConnectionCloseCause = {
   reason: 'session-ended',
 }
 
-/** One re-check sweep, shared by every connection it judges. */
-export interface RecheckSweep {
-  /**
-   * Compute `key` once per sweep: the first caller's promise is handed to every
-   * later caller asking for the same key, so a resolution shared by several
-   * connections (the same user on the same table) runs once.
-   */
-  readonly memo: <A>(key: string, compute: () => Promise<A>) => Promise<A>
-}
-
-/** What a transport binds to its registration once the connection is open. */
-export interface ConnectionHooks {
-  /** End the connection for `cause`. The registry calls it at most once. */
-  readonly close: (cause: ConnectionCloseCause) => void
-  /**
-   * Resolve the grant again and answer whether it still matches the one the
-   * connection opened with. Omitted by a transport whose lifetime is already
-   * shorter than the re-check interval.
-   */
-  readonly recheck?: (sweep: RecheckSweep) => Promise<boolean>
-}
-
-/**
- * The per-user cap a connection counts against: a record subscription, or a
- * presence stream. Each pool holds `maxConnectionsPerUser` connections.
- */
-export type ConnectionPool = 'subscription' | 'presence'
-
 interface ConnectionEntry {
   readonly userId: string
   readonly sessionId: string
@@ -113,22 +86,6 @@ interface ConnectionEntry {
   hooks: ConnectionHooks | undefined
   closed: boolean
 }
-
-/**
- * Result of attempting to register one more connection for a user.
- *
- * `accepted` carries a `release` thunk the caller MUST invoke when the
- * connection terminates (SSE teardown, WebSocket `onClose`) so the registry
- * does not leak, and a `bind` the transport calls once the connection is open
- * to hand over how it is closed and re-checked.
- */
-export type ConnectionRegistration =
-  | {
-      readonly accepted: true
-      readonly release: () => void
-      readonly bind: (hooks: ConnectionHooks) => void
-    }
-  | { readonly accepted: false; readonly current: number; readonly limit: number }
 
 /** Answers which of the given session ids are still alive; rejects when it cannot tell. */
 export type LiveSessionReader = (sessionIds: readonly string[]) => Promise<ReadonlySet<string>>

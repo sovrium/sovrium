@@ -36,7 +36,7 @@ import { Database, type DatabaseService } from '@/infrastructure/database/drizzl
 import { alignSignatureEvidenceGuardClock } from '@/infrastructure/database/signature-evidence-guard-clock'
 import { anyRetainedRequestOn } from '@/infrastructure/database/signature-evidence-retention-queries'
 import { withPromiseTransaction } from '@/infrastructure/database/transaction'
-import { logDebug, logError, logInfo } from '@/infrastructure/logging/logger'
+import { logError, logInfo } from '@/infrastructure/logging/logger'
 import { withDevTimelineClock } from '@/infrastructure/process/dev-timeline-clock'
 import { resolveOperatorTimezone } from '@/infrastructure/process/operator-timezone'
 import type { App } from '@/domain/models/app'
@@ -49,14 +49,18 @@ const SWEEP_CRON_EXPRESSION = '23 * * * *'
 const SWEEP_JOB_ID = 'signature-evidence-sweep'
 const BOOT_SWEEP_JOB_ID = 'signature-evidence-sweep-boot'
 
-/** One sweep on the engine clock; its failure logged and absorbed, the next tick retries. */
+/**
+ * One sweep on the engine clock: a line when it let a request go, nothing when
+ * it let none go; its failure logged and absorbed, the next tick retries.
+ */
 const sweepOnce = (when: 'boot' | 'scheduled') =>
   withDevTimelineClock(sweepSignatureEvidence).pipe(
     Effect.tap((gone) =>
-      Effect.sync(() => {
-        const message = `[signature-evidence] ${when} sweep let ${String(gone)} request(s) go`
-        return gone === 0 ? logDebug(message) : logInfo(message)
-      })
+      gone === 0
+        ? Effect.void
+        : Effect.sync(() =>
+            logInfo(`[signature-evidence] ${when} sweep let ${String(gone)} request(s) go`)
+          )
     ),
     Effect.tapCause((cause) =>
       Effect.sync(() => logError(`[signature-evidence] ${when} sweep failed`, cause))

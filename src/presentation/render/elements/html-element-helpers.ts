@@ -5,6 +5,8 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+
 /**
  * Helper functions for HTML element rendering
  *
@@ -76,9 +78,7 @@ export function buildScrollAttributes(interactions: unknown): Record<string, unk
 export function getAnimationConfig(design: { motion?: { animations?: unknown } } | undefined) {
   const animations = design?.motion?.animations as { fadeIn?: unknown } | undefined
   const fadeInConfig = animations?.fadeIn
-  return fadeInConfig && typeof fadeInConfig === 'object' && !Array.isArray(fadeInConfig)
-    ? (fadeInConfig as Record<string, unknown>)
-    : undefined
+  return isRecord(fadeInConfig) ? fadeInConfig : undefined
 }
 
 /**

@@ -94,6 +94,20 @@ export const commentsFields = {
     })
   ),
   /**
+   * The words inside the empty comment box.
+   *
+   * Written beside `type` like every other key of this component; the same key
+   * under `props` keeps working, and the key beside `type` wins when both are
+   * set. Goes through the page's translations like `emptyText`.
+   */
+  placeholder: Schema.optional(
+    Schema.String.annotate({
+      description:
+        'Words shown inside the empty comment box (default: "Write a comment..." in the page language). Accepts a $t: key. Read under display: thread; ignored under display: count.',
+      examples: ['Share your thoughts...', '$t:comments.placeholder'],
+    })
+  ),
+  /**
    * The thread's own heading.
    *
    * Without it a page that wants a "Discussion" heading above its thread

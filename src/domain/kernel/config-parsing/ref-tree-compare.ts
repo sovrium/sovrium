@@ -16,13 +16,20 @@
 import { isRecord } from './plain-object'
 
 /** One step of a position: a key, or an index. */
-export type Segment = string | number
+export type PointerStep = string | number
 
 /** A position in a tree, from its root. */
-export type Pointer = readonly Segment[]
+export type Pointer = readonly PointerStep[]
 
-/** A value with its object keys sorted, as text: two trees are the same when this is. */
-export const canonicalJson = (value: unknown): string =>
+/**
+ * A tree as text with its object keys sorted: two trees are the same when
+ * this is. An identity key for comparing, never a spelling to hash: unlike
+ * `canonicalJson` (`kernel/format/canonical-json.ts`) it tells `undefined`
+ * (`'undefined'`) from `null`, so an absent child differs from a `null` one,
+ * honours `toJSON` (a `Date` reads as its ISO text), and leaves integer-like
+ * keys in the engine's own order.
+ */
+export const treeKey = (value: unknown): string =>
   JSON.stringify(value, (_key, node: unknown) =>
     isRecord(node)
       ? Object.fromEntries(
@@ -34,10 +41,10 @@ export const canonicalJson = (value: unknown): string =>
   ) ?? 'undefined'
 
 /** Whether two trees hold the same values, whatever the order of their keys. */
-export const sameTree = (a: unknown, b: unknown): boolean => canonicalJson(a) === canonicalJson(b)
+export const sameTree = (a: unknown, b: unknown): boolean => treeKey(a) === treeKey(b)
 
 /** The child of a list or mapping at one step, or `undefined`. */
-export const childOf = (node: unknown, step: Segment): unknown =>
+export const childOf = (node: unknown, step: PointerStep): unknown =>
   Array.isArray(node) || isRecord(node)
     ? (node as Readonly<Record<string | number, unknown>>)[step]
     : undefined
@@ -109,8 +116,8 @@ const pairBy = (
 
 /** How the items of an old list map to a new one: equal items, then the same identity, then order. */
 export const alignLists = (old: readonly unknown[], next: readonly unknown[]): readonly Pair[] => {
-  const a = old.map(canonicalJson)
-  const b = next.map(canonicalJson)
+  const a = old.map(treeKey)
+  const b = next.map(treeKey)
   const free = (pairs: readonly Pair[]) => ({
     left: a.flatMap((_, i) => (pairs.some(([l]) => l === i) ? [] : [i])),
     right: b.flatMap((_, j) => (pairs.some(([, r]) => r === j) ? [] : [j])),

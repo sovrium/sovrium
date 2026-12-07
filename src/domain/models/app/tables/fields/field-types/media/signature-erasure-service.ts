@@ -24,19 +24,14 @@
  * The write-once rule binds user writes; erasure is not one.
  */
 
+import { parseJsonText } from '@/domain/kernel/format/json-text'
+
 /** The name a signature carries once its signer's account is erased. */
 export const ERASED_SIGNER_NAME = '[erased]'
 
 /** A stored cell parsed: JSONB arrives as an object, SQLite JSON as text. */
 const asObject = (value: unknown): Readonly<Record<string, unknown>> | undefined => {
-  const parsed = ((): unknown => {
-    if (typeof value !== 'string') return value
-    try {
-      return JSON.parse(value) as unknown
-    } catch {
-      return undefined
-    }
-  })()
+  const parsed = typeof value === 'string' ? parseJsonText(value) : value
   return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
     ? (parsed as Readonly<Record<string, unknown>>)
     : undefined

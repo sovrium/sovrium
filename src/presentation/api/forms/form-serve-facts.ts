@@ -22,18 +22,21 @@ import type { Context } from 'hono'
 
 /**
  * A form page's headers: its microphone and location permissions, its
- * security policy, and for one person's page (a signed-in visitor's, an
- * admin's preview of a draft) a `Cache-Control` no shared cache keeps.
+ * security policy, for one person's page (a signed-in visitor's, an admin's
+ * preview of a draft) a `Cache-Control` no shared cache keeps, and for a page
+ * whose address carries a resume or edit token, no referrer, so the next page
+ * opened never learns the link.
  */
 export const formPageHeaders = (
   form: Readonly<Form>,
   policy: Readonly<Record<string, string>>,
-  signedIn: boolean,
+  serve: { readonly signedIn: boolean; readonly carriesToken: boolean },
   app: App
 ): Record<string, string> => ({
   ...pageFeatureHeaders(form, app),
   ...policy,
-  ...privatePageHeaders(form, signedIn),
+  ...privatePageHeaders(form, serve.signedIn),
+  ...(serve.carriesToken ? { 'Referrer-Policy': 'no-referrer' } : {}),
 })
 
 /**

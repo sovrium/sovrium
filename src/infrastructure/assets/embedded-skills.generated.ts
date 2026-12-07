@@ -13,9 +13,9 @@
 
 import _s0 from '../../../src/skills/sovrium-agents/references/agent-options.generated.md' with { type: 'file' }
 import _s1 from '../../../src/skills/sovrium-agents/references/agents-config.md' with { type: 'file' }
-import _s2 from '../../../src/skills/sovrium-agents/references/ai-access-and-mcp-server.md' with { type: 'file' }
-import _s3 from '../../../src/skills/sovrium-agents/references/chat-fields-actions.md' with { type: 'file' }
-import _s4 from '../../../src/skills/sovrium-agents/references/knowledge-memory-rag.md' with { type: 'file' }
+import _s2 from '../../../src/skills/sovrium-agents/references/chat-fields-actions.md' with { type: 'file' }
+import _s3 from '../../../src/skills/sovrium-agents/references/knowledge-memory-rag.md' with { type: 'file' }
+import _s4 from '../../../src/skills/sovrium-agents/references/mcp-server.md' with { type: 'file' }
 import _s5 from '../../../src/skills/sovrium-agents/references/providers-and-env.md' with { type: 'file' }
 import _s6 from '../../../src/skills/sovrium-agents/references/sources.md' with { type: 'file' }
 import _s7 from '../../../src/skills/sovrium-agents/SKILL.md' with { type: 'file' }
@@ -96,9 +96,9 @@ export const EMBEDDED_SKILLS = {
   "sovrium-agents": {
     "references/agent-options.generated.md": _s0,
     "references/agents-config.md": _s1,
-    "references/ai-access-and-mcp-server.md": _s2,
-    "references/chat-fields-actions.md": _s3,
-    "references/knowledge-memory-rag.md": _s4,
+    "references/chat-fields-actions.md": _s2,
+    "references/knowledge-memory-rag.md": _s3,
+    "references/mcp-server.md": _s4,
     "references/providers-and-env.md": _s5,
     "references/sources.md": _s6,
     "SKILL.md": _s7,

@@ -1,0 +1,1 @@
+ALTER TABLE "auth"."oauth_client" ADD COLUMN "registered_anonymously" boolean;

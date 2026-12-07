@@ -21,6 +21,7 @@
  */
 
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import { presentsSecret } from './constant-time-equal'
 import type { Context } from 'hono'
 
@@ -32,7 +33,7 @@ const SCHEDULER_TOKEN_HEADER = 'X-Internal-Scheduler-Token'
 
 /** Whether this request carries the configured internal scheduler token. */
 export function isInternalSchedulerRequest(c: Context): boolean {
-  return presentsSecret(process.env[SCHEDULER_TOKEN_ENV], c.req.header(SCHEDULER_TOKEN_HEADER))
+  return presentsSecret(requestEnv(c)[SCHEDULER_TOKEN_ENV], c.req.header(SCHEDULER_TOKEN_HEADER))
 }
 
 /** The answer a trigger route gives a caller without the token. */

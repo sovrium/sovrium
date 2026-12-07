@@ -26,6 +26,7 @@
 import { renderYamlFragment } from '@/cli/commands/library/wire'
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { sameTree } from '@/domain/kernel/config-parsing/ref-tree-compare'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { patchYamlPages } from './import-pages-write'
 import { isScalarEdit, patchYamlDocumentInPlace } from './import-pages-yaml'
 import type { RefFile } from './import-ref-owners'
@@ -110,8 +111,13 @@ const withBlocks = (
 }
 
 const parsesTo = (text: string, format: 'yaml' | 'json', next: unknown): boolean => {
+  if (format === 'json') {
+    const parsed = parseJsonText(text)
+    // A render that does not parse is no render.
+    return parsed !== undefined && sameTree(parsed, next)
+  }
   try {
-    return sameTree(format === 'json' ? JSON.parse(text) : Bun.YAML.parse(text), next)
+    return sameTree(Bun.YAML.parse(text), next)
   } catch {
     // A render that does not parse is no render.
     return false

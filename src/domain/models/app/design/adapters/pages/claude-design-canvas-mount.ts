@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { parseJsonRecord } from '@/domain/kernel/format/json-text'
 import type { HtmlElementNode } from '@/domain/kernel/sanitize/html-element-tree'
 import type { PageDesignTreeNode } from '@/domain/models/api/admin/design-system/page-design-tree'
 
@@ -89,20 +90,25 @@ export const mountedElementOf = (
 export const canvasBundleOf = (script: string): CanvasBundle | undefined => {
   const header = /@ds-bundle: (\{[^\n]*?\}) \*\//.exec(script)?.[1]
   if (header === undefined) return undefined
-  try {
-    const parsed = JSON.parse(header) as {
-      readonly namespace?: unknown
-      readonly components?: readonly { readonly name?: unknown }[]
-    }
-    return typeof parsed.namespace === 'string'
-      ? {
-          namespace: parsed.namespace,
-          components: (parsed.components ?? []).flatMap((entry) =>
-            typeof entry.name === 'string' ? [entry.name] : []
-          ),
-        }
-      : undefined
-  } catch {
+  const parsed = parseJsonRecord(header)
+  const namespace = parsed?.['namespace']
+  const components: unknown = parsed?.['components'] ?? []
+  // A `components` that is no list, or a list holding a `null`, names no bundle.
+  if (
+    typeof namespace !== 'string' ||
+    !Array.isArray(components) ||
+    components.some((entry) => entry === null)
+  ) {
     return undefined
+  }
+  return {
+    namespace,
+    components: components.flatMap((entry: unknown) => {
+      const name =
+        typeof entry === 'object' && entry !== null
+          ? (entry as { readonly name?: unknown }).name
+          : undefined
+      return typeof name === 'string' ? [name] : []
+    }),
   }
 }

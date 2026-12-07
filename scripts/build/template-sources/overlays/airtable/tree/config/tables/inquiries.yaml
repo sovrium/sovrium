@@ -102,10 +102,6 @@ views:
     sorts:
       - { field: received, direction: desc }
 
-# An AI client may read and edit this table once the operator sets
-# MCP_ENABLED=true, as the person whose key it uses: nothing more than she may.
-aiAccess: true
-
 # The form writes a new inquiry for a visitor with no account; inside the app
 # only the team reads them, and only an admin deletes one.
 permissions:

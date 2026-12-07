@@ -5,6 +5,8 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+
 /**
  * Tell each `signature-pad` of a page which page it is drawn on.
  *
@@ -19,20 +21,21 @@ const PAGE_PROP = '_signingPage'
 
 const containsPad = (node: unknown): boolean => {
   if (Array.isArray(node)) return node.some(containsPad)
-  if (node === null || typeof node !== 'object') return false
-  const record = node as Readonly<Record<string, unknown>>
+  if (!isRecord(node)) return false
+  const record = node
   return record['type'] === 'signature-pad' || Object.values(record).some(containsPad)
 }
 
 const stamp = (node: unknown, page: string): unknown => {
   if (!containsPad(node)) return node
   if (Array.isArray(node)) return node.map((item: unknown) => stamp(item, page))
-  const record = node as Readonly<Record<string, unknown>>
+  if (!isRecord(node)) return node
+  const record = node
   const walked = Object.fromEntries(
     Object.entries(record).map(([key, value]) => [key, stamp(value, page)])
   )
   if (record['type'] !== 'signature-pad') return walked
-  const props = (record['props'] ?? {}) as Readonly<Record<string, unknown>>
+  const props = isRecord(record['props']) ? record['props'] : {}
   return { ...walked, props: { ...props, [PAGE_PROP]: page } }
 }
 

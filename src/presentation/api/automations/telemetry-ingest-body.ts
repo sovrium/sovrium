@@ -8,6 +8,7 @@
 import { gunzipSync, inflateSync } from 'node:zlib'
 import { parsePositiveIntEnv } from '@/domain/models/process-env/positive-int-env'
 import { readAtMost } from '@/presentation/api/runtime/request-body'
+import type { ProcessEnvShape } from '@/application/ports/services/process-env'
 
 /**
  * The body of a telemetry protocol request, read only once its sender is
@@ -32,8 +33,8 @@ import { readAtMost } from '@/presentation/api/runtime/request-body'
 const DEFAULT_BODY_LIMIT_BYTES = 25 * 1024 * 1024
 
 /** `API_BODY_LIMIT_BYTES`, or 25 MiB. */
-export const ingestBodyLimitBytes = (): number =>
-  parsePositiveIntEnv(process.env['API_BODY_LIMIT_BYTES']) ?? DEFAULT_BODY_LIMIT_BYTES
+export const ingestBodyLimitBytes = (env: ProcessEnvShape): number =>
+  parsePositiveIntEnv(env['API_BODY_LIMIT_BYTES']) ?? DEFAULT_BODY_LIMIT_BYTES
 
 const ACCEPTED_ENCODINGS: ReadonlySet<string> = new Set([
   '',

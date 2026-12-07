@@ -6,6 +6,7 @@
  */
 
 import { Effect, Option } from 'effect'
+import { ProcessEnv } from '@/application/ports/services/process-env'
 import { StorageService, UNATTRIBUTED_BUCKET } from '@/application/ports/services/storage-service'
 import {
   isStorageMiss,
@@ -327,7 +328,7 @@ export const handleFileSignUrl = decodedHandler(FileSignUrlSettings, (action, ap
     if (!key) return softError('file.signUrl requires a key')
     const expiresIn = action.props.expiresIn ?? 3600
 
-    if (operation !== 'upload') return signDownloadLink(key, expiresIn)
+    if (operation !== 'upload') return signDownloadLink(key, expiresIn, yield* ProcessEnv)
     const storage = yield* StorageService
     return yield* signUploadLink(storage, app, { key, expiresIn, contentType })
   }).pipe(

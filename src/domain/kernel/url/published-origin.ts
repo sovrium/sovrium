@@ -5,6 +5,8 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { parseUrl } from './parse-url'
+
 /**
  * The value with every leading and/or trailing `/` removed.
  *
@@ -27,13 +29,7 @@ const normalizePath = (path: string): string => {
 }
 
 /** The pathname of an absolute URL, `''` when it does not parse. */
-const pathnameOf = (url: string): string => {
-  try {
-    return new URL(url).pathname
-  } catch {
-    return ''
-  }
-}
+const pathnameOf = (url: string): string => parseUrl(url)?.pathname ?? ''
 
 /**
  * The address a static build is published at: its base URL followed by its

@@ -36,7 +36,7 @@
  * isolation and reused by both the generic and agent-bound chat paths.
  */
 
-import { toolSafeTableName } from '@/domain/models/app/auth/ai-access'
+import { toolSafeTableName } from '@/domain/models/app/auth/mcp-tool-name-service'
 
 /**
  * A single function/tool definition advertised to the AI provider — the

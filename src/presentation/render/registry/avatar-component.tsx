@@ -60,6 +60,7 @@ import {
 import { omitInternalMarkers } from '../props/internal-marker-props'
 import { mergePrestyle } from './interactive-prestyle-builders'
 import type { ComponentRenderer } from './component-dispatch-config'
+import type { ComponentOfType } from '@/domain/models/app/pages/components'
 import type { ReactElement } from 'react'
 
 /** One member of a group stack, as the schema declares it. */
@@ -299,8 +300,11 @@ const renderOverflow = (hidden: number): ReactElement | undefined =>
  * group it names the stack, because four discs are one thing to a reader and
  * four to the DOM.
  */
-export const avatarComponent: ComponentRenderer = ({ elementPropsWithSpacing, component }) => {
-  const source = (component ?? {}) as Readonly<Record<string, unknown>>
+export const avatarComponent: ComponentRenderer<'avatar'> = ({
+  elementPropsWithSpacing,
+  component,
+}) => {
+  const source: Partial<ComponentOfType<'avatar'>> = component ?? {}
   const { className: authorClassName, ...rest } = omitInternalMarkers(elementPropsWithSpacing)
   const size = sizeOf(source)
   const shape = shapeOf(source)

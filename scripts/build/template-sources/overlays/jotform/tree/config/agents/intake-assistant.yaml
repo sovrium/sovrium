@@ -1,8 +1,9 @@
 # The team's assistant over the intakes, on /assistant: "how many intakes wait
 # for review?", "which sports injuries came in this week?". It reads the
-# intakes with a practitioner's rights and changes nothing. Only the admin
-# and the practitioners may use it (the front desk does not read clinical
-# answers), and nobody without a provider: set AI_PROVIDER first.
+# intakes the person asking may read, as her, and its prompt keeps it from
+# deciding on one; `role` and `tools` bind a run with nobody chatting. Only
+# the admin and the practitioners may use it (the front desk does not read
+# clinical answers), and nobody without a provider: set AI_PROVIDER first.
 name: intake-assistant
 role: member
 systemPrompt: |

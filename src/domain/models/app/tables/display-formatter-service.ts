@@ -159,13 +159,20 @@ function formatDateOrDateTime(
 }
 
 /**
- * Format a date value based on the date format configuration
+ * Format a date value based on the date format configuration, or `undefined`
+ * when the value is empty or is not a date
  */
-function formatDate(value: unknown, field: DateRelatedField, timezone: string): string {
+function formatDate(value: unknown, field: DateRelatedField, timezone: string): string | undefined {
+  // An empty value, or one that does not read as a date, has no display form:
+  // the field answers its stored value. It is never drawn as the current date.
   const date =
-    value instanceof Date ? value : typeof value === 'string' ? new Date(value) : new Date()
+    value instanceof Date
+      ? value
+      : typeof value === 'string' && value !== ''
+        ? new Date(value)
+        : undefined
 
-  if (isNaN(date.getTime())) return ''
+  if (date === undefined || isNaN(date.getTime())) return undefined
 
   if (field.type === 'time') {
     const timeFormat = field.timeFormat ?? '24-hour'

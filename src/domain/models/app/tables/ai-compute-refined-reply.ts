@@ -11,6 +11,7 @@
  * to one canonical text so the same value compares equal on both engines.
  */
 
+import { parseJsonRecord, parseJsonText } from '@/domain/kernel/format/json-text'
 import type { AiComputeKind } from './ai-compute-baseline'
 
 /** Object-shaped kinds whose refined value is parsed from a JSON reply. */
@@ -30,15 +31,11 @@ export const normalizeForCompare = (value: unknown): string => {
   if (value === null || value === undefined) return ''
   if (typeof value === 'string') {
     const trimmed = value.trim()
-    if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
-      try {
-        // @effect-diagnostics effect/preferSchemaOverJson:off
-        return JSON.stringify(JSON.parse(trimmed))
-      } catch {
-        return value
-      }
-    }
-    return value
+    // Text opening a JSON object or list parses to one or to nothing, never to `undefined`.
+    const parsed =
+      trimmed.startsWith('{') || trimmed.startsWith('[') ? parseJsonText(trimmed) : undefined
+    // @effect-diagnostics effect/preferSchemaOverJson:off
+    return parsed === undefined ? value : JSON.stringify(parsed)
   }
   // @effect-diagnostics effect/preferSchemaOverJson:off
   return JSON.stringify(value)
@@ -54,24 +51,11 @@ export const normalizeForCompare = (value: unknown): string => {
  */
 export const parseRefinedValue = (kind: AiComputeKind, content: string): unknown => {
   const trimmed = content.trim()
-  if (JSON_KINDS.has(kind)) {
-    try {
-      // @effect-diagnostics effect/preferSchemaOverJson:off
-      const parsed = JSON.parse(trimmed)
-      const isObject = parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
-      return isObject ? parsed : undefined
-    } catch {
-      return undefined
-    }
-  }
+  if (JSON_KINDS.has(kind)) return parseJsonRecord(trimmed)
   if (ARRAY_KINDS.has(kind)) {
-    try {
-      // @effect-diagnostics effect/preferSchemaOverJson:off
-      const parsed = JSON.parse(trimmed)
-      if (Array.isArray(parsed)) return parsed
-    } catch {
-      // fall through to comma-split
-    }
+    const parsed = parseJsonText(trimmed)
+    if (Array.isArray(parsed)) return parsed
+    // Anything else falls through to the comma split.
     return trimmed
       .split(',')
       .map((t) => t.trim())

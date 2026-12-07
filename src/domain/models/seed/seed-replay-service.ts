@@ -19,15 +19,7 @@
  * PostgreSQL's `jsonb` in an order of its own.
  */
 
-/** One spelling per JSON value, its object keys sorted at every depth. */
-const canonicalJson = (value: unknown): string => {
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`
-  if (value !== null && typeof value === 'object') {
-    const entries = Object.entries(value).toSorted(([a], [b]) => a.localeCompare(b))
-    return `{${entries.map(([key, inner]) => `${JSON.stringify(key)}:${canonicalJson(inner)}`).join(',')}}`
-  }
-  return JSON.stringify(value) ?? 'null'
-}
+import { canonicalJson } from '@/domain/kernel/format/canonical-json'
 
 /** Whether a stored cell holds the value a seed row would write. */
 export const sameStored = (stored: unknown, value: unknown): boolean => {

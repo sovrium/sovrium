@@ -7,7 +7,7 @@
 
 import { Effect, Layer } from 'effect'
 import { LocalAiProbe } from '@/application/ports/services/local-ai-probe'
-import { probeOllamaReachable } from './ollama-reachability'
+import { getCachedOllamaReachable, probeOllamaReachable } from './ollama-reachability'
 
 /** Live `LocalAiProbe` — the bounded Ollama `/api/tags` round trip. */
 export const LocalAiProbeLive = Layer.succeed(
@@ -16,5 +16,8 @@ export const LocalAiProbeLive = Layer.succeed(
     isReachable: (baseUrl) =>
       // effect-promise: total -- probeOllamaReachable wraps its whole fetch in a try/catch returning false and returns false early for an unset base URL
       Effect.promise(() => probeOllamaReachable(baseUrl)),
+    isReachableRecently: (baseUrl) =>
+      // effect-promise: total -- getCachedOllamaReachable memoises probeOllamaReachable, which catches every fetch failure and answers false
+      Effect.promise(() => getCachedOllamaReachable(baseUrl)),
   })
 )

@@ -24,6 +24,7 @@ import {
 import { getRequestRateLimitKey } from '@/presentation/api/middleware/client-ip'
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import { rateLimitedResponse } from '@/presentation/api/runtime/rate-limit-response'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import {
   isRateLimitExceeded,
   recordRateLimitRequest,
@@ -232,13 +233,14 @@ export const applyAuthRateLimitMiddleware = (honoApp: Readonly<Hono>): Readonly<
     // (`/api/admin/invitations/:id/resend`) that no concrete path equals.
     return app.use(endpoint, async (c, next) => {
       const ip = getRequestRateLimitKey(c)
+      const env = requestEnv(c)
 
-      if (isAuthRateLimitExceeded(endpoint, ip)) {
-        const retryAfter = getAuthRateLimitRetryAfter(endpoint, ip)
+      if (isAuthRateLimitExceeded(endpoint, ip, env)) {
+        const retryAfter = getAuthRateLimitRetryAfter(endpoint, ip, env)
         return rateLimitedResponse(c, retryAfter)
       }
 
-      recordAuthRateLimitRequest(endpoint, ip)
+      recordAuthRateLimitRequest(endpoint, ip, env)
 
       await next()
     })

@@ -137,15 +137,3 @@ permissions:
   create: [admin, member]
   update: [admin, member]
   delete: [admin]
-
-aiAccess:
-  description: >-
-    The team's meeting notes: each has a title, a date and time, the
-    attendees, a type, the project it was about and the notes (decisions and
-    actions). Use this when the user asks what was decided, when a meeting
-    took place, or what was said about a project.
-  operations:
-    - list
-    - read
-    - create
-    - update

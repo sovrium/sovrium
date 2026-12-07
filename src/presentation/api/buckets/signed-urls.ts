@@ -29,6 +29,7 @@ import {
 } from '@/presentation/api/buckets/signed-upload-store'
 import { storageErrorBody, notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import { resolveRequestBaseUrl } from '@/presentation/api/runtime/request-origin'
 import {
   answerFailures,
@@ -45,15 +46,16 @@ import type { Context } from 'hono'
  *
  * Delegates to the single resolver shared with the record enricher, so a token
  * minted here always verifies there. See `resolveStorageSigningSecret` for why
- * the previous `'sovrium-signed-url-dev-secret'` fallback had to go.
+ * the previous `'sovrium-signed-url-dev-secret'` fallback had to go. Read off
+ * the environment of the server answering `c`.
  */
-function signingSecret(): string {
-  return resolveStorageSigningSecret(process.env)
+function signingSecret(c: Context): string {
+  return resolveStorageSigningSecret(requestEnv(c))
 }
 
 /** Whether `token` is the one minted for these claims (constant-time). */
-function tokenVerifies(claims: SignedUrlClaims, token: string): boolean {
-  return verifySignedUrl(signingSecret(), claims, token)
+function tokenVerifies(c: Context, claims: SignedUrlClaims, token: string): boolean {
+  return verifySignedUrl(signingSecret(c), claims, token)
 }
 
 /** Parameters for {@link buildSignedUrl}. */
@@ -77,7 +79,7 @@ export function buildSignedUrl(spec: SignedUrlSpec): {
 } {
   const { c, ...request } = spec
   return mintSignedUrl(request, {
-    secret: signingSecret(),
+    secret: signingSecret(c),
     now: Date.now(),
     origin: resolveRequestBaseUrl(c),
   })
@@ -117,7 +119,7 @@ function verifySignedUpload(c: Context, bucketName: string): SignedUploadParams 
     expires,
     constraints: withUploader({ contentType, maxSize }, uploadedBy),
   }
-  if (!tokenVerifies(claims, token)) {
+  if (!tokenVerifies(c, claims, token)) {
     return c.json(storageErrorBody('Invalid signature', 'FORBIDDEN'), 403)
   }
   if (Date.now() > expires) {

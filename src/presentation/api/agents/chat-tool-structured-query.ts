@@ -78,22 +78,25 @@ const asRecord = (value: unknown): Record<string, unknown> =>
   value !== null && typeof value === 'object' ? (value as Record<string, unknown>) : {}
 
 /**
- * Validate the `select` array against the readable-column allowlist. A column
- * in `withheld` — one a declared agent reads but the person it answers may not —
- * is dropped rather than refused: asking for it reveals nothing, and the answer
- * is the rest of what she asked.
+ * How a `select` naming a column the reader may not read is answered:
+ * `'refuse'` answers it as an unknown column; `'narrow'` drops it, whether the
+ * table has it or not, so the answer never tells the two apart.
  */
+export type SelectMode = 'refuse' | 'narrow'
+
+/** Validate the `select` array against the readable-column allowlist ({@link SelectMode}). */
 const validateSelect = (
   raw: unknown,
   readable: ReadonlySet<string>,
-  withheld: ReadonlySet<string>
+  mode: SelectMode
 ):
   | { readonly ok: true; readonly columns: ReadonlyArray<string> | undefined }
   | { readonly ok: false; readonly error: string } => {
   if (raw === undefined) return { ok: true, columns: undefined }
   if (!Array.isArray(raw))
     return { ok: false, error: 'Invalid select: must be an array of column names.' }
-  const asked = raw.filter((c) => typeof c !== 'string' || !withheld.has(c))
+  const asked =
+    mode === 'narrow' ? raw.filter((c) => typeof c === 'string' && readable.has(c)) : raw
   const unknown = asked.find((c) => typeof c !== 'string' || !readable.has(c))
   if (unknown !== undefined) {
     return {
@@ -203,18 +206,19 @@ const resolveLimit = (
  * Validate + translate the `query_<table>` structured args against the
  * role-readable columns. Returns a discriminated union — `ok` carries
  * builder-ready inputs (with the limit clamped to the hard cap), otherwise an
- * error string fed back to the model. `withheldColumns` are dropped from
- * `select` (see `validateSelect`); a filter or sort on one is refused exactly as
- * on a column that does not exist, so its answer never depends on its values.
+ * error string fed back to the model. With `'narrow'`, every column the
+ * reader may not read is dropped from `select` ({@link SelectMode}); a filter
+ * or sort on one is refused exactly as on a column that does not exist, so its
+ * answer never depends on its values.
  */
 export const buildStructuredQuery = (
   args: Record<string, unknown>,
   readableColumns: ReadonlyArray<string>,
-  withheldColumns: ReadonlyArray<string> = []
+  selectMode: SelectMode = 'refuse'
 ): StructuredQueryValidation => {
   const readable = new Set(readableColumns)
 
-  const select = validateSelect(args['select'], readable, new Set(withheldColumns))
+  const select = validateSelect(args['select'], readable, selectMode)
   if (!select.ok) return { ok: false, error: select.error }
 
   const filters = validateFilters(args['filters'], readable)

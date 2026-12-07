@@ -49,27 +49,44 @@ import type { AuthRuntime } from '@/infrastructure/auth/better-auth/server-runti
  *
  * Both the bare path and the resource-suffixed form are registered: RFC 9728
  * §3.1 derives the metadata URL by inserting the resource's own path, and the
- * plugin answers on both.
+ * plugin answers on both. The resource's path is the MCP mount
+ * (`MCP_MOUNT_PATH`, default `/mcp`), so the suffixed form follows it.
  *
  * Mounted only when `app.auth` is configured (same gate as the plugin itself).
  */
 export const setupOauthProtectedResourceRoute = (
   honoApp: Readonly<Hono>,
   authInstance: Readonly<ReturnType<typeof createAuthInstance>>,
-  app?: App
+  app: App | undefined,
+  runtime: Pick<AuthRuntime, 'mcpResourcePath'>
 ): Readonly<Hono> => {
   if (!app?.auth) return honoApp
 
   // Forward the request verbatim. The `mcp()` plugin matches on the FULL
   // pathname, so it only recognises the request when the root path reaches
   // Better Auth unrewritten — rewriting it to sit under `/api/auth` is exactly
-  // what makes the plugin ignore it.
-  const serveProtectedResourceMetadata = (c: Readonly<Context>): Promise<Response> =>
-    authInstance.handler(c.req.raw)
+  // what makes the plugin ignore it. The plugin names no `resource_name`
+  // (RFC 9728), so the app's display name, else its name, is added here: from
+  // the config, never from the request.
+  const resourceName = app.displayName ?? app.name
+  const serveProtectedResourceMetadata = async (c: Readonly<Context>): Promise<Response> => {
+    const response = await authInstance.handler(c.req.raw)
+    if (c.req.method !== 'GET' || response.status !== 200) return response
+    const document = (await response.json()) as Readonly<Record<string, unknown>>
+    const headers = new Headers(response.headers)
+    headers.delete('content-length')
+    return new Response(JSON.stringify({ ...document, resource_name: resourceName }), {
+      status: response.status,
+      headers,
+    })
+  }
 
   return honoApp
     .get('/.well-known/oauth-protected-resource', serveProtectedResourceMetadata)
-    .get('/.well-known/oauth-protected-resource/mcp', serveProtectedResourceMetadata)
+    .get(
+      `/.well-known/oauth-protected-resource${runtime.mcpResourcePath()}`,
+      serveProtectedResourceMetadata
+    )
 }
 
 /** Synthetic email-domain suffix that identifies an AI agent user record. */
@@ -250,6 +267,15 @@ export const setupSavedLanguageCookie = (honoApp: Readonly<Hono>, app?: App): Re
  * root path. The plugin exports `oauthProviderAuthServerMetadata` and
  * `oauthProviderOpenIdConfigMetadata` specifically for this mounting pattern.
  *
+ * The issuer has a path (`<origin>/api/auth`), and the MCP authorization spec
+ * tells a client to try three addresses built from it: RFC 8414 path insertion
+ * (`/.well-known/oauth-authorization-server/api/auth`), OpenID Connect path
+ * insertion (`/.well-known/openid-configuration/api/auth`) and OpenID Connect
+ * path appending (`/api/auth/.well-known/openid-configuration`, Better Auth's
+ * own route). The two insertion forms are registered here beside the root
+ * addresses older clients try, all answering the same document: a client that
+ * meets a 404 on the first address it builds gives up before sign-in.
+ *
  * Only registered when `app.auth` is configured (same gate as the plugin itself).
  */
 export const setupOauthWellKnownRoutes = (
@@ -263,7 +289,12 @@ export const setupOauthWellKnownRoutes = (
   const authServerMetadataHandler = runtime.oauthProviderAuthServerMetadata(authInstance)
   const openIdConfigHandler = runtime.oauthProviderOpenIdConfigMetadata(authInstance)
 
+  const issuerPath = new URL(runtime.mcpTokenIssuer()).pathname
   return honoApp
     .get('/.well-known/oauth-authorization-server', (c) => authServerMetadataHandler(c.req.raw))
+    .get(`/.well-known/oauth-authorization-server${issuerPath}`, (c) =>
+      authServerMetadataHandler(c.req.raw)
+    )
     .get('/.well-known/openid-configuration', (c) => openIdConfigHandler(c.req.raw))
+    .get(`/.well-known/openid-configuration${issuerPath}`, (c) => openIdConfigHandler(c.req.raw))
 }

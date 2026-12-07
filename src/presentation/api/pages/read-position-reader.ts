@@ -7,12 +7,15 @@
 
 import { Effect } from 'effect'
 import { readPositionsProgram } from '@/application/use-cases/tables/read-state-programs'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { decodeRecordId } from '@/domain/kernel/url/record-id-segment'
 import { isGuestSession } from '@/domain/models/app/auth/guest-session'
 import { serverNow } from '@/domain/models/process-env/dev-clock'
 import { logError } from '@/infrastructure/logging/logger'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import { runOnRequest } from '@/presentation/api/runtime/run-effect'
 import type { ReadReadPosition } from '@/application/ports/repositories/tables/read-state-repository'
+import type { ProcessEnvShape } from '@/application/ports/services/process-env'
 import type { Context } from 'hono'
 
 /**
@@ -36,8 +39,8 @@ const CLOCK_SKEW_MS = 5 * 60 * 1000
  * clock and the server's clock (a development clock may be pinned either way
  * of it, and a position may have been stamped by either), plus the skew.
  */
-const latestPositionNow = (): number =>
-  Math.max(Date.now(), serverNow(process.env).getTime()) + CLOCK_SKEW_MS
+const latestPositionNow = (env: ProcessEnvShape): number =>
+  Math.max(Date.now(), serverNow(env).getTime()) + CLOCK_SKEW_MS
 
 /**
  * The position a redraw of the conversation on `tableName`/`recordId` says its
@@ -58,7 +61,9 @@ const openedPositionOf = (c: Context, tableName: string, recordId: string): Date
   const { since } = claim
   if (typeof since !== 'string' || !ISO_INSTANT.test(since)) return undefined
   const at = new Date(since)
-  return Number.isNaN(at.getTime()) || at.getTime() > latestPositionNow() ? undefined : at
+  return Number.isNaN(at.getTime()) || at.getTime() > latestPositionNow(requestEnv(c))
+    ? undefined
+    : at
 }
 
 /** The header's claim as an object, or `undefined` when it is absent, oversized or does not read. */
@@ -67,15 +72,11 @@ const openedClaimOf = (raw: string | undefined): Readonly<Record<string, unknown
   // A broken percent-encoding reads as no claim, as a header that does not parse does.
   const decoded = decodeRecordId(raw)
   if (decoded === undefined) return undefined
-  try {
-    const claim: unknown = JSON.parse(decoded)
-    return typeof claim === 'object' && claim !== null
-      ? (claim as Readonly<Record<string, unknown>>)
-      : undefined
-  } catch {
-    // A header that does not read names no position: the stored one is used.
-    return undefined
-  }
+  // A header that does not read names no position: the stored one is used.
+  const claim = parseJsonText(decoded)
+  return typeof claim === 'object' && claim !== null
+    ? (claim as Readonly<Record<string, unknown>>)
+    : undefined
 }
 
 /**

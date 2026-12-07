@@ -137,12 +137,12 @@ function renderAuthFormVariant(config: RenderFormConfig): ReactElement {
  */
 function maybeSynthesizeCrudUpdateAction(config: RenderFormConfig): RenderFormConfig['action'] {
   if (config.action) return config.action
-  const componentRecord = (config.component ?? {}) as Record<string, unknown>
-  const dataSource = componentRecord['dataSource'] as
-    { readonly table?: string; readonly mode?: string } | undefined
-  if (!dataSource || dataSource.mode !== 'single' || typeof dataSource.table !== 'string') {
+  const { component } = config
+  const dataSource =
+    component !== undefined && 'dataSource' in component ? component.dataSource : undefined
+  if (dataSource === undefined || !('mode' in dataSource) || dataSource.mode !== 'single')
     return undefined
-  }
+  if (!('table' in dataSource) || typeof dataSource.table !== 'string') return undefined
   return {
     type: 'crud',
     operation: 'update',
@@ -159,13 +159,12 @@ function maybeSynthesizeCrudUpdateAction(config: RenderFormConfig): RenderFormCo
  * onto the synthesized config's `component` when the author hasn't set one.
  */
 function maybeApplySaveButtonDefault(config: RenderFormConfig): RenderFormConfig {
-  const componentRecord = (config.component ?? {}) as Record<string, unknown>
-  const existingProps = (componentRecord['props'] as Record<string, unknown> | undefined) ?? {}
+  const existingProps = config.component?.props ?? {}
   if (typeof existingProps['label'] === 'string') return config
   return {
     ...config,
     component: synthesizedComponent({
-      ...componentRecord,
+      ...config.component,
       props: { ...existingProps, label: 'Save' },
     }),
   }

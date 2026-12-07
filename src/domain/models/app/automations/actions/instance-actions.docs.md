@@ -44,7 +44,7 @@ The family is off unless the operator sets `SOVRIUM_HOST_ACTIONS=1`.
 - Without the switch, every instance action fails, and an app declaring one refuses to start: _instance/\* is disabled; set SOVRIUM_HOST_ACTIONS=1 on a host dedicated to supervising other Sovrium apps_.
 - A `SOVRIUM_HOST_ACTIONS` other than `1`, `true` or empty, or a malformed `SOVRIUM_BUNDLE_PUBLIC_KEYS` entry, refuses the boot.
 - With the switch on, an app that can run `code/runTypescript` (a step, a template, or an agent's tool) refuses to start. Keep the supervising app free of code.
-- No instance action can be offered to an AI client: it is never an agent tool, and an action template or a manual automation carrying `aiAccess` that reaches one, directly or through another template or a called automation, is refused when the config is read. Keep the step where only a person or a schedule starts it. An automation started by a record event on a table an AI client can write (its aiAccess offers a write, an agent's tools write it, or a tree offered to AI clients writes it) cannot reach one either. Nor can an `automation-failure` automation watching a run an AI client can start: one naming such an automation, or watching every run while anything is offered to AI clients.
+- An instance action is never an agent tool. A manual automation holding one is started, by a person or by an AI client connected as that person, only by the accounts its trigger admits: keep its `permissions.trigger` to your operators.
 - `slug` is 2 to 28 lowercase letters, digits and `-`, never `engines`. A slug mixing text and a template (`app-{{x}}`) is refused; a whole template is checked before anything runs.
 
 :::

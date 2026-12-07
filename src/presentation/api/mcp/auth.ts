@@ -5,25 +5,32 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { Effect } from 'effect'
 import { type Context } from 'hono'
-import { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import { scopeAdmitsSurface } from '@/domain/models/app/auth/api-key-scope-service'
-import { NO_GRANT_ROLE } from '@/domain/models/app/auth/permission-evaluation'
-import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
-import { toGrantingRole } from '@/domain/models/app/auth/roles/granting-role-service'
 import { logError } from '@/infrastructure/logging/logger'
-import { runDomainPromise } from '@/infrastructure/logging/request-effect'
 import { isHeldForPasskey } from '@/presentation/api/mcp/admin-passkey-proof'
-import { buildResourceServerOptions } from '@/presentation/api/mcp/resource-server-options'
+import {
+  MCP_ADMIN_TIER,
+  mapUserRoleToMcpRole,
+  type McpCallerRole,
+} from '@/presentation/api/mcp/caller-tier'
+import { bridgeClaimsToCaller } from '@/presentation/api/mcp/oauth-caller-bridge'
+import {
+  oauthClientRowIdFor,
+  oauthConnectionStateFor,
+} from '@/presentation/api/mcp/oauth-connection-standing'
+import { mcpDpopUrl, mcpTokenExpectations } from '@/presentation/api/mcp/resource-server-options'
 import {
   refusedOAuthCallerAnswer,
   withoutCredential,
-  type OAuthSubjectRow,
+  type OAuthRefusalAnswers,
 } from '@/presentation/api/runtime/oauth-caller-standing'
+import { toErrorResponse } from '@/presentation/api/runtime/run-effect'
 import type { ApiKeyScopeAnswer } from '@/domain/models/api/auth/api-keys'
+import type { ConnectionAccess } from '@/domain/models/app/auth/oauth-connection-access-service'
 import type { AdminRoleResolvable } from '@/domain/models/app/auth/roles'
 import type { createAuthInstance } from '@/infrastructure/auth/better-auth/auth'
+import type { AuthRuntime } from '@/infrastructure/auth/better-auth/server-runtime'
 import type { JWTPayload } from 'jose'
 
 /**
@@ -34,27 +41,22 @@ import type { JWTPayload } from 'jose'
  *
  *  1. **Credential dispatch**: decide which verifier a request goes to from
  *     the header it presents — `x-api-key` to Better Auth's API-key plugin,
- *     `Authorization: Bearer` to the OAuth provider's own resource-server
- *     handler.
- *  2. **The role bridge**: turn verified access-token claims into the
- *     `{ role, userId }` Sovrium needs. Upstream hands back claims, not a user
- *     record, and Sovrium's RBAC is keyed on `auth.user.role`.
+ *     `Authorization: Bearer` to the OAuth provider's introspection, called
+ *     in-process (`mcp-token-check.ts`).
+ *  2. **The caller**: a verified token's subject is bridged to a role
+ *     (`oauth-caller-bridge.ts`), then judged by the app's access rules and
+ *     held to what its connection allows.
  *
- * The RFC 9728 `WWW-Authenticate` challenge is no longer built here — upstream
- * emits it from `createMcpProtectedRequestHandler`, together with the JSON-RPC
- * error envelope, so an unauthenticated caller gets a conformant challenge
- * without Sovrium hand-assembling one.
+ * The RFC 9728 `WWW-Authenticate` challenge is not built here: the provider's
+ * `createResourceServerChallenge` writes it (`mcp-token-check.ts`), so an
+ * unauthenticated caller gets a conformant challenge.
  */
 
 /** JSON-RPC 2.0 §5 null id, for a response whose request id is unknown. */
 const JSONRPC_NULL_ID = null
 
-/**
- * Caller role derived from the bearer token. Drives `tools/list` filtering
- * downstream — viewers see no `_create / _update / _delete` tools, members
- * see a permitted subset, admins see the full surface.
- */
-export type McpCallerRole = 'admin' | 'member' | 'viewer'
+/** Why a verified token whose connection has ended is refused. */
+export const ENDED_CONNECTION = 'the connection this token was issued on has ended'
 
 /**
  * Resolved caller identity.
@@ -67,20 +69,6 @@ export type McpCallerRole = 'admin' | 'member' | 'viewer'
  * optional because `readCallerFromAuthInfo`'s fail-closed fallback constructs
  * a caller without one.
  */
-/** The MCP tier an admin-equivalent account role maps to. */
-const MCP_ADMIN_TIER: McpCallerRole = 'admin'
-
-/**
- * Is this caller on the MCP `admin` tier — the tier every admin-equivalent
- * account role maps to ({@link mapUserRoleToMcpRole}) — and admitted to the
- * admin plane? The admin-only tools (admin reads, internals, audit list,
- * config) ask this, never the raw account role, so a caller held for a passkey
- * ({@link McpCaller.heldForPasskey}) is refused them all at this one point.
- */
-export const isAdminTierCaller = (
-  caller: Readonly<Pick<McpCaller, 'role' | 'heldForPasskey'>>
-): boolean => caller.role === MCP_ADMIN_TIER && caller.heldForPasskey !== true
-
 export interface McpCaller {
   readonly role: McpCallerRole
   readonly userId: string | undefined
@@ -101,10 +89,20 @@ export interface McpCaller {
   readonly heldForPasskey?: boolean
   /**
    * `true` when the caller is an API key minted to read only
-   * (`scope.access: 'read'`): it is offered, and may call, the tools that
-   * change nothing; every other tool answers as one the server does not have.
+   * (`scope.access: 'read'`), or an OAuth token whose connection the person
+   * made read only: it is offered, and may call, the tools that change
+   * nothing; every other tool answers as one the server does not have.
    */
   readonly readOnly?: boolean
+  /** The credential presented: an API key, or an OAuth access token. */
+  readonly credential?: 'api-key' | 'oauth'
+  /** The scopes an OAuth access token was granted; `console` lists the console tools. */
+  readonly scopes?: ReadonlyArray<string>
+  /**
+   * The stored row id of the OAuth client whose access token made the call
+   * (`oauth_client.id`, never its `client_id`); absent for an API key.
+   */
+  readonly oauthClientRowId?: string | undefined
 }
 
 /**
@@ -116,24 +114,48 @@ export interface McpCaller {
 export type McpAuthInstance = Readonly<ReturnType<typeof createAuthInstance>>
 
 /**
+ * The token checks of the auth runtime `createHonoApp` loaded at boot, handed
+ * to the mount rather than imported: naming the runtime as a value here would
+ * load the sign-in library into a boot without `app.auth`.
+ */
+export type McpTokenRuntime = Pick<
+  AuthRuntime,
+  | 'checkMcpAccessToken'
+  | 'mcpTokenChallenge'
+  | 'screenMcpAccessToken'
+  | 'mcpTokenIssuer'
+  | 'mcpResourceIdentifier'
+>
+
+/** The instance a request is checked against, with the runtime's token checks over it. */
+export interface McpAuth {
+  readonly instance: McpAuthInstance
+  readonly tokens: McpTokenRuntime
+}
+
+/**
  * Outcome of the `/mcp` authentication gate.
  *
  * The failure branch carries a ready Response rather than `undefined` because
- * on the OAuth path the rejection is authored upstream: it is an RFC 9728
- * `WWW-Authenticate` challenge wrapped in a JSON-RPC error envelope, and
- * rebuilding it here is how the challenge and the spec drift apart.
+ * on the OAuth path the rejection is an RFC 9728 `WWW-Authenticate` challenge
+ * wrapped in a JSON-RPC error envelope, written once in `mcp-token-check.ts`.
  */
 export type McpAuthOutcome =
   | { readonly ok: true; readonly caller: McpCaller }
-  | { readonly ok: false; readonly response: Response }
+  | {
+      readonly ok: false
+      readonly response: Response
+      /** Set when a verified token's connection was READ and found ended: final for that token. */
+      readonly ended?: true
+    }
 
 /**
  * Authenticate an inbound `/mcp` request and resolve the calling identity.
  *
  * **Dispatch is on the header presented, not on a configured strategy.** An
  * `x-api-key` goes to Better Auth's API-key plugin; anything else goes to the
- * OAuth resource-server handler, which also authors the challenge for a
- * request carrying no credential at all. Header dispatch is total and decidable
+ * OAuth token check, which also answers a request carrying no credential at
+ * all with the challenge. Header dispatch is total and decidable
  * per request, so no fallback chain exists in which one verifier's failure can
  * mask the other, and both credentials stay live simultaneously — a
  * Claude-Desktop user on OAuth and a CI job holding a key are the same
@@ -144,12 +166,12 @@ export type McpAuthOutcome =
  * leaked `Authorization` header from meaning one thing on one path and
  * something else on another.
  *
- * On the OAuth path the request is handed to the provider's own resource-server
- * handler, which verifies the token and — because `remoteVerify.force` is set —
- * routes every request through the provider's introspection endpoint. That
- * single call is what gives Sovrium existence, expiry, per-token revocation
- * where it applies, and session liveness, all evaluated by the provider rather
- * than re-derived here.
+ * On the OAuth path the token goes to the provider's introspection, called as a
+ * function inside this process: no network request, and nothing read from the
+ * request's host, so the check is the same behind a proxy. That call gives
+ * Sovrium existence, expiry, per-token revocation where it applies, and
+ * session liveness, all decided by the provider; issuer and audience are then
+ * checked against the configured origin.
  *
  * Session liveness is the load-bearing one. `mcp()` mints audience-bound
  * access tokens as JWTs, and a JWT keeps verifying against the JWKS until it
@@ -160,48 +182,91 @@ export type McpAuthOutcome =
  */
 export const authenticateMcpRequest = async (
   c: Context,
-  authInstance: McpAuthInstance | undefined,
-  app: AdminRoleResolvable
+  auth: McpAuth | undefined,
+  app: AdminRoleResolvable,
+  refusedHere?: OAuthRefusalAnswers['refusedHere']
 ): Promise<McpAuthOutcome> => {
   const presentedKey = c.req.header('x-api-key')
   if (presentedKey !== undefined && presentedKey.length > 0) {
-    return authenticateWithApiKey(c, authInstance, app)
+    return authenticateWithApiKey(c, auth?.instance, app)
   }
 
-  let verifiedClaims: Readonly<JWTPayload> | undefined
-  // Resolved from the module cache, not from disk: `createHonoApp` awaits
-  // `server-runtime` at BOOT for every auth-enabled app, and `@better-auth/mcp`
-  // is one of its re-exports. Naming it statically at the top of this file was
-  // one of the six edges that loaded Better Auth into a no-auth boot; MCP
-  // cannot authenticate anything without auth configured, so an app that never
-  // loads the package can never reach this line either.
-  const { createMcpProtectedRequestHandler } =
-    await import('@/infrastructure/auth/better-auth/server-runtime')
-  const guard = createMcpProtectedRequestHandler(
-    buildResourceServerOptions(c),
-    // The upstream handler owns the failure responses; this callback runs only
-    // once the token has verified. It returns a sentinel rather than the real
-    // MCP response so the dispatcher stays entirely outside the auth gate.
-    (_request, accessTokenClaims) => {
-      verifiedClaims = accessTokenClaims
-      return new Response(undefined, { status: 204 })
-    }
+  // Unreachable once mounted: boot refuses `MCP_ENABLED=true` without
+  // `app.auth`, and the instance and its runtime exist whenever `app.auth`
+  // does. Failing closed keeps a future caller honest, as the key path does.
+  if (auth === undefined) return { ok: false, response: buildUnauthenticatedResponse() }
+  const { checkMcpAccessToken, mcpTokenChallenge } = auth.tokens
+  const expected = mcpTokenExpectations(auth.tokens)
+  const answerWithoutToken = async (): Promise<Response> =>
+    mcpTokenChallenge(withoutCredential(c.req.raw), expected.audience)
+
+  const checked = await checkTokenInProcess(() =>
+    checkMcpAccessToken(auth.instance, c.req.raw, expected, mcpDpopUrl(c))
   )
-
-  const guardResponse = await guard(c.req.raw)
-  if (guardResponse.status !== 204 || verifiedClaims === undefined) {
-    return { ok: false, response: guardResponse }
+  if (checked === undefined) return { ok: false, response: toErrorResponse(c, TOKEN_CHECK_FAILED) }
+  if (!checked.verified) return { ok: false, response: checked.response }
+  // A token outlives neither a disconnect, a ban, a password reset nor a deletion.
+  // One read tells standing (ended, or merely unread) and the access it leaves.
+  const connection = await oauthConnectionStateFor(c, checked.claims)
+  if (connection.standing !== 'stands') {
+    const ended = { description: ENDED_CONNECTION }
+    const response = mcpTokenChallenge(c.req.raw, expected.audience, ended)
+    return connection.standing === 'ended'
+      ? { ok: false, response, ended: true }
+      : { ok: false, response }
   }
 
-  const bridged = await bridgeClaimsToCaller(c, verifiedClaims, app)
+  const token = { claims: checked.claims, access: connection.access }
+  return authenticateStandingToken(c, app, token, { answerWithoutToken, refusedHere })
+}
+
+/**
+ * The caller a verified token whose connection stands makes: its account
+ * bridged to an MCP role and judged by the app's access rules, held to what
+ * the connection lets the client do, and naming the client's stored row for
+ * the call ledger.
+ */
+const authenticateStandingToken = async (
+  c: Context,
+  app: AdminRoleResolvable,
+  token: { readonly claims: Readonly<JWTPayload>; readonly access: ConnectionAccess },
+  answers: OAuthRefusalAnswers
+): Promise<McpAuthOutcome> => {
+  const bridged = await bridgeClaimsToCaller(c, token.claims, app)
   if (bridged === undefined) return { ok: false, response: buildUnauthenticatedResponse() }
   // The account gate cannot see a token's account: its rules apply here instead.
-  const refused = await refusedOAuthCallerAnswer(c, app, bridged.row, () =>
-    guard(withoutCredential(c.req.raw))
-  )
-  return refused === undefined
-    ? { ok: true, caller: bridged.caller }
-    : { ok: false, response: refused }
+  const refused = await refusedOAuthCallerAnswer(c, app, bridged.row, answers)
+  if (refused !== undefined) return { ok: false, response: refused }
+  const oauthClientRowId = await oauthClientRowIdFor(c, token.claims)
+  const caller = withConnectionAccess(bridged.caller, token.access)
+  return { ok: true, caller: { ...caller, oauthClientRowId } }
+}
+
+/**
+ * The caller a connection's access leaves: a connection the person made read
+ * only (`access: 'read'`) is held to the read-only API key's rule
+ * (`read-key-tools.ts`), on top of whatever else decides which tools the
+ * caller is offered.
+ */
+const withConnectionAccess = (caller: McpCaller, access: ConnectionAccess): McpCaller =>
+  access === 'read' ? { ...caller, readOnly: true } : caller
+
+/** What the client is told when the token check itself broke: a plain server error. */
+const TOKEN_CHECK_FAILED = new Error('The MCP token check failed')
+
+/**
+ * Run the token check, turning an unexpected failure (the database down, a bug)
+ * into `undefined` after logging it with its cause. The client then gets the
+ * sanitized 500, which names no infrastructure; a refused token never lands
+ * here, it is a 401 answer.
+ */
+const checkTokenInProcess = async <A>(check: () => Promise<A>): Promise<A | undefined> => {
+  try {
+    return await check()
+  } catch (error) {
+    logError('[mcp-auth] the access-token check failed', error)
+    return undefined
+  }
 }
 
 /**
@@ -255,62 +320,13 @@ const authenticateWithApiKey = async (
     const readOnly = scope?.access === 'read'
     return {
       ok: true,
-      caller: { role, userId: user.id, accountRole: user.role, heldForPasskey, readOnly },
+      caller: {
+        ...{ role, userId: user.id, accountRole: user.role, heldForPasskey, readOnly },
+        credential: 'api-key',
+      },
     }
   } catch {
     return { ok: false, response: buildUnauthenticatedResponse() }
-  }
-}
-
-/**
- * Turn verified access-token claims into the `{ role, userId }` the MCP layer
- * runs on. `role` drives `tools/list` filtering; `userId` drives row-level
- * `user_access` enforcement at `tools/call` time.
- *
- * **This fails closed, and that is the whole point of it.** Upstream returns
- * claims, not a user record, so the subject has to be resolved here. If the
- * `sub` claim is missing, does not name a user row, or the lookup throws, the
- * caller is REJECTED. So is a subject whose row holds no role the app may judge
- * it on (absent, empty, or undeclared): `mapUserRoleToMcpRole` maps it to no
- * tier, as `buildGetSession` maps it to no grant, rather than to `member`.
- */
-const bridgeClaimsToCaller = async (
-  c: Context,
-  claims: Readonly<JWTPayload>,
-  app: AdminRoleResolvable
-): Promise<{ readonly caller: McpCaller; readonly row: OAuthSubjectRow } | undefined> => {
-  const subject = typeof claims.sub === 'string' && claims.sub.length > 0 ? claims.sub : undefined
-  if (subject === undefined) return undefined
-
-  // `findUserRole`, not `getUserRole`. The two differ on exactly the case this
-  // function turns on: `getUserRole` answers `undefined` for BOTH "no such
-  // user" and "a user whose role column is NULL", and collapsing them here
-  // would promote an unidentifiable subject to the `member` default below. The
-  // narrower method keeps the absent ROW distinguishable from the absent ROLE.
-  const lookup = Effect.gen(function* () {
-    const authRepository = yield* AuthRepository
-    return yield* authRepository.findUserRole(subject)
-  }).pipe(
-    Effect.tapCause((cause) =>
-      Effect.sync(() => logError('[mcp-auth] subject role lookup failed', cause))
-    ),
-    // effect-swallow: a lookup failure leaves the caller unidentified, which is
-    // the same position as an unknown subject. Surfaced as 401 rather than 500
-    // so a database blip does not leak infrastructure detail to MCP clients.
-    // The cause is logged above, so the blip is not invisible to an operator.
-    Effect.orElseSucceed((): OAuthSubjectRow | undefined => undefined)
-  )
-
-  const row = await runDomainPromise(c as Context, lookup)
-  // No user row for this subject: reject. Do NOT fall back to a role.
-  if (row === undefined) return undefined
-  const role = mapUserRoleToMcpRole(row.role ?? undefined, app)
-  if (role === undefined) return undefined // a role that grants nothing: refused
-  const sid = typeof claims['sid'] === 'string' ? claims['sid'] : undefined
-  const heldForPasskey = role === MCP_ADMIN_TIER && (await isHeldForPasskey(c, app, sid))
-  return {
-    caller: { role, userId: subject, accountRole: row.role ?? undefined, heldForPasskey },
-    row,
   }
 }
 
@@ -340,26 +356,4 @@ export const readBearerToken = (c: Context): string | undefined => {
   const authHeader = c.req.header('Authorization') ?? ''
   const bearerMatch = authHeader.match(/^Bearer\s+(.+)$/i)
   return bearerMatch?.[1]
-}
-
-/**
- * Collapse an account role onto the three MCP tiers, or `undefined` when the
- * stored role grants nothing.
- *
- * The `admin` tier is every ADMIN-EQUIVALENT role — the built-in `admin` and
- * the app's top role (`isAdminEquivalent`) — so the app's highest operator is
- * offered the admin-only internals, audit and config tools exactly as the
- * built-in `admin` is. Every other declared role reads as `member`; a table's
- * own grants are judged on `accountRole`, never on this tier. A role absent,
- * empty or outside the app's vocabulary (`toGrantingRole`) maps to NO tier and
- * the caller is refused, never read as `member`.
- */
-export const mapUserRoleToMcpRole = (
-  role: string | null | undefined,
-  app: AdminRoleResolvable
-): McpCallerRole | undefined => {
-  const granting = toGrantingRole(role, app)
-  if (granting === NO_GRANT_ROLE) return undefined
-  if (isAdminEquivalent(granting, app)) return MCP_ADMIN_TIER
-  return granting === 'viewer' ? 'viewer' : 'member'
 }

@@ -54,16 +54,25 @@
  * (`InternalTableRegistry` + per-entry `denylistFields`).
  */
 
-import { Effect } from 'effect'
-import { McpInternalsRepository } from '@/application/ports/repositories/mcp/mcp-internals-repository'
+import {
+  answeredRunRows,
+  isRunsTable,
+  type RunRow,
+} from '@/application/use-cases/mcp/internal-run-rows'
+import {
+  listInternalColumns,
+  listInternalRows,
+  readInternalRow,
+} from '@/application/use-cases/mcp/internal-table-reads'
 import { adminReadToolName } from '@/domain/models/app/admin/admin-mcp-read-tools'
+import { servedEngineToolName } from '@/domain/models/app/auth/mcp-tool-name-service'
 import {
   InternalTableRegistry,
   type InternalTableEntry,
 } from '@/domain/models/app/tables/internal-tables'
 import { logError } from '@/infrastructure/logging/logger'
 import { runOnDomain } from '@/infrastructure/logging/request-effect'
-import { isAdminTierCaller } from '@/presentation/api/mcp/auth'
+import { isAdminTierCaller } from '@/presentation/api/mcp/caller-tier'
 import {
   isRefusedValue,
   LIST_TOOL_PROPERTIES,
@@ -71,13 +80,14 @@ import {
   WHERE_VALUE_REFUSAL,
 } from './internal-list-arguments'
 import { stripDenylistedColumns } from './internal-row-denylist'
-import { answeredRunRows, isRunsTable, type RunRow } from './internal-run-rows'
 import { toolFailure, toolSuccess, type McpToolResult } from './tool-call-helpers'
+import type { McpInternalsRepository } from '@/application/ports/repositories/mcp/mcp-internals-repository'
 import type { App } from '@/domain/models/app'
 import type { AnalyticsProfile } from '@/domain/models/app/analytics/analytics-profile-service'
 import type { DomainContext } from '@/infrastructure/logging/request-effect'
 import type { McpCaller } from '@/presentation/api/mcp/auth'
 import type { CompiledTool } from '@/presentation/api/mcp/tool-compiler'
+import type { Effect } from 'effect'
 
 // ---------------------------------------------------------------------------
 // Tool generator
@@ -134,7 +144,7 @@ const listToolDescription = (appName: string, entry: InternalTableEntry): string
   const preference =
     preferred === undefined
       ? ''
-      : ` Prefer ${adminReadToolName(appName, preferred)}: it answers this data as the admin API does, redacted and audited.`
+      : ` Prefer ${servedEngineToolName(adminReadToolName(appName, preferred))}: it answers this data as the admin API does, redacted and audited.`
   return (
     `List rows from ${entry.schema}.${entry.name} (admin-only, read-only), newest first. ` +
     `${entry.description}${preference}`
@@ -293,16 +303,11 @@ export const handleInternalToolCall = async (input: {
 /** Run one repository read, mapping any failure to the redacted -32603. */
 const readInternals = async <A>(
   input: { readonly resolved: ResolvedInternalTool; readonly domainContext: DomainContext },
-  read: (repository: McpInternalsRepository['Service']) => Effect.Effect<A, unknown>
+  read: Effect.Effect<A, unknown, McpInternalsRepository>
 ): Promise<A> => {
   const { entry } = input.resolved
   try {
-    return await runOnDomain(
-      input.domainContext,
-      Effect.gen(function* () {
-        return yield* read(yield* McpInternalsRepository)
-      })
-    )
+    return await runOnDomain(input.domainContext, read)
   } catch (error) {
     // A value the catalogue check let through and the database refused is
     // still the caller's mistake: invalid params, in the one constant message.
@@ -325,22 +330,20 @@ const answeredRows = async (
   input: InternalCall,
   rows: ReadonlyArray<RunRow>
 ): Promise<ReadonlyArray<RunRow>> =>
-  isRunsTable(input.resolved.entry)
-    ? readInternals(input, (repository) => answeredRunRows(repository, input.app, rows))
-    : rows
+  isRunsTable(input.resolved.entry) ? readInternals(input, answeredRunRows(input.app, rows)) : rows
 
 const executeInternalList = async (input: InternalCall): Promise<McpToolResult> => {
   const { entry } = input.resolved
   // The table's columns come off the engine's catalogue first: `where` and the
   // time column are validated against them, so no name a client typed reaches
   // SQL unless the table really has it and the denylist allows it.
-  const columns = await readInternals(input, (repository) => repository.listColumns(entry))
+  const columns = await readInternals(input, listInternalColumns(entry))
   // `toolFailure` throws the JSON-RPC error, so the refusal is raised OUTSIDE
   // `readInternals`, whose catch would otherwise turn it into -32603.
   const parsed = parseInternalListArguments(input.args, columns, entry.denylistFields)
   if (parsed._tag === 'Invalid') return toolFailure(-32_602, parsed.message)
 
-  const rows = await readInternals(input, (repository) => repository.listRows(entry, parsed.query))
+  const rows = await readInternals(input, listInternalRows(entry, parsed.query))
   const answered = await answeredRows(input, rows)
   return toolSuccess(answered.map((row) => stripDenylistedColumns(row, entry)))
 }
@@ -358,10 +361,7 @@ const executeInternalRead = async (input: InternalCall): Promise<McpToolResult> 
     // that holds until the first backslash or dollar-quote (S3).
     const row = await runOnDomain(
       input.domainContext,
-      Effect.gen(function* () {
-        const repository = yield* McpInternalsRepository
-        return yield* repository.readRow(input.resolved.entry, recordId)
-      })
+      readInternalRow(input.resolved.entry, recordId)
     )
     if (row === undefined) {
       return toolSuccess(undefined)

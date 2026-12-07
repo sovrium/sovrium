@@ -9,8 +9,9 @@ import { Schema } from 'effect'
 import { resolveListenUnix } from '@/domain/models/process-env/server-lifecycle'
 import { countBackgroundRuns } from '@/infrastructure/automations/background-runs'
 import { isDevelopersOwnServer } from '@/infrastructure/process/developer-server'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import { shapedJson } from '@/presentation/api/runtime/run-effect'
-import type { Hono } from 'hono'
+import type { Context, Hono } from 'hono'
 
 /**
  * Whether the developer-only routes are closed: unless the server is reachable
@@ -21,9 +22,11 @@ import type { Hono } from 'hono'
  * (`SOVRIUM_LISTEN_UNIX`), since a server a proxy publishes binds loopback too.
  *
  * Read on every request, never once at registration.
+ *
+ * @param c - the request's context, whose environment names the socket
  */
-export const developerRoutesClosed = (): boolean =>
-  !isDevelopersOwnServer({ listenUnix: resolveListenUnix(process.env) })
+export const developerRoutesClosed = (c: Context): boolean =>
+  !isDevelopersOwnServer({ listenUnix: resolveListenUnix(requestEnv(c)) })
 
 /**
  * The whole answer of `GET /test/background-runs`. It lives beside the route,
@@ -45,7 +48,7 @@ const BackgroundRunsAnswer = Schema.Struct({ inFlight: Schema.Int })
  */
 export function setupBackgroundRunsRoute(honoApp: Readonly<Hono>): Readonly<Hono> {
   return honoApp.get('/test/background-runs', (c, next) => {
-    if (developerRoutesClosed()) return next()
+    if (developerRoutesClosed(c)) return next()
     c.header('Cache-Control', 'no-store')
     return shapedJson(c, { inFlight: countBackgroundRuns() }, BackgroundRunsAnswer)
   })
@@ -59,8 +62,8 @@ export function setupBackgroundRunsRoute(honoApp: Readonly<Hono>): Readonly<Hono
  * not-found page).
  */
 export function setupTestErrorRoute(honoApp: Readonly<Hono>): Readonly<Hono> {
-  return setupBackgroundRunsRoute(honoApp).get('/test/error', (_c, next) => {
-    if (developerRoutesClosed()) return next()
+  return setupBackgroundRunsRoute(honoApp).get('/test/error', (c, next) => {
+    if (developerRoutesClosed(c)) return next()
     throw new Error('Test error')
   })
 }

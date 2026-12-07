@@ -18,6 +18,7 @@
  * statement itself and authors the value it stores.
  */
 
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { fillPlaceholders } from '@/domain/kernel/format/placeholder-format'
 import { resolveInterpreterString } from '@/domain/models/app/languages/translation-resolver'
 import { statementDigest } from '@/domain/models/app/signatures/signature-capture-service'
@@ -56,16 +57,8 @@ interface StoredSignature {
 
 /** The stored signature, whether the driver hands it over parsed or as JSON text. */
 function storedSignature(value: unknown): StoredSignature | undefined {
-  const parsed = typeof value === 'string' && value.startsWith('{') ? safeParse(value) : value
+  const parsed = typeof value === 'string' && value.startsWith('{') ? parseJsonText(value) : value
   return typeof parsed === 'object' && parsed !== null ? (parsed as StoredSignature) : undefined
-}
-
-function safeParse(text: string): unknown {
-  try {
-    return JSON.parse(text) as unknown
-  } catch {
-    return undefined
-  }
 }
 
 /** One of the pad's own words (`signaturePad.*`), in the page language. */

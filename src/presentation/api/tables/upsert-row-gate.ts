@@ -36,6 +36,7 @@ import {
   rowsReaderMayNotList,
 } from '@/application/use-cases/tables/row-read-admission'
 import { sheetColumnsOf } from '@/application/use-cases/tables/sheet-list-summaries'
+import { mergeMatchIds } from '@/application/use-cases/tables/upsert-merge-matches'
 import { isResolvableColumnName } from '@/domain/models/app/tables/system-fields'
 import {
   enforceBulkCreateGate,
@@ -43,7 +44,6 @@ import {
   guardForTable,
   projectReadPredicateClause,
 } from './row-level-guard'
-import { mergeMatchIds } from './upsert-merge-matches'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { App, Table } from '@/domain/models/app'
 import type { getTableContext } from '@/presentation/api/runtime/context-helpers'

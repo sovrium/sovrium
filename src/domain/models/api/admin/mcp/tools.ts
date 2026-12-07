@@ -24,16 +24,15 @@
  * about the tool, and the docs page's whole promise is that what it shows is
  * what the server advertises.
  *
- * The category HEADINGS are the other side of that line. "Data", "Actions" and
+ * The category HEADINGS are the other side of that line. "Data" and
  * "Automations" exist nowhere but on this page; they are the console naming its
  * own grouping. They stay in config, gated on the per-category counts
  * `/api/admin/instance` publishes — which is why this endpoint returns a
  * `category` discriminant and not a label.
  *
- * The empty state is the same call once more. "No tools exposed yet" and the
- * line telling an operator to add `aiAccess` are sentences this page writes, so
- * this endpoint's answer to a config exposing nothing is an empty array and a
- * zero, never a message.
+ * The empty state is the same call once more. Its hint is a sentence this page
+ * writes, so this endpoint's answer to a config compiling no tool is an empty
+ * array and a zero, never a message.
  *
  * ─── AUTHORISATION ──────────────────────────────────────────────────────────
  *
@@ -57,23 +56,18 @@ import { optionalField } from '@/domain/kernel/config-parsing/optional-field'
  * and what a config gate would compare against; the words a reader sees are the
  * console's and live in its own config.
  *
- * Three families derive from config (`table`, `action`, `automation`). The
- * fourth, `admin`, does not: the admin read tools are compiled from the app's
+ * Two families derive from config (`table`, `automation`). The third,
+ * `admin`, does not: the admin read tools are compiled from the app's
  * name alone and mirror the admin API's reads for an admin credential. Because
  * they are not config exposure, the endpoint answers them only when asked for
  * with `?category=admin`; the unfiltered listing, its `total` and the
  * per-category counts `/api/admin/instance` publishes stay config-derived, so a
  * config exposing nothing still answers an empty array and a zero.
  */
-export const mcpToolCategorySchema = Schema.Literals([
-  'table',
-  'action',
-  'automation',
-  'admin',
-]).annotate({
+export const mcpToolCategorySchema = Schema.Literals(['table', 'automation', 'admin']).annotate({
   identifier: 'McpToolCategory',
   description:
-    "Which family the tool belongs to: a table, an action template or a manual automation (the three a config exposes), or `admin`, the read tools mirroring the admin API that an admin credential is offered. `admin` rows are listed only when that category is requested. A discriminant: the heading a reader sees is the console's own copy.",
+    "Which family the tool belongs to: a table or a manual automation (the two a config exposes), or `admin`, the read tools mirroring the admin API that an admin credential is offered. `admin` rows are listed only when that category is requested. A discriminant: the heading a reader sees is the console's own copy.",
 })
 
 /** @public */
@@ -118,7 +112,7 @@ export type McpToolListing = typeof mcpToolListingSchema.Type
 export const mcpToolsResponseSchema = Schema.Struct({
   tools: Schema.Array(mcpToolListingSchema).annotate({
     description:
-      'The exposed tools, in catalogue order (tables, then actions, then automations). Empty when the config exposes none, which is the DEFAULT posture, since nothing is exposed without an explicit `aiAccess`. The admin read tools appear only under `?category=admin`.',
+      'The config’s whole catalogue, in compile order (every table’s five operations, then every manual automation). Empty for a config with no table and no manual automation. Which tools one account is offered is decided per account, by the same permissions as the API. The admin read tools appear only under `?category=admin`.',
   }),
   total: Schema.Finite.annotate({
     description:

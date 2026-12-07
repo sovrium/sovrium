@@ -16,128 +16,102 @@
  * two actions a minute got that cap on `/execute` and no cap at all here
  * Sharing the code is what makes "the same
  * gates" true by construction instead of by two copies staying in step.
+ *
+ * The counters themselves are the `AgentGuard` port's, reached through the
+ * agent-limit use-cases: these gates only turn a decision into an answer.
  */
 
+import { Effect, Option } from 'effect'
+import {
+  chargeAgentRun,
+  checkAgentRunRate,
+  isAgentRunDeferred,
+  withAgentTaskSlot,
+} from '@/application/use-cases/agents/agent-run-limits'
 import { executeResultSchema } from '@/domain/models/api/agents/agents'
 import { ApiErrorCode } from '@/domain/models/api/error'
 import { resolveAgentLimits } from '@/domain/models/app/agents/agent-gate-validation'
-import {
-  acquireConcurrencySlot,
-  checkActionRateLimit,
-} from '@/infrastructure/ai/agents/agent-limits'
-import {
-  checkAgentRateLimit,
-  type LimitCheckOptions,
-} from '@/infrastructure/ai/agents/agent-rate-limit'
-import {
-  checkChatRateLimit,
-  resolveChatRateLimitConfig,
-} from '@/infrastructure/ai/agents/chat-rate-limit'
 import { errorBody } from '@/presentation/api/runtime/auth-helpers'
 import { shapedJson } from '@/presentation/api/runtime/run-effect'
+import type { AgentLimitCheck } from '@/application/ports/services/agent-guard'
 import type { Agent } from '@/domain/models/app/agents/agent'
 import type { Context } from 'hono'
 
 /**
  * Disabled-agent and action-rate-limit gates.
  *
- * Returns a short-circuit `Response` when the run must be denied — a disabled
+ * Answers a short-circuit `Response` when the run must be denied — a disabled
  * agent (CROSS-004, SCHEDULE-007) or one that has tripped its action rate limit
  * (CROSS-005, SCHEDULE-010). Both run BEFORE the request body is parsed and
  * before any AI round-trip, so the provider is never called on a denied
- * request. Returns `undefined` when the run may proceed.
+ * request. Answers `undefined` when the run may proceed.
+ *
+ * When the operator configured the shared AI-chat rate limit
+ * (`AI_CHAT_RATE_LIMIT`), an agent is throttled under the SAME limiter as human
+ * chat, keyed by its name; otherwise under the role-proportional ceiling.
  */
-export const checkExecutionGates = (
-  c: Context,
-  agent: Agent,
-  options: LimitCheckOptions = {}
-): Response | undefined => {
-  if (agent.enabled === false) {
-    return c.json(
-      errorBody({
-        error: `Agent '${agent.name}' is disabled and cannot execute actions.`,
-        code: ApiErrorCode.FORBIDDEN,
-      }),
-      403
-    )
-  }
-  // When the operator has configured the shared AI-chat rate limit
-  // (`AI_CHAT_RATE_LIMIT`), agent API calls are throttled under the SAME
-  // limiter as human chat — keyed by agent name so
-  // each agent gets an independent counter. Otherwise fall back to the
-  // role-proportional per-agent action ceiling.
-  if (resolveChatRateLimitConfig().limit !== undefined) {
-    const chatLimit = checkChatRateLimit(`agent:${agent.name}`, options)
-    if (chatLimit.limited) {
+export const checkExecutionGates = (c: Context, agent: Agent, options: AgentLimitCheck = {}) =>
+  Effect.gen(function* () {
+    if (agent.enabled === false) {
       return c.json(
         errorBody({
-          error: `Agent '${agent.name}' has exceeded its action rate limit.`,
-          code: ApiErrorCode.RATE_LIMITED,
+          error: `Agent '${agent.name}' is disabled and cannot execute actions.`,
+          code: ApiErrorCode.FORBIDDEN,
         }),
-        429,
-        { 'Retry-After': chatLimit.retryAfter.toString() }
+        403
       )
     }
-    return undefined
-  }
-  const rateLimit = checkAgentRateLimit(agent.name, agent.role, options)
-  if (rateLimit.limited) {
+    const rate = yield* checkAgentRunRate(agent, options)
+    if (!rate.limited) return undefined
     return c.json(
       errorBody({
         error: `Agent '${agent.name}' has exceeded its action rate limit.`,
         code: ApiErrorCode.RATE_LIMITED,
       }),
       429,
-      { 'Retry-After': rateLimit.retryAfter.toString() }
+      { 'Retry-After': rate.retryAfter.toString() }
     )
-  }
-  return undefined
-}
+  })
+
+/** The 202 a deferred run answers: the action is queued, not dropped. */
+const queued = (c: Context, agent: Agent, reason: string): Response =>
+  shapedJson(c, { status: 'queued', agent: agent.name, reason }, executeResultSchema, 202)
 
 /**
- * Operational-limit pre-flight gate.
+ * Operational-limit gate around one run.
  *
  * Checked BEFORE the AI round-trip so an over-budget action never reaches the
- * provider. Returns a 202 `queued` response when the agent has exhausted its
+ * provider. Answers a 202 `queued` response when the agent has exhausted its
  * `maxActionsPerMinute` window or has no free `maxConcurrentTasks` slot;
- * returns `undefined` when the action may proceed — in which case a concurrency
- * slot IS now held and the caller owes a `releaseConcurrencySlot`.
+ * otherwise runs `program` while holding a concurrency slot, released on
+ * every exit.
  *
- * A `queued` decision claims neither an action-window slot nor a concurrency
- * slot — the action is deferred, not dropped.
+ * A `maxActionsPerMinute` refusal claims no action-window place; neither
+ * refusal claims a concurrency slot — the action is deferred, not dropped.
  */
-export const checkLimitGates = (
+export const withinLimitGates = <E, R>(
   c: Context,
   agent: Agent,
-  options: LimitCheckOptions = {}
-): Response | undefined => {
-  const limits = resolveAgentLimits(agent.limits)
-
-  const rate = checkActionRateLimit(agent.name, limits.maxActionsPerMinute, options)
-  if (rate.queued) {
-    return shapedJson(
-      c,
-      { status: 'queued', agent: agent.name, reason: 'maxActionsPerMinute exceeded' },
-      executeResultSchema,
-      202
+  options: AgentLimitCheck,
+  program: Effect.Effect<Response, E, R>
+) =>
+  Effect.gen(function* () {
+    const limits = resolveAgentLimits(agent.limits)
+    const deferred = yield* isAgentRunDeferred(
+      { name: agent.name, maxActionsPerMinute: limits.maxActionsPerMinute },
+      options
     )
-  }
-
-  if (!acquireConcurrencySlot(agent.name, limits.maxConcurrentTasks)) {
-    return shapedJson(
-      c,
-      { status: 'queued', agent: agent.name, reason: 'maxConcurrentTasks reached' },
-      executeResultSchema,
-      202
+    if (deferred) return queued(c, agent, 'maxActionsPerMinute exceeded')
+    const ran = yield* withAgentTaskSlot(
+      { name: agent.name, maxConcurrentTasks: limits.maxConcurrentTasks },
+      program
     )
-  }
-
-  return undefined
-}
+    return Option.getOrElse(ran, () => queued(c, agent, 'maxConcurrentTasks reached'))
+  })
 
 /**
  * Charge one run to the counters {@link checkExecutionGates} and
- * {@link checkLimitGates} read — for a run the gates only ASKED about
+ * {@link withinLimitGates} read — for a run the gates only ASKED about
  * (`record: false`) and whose actions charged nothing on their own.
  *
  * A run on the agent runtime charges each action it takes, through the same
@@ -146,11 +120,9 @@ export const checkLimitGates = (
  * asks, and the run is charged here when it took no action at all — which is
  * what keeps a stream of action-less runs under the same cap.
  */
-export const chargeRun = (agent: Agent): void => {
-  if (resolveChatRateLimitConfig().limit !== undefined) {
-    checkChatRateLimit(`agent:${agent.name}`)
-  } else {
-    checkAgentRateLimit(agent.name, agent.role)
-  }
-  checkActionRateLimit(agent.name, resolveAgentLimits(agent.limits).maxActionsPerMinute)
-}
+export const chargeRun = (agent: Agent) =>
+  chargeAgentRun({
+    name: agent.name,
+    role: agent.role,
+    maxActionsPerMinute: resolveAgentLimits(agent.limits).maxActionsPerMinute,
+  })

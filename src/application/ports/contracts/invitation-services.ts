@@ -20,6 +20,7 @@
  * driver failure and the use-cases decide which rejections are best-effort.
  */
 
+import type { OAuthConnectionRecord } from '@/application/ports/repositories/auth/oauth-connection-repository'
 import type { Invitations } from '@/application/ports/services/invitations'
 import type { BreachVerdict } from '@/domain/models/app/auth/breached-password-service'
 import type { InvitationLinkPage } from '@/domain/models/app/pages/invitation-link-service'
@@ -112,9 +113,11 @@ export interface InvitationStore {
   readonly eraseProvisionedAccount: (userId: string) => Promise<boolean>
   /**
    * Ban an account and end every session it holds (its API keys stop with the
-   * ban). For an invitation taken back from an account that got in another way.
+   * ban) and every connection it gave an OAuth client. For an invitation taken
+   * back from an account that got in another way. Answers the connections that
+   * ended, for the audit trail.
    */
-  readonly banAccount: (userId: string) => Promise<void>
+  readonly banAccount: (userId: string) => Promise<ReadonlyArray<OAuthConnectionRecord>>
   /**
    * Copy a scoped inviter's table grants onto the invitee; answers how many.
    * A failure is logged and answered as none, unless `strict`, when it rejects.

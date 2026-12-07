@@ -56,7 +56,7 @@ function renderContainerElements(
         renderContainer('container', design.spacing.container)}
 
       {(() => {
-        const containerSmall = (design?.spacing as Record<string, unknown>)?.['container-small']
+        const containerSmall = design?.spacing?.['container-small']
         if (typeof containerSmall === 'string') {
           return renderContainer('container-small', containerSmall)
         }
@@ -64,7 +64,7 @@ function renderContainerElements(
       })()}
 
       {(() => {
-        const containerXSmall = (design?.spacing as Record<string, unknown>)?.['container-xsmall']
+        const containerXSmall = design?.spacing?.['container-xsmall']
         if (typeof containerXSmall === 'string') {
           return renderContainer('container-xsmall', containerXSmall)
         }

@@ -6,6 +6,7 @@
  */
 
 import { Schema } from 'effect'
+import { isLoopbackHostname } from '@/domain/kernel/url/loopback-host'
 import { areDraftLanguagesServed, parsePagesPreviewEnv } from './pages-preview'
 import { resolveIdleExitSeconds } from './server-lifecycle'
 import { declaredMetricsToken } from './telemetry/metrics-endpoint'
@@ -58,6 +59,29 @@ const DEFAULT_PORT = '3000'
 export const declaredBaseUrl = (env: EnvRecord): string | undefined => {
   const declared = env['BASE_URL']
   return declared === undefined || declared === '' ? undefined : declared.replace(/\/+$/, '')
+}
+
+/**
+ * The origin a page's absolute links name: `BASE_URL`, else `SOVRIUM_BASE_URL`
+ * (what `sovrium build` publishes under), as the operator wrote it, or
+ * `undefined` when neither is set or both are empty. A caller trims the
+ * trailing slash it does not want; unlike {@link declaredBaseUrl} this keeps
+ * the value whole, as the canonical and hreflang links always read it.
+ */
+export const publishedBaseUrl = (env: EnvRecord): string | undefined =>
+  env['BASE_URL'] || env['SOVRIUM_BASE_URL'] || undefined
+
+/**
+ * Whether `BASE_URL` names an address a client on the internet can reach: it is
+ * set, parses as a URL, and its host is not loopback (`localhost`, `127.x.x.x`,
+ * `::1`). A hosted AI client signs in against this address, so the MCP page asks
+ * for it while this is false. The answer is a yes or no: the address itself is
+ * already the instance's `origin`.
+ */
+export const declaresPublicBaseUrl = (env: EnvRecord): boolean => {
+  const declared = declaredBaseUrl(env)?.trim()
+  if (declared === undefined || declared === '' || !URL.canParse(declared)) return false
+  return !isLoopbackHostname(new URL(declared).hostname)
 }
 
 /**

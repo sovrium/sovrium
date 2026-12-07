@@ -6,7 +6,7 @@
  */
 
 import { Schema, SchemaGetter } from 'effect'
-import { AiAccessSchema } from '@/domain/models/app/auth/ai-access'
+import { isValidEmail } from '@/domain/kernel/sanitize/email-validation'
 import { PermissionValueSchema } from '@/domain/models/app/auth/permissions'
 import { type Action, ActionSchema } from './actions'
 import { findApprovalEmailIssues } from './approval-email-validation'
@@ -24,7 +24,8 @@ import { validateTriggerList } from './trigger-list-validation'
 import { TriggerListSchema } from './triggers'
 
 /** A `runAs` address: a literal email address, never a template. */
-const RUN_AS_ADDRESS = /^[^\s@{}]+@[^\s@{}]+\.[^\s@{}]+$/
+const isRunAsAddress = (v: string): boolean =>
+  isValidEmail(v) && !v.includes('{') && !v.includes('}')
 
 /**
  * Recursively collect all action names (including nested in path/loop props)
@@ -185,7 +186,13 @@ const automationTailFields = {
           "The email address of the account every run nobody started by hand acts as: a schedule, a webhook, a record or form event, an approval resuming. Its record steps are judged by that account's permissions and its writes attributed to it. A run started by hand still acts as the person who started it; a run whose account is missing or banned fails before its next step.",
         examples: ['ops-bot@acme.example'],
       }),
-      Schema.check(Schema.isPattern(RUN_AS_ADDRESS))
+      Schema.check(
+        Schema.makeFilter((v: string) =>
+          isRunAsAddress(v)
+            ? undefined
+            : "an automation's runAs must be a literal account email address, never a template: who a run acts as is not chosen by its trigger data"
+        )
+      )
     )
   ),
 
@@ -325,35 +332,6 @@ const automationTailFields = {
       })
     )
   ),
-
-  /**
-   * AI/MCP exposure configuration.
-   *
-   * Declares this automation as eligible for invocation via Sovrium's MCP
-   * server. Only an automation with a manual trigger may set this — record / cron /
-   * webhook triggers fire on their own and cannot be invoked by an AI client.
-   *
-   * Cross-validation enforced at AppSchema level: setting `aiAccess` on a
-   * non-manual-trigger automation produces a decode error.
-   *
-   * Whether the operator actually mounts the MCP server is controlled
-   * separately via `MCP_ENABLED`. This flag is the schema author's
-   * declaration of intent; the operator decides activation.
-   *
-   * @example AI-callable manual automation
-   * ```typescript
-   * trigger: { type: 'manual', label: 'Send Q-Report', requiredRole: 'admin' },
-   * aiAccess: {
-   *   enabled: true,
-   *   description: 'Generate and email the quarterly sales report.',
-   *   annotations: { readOnly: false, destructive: false, idempotent: false },
-   *   requireConfirmation: true,
-   * }
-   * ```
-   *
-   * @see AiAccessSchema for full configuration options
-   */
-  aiAccess: Schema.optional(AiAccessSchema),
 }
 
 const automationAnnotations = {

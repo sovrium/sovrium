@@ -8,6 +8,7 @@
 import { sql } from 'drizzle-orm'
 import { Effect } from 'effect'
 import { DatabaseError } from '@/domain/errors'
+import { parseJsonOr } from '@/domain/kernel/format/json-text'
 import { LIKE_ESCAPE_CHARACTER, escapeLikeMetacharacters } from '@/domain/kernel/sql/sql-formatting'
 import { parseBucketFileUrl } from '@/domain/kernel/url/bucket-file-url'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
@@ -47,22 +48,15 @@ const keyOfObject = (cell: Readonly<Record<string, unknown>>): readonly string[]
 
 /** The storage keys one attachment cell names, whatever shape it was stored in. */
 const keysInCell = (value: unknown): readonly string[] => {
-  const parsed = typeof value === 'string' ? parseJson(value) : value
+  const parsed =
+    typeof value === 'string' && (value.startsWith('[') || value.startsWith('{'))
+      ? parseJsonOr(value, value)
+      : value
   if (Array.isArray(parsed)) return parsed.flatMap(keysInCell)
   if (typeof parsed === 'string') return parsed === '' ? [] : [parsed]
   return parsed !== null && typeof parsed === 'object'
     ? keyOfObject(parsed as Readonly<Record<string, unknown>>)
     : []
-}
-
-const parseJson = (text: string): unknown => {
-  if (!text.startsWith('[') && !text.startsWith('{')) return text
-  try {
-    // @effect-diagnostics effect/preferSchemaOverJson:off
-    return JSON.parse(text) as unknown
-  } catch {
-    return text
-  }
 }
 
 /** A key JSON would escape could miss the text match, so it is never answered "not named". */

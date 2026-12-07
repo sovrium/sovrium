@@ -10,6 +10,7 @@
  * reach judgement reads it (`run-step-output-reach.ts`).
  */
 
+import { judgedRunOf } from '@/application/use-cases/automations/judged-run'
 import { withHandedValuesMasked } from '@/application/use-cases/automations/run/handed-values'
 import { withWriteOnlyValuesMasked } from '@/application/use-cases/automations/run/write-only-values'
 import { redactRunTriggerData } from '@/domain/models/app/automations/trigger/webhook-credential-headers-service'
@@ -19,7 +20,6 @@ import {
   type RunTrigger,
   type TriggerNameFilter,
 } from '@/domain/models/app/automations/trigger-entries-service'
-import { judgedRunOf } from './run-step-output-reach'
 import type {
   PersistedRun,
   PersistedStep,

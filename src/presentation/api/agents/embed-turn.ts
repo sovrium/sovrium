@@ -9,11 +9,11 @@
  * One turn of a visitor with an agent embedded on another website
  * (`agents[].embed`), on the agent runtime.
  *
- * The visitor is nobody: the turn reads as the agent capped by a caller signed
- * in to nothing (`agentReader(role, signedOutReader())`), so its tools read
- * only the tables, the fields and the rows the records API serves a request
- * with no session, and its record actions run with an anonymous caller's
- * grants. Its knowledge passes the same read gate.
+ * The visitor is nobody, and the agent acts as her, as in every chat: the turn
+ * reads as a caller signed in to nothing (`signedOutReader()`), so its tools
+ * read only the tables, the fields and the rows the records API serves a
+ * request with no session, and its record actions run with an anonymous
+ * caller's grants. Its knowledge passes the same read gate.
  *
  * The turn keeps nothing: the earlier turns come from the widget, the answer
  * goes back to it, and no conversation, fact, citation, activity row or feed
@@ -29,6 +29,7 @@
 import { Effect } from 'effect'
 import { AiActivityLogRepository } from '@/application/ports/repositories/ai/ai-activity-log-repository'
 import { AgentApprovalStore } from '@/application/ports/services/agent-approval-store'
+import { ProcessEnv } from '@/application/ports/services/process-env'
 import { runAgentTurnToEnd, type AgentTurnSpec } from '@/application/use-cases/agents/agent-runtime'
 import { gatherTurnKnowledge } from '@/application/use-cases/agents/chat-turn/turn-knowledge'
 import {
@@ -40,7 +41,7 @@ import { knowledgePromptSection } from '@/domain/models/app/agents/knowledge-cit
 import { resolveAgentTurnBinding } from './agent-chat'
 import { chatTurnSpec } from './chat-agent-turn'
 import { keepReadableHits } from './chat-knowledge-citations'
-import { agentReader, signedOutReader } from './chat-read-scope'
+import { signedOutReader } from './chat-read-scope'
 import { withChatTurnReads } from './chat-reader-rows'
 import { toToolCallTables } from './chat-tool-calling'
 import type { ChatTurnInput } from './chat-turn-completion'
@@ -114,8 +115,13 @@ export const runEmbedTurn = (app: App, agent: Agent, request: EmbedChatRequest) 
   withoutActivity(
     withChatTurnReads(
       Effect.gen(function* () {
-        const reader = agentReader(agent.role, signedOutReader())
-        const binding = resolveAgentTurnBinding(app, agent, yield* toToolCallTables(app, reader))
+        const reader = signedOutReader()
+        const binding = resolveAgentTurnBinding(
+          app,
+          agent,
+          { tables: yield* toToolCallTables(app, reader), userRole: '' },
+          yield* ProcessEnv
+        )
         const passages = yield* gatherTurnKnowledge({
           app,
           agent: binding,
@@ -131,8 +137,8 @@ export const runEmbedTurn = (app: App, agent: Agent, request: EmbedChatRequest) 
           message: request.message,
           sessionId: crypto.randomUUID(),
           actorName: 'anonymous',
-          userRole: binding.role,
-          effectiveRoles: [binding.role],
+          userRole: '',
+          effectiveRoles: [''],
           reader,
           app,
           agent: binding,

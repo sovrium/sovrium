@@ -37,6 +37,7 @@
  */
 
 import { etag } from 'hono/etag'
+import { parseJsonRecord } from '@/domain/kernel/format/json-text'
 import type { MiddlewareHandler } from 'hono'
 
 /** `Cache-Control` for a personalised read the browser must revalidate. */
@@ -62,16 +63,12 @@ const toArrayBuffer = (bytes: Uint8Array): ArrayBuffer =>
  */
 const digestInput = (body: Uint8Array, ignoreKeys: readonly string[]): Uint8Array => {
   if (ignoreKeys.length === 0) return body
-  try {
-    const parsed: unknown = JSON.parse(new TextDecoder().decode(body))
-    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return body
-    const kept = Object.fromEntries(
-      Object.entries(parsed).filter(([key]) => !ignoreKeys.includes(key))
-    )
-    return new TextEncoder().encode(JSON.stringify(kept))
-  } catch {
-    return body
-  }
+  const parsed = parseJsonRecord(body)
+  if (parsed === undefined) return body
+  const kept = Object.fromEntries(
+    Object.entries(parsed).filter(([key]) => !ignoreKeys.includes(key))
+  )
+  return new TextEncoder().encode(JSON.stringify(kept))
 }
 
 /**

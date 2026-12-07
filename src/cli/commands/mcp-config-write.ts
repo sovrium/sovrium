@@ -50,6 +50,7 @@
 import { createHash } from 'node:crypto'
 import { dirname, relative, resolve } from 'node:path'
 import { CONFIG_TOOL_INVALID_PARAMS } from '@/application/use-cases/config/config-mcp-tool-call'
+import { servedConfigToolName } from '@/application/use-cases/config/config-mcp-tools'
 import { messageAsConfigFinding } from '@/domain/kernel/config-parsing/decode-report-format'
 import { findIntroducedDestructiveTables } from '@/domain/models/app/tables/destructive-change-validation'
 import {
@@ -405,11 +406,10 @@ const writeConfigFile = async (
       // write puts bytes on disk, and whether an instance TOOK them is another
       // question. It names `seq` and `lastReload`, deliberately NOT `configHash`:
       // `resolveConfigAnchor` (`src/cli/commands/reload-server.ts`) hashes the
-      // ROOT FILE alone, so an edit to a `$ref` partial (this surface's usual
-      // case) leaves that hash identical, and a hint at it would poll in vain.
+      // ROOT FILE alone, so a `$ref` partial's edit leaves it identical.
       reloadHint:
         `The bytes are on disk. Whether a running instance TOOK them is a separate question: ` +
-        `call \`${context.appName}_config_status\` and watch \`seq\` advance while ` +
+        `call \`${servedConfigToolName(context.appName, 'status')}\` and watch \`seq\` advance while ` +
         `\`lastReload\` reports the verdict, or run an instance that reloads on save: ` +
         `\`sovrium dev\` (fresh seed data) or \`sovrium start --watch\`.`,
     },

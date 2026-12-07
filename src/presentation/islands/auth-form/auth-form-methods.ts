@@ -13,9 +13,14 @@
  */
 
 import { toSafeRedirectPath } from '@/domain/kernel/url/redirect-safety'
-import { WAY_BACK_PARAMS } from '@/domain/models/app/auth/magic-link-refusal-service'
+import { withMailedRequest } from '@/domain/models/app/auth/authorize-resume-service'
 import { authClient } from '../runtime/auth-client'
-import { continuesAuthorize, resumingAuthorize, withAuthorizeRequest } from './authorize-request'
+import {
+  continuesAuthorize,
+  resumingAuthorize,
+  returnHere,
+  withAuthorizeRequest,
+} from './authorize-request'
 import { pageQueryParam } from './page-query-param'
 import { signInDestination } from './sign-in-destination'
 import { trackSignIn } from './sign-in-in-flight'
@@ -81,7 +86,8 @@ async function handleLogin(
   destination: string | undefined
 ): Promise<AuthOutcome> {
   const codePage = toSafeRedirectPath(input.twoFactorPath)
-  const callbackURL = codePage === undefined ? undefined : destination
+  // A key left undefined is not sent.
+  const callbackURL = codePage && destination
   // A page opened by an application's authorize request sends it back, so signing in continues it.
   let resumed: string | undefined
   const result = await trackSignIn(
@@ -90,7 +96,7 @@ async function handleLogin(
       return authClient.signIn.email({
         email: input.email,
         password: input.password,
-        ...(callbackURL !== undefined && { callbackURL }),
+        callbackURL,
         ...extra,
       })
     })
@@ -115,17 +121,25 @@ async function handleLogin(
  */
 async function handleSignup(input: AuthMethodInput): Promise<AuthOutcome> {
   const { email } = input
-  const result = await authClient.signUp.email({
-    email,
-    password: input.password,
-    name: input.name || email.replace(/@.*/, ''),
-  })
+  const destination = toSafeRedirectPath(input.redirectUrl)
+  // A page an application's request opened sends it: a session opened now continues it, and the
+  // link confirming the address carries it, checked again when it is opened.
+  const result = await resumingAuthorize((extra) =>
+    authClient.signUp.email({
+      email,
+      password: input.password,
+      name: input.name || email.replace(/@.*/, ''),
+      ...extra,
+      callbackURL: extra.oauth_query && mailedWayBack(destination, extra.oauth_query),
+    })
+  )
   // A refusal is always the engine's words, never the server's sentence.
-  return result.error
-    ? { error: refusalOf(result.error, input.words, input.words?.['auth.signUpFailed']) }
-    : result.data?.token
-      ? {}
-      : { success: input.words?.['auth.checkEmail'] }
+  if (result.error)
+    return { error: refusalOf(result.error, input.words, input.words?.['auth.signUpFailed']) }
+  if (continuesAuthorize(result.data)) return { continues: true }
+  return (result.data as { readonly token?: unknown } | null)?.token
+    ? {}
+    : { success: input.words?.['auth.checkEmail'] }
 }
 
 async function handleLogout(): Promise<string | undefined> {
@@ -187,31 +201,24 @@ async function handleMagicLinkRequest(
   email: string,
   redirectUrl: string | undefined
 ): Promise<string | undefined> {
-  const callbackURL = toSafeRedirectPath(signInDestination(redirectUrl))
-  const errorCallbackURL = toSafeRedirectPath(refusedLinkReturn())
-  const result = await authClient.$fetch('/sign-in/magic-link', {
-    method: 'POST',
-    body: {
-      email,
-      ...(callbackURL !== undefined && { callbackURL }),
-      ...(errorCallbackURL !== undefined && { errorCallbackURL }),
-    },
+  const destination = toSafeRedirectPath(signInDestination(redirectUrl))
+  // A page an application's request opened sends it, checked now and again when the link is followed.
+  const result = await resumingAuthorize((extra) => {
+    const request = extra.oauth_query
+    const callbackURL = mailedWayBack(destination, request)
+    const errorCallbackURL = toSafeRedirectPath(returnHere(request))
+    return authClient.$fetch('/sign-in/magic-link', {
+      method: 'POST',
+      // A key left undefined is not sent.
+      body: { email, ...extra, callbackURL, errorCallbackURL },
+    })
   })
   return failureOf(result.error)
 }
 
-/** This page's path, with only the way back its address carries. */
-function refusedLinkReturn(): string {
-  const { pathname, search } = globalThis.location
-  const query = new URLSearchParams(search)
-  const kept = new URLSearchParams(
-    WAY_BACK_PARAMS.flatMap((key) => {
-      const value = query.get(key)
-      return value === null ? [] : [[key, value]]
-    })
-  ).toString()
-  return kept === '' ? pathname : `${pathname}?${kept}`
-}
+/** A mailed link's way back, carrying the page's signed request when it has one. */
+const mailedWayBack = (destination: string | undefined, request: string | undefined) =>
+  request === undefined ? destination : withMailedRequest(destination ?? '/', request)
 
 /**
  * Everything `executeAuthMethod` needs, as ONE object.
@@ -262,7 +269,10 @@ export async function executeAuthMethod(input: AuthMethodInput): Promise<AuthOut
   switch (method) {
     case 'login':
       if (input.strategy === 'magicLink') return executeMagicLinkLogin(input)
-      return handleLogin(input, toSafeRedirectPath(signInDestination(input.redirectUrl)))
+      return handleLogin(
+        input,
+        toSafeRedirectPath(signInDestination(input.redirectUrl, input.twoFactorPath))
+      )
     case 'signup':
       return handleSignup(input)
     case 'logout':

@@ -113,11 +113,11 @@ export interface RecordUpdateInput {
    */
   readonly replacedAttachments?: 'delete' | 'keep'
   /**
-   * Forgets every derived variant (resized, converted) of a stored file the
-   * write replaced, once the file itself is deleted — or a variant would keep
-   * being served after the bytes it was derived from are gone.
+   * Also forgets the derived variants (resized, converted) of a stored file the
+   * write replaced, once the file itself is deleted. Optional: the storage
+   * service forgets them on every delete already.
    */
-  readonly forgetDerivedVariants: (key: string) => void
+  readonly forgetDerivedVariants?: ((key: string) => void) | undefined
   /** The request origin, for the attachment URLs of the echo. */
   readonly origin?: string
   /** Whether writing a reviewed AI field's waiting proposal accepts it (a person's update door only). */

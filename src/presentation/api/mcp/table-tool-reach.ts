@@ -23,32 +23,30 @@
 
 import { synthesizeCallerSession } from '@/application/use-cases/tables/list-records-as-caller'
 import { readerRowsOf } from '@/application/use-cases/tables/row-read-admission'
-import { getUserAccessRoles, getUserGroups } from '@/application/use-cases/tables/user-groups'
-import { isAiAccessEnabled, toolSafeTableName } from '@/domain/models/app/auth/ai-access'
+import { callerIdentityLookups } from '@/application/use-cases/tables/user-groups'
+import {
+  TABLE_TOOL_OPERATIONS,
+  toolSafeTableName,
+  type TableToolOperation,
+} from '@/domain/models/app/auth/mcp-tool-name-service'
 import { isOutsideTable } from '@/domain/models/app/tables/source-service'
 import { runOnDomain, type DomainContext } from '@/infrastructure/logging/request-effect'
 import {
-  passesTablePermission,
-  resolveCallerAuthority,
+  lookUpAuthority,
+  readerListsTable,
   type CallerAuthority,
-} from './caller-authority'
+} from '@/presentation/api/runtime/table-tool-authority'
+import { authorityAccountOf } from './caller-authority'
 import type { McpCaller } from './auth'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { App, Table } from '@/domain/models/app'
-import type { AiAccess, AiAccessOperation } from '@/domain/models/app/auth/ai-access'
 
-const SUPPORTED_OPERATIONS: ReadonlySet<AiAccessOperation> = new Set([
-  'read',
-  'list',
-  'create',
-  'update',
-  'delete',
-])
+const SUPPORTED_OPERATIONS: ReadonlySet<string> = new Set(TABLE_TOOL_OPERATIONS)
 
 /** The table and operation a table tool names. */
 export interface ResolvedTool {
   readonly table: Table
-  readonly operation: AiAccessOperation
+  readonly operation: TableToolOperation
 }
 
 /**
@@ -64,30 +62,15 @@ export const resolveTableTool = (app: App, toolName: string): ResolvedTool | und
   const lastUnderscore = remainder.lastIndexOf('_')
   if (lastUnderscore <= 0) return undefined
 
-  const operation = remainder.slice(lastUnderscore + 1) as AiAccessOperation
+  const operation = remainder.slice(lastUnderscore + 1)
   if (!SUPPORTED_OPERATIONS.has(operation)) return undefined
 
   const toolTable = remainder.slice(0, lastUnderscore)
   const table = (app.tables ?? []).find((t) => toolSafeTableName(t.name) === toolTable)
   // A table held in an outside database offers no tool: this version serves it elsewhere.
   if (table === undefined || isOutsideTable(table)) return undefined
-  if (!isAiAccessEnabled(table.aiAccess)) return undefined
-  if (!isOperationAllowedByAiAccess(table.aiAccess, operation)) return undefined
-  return { table, operation }
+  return { table, operation: operation as TableToolOperation }
 }
-
-const isOperationAllowedByAiAccess = (
-  access: AiAccess | undefined,
-  operation: AiAccessOperation
-): boolean => {
-  if (access === undefined || typeof access === 'boolean') return true
-  if (access.operations === undefined) return true
-  return access.operations.includes(operation)
-}
-
-/** True for the operations that read a table: `list` and `read`. */
-export const isReadOperation = (operation: AiAccessOperation): boolean =>
-  operation === 'list' || operation === 'read'
 
 /** How the sessions an MCP call synthesises are named. */
 const MCP_SESSION_LABEL = { id: 'mcp-session', token: 'mcp-bearer' } as const
@@ -100,76 +83,24 @@ const MCP_SESSION_LABEL = { id: 'mcp-session', token: 'mcp-bearer' } as const
 export const synthesizeSession = (userId: string | undefined): UserSession =>
   synthesizeCallerSession(userId, MCP_SESSION_LABEL)
 
-/** The two lookups a caller's permission identity is read with. */
-export interface AuthorityLookups {
-  readonly lookupGroups: (userId: string) => Promise<readonly string[]>
-  readonly lookupAccessRoles: (userId: string) => Promise<readonly string[]>
-}
-
-/** The lookups on the domain runtime's own services: nothing is built per call. */
-const domainLookups = (domainContext: DomainContext): AuthorityLookups => ({
-  lookupGroups: (userId) => runOnDomain(domainContext, getUserGroups(userId)),
-  lookupAccessRoles: (userId) => runOnDomain(domainContext, getUserAccessRoles(userId)),
-})
-
 /**
- * The caller's authority on `table`, from an authority resolved WITH her
- * assignment roles: they count only on a table with row-level rules, as on
- * the records route, so elsewhere they are dropped.
+ * One permission identity for every table in `tables` (`lookUpAuthority`,
+ * the lookup the consent screen makes too) — the account role, never the
+ * three-tier MCP view `caller.role` holds, so the table gate, the field-write
+ * check, the row-level context and the programs' field-read filtering all see
+ * the role the records API sees. `authorityOnTable` (`api/runtime/`) narrows
+ * the result to one table.
  */
-export const authorityOnTable = (authority: CallerAuthority, table: Table): CallerAuthority =>
-  table.rowLevelPermissions === undefined && authority.accessRoles.length > 0
-    ? { ...authority, accessRoles: [] }
-    : authority
-
-/**
- * One permission identity for every table in `tables` — the account role,
- * its groups and its assignment roles, each looked up at most ONCE however
- * many tables are asked about. Assignment roles are read only when one of the
- * tables has row-level rules; {@link authorityOnTable} narrows the result to
- * one table.
- */
-export const resolveAuthorityForTables = (
-  app: App,
-  caller: McpCaller,
-  tables: readonly Table[],
-  lookups: AuthorityLookups
-): Promise<CallerAuthority> =>
-  resolveCallerAuthority({
-    app,
-    caller,
-    lookupGroups: lookups.lookupGroups,
-    lookupAccessRoles: (userId) =>
-      tables.some((table) => table.rowLevelPermissions !== undefined)
-        ? lookups.lookupAccessRoles(userId)
-        : Promise.resolve([]),
-  })
-
-/**
- * One permission identity for a call on `table` — the account role plus its
- * groups — so the table gate, the field-write check, the row-level context
- * and the programs' field-read filtering all see the role the records API
- * sees, never the three-tier MCP view `caller.role` holds.
- */
-export const resolveTableAuthority = (
-  app: App,
-  caller: McpCaller,
-  table: Table,
-  domainContext: DomainContext
-): Promise<CallerAuthority> =>
-  resolveAuthorityForTables(app, caller, [table], domainLookups(domainContext))
-
-/**
- * The caller's authority for a `tools/list` over `tables`, resolved once —
- * {@link authorityOnTable} gives each table its own.
- */
-export const resolveListingAuthority = (
+export const resolveAuthority = (
   app: App,
   caller: McpCaller,
   tables: readonly Table[],
   domainContext: DomainContext
 ): Promise<CallerAuthority> =>
-  resolveAuthorityForTables(app, caller, tables, domainLookups(domainContext))
+  runOnDomain(
+    domainContext,
+    lookUpAuthority(app, authorityAccountOf(caller), tables, callerIdentityLookups)
+  )
 
 declare const listedTableBrand: unique symbol
 
@@ -195,15 +126,15 @@ export const listedTableFor = async (
   options: { readonly domainContext: DomainContext; readonly authority?: CallerAuthority }
 ): Promise<ListedTable | undefined> => {
   const authority =
-    options.authority ?? (await resolveTableAuthority(app, caller, table, options.domainContext))
-  if (!passesTablePermission(app, table, 'read', authority)) return undefined
-  const reader = {
-    session: synthesizeSession(caller.userId),
-    role: authority.role,
-    groups: authority.groups,
-  }
-  const rows = await runOnDomain(options.domainContext, readerRowsOf(app, table.name, reader))
-  return rows.admission.kind === 'no-row' ? undefined : ({ table } as ListedTable)
+    options.authority ?? (await resolveAuthority(app, caller, [table], options.domainContext))
+  const session = synthesizeSession(caller.userId)
+  const lists = await runOnDomain(
+    options.domainContext,
+    readerListsTable(app, table, authority, (reader) =>
+      readerRowsOf(app, table.name, { session, ...reader })
+    )
+  )
+  return lists ? ({ table } as ListedTable) : undefined
 }
 
 /**

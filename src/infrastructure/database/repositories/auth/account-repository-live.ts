@@ -324,7 +324,7 @@ const members: MembersOverDatabase<typeof AccountRepository> = {
         // epoch-ms number there; Postgres keeps the native `timestamptz` Date.
         // Without this the SQLite erasure schedule wrote NULL, so the pending
         // read never surfaced it and the (integer-ms) purge sweep never matched.
-        const scheduledValue = dialect.kind === 'sqlite' ? scheduledAt.getTime() : scheduledAt
+        const scheduledValue = dialect.sql.bindInstant(scheduledAt)
         await executeRawOn(
           dialect.kind,
           tx,

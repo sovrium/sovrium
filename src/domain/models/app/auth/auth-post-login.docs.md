@@ -93,7 +93,9 @@ On an auth form, `$query.<name>` reads a parameter of the page's address. A sign
 
 :::details When `callbackURL` or `$query` is ignored
 
-- A `callbackURL` naming another host, or not a path starting with a single `/`, is ignored. The form's own destination applies.
+- A `callbackURL` naming another host, or not a path starting with a single `/`, is ignored.
+- A `callbackURL` naming the sign-in page itself, or the page a sign-in still owing its code is sent to (`onTwoFactor.navigate`), is ignored too, so signing in never leads back into signing in.
+- An ignored `callbackURL` counts as absent: the page's `redirect` applies, else the form's own destination.
 - A parameter the address does not carry reads as an empty string. The value is percent-encoded, so it stays one value.
 
 :::

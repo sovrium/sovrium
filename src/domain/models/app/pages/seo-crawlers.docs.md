@@ -18,7 +18,7 @@ BASE_URL=https://example.com sovrium start
 
 :::details What happens without `BASE_URL`
 
-Addresses fall back to the host the request arrived on, which behind a proxy may be unreachable. A page with no absolute `canonical` emits no `hreflang` alternates, and a multi-language app prints one boot warning.
+Addresses fall back to the host the request arrived on, which behind a proxy may be unreachable. A page with no absolute `canonical` emits no `hreflang` alternates, and `sovrium start` shows one `⚠` row for a multi-language app in its startup banner. A `sovrium dev` session leaves it out.
 
 :::
 

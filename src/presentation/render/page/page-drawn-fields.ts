@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { SIGNED_OUT_VISITOR_ROLE } from '@/domain/models/app/auth/permission-evaluation'
 import { hasUpdatePermissionForRoles } from '@/domain/models/app/auth/permission-evaluator-service'
 import {
@@ -194,7 +195,8 @@ export const withDrawnFields = <T extends ReadonlyArray<ComponentEntry> | undefi
     const readFields =
       ownTableOf(node, app) === undefined ? undefined : unionOf(asked.get(questionOf(node)) ?? [])
     if (readFields === undefined) return walked
-    const dataSource = node['dataSource'] as Readonly<Record<string, unknown>>
+    // A named table means an object binding: the guard only says so to the compiler.
+    const dataSource = isRecord(node['dataSource']) ? node['dataSource'] : {}
     return rewriteComponent(walked, { dataSource: { ...dataSource, readFields } })
   }
   return items?.map(stamp) as T

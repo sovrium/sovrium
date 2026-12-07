@@ -25,6 +25,7 @@
 import { resolveInterpreterString } from '@/domain/models/app/languages/translation-resolver'
 import { parseMapTilesEnvConfig } from '@/domain/models/process-env/map-tiles'
 import { cn } from '@/presentation/design/class-merge'
+import { renderEnv } from '@/presentation/render/page/render-env'
 import { localizeChildLabel } from './island-child-label'
 import { islandUiStrings } from './island-loading-label'
 import type { ComponentRenderer } from './component-dispatch-config'
@@ -72,7 +73,7 @@ export const mapComponent: ComponentRenderer = ({
   languages,
 }) => {
   const root = (component ?? {}) as MapRoot
-  const tiles = parseMapTilesEnvConfig(process.env)
+  const tiles = parseMapTilesEnvConfig(renderEnv())
   const islandProps = {
     dataSource: root.dataSource,
     locationField: root.locationField,

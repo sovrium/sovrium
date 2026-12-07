@@ -20,7 +20,9 @@ import {
 import { pendingControlProps } from '@/presentation/design/pending-state'
 import { resolveClasses } from '@/presentation/design/resolve-classes'
 import { pressWhilePending } from '@/presentation/islands/runtime/pending-control'
+import { authClient } from '../runtime/auth-client'
 import { dispatch as dispatchIslandEvent } from '../runtime/event-bus'
+import { continuesAuthorize, resumingAuthorize } from './authorize-request'
 
 /** Which ceremony the control runs: save a new passkey, or sign in with one. */
 export type PasskeyMode = 'register' | 'sign-in'
@@ -80,16 +82,25 @@ async function registerPasskey(): Promise<void> {
   await postJson('/api/auth/passkey/verify-registration', { response: credentialJson(credential) })
 }
 
-/** Sign in with a passkey the device already holds; no email is asked for. */
-async function signInWithPasskey(): Promise<void> {
+/**
+ * Sign in with a passkey the device already holds; no email is asked for.
+ * Resolves `true` when the answer continues an application's authorize request
+ * this page was opened with: Better Auth's client is already following it.
+ */
+async function signInWithPasskey(): Promise<boolean> {
   const json = await getJson('/api/auth/passkey/generate-authenticate-options')
   const publicKey = PublicKeyCredential.parseRequestOptionsFromJSON(
     json as PublicKeyCredentialRequestOptionsJSON
   )
-  const credential = await navigator.credentials.get({ publicKey })
-  await postJson('/api/auth/passkey/verify-authentication', {
-    response: credentialJson(credential),
-  })
+  const response = credentialJson(await navigator.credentials.get({ publicKey }))
+  const result = await resumingAuthorize((extra) =>
+    authClient.$fetch('/passkey/verify-authentication', {
+      method: 'POST',
+      body: { response, ...extra },
+    })
+  )
+  if (result.error) throw new Error(String(result.error.status))
+  return continuesAuthorize(result.data)
 }
 
 const NO_WORDS: Readonly<Record<string, string>> = {}
@@ -116,7 +127,8 @@ async function runCeremony(
       dispatchIslandEvent('sovrium:refetch', { id: '/api/account/lists/passkeys' })
       return { success: words['passkey.added'] }
     }
-    await signInWithPasskey()
+    // Pending stays on while Better Auth's client follows a continued request.
+    if (await signInWithPasskey()) return {}
   } catch {
     return { error: words[FAILED[mode]] }
   }

@@ -37,7 +37,7 @@ Register this callback at the provider:
 - The id `sovrium-cloud` is reserved for apps hosted on Sovrium Cloud (see **User Management**).
 - An `auth` block with neither a strategy nor an SSO provider is refused.
 - A provider whose `$env.` values are unset or blank is off: no button, and its sign-in and callback answer `404`. Its domains stay closed to other accounts. The server names it at start with the variables to set.
-- Each provider adds exactly one trusted origin: its OIDC `issuer` or SAML `entryPoint`. A request from any other origin than these and `BASE_URL` answers `403`.
+- A provider is not trusted for your app's writes. A SAML provider may post its answer to its own ACS URL; any other signed-in request from a provider's site answers 403, like one from any site but BASE_URL.
 
 :::
 
@@ -64,6 +64,8 @@ A sign-in form with the `sso` strategy draws one button per provider. When a pro
 ```
 
 After sign-in the user goes to the action's `onSuccess` destination, which must be a path of this app.
+
+On a sign-in page an application's sign-in request opened, signing in through a provider continues that request instead (see **OAuth Server**). The server keeps the request beside the provider's leg, where neither the provider nor the browser can change it. A sign-in refused or cancelled at the provider comes back to the sign-in page with the request still in it, so another way in continues it.
 
 ## Roles
 

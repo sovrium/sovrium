@@ -9,6 +9,7 @@
 // passkey package's dependency graph initialises (see that module's comment).
 import './reflect-metadata-polyfill'
 import { createAuthMiddleware } from 'better-auth/api'
+import { parseUrl } from '@/domain/kernel/url/parse-url'
 import { resolveServerOrigin } from '@/infrastructure/server/server-origin-live'
 import type { Auth } from '@/domain/models/app/auth'
 import type * as PasskeyPackage from '@better-auth/passkey'
@@ -34,14 +35,8 @@ const loadPasskeyPackage = (): typeof PasskeyPackage =>
 export const PASSKEY_SIGN_IN_PATH = '/passkey/verify-authentication'
 
 /** The declared base URL, parsed, or `undefined` when there is none or it does not parse. */
-const baseUrlOrigin = (baseUrl: string | undefined): URL | undefined => {
-  if (baseUrl === undefined) return undefined
-  try {
-    return new URL(baseUrl)
-  } catch {
-    return undefined
-  }
-}
+const baseUrlOrigin = (baseUrl: string | undefined): Readonly<URL> | undefined =>
+  baseUrl === undefined ? undefined : parseUrl(baseUrl)
 
 /** A bind on every address, which loopback reaches as `localhost`. */
 const EVERY_ADDRESS_ORIGIN = /^(https?):\/\/(?:0\.0\.0\.0|::|\[::\]):(\d{1,5})$/
@@ -57,11 +52,7 @@ const EVERY_ADDRESS_ORIGIN = /^(https?):\/\/(?:0\.0\.0\.0|::|\[::\]):(\d{1,5})$/
 export const passkeyOriginOf = (serverOrigin: string): string => {
   const everyAddress = EVERY_ADDRESS_ORIGIN.exec(serverOrigin)
   if (everyAddress !== null) return `${everyAddress[1]}://localhost:${everyAddress[2]}`
-  try {
-    return new URL(serverOrigin).origin
-  } catch {
-    return serverOrigin
-  }
+  return parseUrl(serverOrigin)?.origin ?? serverOrigin
 }
 
 /**

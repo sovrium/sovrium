@@ -21,6 +21,7 @@
  */
 
 import { type ReactElement } from 'react'
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import {
   CONFIRM_AFFIRM_LABEL_ATTR,
   CONFIRM_CANCEL_LABEL_ATTR,
@@ -83,7 +84,7 @@ function buttonConfirmGate(
 ): Readonly<Record<string, unknown>> | undefined {
   if (typeof configAttr === 'string') {
     const parsed = JSON.parse(configAttr) as unknown
-    if (parsed !== null && typeof parsed === 'object') return parsed as Record<string, unknown>
+    if (isRecord(parsed)) return parsed
   }
   return typeof promptAttr === 'string' ? { message: promptAttr } : undefined
 }
@@ -108,7 +109,7 @@ function restingWord(content: string | undefined, ownLabel: unknown, fallback: u
 
 export function renderCrudDeleteButton(config: DeleteButtonConfig): ReactElement {
   const { props, content, action, routeParams } = config
-  const record = (props._record ?? {}) as Record<string, unknown>
+  const record = isRecord(props._record) ? props._record : {}
   const {
     [PENDING_LABEL_ATTR]: pendingLabel,
     [DELETE_LABEL_ATTR]: restingLabel,
@@ -124,7 +125,7 @@ export function renderCrudDeleteButton(config: DeleteButtonConfig): ReactElement
     [CONFIRM_AFFIRM_LABEL_ATTR]: _affirmLabel,
     [CONFIRM_CANCEL_LABEL_ATTR]: cancelLabel,
     ...restProps
-  } = omitInternalMarkers(props) as Record<string, unknown>
+  } = omitInternalMarkers(props)
   const label = restingWord(content, ownLabel, restingLabel)
   const recordId = String(record['id'] ?? routeParams?.['id'] ?? '')
   const islandProps = buildCrudIslandProps({

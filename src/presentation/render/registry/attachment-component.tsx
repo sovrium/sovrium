@@ -18,7 +18,8 @@ import {
 import { resolveLucideIcon } from '../elements/lucide-resolver'
 import { omitInternalMarkers } from '../props/internal-marker-props'
 import { mergePrestyle } from './interactive-prestyle-builders'
-import type { ComponentRenderer } from './component-dispatch-config'
+import type { ComponentRegistry, ComponentRenderer } from './component-dispatch-config'
+import type { ComponentOfType } from '@/domain/models/app/pages/components'
 import type { ReactElement } from 'react'
 
 /** The Lucide icon a file extension suggests, when the author named none. */
@@ -56,8 +57,11 @@ const pick = <const T extends string>(value: unknown, allowed: readonly T[], fal
   allowed.includes(value as T) ? (value as T) : fallback
 
 /** The icon or thumbnail tile. */
-const renderMedia = (source: Readonly<Record<string, unknown>>, name: string): ReactElement => {
-  if (source['media'] === 'image' && typeof source['src'] === 'string') {
+const renderMedia = (
+  source: { readonly media?: unknown; readonly src?: unknown; readonly icon?: unknown },
+  name: string
+): ReactElement => {
+  if (source.media === 'image' && typeof source.src === 'string') {
     return (
       <div
         data-slot="attachment-media"
@@ -65,14 +69,14 @@ const renderMedia = (source: Readonly<Record<string, unknown>>, name: string): R
         className={computeAttachmentMediaClasses('image')}
       >
         <img
-          src={source['src']}
+          src={source.src}
           alt=""
           loading="lazy"
         />
       </div>
     )
   }
-  const Icon = resolveLucideIcon(iconNameOf(name, source['icon'])) ?? resolveLucideIcon('file')
+  const Icon = resolveLucideIcon(iconNameOf(name, source.icon)) ?? resolveLucideIcon('file')
   return (
     <div
       data-slot="attachment-media"
@@ -91,17 +95,20 @@ const renderMedia = (source: Readonly<Record<string, unknown>>, name: string): R
  *
  * Source: src/domain/models/app/pages/components/component-types/content/attachment.ts
  */
-const attachmentComponent: ComponentRenderer = ({ elementPropsWithSpacing, component }) => {
-  const source = (component ?? {}) as Readonly<Record<string, unknown>>
-  const name = typeof source['name'] === 'string' ? source['name'] : ''
-  const state = pick(source['state'], ['idle', 'uploading', 'processing', 'error', 'done'], 'done')
-  const size: AttachmentSize = pick(source['size'], ['default', 'sm', 'xs'], 'default')
+const attachmentComponent: ComponentRenderer<'attachment'> = ({
+  elementPropsWithSpacing,
+  component,
+}) => {
+  const declared: Partial<ComponentOfType<'attachment'>> = component ?? {}
+  const name = typeof declared.name === 'string' ? declared.name : ''
+  const state = pick(declared.state, ['idle', 'uploading', 'processing', 'error', 'done'], 'done')
+  const size: AttachmentSize = pick(declared.size, ['default', 'sm', 'xs'], 'default')
   const orientation: AttachmentOrientation = pick(
-    source['orientation'],
+    declared.orientation,
     ['horizontal', 'vertical'],
     'horizontal'
   )
-  const href = state === 'done' && typeof source['href'] === 'string' ? source['href'] : undefined
+  const href = state === 'done' && typeof declared.href === 'string' ? declared.href : undefined
   const { className: authorClassName, ...rest } = omitInternalMarkers(elementPropsWithSpacing)
   return (
     <div
@@ -115,7 +122,7 @@ const attachmentComponent: ComponentRenderer = ({ elementPropsWithSpacing, compo
         authorClassName as string | undefined
       )}
     >
-      {renderMedia(source, name)}
+      {renderMedia(declared, name)}
       <div
         data-slot="attachment-content"
         className={computeAttachmentContentClasses()}
@@ -126,12 +133,12 @@ const attachmentComponent: ComponentRenderer = ({ elementPropsWithSpacing, compo
         >
           {name}
         </span>
-        {typeof source['description'] === 'string' ? (
+        {typeof declared.description === 'string' ? (
           <span
             data-slot="attachment-description"
             className={computeAttachmentDescriptionClasses()}
           >
-            {source['description']}
+            {declared.description}
           </span>
         ) : undefined}
       </div>
@@ -150,4 +157,4 @@ const attachmentComponent: ComponentRenderer = ({ elementPropsWithSpacing, compo
 /** The attachment renderer, keyed by type. */
 export const attachmentComponents = {
   attachment: attachmentComponent,
-} as const satisfies Readonly<Record<string, ComponentRenderer>>
+} as const satisfies ComponentRegistry

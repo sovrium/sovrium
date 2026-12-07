@@ -17,6 +17,7 @@
  */
 
 import { readOoxmlPackage } from '@/application/use-cases/automations/ooxml/ooxml-package'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { parseHtmlElementTree, type HtmlNode } from '@/domain/kernel/sanitize/html-element-tree'
 import { parseJson } from '@/domain/models/app/design/adapters/import/canonical-tokens-service'
 import {
@@ -148,14 +149,8 @@ const readCanvas: PageDrawingReader = async (view, files, scale) => {
   const indexBytes = await view.read(at('canvas.json'))
   if (indexBytes === undefined) return { error: 'The canvas project holds no canvas.json.' }
   const indexText = decoder.decode(indexBytes)
-  const index = (() => {
-    try {
-      return JSON.parse(indexText) as unknown
-    } catch {
-      // Reported below as a canvas the parse cannot read.
-      return undefined
-    }
-  })()
+  // `undefined` when it is not JSON: reported below as a canvas the parse cannot read.
+  const index = parseJsonText(indexText)
   const boards = await Promise.all(
     boardNamesOf(index).map(async (name) => {
       const bytes = await view.read(at(name))

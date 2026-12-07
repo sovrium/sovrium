@@ -64,6 +64,15 @@ export const networkAllows = (
   return applying.length === 0 || applying.some((rule) => allowsAddress(rule, address))
 }
 
+/**
+ * Whether some rule limits `surface` for some account: one naming it, or one
+ * naming no surface at all, whatever its roles.
+ */
+export const rulesCoverSurface = (
+  rules: readonly NetworkAccessRule[],
+  surface: NetworkSurface
+): boolean => rules.some((rule) => namesSurface(rule, surface))
+
 /** Whether, from `address`, the account's rules leave it no surface at all. */
 export const reachesNoSurface = (
   rules: readonly NetworkAccessRule[],

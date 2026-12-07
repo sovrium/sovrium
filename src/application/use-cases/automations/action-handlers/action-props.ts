@@ -11,6 +11,8 @@
  * record payload, and the defensive prop extractors.
  */
 
+import { Effect } from 'effect'
+import { ProcessEnv, type ProcessEnvShape } from '@/application/ports/services/process-env'
 import {
   findMultiSelectSelectionOverflows,
   findUndeclaredMultiSelectValues,
@@ -91,7 +93,11 @@ export const actionKey = (type: string | undefined, operator: string | undefined
 /** The environment an operator switch is read from: the run's, or the host's outside a run. */
 export const runEnvOf = (
   runContext: ActionRunContext | undefined
-): Readonly<Record<string, string | undefined>> => runContext?.env ?? process.env
+): Effect.Effect<ProcessEnvShape> =>
+  (runContext?.env === undefined
+    ? Effect.service(ProcessEnv)
+    : Effect.succeed(runContext.env)
+  ).pipe(Effect.withSpan('automations.run-env'))
 
 // ---------------------------------------------------------------------------
 // Internal prop-extraction helpers shared across handlers

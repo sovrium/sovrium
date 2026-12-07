@@ -37,6 +37,7 @@
 import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { Data, Effect } from 'effect'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import type { ExportFile } from '@/application/use-cases/admin/docs-site-export'
 
 /** The outcome of an export: a notice on success, a reason on refusal. */
@@ -104,7 +105,8 @@ const previouslyOwned = async (dir: string): Promise<readonly string[]> => {
   const { EXPORT_MANIFEST_FILE, ownedExportFiles } =
     await import('@/application/use-cases/admin/docs-site-export')
   try {
-    return ownedExportFiles(JSON.parse(await readFile(join(dir, EXPORT_MANIFEST_FILE), 'utf8')))
+    const manifest = parseJsonText(await readFile(join(dir, EXPORT_MANIFEST_FILE), 'utf8'))
+    return manifest === undefined ? [] : ownedExportFiles(manifest)
   } catch {
     return []
   }

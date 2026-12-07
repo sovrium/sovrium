@@ -39,21 +39,14 @@ import { isGuestSession } from '@/domain/models/app/auth/guest-session'
 import { seesPresence } from '@/domain/models/app/auth/presence-audience-service'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
 import { logError } from '@/infrastructure/logging/logger'
-import {
-  appPresenceChannel,
-  connectPerson,
-  recordActivityChannel,
-  userNotificationsChannel,
-  type PersonConnection,
-} from '@/infrastructure/realtime/app-connections'
-import { addChannelListener, publishToChannel } from '@/infrastructure/realtime/channel-manager'
-import { registerConnection } from '@/infrastructure/realtime/connection-counter'
 import { unauthorized } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext, getTableContext } from '@/presentation/api/runtime/context-helpers'
+import { requestRealtime, type RequestRealtime } from '@/presentation/api/runtime/request-realtime'
 import { runOnRequest } from '@/presentation/api/runtime/run-effect'
 import {
   followRequestOf,
   forgetOnRecordChange,
+  recordActivityOf,
   recordJudgeFor,
   resolveFollowing,
   type FollowRequest,
@@ -67,6 +60,8 @@ import { judgedDelivery, judgedPerBurst, orderedDelivery } from './ordered-deliv
 import { tooManyConnectionsResponse } from './subscribe-handlers'
 import { accountStandingOf, stampSourceOf } from './subscription-grant'
 import type { UserSession } from '@/application/ports/contracts/user-session'
+import type { AcceptedRegistration } from '@/application/ports/services/live-connections'
+import type { PersonConnection } from '@/application/ports/services/online-people'
 import type { App } from '@/domain/models/app'
 import type { Context } from 'hono'
 
@@ -88,6 +83,8 @@ const sendFrame = (ws: Socket, frame: Readonly<Record<string, unknown>>): void =
 /** One connection's owner, as the frames it receives are judged. */
 interface Owner {
   readonly c: Context
+  /** The realtime ports the connection was opened on, held for its lifetime. */
+  readonly realtime: RequestRealtime
   readonly app: App
   readonly userId: string
   /** The session the connection was opened with. */
@@ -110,12 +107,15 @@ interface Owner {
 const announcePresence = (owner: Owner, online: boolean, lastSeen: Date | undefined): void => {
   const presence = owner.app.auth?.presence
   if (presence === undefined) return
-  publishToChannel(appPresenceChannel(owner.app.name), {
-    type: 'user-presence',
-    userId: owner.userId,
-    online,
-    ...(presence.lastSeen === true && { lastSeen: lastSeen?.toISOString() ?? null }),
-  })
+  owner.realtime.channels.publish(
+    { kind: 'app-presence', appId: owner.app.name },
+    {
+      type: 'user-presence',
+      userId: owner.userId,
+      online,
+      ...(presence.lastSeen === true && { lastSeen: lastSeen?.toISOString() ?? null }),
+    }
+  )
 }
 
 /**
@@ -181,26 +181,28 @@ const listenFollowing = (
 ): readonly (() => void)[] => [
   ...following.rows.listen(sends.row),
   // A change to a followed record drops the judgement kept for it.
-  ...forgetOnRecordChange(owner.app.name, following.records, owner.mayRead),
+  ...forgetOnRecordChange(owner, following.records, owner.mayRead),
   ...following.records.map((record) =>
-    addChannelListener(
-      recordActivityChannel(owner.app.name, record.table, record.recordId),
-      (event) => {
-        const frame = recordFrameFor(owner, event)
-        if (frame !== undefined) sends.record(record, frame)
-      }
-    )
+    owner.realtime.channels.listen(recordActivityOf(owner.app.name, record), (event) => {
+      const frame = recordFrameFor(owner, event)
+      if (frame !== undefined) sends.record(record, frame)
+    })
   ),
 ]
 
 /** Listen on the channels every connection receives from, whatever page it follows. */
-const listenPerson = (owner: Owner, ws: Socket): readonly (() => void)[] => [
-  addChannelListener(appPresenceChannel(owner.app.name), (frame) => {
-    if (owner.sees) sendFrame(ws, frame)
-  }),
-  // Her own notifications changed: a bell re-reads them.
-  addChannelListener(userNotificationsChannel(owner.userId), (frame) => sendFrame(ws, frame)),
-]
+const listenPerson = (owner: Owner, ws: Socket): readonly (() => void)[] => {
+  const { channels } = owner.realtime
+  return [
+    channels.listen({ kind: 'app-presence', appId: owner.app.name }, (frame) => {
+      if (owner.sees) sendFrame(ws, frame)
+    }),
+    // Her own notifications changed: a bell re-reads them.
+    channels.listen({ kind: 'user-notifications', userId: owner.userId }, (frame) =>
+      sendFrame(ws, frame)
+    ),
+  ]
+}
 
 /** How a connection sends what it follows: row events, and frames about followed records. */
 type FollowingSends = Parameters<typeof listenFollowing>[2]
@@ -298,7 +300,7 @@ const connectionEvents = (
       state.person = listenPerson(owner, ws)
       // Said once its listeners are in place: from here on, nothing it follows is missed.
       sendFrame(ws, { type: 'connection-status', status: 'connected', transport: 'websocket' })
-      state.connection = connectPerson(owner.app.name, owner.userId)
+      state.connection = owner.realtime.people.connect(owner.app.name, owner.userId)
       if (state.connection.first) announcePresence(owner, true, undefined)
       state.heartbeat = setInterval(() => {
         sendFrame(ws, { type: 'heartbeat', timestamp: new Date().toISOString() })
@@ -327,16 +329,22 @@ const connectionEvents = (
   }
 }
 
-type Bind = Extract<ReturnType<typeof registerConnection>, { readonly accepted: true }>['bind']
+type Bind = AcceptedRegistration['bind']
 
 /** Who a connection is for, and everything resolved about her at the handshake. */
-const ownerOf = async (c: Context, app: App, session: Readonly<UserSession>): Promise<Owner> => {
+const ownerOf = async (
+  c: Context,
+  realtime: RequestRealtime,
+  app: App,
+  session: Readonly<UserSession>
+): Promise<Owner> => {
   const { userRole } = getTableContext(c)
   const sees = seesPresence(app, { role: userRole, signedIn: true })
   const standing = accountStandingOf(c, session, app)
   const stamp = await stampSourceOf(c)
   return {
     c,
+    realtime,
     app,
     userId: session.userId,
     session,
@@ -367,11 +375,14 @@ export async function handleAppConnection(c: Context, app: App): Promise<Respons
     )
   }
   // The cap first: a reader already at it costs no grant resolution.
-  const registration = registerConnection(session.userId, session.id, { pool: 'presence' })
+  const realtime = requestRealtime(c)
+  const registration = realtime.connections.register(session.userId, session.id, {
+    pool: 'presence',
+  })
   if (!registration.accepted) {
     return tooManyConnectionsResponse(c, registration.current, registration.limit)
   }
-  const owner = await ownerOf(c, app, session).catch((cause: unknown) => {
+  const owner = await ownerOf(c, realtime, app, session).catch((cause: unknown) => {
     // No socket will ever close: free its slot, then fail the request as before.
     registration.release()
     throw cause

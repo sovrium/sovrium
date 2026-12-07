@@ -32,7 +32,6 @@ import { Effect } from 'effect'
 import { validateAttachmentReferences } from '@/application/use-cases/buckets/validate-attachment-references'
 import { openEditableSubmissionProgram } from '@/application/use-cases/forms/open-form-access-link'
 import { answersFromLedgerData } from '@/domain/models/app/forms/form-access-link-service'
-import { resolveStoragePublicAccess } from '@/domain/models/process-env/storage/storage-public-access'
 import { multipartFileFieldNames } from '@/presentation/api/forms/file-upload-handler'
 import { FieldValidationError } from '@/presentation/api/middleware/validation'
 import type { App } from '@/domain/models/app'
@@ -78,7 +77,6 @@ export const checkSubmissionAttachmentReferences = (input: Readonly<SubmissionRe
       input.session === undefined
         ? { authenticated: false }
         : { authenticated: true, role: input.session.role, userId: input.session.userId },
-    publicAccess: resolveStoragePublicAccess(process.env),
     exemptFields: input.uploadedFields,
     held: input.held === undefined ? [] : [boundColumnValues(input.form, input.held)],
   }).pipe(

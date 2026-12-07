@@ -404,6 +404,30 @@ export const ACTION_CATALOG: Readonly<Record<string, string>> = {
   // the metadata holds the count and the reasons, never the address: the
   // audit trail outlives an account erasure.
   'email.suppression.lifted': 'email.suppression',
+  // The life of one account's connection to one AI client (an OAuth client
+  // such as Claude). The entity is the grant (one account, one client), named
+  // by the id the console's MCP page lists, whether or not a consent stands.
+  // Every entry's metadata names the client as that page does (`client`,
+  // `identifiedBy`, `redirectOrigin`) and the account by its id (`account`):
+  // never a token, a secret, the client's `client_id` or a scope.
+  //
+  // - `connected` — the person allowed the client on the consent screen.
+  // - `denied` — she refused it there.
+  // - `disconnected` — a connection ended, one entry per connection, with
+  //   `metadata.cause`: her own disconnect, an administrator's (`operator`), a
+  //   ban, a lifted ban, a password reset, change or set, or two-step
+  //   verification turned on. An automation's is attributed as for `user.banned`.
+  // - `refresh_refused` — the token endpoint refused, and removed, a refresh
+  //   token it had issued, because its connection had ended. Acted by the system.
+  // - `access_changed` — the person changed what her connection may do on her
+  //   connected apps page, with `metadata.access` (from now on) and
+  //   `metadata.previousAccess`. A change to the same access writes nothing.
+  //   `connected` carries `metadata.access` too: what the Allow recorded.
+  'ai_client.connected': 'ai_client',
+  'ai_client.denied': 'ai_client',
+  'ai_client.disconnected': 'ai_client',
+  'ai_client.refresh_refused': 'ai_client',
+  'ai_client.access_changed': 'ai_client',
 }
 
 /**
@@ -515,6 +539,11 @@ export const AUDIT_ACTIONS = {
   INBOUND_MAIL_EXPORTED: 'inbound_mail.exported',
   INBOUND_MAIL_ERASED: 'inbound_mail.erased',
   EMAIL_SUPPRESSION_LIFTED: 'email.suppression.lifted',
+  AI_CLIENT_CONNECTED: 'ai_client.connected',
+  AI_CLIENT_DENIED: 'ai_client.denied',
+  AI_CLIENT_DISCONNECTED: 'ai_client.disconnected',
+  AI_CLIENT_REFRESH_REFUSED: 'ai_client.refresh_refused',
+  AI_CLIENT_ACCESS_CHANGED: 'ai_client.access_changed',
 } as const
 
 /** @public — union of all valid audit action codes. */

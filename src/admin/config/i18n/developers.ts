@@ -78,34 +78,70 @@ export default {
   // ── MCP (`/mcp`) ────────────────────────────────────────────────────────
   'admin.mcp.heading': 'MCP',
   'admin.mcp.blurb':
-    'Connect your AI (Claude, Cursor…) to this instance over MCP. Issue a credential, paste the config into your client, and your AI reaches the tools below — reading and writing data, actions, and automations.',
-  // The Clients tab. `oauth_clients`, `oauth_consents` and `oauth_access_tokens`
-  // all exist; no admin read joins them, so there is nothing to list yet. The
-  // panel says that rather than drawing an empty table, which would read as
-  // "nobody has ever connected".
-  'admin.mcp.endpoint.heading': 'MCP endpoint',
-  'admin.mcp.endpoint.blurb':
-    'Your MCP server is mounted at this address. Paste it into your AI client’s config as-is.',
+    'Connect an AI client, such as Claude or Cursor, to this app over MCP. It works through the tools listed at the bottom of this page.',
+  // The "Connect Claude" card. The steps and the reach sentence show only with
+  // MCP on; with it off the card says so and names the switch instead. The
+  // public-address note shows only with MCP on; the roles line always shows.
+  'admin.mcp.connect.heading': 'Connect Claude',
+  'admin.mcp.connect.blurb':
+    'Each person connects Claude to their own account. Give them this address.',
+  'admin.mcp.connect.step1': 'In Claude, add a custom connector.',
+  'admin.mcp.connect.step2': 'Paste this address as the connector’s URL.',
+  'admin.mcp.connect.step3':
+    'Sign in with your account on this app, choose what Claude may do, then click Allow.',
+  'admin.mcp.connect.reach':
+    'Claude then works as that person and reaches only what their account can. It only reads unless they choose Read and change.',
+  'admin.mcp.connect.off.title': 'MCP is off on this app',
+  'admin.mcp.connect.off.body':
+    'Claude cannot connect yet. Set MCP_ENABLED=true and restart the app; the steps to connect appear here.',
+  'admin.mcp.connect.baseUrl.title': 'Claude needs a public address',
+  'admin.mcp.connect.baseUrl.body':
+    'Claude reaches this app over the internet. Set BASE_URL to the app’s public https address and restart before anyone connects.',
+  'admin.mcp.connect.roles':
+    'A person’s AI client can do what their role can do. Review your roles before turning on MCP_ENABLED.',
+  'admin.mcp.connect.network.title': 'Claude on the web may be refused',
+  'admin.mcp.connect.network.body':
+    'This app accepts its API only from the networks listed in networkAccess. Claude on the web, the desktop app and mobile call from Anthropic’s servers, so people can connect but every call is refused. Add the addresses Anthropic publishes for its servers to the rule, or use Claude Code from an allowed network.',
+  'admin.mcp.clients.heading': 'Connected AI clients',
+  'admin.mcp.clients.blurb':
+    'Who connected which AI client to their account. Disconnecting ends that client’s access at once; the person can connect it again.',
+  'admin.mcp.clients.col.account': 'Account',
+  'admin.mcp.clients.col.client': 'Client',
+  'admin.mcp.clients.col.access': 'Access',
+  'admin.mcp.clients.access.read': 'Read only',
+  'admin.mcp.clients.access.full': 'Read and change',
+  'admin.mcp.clients.col.identifiedBy': 'Identified by',
+  'admin.mcp.clients.col.connected': 'Connected',
+  'admin.mcp.clients.col.lastUsed': 'Last used',
+  'admin.mcp.clients.col.actions': 'Actions',
+  'admin.mcp.clients.registered': 'Registered client, not verified',
+  'admin.mcp.clients.never': 'Never',
+  'admin.mcp.clients.empty': 'No one has connected an AI client yet.',
+  'admin.mcp.clients.disconnect': 'Disconnect',
+  'admin.mcp.clients.confirm.title': 'Disconnect $record.name from $record.account.email?',
+  'admin.mcp.clients.confirm.body':
+    'The client stops working for this account at once. The person can connect it again; to stop that, ban the account.',
+  'admin.mcp.clients.disconnectFailed':
+    'This client could not be disconnected. Reload the page and try again.',
   'admin.mcp.endpoint.filename': 'Endpoint',
   'admin.mcp.credential.heading': 'Issue a credential',
   'admin.mcp.credential.blurb':
-    'Register an MCP client to obtain a credential. The response returns a “client_id” and a “client_secret” to paste into your AI client. Run it signed in as an admin — without a session the endpoint answers 401, and “$SOVRIUM_SESSION” carries your login cookie.',
+    'Claude needs none of this. Register a client by hand only when it cannot sign in through a browser; for a script, an API key is simpler. Run the command signed in as an admin: “$SOVRIUM_SESSION” carries your login cookie, and without it the endpoint answers 401. The response returns a “client_id” and a “client_secret” to paste into that client.',
   'admin.mcp.credential.comment':
     '# POST /api/auth/oauth2/register — issue an MCP credential (RFC 7591)',
   'admin.mcp.credential.anonymous':
-    'Claude Desktop, Cursor and ChatGPT Dev Mode register themselves before any browser session exists. To let them, set “SOVRIUM_OAUTH_ANONYMOUS_CLIENT_REGISTRATION=true” — registration then accepts any caller, capped at 20 per minute per IP.',
+    'Some clients register themselves before anyone signs in. To let them, set “SOVRIUM_OAUTH_ANONYMOUS_CLIENT_REGISTRATION=true”: registration then accepts any caller, up to 20 per minute per IP, and those clients show as unverified on the consent screen. Claude doesn’t need this: it identifies itself by the address of its metadata document.',
   'admin.mcp.config.heading': 'Reference configuration',
   'admin.mcp.config.filename': 'MCP client config',
   'admin.mcp.config.blurb':
-    'The MCP config to paste into your client, with the endpoint already set to this instance’s address.',
+    'For a client that reads its servers from a config file. The endpoint is already set to this app’s address.',
   'admin.mcp.tools.heading': 'Available tools',
   'admin.mcp.tools.region': 'Available MCP tools',
   'admin.mcp.tools.data': 'Data',
-  'admin.mcp.tools.actions': 'Actions',
   'admin.mcp.tools.automations': 'Automations',
   'admin.mcp.tools.empty': 'No tools exposed yet',
   'admin.mcp.tools.emptyHint':
-    'Add “aiAccess” to a table, an action, or a manual automation in your app config to expose it here as an MCP tool.',
+    'This app has no table and no manual automation, so an AI client has nothing to use.',
 
   // ── Changelog (`/changelog`) ────────────────────────────────────────────
   //
@@ -190,7 +226,7 @@ export default {
   'admin.locked.audit.schema.redactionNotice':
     'The configuration this instance booted from, exactly as it is running. Credentials are redacted before the page is built.',
   'admin.locked.audit.mcp.exposureNotice':
-    'You decide what your AI can do: nothing is exposed by default.',
+    'Your AI can do only what your account can do: its role decides.',
 
   // The callout heading above the read-only notice. Not locked on its own — it
   // is a label, and the sentence under it carries the claim.

@@ -206,7 +206,7 @@ interface MountedRenderInput {
 const renderMountedSurface = async (input: MountedRenderInput): Promise<Response> => {
   const { mount, deps, config, c, scopedApp, posture } = input
   const mountPath = toMountPath(mount.basePath, c.req.path)
-  throwIfPageFaultInjected(c.req.path)
+  throwIfPageFaultInjected(c)
   const preferredLanguage = mountedPreferredLanguage(scopedApp, posture.session, c)
   const surface = await deps.synthesiseMountSurface({
     mount,

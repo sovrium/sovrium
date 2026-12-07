@@ -39,9 +39,11 @@
 
 import { Effect } from 'effect'
 import { noteFileStoredForWrite } from '@/application/ports/services/files-stored-for-write'
+import { ProcessEnv, type ProcessEnvShape } from '@/application/ports/services/process-env'
 import { StorageService } from '@/application/ports/services/storage-service'
 import { stopOnceAnswered } from '@/application/ports/services/write-context'
 import { resolveUploadBucket } from '@/application/use-cases/buckets/resolve-bucket'
+import { buildUploadStorageKey } from '@/application/use-cases/buckets/upload-key'
 import { checkUploadShape, judgeBucketUpload } from '@/application/use-cases/buckets/upload-policy'
 import { judgeUpload } from '@/domain/kernel/identity/upload-claims'
 import { isAttachmentFieldType } from '@/domain/models/app/tables/field-type-classifier-service'
@@ -113,7 +115,7 @@ const uploadInlinePayload = (
       { name: payload.name, mimeType: payload.mimeType ?? '' },
       'name'
     ).stored
-    const key = `${crypto.randomUUID()}-${payload.name}`
+    const key = yield* buildUploadStorageKey(payload.name)
     const unstored = storageUnavailable(fieldName, 'the supplied file could not be stored')
     // A request answered in its handler's place stores nothing more.
     yield* Effect.mapError(stopOnceAnswered, unstored)
@@ -141,16 +143,17 @@ const decodedSize = (content: string): number =>
 const payloadRefusal = (
   scope: Readonly<AttachmentScope>,
   fieldName: string,
-  payload: InlinePayload
+  payload: InlinePayload,
+  env: ProcessEnvShape
 ): string | undefined => {
   const bucket = resolveUploadBucket(scope.app, bucketForField(scope, fieldName))
   if (bucket === undefined) return 'the column is bound to no bucket'
   const size = decodedSize(payload.content)
-  const shape = checkUploadShape(bucket, { name: payload.name, size })
+  const shape = checkUploadShape(bucket, { name: payload.name, size }, env)
   if (shape !== undefined) return shape.message
   const bytes = Uint8Array.from(Buffer.from(payload.content, 'base64'))
   const declared = { name: payload.name, bytes, declaredType: payload.mimeType ?? '' }
-  const judged = judgeBucketUpload(bucket, declared)
+  const judged = judgeBucketUpload(bucket, declared, env)
   if ('reason' in judged) return judged.message
   return fieldRuleRefusal(scope, fieldName, { name: payload.name, size, vouched: judged.vouched })
 }
@@ -175,7 +178,8 @@ const fieldRuleRefusal = (
 const columnRefusal = (
   scope: Readonly<AttachmentScope>,
   fieldName: string,
-  value: unknown
+  value: unknown,
+  env: ProcessEnvShape
 ): string | undefined => {
   const field = attachmentFieldsOf(scope).find((candidate) => candidate.name === fieldName)
   const count = Array.isArray(value) ? value.length : 1
@@ -183,7 +187,7 @@ const columnRefusal = (
     return `too many files; max files allowed: ${field.maxFiles}`
   }
   return inlinePayloadsOf(value)
-    .map((payload) => payloadRefusal(scope, fieldName, payload))
+    .map((payload) => payloadRefusal(scope, fieldName, payload, env))
     .find((refusal) => refusal !== undefined)
 }
 
@@ -241,8 +245,9 @@ export const uploadInlineAttachmentContent = (input: {
         field: notBase64.name,
       })
     }
+    const env = yield* ProcessEnv
     const refused = columns
-      .map((f) => ({ field: f.name, reason: columnRefusal(scope, f.name, fields[f.name]) }))
+      .map((f) => ({ field: f.name, reason: columnRefusal(scope, f.name, fields[f.name], env) }))
       .find((verdict) => verdict.reason !== undefined)
     if (refused !== undefined) {
       return yield* new AttachmentRuleViolation({

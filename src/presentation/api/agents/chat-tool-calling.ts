@@ -37,7 +37,7 @@
 
 import { Effect } from 'effect'
 import { readScopeOf } from '@/application/use-cases/tables/permissions/reader-row-scope'
-import { toolSafeTableName } from '@/domain/models/app/auth/ai-access'
+import { toolSafeTableName } from '@/domain/models/app/auth/mcp-tool-name-service'
 import { logError } from '@/infrastructure/logging/logger'
 import { executeOtherTool } from './chat-browser-tool'
 import {
@@ -58,6 +58,7 @@ import {
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type { DynamicRecordRepository } from '@/application/ports/repositories/tables/dynamic-record-repository'
 import type { ChatToolCall } from '@/application/ports/services/ai-service'
+import type { ProcessEnvShape } from '@/application/ports/services/process-env'
 import type { ChargedTurn } from '@/application/use-cases/agents/agent-turn-charges'
 import type { StepRequirements } from '@/application/use-cases/automations/run/types'
 import type { ChatAction } from '@/domain/models/api/ai/chat'
@@ -75,12 +76,6 @@ export interface ToolCallTable {
   readonly fields: ReadonlyArray<ProjectedField>
   /** Column names the acting role may READ (field-level RBAC applied). */
   readonly readableColumns: ReadonlyArray<string>
-  /**
-   * Columns a declared agent reads but the person it answers may not. Never
-   * advertised and never returned; a `select` naming one is narrowed away, a
-   * filter or sort naming one is refused like any unknown field.
-   */
-  readonly withheldColumns?: ReadonlyArray<string>
 }
 
 /**
@@ -103,8 +98,6 @@ export const toToolCallTables = (
     // a `group:<name>` entry per group (a bare role can never match one,
     // An AI chat tool spec) and, under row-level rules, every assignment role —
     // so a table the records API lists for her is advertised to her.
-    // An agent answering a person passes only where she passes too, and its
-    // columns are the ones both may read (`chatReadableColumns`).
     if (!passesChatTableGate(app, tables, table, reader)) return []
     return [
       {
@@ -149,8 +142,8 @@ export type ChatToolRequirements = StepRequirements | DynamicRecordRepository
 const DEFAULT_MAX_TOOL_ITERATIONS = 5
 
 /** Resolve the operator-tunable tool-iteration cap from the environment. */
-export const resolveMaxToolIterations = (): number => {
-  const raw = process.env.AI_CHAT_MAX_TOOL_ITERATIONS
+export const resolveMaxToolIterations = (env: ProcessEnvShape): number => {
+  const raw = env['AI_CHAT_MAX_TOOL_ITERATIONS']
   if (raw === undefined) return DEFAULT_MAX_TOOL_ITERATIONS
   const parsed = Number(raw)
   return Number.isInteger(parsed) && parsed > 0 ? parsed : DEFAULT_MAX_TOOL_ITERATIONS
@@ -241,7 +234,12 @@ const executeToolCall = (
       }
     }
 
-    const run = { app: input.app, reader: input.reader }
+    // A declared agent's turn narrows a `select` to what she may read.
+    const run = {
+      app: input.app,
+      reader: input.reader,
+      narrowsSelect: input.agentName !== undefined,
+    }
     return yield* parsed.kind === 'count'
       ? executeCount({ ...run, call, table, action, scope })
       : executeQuery({ ...run, call, table, action, scope })
@@ -266,6 +264,12 @@ interface ToolCallRun {
   readonly app: App | undefined
   /** Who the call reads as — the lookups are judged for the person it answers. */
   readonly reader: ChatReader
+  /**
+   * A declared agent's turn: a `select` naming a column she may not read, or
+   * one the table does not have, is narrowed away rather than refused, the
+   * same answer either way, so no column name is learnt from it.
+   */
+  readonly narrowsSelect?: boolean
   readonly call: ChatToolCall
   readonly table: ToolCallTable
   readonly action: ChatAction
@@ -281,7 +285,7 @@ const executeQuery = (
     const validation: StructuredQueryValidation = buildStructuredQuery(
       callArgs(call),
       table.readableColumns,
-      table.withheldColumns
+      run.narrowsSelect === true ? 'narrow' : 'refuse'
     )
     if (!validation.ok) {
       return {

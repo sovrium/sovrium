@@ -19,6 +19,7 @@ import { requireSession, notFound } from '@/presentation/api/runtime/auth-helper
 import { isAutomationStoreFailure } from '@/presentation/api/runtime/automation-error-responses'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import { answerOnce } from '@/presentation/api/runtime/idempotency'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import {
   answerFailures,
   respondWith,
@@ -48,6 +49,7 @@ import { triggerResponseAsSeenByCaller } from './trigger-response-body'
 import { redactTriggerSecrets } from './trigger-secret-redaction'
 import { noteInCallerLedger } from './webhook-dispatch'
 import { handleWebhookRequest } from './webhook-handler'
+import type { ProcessEnvShape } from '@/application/ports/services/process-env'
 import type { App } from '@/domain/models/app'
 import type { Context, Hono } from 'hono'
 
@@ -76,13 +78,14 @@ import type { Context, Hono } from 'hono'
  * silently to keep the public listing endpoint response shape stable.
  */
 const computeCronNextRunOverlay = (
-  trigger: Readonly<Record<string, unknown>>
+  trigger: Readonly<Record<string, unknown>>,
+  env: ProcessEnvShape
 ): Record<string, string> => {
   if (trigger['type'] !== 'cron') return {}
   const expr = String(trigger['expression'])
   // The listing reports the EFFECTIVE zone: the schema carries no default, so
   // an omitted `timezone` is shown as the operator timezone it runs in.
-  const tz = String(trigger['timezone'] ?? resolveOperatorTimezone(process.env))
+  const tz = String(trigger['timezone'] ?? resolveOperatorTimezone(env))
   const zone = Result.try({
     try: () => DateTime.zoneMakeNamedUnsafe(tz),
     catch: () => undefined,
@@ -107,11 +110,12 @@ function handleListAutomations(c: Context, app: App): Promise<Response> | Respon
 
 /** The listing the caller's role reaches, every secret field replaced. */
 const answerAutomations = (c: Context, app: App, role: string | undefined) => {
+  const env = requestEnv(c)
   const automations = automationsListedTo(app, role).map((automation) => {
     // Every secret field is replaced, `$env.X` reference or literal alike.
     const triggers = automation.triggers.map((entry) => {
       const trigger = entry as Record<string, unknown>
-      return { ...redactTriggerSecrets(trigger), ...computeCronNextRunOverlay(trigger) }
+      return { ...redactTriggerSecrets(trigger), ...computeCronNextRunOverlay(trigger, env) }
     })
     // `trigger` is the first entry, as before `triggers` existed.
     return {

@@ -22,6 +22,7 @@ import {
 } from '@/domain/models/app/forms/form-place-answer-service'
 import { resolveInterpreterString } from '@/domain/models/app/languages/translation-resolver'
 import { isGeocoderConfigured } from '@/domain/models/process-env/geocoder'
+import { renderEnv } from '@/presentation/render/page/render-env'
 import { resolveDocumentLang } from './form-document-lang'
 import type { ResolvedFormField, ResolvedPlaceControl } from './form-resolved-field'
 import type { Form } from '@/domain/models/app/forms'
@@ -40,7 +41,7 @@ const ADDRESS_BOXES: Readonly<Record<string, { readonly key: string; readonly hi
 
 /** True when an address field asks for suggestions and the operator named a geocoder. */
 const suggests = (field: PlaceField & { readonly address?: { readonly autocomplete?: boolean } }) =>
-  field.address?.autocomplete === true && isGeocoderConfigured(process.env)
+  field.address?.autocomplete === true && isGeocoderConfigured(renderEnv())
 
 /**
  * The control an address or a location question takes, and its words;

@@ -6,6 +6,7 @@
  */
 
 import { sql } from 'drizzle-orm'
+import { parseJsonRecord } from '@/domain/kernel/format/json-text'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import type { AccountIndex } from './accounts'
 import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
@@ -75,10 +76,6 @@ export const readPendingInvitees = async ({
 /** The invitee id an invitation row's value carries, in either of its two shapes. */
 const inviteeIdOf = (value: string): string => {
   if (!value.startsWith('{')) return value
-  try {
-    const parsed = JSON.parse(value) as { readonly userId?: unknown }
-    return typeof parsed.userId === 'string' ? parsed.userId : value
-  } catch {
-    return value
-  }
+  const userId = parseJsonRecord(value)?.['userId']
+  return typeof userId === 'string' ? userId : value
 }

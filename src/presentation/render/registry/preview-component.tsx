@@ -55,6 +55,7 @@ import {
 import { omitInternalMarkers } from '../props/internal-marker-props'
 import { mergePrestyle } from './interactive-prestyle-builders'
 import type { ComponentRenderer } from './component-dispatch-config'
+import type { ComponentOfType } from '@/domain/models/app/pages/components'
 
 /** Read one string field, when it is one. */
 const text = (source: Readonly<Record<string, unknown>>, key: string): string | undefined => {
@@ -107,12 +108,12 @@ const subjectOf = (
  * `caption` emits NO element when none was declared. An empty caption box is a
  * row that reads as unfinished, which is a worse claim than saying nothing.
  */
-export const previewComponent: ComponentRenderer = ({
+export const previewComponent: ComponentRenderer<'preview'> = ({
   elementPropsWithSpacing,
   renderedChildren,
   component,
 }) => {
-  const source = (component ?? {}) as Readonly<Record<string, unknown>>
+  const source: Partial<ComponentOfType<'preview'>> = component ?? {}
   const { type, option, value } = subjectOf(source)
   const caption = text(source, 'caption')
   const showValue = source['showValue'] !== false && option !== undefined && value !== undefined

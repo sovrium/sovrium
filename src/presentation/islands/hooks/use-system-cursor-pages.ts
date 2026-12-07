@@ -103,14 +103,19 @@ export function useSystemCursorPages(feedIdentity: unknown): SystemCursorPages {
 
   const loadMore = useCallback(
     (nextCursor: string, pageRecords: readonly TableRecord[]) => {
-      setState((prev) => ({
-        feedKey,
-        cursor: nextCursor,
-        // `prev` rather than the captured `active`: two clicks landing in one
-        // batch must both accumulate, and the guard re-checks the feed because
-        // the key can change between the click and the update being applied.
-        carried: prev.feedKey === feedKey ? [...prev.carried, ...pageRecords] : [...pageRecords],
-      }))
+      setState((prev) => {
+        // Two asks landing before the grid re-renders (a press and the end
+        // marker scrolling into view) carry the same page with the same token:
+        // the first carries it, and the second would draw every row of it twice.
+        if (prev.feedKey === feedKey && prev.cursor === nextCursor) return prev
+        return {
+          feedKey,
+          cursor: nextCursor,
+          // `prev` rather than the captured `active`: the guard re-checks the
+          // feed because the key can change between the ask and the update.
+          carried: prev.feedKey === feedKey ? [...prev.carried, ...pageRecords] : [...pageRecords],
+        }
+      })
     },
     [feedKey]
   )
@@ -204,15 +209,20 @@ const NO_RECORDS: readonly TableRecord[] = []
 export function useCursorFeedView(
   pages: SystemCursorPages,
   page: CursorFeedPage | undefined,
-  isStale: boolean
+  isStale: boolean,
+  deduplicated = false
 ): CursorFeedView {
   const pageRecords = page?.records ?? NO_RECORDS
   const nextCursor = page?.nextCursor
   const { carried, loadMore } = pages
 
+  // A page already stripped of the rows carried (`deduplicated`) can be drawn
+  // while stale: the placeholder for a continuation is then empty, and the one
+  // for a page asked again further on keeps its new rows on screen instead of
+  // the list shrinking back to the carried pages for the flight.
   const records = useMemo(
-    () => joinCursorPages(carried, pageRecords, isStale),
-    [carried, pageRecords, isStale]
+    () => joinCursorPages(carried, pageRecords, isStale && !deduplicated),
+    [carried, pageRecords, isStale, deduplicated]
   )
 
   // Guarded twice over: it continues only from a token the CURRENT response

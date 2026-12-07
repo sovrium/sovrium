@@ -235,8 +235,9 @@ env:
   - name: 'MCP_ENABLED'
     section: 'AI clients'
     description: |-
-      true lets an AI client holding an API key list the leads and run rescore-lead over MCP,
-      as the person the key belongs to. Each person creates her keys on the Account page.
+      true lets an AI client work on the leads and run rescore-lead over MCP, as the person who
+      signed it in (read only, or read and change) or whose API key it holds, within that
+      person's role. Each person creates her keys on the Account page.
     example: 'true'
   - name: 'MCP_CLIENT_SERVERS'
     section: 'AI clients'

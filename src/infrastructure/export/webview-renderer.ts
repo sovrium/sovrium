@@ -8,7 +8,7 @@
 import { RENDER_DOCUMENT_ORIGIN } from '@/application/ports/services/document-renderer'
 import { imageAreaRefusal, toPrintToPdfParams } from './renderer-page-setup'
 import { decideInterception, interceptionCommand } from './renderer-request-interception'
-import { closeViewOnce } from './webview-lifecycle'
+import { closeViewOnce, spawnRefusalAfterClose } from './webview-lifecycle'
 import type {
   ImageRenderOptions,
   PdfPageSetup,
@@ -177,14 +177,23 @@ const loadSandboxed = async <T>(
   return input.capture(view)
 }
 
+/** A fresh view; a refusal right after Chrome was closed is marked for the launch retry. */
+const openView = <T>(input: SessionInput<T>): Bun.WebView => {
+  try {
+    return new Bun.WebView({
+      backend: input.backend,
+      width: input.viewport?.width ?? 1280,
+      height: input.viewport?.height ?? 800,
+      dataStore: 'ephemeral',
+    })
+  } catch (error) {
+    throw spawnRefusalAfterClose(error)
+  }
+}
+
 /** Run one render on a fresh view under the deadline; the view is always closed. */
 export const runSandboxedRender = async <T>(input: SessionInput<T>): Promise<T> => {
-  const view = new Bun.WebView({
-    backend: input.backend,
-    width: input.viewport?.width ?? 1280,
-    height: input.viewport?.height ?? 800,
-    dataStore: 'ephemeral',
-  })
+  const view = openView(input)
   const deadline: Deadline = { fired: false }
   const closeOnce = closeViewOnce(view)
   const timer = setTimeout(() => {

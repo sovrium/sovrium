@@ -7,7 +7,15 @@
 
 import { sql, type SQL, type Column, type Name } from 'drizzle-orm'
 import { SQLITE_ISO_NOW } from './dialect-ddl'
-import { authTableRefOn, systemTableRefOn } from './dialect-sql'
+import {
+  authTableRefOn,
+  bindInstantOn,
+  bindJsonTextOn,
+  jsonColumnValueOn,
+  jsonTextAtOn,
+  nowTimestampOn,
+  systemTableRefOn,
+} from './dialect-sql'
 import { bindJsonbOn } from './sql-utils'
 import { isInValueSetOn } from './value-set-membership'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
@@ -108,6 +116,9 @@ const ALLOWED_JSON_KEYS = [
   'pagePath',
   'destination',
   'submissionId',
+  // The run an automation run's relay names (`automation_runs.relay`): the
+  // run it handed its data to reads it back by this key.
+  'run',
 ] as const
 
 /** A JSON property key {@link jsonExtractPath} may read. */
@@ -214,6 +225,33 @@ const castToIntOn = (dialect: DatabaseDialect, expr: SQL): SQL<number> =>
 const castToFloatOn = (dialect: DatabaseDialect, expr: SQL): SQL<number> =>
   dialect === 'sqlite' ? sql<number>`CAST((${expr}) AS REAL)` : sql<number>`(${expr})::float`
 
+/** The Drizzle columns a table object declares, or nothing for an object that is not one. */
+type ColumnsOf<T> = T extends { readonly _: { readonly columns: infer Columns } } ? Columns : never
+
+/** What a column stands for in JavaScript, whichever engine stores it. */
+type ColumnData<C> = C extends { readonly _: { readonly data: infer Data } } ? Data : never
+
+/**
+ * The SQLite twin of a PostgreSQL table object: every column under the same
+ * property name, with the same JavaScript data type. A column added to one
+ * mirror and not to the other fails the call that pairs them.
+ */
+export type SqliteTwinOf<P> = {
+  readonly _: {
+    readonly columns: {
+      readonly [K in keyof ColumnsOf<P>]: {
+        readonly _: { readonly data: ColumnData<ColumnsOf<P>[K]> }
+      }
+    }
+  }
+}
+
+/** The two answers {@link DialectSqlStrategy.byEngine} chooses between. */
+export interface PerEngine<T> {
+  readonly postgres: T
+  readonly sqlite: T
+}
+
 /**
  * The SQL fragments whose spelling differs between the two engines, bound to
  * one engine.
@@ -253,6 +291,43 @@ export interface DialectSqlStrategy {
   readonly castToFloat: (expr: SQL) => SQL<number>
   /** `column IN (<values>)` for a set of any size, bound as one JSON parameter. */
   readonly isInValueSet: (column: SQL | Column | Name, values: readonly string[]) => SQL
+  /** The current instant for a timestamp column (`now()` / this process's epoch ms). */
+  readonly nowTimestamp: () => SQL
+  /** An instant bound as a timestamp column stores it (the `Date` / its epoch ms). */
+  readonly bindInstant: (date: Readonly<Date>) => SQL
+  /**
+   * An instant bound as its ISO 8601 text on PostgreSQL, which the column it is
+   * compared with types (a `timestamptz`), and as its epoch milliseconds on
+   * SQLite: for a raw comparison with a table the auth library owns.
+   */
+  readonly bindInstantIso: (date: Readonly<Date>) => SQL
+  /** Serialised JSON text bound as one parameter, cast to `jsonb` on PostgreSQL. */
+  readonly bindJsonText: (json: string) => SQL
+  /** A value for a Drizzle JSON column write, encoded exactly once on both engines. */
+  readonly jsonColumnValue: (value: unknown) => unknown
+  /** The text at a nested key path of a JSON column (`-> … ->>` / `CAST(json_extract …)`). */
+  readonly jsonTextAt: (
+    column: SQL | Column,
+    path: readonly [string, ...string[]]
+  ) => SQL<string | null>
+  /**
+   * The engine's mirror of a Drizzle table: `pg` from `schema/`, or its
+   * `schema-sqlite/` twin typed as `pg`. The twin must declare every column of
+   * `pg` with the same JavaScript type, or the call fails the typecheck.
+   */
+  readonly schemaTable: <P, S extends SqliteTwinOf<P>>(pg: P, sqlite: S) => P
+  /**
+   * Whether the engine admits one writer at a time, with one Sovrium process on
+   * it (SQLite): a lock PostgreSQL takes to serialise writers (an advisory lock,
+   * a `FOR UPDATE`) is then already held, or taken in this process.
+   */
+  readonly singleWriter: boolean
+  /**
+   * The engine's own answer where the two differ and no other caller shares
+   * the need (an engine-specific statement, a catalog probe, a whole query). A
+   * need two callers share gets a named member instead.
+   */
+  readonly byEngine: <T>(choices: PerEngine<T>) => T
 }
 
 /** One engine's strategy. */
@@ -274,6 +349,20 @@ const strategyOn = (dialect: DatabaseDialect): DialectSqlStrategy =>
     castToFloat: (expr: SQL) => castToFloatOn(dialect, expr),
     isInValueSet: (column: SQL | Column | Name, values: readonly string[]) =>
       isInValueSetOn(dialect, column, values),
+    nowTimestamp: () => nowTimestampOn(dialect),
+    bindInstant: (date: Readonly<Date>) => bindInstantOn(dialect, date),
+    bindInstantIso: (date: Readonly<Date>) =>
+      dialect === 'sqlite' ? sql`${date.getTime()}` : sql`${date.toISOString()}`,
+    bindJsonText: (json: string) => bindJsonTextOn(dialect, json),
+    jsonColumnValue: (value: unknown) => jsonColumnValueOn(dialect, value),
+    jsonTextAt: (column: SQL | Column, path: readonly [string, ...string[]]) =>
+      jsonTextAtOn(dialect, column, path),
+    schemaTable: <P, S extends SqliteTwinOf<P>>(pg: P, sqlite: S): P =>
+      // eslint-disable-next-line sovrium/no-double-assertion -- `SqliteTwinOf<P>` proves the twin declares every column of `pg` with the same JS type; the cast forgets only the engine-specific table metadata
+      dialect === 'sqlite' ? (sqlite as unknown as P) : pg,
+    singleWriter: dialect === 'sqlite',
+    byEngine: <T>(choices: PerEngine<T>): T =>
+      dialect === 'sqlite' ? choices.sqlite : choices.postgres,
   })
 
 const POSTGRES_STRATEGY = strategyOn('postgres')

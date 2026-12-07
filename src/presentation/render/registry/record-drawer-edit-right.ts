@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { CALLER_READ_ONLY_KEY } from '@/domain/models/app/auth/console-table-view-service'
 import { callerTableOf, updatableFieldsOf } from '@/presentation/render/props/caller-table-inputs'
 import type { CallerTableView } from '@/application/ports/services/page-renderer'
@@ -14,7 +15,8 @@ const callerReadOnly = (tables: readonly unknown[] | undefined, name: unknown): 
   (tables ?? []).some(
     (table) =>
       (table as { readonly name?: unknown }).name === name &&
-      (table as Readonly<Record<string, unknown>>)[CALLER_READ_ONLY_KEY] === true
+      isRecord(table) &&
+      table[CALLER_READ_ONLY_KEY] === true
   )
 
 /**

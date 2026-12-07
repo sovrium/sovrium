@@ -40,7 +40,8 @@ export const CALENDAR_FEED_MAX_EVENTS = 5000
 export interface CalendarFeedRow {
   readonly id: string
   readonly fields: Readonly<Record<string, unknown>>
-  readonly updatedAt: string
+  /** The row's last change, or `null` when its stored stamp is missing or unreadable. */
+  readonly updatedAt: string | null
 }
 
 const isEmpty = (value: unknown): boolean => value === undefined || value === null || value === ''

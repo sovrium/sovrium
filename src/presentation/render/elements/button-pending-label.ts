@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import {
   resolveInterpreterString,
   resolveTranslationPattern,
@@ -78,8 +79,9 @@ export function buildPendingLabelAttribute(
   action: unknown,
   lang: { readonly currentLang?: string; readonly languages?: Languages }
 ): Record<string, string> {
-  if (action === null || typeof action !== 'object') return {}
-  const record = action as Readonly<Record<string, unknown>>
+  // An array names no `type`, so it drew no pending word before this guard either.
+  if (!isRecord(action)) return {}
+  const record = action
   const key = builtInPendingKey(record)
   if (key === undefined) return {}
   const own = record['pendingLabel']

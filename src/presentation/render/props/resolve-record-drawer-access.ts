@@ -18,6 +18,7 @@
  * marker the related sections read.
  */
 
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import {
   callerReaderFromSession,
   tableReadPrincipal,
@@ -359,6 +360,10 @@ export const readDrawerFieldAccess = (
   }
 }
 
+/** An entry's own keys: the entries a name matched are objects, a bare string names nothing. */
+const entryFieldsOf = (entry: unknown): Readonly<Record<string, unknown>> =>
+  isRecord(entry) ? entry : {}
+
 /**
  * The drawer's entries as its reader may see them: a field they may not read
  * is left out — no label, no value — and one they may not write is marked
@@ -371,15 +376,12 @@ export function applyDrawerFieldAccess(
   access: DrawerFieldAccess | undefined
 ): unknown {
   if (access === undefined || !Array.isArray(entries)) return entries
-  const nameOf = (entry: unknown): unknown =>
-    typeof entry === 'object' && entry !== null
-      ? (entry as Readonly<Record<string, unknown>>)['name']
-      : undefined
+  const nameOf = (entry: unknown): unknown => (isRecord(entry) ? entry['name'] : undefined)
   const writeOnly = new Set(access.writeOnly ?? [])
   const translatable = new Set(access.languages?.fields ?? [])
   const withLanguages = (entry: unknown): unknown =>
     access.languages !== undefined && translatable.has(String(nameOf(entry)))
-      ? { ...(entry as Readonly<Record<string, unknown>>), languages: access.languages.supported }
+      ? { ...entryFieldsOf(entry), languages: access.languages.supported }
       : entry
   return entries
     .map(withLanguages)
@@ -391,10 +393,8 @@ export function applyDrawerFieldAccess(
       const name = String(nameOf(entry))
       if (writeOnly.has(name)) {
         const presence = WRITE_ONLY_PRESENCE_LABELS
-        return { ...(entry as Readonly<Record<string, unknown>>), readOnly: true, presence }
+        return { ...entryFieldsOf(entry), readOnly: true, presence }
       }
-      return access.unwritable.includes(name)
-        ? { ...(entry as Readonly<Record<string, unknown>>), readOnly: true }
-        : entry
+      return access.unwritable.includes(name) ? { ...entryFieldsOf(entry), readOnly: true } : entry
     })
 }

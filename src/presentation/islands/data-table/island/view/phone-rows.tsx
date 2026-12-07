@@ -26,10 +26,13 @@ import type { ReactNode } from 'react'
  * in the cells' own formatting. Row-number and action columns carry no field
  * and are left out, which is why the row stays one reading line instead of a
  * squeezed grid that scrolls sideways; a selectable grid's checkbox leads the
- * item, drawn above the opener so ticking it never opens the row. Row
- * actions gathered in a menu (`rowActions.display: menu`) end the item as the
- * row's one Actions button, above the opener too, so pressing it never opens
- * the row.
+ * item, drawn above the opener so ticking it never opens the row. The row's
+ * actions end the item as the grid draws them: as the row's buttons
+ * (`rowActions.display: inline`, the default), each shown on the rows its
+ * `visibleWhen` names, or as the row's one Actions button when they are
+ * gathered in a menu (`rowActions.display: menu`). Either sits above the
+ * opener, so pressing it never opens the row, and a destructive action asks
+ * first, as on the grid.
  *
  * A grid that OPENS a row (`onRowClick`) lays a button over each item that
  * opens it — the same action a click on the grid's row runs, reachable by a tap
@@ -47,8 +50,8 @@ export function PhoneRows({
   readonly table: DataTableInstance
   readonly ariaLabel?: string
 } & RowActionContext) {
-  const { fieldColumns, selectColumn, actionsColumn } = itemColumns(table)
-  const inRow = selectColumn !== undefined || actionsColumn !== undefined
+  const { fieldColumns, selectColumn, actionColumns } = itemColumns(table)
+  const inRow = selectColumn !== undefined || actionColumns.length > 0
   const rowAction: RowActionContext | undefined =
     onRowClickAction === undefined ? undefined : { onRowClickAction, tableName }
   // Rows that open their record under themselves carry its toggle.
@@ -84,7 +87,7 @@ export function PhoneRows({
             </PhoneRowLines>
             <ItemActions
               row={row}
-              column={actionsColumn}
+              columns={actionColumns}
             />
             {expands && (
               <span className="absolute top-2 right-2">
@@ -109,9 +112,9 @@ type FieldColumn = ReturnType<DataTableInstance['getVisibleLeafColumns']>[number
 
 /**
  * The columns an item is drawn from: its first three field columns, the
- * selection column whose checkbox leads it, and the action column whose menu
- * ends it (`rowActions.display: menu`), also where a phone's grid hides that
- * column, since an item draws no columns.
+ * selection column whose checkbox leads it, and the action columns whose
+ * buttons or menu end it, also where a phone's grid hides them, since an item
+ * draws no columns.
  */
 function itemColumns(table: DataTableInstance) {
   const visibleColumns = table.getVisibleLeafColumns()
@@ -120,24 +123,30 @@ function itemColumns(table: DataTableInstance) {
       .filter((column) => column.columnDef.meta?.field !== undefined)
       .slice(0, 3),
     selectColumn: visibleColumns.find((column) => column.columnDef.meta?.selection === true),
-    actionsColumn: table
+    actionColumns: table
       .getAllLeafColumns()
-      .find((column) => column.columnDef.meta?.rowActions?.display === 'menu'),
+      .filter((column) => column.columnDef.meta?.rowActions !== undefined),
   }
 }
 
-/** The row's actions menu at the item's end, above the opener so a press never opens the row. */
+/**
+ * The row's actions at the item's end — its buttons, or its one Actions menu —
+ * above the opener so a press never opens the row.
+ */
 function ItemActions({
   row,
-  column,
+  columns,
 }: {
   readonly row: DataTableRow
-  readonly column: FieldColumn | undefined
+  readonly columns: readonly FieldColumn[]
 }): ReactNode {
-  if (column === undefined) return undefined
+  if (columns.length === 0) return undefined
+  const cells = row.getAllCells()
   return (
-    <span className="relative z-10 flex shrink-0">
-      {renderColumnCell(row.getAllCells(), column)}
+    <span className="relative z-10 flex shrink-0 flex-wrap items-center gap-1">
+      {columns.map((column) => (
+        <Fragment key={column.id}>{renderColumnCell(cells, column)}</Fragment>
+      ))}
     </span>
   )
 }

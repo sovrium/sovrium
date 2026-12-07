@@ -13,47 +13,20 @@
 
 import { isOpenToEveryone, toPermissionValue } from '@/domain/models/app/auth/permission-evaluation'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
-import type { Component } from '@/domain/models/app/pages/components'
+import type { ComponentOfType } from '@/domain/models/app/pages/components'
 import type { Tables } from '@/domain/models/app/tables'
 
-/**
- * Pick a string field from the component definition first, then from raw
- * props, falling back to a default when both are absent or wrong-typed.
- */
-export function pickString(
-  c: Record<string, unknown>,
-  props: Record<string, unknown>,
-  key: string,
-  fallback: string
-): string
-export function pickString(
-  c: Record<string, unknown>,
-  props: Record<string, unknown>,
-  key: string,
-  fallback: undefined
-): string | undefined
-export function pickString(
-  c: Record<string, unknown>,
-  props: Record<string, unknown>,
-  key: string,
-  fallback: string | undefined
-): string | undefined {
-  if (typeof c[key] === 'string') return c[key] as string
-  if (typeof props[key] === 'string') return props[key] as string
-  return fallback
-}
+/** A string option: the component's own value first, then the raw prop's. */
+export const stringOption = (own: unknown, prop: unknown): string | undefined =>
+  typeof own === 'string' ? own : typeof prop === 'string' ? prop : undefined
 
-/** Pick a number field with the same component-then-props precedence. */
-export function pickNumber(
-  c: Record<string, unknown>,
-  props: Record<string, unknown>,
-  key: string,
-  fallback: number
-): number {
-  if (typeof c[key] === 'number') return c[key] as number
-  if (typeof props[key] === 'number') return props[key] as number
-  return fallback
-}
+/** {@link stringOption}, or `fallback` when neither names one. */
+const stringOr = (own: unknown, prop: unknown, fallback: string): string =>
+  stringOption(own, prop) ?? fallback
+
+/** A number option: the component's own value first, then the raw prop's, else `fallback`. */
+const numberOr = (own: unknown, prop: unknown, fallback: number): number =>
+  typeof own === 'number' ? own : typeof prop === 'number' ? prop : fallback
 
 export interface CommentsFields {
   readonly id: string | undefined
@@ -82,29 +55,31 @@ export interface CommentsTextDefaults {
 }
 
 export function resolveCommentsFields(
-  component: Component | undefined,
+  component: ComponentOfType<'comments'> | undefined,
   rawProps: Record<string, unknown> | undefined,
   elementProps: Record<string, unknown>,
   defaults: CommentsTextDefaults = {}
 ): CommentsFields {
-  const c = (component ?? {}) as Record<string, unknown>
-  const props = (rawProps ?? {}) as Record<string, unknown>
+  const props = rawProps ?? {}
+  const own: Partial<ComponentOfType<'comments'>> = component ?? {}
+  // Not a key the `comments` schema declares; read as before, untyped.
+  const ownPlaceholder = 'placeholder' in own ? own.placeholder : undefined
   const translate = defaults.translate ?? ((text: string) => text)
   return {
     id: typeof elementProps.id === 'string' ? elementProps.id : undefined,
-    limit: pickNumber(c, props, 'limit', 20),
-    sort: pickString(c, props, 'sort', 'newest'),
-    paginationStyle: pickString(c, props, 'paginationStyle', 'loadMore'),
+    limit: numberOr(own.limit, props['limit'], 20),
+    sort: stringOr(own.sort, props['sort'], 'newest'),
+    paginationStyle: stringOr(own.paginationStyle, props['paginationStyle'], 'loadMore'),
     emptyText: translate(
-      pickString(c, props, 'emptyText', defaults.emptyText ?? 'No comments yet')
+      stringOr(own.emptyText, props['emptyText'], defaults.emptyText ?? 'No comments yet')
     ),
     placeholder: translate(
-      pickString(c, props, 'placeholder', defaults.placeholder ?? 'Write a comment...')
+      stringOr(ownPlaceholder, props['placeholder'], defaults.placeholder ?? 'Write a comment...')
     ),
-    table: pickString(c, props, 'table', undefined),
-    recordId: pickString(c, props, 'recordId', undefined),
-    title: titleOf(pickString(c, props, 'title', undefined), translate),
-    hideWhenEmpty: (c.hideWhenEmpty ?? props.hideWhenEmpty) === true,
+    table: stringOption(own.table, props['table']),
+    recordId: stringOption(own.recordId, props['recordId']),
+    title: titleOf(stringOption(own.title, props['title']), translate),
+    hideWhenEmpty: (own.hideWhenEmpty ?? props['hideWhenEmpty']) === true,
   }
 }
 
@@ -178,20 +153,20 @@ export interface CommentCountFields {
 }
 
 export function resolveCommentCountFields(
-  component: Component | undefined,
+  component: ComponentOfType<'comments'> | undefined,
   rawProps: Record<string, unknown> | undefined,
   elementProps: Record<string, unknown>
 ): CommentCountFields {
-  const c = (component ?? {}) as Record<string, unknown>
-  const props = (rawProps ?? {}) as Record<string, unknown>
-  const customEmpty = pickString(c, props, 'emptyText', undefined)
+  const props = rawProps ?? {}
+  const own: Partial<ComponentOfType<'comments'>> = component ?? {}
+  const customEmpty = stringOption(own.emptyText, props['emptyText'])
   return {
     id: typeof elementProps.id === 'string' ? elementProps.id : undefined,
-    format: pickString(c, props, 'format', '{count} comments'),
+    format: stringOr(own.format, props['format'], '{count} comments'),
     emptyText: customEmpty ?? '0 comments',
     emptyTextWasCustomized: customEmpty !== undefined,
-    table: pickString(c, props, 'table', undefined),
-    recordId: pickString(c, props, 'recordId', undefined),
+    table: stringOption(own.table, props['table']),
+    recordId: stringOption(own.recordId, props['recordId']),
   }
 }
 

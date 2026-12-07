@@ -53,7 +53,7 @@ Opening a sheet writes `?record=<id>&drawer=<sheet id>` into the address, so a c
 
 ## Choosing and rendering fields
 
-`recordFields` entries take a `label` and a `renderAs`: `text` (the default), `json`, `list`, `key-value` or `code`. `valueLabels` renames stored values on a read-only entry. `canEdit: false` makes the whole sheet read-only.
+`recordFields` entries take a `label` and a `renderAs`: `text` (the default), `json`, `list`, `key-value` or `code`. `valueLabels` renames stored values on a read-only entry. On a `key-value` entry it renames the values inside the block, list items included; `keyLabels` names the keys. `canEdit: false` makes the whole sheet read-only.
 
 ```yaml
 - type: sheet
@@ -66,6 +66,7 @@ Opening a sheet writes `?record=<id>&drawer=<sheet id>` into the address, so a c
       type: json
       renderAs: key-value # one term per key, nested objects as titled groups
       keyLabels: { retry_after: Retry after }
+      valueLabels: { pending_review: Pending review }
     - { name: _admin.linkedRecord.table, type: single-line-text } # dotted: a nested value, read-only
 ```
 

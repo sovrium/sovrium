@@ -54,11 +54,7 @@ export function renderOpenAiActionButton(
     lang?.currentLang,
     lang?.languages
   )
-  const {
-    label: declared,
-    'data-label': dataLabel,
-    ...buttonProps
-  } = omitInternalMarkers(props) as Record<string, unknown>
+  const { label: declared, 'data-label': dataLabel, ...buttonProps } = omitInternalMarkers(props)
   const name = label ?? [declared, dataLabel].find((value) => typeof value === 'string')
   const islandProps = {
     aiAction: {

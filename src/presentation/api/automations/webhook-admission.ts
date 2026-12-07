@@ -21,6 +21,7 @@ import { AutomationScheduler } from '@/application/ports/services/automation-sch
 import { resolveConcurrencyLimit } from '@/application/use-cases/automations/run/concurrency-limit'
 import { ApiErrorCode } from '@/domain/models/api/error'
 import { errorBody } from '@/presentation/api/runtime/auth-helpers'
+import type { ProcessEnvShape } from '@/application/ports/services/process-env'
 import type { App } from '@/domain/models/app'
 import type { Context } from 'hono'
 
@@ -79,9 +80,13 @@ export const functionCallsHeld = (path: string): number => heldCalls.get(path) ?
  * automation's concurrency, that many runs running and as many waiting for a
  * slot.
  */
-export const functionCallCeiling = (app: App, automationName: string): number => {
+export const functionCallCeiling = (
+  app: App,
+  automationName: string,
+  env: ProcessEnvShape
+): number => {
   const automation = (app.automations ?? []).find((candidate) => candidate.name === automationName)
-  return (automation === undefined ? 1 : resolveConcurrencyLimit(automation, process.env)) * 2
+  return (automation === undefined ? 1 : resolveConcurrencyLimit(automation, env)) * 2
 }
 
 const releaseHeldCall = (path: string): void => {

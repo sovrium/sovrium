@@ -59,12 +59,13 @@
  */
 
 import { Effect } from 'effect'
-import { AiEmbeddingRepository } from '@/application/ports/repositories/ai/ai-embedding-repository'
 import { AiService } from '@/application/ports/services/ai-service'
+import { ProcessEnv } from '@/application/ports/services/process-env'
 import {
   listKnowledgeDocuments,
   rebuildAgentKnowledge,
 } from '@/application/use-cases/agents/agent-knowledge-index'
+import { searchKnowledgeIndex } from '@/application/use-cases/agents/agent-knowledge-passages'
 import { getUserRole } from '@/application/use-cases/tables/user-role'
 import {
   agentKnowledgeConfigResponseSchema,
@@ -84,6 +85,7 @@ import { logError } from '@/infrastructure/logging/logger'
 import { judgeAgentTriggers } from '@/presentation/api/agents/agent-trigger-guard'
 import { errorBody, notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import { answerFailures, runHandlerEffect, shapedJson } from '@/presentation/api/runtime/run-effect'
 import { resolveUserPrincipal, signedOutReader } from './chat-read-scope'
 import { withChatTurnReads } from './chat-reader-rows'
@@ -125,7 +127,7 @@ const handleConfig = (c: Context): Promise<Response> =>
       const ai = yield* AiService
       return shapedJson(
         c,
-        resolveRagConfig(process.env, ai.embeddingModel()),
+        resolveRagConfig(yield* ProcessEnv, ai.embeddingModel()),
         ragConfigResponseSchema
       )
     })
@@ -238,31 +240,22 @@ const handleSearch = async (c: Context, app: App | undefined): Promise<Response>
   // RAG requires a configured AI provider to compute embeddings. When
   // `AI_PROVIDER` is unset/blank, refuse before attempting any embedding work
   // — a clear 503 rather than a silent empty result.
-  if ((process.env.AI_PROVIDER?.trim() ?? '') === '') return providerNotConfigured(c)
-  const limited = searchRateLimited(c)
-  if (limited) return limited
-  const ragConfig = resolveRagConfig(process.env, 'text-embedding-3-small')
-  const program = Effect.gen(function* () {
-    const ai = yield* AiService
-    const repo = yield* AiEmbeddingRepository
-    const reply = yield* ai.embed({ text: query })
-    return yield* repo.search({
-      embedding: reply.embedding,
-      // `query` powers the opt-in SQLite FTS5 lexical-hybrid path; the dense and
-      // pgvector paths ignore it.
-      query,
-      agentName,
-      minSimilarity: ragConfig.similarity,
-      maxResults: ragConfig.maxResults,
-    })
-  }).pipe(
-    // effect-swallow: a provider or database failure yields an empty result set rather than a 5xx — an unavailable knowledge index is indistinguishable, to this endpoint, from a query that matched nothing.
-    Effect.orElseSucceed(() => [])
-  )
+  const env = requestEnv(c)
+  if ((env['AI_PROVIDER']?.trim() ?? '') === '') return providerNotConfigured(c)
   // `AiService` and `AiEmbeddingRepository` are the ones the domain runtime
   // resolved at boot, read off THIS request rather than rebuilt per search.
   const answered = Effect.gen(function* () {
-    const results = yield* program
+    const limited = yield* searchRateLimited(c)
+    if (limited) return limited
+    const ragConfig = resolveRagConfig(env, 'text-embedding-3-small')
+    const results = yield* searchKnowledgeIndex({
+      query,
+      agentName,
+      limits: { minSimilarity: ragConfig.similarity, maxResults: ragConfig.maxResults },
+    }).pipe(
+      // effect-swallow: a provider or database failure yields an empty result set rather than a 5xx — an unavailable knowledge index is indistinguishable, to this endpoint, from a query that matched nothing.
+      Effect.orElseSucceed(() => [])
+    )
     const gated = yield* filterResultsByReadAccess(c, app, results)
     const readable = withinAgentReach(yield* reachableAgents(c, app), gated)
     return shapedJson(

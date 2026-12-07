@@ -114,9 +114,7 @@ export function resolveComponent(
   // through), so a `filename: $file` or a `columns[].label: $label` fills like
   // `props` and `content` do. `guidance` is the template's own note: as written.
   const passthroughFields = Object.fromEntries(
-    Object.entries(template as Record<string, unknown>).filter(
-      ([key]) => !EXPLICITLY_RESOLVED_KEYS.has(key)
-    )
+    Object.entries(template).filter(([key]) => !EXPLICITLY_RESOLVED_KEYS.has(key))
   )
   const options = Object.fromEntries(
     Object.entries(passthroughFields).filter(([key]) => key !== 'guidance')
@@ -324,7 +322,7 @@ function resolveWithInputs(
     Object.entries(vars ?? {}).filter(([name]) => !inputs.has(name))
   )
   const { node, drawn } = expandTemplateInputs(
-    template as Record<string, unknown>,
+    template,
     inputs,
     vars,
     (text) => substituteVariableValues(text, undeclared) as string

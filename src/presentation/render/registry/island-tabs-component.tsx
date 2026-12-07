@@ -13,8 +13,9 @@ import {
   type TabsLayout,
 } from '@/presentation/design/tabs-fill-default-classes'
 import { hostComponentType } from '@/presentation/render/registry/island-host-attributes'
+import { keyOf } from '@/presentation/render/resolve/component-rewrite'
 import { LAZY_PANEL_PARAM_KEY } from '@/presentation/render/resolve/tabs-lazy-resolver'
-import { asRecord, baseProps } from './island-form-props'
+import { baseProps } from './island-form-props'
 import {
   tabsArrivalBands,
   tabsArrivalOverridesOf,
@@ -34,6 +35,7 @@ import {
   stripAddressedPanelContent,
 } from './island-tabs-ssr'
 import type { ComponentRenderer } from './component-dispatch-config'
+import type { ComponentOfType } from '@/domain/models/app/pages/components'
 import type { ReactElement } from 'react'
 
 /** What one tabs node reads off its config, the page export's ids included. */
@@ -84,7 +86,7 @@ const servedPanelsOf = (
  * the address decides, and an export has no width.
  */
 const arrivalOf = (
-  c: Record<string, unknown>,
+  c: Partial<ComponentOfType<'tabs'>>,
   items: TabsModel['items'],
   defaultTab: string | undefined,
   singleTab: boolean
@@ -95,7 +97,7 @@ const arrivalOf = (
   readonly opening: string | undefined
 } => {
   const ids = items.map((item) => item.id)
-  const arrival = singleTab ? undefined : tabsArrivalOverridesOf(c['responsive'], ids)
+  const arrival = singleTab ? undefined : tabsArrivalOverridesOf(c.responsive, ids)
   const base = ids.find((id) => id === defaultTab) ?? ids[0]
   const bands =
     arrival === undefined || base === undefined ? undefined : tabsArrivalBands(base, arrival)
@@ -116,16 +118,16 @@ const arrivalOf = (
  * tied to its tab by id; a served page leaves those roles to the island.
  */
 const tabsModelOf = (
-  component: unknown,
+  component: ComponentOfType<'tabs'> | undefined,
   renderedChildren: Parameters<typeof buildTabsItems>[1],
   currentLang: string | undefined,
   languages: Parameters<typeof buildTabsItems>[3]
 ): TabsModel => {
-  const c = asRecord(component)
-  const items = buildTabsItems(c['panels'], renderedChildren, currentLang, languages)
-  const defaultTab = c['defaultTab'] as string | undefined
+  const c: Partial<ComponentOfType<'tabs'>> = component ?? {}
+  const items = buildTabsItems(c.panels, renderedChildren, currentLang, languages)
+  const { defaultTab } = c
   const node = exportNodeIdOf(component)
-  const lazyParam = c[LAZY_PANEL_PARAM_KEY] as string | undefined
+  const lazyParam = keyOf(component, LAZY_PANEL_PARAM_KEY) as string | undefined
   const { arrival, bands, opening } = arrivalOf(
     c,
     items,
@@ -138,10 +140,10 @@ const tabsModelOf = (
     defaultTab,
     addressed,
     exported: node === undefined ? undefined : { node, selected: addressed?.id ?? items[0]?.id },
-    orientation: c['tabsOrientation'] === 'vertical' ? 'vertical' : 'horizontal',
-    layout: c['layout'] as TabsLayout | undefined,
+    orientation: c.tabsOrientation === 'vertical' ? 'vertical' : 'horizontal',
+    layout: c.layout as TabsLayout | undefined,
     lazyParam,
-    variant: c['tabsVariant'] === 'line' ? 'line' : 'default',
+    variant: c.tabsVariant === 'line' ? 'line' : 'default',
     arrival,
     served: servedPanelsOf(items, addressed, bands),
   }
@@ -263,7 +265,7 @@ function renderTabsPanels(model: TabsModel, inert: readonly ReactElement[]): Rea
  * `islands/disclosure/disclosure-default-classes.ts`, with no horizontal
  * gutter on either half.
  */
-export const islandTabsComponent: ComponentRenderer = ({
+export const islandTabsComponent: ComponentRenderer<'tabs'> = ({
   component,
   elementProps,
   renderedChildren,

@@ -23,7 +23,7 @@ import {
 import * as Renderers from '../elements'
 import { renderInputOtp } from '../elements/input-otp-renderer'
 import { mergePrestyle } from './interactive-prestyle-builders'
-import type { ComponentRenderer } from './component-dispatch-config'
+import type { ComponentRegistry, ComponentRenderer } from './component-dispatch-config'
 
 /**
  * Derive an input's visual state from native HTML attributes carried in
@@ -103,13 +103,12 @@ export const inputOtpComponent: ComponentRenderer = ({ elementProps, rawProps })
  * `props`). `props.label`, when present, becomes the `aria-label`, so the
  * control is found by `getByRole('textbox', { name })`.
  */
-export const textareaComponent: ComponentRenderer = ({
+export const textareaComponent: ComponentRenderer<'textarea'> = ({
   elementProps,
   component,
   rawProps,
   designStyles,
 }) => {
-  const c = (component ?? {}) as Record<string, unknown>
   const className = mergePrestyle(
     computeTextareaDefaultClasses(),
     elementProps.className as string | undefined,
@@ -117,10 +116,10 @@ export const textareaComponent: ComponentRenderer = ({
   )
   return Renderers.renderTextarea({
     props: { ...elementProps, className, 'data-slot': 'textarea' },
-    rows: c['rows'] as number | undefined,
-    maxLength: c['maxLength'] as number | undefined,
+    rows: component?.rows,
+    maxLength: component?.maxLength,
     label: rawProps?.['label'] as string | undefined,
-    autoResize: c['autoResize'] as boolean | undefined,
+    autoResize: component?.autoResize,
     placeholder: rawProps?.['placeholder'] as string | undefined,
     name: rawProps?.['name'] as string | undefined,
   })
@@ -131,4 +130,4 @@ export const inputComponents = {
   input: inputComponent,
   'input-otp': inputOtpComponent,
   textarea: textareaComponent,
-} as const satisfies Readonly<Record<string, ComponentRenderer>>
+} as const satisfies ComponentRegistry

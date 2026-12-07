@@ -30,6 +30,7 @@
  * verified or not, goes through the same refusals.
  */
 
+import { parseJsonText } from '../format/json-text'
 import { importEd25519PublicKey, verifyDetached } from './ed25519'
 
 /** A bundle-publisher public key: its id and its 32 raw bytes in base64. */
@@ -55,18 +56,9 @@ const refused = (reason: string): BundlePublisherVerdict => ({ verdict: 'refused
 const nonEmptyString = (value: unknown): value is string =>
   typeof value === 'string' && value !== ''
 
-/** The JSON value of `bytes`, or `undefined` when they are not JSON. */
-const parseJson = (bytes: Uint8Array): unknown => {
-  try {
-    return JSON.parse(new TextDecoder().decode(bytes)) as unknown
-  } catch {
-    return undefined
-  }
-}
-
 /** `manifest.sig` read as a detached Ed25519 signature, or `undefined` when it is not one. */
 const readSignatureEntry = (bytes: Uint8Array): SignatureEntry | undefined => {
-  const raw = parseJson(bytes)
+  const raw = parseJsonText(bytes)
   if (typeof raw !== 'object' || raw === null) return undefined
   const { keyId, algorithm, value } = raw as Record<string, unknown>
   if (algorithm !== 'ed25519' || !nonEmptyString(keyId) || !nonEmptyString(value)) return undefined

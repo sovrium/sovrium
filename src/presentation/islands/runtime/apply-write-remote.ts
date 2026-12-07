@@ -17,6 +17,7 @@ import {
   same,
   setRows,
   shapeOf,
+  withLabelsOf,
   type Row,
 } from './apply-write-rows'
 import { derivedReads, isOwnMutation, type DerivedRead } from './page-write-state'
@@ -201,6 +202,19 @@ const listsOf = (client: QueryClient, table: string): readonly Query[] =>
       return meta?.class === 'rows' && same(meta.rows?.table, table)
     })
 
+/**
+ * `values`, labelled for `row`: when the event judged the labels of the keys it
+ * names anew (`_display`), each field whose value moved takes the label it
+ * sent, or none; a field that did not move keeps the one the row holds.
+ */
+const relabelled = (row: Row, values: Row): Row =>
+  values['_display'] === undefined
+    ? values
+    : withLabelsOf(
+        values,
+        Object.keys(values).filter((field) => String(row[field]) !== String(values[field]))
+      )
+
 /** Apply someone else's created or edited record to every list of its table (`only` those). */
 const applyChange = (
   client: QueryClient,
@@ -224,7 +238,9 @@ const applyChange = (
       if (!isPlain(query) && asksBy(query, fields)) return rereadList(query)
       setRows(client, query, (rows) =>
         rows.map((candidate) =>
-          idOf(candidate, shape) === id ? patchRow(candidate, values, query) : candidate
+          idOf(candidate, shape) === id
+            ? patchRow(candidate, relabelled(candidate, values), query)
+            : candidate
         )
       )
     })

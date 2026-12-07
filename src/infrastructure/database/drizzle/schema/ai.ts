@@ -227,8 +227,7 @@ export const aiFieldCache = systemSchema.table(
  * are observational only — no create/update/delete).
  *
  * Fields:
- * - `toolName`: full prefixed tool name (e.g. `crm_contacts_list`,
- *   `crm_action_archive_record`)
+ * - `toolName`: full prefixed tool name (e.g. `crm_contacts_list`, `crm_automation_archive-record`)
  * - `callerType`: `'token' | 'oauth'` — which MCP_AUTH_STRATEGY produced this call
  * - `callerId`: token tag (for token strategy) or user_id (for oauth strategy)
  * - `callerRole`: the resolved role at invocation time (`admin`, `member`,
@@ -240,6 +239,7 @@ export const aiFieldCache = systemSchema.table(
  * - `transport`: `'stdio' | 'streamable-http'` — which MCP_TRANSPORT served this call
  * - `sessionId`: optional client session identifier (streamable-http MCP-Session-Id header)
  * - `requestId`: JSON-RPC `id` field, for correlating with client logs
+ * - `oauthClientId`: the OAuth client's stored row id (never its `client_id`); null for an API key
  */
 export const aiToolCalls = systemSchema.table(
   'ai_tool_calls',
@@ -259,6 +259,7 @@ export const aiToolCalls = systemSchema.table(
     transport: text('transport').notNull(),
     sessionId: text('session_id'),
     requestId: text('request_id'),
+    oauthClientId: text('oauth_client_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [

@@ -6,7 +6,7 @@
  */
 
 import { MAX_EXPAND_NAMES } from '@/application/use-cases/tables/expand-related-records'
-import { MAX_PAGE_SIZE } from '@/domain/models/api/common'
+import { paginationRefusal } from '@/presentation/api/runtime/pagination-refusal'
 import { readExpandParam } from './param-parsers'
 import type { Context } from 'hono'
 
@@ -67,41 +67,18 @@ import type { Context } from 'hono'
  * proved finite and non-negative.
  */
 
-/** A `?limit=`/`?offset=` value the response contract can actually carry. */
-const isBoundedInteger = (raw: string, min: number, max: number): boolean => {
-  const parsed = Number(raw)
-  return Number.isInteger(parsed) && parsed >= min && parsed <= max
-}
-
 /** The 400 envelope this route family uses for every query-parameter refusal. */
 const invalidParam = (c: Context, message: string) =>
   c.json({ success: false, message, code: 'VALIDATION_ERROR' }, 400)
 
 /**
  * Return a `400` response when `?limit=` or `?offset=` names a page the
- * response contract cannot describe, or `undefined` when both are acceptable.
- *
- * An absent parameter is always acceptable — the defaults are applied
- * downstream (`DEFAULT_PAGE_SIZE`, offset `0`).
+ * response contract cannot describe ({@link paginationRefusal}), or
+ * `undefined` when both are acceptable.
  */
 export function validatePaginationParams(c: Context) {
-  const limit = c.req.query('limit')
-  if (limit !== undefined && limit !== '' && !isBoundedInteger(limit, 1, MAX_PAGE_SIZE)) {
-    return invalidParam(
-      c,
-      `Invalid limit: ${limit}. Must be an integer between 1 and ${MAX_PAGE_SIZE}.`
-    )
-  }
-
-  const offset = c.req.query('offset')
-  if (
-    offset !== undefined &&
-    offset !== '' &&
-    !isBoundedInteger(offset, 0, Number.MAX_SAFE_INTEGER)
-  )
-    return invalidParam(c, `Invalid offset: ${offset}. Must be an integer of 0 or greater.`)
-
-  return undefined
+  const refusal = paginationRefusal(c.req.query('limit'), c.req.query('offset'))
+  return refusal === undefined ? undefined : invalidParam(c, refusal)
 }
 
 /**

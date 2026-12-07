@@ -120,3 +120,15 @@ export const findConfirmedEmail = (
     Effect.orElseSucceed(() => undefined),
     Effect.withSpan('auth.find-confirmed-email')
   )
+
+/**
+ * As {@link findConfirmedEmail}, with a failed read REPORTED rather than read
+ * as no address: what the person's data export finds her outside rows by, so
+ * an export never answers without the rows an unread address would have found.
+ */
+export const readConfirmedEmail = Effect.fn('auth.read-confirmed-email')(function* (
+  userId: string
+) {
+  const repo = yield* AuthRepository
+  return yield* repo.findConfirmedEmailById(userId)
+})

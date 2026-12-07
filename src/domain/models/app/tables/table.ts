@@ -7,7 +7,6 @@
 
 import { Schema, SchemaGetter } from 'effect'
 import { TableIdSchema } from '@/domain/kernel/identity/branded-ids'
-import { AiAccessSchema } from '@/domain/models/app/auth/ai-access'
 import {
   validateBusinessRuleChains,
   validateBusinessRules,
@@ -345,34 +344,6 @@ const TableStruct = Schema.Struct({
    * Separate from permissions.comment (which controls who can comment).
    */
   comments: Schema.optional(CommentsConfigSchema),
-
-  /**
-   * AI/MCP exposure configuration.
-   *
-   * Declares this table as eligible for exposure via Sovrium's MCP server
-   * (Model Context Protocol) so AI assistants like Claude can list, read,
-   * create, update, or delete records (subject to RBAC). Whether the operator
-   * actually mounts the MCP server is controlled separately via the
-   * `MCP_ENABLED` environment variable — this flag is the schema author's
-   * declaration of intent.
-   *
-   * The connecting MCP token's role still gates which operations execute:
-   * a `viewer` token can only read/list even when `aiAccess.operations`
-   * permits create/update/delete.
-   *
-   * @example AI-callable contacts table with hand-written description
-   * ```typescript
-   * aiAccess: {
-   *   enabled: true,
-   *   operations: ['read', 'list', 'create', 'update'],
-   *   description: 'Customer contacts. Use this when the user asks about people or deals. Email is unique.',
-   *   fieldExposure: 'permissioned',
-   * }
-   * ```
-   *
-   * @see AiAccessSchema for full configuration options
-   */
-  aiAccess: Schema.optional(AiAccessSchema),
 })
 
 export const TableSchema = TableStruct.pipe(

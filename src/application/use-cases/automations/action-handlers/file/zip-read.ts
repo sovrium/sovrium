@@ -6,6 +6,7 @@
  */
 
 import { inflateRawSync } from 'node:zlib'
+import { Chunk } from 'effect'
 
 /**
  * Minimal, dependency-free ZIP container READER — the counterpart to the
@@ -125,7 +126,13 @@ const readCentralEntry = (
   }
 }
 
-/** Walk `count` central-directory headers from `start`. */
+/**
+ * Walk `count` central-directory headers from `start`.
+ *
+ * The list grows through `Chunk.append`, not an array spread: a spread copies
+ * every entry read so far for each new one, so the walk would cost the square
+ * of the entry count, and the count is whatever the archive declares.
+ */
 const readCentralDirectory = (
   bytes: Uint8Array,
   view: DataView,
@@ -133,17 +140,17 @@ const readCentralDirectory = (
   count: number
 ): ReadonlyArray<CentralEntry> | undefined => {
   const walked = Array.from({ length: count }).reduce<
-    { readonly entries: readonly CentralEntry[]; readonly offset: number } | undefined
+    { readonly entries: Chunk.Chunk<CentralEntry>; readonly offset: number } | undefined
   >(
     (state) => {
       if (state === undefined) return undefined
       const read = readCentralEntry(bytes, view, state.offset)
       if (read === undefined) return undefined
-      return { entries: [...state.entries, read.entry], offset: read.next }
+      return { entries: Chunk.append(state.entries, read.entry), offset: read.next }
     },
-    { entries: [], offset: start }
+    { entries: Chunk.empty(), offset: start }
   )
-  return walked?.entries
+  return walked === undefined ? undefined : Chunk.toReadonlyArray(walked.entries)
 }
 
 /** Extract and decompress one entry's payload via its local file header. */
@@ -181,23 +188,59 @@ const readEntryBytes = (
   }
 }
 
+/** Where the end-of-central-directory record says the directory is, and how many entries it holds. */
+const readEndOfDirectory = (
+  view: DataView,
+  length: number
+): { readonly count: number; readonly centralOffset: number } | undefined => {
+  const eocd = findEocdOffset(view, length)
+  if (eocd === undefined) return undefined
+  // ZIP64 is not read: its 0xFFFF / 0xFFFFFFFF escapes are taken at face
+  // value, so an archive that needs them reads as a smaller or unreadable one.
+  return {
+    count: view.getUint16(eocd + 10, true),
+    centralOffset: view.getUint32(eocd + 16, true),
+  }
+}
+
+/**
+ * How many entries the archive's end-of-central-directory record DECLARES, or
+ * `undefined` when the bytes are not a readable archive. Reading it costs one
+ * record, so a caller with an entry limit checks it before any walk.
+ */
+export const readZipDeclaredEntryCount = (bytes: Uint8Array): number | undefined =>
+  readEndOfDirectory(new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), bytes.length)
+    ?.count
+
+export interface ZipDirectoryOptions {
+  /**
+   * Most entries the caller accepts. An archive declaring more is refused
+   * (`undefined`) before a single header is walked; check
+   * `readZipDeclaredEntryCount` first to tell that refusal apart.
+   */
+  readonly maxEntries?: number
+}
+
 /**
  * Read the central directory alone — names, methods and DECLARED sizes, no
  * payload inflated — or `undefined` when the bytes are not a readable archive.
  * This is what a zip-bomb guard inspects before deciding to read anything.
+ *
+ * The walk visits exactly the declared number of headers and never more, so an
+ * archive that under-declares cannot make it read past `maxEntries`.
  */
 export const readZipDirectory = (
-  bytes: Uint8Array
+  bytes: Uint8Array,
+  options: ZipDirectoryOptions = {}
 ): ReadonlyArray<ZipDirectoryEntry> | undefined => {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  const eocd = findEocdOffset(view, bytes.length)
-  if (eocd === undefined) return undefined
-  const count = view.getUint16(eocd + 10, true)
-  const centralOffset = view.getUint32(eocd + 16, true)
-  return readCentralDirectory(bytes, view, centralOffset, count)
+  const end = readEndOfDirectory(view, bytes.length)
+  if (end === undefined) return undefined
+  if (options.maxEntries !== undefined && end.count > options.maxEntries) return undefined
+  return readCentralDirectory(bytes, view, end.centralOffset, end.count)
 }
 
-export interface ZipReadOptions {
+export interface ZipReadOptions extends ZipDirectoryOptions {
   /**
    * Hold every entry to the uncompressed size its directory declares: an entry
    * that inflates further is refused instead of read. Set it whenever the
@@ -215,7 +258,7 @@ export const readZipEntries = (
   options: ZipReadOptions = {}
 ): ReadonlyArray<ZipReadEntry> | undefined => {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  const central = readZipDirectory(bytes)
+  const central = readZipDirectory(bytes, options)
   if (central === undefined) return undefined
 
   const entries = central.map((entry) => {

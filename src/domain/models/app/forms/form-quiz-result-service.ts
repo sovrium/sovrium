@@ -22,6 +22,7 @@
  * page awaiting review shows none.
  */
 
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import {
   answerOf,
   correctValuesOf,
@@ -85,12 +86,8 @@ const textsOf = (value: unknown): readonly string[] => {
 }
 
 const safeJsonArray = (text: string): readonly unknown[] | undefined => {
-  try {
-    const parsed: unknown = JSON.parse(text)
-    return Array.isArray(parsed) ? parsed : undefined
-  } catch {
-    return undefined
-  }
+  const parsed = parseJsonText(text)
+  return Array.isArray(parsed) ? parsed : undefined
 }
 
 /** A question's points as her row holds them now (its `pointsColumn`), else as graded. */

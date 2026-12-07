@@ -36,6 +36,7 @@
 
 import { relativeStampOf } from '@/domain/models/app/tables/relative-stamp-service'
 import { parseSovriumTimezone } from '@/domain/models/process-env/timezone'
+import { renderEnv } from '@/presentation/render/page/render-env'
 import {
   computeDescriptionActionClasses,
   computeDescriptionDetailClasses,
@@ -54,6 +55,7 @@ import { renderFieldDetail } from './description-list-field-detail'
 import { mergePrestyle } from './interactive-prestyle-builders'
 import type { ComponentRenderer } from './component-dispatch-config'
 import type { Languages } from '@/domain/models/app/languages'
+import type { ComponentOfType } from '@/domain/models/app/pages/components'
 import type { ColumnFormat } from '@/domain/models/app/pages/components/component-types/data/table/schema'
 import type { Tables } from '@/domain/models/app/tables'
 import type { ReactElement, ReactNode } from 'react'
@@ -114,7 +116,7 @@ function formattedTextDetail(
     value,
     format,
     context.lang,
-    parseSovriumTimezone(process.env).zoneId
+    parseSovriumTimezone(renderEnv()).zoneId
   )
   return stamp === undefined ? (
     readerZoneText(text, readerZoneReadingOf(value, binding), context.lang)
@@ -253,7 +255,7 @@ const renderRow = ({
  * `props` describe THEIR element, and folding them onto the `<dl>` would make
  * every spacing or testid they wrote a claim about the list's semantics.
  */
-export const descriptionListComponent: ComponentRenderer = ({
+export const descriptionListComponent: ComponentRenderer<'description-list'> = ({
   elementPropsWithSpacing,
   component,
   tables,
@@ -261,7 +263,7 @@ export const descriptionListComponent: ComponentRenderer = ({
   languages,
 }) => {
   const context: DetailContext = { tables, lang: currentLang ?? 'en-US', languages }
-  const source = (component ?? {}) as Readonly<Record<string, unknown>>
+  const source: Partial<ComponentOfType<'description-list'>> = component ?? {}
   // A `fieldsFrom: table` entry stands for the bound record's readable fields.
   const items = Array.isArray(source['items'])
     ? expandDerivedItems(source['items'] as readonly DescriptionItem[], context)

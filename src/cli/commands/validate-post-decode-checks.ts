@@ -104,7 +104,7 @@ const engineRefusals = (app: Readonly<App>): readonly string[] => {
  * stored under a name the engine holds on the configured engine cannot be
  * created there (an engine index name on SQLite), so a start (or a reload)
  * refuses it before anything is migrated. `validate` warns about the same names on either engine instead
- * (refused from 0.49.0): the config still starts on the other engine.
+ * (refused from 0.50.0): the config still starts on the other engine.
  */
 const startEngineRefusals = (app: Readonly<App>): readonly string[] => {
   try {

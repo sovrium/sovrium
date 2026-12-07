@@ -22,7 +22,7 @@ agents:
 
 ## An agent is a user
 
-Sovrium stores each agent as a user of type `agent`. It has exactly the table and field permissions of its role, and its actions appear in the activity log under its name.
+Sovrium stores each agent as a user of type `agent`. Run by a schedule or an automation, it has exactly the table and field permissions of its role. In a chat it has those of the person talking to it. Its actions appear in the activity log under its name.
 
 Give each agent a role of its own. Reusing `member` hands the agent every right you later grant members.
 
@@ -113,17 +113,17 @@ From an `ai-chat` component, from `POST /api/agents/{name}/chat`, on its schedul
 
 ## An agent never shows you more than you may read
 
-The agent's role is a ceiling. When a signed-in person chats with an agent, its tools read only the rows and fields both the agent and she may read. Its record actions run as her. An admin-role agent is therefore safe to open to members.
+In a chat an agent acts as the person talking to it. Its tools read and write only what she may, as her, whatever the agent's `role`. A viewer-role agent answering an admin reaches what the admin reaches.
 
-:::details How the agent's reach is narrowed for each caller
+:::details How the agent's reach follows each caller
 
-- Rows must pass both row-level read rules. Trashed rows are never read.
-- Only fields both may read are offered. Filtering or sorting on another field is refused, with the same message whatever the value.
-- The model's prompt names only the tables and fields she may read, and actions only on tables she may use them on.
-- A record action runs only where the records API lets her act, as her: her row and field rules apply, and the record names her as author. A call held for approval still runs as her.
+- Rows must pass her row-level read rules. Trashed rows are never read.
+- Only fields she may read are offered. Filtering or sorting on another field is refused, with the same message whatever the value.
+- The model's prompt names only the tables and fields she may read, and `{{userRole}}` is her role.
+- A record action runs only where the records API lets her act: her row and field rules apply, and the record names her as author. A call held for approval still runs as her.
 - An `auth` action needs a caller with admin rights. A refused action is reported to the model.
-- A visitor signed in to nothing, on an agent whose `permissions` admit `all`, reads only tables with `read: all`, live rows her row rules admit, and takes no record or `auth` action.
-- A schedule or automation run has no caller and uses the agent's own reach.
+- A visitor signed in to nothing, on an agent whose `permissions` admit `all`, reads only tables with `read: all` and live rows her row rules admit, and takes no record or `auth` action.
+- A schedule or automation run has no caller. It uses the agent's `role`, narrowed to `tools`, and `{{userRole}}` is that role.
 - Conversations belong to their account and are deleted with it. `GET /api/admin/agents/<name>/conversations` names each person as `userId` and `userName`, never the email, and accepts `?userId=`, a date window and `?q=`.
 
 :::
@@ -160,7 +160,7 @@ Whoever writes in the widget is anonymous, even when signed in to your app. **An
 :::details When an embedded agent is refused or answers `404`
 
 - Its `tools.actions` may only read: `record.read`, `record.list`, `manual.search` and `manual.read`.
-- Each table in `tools.tables` needs `permissions.read: all`. The tools read as an anonymous visitor.
+- Each table in `tools.tables` needs `permissions.read: all`. The tools read as an anonymous visitor, so they reach every table with `read: all`, listed or not.
 - It may hold no `tools.browser`, `mcp` or `skills`.
 - Until both `embed` and `SOVRIUM_AGENT_EMBED_ORIGINS` are set, no site may frame it. `SOVRIUM_FRAME_ANCESTORS` does not apply.
 - No `embed`, `enabled: false`, or no AI provider: the page and its turns answer `404`.

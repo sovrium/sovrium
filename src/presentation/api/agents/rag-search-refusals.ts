@@ -5,8 +5,9 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { Effect } from 'effect'
+import { chargePersonAiCall } from '@/application/use-cases/ai/person-ai-rate-limit'
 import { ApiErrorCode } from '@/domain/models/api/error'
-import { checkPersonAiRateLimit } from '@/infrastructure/ai/agents/chat-rate-limit'
 import { getRequestRateLimitKey } from '@/presentation/api/middleware/client-ip'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import { rateLimitedResponse } from '@/presentation/api/runtime/rate-limit-response'
@@ -39,8 +40,12 @@ export const providerNotConfigured = (c: Context): Response =>
  * Every search is an embedding call, so it spends the caller's AI budget as a
  * chat message does: the chat's per-person limit and window, in a window of its own.
  */
-export const searchRateLimited = (c: Context): Response | undefined => {
-  const principal = getSessionContext(c)?.userId ?? `ip:${getRequestRateLimitKey(c)}`
-  const rate = checkPersonAiRateLimit('knowledge-search', principal)
-  return rate.limited ? rateLimitedResponse(c, rate.retryAfter) : undefined
-}
+export const searchRateLimited = (c: Context) =>
+  Effect.map(
+    chargePersonAiCall(
+      'knowledge-search',
+      getSessionContext(c)?.userId ?? `ip:${getRequestRateLimitKey(c)}`
+    ),
+    (rate): Response | undefined =>
+      rate.limited ? rateLimitedResponse(c, rate.retryAfter) : undefined
+  )

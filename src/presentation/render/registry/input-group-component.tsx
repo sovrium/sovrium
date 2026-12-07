@@ -53,6 +53,7 @@ import { resolveLucideIconNode } from '../elements/lucide-resolver'
 import { omitInternalMarkers } from '../props/internal-marker-props'
 import { mergePrestyle } from './interactive-prestyle-builders'
 import type { ComponentRenderer } from './component-dispatch-config'
+import type { ComponentOfType } from '@/domain/models/app/pages/components'
 import type { ReactElement } from 'react'
 
 /** The control attached to the trailing edge, as the schema declares it. */
@@ -231,8 +232,11 @@ const renderGroupRow = ({
   )
 }
 
-export const inputGroupComponent: ComponentRenderer = ({ elementPropsWithSpacing, component }) => {
-  const source = (component ?? {}) as Readonly<Record<string, unknown>>
+export const inputGroupComponent: ComponentRenderer<'input-group'> = ({
+  elementPropsWithSpacing,
+  component,
+}) => {
+  const source: Partial<ComponentOfType<'input-group'>> = component ?? {}
   const label = text(source, 'label')
   const fieldId = fieldIdOf(text(source, 'name'), label)
   const { className: authorClassName, ...rest } = omitInternalMarkers(elementPropsWithSpacing)

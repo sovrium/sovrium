@@ -35,7 +35,7 @@
 //
 // ─── THE HEADINGS GATE ON COUNTS, NOT ON ROWS ──────────────────────────────
 //
-// "Data", "Actions" and "Automations" exist nowhere but on this page, so they
+// "Data" and "Automations" exist nowhere but on this page, so they
 // are not published. Each group gates on the count `/api/admin/instance`
 // publishes for its category (`gt: 0`), and the empty state on `mcpToolCount
 // eq: 0`. That is why the counts are FLAT on that payload: `visibility.record`

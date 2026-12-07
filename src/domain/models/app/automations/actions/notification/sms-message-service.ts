@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { parseJsonRecord, parseJsonText } from '@/domain/kernel/format/json-text'
 import { MAX_SMS_RECIPIENTS } from './sms'
 import type { SmsGateway } from '@/domain/models/process-env/sms-gateway'
 
@@ -34,14 +35,9 @@ const entriesOf = (raw: unknown): readonly unknown[] => {
   if (Array.isArray(raw)) return raw
   if (typeof raw !== 'string') return raw === undefined || raw === null ? [] : [raw]
   const text = raw.trim()
-  if (text.startsWith('[')) {
-    try {
-      const parsed: unknown = JSON.parse(text)
-      if (Array.isArray(parsed)) return parsed
-    } catch {
-      // Not a JSON list: read it as comma-separated text below.
-    }
-  }
+  // Not a JSON list: read it as comma-separated text below.
+  const parsed = text.startsWith('[') ? parseJsonText(text) : undefined
+  if (Array.isArray(parsed)) return parsed
   return text === '' ? [] : text.split(',')
 }
 
@@ -144,15 +140,8 @@ const SAFE_ID = /^[A-Za-z0-9._:-]{1,128}$/
  * `undefined` when its answer names none it is safe to keep.
  */
 export const smsMessageIdOf = (text: string): string | undefined => {
-  const parsed = ((): unknown => {
-    try {
-      return JSON.parse(text) as unknown
-    } catch {
-      return undefined
-    }
-  })()
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return undefined
-  const answer = parsed as Readonly<Record<string, unknown>>
+  const answer = parseJsonRecord(text)
+  if (answer === undefined) return undefined
   const id = Object.hasOwn(answer, 'id') ? answer['id'] : answer['sid']
   const shown = typeof id === 'number' ? String(id) : id
   return typeof shown === 'string' && SAFE_ID.test(shown) ? shown : undefined

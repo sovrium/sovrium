@@ -10,7 +10,7 @@ import { resolveTranslationTokensDeep } from '@/domain/models/app/languages/tran
 import { openerProp } from '@/presentation/render/resolve/overlay-triggers'
 import { hostComponentType } from './island-host-attributes'
 import { withOpenSpecimen } from './open-overlay-components'
-import type { ComponentRenderer } from './component-dispatch-config'
+import type { ComponentRegistry, ComponentRenderer } from './component-dispatch-config'
 
 const HIDDEN_STYLE = { display: 'none' } as const
 
@@ -22,27 +22,26 @@ const HIDDEN_STYLE = { display: 'none' } as const
  *
  * Source: src/domain/models/app/pages/components/component-types/overlays/bottom-drawer.ts
  */
-const bottomDrawerComponent: ComponentRenderer = ({
+const bottomDrawerComponent: ComponentRenderer<'drawer'> = ({
   elementProps,
   component,
   renderedChildren,
   currentLang,
   languages,
 }) => {
-  const source = (component ?? {}) as Readonly<Record<string, unknown>>
-  const text = (key: string): string | undefined =>
-    typeof source[key] === 'string'
-      ? String(resolveTranslationTokensDeep(source[key], currentLang, languages))
+  const text = (value: unknown): string | undefined =>
+    typeof value === 'string'
+      ? String(resolveTranslationTokensDeep(value, currentLang, languages))
       : undefined
   const props = {
-    title: text('title'),
-    description: text('description'),
+    title: text(component?.title),
+    description: text(component?.description),
     childrenHtml: renderedChildren.map((child) => renderToStaticMarkup(child)).join(''),
-    side: source['side'],
-    snapPoints: source['snapPoints'],
-    handle: source['handle'],
-    modal: source['modal'],
-    swipeToDismiss: source['swipeToDismiss'],
+    side: component?.side,
+    snapPoints: component?.snapPoints,
+    handle: component?.handle,
+    modal: component?.modal,
+    swipeToDismiss: component?.swipeToDismiss,
     className: elementProps['className'],
     id: elementProps['id'],
     'data-testid': elementProps['data-testid'],
@@ -61,4 +60,4 @@ const bottomDrawerComponent: ComponentRenderer = ({
 /** The bottom drawer renderer, keyed by type. */
 export const bottomDrawerComponents = {
   drawer: withOpenSpecimen('drawer', bottomDrawerComponent),
-} as const satisfies Readonly<Record<string, ComponentRenderer>>
+} as const satisfies ComponentRegistry

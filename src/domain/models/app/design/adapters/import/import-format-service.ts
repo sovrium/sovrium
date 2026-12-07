@@ -25,6 +25,7 @@
  * `--from figma` without `--pages` still means Figma's Variables files.
  */
 
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import {
   fromClaudeDesignCanvas,
   isClaudeDesignCanvas,
@@ -40,7 +41,6 @@ import { fromPenpot, isPenpotExport } from '../pages/penpot-pages-parse'
 import {
   isDtcgTree,
   isLegacyTree,
-  parseJson,
   type AdapterResult,
   type ImportFormat,
   type ImportSource,
@@ -68,7 +68,7 @@ const isMarkdown = (path: string): boolean => /\.md$/i.test(path)
 const documentsOf = (source: ImportSource): readonly unknown[] =>
   source.files
     .filter((file) => !file.path.endsWith('.css') && !isMarkdown(file.path))
-    .map((file) => parseJson(file.text))
+    .map((file) => parseJsonText(file.text))
 
 /** The decisive shapes: each names its format outright. */
 const strongShapes = (
@@ -89,7 +89,7 @@ const strongShapes = (
 
 const isStylesheet = (path: string, text: string): boolean =>
   !isMarkdown(path) &&
-  (path.endsWith('.css') || parseJson(text) === undefined) &&
+  (path.endsWith('.css') || parseJsonText(text) === undefined) &&
   isTokenStylesheet(text)
 
 /** The shapes that count only when no decisive one applies. */

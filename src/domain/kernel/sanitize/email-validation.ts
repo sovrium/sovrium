@@ -30,6 +30,15 @@
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 /**
+ * The source of {@link EMAIL_PATTERN}, for a script the engine generates for
+ * the browser: the script rebuilds the same pattern instead of carrying a copy
+ * of its own, and pairs it with the same {@link MAX_EMAIL_LENGTH} bound.
+ */
+// Read through a pure call, so a bundle that never names this constant (an
+// island that only checks an address) drops the property read with it.
+export const EMAIL_PATTERN_SOURCE: string = /* @__PURE__ */ (() => EMAIL_PATTERN.source)()
+
+/**
  * RFC 5321 maximum total email length. Inputs longer than this cannot be valid
  * addresses, and capping length here bounds the worst-case matching time of
  * {@link EMAIL_PATTERN} to linear — the mitigation `js/polynomial-redos`
@@ -58,6 +67,28 @@ export function isValidEmail(email: string): boolean {
  */
 const ADDRESS_LIST_SYNTAX = /[,;<>"()[\]\\:]/
 
+/** Any control character, a line break or a NUL among them. */
+// eslint-disable-next-line no-control-regex -- refusing every control character is the point
+const CONTROL_CHARACTER = /[\u0000-\u001F\u007F]/
+
+/**
+ * Returns `true` when `value` is ONE bare `local@domain.tld` address and
+ * nothing else: no display name, no address-list syntax (`, ; < > " ( ) [ ] \ :`),
+ * no control character, at most {@link MAX_EMAIL_LENGTH} characters.
+ *
+ * For a value that goes into an address header as it is: a recipient, a
+ * suppression entry, a `mailto:` link.
+ */
+export function isBareMailbox(value: string): boolean {
+  // Length FIRST, so neither pattern below ever runs on an over-long value.
+  return (
+    value.length <= MAX_EMAIL_LENGTH &&
+    !ADDRESS_LIST_SYNTAX.test(value) &&
+    !CONTROL_CHARACTER.test(value) &&
+    EMAIL_PATTERN.test(value)
+  )
+}
+
 /** `Display Name <address>`, the display name free of address-list syntax and of `@`. */
 const NAMED_MAILBOX = /^([^<>,;"()[\]\\:@]*)<([^<>]*)>$/
 
@@ -76,5 +107,5 @@ export function isSingleMailbox(value: string): boolean {
   const trimmed = value.trim()
   const named = NAMED_MAILBOX.exec(trimmed)
   const address = named === null ? trimmed : (named[2] ?? '').trim()
-  return !ADDRESS_LIST_SYNTAX.test(address) && isValidEmail(address)
+  return isBareMailbox(address)
 }

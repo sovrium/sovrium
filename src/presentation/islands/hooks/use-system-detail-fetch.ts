@@ -7,6 +7,7 @@
 
 import { localizeRunRecord } from '@/domain/models/app/pages/automation-run-status'
 import { buildDetailEndpointUrl } from '@/domain/models/app/pages/system-detail-endpoint'
+import { readAddress } from '../runtime/island-read'
 import { readErrorBody } from '../runtime/system-response-read'
 import type { TableRecord } from '../runtime/types'
 import type { SystemDetailSource } from '@/domain/models/app/pages/components/system-detail-source'
@@ -59,7 +60,7 @@ export async function fetchSystemDetailEndpoint(
   if (url === undefined) {
     throw new Error('Failed to fetch system record: 404', { cause: { status: 404 } })
   }
-  const res = await fetch(url, { credentials: 'include' })
+  const res = await readAddress(url)
 
   if (!res.ok) {
     // The status rides on `cause`, where the retry rule reads it: a refused read

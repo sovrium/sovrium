@@ -7,10 +7,10 @@
 
 import { Effect, Option } from 'effect'
 import {
-  UserAccessRepository,
-  type UserAccessRow,
-} from '@/application/ports/repositories/auth/user-access-repository'
-import { changeUserAccessGrant } from '@/application/use-cases/tables/mint-user-access-grant'
+  changeUserAccessGrant,
+  readUserAccessGrant,
+  revokeUserAccessGrant,
+} from '@/application/use-cases/tables/user-access-grants'
 import { userAccessRecordSchema } from '@/domain/models/api/tables'
 import { isRecordKeyShaped } from '@/domain/models/app/tables/record-id-service'
 import { validateUserAccessChange } from '@/domain/models/app/tables/user-access-validation'
@@ -30,6 +30,7 @@ import {
   respondValidationError,
   toFieldsResponse,
 } from './user-access-handlers'
+import type { UserAccessRow } from '@/application/ports/repositories/auth/user-access-repository'
 import type { App } from '@/domain/models/app'
 import type { Context } from 'hono'
 
@@ -68,12 +69,7 @@ const getGrantResponse = (c: Context, app: App) =>
     const id = grantIdOf(c)
     if (id === undefined) return respondNotFound(c)
 
-    const result = yield* Effect.result(
-      Effect.gen(function* () {
-        const repo = yield* UserAccessRepository
-        return yield* repo.get(id)
-      })
-    )
+    const result = yield* Effect.result(readUserAccessGrant(id))
     if (result._tag === 'Failure') return respondServerError(c, result.failure.cause)
     return yield* Option.match(result.success, {
       onNone: () => Effect.succeed<Response>(respondNotFound(c)),
@@ -149,12 +145,7 @@ const deleteGrantResponse = (c: Context, app: App) =>
     const id = grantIdOf(c)
     if (id === undefined) return respondNotFound(c)
 
-    const result = yield* Effect.result(
-      Effect.gen(function* () {
-        const repo = yield* UserAccessRepository
-        return yield* repo.remove(id)
-      })
-    )
+    const result = yield* Effect.result(revokeUserAccessGrant(id))
     if (result._tag === 'Failure') return respondServerError(c, result.failure.cause)
     return Option.match(result.success, {
       onNone: () => respondNotFound(c),

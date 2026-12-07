@@ -17,7 +17,11 @@ import {
 import { applyAccountPreferenceGuards, writablePreferenceLanguages } from './account-preferences'
 import { applyAdminCreateUserPasswordGuard } from './admin-create-user-password-guard'
 import { applyAdminRoleAfterHooks, applyAdminRoleGuards } from './admin-role-guards'
-import { applyAdminUserActAfterHooks, applyAdminUserActBeforeHooks } from './admin-user-act-hooks'
+import {
+  applyAdminUserActAfterHooks,
+  applyAdminUserActBeforeHooks,
+  unbanAuthorizationOf,
+} from './admin-user-act-hooks'
 import {
   applyAllowedDomainsRequestGuard,
   applyAllowedDomainsTokenGuard,
@@ -41,6 +45,7 @@ import {
 } from './domain-capture-hooks'
 import { eventPublisherOf } from './hook-event-publisher'
 import { applyNetworkSignInGuard } from './network-sign-in-guard'
+import { applyOAuthConnectionAfterHooks } from './oauth-connection-hooks'
 import { applyOrganizationAdminGuard } from './organization-admin-guard'
 import { applyRealtimeGrantAfterHooks, applyRealtimeGrantBeforeHooks } from './realtime-grant-hooks'
 import { recordDontRememberMeUse } from './session-use-record'
@@ -228,9 +233,10 @@ export function buildAuthHooks(
   // mounted console's (see `writablePreferenceLanguages`).
   const languages = preferenceLanguagesOf(extras.languages, hookContext)
   const roleApp: AdminRoleResolvable = { auth: authConfig }
-  const credentials = credentialLifecycleOf(authConfig, hookContext?.appMeta, hookContext?.database)
+  const credentials = credentialLifecycleOf(authConfig, hookContext, policies)
   const captureMail = captureMailOf(handlers, hookContext)
   const refuseUnfitInput = refusingUnfitInput(authConfig, hookContext)
+  const mayUnban = unbanAuthorizationOf(roleApp)
   return {
     before: createAuthMiddleware(async (ctx) => {
       // An API key never reaches the account-management endpoints (404).
@@ -271,7 +277,7 @@ export function buildAuthHooks(
       // Organisation and group changes are administrators' only (404 to
       // anyone else), whatever the caller's organisation role says.
       await applyOrganizationAdminGuard(ctx, roleApp, hookClient)
-      await applyAdminUserActBeforeHooks(ctx, policies)
+      await applyAdminUserActBeforeHooks(ctx, policies, mayUnban)
       await applyRealtimeGrantBeforeHooks(ctx)
       await applyAccountDeletionBeforeHooks(ctx, roleApp, policies)
       await applyAuthEventBeforeHooks(ctx)
@@ -321,6 +327,7 @@ const runAfterHooks = async (
   await applyAccountDeletionAfterHooks(ctx, policies)
   await applyAdminRoleAfterHooks(ctx, roleApp, policies)
   await applyAdminUserActAfterHooks(ctx, policies)
+  await applyOAuthConnectionAfterHooks(ctx, policies) // a ban or a password set ends AI clients' access
   // A changed grant closes live connections, after the role guards could undo it.
   await applyRealtimeGrantAfterHooks(ctx)
   await applyAuthEventAfterHooks(ctx, hookContext) // the sign-out automations, after every guard

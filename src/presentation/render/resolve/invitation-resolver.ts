@@ -34,6 +34,7 @@ import {
 } from '@/domain/models/app/pages/invitation-vars-service'
 import { parseSovriumTimezone } from '@/domain/models/process-env/timezone'
 import { renderInstant } from '@/presentation/render/page/render-clock'
+import { renderEnv } from '@/presentation/render/page/render-env'
 import { judgeConditionsDeep } from './condition-judging'
 import { substituteTemplatesDeep, type ValueEncoder } from './html-template-values'
 import { withAuthoredMetaCode } from './meta-code-bodies'
@@ -102,7 +103,7 @@ const varContextFor = (page: Page, app: App): InvitationVarContext => ({
   workspace: appLabelOf(app),
   roles: app,
   lang: page.meta?.lang ?? app.languages?.default ?? 'en',
-  timeZone: parseSovriumTimezone(process.env).zoneId,
+  timeZone: parseSovriumTimezone(renderEnv()).zoneId,
   now: renderInstant() ?? new Date(),
 })
 

@@ -25,7 +25,7 @@ import { separatorComponent } from './separator-component'
 import { renderSidebarComponent } from './sidebar-component'
 import { renderTimelineRail } from './timeline-rail-component'
 import { toastComponent } from './toast-component'
-import type { ComponentRenderer, DispatchableComponentType } from './component-dispatch-config'
+import type { ComponentRegistry } from './component-dispatch-config'
 
 /**
  * The marker a repeating container carries into the browser (the record-drawer children-slot design, CAP-6).
@@ -63,7 +63,7 @@ const REPEAT_AS_ATTRIBUTE = 'data-repeat-as'
 function containerRepeatMarkers(component: unknown): Record<string, string> | undefined {
   const repeat = (component as Record<string, unknown> | undefined)?.['repeat']
   if (typeof repeat !== 'object' || repeat === null) return undefined
-  const { record: field, as } = repeat as Record<string, unknown>
+  const { record: field, as } = repeat as { readonly record?: unknown; readonly as?: unknown }
   if (typeof field !== 'string' || field.length === 0) return undefined
   return typeof as === 'string' && as.length > 0
     ? { [REPEAT_ATTRIBUTE]: field, [REPEAT_AS_ATTRIBUTE]: as }
@@ -89,7 +89,7 @@ function mainRegionFocus(
  *
  * These components render semantic HTML elements for page structure.
  */
-export const structuralComponents: Partial<Record<DispatchableComponentType, ComponentRenderer>> = {
+export const structuralComponents: ComponentRegistry = {
   ...bubbleComponents,
   container: ({
     elementPropsWithSpacing,

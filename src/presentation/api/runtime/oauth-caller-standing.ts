@@ -6,8 +6,10 @@
  */
 
 import { accountStandsInAllowedDomains } from '@/domain/models/app/auth/allowed-email-domains-service'
+import { isBanInForce } from '@/domain/models/app/auth/ban-standing-service'
 import { networkAllows, networkRulesOf } from '@/domain/models/app/auth/network-access-service'
 import { mustEnrol } from '@/domain/models/app/auth/two-factor-requirement-service'
+import { networkRefusalOf, type NetworkRefusal } from '@/presentation/api/middleware/account-gate'
 import { getRequestClientIp } from '@/presentation/api/middleware/client-ip'
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import type { Context } from 'hono'
@@ -32,8 +34,11 @@ import type { Context } from 'hono'
  *    scope with no confirmed second factor is answered the canonical 404, as
  *    the gate answers every other API request it holds.
  *
- * Before both, an account whose address `auth.allowedEmailDomains` does not
- * list is answered as the same request carrying no token, from any address.
+ * Before both, a banned account, and an account whose address
+ * `auth.allowedEmailDomains` does not list, are answered as the same request
+ * carrying no token, from any address. The ban is read on every request, as it
+ * is for an API key, so it holds even while the token's session is alive, and
+ * the token works again once the ban is lifted.
  *
  * A token minted before either rule was declared, or refreshed from anywhere,
  * is judged the same way at every request.
@@ -45,7 +50,12 @@ export interface OAuthSubjectRow {
   readonly twoFactorEnabled: boolean | null
   readonly email?: string | null
   readonly emailVerified?: boolean | null
+  readonly banned?: boolean | null
+  readonly banExpires?: Date | null
 }
+
+/** The stored account an access token names, with its id. */
+export type OAuthSubject = OAuthSubjectRow & { readonly id: string }
 
 /** The auth block's two rules, typed loosely: the caller holds a narrow app shape. */
 type AccessRulesAuth = {
@@ -54,25 +64,40 @@ type AccessRulesAuth = {
   readonly allowedEmailDomains?: unknown
 }
 
+/** How a refused OAuth caller is answered, and who hears of a network refusal. */
+export interface OAuthRefusalAnswers {
+  /** What the same request carrying no token is answered. */
+  readonly answerWithoutToken: () => Promise<Response>
+  /**
+   * Set when the operator streams security events: told of each token a
+   * network rule ignored, as the account gate tells it of a session or a key.
+   */
+  readonly refusedHere?: ((event: NetworkRefusal) => void) | undefined
+}
+
 /**
  * The answer for a verified OAuth caller the app's access rules refuse, or
- * `undefined` when the caller may go on. `answerWithoutToken` produces what
- * the same request carrying no token is answered.
+ * `undefined` when the caller may go on. `subject` is the stored account the
+ * token names, with its id.
  */
 export const refusedOAuthCallerAnswer = async (
   c: Context,
   app: { readonly auth?: object },
-  row: OAuthSubjectRow,
-  answerWithoutToken: () => Promise<Response>
+  subject: OAuthSubject,
+  { answerWithoutToken, refusedHere }: OAuthRefusalAnswers
 ): Promise<Response | undefined> => {
   const auth = app.auth as AccessRulesAuth | undefined
+  // A ban's end date stays on the real clock, as for an API key (`plugins/api-key.ts`).
+  if (isBanInForce(subject.banned, subject.banExpires, Date.now())) return answerWithoutToken()
   // An account outside `allowedEmailDomains`, or never proved, holds no credential, from anywhere.
-  if (!accountStandsInAllowedDomains(auth, row)) return answerWithoutToken()
+  if (!accountStandsInAllowedDomains(auth, subject)) return answerWithoutToken()
   const rules = networkRulesOf(auth)
-  if (rules.length > 0 && !networkAllows(rules, row.role, 'api', getRequestClientIp(c))) {
+  if (rules.length > 0 && !networkAllows(rules, subject.role, 'api', getRequestClientIp(c))) {
+    // Once per refused request, as for a session or a key; the token is never in it.
+    refusedHere?.(networkRefusalOf(c, subject, 'api'))
     return answerWithoutToken()
   }
-  return mustEnrol(auth, row) ? notFound(c, 'Not Found') : undefined
+  return mustEnrol(auth, subject) ? notFound(c, 'Not Found') : undefined
 }
 
 /**

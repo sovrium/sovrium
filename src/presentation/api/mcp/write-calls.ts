@@ -19,6 +19,7 @@
  */
 
 import { Effect } from 'effect'
+import { forgettingImageVariants } from '@/application/use-cases/buckets/image-variants'
 import { recordPassesReadPredicate } from '@/application/use-cases/tables/permissions/row-level-read-filter'
 import { recordWriteRequester } from '@/application/use-cases/tables/record-create-orchestration'
 import {
@@ -31,13 +32,20 @@ import {
   type UniqueConflictReader,
 } from '@/application/use-cases/tables/unique-conflict-answer-program'
 import { runOnDomain } from '@/infrastructure/logging/request-effect'
-import { evictTransformCacheForKey } from '@/infrastructure/storage/transform-cache'
 import { sanitizeError } from '@/presentation/api/runtime/error-sanitizer'
+import {
+  RESTRICT_DELETE_CODE,
+  RESTRICT_DELETE_MESSAGE,
+} from '@/presentation/api/runtime/restrict-delete-refusal'
+import {
+  passesTablePermission,
+  type CallerAuthority,
+} from '@/presentation/api/runtime/table-tool-authority'
 import { isUniqueConflictAnswer } from '@/presentation/api/runtime/unique-conflict-answer'
-import { passesTablePermission, type CallerAuthority } from './caller-authority'
 import { resolveUserContextOrUndefined } from './caller-row-context'
 import {
   answeredToolFailure,
+  RESOURCE_NOT_FOUND,
   sanitizedToolFailure,
   toolFailure,
   toolSuccess,
@@ -118,7 +126,7 @@ async function refusalOf(
       reader: await conflictReaderOf(conflict.scope),
     })
   )
-  return toolFailure(-32_603, answer === 'conflict' ? message : 'Resource not found')
+  return toolFailure(-32_603, answer === 'conflict' ? message : RESOURCE_NOT_FOUND)
 }
 
 /** Run one record-echoing write on the domain services and answer it as a tool result. */
@@ -132,7 +140,11 @@ async function answerRecordWrite<A, E>(
     const conflict = { scope: write.conflictScope, fields: write.fields }
     return refusalOf(write, conflict, outcome.failure, write.recordId ? [write.recordId] : [])
   }
-  return toolSuccess(format(outcome.success) ?? { error: 'Record not in scope' })
+  // No row came back: the id names no row the write reached, which the records
+  // API answers 404, so the tool answers as for any row out of reach.
+  const formatted = format(outcome.success)
+  if (formatted === undefined) return toolFailure(-32_603, RESOURCE_NOT_FOUND)
+  return toolSuccess(formatted)
 }
 
 /** One MCP create, as the records API would run it, answered as a tool result. */
@@ -149,13 +161,12 @@ export async function runMcpRecordCreate(input: McpRecordWrite): Promise<McpTool
 export async function runMcpRecordUpdate(
   input: McpRecordWrite & { readonly recordId: string }
 ): Promise<McpToolResult> {
-  const program = updateRecordWithSideEffects({
+  const program = forgettingImageVariants(updateRecordWithSideEffects)({
     ...{ session: input.session, app: input.app, tableName: input.tableName },
     ...{ recordId: input.recordId, fields: input.fields, userRole: input.userRole },
     requester: recordWriteRequester(input.session.userId, input.userRole),
     userGroups: input.userGroups,
     linkReader: input.linkReader,
-    forgetDerivedVariants: evictTransformCacheForKey,
   })
   return answerRecordWrite(input, program, (updated) =>
     updated === undefined ? undefined : input.formatSuccess({ ...updated })
@@ -167,15 +178,23 @@ export async function runMcpRecordDelete(
   input: McpWriteScope &
     Pick<McpRecordWrite, 'userRole' | 'userGroups'> & { readonly recordId: string }
 ): Promise<McpToolResult> {
-  const program = deleteRecordWithSideEffects({
+  const program = forgettingImageVariants(deleteRecordWithSideEffects)({
     ...{ session: input.session, app: input.app, tableName: input.tableName },
     recordId: input.recordId,
     requester: recordWriteRequester(input.session.userId, input.userRole),
     userGroups: input.userGroups,
     mode: 'soft',
-    forgetDerivedVariants: evictTransformCacheForKey,
   })
   const outcome = await runOnDomain(input.domainContext, Effect.result(program))
-  if (outcome._tag === 'Success') return toolSuccess(outcome.success)
-  return sanitizedToolFailure(outcome.failure)
+  if (outcome._tag === 'Failure') return sanitizedToolFailure(outcome.failure)
+  // A child row in the way: an error in the records API's own words, never a
+  // success an AI client could read as "deleted". The row stays.
+  const { success, restrictViolation } = outcome.success
+  if (restrictViolation) {
+    return toolFailure(-32_603, RESTRICT_DELETE_MESSAGE, { code: RESTRICT_DELETE_CODE })
+  }
+  // Nothing deleted: no row holds the id, which the records API answers 404,
+  // so the tool answers as for any row out of reach.
+  if (!success) return toolFailure(-32_603, RESOURCE_NOT_FOUND)
+  return toolSuccess(outcome.success)
 }

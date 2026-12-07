@@ -15,8 +15,6 @@ import type { ReactNode } from 'react'
 
 export interface MenuIslandProps {
   readonly menuItems?: readonly MenuItem[]
-  readonly floatingSide?: 'top' | 'right' | 'bottom' | 'left'
-  readonly floatingAlign?: 'start' | 'center' | 'end'
   readonly triggerHtml?: string
   readonly triggerLabel?: string
   /**

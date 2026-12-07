@@ -17,6 +17,8 @@
  * host) can reach the frame.
  */
 
+import { parseUrl } from '@/domain/kernel/url/parse-url'
+
 /** The two providers the engine plays. */
 export type FormEmbedProvider = 'YouTube' | 'Vimeo'
 
@@ -51,12 +53,8 @@ const vimeoIdOf = (url: Readonly<URL>): string | undefined =>
 
 /** The address `source` parses to, over https with no credentials; nothing otherwise. */
 const httpsUrlOf = (source: string): Readonly<URL> | undefined => {
-  try {
-    const url = new URL(source)
-    return url.protocol === 'https:' && url.username === '' && url.password === '' ? url : undefined
-  } catch {
-    return undefined
-  }
+  const url = parseUrl(source)
+  return url?.protocol === 'https:' && url.username === '' && url.password === '' ? url : undefined
 }
 
 /**

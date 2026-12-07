@@ -59,7 +59,7 @@ export const tocComponent: ComponentRenderer = (config: ComponentDispatchConfig)
     'data-testid': dataTestId,
     sticky: _sticky,
     ...restProps
-  } = config.elementPropsWithSpacing as Record<string, unknown>
+  } = config.elementPropsWithSpacing
   const userClassName = restProps['className'] as string | undefined
   const stickyClasses = sticky ? 'sticky top-0 self-start' : ''
   const className = resolveClasses(stickyClasses, userClassName)

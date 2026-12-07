@@ -33,22 +33,28 @@
  */
 
 import { Effect } from 'effect'
-import { StorageFootprintRepository } from '@/application/ports/repositories/admin/storage-footprint-repository'
 import { ProcessEnv, type ProcessEnvShape } from '@/application/ports/services/process-env'
 import { StorageService } from '@/application/ports/services/storage-service'
+import {
+  measureDatabaseFootprint,
+  unmeasuredConsumer,
+  type StoragePanel,
+} from '@/application/use-cases/admin/footprint-database-measure'
 import {
   buildFootprintOverview,
   type StorageConsumerInput,
 } from '@/application/use-cases/admin/get-footprint-overview'
 import { withBlockTimeout } from '@/application/use-cases/admin/overview-block-timeout'
+import { readLocalAiReachability } from '@/application/use-cases/ai/local-ai-reachability'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
 import { resolveOllamaBaseUrl } from '@/domain/models/process-env/ai/ai-eco-routing'
 import { parseStorageEnvConfig } from '@/domain/models/process-env/storage/storage'
-import { getCachedOllamaReachable } from '@/infrastructure/ai/ollama-reachability'
 import { logError } from '@/infrastructure/logging/logger'
 import { readEcoIndexTrackerSnapshot } from '@/infrastructure/process/eco-index-tracker'
 import { readPageCacheStats } from '@/infrastructure/process/page-cache-telemetry'
 import { readProcessMetrics } from '@/infrastructure/process/process-metrics'
+import type { StorageFootprintRepository } from '@/application/ports/repositories/admin/storage-footprint-repository'
+import type { LocalAiProbe } from '@/application/ports/services/local-ai-probe'
 import type { App } from '@/domain/models/app'
 
 /**
@@ -63,20 +69,6 @@ import type { App } from '@/domain/models/app'
  * 30s `API_TIMEOUT_MS` ceiling.
  */
 const STORAGE_PANEL_TIMEOUT_MS = 8000
-
-/** Storage-panel inputs: consumer rows plus the scoped whole-database total. */
-interface StoragePanel {
-  readonly consumers: readonly StorageConsumerInput[]
-  readonly databaseTotalBytes: number
-}
-
-/** A consumer row whose size could not be established. */
-const unmeasuredConsumer = (type: 'table' | 'bucket', name: string): StorageConsumerInput => ({
-  type,
-  name,
-  bytes: null,
-  measurement: 'unavailable',
-})
 
 /**
  * The last segment of a directory path, separators of either platform and any
@@ -113,36 +105,6 @@ const resolveStorageName = (env: ProcessEnvShape): string => {
     return 'storage (unconfigured)'
   }
 }
-
-/**
- * Measure every configured table plus the whole database.
- *
- * A repository failure degrades to `unavailable` rows and a `0` total rather
- * than failing the panel — the dashboard's job is to report what it knows,
- * and "we could not measure this" is a report.
- */
-const measureDatabase = (
-  tableNames: readonly string[]
-): Effect.Effect<StoragePanel, never, StorageFootprintRepository> =>
-  Effect.gen(function* () {
-    const repository = yield* StorageFootprintRepository
-    const footprint = yield* repository.measureDatabaseFootprint(tableNames)
-    return {
-      consumers: footprint.tables.map((row) => ({
-        type: 'table' as const,
-        name: row.tableName,
-        bytes: row.bytes,
-        measurement: row.measurement,
-      })),
-      databaseTotalBytes: footprint.totalBytes,
-    }
-  }).pipe(
-    // effect-swallow: the fallback marks every consumer UNMEASURED rather than reporting zero bytes, so the console shows "not measured" instead of a false all-clear — which is the distinction that makes degrading here safe.
-    Effect.orElseSucceed(() => ({
-      consumers: tableNames.map((name) => unmeasuredConsumer('table', name)),
-      databaseTotalBytes: 0,
-    }))
-  )
 
 /**
  * Harvest the object store's total for the bucket row.
@@ -192,7 +154,7 @@ const collectStoragePanel = (
   env: ProcessEnvShape
 ): Effect.Effect<StoragePanel, never, StorageService | StorageFootprintRepository> => {
   const tableNames = (app.tables ?? []).map((table) => sanitizeTableName(table.name))
-  return Effect.all([measureDatabase(tableNames), measureBucket(env)]).pipe(
+  return Effect.all([measureDatabaseFootprint(tableNames), measureBucket(env)]).pipe(
     Effect.map(([database, bucket]) => ({
       consumers: [...database.consumers, bucket],
       databaseTotalBytes: database.databaseTotalBytes,
@@ -217,7 +179,7 @@ const timedOutPanel = (app: App, env: ProcessEnvShape): StoragePanel => ({
  */
 export const assembleFootprintOverview = (
   app: App
-): Effect.Effect<unknown, never, StorageService | StorageFootprintRepository> =>
+): Effect.Effect<unknown, never, StorageService | StorageFootprintRepository | LocalAiProbe> =>
   Effect.gen(function* () {
     const env = yield* ProcessEnv
     // Storage measurement and the reachability read are independent, so they
@@ -230,8 +192,7 @@ export const assembleFootprintOverview = (
           timedOutPanel(app, env),
           STORAGE_PANEL_TIMEOUT_MS
         ),
-        // effect-promise: total -- getCachedOllamaReachable memoises probeOllamaReachable, which catches every fetch failure and answers false
-        Effect.promise(() => getCachedOllamaReachable(resolveOllamaBaseUrl(env))),
+        readLocalAiReachability(resolveOllamaBaseUrl(env)),
       ],
       { concurrency: 'unbounded' }
     )

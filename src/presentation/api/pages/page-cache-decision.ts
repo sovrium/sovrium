@@ -35,6 +35,7 @@ import { parseEcoPageCache } from '@/domain/models/process-env/eco/eco-page-cach
 import { runDomainPromise } from '@/infrastructure/logging/request-effect'
 import { isDevCacheDisabled } from '@/infrastructure/process/env'
 import { carriesCredential } from '@/presentation/api/middleware/request-credential'
+import type { ProcessEnvShape } from '@/application/ports/services/process-env'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 import type { RenderablePathCacheability } from '@/domain/models/app/pages/page-cacheability'
@@ -111,7 +112,7 @@ export interface PageCacheDecision {
  * renders fresh; a session or preview render (or a cache-off render) must stay
  * private, while an anonymous bypass of a dynamic path is still shareable
  * downstream — revalidated on every visit when the page reads record data,
- * held briefly when it does not.
+ * held briefly when it does not. `ECO_PAGE_CACHE` is read off `env`.
  */
 export function decidePageCache(
   app: App,
@@ -130,9 +131,10 @@ export function decidePageCache(
      * alone, never stored nor shared, even when no session resolved from it.
      */
     readonly carriesCredential?: boolean
-  }
+  },
+  env: ProcessEnvShape
 ): PageCacheDecision {
-  const cacheEnabled = parseEcoPageCache(process.env) === 'on' && !isDevCacheDisabled()
+  const cacheEnabled = parseEcoPageCache(env) === 'on' && !isDevCacheDisabled()
   // A sign-in page told its reader's session ended, or her link was refused, says so for her only.
   const anonymousRender =
     request.session === undefined &&

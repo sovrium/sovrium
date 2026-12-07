@@ -52,6 +52,7 @@
  */
 
 import { sql } from 'drizzle-orm'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
 import { SYSTEM_BUCKET_NAME } from '@/domain/models/app/buckets/bucket-identity'
 import { resolveFieldBucket } from '@/domain/models/app/buckets/field-bucket'
@@ -118,13 +119,7 @@ export const rebindDefaultBucketUrl = (
  * A non-JSON string is not an error here — it just cannot be repaired.
  */
 const parseStoredCell = (raw: unknown): unknown => {
-  if (typeof raw !== 'string') return raw
-  try {
-    // @effect-diagnostics effect/preferSchemaOverJson:off
-    return JSON.parse(raw)
-  } catch {
-    return undefined
-  }
+  return typeof raw === 'string' ? parseJsonText(raw) : raw
 }
 
 /**

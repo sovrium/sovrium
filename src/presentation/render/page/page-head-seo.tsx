@@ -6,6 +6,9 @@
  */
 
 import { type ReactElement, useContext } from 'react'
+import { parseUrl } from '@/domain/kernel/url/parse-url'
+import { publishedBaseUrl } from '@/domain/models/process-env/server'
+import { renderEnv } from '@/presentation/render/page/render-env'
 import { PageLanguageAlternatesContext, type FeedAnnouncement } from './page-alternates'
 import type { Languages } from '@/domain/models/app/languages'
 import type { Page } from '@/domain/models/app/pages'
@@ -38,14 +41,11 @@ import type { ContentDirSeoMeta } from '@/domain/models/app/pages/content-dir-se
  * falls through to the env fallback instead of throwing during SSR.
  */
 const resolveHreflangOrigin = (canonical: string | undefined): string | undefined => {
-  if (canonical && /^https?:\/\//i.test(canonical)) {
-    try {
-      return new URL(canonical).origin
-    } catch {
-      // Malformed absolute URL — fall through to env/relative.
-    }
-  }
-  const baseUrl = Bun.env.BASE_URL || Bun.env.SOVRIUM_BASE_URL
+  // A malformed absolute URL falls through to env/relative.
+  const origin =
+    canonical && /^https?:\/\//i.test(canonical) ? parseUrl(canonical)?.origin : undefined
+  if (origin !== undefined) return origin
+  const baseUrl = publishedBaseUrl(renderEnv())
   return baseUrl ? baseUrl.replace(/\/$/, '') : undefined
 }
 

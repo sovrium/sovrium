@@ -17,10 +17,9 @@
  */
 
 import { Effect } from 'effect'
-import { AiMemberUsageRepository } from '@/application/ports/repositories/ai/ai-member-usage-repository'
 import {
   admitMemberTurn,
-  chargeMemberTurn,
+  memberTurnChargeOf,
   type MemberOnAgent,
 } from '@/application/use-cases/agents/member-allowance'
 import { getUserRoleColumn } from '@/application/use-cases/tables/user-role'
@@ -81,12 +80,4 @@ export const agentAllowanceRefusal = (
  * agent counts nobody's tokens or nobody is signed in.
  */
 export const memberTurnCharge = (agent: Agent | undefined, userId: string | undefined) =>
-  Effect.gen(function* () {
-    const member = countedMember(agent, userId)
-    if (member === undefined) return undefined
-    const usage = yield* AiMemberUsageRepository
-    return (tokens: number): Effect.Effect<void> =>
-      chargeMemberTurn({ ...member, tokens }).pipe(
-        Effect.provideService(AiMemberUsageRepository, usage)
-      )
-  })
+  memberTurnChargeOf(countedMember(agent, userId))

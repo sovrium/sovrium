@@ -51,11 +51,9 @@ function openItemOf(columns: readonly DataTableColumn[]): RowClick | undefined {
     : { type: 'navigate', path: action.url }
 }
 
-/** A grid read as items whose row actions are a menu: each item draws that menu. */
-const keepsMenuColumns = (props: DataTableIslandProps): boolean =>
-  props.phoneLayout !== undefined &&
-  props.phoneLayout !== 'scroll' &&
-  props.rowActions?.display === 'menu'
+/** A grid read as items: each item draws the row's actions, as buttons or as its menu. */
+const keepsItemActionColumns = (props: DataTableIslandProps): boolean =>
+  props.phoneLayout !== undefined && props.phoneLayout !== 'scroll'
 
 /**
  * The grid as a phone reads it.
@@ -73,8 +71,9 @@ const keepsMenuColumns = (props: DataTableIslandProps): boolean =>
  * the actions reachable from nowhere. Its row keeps opening the panel, and the
  * columns stay unless a navigate-only Open item is there to take the tap.
  *
- * A grid read as items whose row actions are a menu keeps its action columns:
- * each item ends with the row's one Actions button.
+ * A grid read as items keeps its action columns: each item ends with the
+ * row's actions, as its buttons (`rowActions.display: inline`) or as its one
+ * Actions button (`display: menu`).
  *
  * Above `md`, or with no open target, the props come back untouched.
  */
@@ -84,7 +83,7 @@ export function phoneRowOpen(props: DataTableIslandProps, belowMd: boolean): Dat
   const authored = props.rowExpandPanel === true ? undefined : props.onRowClick
   const onRowClick = authored ?? openItemOf(columns)
   if (onRowClick === undefined) return props
-  const kept = keepsMenuColumns(props)
+  const kept = keepsItemActionColumns(props)
     ? columns
     : columns.filter((column) => !isActionColumn(column))
   return { ...props, onRowClick, columns: kept }

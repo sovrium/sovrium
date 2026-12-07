@@ -30,6 +30,7 @@ import {
 import { chatProviderFailure, chatTurnSpec } from './chat-agent-turn'
 import { appendConversationTurn, getConversationHistory } from './chat-conversation-store'
 import { keepReadableHits } from './chat-knowledge-citations'
+import { isWriteCommand } from './chat-mutation-flow'
 import { keepListedExchanges } from './chat-replay-scope'
 import { respondWithTurnStream } from './chat-stream'
 import { heldRecordWrites, respondWithActions, toolTurnActions } from './chat-tool-reply'
@@ -52,6 +53,15 @@ const chatTurnSteps = (c: Context): ChatTurnSteps<ChatTurnInput, DomainServices>
   // The caller's read gate, exactly as the search route runs it.
   keepReadable: (turn, app, hits) => keepReadableHits(app, turn.reader, hits),
   buildSpec: (turn, options) => chatTurnSpec(turn, options),
+  // A declared agent's turn whose model called no tool, on a write she commands.
+  writesFromMessage: (turn) =>
+    isWriteCommand({
+      app: turn.app,
+      message: turn.message,
+      userId: turn.actorName,
+      userRole: turn.userRole,
+      reader: turn.reader,
+    }),
 })
 
 /** A stream bound to no agent: the caller's question alone, no tools, no history. */
@@ -125,10 +135,11 @@ const respondToOutcome = (
  * One buffered chat turn, answered.
  *
  * A turn that called tools answers with the model's final reply and one action
- * per tool call. A turn that called none completes as it always has: an
- * agent's prose is its answer, and a generic turn's prose goes through the
- * record-query / mutation / automation-trigger completion — never an agent's,
- * whose own phrasing must not be replaced by a table dump.
+ * per tool call. A turn that called none completes as it always has: a
+ * generic turn's prose goes through the record-query / mutation /
+ * automation-trigger completion, and an agent's prose is its answer — never a
+ * table dump — unless the person's message commands a record write, which is
+ * completed as the generic chat completes it.
  */
 export const answerChatTurn = (
   c: Context,

@@ -100,17 +100,18 @@ export const withMaskedAddresses = (
   outcome: ActionOutcome,
   app: App,
   runContext: ActionRunContext | undefined
-): ActionOutcome => {
-  const secrets = runHistorySecretValues(app.env, runEnvOf(runContext), app.connections)
-  if (secrets.length === 0) return outcome
-  return {
-    ...outcome,
-    ...(outcome.error === undefined ? {} : { error: maskAddress(outcome.error, secrets) }),
-    ...(outcome.output === undefined
-      ? {}
-      : { output: maskBrowserAddresses(outcome.output, secrets) }),
-  }
-}
+): Effect.Effect<ActionOutcome> =>
+  Effect.map(runEnvOf(runContext), (env): ActionOutcome => {
+    const secrets = runHistorySecretValues(app.env, env, app.connections)
+    if (secrets.length === 0) return outcome
+    return {
+      ...outcome,
+      ...(outcome.error === undefined ? {} : { error: maskAddress(outcome.error, secrets) }),
+      ...(outcome.output === undefined
+        ? {}
+        : { output: maskBrowserAddresses(outcome.output, secrets) }),
+    }
+  }).pipe(Effect.withSpan('automations.browser-mask-addresses'))
 
 /**
  * A picture of the page for the run's record, or `None` when the page could not

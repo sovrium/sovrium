@@ -34,6 +34,7 @@
  * differently than `sovrium validate` accepted it.
  */
 
+import { decodeSegment } from '@/domain/kernel/url/parse-url'
 import { isAbsoluteRedirectTarget, stripLanguagePrefix } from '@/domain/models/app/redirects'
 
 /** HTTP status a redirect may answer with. */
@@ -118,15 +119,6 @@ const matchFrom = (from: string, path: string): Captures | undefined => {
       .filter(([segment]) => segment.startsWith(':'))
       .map(([segment, value]) => [segment.slice(1), value])
   )
-}
-
-/** A segment as the visitor meant it — the request path may still be encoded. */
-const decodeSegment = (value: string): string => {
-  try {
-    return decodeURIComponent(value)
-  } catch {
-    return value
-  }
 }
 
 /**

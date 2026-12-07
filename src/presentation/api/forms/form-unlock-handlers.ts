@@ -16,6 +16,7 @@ import { servedFormOf } from './draft-form-gate'
 import { awaitForm, runFormProgram } from './form-program'
 import { answerUnlockAttempt } from './shared-password-door'
 import { formNotFound } from './submission-refusals'
+import type { ProcessEnvShape } from '@/application/ports/services/process-env'
 import type { App } from '@/domain/models/app'
 import type { Context, MiddlewareHandler } from 'hono'
 
@@ -36,13 +37,14 @@ export const formPrompt = (c: Context) => {
 /**
  * What the prompt's posts outside `/api/*` (`/forms/:name`, `form.path`) carry
  * themselves, as every `/api/*` route gets them: its body limit and its
- * deadline. The per-address ceiling is mounted with the others
- * (`api-ip-ceiling.ts`).
+ * deadline, sized by the server's environment `env`. The per-address ceiling
+ * is mounted with the others (`api-ip-ceiling.ts`).
  */
-export const unlockPostGuards = (): readonly [MiddlewareHandler, MiddlewareHandler] => [
-  apiBodyLimit(apiBodyLimitBytes()),
-  apiGatewayTimeout(),
-]
+export const unlockPostGuards = (
+  env: ProcessEnvShape
+): readonly [MiddlewareHandler, MiddlewareHandler] => {
+  return [apiBodyLimit(apiBodyLimitBytes(env)), apiGatewayTimeout(env)]
+}
 
 /**
  * A password typed at a form's prompt: `POST /forms/:name`, `POST <form.path>`,

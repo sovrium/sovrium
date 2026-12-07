@@ -17,8 +17,7 @@ import type { App } from '../app'
  * API, and the page components that list or show a table's records (a `table`,
  * a `list`, a component bound to one record). Every other road naming one is
  * refused: an automation step of any kind, a webhook keyed by a table, a form
- * adding to it or offering its rows, `aiAccess` on it, an agent's tools or
- * knowledge, an app action, a page collection, a page component of any
+ * adding to it or offering its rows, an agent's tools or knowledge, an app action, a page collection, a page component of any
  * other kind reading it (a chart, a KPI, a calendar, a board, an aggregate),
  * and a read model of either kind (its base table, an include's linked table,
  * a code read model's `reads`).
@@ -146,15 +145,6 @@ const pageRoads = (app: RawRecord, outside: ReadonlySet<string>): readonly strin
     return [...collected, ...components]
   })
 
-const aiAccessRoads = (app: App): readonly string[] =>
-  (app.tables ?? [])
-    .filter(isOutsideTable)
-    .filter((table) => {
-      const access = (table as RawRecord)['aiAccess']
-      return isRecord(access)
-    })
-    .map((table) => refusal('aiAccess', table.name))
-
 /** The table a relationship field of `table` links to, or `undefined`. */
 const linkedTableOf = (app: App, tableName: unknown, fieldName: unknown): string | undefined => {
   const table = (app.tables ?? []).find((candidate) => candidate.name === tableName)
@@ -194,7 +184,7 @@ const readModelRoads = (app: App, outside: ReadonlySet<string>): readonly string
 
 /**
  * Every road to an outside table this version does not serve, in the order:
- * automations, forms, aiAccess, agents, app actions, pages, read models. Empty for an app
+ * automations, forms, agents, app actions, pages, read models. Empty for an app
  * that declares no outside table.
  */
 export const validateOutsideTableRoads = (app: App): readonly string[] => {
@@ -208,7 +198,6 @@ export const validateOutsideTableRoads = (app: App): readonly string[] => {
       road: (form) => `Form '${nameOf(form)}'`,
       named: (form) => tablesNamed(form, outside),
     }),
-    ...aiAccessRoads(app),
     ...sectionRoads(raw, {
       key: 'agents',
       road: (agent) => `Agent '${nameOf(agent)}'`,

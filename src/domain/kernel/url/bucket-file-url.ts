@@ -26,6 +26,8 @@
  * Pure: string in, pair out.
  */
 
+import { decodeSegment } from './parse-url'
+
 /** The bucket a download URL names and the storage key it addresses. */
 export interface BucketFileLocation {
   readonly bucket: string
@@ -34,19 +36,6 @@ export interface BucketFileLocation {
 
 const FILES_URL = /\/api\/buckets\/([^/?#]+)\/files\/([^?#]+)/i
 const SIGNED_URL = /\/api\/buckets\/([^/?#]+)\/signed\?([^#]*)/i
-
-/**
- * `decodeURIComponent` THROWS on a malformed escape (`%E0%A4%A`), and the URL
- * is data a caller shaped — so a segment that does not decode is kept as
- * written rather than turning a lookup into a defect.
- */
-export const decodeSegment = (segment: string): string => {
-  try {
-    return decodeURIComponent(segment)
-  } catch {
-    return segment
-  }
-}
 
 /**
  * The `{ bucket, key }` a bucket download URL addresses — public `files/` form

@@ -42,14 +42,10 @@ const wrap = makeDbWrap((cause) => new SubmissionRunsDatabaseError({ cause }))
  * engines: a record id stored as a JSON number reads as its digits.
  */
 const submissionIdOfRun = (dialect: Dialect): SQL<string | null> =>
-  dialect.kind === 'sqlite'
-    ? sql`CAST(json_extract(${automationRuns.triggerData}, '$.submissionId') AS TEXT)`
-    : sql`(${automationRuns.triggerData} ->> 'submissionId')`
+  dialect.sql.jsonTextAt(automationRuns.triggerData, ['submissionId'])
 
 const recordIdOfRun = (dialect: Dialect): SQL<string | null> =>
-  dialect.kind === 'sqlite'
-    ? sql`CAST(json_extract(${automationRuns.triggerData}, '$.record.id') AS TEXT)`
-    : sql`(${automationRuns.triggerData} -> 'record' ->> 'id')`
+  dialect.sql.jsonTextAt(automationRuns.triggerData, ['record', 'id'])
 
 /** The form half: these automations' runs carrying one of these submissions. */
 const formHalf = (

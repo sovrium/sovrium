@@ -7,7 +7,13 @@
 
 import { refuseCommand } from '@/cli/runtime/run-command'
 import { printLine } from '@/infrastructure/logging/cli-output'
-import { readLockFile, removeLockFile, waitForProcessExit } from '@/infrastructure/server/lock-file'
+import {
+  isProcessRunning,
+  readLockFile,
+  removeLockFile,
+  waitForProcessExit,
+} from '@/infrastructure/server/lock-file'
+import { listenPhrase, lockLiveness } from '@/infrastructure/server/lock-liveness'
 
 /**
  * Handle the 'stop' command -- read PID from lock file and send SIGTERM
@@ -19,6 +25,16 @@ export const handleStopCommand = async (): Promise<void> => {
       headline: 'No server is running.',
       guidance: "Start one with 'sovrium start <config>'.",
     })
+  }
+
+  // A pid that exists while nothing answers where the lock says it serves is
+  // not this server: after a reboot it can be any program. Never signal it.
+  if ((await lockLiveness(lockData, isProcessRunning)) === 'silent') {
+    await removeLockFile()
+    printLine(
+      `No server was serving — PID ${lockData.pid} is alive but nothing answers on ${listenPhrase(lockData)}; removed the stale lock and left that process alone.`
+    )
+    return
   }
 
   // Whether the signal landed decides what we are allowed to claim afterwards.

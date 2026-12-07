@@ -27,8 +27,10 @@
  * envelope belongs to the route, the work belongs here.
  */
 
-import { Effect } from 'effect'
+import { Context as EffectContext, Effect, Option } from 'effect'
+import { ProcessEnv } from '@/application/ports/services/process-env'
 import { dispatchAgentAction } from '@/application/use-cases/agents/agent-action-dispatch'
+import { withAgentTaskSlot } from '@/application/use-cases/agents/agent-run-limits'
 import {
   runAgentTurnToEnd,
   type AgentTurnResult,
@@ -40,10 +42,6 @@ import {
   isAgentActionName,
 } from '@/domain/models/app/agents/agent-turn-service'
 import { isAiProviderConfigured } from '@/domain/models/process-env/ai/ai-providers'
-import {
-  acquireConcurrencySlot,
-  releaseConcurrencySlot,
-} from '@/infrastructure/ai/agents/agent-limits'
 import { logError, logWarning } from '@/infrastructure/logging/logger'
 import { runOnDomain } from '@/infrastructure/logging/request-effect'
 import { recordAgentActivity } from './agent-activity-log'
@@ -105,7 +103,7 @@ const scheduledTurn = (agent: Agent, taskPrompt: string, app: App, chargeMember:
         dispatchAgentAction({ app, agentName: agent.name, action, props }),
     },
     messages: [
-      { role: 'system', content: buildAgentSystemPrompt(agent) },
+      { role: 'system', content: buildAgentSystemPrompt(agent, app.name) },
       { role: 'user', content: taskPrompt },
     ],
     toolDefinitions: buildAgentActionTools(agent),
@@ -211,20 +209,25 @@ export const fireAgentSchedule = async (
 ): Promise<void> => {
   const { schedule } = agent
   if (schedule === undefined || agent.enabled === false) return
-  if (!isAiProviderConfigured(process.env)) return
+  if (!isAiProviderConfigured(EffectContext.get(services, ProcessEnv))) return
 
-  const limits = resolveAgentLimits(agent.limits)
-  if (!acquireConcurrencySlot(agent.name, limits.maxConcurrentTasks)) return
-  try {
-    // The one run site of this directory: a cron tick has no request to run on.
-    const outcome = await runOnDomain(services, scheduledAgentTask(agent, schedule.taskPrompt, app))
-    // A firing the agent's day refused before its first call is skipped: no model call, no row.
-    if (outcome.kind === 'refused' && outcome.beforeFirstCall) {
-      logWarning(`[agents] scheduled run skipped: ${outcome.refused.message}`, {
-        agent: agent.name,
-      })
-    }
-  } finally {
-    releaseConcurrencySlot(agent.name)
+  const { maxConcurrentTasks } = resolveAgentLimits(agent.limits)
+  // The one run site of this directory: a cron tick has no request to run on.
+  // The run holds a concurrency slot, released however it ends; with none free
+  // the firing is skipped.
+  const ran = await runOnDomain(
+    services,
+    withAgentTaskSlot(
+      { name: agent.name, maxConcurrentTasks },
+      scheduledAgentTask(agent, schedule.taskPrompt, app)
+    )
+  )
+  if (Option.isNone(ran)) return
+  const outcome = ran.value
+  // A firing the agent's day refused before its first call is skipped: no model call, no row.
+  if (outcome.kind === 'refused' && outcome.beforeFirstCall) {
+    logWarning(`[agents] scheduled run skipped: ${outcome.refused.message}`, {
+      agent: agent.name,
+    })
   }
 }

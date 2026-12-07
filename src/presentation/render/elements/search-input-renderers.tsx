@@ -6,6 +6,7 @@
  */
 
 import { type ReactElement } from 'react'
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { resolveInterpreterString } from '@/domain/models/app/languages/translation-resolver'
 import { SearchLucideGlyph } from '@/presentation/design/control-glyphs'
 import {
@@ -69,8 +70,8 @@ export interface RenderSearchInputConfig {
 
 /** `publishes` as the `<input>` attributes the vanilla publisher and late subscribers read. */
 function publisherAttributes(publishes: unknown): Record<string, string | undefined> {
-  if (typeof publishes !== 'object' || publishes === null) return {}
-  const { bindTo, param, controls, url } = publishes as Record<string, unknown>
+  if (!isRecord(publishes)) return {}
+  const { bindTo, param, controls, url } = publishes
   if (typeof bindTo !== 'string' || typeof param !== 'string') return {}
   return {
     'data-publishes-bind-to': bindTo,

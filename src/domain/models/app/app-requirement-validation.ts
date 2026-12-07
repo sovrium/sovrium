@@ -195,8 +195,7 @@ export const validateApprovalActionRequirement = (app: {
   // Every step a run can reach: an approval inside a `loop` body or a
   // `path` branch waits on a signed-in approver exactly like a top-level one,
   // and so does one declared as an `app.actions[]` template — a `$ref` is
-  // rewritten to its template before the run dispatches anything, and a
-  // template exposed through `aiAccess` runs with no automation at all.
+  // rewritten to its template before the run dispatches anything.
   const declared: ReadonlyArray<Action> = [
     ...(app.automations ?? []).flatMap((a) => a.actions),
     ...(app.actions ?? []).map((template) => template.action),

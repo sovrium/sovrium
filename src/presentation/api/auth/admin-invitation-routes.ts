@@ -6,10 +6,10 @@
  */
 
 import { Effect } from 'effect'
-import { InvitationTokenRepository } from '@/application/ports/repositories/auth/invitation-token-repository'
 import { Invitations as InvitationsService } from '@/application/ports/services/invitations'
 import { acceptInvitation as acceptInvitationUseCase } from '@/application/use-cases/auth/accept-invitation'
 import { issueAdminInvitation } from '@/application/use-cases/auth/admin-invitation'
+import { isInvitationTokenOpen } from '@/application/use-cases/auth/invitation-token-check'
 import { escapeHtmlAttribute } from '@/domain/kernel/sanitize/html-escaping'
 import { adminInviteUserResponseSchema } from '@/domain/models/api/auth/auth'
 import { resolvePasswordPolicy } from '@/domain/models/app/auth/password-policy'
@@ -310,12 +310,7 @@ const renderAcceptInvitationPage = (token: string, minPasswordLength: number): s
  * telling a legitimate invitee their link is dead.
  */
 const isInvitationOpenable = (token: string) =>
-  Effect.gen(function* () {
-    if (token.length === 0) return false
-    const repository = yield* InvitationTokenRepository
-    const invitation = yield* repository.findByToken(token)
-    return invitation !== undefined && invitation.expiresAt.getTime() > Date.now()
-  }).pipe(
+  isInvitationTokenOpen(token).pipe(
     Effect.tapCause((cause) =>
       Effect.sync(() =>
         logError('[admin-invitation] accept-invitation page token check failed', cause)

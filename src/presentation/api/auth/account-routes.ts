@@ -33,6 +33,7 @@ import { relatedValuesRefusedTo } from '@/domain/models/app/tables/lookup-link-s
 import { toManyLinksRefusedTo } from '@/domain/models/app/tables/related-field-read-service'
 import { chainAccountAvatarRoutes } from '@/presentation/api/auth/account-avatar-routes'
 import { chainAdminUserExportRoutes } from '@/presentation/api/auth/admin-user-export-routes'
+import { chainConnectedAppsRoutes } from '@/presentation/api/auth/connected-apps-routes'
 import { exportPersonData } from '@/presentation/api/auth/person-data-export'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import {
@@ -61,6 +62,8 @@ import type { Context, Hono } from 'hono'
  *   - `POST /api/account/delete`          — GDPR Art. 17 (D5)
  *   - `POST /api/account/purge-due`       — runs the D3 hard-delete scheduler
  *   - `POST /api/account/retention-due`   — runs the activity-log retention sweep
+ *   - `GET|DELETE /api/account/connected-apps[/{id}]` — the caller's AI client
+ *                                           connections (`connected-apps-routes.ts`)
  *
  * `export`, `pending-erasure`, and `delete` operate only on the authenticated
  * caller. There is no
@@ -351,7 +354,11 @@ export function chainAccountRoutes<T extends Hono>(
   app: App,
   avatarStore: AvatarProfileStore
 ): T {
-  return chainAdminUserExportRoutes(chainAccountAvatarRoutes(honoApp, app, avatarStore), app)
+  const withConnectedApps = chainConnectedAppsRoutes(honoApp, app)
+  return chainAdminUserExportRoutes(
+    chainAccountAvatarRoutes(withConnectedApps, app, avatarStore),
+    app
+  )
     .get('/api/account/export', async (c) => handleExport(c, app))
     .get('/api/account/pending-erasure', async (c) => handlePendingErasure(c))
     .post('/api/account/delete', async (c) => handleDelete(c, app))

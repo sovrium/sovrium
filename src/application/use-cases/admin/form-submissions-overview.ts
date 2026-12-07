@@ -24,6 +24,7 @@ import {
   type AdminFormsDatabaseError,
 } from '@/application/ports/repositories/forms/admin-forms-repository'
 import { decodeSafe } from '@/domain/kernel/config-parsing/decode'
+import { parseJsonRecord } from '@/domain/kernel/format/json-text'
 import { formSubmissionDetailResponseSchema } from '@/domain/models/api/admin/forms/submission-detail'
 import { formsSubmissionsBulkResponseSchema } from '@/domain/models/api/admin/forms/submissions-bulk'
 import {
@@ -96,16 +97,11 @@ export function encodeSubmissionsCursor(submittedAt: string, id: string): string
 export function decodeSubmissionsCursor(
   cursor: string
 ): { readonly submittedAt: string; readonly id: string } | null {
-  try {
-    const decoded = JSON.parse(Buffer.from(cursor, 'base64').toString('utf8')) as {
-      readonly submittedAt?: unknown
-      readonly id?: unknown
-    }
-    if (typeof decoded.submittedAt !== 'string' || typeof decoded.id !== 'string') return null
-    return { submittedAt: decoded.submittedAt, id: decoded.id }
-  } catch {
-    return null
-  }
+  const decoded = parseJsonRecord(Buffer.from(cursor, 'base64').toString('utf8'))
+  const submittedAt = decoded?.['submittedAt']
+  const id = decoded?.['id']
+  if (typeof submittedAt !== 'string' || typeof id !== 'string') return null
+  return { submittedAt, id }
 }
 
 // ─── Submissions-list use case ───────────────────────────────────────────────

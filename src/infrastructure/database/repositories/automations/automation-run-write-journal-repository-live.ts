@@ -82,7 +82,7 @@ const appendOnce = async (
 ): Promise<string | undefined> => {
   const table = dialect.sql.systemTableRef('automation_run_writes')
   const id = crypto.randomUUID()
-  const stamp = dialect.kind === 'sqlite' ? sql`${Date.now()}` : sql`now()`
+  const stamp = dialect.sql.nowTimestamp()
   const rows = await executeRawOn(
     dialect.kind,
     db,

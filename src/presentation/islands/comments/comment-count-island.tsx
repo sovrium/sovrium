@@ -5,7 +5,8 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { useQuery } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
+import { fetchCoalesced } from '../runtime/coalesced-read'
 import type { ReactElement } from 'react'
 
 /**
@@ -47,6 +48,34 @@ interface CommentsListResponse {
   }
 }
 
+/**
+ * The record's comment count: read once on mount, with a plain request shared
+ * with any identical one in flight. No query cache: the figure is one number,
+ * and the query observer would weigh more than the island. No write of the page
+ * changes it (comments are no table's rows), so nothing registers it for a
+ * re-read. A refused or failed read is zero, matching the anti-enumeration 404
+ * of the comments list.
+ */
+function useCommentCount(tableName: string | undefined, recordId: string | undefined): number {
+  const [count, setCount] = useState(0)
+  useEffect(() => {
+    if (!tableName || !recordId) return undefined
+    const state = { live: true }
+    void fetchCoalesced(`/api/tables/${tableName}/records/${recordId}/comments?limit=1&offset=0`)
+      .then(async (response) =>
+        response.ok ? ((await response.json()) as CommentsListResponse) : undefined
+      )
+      .catch(() => undefined)
+      .then((data) => {
+        if (state.live) setCount(data?.pagination?.total ?? data?.comments?.length ?? 0)
+      })
+    return () => {
+      state.live = false
+    }
+  }, [tableName, recordId])
+  return count
+}
+
 function resolveCountLabel(
   count: number,
   format: string,
@@ -66,27 +95,7 @@ export default function CommentCountIsland({
   emptyTextWasCustomized,
   'data-testid': testId,
 }: CommentCountIslandProps): ReactElement {
-  const enabled = Boolean(tableName && recordId)
-  const { data } = useQuery<CommentsListResponse>({
-    // Stable key shape — see TanStack Query best practices for query-key conventions.
-    queryKey: ['comment-count', tableName, recordId],
-    enabled,
-    queryFn: async () => {
-      const response = await fetch(
-        `/api/tables/${tableName}/records/${recordId}/comments?limit=1&offset=0`,
-        { credentials: 'include' }
-      )
-      if (!response.ok) {
-        // Permission denial / not found surfaces as zero; matches the
-        // anti-enumeration 404 contract on the comments list endpoint.
-        return { comments: [], pagination: { total: 0, limit: 1, offset: 0, hasMore: false } }
-      }
-      return (await response.json()) as CommentsListResponse
-    },
-    staleTime: 30_000,
-  })
-
-  const count = data?.pagination?.total ?? data?.comments?.length ?? 0
+  const count = useCommentCount(tableName, recordId)
   const label = resolveCountLabel(count, format, emptyText, emptyTextWasCustomized)
 
   return (

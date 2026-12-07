@@ -40,27 +40,6 @@ import type { BootLedgerStats } from '@/application/ports/repositories/admin/boo
 /** A snapshot as this module sees it: an opaque JSON document. */
 export type Snapshot = Readonly<Record<string, unknown>>
 
-/**
- * JSON with every object's keys in sorted order, recursively.
- *
- * The hash is taken over this, and an unstable serialisation is the single
- * failure that turns the whole surface into noise: two boots of the same
- * configuration would hash differently, every restart would write a row, and
- * the timeline would become a log of process supervision.
- *
- * Arrays keep their order — position is meaning in `tables[]` and `pages[]`,
- * and sorting them would make a re-ordered config look unchanged.
- */
-export const canonicalJson = (value: unknown): string => {
-  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null'
-  if (Array.isArray(value)) return `[${value.map((item) => canonicalJson(item)).join(',')}]`
-  const entries = Object.entries(value as Record<string, unknown>)
-    .filter(([, item]) => item !== undefined)
-    .toSorted(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
-    .map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`)
-  return `{${entries.join(',')}}`
-}
-
 /** One leaf of a snapshot: its dotted path and its serialised scalar. */
 type Leaf = readonly [path: string, value: string]
 

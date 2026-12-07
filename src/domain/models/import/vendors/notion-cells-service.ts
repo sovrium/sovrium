@@ -35,6 +35,7 @@
  */
 
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+import { isValidEmail } from '@/domain/kernel/sanitize/email-validation'
 import type { CanonicalValue } from '../canonical-base'
 import type { SnapshotAsset } from '../snapshot-manifest'
 
@@ -66,8 +67,6 @@ type Read = (
 
 const listOf = (value: unknown): readonly unknown[] => (Array.isArray(value) ? value : [])
 
-const EMAIL = /^[^\s@]+@[^\s@]+$/
-
 /**
  * The key a file of a page property is downloaded under: the page, the
  * property and the file's position. Notion files carry no id, and their URL
@@ -97,7 +96,7 @@ export const notionPersonOf = (user: unknown): NotionPerson | undefined => {
   if (!isRecord(user)) return undefined
   const person = isRecord(user['person']) ? user['person'] : undefined
   const email = person?.['email']
-  if (typeof email !== 'string' || !EMAIL.test(email)) return undefined
+  if (typeof email !== 'string' || !isValidEmail(email)) return undefined
   const { name } = user
   return typeof name === 'string' && name !== '' ? { email, name } : { email }
 }

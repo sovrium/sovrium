@@ -31,6 +31,7 @@
 import { Effect } from 'effect'
 import { removeBucketFile } from '@/application/use-cases/buckets/bucket-file-programs'
 import { judgeStoredBucketFile } from '@/application/use-cases/buckets/file-rule-judgement'
+import { forgetImageVariants } from '@/application/use-cases/buckets/image-variants'
 import {
   resolveDownloadBucket,
   resolveUploadBucket,
@@ -49,7 +50,6 @@ import {
   isFilePublic,
   resolveStoragePublicAccess,
 } from '@/domain/models/process-env/storage/storage-public-access'
-import { evictTransformCacheForKey } from '@/infrastructure/storage/transform-cache'
 import { planDownload, type DownloadCacheScope } from '@/presentation/api/buckets/download-response'
 import { createHandleListBucketFiles } from '@/presentation/api/buckets/file-listing'
 import { deleteFailureResponse } from '@/presentation/api/buckets/file-writes'
@@ -62,6 +62,7 @@ import { defaultWriteGrant, deleteRefusal } from '@/presentation/api/buckets/wri
 import { acceptsUploadBody } from '@/presentation/api/middleware/request-body-limit'
 import { storageErrorBody, notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import { answerFailures, runHandlerEffect } from '@/presentation/api/runtime/run-effect'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type {
@@ -102,7 +103,7 @@ function createHandleGetBucketFile(app: App) {
     // the storage key as public. Either short-circuits the read gate: the
     // documented model associates `permissions.download` with the private row,
     // so a declared `download` does not narrow a public bucket.
-    if (isPublicBucketFile(bucket, isFilePublic(resolveStoragePublicAccess(process.env), key))) {
+    if (isPublicBucketFile(bucket, isFilePublic(resolveStoragePublicAccess(requestEnv(c)), key))) {
       return answerDownload(c, key, bucket)
     }
 
@@ -147,7 +148,7 @@ function createHandleGetBucketFile(app: App) {
 const downloadCacheScope = (bucket: Bucket): DownloadCacheScope =>
   isSharedCacheableBucket(bucket) ? 'shared' : 'reader'
 
-/** Serve a download no gate stands before: only a cache miss runs a program. */
+/** Serve a download no gate stands before: only a refusal answers without a program. */
 const answerDownload = (c: Context, key: string, bucket: Bucket): Promise<Response> | Response => {
   const download = planDownload(c, key, bucket.name, downloadCacheScope(bucket))
   return Effect.isEffect(download) ? runHandlerEffect(c, download) : download
@@ -268,7 +269,7 @@ function createHandleDeleteBucketFile(app: App) {
           // The file is gone from storage — drop every cached transform derived from
           // its key so a later download (with or without transform params) returns
           // 404 instead of serving stale cached transformed bytes.
-          evictTransformCacheForKey(key)
+          yield* forgetImageVariants(key)
 
           return c.body(null, 204)
         })

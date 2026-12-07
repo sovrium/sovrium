@@ -29,7 +29,7 @@ import { triggerSignatureEventAutomations } from '@/application/use-cases/automa
 import { sweepSignatureRequests } from '@/application/use-cases/signatures/end-signature-request'
 import { remindAwaitingSigners } from '@/application/use-cases/signatures/reminders-sweep'
 import { roadRecordWriter } from '@/application/use-cases/signatures/road-record-writer'
-import { logDebug, logError, logInfo } from '@/infrastructure/logging/logger'
+import { logError, logInfo } from '@/infrastructure/logging/logger'
 import { withDevTimelineClock } from '@/infrastructure/process/dev-timeline-clock'
 import { resolveOperatorTimezone } from '@/infrastructure/process/operator-timezone'
 import type { App } from '@/domain/models/app'
@@ -57,7 +57,10 @@ const remindOnce = (app: App, when: 'boot' | 'scheduled') =>
     Effect.catchCause(() => Effect.void)
   )
 
-/** One sweep and the automations of its moves; its failure logged and absorbed, the next tick retries. */
+/**
+ * One sweep and the automations of its moves: a line when it moved a request,
+ * nothing when it moved none; its failure logged and absorbed, the next tick retries.
+ */
 const sweepOnce = (app: App, when: 'boot' | 'scheduled') =>
   // On the development timeline when `SOVRIUM_DEV_CLOCK` pins one, as the evidence sweep.
   withDevTimelineClock(sweepSignatureRequests(roadRecordWriter, app)).pipe(
@@ -73,10 +76,11 @@ const sweepOnce = (app: App, when: 'boot' | 'scheduled') =>
       )
     ),
     Effect.tap((moves) =>
-      Effect.sync(() => {
-        const message = `[signature-requests] ${when} sweep moved ${String(moves.length)} request(s)`
-        return moves.length === 0 ? logDebug(message) : logInfo(message)
-      })
+      moves.length === 0
+        ? Effect.void
+        : Effect.sync(() =>
+            logInfo(`[signature-requests] ${when} sweep moved ${String(moves.length)} request(s)`)
+          )
     ),
     Effect.tapCause((cause) =>
       Effect.sync(() => logError(`[signature-requests] ${when} sweep failed`, cause))

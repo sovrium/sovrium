@@ -55,6 +55,7 @@ The invitee lands on the console Overview if their role opens the console. Any o
 - Revoking an invitation whose account was already signed in to another way bans it and ends its sessions and API keys. An administrator can lift the ban.
 - An invitation sent by an earlier version, or resent in place of one, does not record whether it created its account. Revoking it bans an account with no way in instead of removing it.
 - A revoke that would leave no administrator able to sign in answers `409`.
+- When revoking or declining an invitation bans its account, the audit log records the ban as "Banned a user", with no end date. Its `metadata.cause` says whether a revoke (`invitation_revoked`, done by the administrator) or a decline (`invitation_declined`, done by the invited account) caused it. A revoke that removes the account records no ban.
 - With sign-up open, the address can then sign up like anyone else, with none of the invitation's role or access.
 
 :::

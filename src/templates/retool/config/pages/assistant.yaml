@@ -1,7 +1,8 @@
 # The support desk's assistant: ask it about an order, a customer or a refund
 # and it answers from the records and the return policy, citing each order by
-# its reference. It reads and never writes. It needs AI_PROVIDER in .env;
-# without it the chat says the assistant is not set up.
+# its reference. It reads as the person asking and leaves changes to a person.
+# It needs AI_PROVIDER in .env; without it the chat says the assistant is not
+# set up.
 name: assistant
 path: /assistant
 access:

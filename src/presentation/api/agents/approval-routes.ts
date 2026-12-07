@@ -39,7 +39,9 @@
  */
 
 import { Effect } from 'effect'
+import { ProcessEnv } from '@/application/ports/services/process-env'
 import { readAgentDay } from '@/application/use-cases/agents/agent-daily-budget'
+import { listKeptApprovals, readKeptApproval } from '@/application/use-cases/agents/kept-approvals'
 import { readMemberAllowance } from '@/application/use-cases/agents/member-allowance'
 import { getUserRoleColumn } from '@/application/use-cases/tables/user-role'
 import {
@@ -74,7 +76,6 @@ import {
   type Decision,
 } from './approval-decision'
 import { answerApproval, answerApprovals } from './approval-presenter'
-import { listKeptApprovals, readKeptApproval } from './approval-store-access'
 import { countedMember } from './member-allowance-gate'
 import type { App } from '@/domain/models/app'
 import type { Agent } from '@/domain/models/app/agents/agent'
@@ -192,7 +193,7 @@ const handleExecute = (app: App | undefined) =>
       // loud-fail path for an explicitly-misconfigured provider is enforced at
       // startup, so a booted server with an unset `AI_PROVIDER` is unambiguously
       // the inert case.
-      if (!isAiProviderConfigured(process.env)) {
+      if (!isAiProviderConfigured(yield* ProcessEnv)) {
         return c.json(
           errorBody({
             error: 'AI provider not configured — the assistant is currently unavailable.',
@@ -202,7 +203,7 @@ const handleExecute = (app: App | undefined) =>
         )
       }
 
-      const gateResponse = checkExecutionGates(c, agent)
+      const gateResponse = yield* checkExecutionGates(c, agent)
       if (gateResponse) return gateResponse
 
       const body = yield* readExecuteBody(c)

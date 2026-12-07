@@ -277,25 +277,6 @@ export const stepWalkerOf = (app: unknown): StepWalker => {
   }
 }
 
-/** Whether `aiAccess` offers the entity to AI clients: `true`, or any object form. */
-export const offersToAi = (access: unknown): boolean => access === true || isRecord(access)
-
-/**
- * The variables of an action template offered to AI clients, as a client runs
- * it: each parameter (its whitelist and its variables) is the value the client
- * sends, read as run data (`{{name}}`), whatever default the template declares.
- */
-export const offeredTemplateVars = (template: RawRecord): Readonly<Record<string, string>> => {
-  const access = isRecord(template['aiAccess']) ? template['aiAccess'] : {}
-  const whitelist = Array.isArray(access['whitelistFields'])
-    ? access['whitelistFields'].map(String)
-    : []
-  const variables = isRecord(template['variables']) ? Object.keys(template['variables']) : []
-  return Object.fromEntries(
-    [...new Set([...whitelist, ...variables])].map((name) => [name, `{{${name}}}`])
-  )
-}
-
 /** How a refusal names the templates and automations a step was reached through. */
 export const describeThrough = (through: readonly StepOwner[]): string =>
   through.length === 0

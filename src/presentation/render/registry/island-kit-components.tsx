@@ -51,13 +51,14 @@ import { resolveInterpreterStringOverrides } from '@/domain/models/app/languages
 import { buildFilterExpression } from '@/presentation/design/filter-expression'
 import { StaticMarkup } from '@/presentation/design/static-markup'
 import { hostComponentType } from '@/presentation/render/registry/island-host-attributes'
+import { keyOf } from '@/presentation/render/resolve/component-rewrite'
 import {
   isOpenSpecimen,
   openDateRangePanelElement,
 } from '@/presentation/render/resolve/open-specimen-markup'
 import { pageLocaleOf } from '../i18n/page-locale'
 import { IslandSkeleton } from './island-kit-skeleton'
-import type { ComponentRenderer, DispatchableComponentType } from './component-dispatch-config'
+import type { ComponentRegistry, ComponentRenderer } from './component-dispatch-config'
 import type { FilterBarCondition, FilterBarField } from '@/presentation/design/filter-expression'
 
 /** The element props every placeholder threads onto its marker. */
@@ -67,13 +68,12 @@ interface MarkerProps {
   readonly testId?: string
 }
 
-/** Coerce `component` to the record shape the field lookups below expect. */
-const asRecord = (component?: unknown): Record<string, unknown> =>
-  (component ?? {}) as Record<string, unknown>
-
-/** Read a component-level field, falling back to the author's `props` bag. */
-const pick = (c: Record<string, unknown>, rawProps: unknown, key: string): unknown =>
-  c[key] ?? (rawProps as Record<string, unknown> | undefined)?.[key]
+/**
+ * Read a component-level field, falling back to the author's `props` bag. Read
+ * by name: the same key may be declared on the type or spelled only in `props`.
+ */
+const pick = (c: object | undefined, rawProps: unknown, key: string): unknown =>
+  keyOf(c, key) ?? keyOf(rawProps, key)
 
 /** Drop the keys the island has no use for, so the serialised bag stays small. */
 const defined = (entries: Record<string, unknown>): Record<string, unknown> =>
@@ -87,8 +87,12 @@ const markerOf = (elementProps: Record<string, unknown>): MarkerProps =>
     testId: elementProps['data-testid'],
   }) as MarkerProps
 
-const richTextEditorComponent: ComponentRenderer = ({ component, rawProps, elementProps }) => {
-  const c = asRecord(component)
+const richTextEditorComponent: ComponentRenderer<'rich-text-editor'> = ({
+  component,
+  rawProps,
+  elementProps,
+}) => {
+  const c = component
   const props = defined({
     label: pick(c, rawProps, 'label'),
     name: pick(c, rawProps, 'name'),
@@ -116,8 +120,12 @@ const richTextEditorComponent: ComponentRenderer = ({ component, rawProps, eleme
   )
 }
 
-const codeEditorComponent: ComponentRenderer = ({ component, rawProps, elementProps }) => {
-  const c = asRecord(component)
+const codeEditorComponent: ComponentRenderer<'code-editor'> = ({
+  component,
+  rawProps,
+  elementProps,
+}) => {
+  const c = component
   const props = defined({
     label: pick(c, rawProps, 'label'),
     name: pick(c, rawProps, 'name'),
@@ -151,14 +159,14 @@ const codeEditorComponent: ComponentRenderer = ({ component, rawProps, elementPr
   )
 }
 
-const dateRangePickerComponent: ComponentRenderer = ({
+const dateRangePickerComponent: ComponentRenderer<'date-range-picker'> = ({
   component,
   rawProps,
   elementProps,
   currentLang,
   languages,
 }) => {
-  const c = asRecord(component)
+  const c = component
   const props = defined({
     uiStrings: resolveInterpreterStringOverrides(['dateRangePicker.'], currentLang, languages),
     locale: pageLocaleOf(currentLang, languages),
@@ -244,27 +252,27 @@ const openingExpression = (conditions: unknown, fields: unknown, combinator: unk
  * to read otherwise, and that is the exact moment the channel was written for.
  * Rendering it here costs one hidden input and closes the window completely.
  */
-const filterBarComponent: ComponentRenderer = ({
+const filterBarComponent: ComponentRenderer<'filter-bar'> = ({
   component,
   rawProps,
   elementProps,
   currentLang,
   languages,
 }) => {
-  const c = asRecord(component)
-  const publishes = asRecord(pick(c, rawProps, 'publishes'))
+  const c = component
+  const publishes = pick(c, rawProps, 'publishes')
   const props = defined({
     // Flattened: the island takes the channel, not the declaration that wraps
     // it. `publishes` exists in the schema so a reader can see WHAT the key is
     // for; the island only ever needs the string.
-    bindTo: publishes['bindTo'],
-    url: publishes['url'],
+    bindTo: keyOf(publishes, 'bindTo'),
+    url: keyOf(publishes, 'url'),
     fields: pick(c, rawProps, 'fields'),
     conditions: pick(c, rawProps, 'conditions'),
     combinator: pick(c, rawProps, 'combinator'),
     allowAdd: pick(c, rawProps, 'allowAdd'),
     // Present only for a reader shown presence: `gatePresenceChoices` drops it otherwise.
-    online: c['online'],
+    online: c?.online,
     // The add control and chip names in the page language, where they differ from English.
     uiStrings: resolveInterpreterStringOverrides(['filterBar.'], currentLang, languages),
   })
@@ -295,7 +303,7 @@ const filterBarComponent: ComponentRenderer = ({
 }
 
 /** The four kit-addition island placeholders, spread into `islandComponents`. */
-export const islandKitComponents: Partial<Record<DispatchableComponentType, ComponentRenderer>> = {
+export const islandKitComponents: ComponentRegistry = {
   'rich-text-editor': richTextEditorComponent,
   'code-editor': codeEditorComponent,
   'date-range-picker': dateRangePickerComponent,

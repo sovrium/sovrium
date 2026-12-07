@@ -35,9 +35,7 @@ import {
 } from './app-requirement-validation'
 import { AssetsSchema } from './assets'
 import { AuthSchema } from './auth'
-import { validateAllAiAccessRules } from './auth/ai-access-validation'
 import { AutomationsSchema } from './automations'
-import { validateNoAiRoadToInstance } from './automations/ai-instance-road-validation'
 import { BadgeSchema } from './badge'
 import { BucketsSchema } from './buckets'
 import { validateFieldBucketReferences } from './buckets/field-bucket-reference-validation'
@@ -66,6 +64,7 @@ import { RedirectsSchema } from './redirects'
 import { SignaturesSchema } from './signatures'
 import { SystemSourceCatalogSchema } from './system-sources'
 import { TablesSchema } from './tables'
+import { validateNoReservedTablePrefixes } from './tables/reserved-prefix-validation'
 import { VersionSchema } from './version'
 
 /**
@@ -449,13 +448,8 @@ export const AppSchema = Schema.Struct({
   Schema.check(Schema.makeFilter(validateFormTriggerReferences)),
   Schema.check(Schema.makeFilter(validateAutomationFailureReferences)),
   Schema.check(Schema.makeFilter((app) => validateAllFormsReferences(app))),
-  // The AI-access rules, then the AI roads to an `instance` action, in one filter.
-  Schema.check(
-    Schema.makeFilter((app) => {
-      const offered = validateAllAiAccessRules(app)
-      return offered === true ? validateNoAiRoadToInstance(app) : offered
-    })
-  ),
+  // A user table never takes a prefix the engine's internal tools claim.
+  Schema.check(Schema.makeFilter(validateNoReservedTablePrefixes)),
   // A page AI button names its own missing `auth` before the agents' rule does.
   Schema.check(
     Schema.makeFilter((app) => {

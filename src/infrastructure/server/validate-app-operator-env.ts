@@ -9,6 +9,8 @@ import { Data, Effect } from 'effect'
 import { disabledActionsRefusal } from '@/application/use-cases/automations/disabled-action-kinds'
 import { shortRelayTokenRefusal } from '@/domain/models/app/automations/trigger/email-trigger-validation'
 import { fileFieldNames } from '@/domain/models/app/forms/form-access-link-service'
+import { resolveInterpreterString } from '@/domain/models/app/languages/translation-resolver'
+import { withBuiltInSignInPage } from '@/domain/models/app/pages/built-in-sign-in-page-service'
 import { withRowRuleExemptions } from '@/domain/models/app/tables/row-rule-exemption-service'
 import { parseApiKeysSwitch } from '@/domain/models/process-env/api-keys-switch'
 import {
@@ -107,13 +109,24 @@ const withOperatorSwitches = <A extends App>(
 }
 
 /**
+ * `app` with the engine's sign-in page at its sign-in path when sign-in is on
+ * and no page of the app answers there, worded in the app's default language
+ * (`built-in-sign-in-page-service.ts`).
+ */
+const withSignInPage = <A extends App>(app: A): A =>
+  withBuiltInSignInPage(app, (key) =>
+    resolveInterpreterString(key, app.languages?.default, app.languages)
+  )
+
+/**
  * The app a listener runs: the operator's switches applied
- * ({@link withOperatorSwitches}) and each row rule carrying the roles it
- * exempts. ONE derivation for every path that hands an app to a listener — a
- * boot, a restart, a static build's render and a `--watch` hot swap — so none
- * can serve the configuration without them.
+ * ({@link withOperatorSwitches}), each row rule carrying the roles it
+ * exempts, and the engine's sign-in page where the app declares none. ONE
+ * derivation for every path that hands an app to a listener — a boot, a
+ * restart, a static build's render and a `--watch` hot swap — so none can
+ * serve the configuration without them.
  */
 export const operatorRunnableApp = <A extends App>(
   app: A,
   env: Readonly<Record<string, string | undefined>>
-): A => withRowRuleExemptions(withOperatorSwitches(app, env))
+): A => withSignInPage(withRowRuleExemptions(withOperatorSwitches(app, env)))

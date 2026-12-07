@@ -22,6 +22,7 @@ import { withOwnTablesOnly } from '@/domain/models/app/tables/source-service'
 import { resolvePurgeTableAuthorship } from './account-purge-authorship'
 import { purgeDueAccounts } from './account-purge-sweep'
 import { purgeExpiredActivityLogs } from './activity-log-retention'
+import { purgeExpiredAnalyticsEvents } from './analytics-retention'
 import { purgeExpiredAuthRows } from './auth-expired-rows-sweep'
 import { pruneExpiredAutomationRuns } from './automation-run-retention'
 import { Database } from './drizzle/layer'
@@ -46,6 +47,10 @@ export const RetentionSweepsLive = Layer.effect(
         sweep('table retention', () => purgeExpiredTableRows(database, app)),
       purgeReadNotifications: (app) =>
         sweep('notification retention', () => purgeReadNotifications(database.client, app)),
+      purgeExpiredAnalyticsEvents: (appName, retentionDays) =>
+        sweep('analytics retention', () =>
+          purgeExpiredAnalyticsEvents(database, appName, retentionDays)
+        ),
       purgeExpiredActivityLogs: sweep('activity-log retention', () =>
         purgeExpiredActivityLogs(database)
       ),

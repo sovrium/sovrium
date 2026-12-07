@@ -6,6 +6,7 @@
  */
 
 import { Effect } from 'effect'
+import { ProcessEnv } from '@/application/ports/services/process-env'
 import { StorageService } from '@/application/ports/services/storage-service'
 import { judgeStoredBucketFiles } from '@/application/use-cases/buckets/file-rule-judgement'
 import { logError } from '@/infrastructure/logging/logger'
@@ -56,9 +57,10 @@ const reachableInPage = (
 ) =>
   Effect.gen(function* () {
     const rows = yield* storage.catalogBuckets(keys)
+    const env = yield* ProcessEnv
     const reached = keys
       .map((key) => ({ key, bucket: rows.get(key), recorded: rows.has(key) }))
-      .filter((entry) => starterMayReach(judge.app, judge.automation, entry, standing))
+      .filter((entry) => starterMayReach({ ...judge, env }, entry, standing))
     const admitted = yield* conditionAdmitted(judge, standing, reached)
     return reached.filter((entry) => admitted.has(entry.key)).map((entry) => entry.key)
   }).pipe(

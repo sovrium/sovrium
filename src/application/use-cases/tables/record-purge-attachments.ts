@@ -154,7 +154,7 @@ export const isFileKeyReferencedElsewhere = (
  */
 const deleteStoredObjects = (
   refs: readonly AttachmentRef[],
-  forgetDerivedVariants: (key: string) => void
+  forgetDerivedVariants?: (key: string) => void
 ) =>
   Effect.forEach(
     refs,
@@ -170,7 +170,7 @@ const deleteStoredObjects = (
         ),
         // effect-swallow: a file already gone must not block the purge of the record that named it
         Effect.ignoreCause,
-        Effect.andThen(Effect.sync(() => forgetDerivedVariants(key)))
+        Effect.andThen(Effect.sync(() => forgetDerivedVariants?.(key)))
       ),
     { discard: true }
   )
@@ -185,7 +185,7 @@ const deleteStoredObjects = (
 export function purgeStoredAttachments(
   scope: PurgeScope & {
     readonly row: Readonly<Record<string, unknown>>
-    readonly forgetDerivedVariants: (key: string) => void
+    readonly forgetDerivedVariants?: ((key: string) => void) | undefined
   }
 ) {
   const { app, tableName, row } = scope

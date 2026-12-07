@@ -44,6 +44,7 @@ import { resolveStorageSigningSecret } from '@/application/use-cases/buckets/sig
 import { decodeRecordId } from '@/domain/kernel/url/record-id-segment'
 import { SESSION_COOKIE_NAME } from '@/domain/models/app/auth/session-cookie'
 import { parseSetCookie } from '@/domain/models/app/auth/session-cookie-rotation-service'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import type { Context, Hono, MiddlewareHandler } from 'hono'
 
 /** The mark's name under a relaxed posture (a loopback bind). */
@@ -55,10 +56,13 @@ export const SECURE_SESSION_MARK_COOKIE = `__Host-${SESSION_MARK_COOKIE}`
 /** The attribute a page's region (whole document or partial) names the mark it was drawn under with. */
 export const SESSION_MARK_ATTRIBUTE = 'data-sovrium-mark'
 
-/** The key the marks are derived with: from the server's auth secret, under its own label, once. */
+/**
+ * The key the marks are derived with: from the server's auth secret, read from
+ * the environment of the first request that needs it, under its own label, once.
+ */
 let markSecret: Buffer | undefined
-const defaultMarkSecret = (): Buffer =>
-  (markSecret ??= createHmac('sha256', resolveStorageSigningSecret(process.env))
+const defaultMarkSecret = (c: Context): Buffer =>
+  (markSecret ??= createHmac('sha256', resolveStorageSigningSecret(requestEnv(c)))
     .update('sovrium-session-mark')
     .digest())
 
@@ -76,7 +80,7 @@ const marksOfTokens = (tokens: readonly string[], secret: Buffer): string =>
  * The mark of the session whose cookie holds `cookieValue` (decoded): a keyed
  * digest of the session token, the part before the cookie's signature.
  */
-export function sessionMarkOf(cookieValue: string, secret: Buffer = defaultMarkSecret()): string {
+export function sessionMarkOf(cookieValue: string, secret: Buffer): string {
   return marksOfTokens([tokenOf(cookieValue)], secret)
 }
 
@@ -184,10 +188,7 @@ const securePosture = (cookieHeader: string | undefined): boolean =>
  * or several, or clears every mark the request held when the page was drawn
  * for nobody. Anything else leaves the mark as it is.
  */
-export function markHeadersFor(
-  input: MarkInput,
-  secret: Buffer = defaultMarkSecret()
-): readonly string[] {
+export function markHeadersFor(input: MarkInput, secret: Buffer): readonly string[] {
   const session = input.responseSetCookies.findLast(
     (header) => baseName(parseSetCookie(header)?.name ?? '') === SESSION_COOKIE_NAME
   )
@@ -213,7 +214,7 @@ const pageMarks = new WeakMap<Context, string>()
  * signed-in reader, `''` otherwise. Returns it, for the page to name.
  */
 export function notePageSessionMark(c: Context, signedIn: boolean): string {
-  const mark = signedIn ? pageMarkOf(c.req.header('cookie')) : ''
+  const mark = signedIn ? pageMarkOf(c.req.header('cookie'), defaultMarkSecret(c)) : ''
   pageMarks.set(c, mark)
   return mark
 }
@@ -229,10 +230,7 @@ export function notePageSessionMark(c: Context, signedIn: boolean): string {
  * not read can never hold the mark still across a change of session. With a single
  * token, the usual case, it is that session's mark.
  */
-export function pageMarkOf(
-  cookieHeader: string | undefined,
-  secret: Buffer = defaultMarkSecret()
-): string {
+export function pageMarkOf(cookieHeader: string | undefined, secret: Buffer): string {
   const tokens = (cookieHeader ?? '').split(';').flatMap((pair) => {
     const separator = pair.indexOf('=')
     if (separator === -1 || baseName(pair.slice(0, separator).trim()) !== SESSION_COOKIE_NAME) {
@@ -249,7 +247,7 @@ const SHARED = /\bpublic\b/i
 
 /** The middleware, under the key `secret` gives: on the way out of every answer, the mark follows it. */
 const sessionMarkWith =
-  (secret: () => Buffer): MiddlewareHandler =>
+  (secret: (c: Context) => Buffer): MiddlewareHandler =>
   async (c, next) => {
     await next()
     if (c.res.status === 101) return
@@ -259,7 +257,7 @@ const sessionMarkWith =
         responseSetCookies: c.res.headers.getSetCookie(),
         pageMark: pageMarks.get(c),
       },
-      secret()
+      secret(c)
     )
     if (headers.length === 0) return
     headers.forEach((header) => c.header('Set-Cookie', header, { append: true }))
@@ -278,5 +276,5 @@ const sessionMarkWith =
  */
 export const mountSessionMark = (
   honoApp: Readonly<Hono>,
-  secret: () => Buffer = defaultMarkSecret
+  secret: (c: Context) => Buffer = defaultMarkSecret
 ): Readonly<Hono> => honoApp.use('*', sessionMarkWith(secret))

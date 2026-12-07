@@ -17,7 +17,7 @@ import {
 } from '@/domain/models/app/tables/table-derived-name-validation'
 
 /** The release from which a warned engine name is refused on every engine. */
-const REFUSED_FROM = '0.49.0'
+const REFUSED_FROM = '0.50.0'
 
 /** Where a warning says the engine holds the name. */
 const HELD: Readonly<Record<EngineHolding, string>> = {
@@ -67,7 +67,7 @@ export const engineNameStartRefusals = (
         `${relation.storedAs}, a name reserved for the engine on ${ENGINE_NAME[dialect]}, where it cannot be created. ${relation.rename}`
     )
 
-/** One warning per relation stored under a warned engine name (refused from 0.49.0). */
+/** One warning per relation stored under a warned engine name (refused from 0.50.0). */
 export const engineNameWarnings = (tables: ReadonlyArray<NamedTable>): readonly string[] =>
   warnedRelationsOf(tables).map(
     (relation) =>

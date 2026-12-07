@@ -43,9 +43,6 @@ views:
     sorts:
       - { field: email, direction: asc }
 
-# The assistant may read this table (config/agents/orders-assistant.yaml).
-aiAccess: true
-
 # The workflows add buyers; the team reads and corrects them; an admin
 # deletes one.
 # A viewer reads a buyer's email only, which is what names the buyer in the

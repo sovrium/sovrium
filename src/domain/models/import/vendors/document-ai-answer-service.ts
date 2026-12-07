@@ -19,6 +19,7 @@
  */
 
 import { Schema } from 'effect'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { documentFormOf, plainLabel, type DocumentQuestion } from './document-form-service'
 import type { CanonicalForm } from '../canonical-form'
 
@@ -94,15 +95,6 @@ const unfenced = (answer: string): string => {
   return (fenced?.[1] ?? answer).trim()
 }
 
-const parseJson = (text: string): unknown => {
-  try {
-    return JSON.parse(text) as unknown
-  } catch {
-    // Prose, or broken JSON: not a form, refused by the decode below.
-    return undefined
-  }
-}
-
 const decodeAnswer = Schema.decodeUnknownOption(DocumentAiAnswerSchema)
 
 /**
@@ -110,7 +102,8 @@ const decodeAnswer = Schema.decodeUnknownOption(DocumentAiAnswerSchema)
  * (not JSON, another shape, no question at all).
  */
 export const readDocumentAiAnswer = (answer: string): DocumentAiAnswer | undefined => {
-  const decoded = decodeAnswer(parseJson(unfenced(answer)))
+  // Prose, or broken JSON, parses to `undefined`: not a form, refused by the decode.
+  const decoded = decodeAnswer(parseJsonText(unfenced(answer)))
   if (decoded._tag === 'None') return undefined
   const questions = decoded.value.steps.flatMap((step) => step.questions)
   return questions.some((question) => plainLabel(question.label) !== '') ? decoded.value : undefined

@@ -47,7 +47,7 @@ export const storedApprovalCall = (
  */
 export const approvalCannotRun = (
   agent: Agent | undefined,
-  record: Pick<ApprovalRecord, 'action' | 'actionPayload'>,
+  record: Pick<ApprovalRecord, 'action' | 'actionPayload' | 'origin'>,
   app: App | undefined
 ): ApprovalExecution | undefined => {
   const notRun = (message: string): ApprovalExecution => ({
@@ -63,7 +63,11 @@ export const approvalCannotRun = (
   }
   if (!isAgentActionName(record.action)) return undefined
   const table = toolCallTable(record.actionPayload)
-  return agentToolRefusal(agent, { action: record.action, table }, app) === undefined
+  // A call asked for in a chat runs as the person who asked: her standing is
+  // judged when it runs, and the agent's tables and role are not read.
+  const answeringPerson = record.origin?.kind === 'chat'
+  return agentToolRefusal(agent, { action: record.action, table }, app, answeringPerson) ===
+    undefined
     ? undefined
     : notRun(
         'The agent no longer holds this action or this table, so the approved call did not run.'

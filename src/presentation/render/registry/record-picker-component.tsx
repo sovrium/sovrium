@@ -20,7 +20,7 @@ import {
   resolveInterpreterStringOverrides,
 } from '@/domain/models/app/languages/translation-resolver'
 import { hostComponentType } from '@/presentation/render/registry/island-host-attributes'
-import { asRecord, baseProps, pickFromComponent } from './island-form-props'
+import { baseProps, pickFromComponent } from './island-form-props'
 import type { ComponentRenderer } from './component-dispatch-config'
 import type { ElemProps, RawProps } from './island-form-props'
 
@@ -39,8 +39,8 @@ import type { ElemProps, RawProps } from './island-form-props'
  * read, not by the island, so a caller who edits the request cannot widen the
  * candidate set past it.
  */
-function buildRecordPickerProps(rawProps: RawProps, elementProps: ElemProps, component?: unknown) {
-  const c = asRecord(component)
+function buildRecordPickerProps(rawProps: RawProps, elementProps: ElemProps, component?: object) {
+  const c = component
   return {
     dataSource: pickFromComponent(c, rawProps, 'dataSource'),
     allowCreate: pickFromComponent(c, rawProps, 'allowCreate'),

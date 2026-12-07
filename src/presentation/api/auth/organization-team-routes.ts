@@ -32,9 +32,13 @@
 
 import { Data, Effect } from 'effect'
 import { type Context, type Hono } from 'hono'
-import { OrganizationTeamRepository } from '@/application/ports/repositories/auth/organization-team-repository'
+import {
+  breachedTeamCapacity,
+  isExistingTeamMember,
+  listManagedTeamMembers,
+  readOrganizationTeam,
+} from '@/application/use-cases/auth/organization-teams'
 import { teamMembersResponseSchema, teamResponseSchema } from '@/domain/models/api/auth/auth'
-import { isAdminRole } from '@/domain/models/app/auth/permission-evaluation'
 import { notFoundBody } from '@/presentation/api/runtime/auth-helpers'
 import {
   answerFailures,
@@ -124,39 +128,22 @@ const handleGetTeam = async (authInstance: AuthInstance, c: Context): Promise<Re
     c,
     answerFailures(
       c,
-      Effect.map(
-        OrganizationTeamRepository.use((repository) => repository.findTeamById(teamId)),
-        (team) =>
-          team
-            ? shapedJson(
-                c,
-                {
-                  ...team,
-                  createdAt: team.createdAt.toISOString(),
-                  updatedAt: team.updatedAt.toISOString(),
-                },
-                teamResponseSchema
-              )
-            : c.json(notFoundBody('Team not found'), 404)
+      Effect.map(readOrganizationTeam(teamId), (team) =>
+        team
+          ? shapedJson(
+              c,
+              {
+                ...team,
+                createdAt: team.createdAt.toISOString(),
+                updatedAt: team.updatedAt.toISOString(),
+              },
+              teamResponseSchema
+            )
+          : c.json(notFoundBody('Team not found'), 404)
       )
     )
   )
 }
-
-/**
- * True when the session user is the organization owner (or admin).
- *
- * Better Auth's `listTeamMembers` requires the caller to be a member of the
- * team being queried. An organization owner managing teams legitimately needs
- * to list any team's members (e.g. to confirm an `add-team-member` succeeded),
- * so the owner is allowed a direct-query fallback.
- */
-const isOrganizationManager = (userId: string) =>
-  OrganizationTeamRepository.use((repository) => repository.findOrganizationRole(userId)).pipe(
-    // NOTE: this is the Better Auth ORGANIZATION role namespace, not Sovrium's
-    // RBAC role — `isAdminRole` is used for the literal, not for the semantics.
-    Effect.map((role) => role === 'owner' || isAdminRole(role))
-  )
 
 /**
  * Handle `GET /list-team-members` with an org-manager fallback.
@@ -193,13 +180,9 @@ const handleListTeamMembers = async (authInstance: AuthInstance, c: Context): Pr
     answerFailures(
       c,
       Effect.gen(function* () {
-        if (!(yield* isOrganizationManager(userId))) return enveloped
+        const rows = yield* listManagedTeamMembers(userId, c.req.query('teamId'))
+        if (rows === undefined) return enveloped
 
-        const teamId = c.req.query('teamId')
-        if (!teamId) return enveloped
-
-        const repository = yield* OrganizationTeamRepository
-        const rows = yield* repository.listTeamMembers(teamId)
         return yield* respondWith(
           c,
           Effect.succeed({
@@ -214,47 +197,6 @@ const handleListTeamMembers = async (authInstance: AuthInstance, c: Context): Pr
     )
   )
 }
-
-/**
- * Resolve the configured `maxMembers` limit for a team.
- *
- * Sovrium "groups" (`app.auth.groups[]`) are materialised as Better Auth
- * "teams" matched by name. A group MAY declare an optional `maxMembers` cap —
- * a Sovrium-specific extension with no native Better Auth equivalent. Returns
- * `undefined` when the team is unknown or its group declares no limit (the
- * group then allows unlimited members).
- */
-const resolveMaxMembers = (teamId: string, app: App) =>
-  Effect.gen(function* () {
-    const groups = app.auth?.groups ?? []
-    if (groups.length === 0) return undefined
-
-    const repository = yield* OrganizationTeamRepository
-    const team = yield* repository.findTeamById(teamId)
-    const teamName = team?.name
-    if (!teamName) return undefined
-
-    return groups.find((group) => group.name === teamName)?.maxMembers
-  })
-
-/**
- * Resolve the configured `maxMembers` cap when the team is already at (or
- * over) capacity, otherwise `undefined`.
- *
- * Returns the cap value only when an add would breach it — callers use the
- * presence of a number to decide whether to reject the request. A team with
- * no declared `maxMembers` (or with spare capacity) yields `undefined`.
- */
-const capacityExceededLimit = (teamId: string, app: App) =>
-  Effect.gen(function* () {
-    const maxMembers = yield* resolveMaxMembers(teamId, app)
-    if (maxMembers === undefined) return undefined
-
-    const repository = yield* OrganizationTeamRepository
-    const currentCount = yield* repository.countTeamMembers(teamId)
-
-    return currentCount >= maxMembers ? maxMembers : undefined
-  })
 
 /**
  * Handle `POST /add-team-member` — enforce duplicate + capacity rules.
@@ -275,18 +217,6 @@ const capacityExceededLimit = (teamId: string, app: App) =>
  * Better Auth auth / RBAC / validation runs first, and only an authorized
  * 200 on a pre-existing membership is overridden).
  */
-/**
- * True when a `team_member` row already links the given user to the team.
- *
- * `teamId`/`userId` may be `undefined` (a malformed body) — in that case the
- * membership cannot be confirmed, so `false` is returned and the request is
- * left for Better Auth to reject.
- */
-const isExistingTeamMember = (teamId: string | undefined, userId: string | undefined) =>
-  teamId === undefined || userId === undefined
-    ? Effect.succeed(false)
-    : OrganizationTeamRepository.use((repository) => repository.isTeamMember(teamId, userId))
-
 const handleAddTeamMember = async (
   authInstance: AuthInstance,
   c: Context,
@@ -310,7 +240,7 @@ const handleAddTeamMember = async (
         // state. Skipped for duplicate adds (they do not increase the head count).
         const breachedLimit =
           teamId !== undefined && !alreadyMember
-            ? yield* capacityExceededLimit(teamId, app)
+            ? yield* breachedTeamCapacity(teamId, app)
             : undefined
         if (breachedLimit !== undefined) {
           return c.json(

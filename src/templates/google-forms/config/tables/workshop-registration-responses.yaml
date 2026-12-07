@@ -240,10 +240,6 @@ dataProtection:
     fields: [accessibility_needs]
     action: block
 
-# The assistant (config/agents/registrations-assistant.yaml) may read the
-# registrations to summarise them; it changes nothing.
-aiAccess: true
-
 # The form writes a registration for a visitor with no account; inside the
 # app the team reads them all and checks people in, and only an admin
 # deletes one.

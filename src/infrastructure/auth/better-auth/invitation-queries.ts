@@ -6,6 +6,7 @@
  */
 
 import { and, eq, inArray, like } from 'drizzle-orm'
+import { parseJsonRecord } from '@/domain/kernel/format/json-text'
 import { readableAddress } from '@/domain/models/app/auth/anonymous-sign-in-service'
 import {
   authUsersTable,
@@ -94,19 +95,16 @@ export const encodeInvitationValue = (envelope: InvitationValueEnvelope): string
  */
 export const decodeInvitationValue = (value: string): InvitationValueEnvelope => {
   if (!value.startsWith('{')) return { userId: value }
-  try {
-    const parsed = JSON.parse(value) as Partial<Record<keyof InvitationValueEnvelope, unknown>>
-    if (typeof parsed.userId !== 'string' || parsed.userId.length === 0) {
-      return { userId: value }
-    }
-    return {
-      userId: parsed.userId,
-      invitedBy: typeof parsed.invitedBy === 'string' ? parsed.invitedBy : undefined,
-      // Anything but a boolean says nothing: never read as `false`.
-      provisioned: typeof parsed.provisioned === 'boolean' ? parsed.provisioned : undefined,
-    }
-  } catch {
+  const parsed: Partial<Record<keyof InvitationValueEnvelope, unknown>> | undefined =
+    parseJsonRecord(value)
+  if (parsed === undefined || typeof parsed.userId !== 'string' || parsed.userId.length === 0) {
     return { userId: value }
+  }
+  return {
+    userId: parsed.userId,
+    invitedBy: typeof parsed.invitedBy === 'string' ? parsed.invitedBy : undefined,
+    // Anything but a boolean says nothing: never read as `false`.
+    provisioned: typeof parsed.provisioned === 'boolean' ? parsed.provisioned : undefined,
   }
 }
 

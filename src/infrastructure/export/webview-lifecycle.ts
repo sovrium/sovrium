@@ -21,7 +21,9 @@ import type { Scope } from 'effect'
  *   ({@link holdProcessChrome}); the last holder's release closes it, and only
  *   if a view ever started it ({@link markProcessChromeStarted});
  * - **the settle**: a view created in the same tick as a close attaches to the
- *   dying process, so the first view after a close waits a moment;
+ *   dying process, so the first view after a close waits a moment, and a view
+ *   Bun refuses because the old Chrome is not yet collected is marked for the
+ *   render's launch retry ({@link spawnRefusalAfterClose});
  * - **the backend**: how a view reaches Chrome — a spawned executable with the
  *   flags below, or a running one found over its DevTools endpoint
  *   ({@link backendSource});
@@ -46,6 +48,50 @@ const settleAfterClose = async (): Promise<void> => {
   const wait = processChrome.closedAt + CHROME_SETTLE_MS - Date.now()
   if (wait > 0) await Bun.sleep(wait)
 }
+
+/**
+ * How long after a close a refused spawn is still read as the old Chrome not
+ * yet gone. Bun forgets a killed Chrome only once its exit is collected, and
+ * refuses a new one until then; the runtime exposes neither the process nor its
+ * exit, so the refusal itself is the only sign. Under load the collection
+ * outlasts the settle above.
+ */
+const CHROME_EXIT_WINDOW_MS = 5000
+
+/** The message Bun throws, synchronously, when it will not start a Chrome. */
+const SPAWN_REFUSED = 'Failed to spawn Chrome'
+
+/**
+ * A view Bun refused to start because the process's previous Chrome, closed a
+ * moment ago, has not been collected yet. It keeps the refusal's message, so a
+ * render that still fails reports exactly what Bun said.
+ */
+export class ChromeStillExiting extends Error {
+  override readonly cause: unknown
+  constructor(cause: Error) {
+    super(cause.message)
+    this.name = 'ChromeStillExiting'
+    this.cause = cause
+  }
+}
+
+/**
+ * `error` as a {@link ChromeStillExiting} when it is Bun's spawn refusal and the
+ * process's Chrome was closed within the last {@link CHROME_EXIT_WINDOW_MS};
+ * otherwise `error` unchanged. With no recent close — no Chrome installed, a
+ * path that is not one — the refusal stays what it was and is never retried.
+ */
+export const spawnRefusalAfterClose = (
+  error: unknown,
+  now: number = Date.now(),
+  closedAt: number = processChrome.closedAt
+): unknown =>
+  error instanceof Error &&
+  error.message.startsWith(SPAWN_REFUSED) &&
+  closedAt > 0 &&
+  now - closedAt < CHROME_EXIT_WINDOW_MS
+    ? new ChromeStillExiting(error)
+    : error
 
 /**
  * Hold the process's Chrome for the life of the calling scope: the release

@@ -35,7 +35,7 @@
  */
 
 import { isRecord } from './plain-object'
-import { alignLists, canonicalJson, childOf, sameTree, type Pointer } from './ref-tree-compare'
+import { alignLists, childOf, sameTree, treeKey, type Pointer } from './ref-tree-compare'
 import { isFileRefValue } from './ref-value-kind'
 
 /** A config and the partials it includes, each as its raw tree, by absolute path. */
@@ -157,7 +157,7 @@ const removal = (scope: Scope, raw: unknown, old: unknown): Omit<Rewritten, 'tre
   return {
     visits: [],
     dropped: ref === undefined ? [] : [scope.graph.target(scope.file, ref)],
-    removed: isRecord(old) ? [{ file: scope.file, value: canonicalJson(old) }] : [],
+    removed: isRecord(old) ? [{ file: scope.file, value: treeKey(old) }] : [],
     added: [],
   }
 }
@@ -166,7 +166,7 @@ const addition = (scope: Scope, next: unknown): Omit<Rewritten, 'tree'> => ({
   visits: [],
   dropped: [],
   removed: [],
-  added: isRecord(next) ? [{ file: scope.file, value: canonicalJson(next) }] : [],
+  added: isRecord(next) ? [{ file: scope.file, value: treeKey(next) }] : [],
 })
 
 const rewriteList = (
@@ -294,7 +294,7 @@ export const settleVisits = (
   const verdicts = [...byFile].map(([file, all]) => {
     const counted = all.filter((visit) => counts(visit.position))
     const deciding = counted.length === 0 ? all : counted
-    const variants = [...Map.groupBy(deciding, (visit) => canonicalJson(visit.tree)).values()].map(
+    const variants = [...Map.groupBy(deciding, (visit) => treeKey(visit.tree)).values()].map(
       (group) => ({ positions: group.map((visit) => visit.position), tree: group[0]?.tree })
     )
     return { file, variants }

@@ -107,12 +107,15 @@ function scopeCondition(
     slugs.map((slug) => sql`${slug}`),
     sql`, `
   )})`
-  if (dialect.kind === 'sqlite') {
-    const peerIds = sql.identifier('directory_scope_peer_ids')
-    const selfIds = sql.identifier('directory_scope_self_ids')
-    return sql`EXISTS (SELECT 1 FROM ${table} AS ${peer}, json_each(${col(peer, 'record_ids')}) AS ${peerIds}, ${table} AS ${self}, json_each(${col(self, 'record_ids')}) AS ${selfIds} WHERE ${shared} AND ${peerIds}.${sql.identifier('value')} = ${selfIds}.${sql.identifier('value')})`
-  }
-  return sql`EXISTS (SELECT 1 FROM ${table} AS ${peer}, ${table} AS ${self} WHERE ${shared} AND ${col(peer, 'record_ids')} && ${col(self, 'record_ids')})`
+  return dialect.sql.byEngine({
+    sqlite: () => {
+      const peerIds = sql.identifier('directory_scope_peer_ids')
+      const selfIds = sql.identifier('directory_scope_self_ids')
+      return sql`EXISTS (SELECT 1 FROM ${table} AS ${peer}, json_each(${col(peer, 'record_ids')}) AS ${peerIds}, ${table} AS ${self}, json_each(${col(self, 'record_ids')}) AS ${selfIds} WHERE ${shared} AND ${peerIds}.${sql.identifier('value')} = ${selfIds}.${sql.identifier('value')})`
+    },
+    postgres: () =>
+      sql`EXISTS (SELECT 1 FROM ${table} AS ${peer}, ${table} AS ${self} WHERE ${shared} AND ${col(peer, 'record_ids')} && ${col(self, 'record_ids')})`,
+  })()
 }
 
 /**

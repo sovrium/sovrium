@@ -77,8 +77,9 @@ automations:
   - $ref: ./config/automations/project-wrap-up.yaml
   - $ref: ./config/automations/projects-status.yaml
 
-# The assistants. Each acts with the role it names, narrowed on every turn to
-# what the person using it may read and write.
+# The assistants. In a chat each acts as the person using it, reading and
+# writing only what she may; the role each names binds a run with nobody
+# chatting.
 agents:
   - $ref: ./config/agents/workspace.yaml
   - $ref: ./config/agents/weekly-digest.yaml

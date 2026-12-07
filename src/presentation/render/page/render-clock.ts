@@ -12,6 +12,7 @@ import {
 } from '@/domain/models/app/pages/components/relative-date-filter'
 import { serverNow } from '@/domain/models/process-env/dev-clock'
 import { instanceZoneId } from '@/domain/models/process-env/timezone'
+import { renderEnv } from './render-env'
 
 /**
  * The clock one render answers "now" at.
@@ -38,7 +39,7 @@ const scope = new AsyncLocalStorage<Readonly<Date>>()
 export const renderInstant = (): Readonly<Date> | undefined => scope.getStore()
 
 /** "Now" for the render in progress: its fixed instant, else the server's clock. */
-export const renderNow = (): Readonly<Date> => renderInstant() ?? serverNow(process.env)
+export const renderNow = (): Readonly<Date> => renderInstant() ?? serverNow(renderEnv())
 
 /**
  * The clock the render in progress reads relative dates against: {@link
@@ -46,7 +47,7 @@ export const renderNow = (): Readonly<Date> => renderInstant() ?? serverNow(proc
  * UTC), as the records API counts it.
  */
 export const renderDateClock = (): RelativeDateClock =>
-  relativeDateClockAt(renderNow(), instanceZoneId(process.env))
+  relativeDateClockAt(renderNow(), instanceZoneId(renderEnv()))
 
 /**
  * Run one render at a fixed instant.

@@ -33,6 +33,8 @@ import type { SelfCallInheritance } from '@/application/use-cases/automations/ru
 import type { App } from '@/domain/models/app'
 import type { DomainContext } from '@/infrastructure/logging/request-effect'
 import type { McpCaller } from '@/presentation/api/mcp/auth'
+import type { ServedToolNames } from '@/presentation/api/mcp/served-tools'
+import type { McpServerIdentity } from '@/presentation/api/mcp/server-identity'
 import type { McpToolResult } from '@/presentation/api/mcp/tool-call-helpers'
 import type { CompiledTool } from '@/presentation/api/mcp/tool-compiler'
 
@@ -52,13 +54,12 @@ import type { CompiledTool } from '@/presentation/api/mcp/tool-compiler'
  * error — `Property 'capabilities' is missing` — because the value at this
  * position genuinely does not carry them.
  */
-interface McpServerInfo {
-  readonly name: string
-  readonly version: string
-}
+type McpServerInfo = McpServerIdentity
 
 export interface McpDispatchContext {
   readonly tools: ReadonlyArray<CompiledTool>
+  /** The names a client sees for `tools`, and back: a call resolves through it. */
+  readonly toolNames: ServedToolNames
   readonly serverInfo: McpServerInfo
   readonly app: App
   readonly auditEnabled: boolean
@@ -145,7 +146,9 @@ interface DispatchToolsCallInput {
 
 export const dispatchToolsCall = (input: DispatchToolsCallInput): Promise<McpToolResult> => {
   const { params, dispatch, caller } = input
-  const parsed = parseToolsCallParams(params)
+  const called = parseToolsCallParams(params)
+  // A client calls the served name; every resolver below reads the full one.
+  const parsed = { ...called, toolName: dispatch.toolNames.fullOf(called.toolName) }
   // The passkey hold is answered first, so a held admin never learns the switch.
   // Config next: a table named `config` is refused at mount time
   // (`assertNoConfigToolCollision`); reading it touches no database or audit row.
@@ -176,9 +179,8 @@ export const dispatchToolsCall = (input: DispatchToolsCallInput): Promise<McpToo
   const internalResolved = resolveInternalTool(dispatch.app.name, parsed.toolName)
   const audited = (run: () => Promise<McpToolResult>): Promise<McpToolResult> =>
     auditedToolsCallDispatch({
-      auditEnabled: dispatch.auditEnabled,
+      ...{ auditEnabled: dispatch.auditEnabled, app: dispatch.app, caller },
       domainContext: dispatch.domainContext,
-      caller,
       toolName: parsed.toolName,
       args: parsed.args,
       withholdAnswer: adminRead !== undefined || internalResolved !== undefined,

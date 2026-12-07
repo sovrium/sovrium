@@ -29,6 +29,7 @@
  */
 
 import { Effect } from 'effect'
+import { ProcessEnv } from '@/application/ports/services/process-env'
 import {
   decodePrintQuery,
   isPrintAddressAdmitted,
@@ -156,7 +157,8 @@ const printResponse = Effect.fn('tables.print-document')(function* (c: Context, 
   const title = printTitleOf(app, target, shown, language)
   const nonce = freshNonce()
   const words = printWordsOf(app, language.lang)
-  const rows = printRowsOf(app, read, language, { title, cutWords: words['print.cellCut'] })
+  const cutWords = words['print.cellCut']
+  const rows = printRowsOf(app, read, language, { title, cutWords, env: yield* ProcessEnv })
   return documentAnswer(printDocument(rows, shown, words, nonce), nonce)
 })
 

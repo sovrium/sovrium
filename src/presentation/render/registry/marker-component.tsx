@@ -15,7 +15,8 @@ import {
 import { resolveLucideIcon } from '../elements/lucide-resolver'
 import { omitInternalMarkers } from '../props/internal-marker-props'
 import { mergePrestyle } from './interactive-prestyle-builders'
-import type { ComponentRenderer } from './component-dispatch-config'
+import type { ComponentRegistry, ComponentRenderer } from './component-dispatch-config'
+import type { ComponentOfType } from '@/domain/models/app/pages/components'
 
 const VARIANTS: ReadonlySet<string> = new Set(['default', 'border', 'separator'])
 
@@ -26,25 +27,27 @@ const VARIANTS: ReadonlySet<string> = new Set(['default', 'border', 'separator']
  *
  * Source: src/domain/models/app/pages/components/component-types/display/marker.ts
  */
-const markerComponent: ComponentRenderer = ({
+const markerComponent: ComponentRenderer<'marker'> = ({
   elementPropsWithSpacing,
   component,
   currentLang,
   languages,
 }) => {
-  const source = (component ?? {}) as Readonly<Record<string, unknown>>
-  const declared = source['variant']
+  const declared: Partial<ComponentOfType<'marker'>> = component ?? {}
+  const rawVariant = declared.variant
   const variant: MarkerVariant =
-    typeof declared === 'string' && VARIANTS.has(declared) ? (declared as MarkerVariant) : 'default'
+    typeof rawVariant === 'string' && VARIANTS.has(rawVariant)
+      ? (rawVariant as MarkerVariant)
+      : 'default'
   const content = String(
     resolveTranslationTokensDeep(
-      typeof source['content'] === 'string' ? source['content'] : '',
+      typeof declared.content === 'string' ? declared.content : '',
       currentLang,
       languages
     )
   )
-  const Icon = resolveLucideIcon(typeof source['icon'] === 'string' ? source['icon'] : undefined)
-  const href = typeof source['href'] === 'string' ? source['href'] : undefined
+  const Icon = resolveLucideIcon(typeof declared.icon === 'string' ? declared.icon : undefined)
+  const href = typeof declared.href === 'string' ? declared.href : undefined
   const { className: authorClassName, ...rest } = omitInternalMarkers(elementPropsWithSpacing)
   const Root = href === undefined ? 'div' : 'a'
   return (
@@ -53,7 +56,7 @@ const markerComponent: ComponentRenderer = ({
       href={href}
       data-slot="marker"
       data-variant={variant}
-      role={source['live'] === true ? 'status' : undefined}
+      role={declared.live === true ? 'status' : undefined}
       className={mergePrestyle(
         computeMarkerClasses(variant),
         authorClassName as string | undefined
@@ -81,4 +84,4 @@ const markerComponent: ComponentRenderer = ({
 /** The marker renderer, keyed by type. */
 export const markerComponents = {
   marker: markerComponent,
-} as const satisfies Readonly<Record<string, ComponentRenderer>>
+} as const satisfies ComponentRegistry

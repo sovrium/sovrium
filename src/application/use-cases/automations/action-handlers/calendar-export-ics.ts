@@ -25,6 +25,7 @@
  */
 
 import { Clock, Effect } from 'effect'
+import { ProcessEnv } from '@/application/ports/services/process-env'
 import { ServerOrigin } from '@/application/ports/services/server-origin'
 import { nextDay } from '@/domain/kernel/format/icalendar'
 import {
@@ -279,7 +280,8 @@ const optionalText = (props: Readonly<Record<string, unknown>>, name: string) =>
 export const handleCalendarExportIcs: ActionHandler = (action, app, automation, runContext) => {
   const props = (action['props'] as Record<string, unknown> | undefined) ?? {}
   const program = Effect.gen(function* () {
-    const zone = stringProp(props, 'timezone').trim() || parseSovriumTimezone(process.env).zoneId
+    const env = yield* ProcessEnv
+    const zone = stringProp(props, 'timezone').trim() || parseSovriumTimezone(env).zoneId
     if (!isKnownTimeZone(zone)) {
       return yield* Effect.fail(
         new InviteRefusal(`the time zone "${zone}" is not one the engine knows`)

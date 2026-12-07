@@ -35,6 +35,7 @@
  *     that promise can be made structurally.
  */
 
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import type {
   CreateLinkInput,
   LinkRecord,
@@ -80,14 +81,7 @@ const toIsoRequired = (value: unknown): string => toIso(value) ?? new Date(0).to
  * covers a row written before the json mode was declared, where the alternative
  * is a whole page 500ing on one malformed cell.
  */
-const readJson = (raw: unknown): unknown => {
-  if (typeof raw !== 'string') return raw
-  try {
-    return JSON.parse(raw)
-  } catch {
-    return undefined
-  }
-}
+const readJson = (raw: unknown): unknown => (typeof raw === 'string' ? parseJsonText(raw) : raw)
 
 /** Decode the `tags` column into a string array, dropping non-string entries. */
 const readTags = (raw: unknown): readonly string[] => {

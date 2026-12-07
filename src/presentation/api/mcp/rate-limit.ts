@@ -87,12 +87,12 @@ const perDayLimiter = createSlidingWindowLimiter()
  * a caller without one, and sharing a single conservative bucket is the right
  * behaviour if that ever became reachable.
  */
-export const deriveMcpCallerKey = (caller: Readonly<McpCaller>): string => {
-  if (caller.userId !== undefined && caller.userId.length > 0) {
-    return `user:${caller.userId}`
-  }
-  return 'unidentified'
-}
+export const deriveMcpCallerKey = (caller: Readonly<McpCaller>): string =>
+  mcpAccountKey(caller.userId)
+
+/** The budget key of an account, by its id; one shared conservative bucket without one. */
+export const mcpAccountKey = (userId: string | undefined): string =>
+  userId !== undefined && userId.length > 0 ? `user:${userId}` : 'unidentified'
 
 // ---------------------------------------------------------------------------
 // Header value computation
@@ -212,6 +212,41 @@ export const recordMcpRequest = (callerKey: string, now: number = Date.now()): v
 // constant — JSON.parse('null') keeps ESLint quiet without changing the
 // wire-format value.
 const JSONRPC_NULL_ID = JSON.parse('null') as null
+
+/**
+ * The same 429 JSON-RPC refusal for a request refused by its ADDRESS's ceiling
+ * (`API_IP_RATE_LIMIT`), which carries no valid token: no `X-RateLimit-*`
+ * headers, since they describe a person's budget, only the `Retry-After`.
+ */
+export const buildAddressRateRefusal = (retryAfterSec: number): Response =>
+  Response.json(
+    {
+      jsonrpc: '2.0',
+      id: JSONRPC_NULL_ID,
+      error: { code: -32_603, message: 'Rate limit exceeded' },
+    },
+    { status: 429, headers: { 'Retry-After': String(Math.max(1, Math.ceil(retryAfterSec))) } }
+  )
+
+/**
+ * An account's MCP budget, as the endpoint's door spends it for a token this
+ * server signed, before and around the full credential check (`request-gate.ts`).
+ */
+export interface McpAccountBudget {
+  /** The per-account 429 when the account has spent its budget, else nothing. */
+  readonly refusal: (c: Context, subject: string | undefined) => Response | undefined
+  /** Spend one request of the account's budget. */
+  readonly spend: (subject: string | undefined) => void
+}
+
+/** The account budget over this process's two windows, at the operator's limits. */
+export const mcpAccountBudgetOf = (limits: Readonly<McpRateLimitConfig>): McpAccountBudget => ({
+  refusal: (c, subject) => {
+    const result = checkMcpRateLimit(mcpAccountKey(subject), limits)
+    return result.exceeded ? buildRateLimitExceededResponse(c, JSONRPC_NULL_ID, result) : undefined
+  },
+  spend: (subject) => recordMcpRequest(mcpAccountKey(subject)),
+})
 
 /**
  * Build the 429 JSON-RPC envelope returned when the caller has exhausted

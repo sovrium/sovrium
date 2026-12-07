@@ -7,7 +7,6 @@
 
 import { Effect, type Schema } from 'effect'
 import { collectPageView } from '@/application/use-cases/analytics/collect-page-view'
-import { purgeOldAnalyticsData } from '@/application/use-cases/analytics/purge-old-data'
 import { queryCampaigns } from '@/application/use-cases/analytics/query-campaigns'
 import { queryDevices } from '@/application/use-cases/analytics/query-devices'
 import { queryOverview } from '@/application/use-cases/analytics/query-overview'
@@ -32,7 +31,7 @@ import { requestDeclinesTracking } from '@/domain/models/app/analytics/privacy-s
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
 import { logError } from '@/infrastructure/logging/logger'
 import { provideDomain } from '@/infrastructure/logging/request-effect'
-import { resolveOperatorTimezone } from '@/infrastructure/process/operator-timezone'
+import { createBeaconLimits, type BeaconLimits } from '@/presentation/api/analytics/beacon-limits'
 import { handleClick } from '@/presentation/api/analytics/click-handlers'
 import {
   parseEventsQuery,
@@ -45,6 +44,7 @@ import {
   roundOverview,
   roundVisitRows,
 } from '@/presentation/api/analytics/report-rounding'
+import { chainAnalyticsRetentionRoute } from '@/presentation/api/analytics/retention-routes'
 import { handleTargets } from '@/presentation/api/analytics/targets-handlers'
 import { getRequestClientIp } from '@/presentation/api/middleware/client-ip'
 import { unauthorized, validationError, notFound } from '@/presentation/api/runtime/auth-helpers'
@@ -138,19 +138,22 @@ interface AnalyticsRouteConfig {
 type CollectContext = ValidatedContext<'json', typeof analyticsCollectSchema.Type>
 
 /**
- * Handle POST /api/analytics/collect — public endpoint, no auth required
- *
- * Records a page view (with a server-computed visitor identifier) and fires the retention cleanup.
- * Returns 204 No Content for fastest response.
+ * Handle POST /api/analytics/collect — public, no auth. Records a page view and
+ * answers 204, also past the address's beacon budget, when nothing is stored.
  */
-async function handleCollect(c: CollectContext, config: AnalyticsRouteConfig): Promise<Response> {
-  const { appName, retentionDays, excludedPaths } = config
+async function handleCollect(
+  c: CollectContext,
+  config: AnalyticsRouteConfig,
+  limits: BeaconLimits
+): Promise<Response> {
+  const { appName, excludedPaths } = config
   const { p: pagePath, ...body } = c.req.valid('json')
 
-  // An excluded path, or a `DNT: 1` / `Sec-GPC: 1` visitor: answered alike, nothing stored
+  // An excluded path, a `DNT: 1` / `Sec-GPC: 1` visitor, a spent budget: nothing stored
   if (
     isPathExcludedFromAnalytics(excludedPaths, pagePath, config.languages) ||
-    requestDeclinesTracking((name) => c.req.header(name))
+    requestDeclinesTracking((name) => c.req.header(name)) ||
+    !limits.admits('collect', c)
   ) {
     return c.body(null, 204)
   }
@@ -158,34 +161,27 @@ async function handleCollect(c: CollectContext, config: AnalyticsRouteConfig): P
   const userAgent = c.req.header('user-agent') ?? ''
   const acceptLanguage = c.req.header('accept-language') ?? ''
 
-  // Fire-and-forget: record page view and purge stale data asynchronously
+  // Fire-and-forget: record the page view asynchronously
   void Effect.runPromise(
     provideDomain(
       c,
-      Effect.all(
-        [
-          collectPageView({
-            appName,
-            pagePath,
-            pageTitle: body.t,
-            referrerUrl: body.r,
-            ip: getRequestClientIp(c),
-            userAgent,
-            timeZone: resolveOperatorTimezone(process.env),
-            acceptLanguage,
-            screenWidth: body.sw,
-            screenHeight: body.sh,
-            utmSource: body.us,
-            utmMedium: body.um,
-            utmCampaign: body.uc,
-            utmContent: body.ux,
-            utmTerm: body.ut,
-            profile: config.profile,
-          }),
-          purgeOldAnalyticsData(appName, retentionDays, resolveOperatorTimezone(process.env)),
-        ],
-        { concurrency: 'unbounded' }
-      )
+      collectPageView({
+        appName,
+        pagePath,
+        pageTitle: body.t,
+        referrerUrl: body.r,
+        ip: getRequestClientIp(c),
+        userAgent,
+        acceptLanguage,
+        screenWidth: body.sw,
+        screenHeight: body.sh,
+        utmSource: body.us,
+        utmMedium: body.um,
+        utmCampaign: body.uc,
+        utmContent: body.ux,
+        utmTerm: body.ut,
+        profile: config.profile,
+      })
     ).pipe(
       Effect.tapCause((cause) =>
         Effect.sync(() => {
@@ -194,7 +190,7 @@ async function handleCollect(c: CollectContext, config: AnalyticsRouteConfig): P
       ),
       // effect-swallow: see the tap above. The beacon answers 204 either way —
       // a visitor's page load must not fail because an analytics row did.
-      Effect.catch(() => Effect.void)
+      Effect.ignore
     )
   )
 
@@ -392,6 +388,7 @@ function handleEvents(c: Context, config: AnalyticsRouteConfig): Promise<Respons
  * Provides:
  * - POST /api/analytics/collect - Record page view (public, no auth)
  * - POST /api/analytics/click - Record outbound click (public, no auth)
+ * - POST /api/internal/analytics/retention-due - Run the retention sweep (scheduler token)
  * - GET /api/analytics/overview - Summary + time series (admin only)
  * - GET /api/analytics/pages - Top pages (admin only)
  * - GET /api/analytics/referrers - Top referrers (admin only)
@@ -403,12 +400,13 @@ function handleEvents(c: Context, config: AnalyticsRouteConfig): Promise<Respons
  * @returns Hono app with analytics routes chained
  */
 export function chainAnalyticsRoutes(honoApp: Hono, config: AnalyticsRouteConfig): Hono {
-  return honoApp
+  const limits = createBeaconLimits()
+  return chainAnalyticsRetentionRoute(honoApp, config)
     .post('/api/analytics/collect', effectValidator('json', analyticsCollectSchema), (c) =>
-      handleCollect(c, config)
+      handleCollect(c, config, limits)
     )
     .post('/api/analytics/click', effectValidator('json', analyticsClickSchema), (c) =>
-      handleClick(c, config)
+      handleClick(c, config, limits)
     )
     .get('/api/analytics/overview', (c) => handleOverview(c, config))
     .get('/api/analytics/pages', (c) => handlePages(c, config))

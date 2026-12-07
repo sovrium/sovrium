@@ -160,8 +160,7 @@ export const twoFactors = authTable(
   ]
 )
 
-// Organization plugin tables
-// Every Sovrium app IS one organization (1:1, non-configurable)
+// Organization plugin tables: every Sovrium app IS one organization (1:1, non-configurable)
 export const organizations = authTable('organization', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
@@ -284,8 +283,7 @@ export const oauthClients = authTable(
     skipConsent: integer('skip_consent', { mode: 'boolean' }),
     enableEndSession: integer('enable_end_session', { mode: 'boolean' }),
     subjectType: text('subject_type'),
-    // pg `text[]` → SQLite JSON-encoded array
-    scopes: text('scopes', { mode: 'json' }).$type<string[]>(),
+    scopes: text('scopes', { mode: 'json' }).$type<string[]>(), // pg `text[]` → JSON array
     userId: text('user_id').references(() => users.id, { onDelete: 'cascade' }),
     referenceId: text('reference_id'),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
@@ -313,6 +311,7 @@ export const oauthClients = authTable(
     type: text('type'),
     requirePKCE: integer('require_pkce', { mode: 'boolean' }),
     clientDiscoveryId: text('client_discovery_id'),
+    registeredAnonymously: integer('registered_anonymously', { mode: 'boolean' }), // engine-owned
     clientCredentialsScopes: text('client_credentials_scopes', { mode: 'json' }).$type<string[]>(),
     backchannelLogoutUri: text('backchannel_logout_uri'),
     backchannelLogoutSessionRequired: integer('backchannel_logout_session_required', {
@@ -406,6 +405,7 @@ export const oauthConsents = authTable(
     scopes: text('scopes', { mode: 'json' }).$type<string[]>().notNull(),
     resources: text('resources', { mode: 'json' }).$type<string[]>(),
     requestedUserInfoClaims: text('requested_user_info_claims', { mode: 'json' }).$type<string[]>(),
+    access: text('access'), // engine-owned: 'read' or 'full'; none recorded reads 'full'
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
       .$defaultFn(() => new Date()),

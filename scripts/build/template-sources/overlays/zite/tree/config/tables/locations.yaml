@@ -40,11 +40,3 @@ permissions:
   create: [admin]
   update: [admin]
   delete: [admin]
-
-aiAccess:
-  description: >-
-    The places the kit is kept. Use this when the user asks where something
-    lives or what is stored in a room.
-  operations:
-    - read
-    - list

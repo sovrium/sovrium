@@ -177,4 +177,18 @@ With `auth.apiKeys` on, a signed-in user manages their own keys with these route
 | `GET`  | `/api/auth/api-key/get`    | Read one of the caller's keys by id    |
 | `POST` | `/api/auth/api-key/delete` | Revoke a key                           |
 
+A signed-in user sees the AI clients connected to her account and disconnects one. Another user's connection answers `404`, as an unknown id does.
+
+| Method   | Path                               | Description                                  |
+| -------- | ---------------------------------- | -------------------------------------------- |
+| `GET`    | `/api/account/connected-apps`      | The caller's connected clients, newest first |
+| `DELETE` | `/api/account/connected-apps/{id}` | End one; its tokens stop working at once     |
+
+An admin sees every account's connected clients and disconnects one for its owner. Any other caller, and an id naming no standing connection, gets `404`. Each disconnect is written to the audit log.
+
+| Method | Path                                     | Description                                            |
+| ------ | ---------------------------------------- | ------------------------------------------------------ |
+| `GET`  | `/api/admin/mcp/clients`                 | Every connected client, one row per account and client |
+| `POST` | `/api/admin/mcp/clients/{id}/disconnect` | End one; its tokens stop working at once               |
+
 Admins can browse the whole machine-readable surface at `/api/scalar` and fetch the raw OpenAPI documents.

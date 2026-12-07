@@ -35,11 +35,7 @@ export function renderOpenEmailExportButton(
     lang?.currentLang,
     lang?.languages
   )
-  const {
-    label: declared,
-    'data-label': dataLabel,
-    ...buttonProps
-  } = omitInternalMarkers(props) as Record<string, unknown>
+  const { label: declared, 'data-label': dataLabel, ...buttonProps } = omitInternalMarkers(props)
   const name = label ?? [declared, dataLabel].find((value) => typeof value === 'string')
   const islandProps = {
     // The table as the action names it (its id or its name), as every table route reads it.

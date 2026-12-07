@@ -28,6 +28,7 @@
  */
 
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import {
   adapterError,
   adapterOk,
@@ -35,7 +36,6 @@ import {
   flattenTree,
   mergeTrees,
   namesDark,
-  parseJson,
   resolveAliases,
   unresolvedAlias,
   type AdapterResult,
@@ -118,7 +118,7 @@ const loadSources = (sources: unknown, context: Context): Loaded =>
         return isRecord(source) ? { tree: mergeTrees(loaded.tree, source) } : loaded
       const path = normaliseSourcePath(`${context.base}${ref}`)
       const text = path === undefined ? undefined : context.files.get(path)
-      const document = text === undefined ? undefined : parseJson(text)
+      const document = text === undefined ? undefined : parseJsonText(text)
       return isRecord(document) ? { tree: mergeTrees(loaded.tree, document) } : { missing: ref }
     },
     { tree: {} }
@@ -267,15 +267,15 @@ const fromResolver = (resolver: JsonObject, entry: string, source: ImportSource)
 
 const mergeFiles = (files: readonly SourceFile[]): JsonObject =>
   files
-    .map((file) => parseJson(file.text))
+    .map((file) => parseJsonText(file.text))
     .filter(isRecord)
     .reduce<JsonObject>((tree, document) => mergeTrees(tree, document), {})
 
 const fromFolder = (source: ImportSource): AdapterResult => {
   const files = source.files.filter((file) => file.path.endsWith('.json'))
-  const resolver = files.find((file) => isDtcgResolver(parseJson(file.text)))
+  const resolver = files.find((file) => isDtcgResolver(parseJsonText(file.text)))
   if (resolver !== undefined) {
-    return fromResolver(parseJson(resolver.text) as JsonObject, resolver.path, source)
+    return fromResolver(parseJsonText(resolver.text) as JsonObject, resolver.path, source)
   }
   const darkFiles = files.filter((file) => namesDark(baseName(file.path)))
   const base = mergeFiles(files.filter((file) => !darkFiles.includes(file)))
@@ -290,7 +290,9 @@ const fromFolder = (source: ImportSource): AdapterResult => {
 /** A DTCG document, resolver or folder → canonical tokens. */
 export const fromDtcg = (source: ImportSource): AdapterResult => {
   if (source.entry === undefined) return fromFolder(source)
-  const document = parseJson(source.files.find((file) => file.path === source.entry)?.text ?? '')
+  const document = parseJsonText(
+    source.files.find((file) => file.path === source.entry)?.text ?? ''
+  )
   if (!isRecord(document)) return adapterError('It is not a DTCG document.')
   if (isDtcgResolver(document)) return fromResolver(document, source.entry, source)
   const tokens = flattenTree(document, 'dtcg')

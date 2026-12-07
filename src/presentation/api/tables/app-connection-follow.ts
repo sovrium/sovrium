@@ -24,8 +24,6 @@
 
 import { findTableByIdOrName } from '@/domain/models/app/tables/table-lookup-service'
 import { runDomainPromise } from '@/infrastructure/logging/request-effect'
-import { addChannelListener } from '@/infrastructure/realtime/channel-manager'
-import { tableChannel } from '@/infrastructure/realtime/record-change-publisher'
 import { getTableContext } from '@/presentation/api/runtime/context-helpers'
 import { followedPageTables } from './app-connection-page'
 import { NO_ROWS, resolveConnectionRows, type ConnectionRows } from './app-connection-rows'
@@ -34,6 +32,7 @@ import type { JudgementClock, StampSource } from './ordered-delivery'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
+import type { RequestRealtime } from '@/presentation/api/runtime/request-realtime'
 import type { Context } from 'hono'
 
 /** The most threads one page's connection follows; a page drawing more follows the first ones. */
@@ -223,15 +222,27 @@ export const changesRecord = (
  * Answers how to stop each.
  */
 export const forgetOnRecordChange = (
-  appName: string,
+  owner: { readonly realtime: Pick<RequestRealtime, 'channels'>; readonly app: Pick<App, 'name'> },
   records: readonly WatchedRecord[],
   judge: RecordJudge
 ): readonly (() => void)[] =>
   records.map((record) =>
-    addChannelListener(tableChannel(appName, record.table), (event) => {
-      if (changesRecord(event, record)) judge.forget(record)
-    })
+    owner.realtime.channels.listen(
+      { kind: 'table', appId: owner.app.name, table: record.table },
+      (event) => {
+        if (changesRecord(event, record)) judge.forget(record)
+      }
+    )
   )
+
+/** The channel a followed record's comment changes and typing travel on. */
+export const recordActivityOf = (appName: string, record: RecordKey) =>
+  ({
+    kind: 'record-activity',
+    appId: appName,
+    table: record.table,
+    recordId: record.recordId,
+  }) as const
 
 /** The page a `follow` message names, or none: an address and the threads drawn on it. */
 export const followRequestOf = (

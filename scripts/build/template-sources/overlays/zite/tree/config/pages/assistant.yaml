@@ -1,9 +1,8 @@
 # The kit assistant: ask what is available on Friday, who has the boom mic,
 # or which loans are late, and have it send a request or move a due date. It
-# works on the four tables through its own role and each table's `aiAccess`
-# (see config/agents/kit-assistant.yaml), and it needs an AI provider:
-# without `AI_PROVIDER` the rest of the app runs and this page says what to
-# set.
+# works on the four tables (see config/agents/kit-assistant.yaml), and it
+# needs an AI provider: without `AI_PROVIDER` the rest of the app runs and
+# this page says what to set.
 name: assistant
 path: /assistant
 access:

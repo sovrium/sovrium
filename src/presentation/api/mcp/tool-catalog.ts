@@ -23,6 +23,7 @@ import {
 import { compileInternalTools } from '@/presentation/api/mcp/internals'
 import { compileMcpTools, type CompiledTool } from '@/presentation/api/mcp/tool-compiler'
 import type { App } from '@/domain/models/app'
+import type { AnalyticsProfile } from '@/domain/models/app/analytics/analytics-profile-service'
 import type { ResolvedMcpEnvConfig } from '@/domain/models/process-env/mcp'
 
 /**
@@ -33,14 +34,38 @@ import type { ResolvedMcpEnvConfig } from '@/domain/models/process-env/mcp'
 export const compileToolCatalog = (
   app: App,
   config: ResolvedMcpEnvConfig
-): ReadonlyArray<CompiledTool> => {
+): ReadonlyArray<CompiledTool> =>
+  compileFamilies(app, {
+    exposeInternals: config.exposeInternals,
+    analyticsProfile: resolveAnalyticsProfile(app.analytics),
+  })
+
+/**
+ * Every tool this instance could ever serve: each family compiled as if every
+ * switch were on (internals and admin reads exposed, raw analytics events
+ * offered). The served-name collision check reads this, never the tools of
+ * this boot alone, so turning a switch on can never stop an instance booting.
+ */
+export const compileEveryServableTool = (app: App): ReadonlyArray<CompiledTool> =>
+  compileFamilies(app, {
+    exposeInternals: true,
+    analyticsProfile: 'full',
+  })
+
+/** What decides which tools each family compiles. */
+interface FamilySwitches {
+  readonly exposeInternals: boolean
+  readonly analyticsProfile: AnalyticsProfile
+}
+
+const compileFamilies = (app: App, switches: FamilySwitches): ReadonlyArray<CompiledTool> => {
   // Refused at tool-COMPILE time, where the app name and the table names are
   // both in hand — never by letting one resolver win the name and leaving the
   // other silently unreachable. Same reasoning as `isReservedInternalPrefix`,
   // on an exact name rather than a prefix.
   assertNoConfigToolCollision(app)
 
-  const userTools = compileMcpTools(app, { confirmDestructive: config.confirmDestructive })
+  const userTools = compileMcpTools(app)
   // Same refusal as the config family's, on the admin read tools' exact names,
   // and regardless of `MCP_EXPOSE_INTERNALS` so the switch never decides a boot.
   assertNoAdminReadToolCollision(app, userTools)
@@ -52,8 +77,8 @@ export const compileToolCatalog = (
   // `_auth_*` / `_system_*` tools downstream regardless of operation.
   const internalTools = compileInternalTools({
     appName: app.name,
-    exposeInternals: config.exposeInternals,
-    analyticsProfile: resolveAnalyticsProfile(app.analytics),
+    exposeInternals: switches.exposeInternals,
+    analyticsProfile: switches.analyticsProfile,
   })
   // There are no config-mutation tools (config-code-only, [internal ref]): config
   // changes ONLY by editing the app config file.
@@ -65,7 +90,7 @@ export const compileToolCatalog = (
   // the internals and kept admin-only by the same role filter.
   const adminReadTools = compileAdminReadTools({
     appName: app.name,
-    exposeInternals: config.exposeInternals,
+    exposeInternals: switches.exposeInternals,
   })
   return [...userTools, ...internalTools, ...configTools, ...adminReadTools]
 }

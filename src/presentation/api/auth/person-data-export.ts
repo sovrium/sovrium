@@ -18,12 +18,13 @@
  */
 
 import { Effect } from 'effect'
-import { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import { exportAccount } from '@/application/use-cases/auth/account'
 import { loadApprovalAnswerExport } from '@/application/use-cases/auth/account-export-approvals'
 import { loadRecordShareExport } from '@/application/use-cases/auth/account-export-record-shares'
 import { loadSignatureExport } from '@/application/use-cases/auth/account-export-signatures'
 import { loadSocialExport } from '@/application/use-cases/auth/account-export-social'
+import { readConfirmedEmail } from '@/application/use-cases/auth/find-user-email'
+import { loadConnectedAppsExport } from '@/application/use-cases/auth/oauth-connections'
 import { exportInboundEmailFrom } from '@/application/use-cases/automations/inbound-email-ledger'
 import { heldElsewhereOf } from '@/application/use-cases/tables/outside-personal-data-programs'
 import { getUserRole } from '@/application/use-cases/tables/user-role'
@@ -110,9 +111,11 @@ export const exportPersonData = (
     const { approvalAnswers } = yield* loadApprovalAnswerExport(userId)
     // The record shares she made (with whom) and those naming her (never who made them).
     const { recordShares } = yield* loadRecordShareExport(userId)
+    // The AI clients she connected, named as her connected apps page names them.
+    const { connectedApps } = yield* loadConnectedAppsExport(userId)
     // Every outside table holding her rows, found by an address her account has verified (read
     // now from the account), and every other she may read. A write-only field goes to no one.
-    const confirmed = yield* (yield* AuthRepository).findConfirmedEmailById(userId)
+    const confirmed = yield* readConfirmedEmail(userId)
     const address = { email: confirmed ?? '', verified: confirmed !== undefined }
     // The received email that verified address sent (never an unverified one's: anyone can register one).
     const inboundEmails = confirmed === undefined ? [] : yield* exportInboundEmailFrom(confirmed)
@@ -135,5 +138,6 @@ export const exportPersonData = (
       heldElsewhere,
       recordShares,
       inboundEmails,
+      connectedApps,
     })
   })

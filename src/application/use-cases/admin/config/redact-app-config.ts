@@ -55,6 +55,7 @@ import { redactSecretsForApp } from '@/application/use-cases/automations/redact-
 import { ENV_REFERENCE_PATTERN } from '@/application/use-cases/automations/resolve-env-vars'
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { REDACTION_PLACEHOLDER } from '@/domain/models/api/admin/config'
+import { declaredApp } from '@/domain/models/app/pages/built-in-sign-in-page-service'
 import type { App } from '@/domain/models/app'
 
 /** An opaque config node. The `App` object is walked structurally, not by type. */
@@ -296,6 +297,7 @@ export function redactAppConfigForReflection(
   app: App,
   processEnv: Readonly<Record<string, string | undefined>>
 ): ConfigNode {
-  const byPath = redactAppConfigPaths(app as ConfigNode)
+  // The configuration as written: never a page the engine added to run it.
+  const byPath = redactAppConfigPaths(declaredApp(app) as ConfigNode)
   return redactSecretsForApp(byPath, app.env, processEnv, app.connections) as ConfigNode
 }

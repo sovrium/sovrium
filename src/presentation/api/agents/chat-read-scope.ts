@@ -25,14 +25,9 @@
  *    (`chatReaderRows`): on a table whose fields she may not read, the rows a
  *    grant admits, or none at all.
  *
- * A declared agent reads under its declared role and has no user identity: its
- * reach is a property of the config, so no row rule narrows it here. When it
- * answers a signed-in person, though, it reads the INTERSECTION of that reach
- * and hers ({@link ChatReader.answering}): a table both may read, rows both row
- * rules admit, columns both may read. Every gate below asks both principals, so
- * the narrowing lives here once rather than in each tool. A caller with no
- * identity under a table's row-level rule reads the rows the records API lists
- * a request with no session: a rule naming no one applies as written, in SQL,
+ * In a chat a declared agent reads as the person chatting, exactly like the
+ * generic chat. A caller with no identity under a table's row-level rule reads
+ * the rows the records API lists a request with no session: a rule naming no one applies as written, in SQL,
  * and one naming the signed-in person, or that cannot be resolved, admits none.
  *
  * A visitor signed in to nothing is a person too ({@link signedOutReader}): an
@@ -73,26 +68,10 @@ import type { Context } from 'hono'
 export interface ChatReader extends TableGateCaller {
   /** The signed-in user the records gate judges rows for; absent for no one. */
   readonly userId?: string | undefined
-  /** True for a declared agent, which reads under its declared role. */
-  readonly agent?: boolean | undefined
-  /**
-   * The signed-in person a declared agent is answering. The agent then never
-   * shows her more than she may read herself: every gate asks her too, and the
-   * answer is what BOTH may read.
-   */
-  readonly answering?: ChatReader | undefined
 }
 
 /** What a chat read needs from the server to judge a reader's rows. */
 export type ChatReadRequirements = AuthRepository | DataSourceRepository | TableRepository
-
-/** A reader holding only `role` — a declared agent, or a caller with no session. */
-export const roleOnlyReader = (role: string, agent: boolean): ChatReader => ({
-  role,
-  groups: [],
-  accessRoles: [],
-  agent,
-})
 
 /**
  * A caller signed in to nothing, in an app with sign-in or one without. The
@@ -102,17 +81,7 @@ export const roleOnlyReader = (role: string, agent: boolean): ChatReader => ({
  * answers are kept on its reader (`chatReaderRows`), so a shared one would
  * outlive the turn.
  */
-export const signedOutReader = (): ChatReader => roleOnlyReader('', false)
-
-/**
- * A declared agent's reader: its declared role alone, narrowed to `caller`'s
- * reach when it answers a person — signed in, or signed in to nothing
- * ({@link signedOutReader}). A schedule has no caller.
- */
-export const agentReader = (role: string, caller: ChatReader | undefined): ChatReader => ({
-  ...roleOnlyReader(role, true),
-  ...(caller !== undefined && { answering: caller }),
-})
+export const signedOutReader = (): ChatReader => ({ role: '', groups: [], accessRoles: [] })
 
 /** The effective roles the records route asks of `reader` on `tableName`. */
 export const chatTableRoles = (
@@ -126,8 +95,8 @@ export const chatTableRoles = (
   )
 
 /**
- * The table's read verdict for `reader`, over the records route's effective roles
- * for it — and for the person it answers, when it answers one. A signed-out
+ * The table's read verdict for `reader`, over the records route's effective
+ * roles for it. A signed-out
  * reader passes only where the records API admits a signed-out request
  * (`admitsSignedOut`): the evaluator alone answers `'authenticated'` for every
  * role, the empty one included.
@@ -146,56 +115,33 @@ export const passesChatTableGate = (
   })._tag === 'Allowed' &&
   (app === undefined ||
     !isSignedOut(reader) ||
-    admitsSignedOut(app, table as Parameters<typeof admitsSignedOut>[1])) &&
-  (reader.answering === undefined || passesChatTableGate(app, tables, table, reader.answering))
+    admitsSignedOut(app, table as Parameters<typeof admitsSignedOut>[1]))
 
 /**
- * The columns `reader` alone may read in `table`: those its field read rules
- * admit, less every lookup, rollup or count into a related table or field she
- * may not read and every formula over one ({@link relatedValuesRefusedTo}) —
- * the records API leaves each of them out of her read, so no tool advertises,
- * returns or filters on one.
+ * The columns a chat read of `table` may answer with: those `reader`'s field
+ * read rules admit, less every lookup, rollup or count into a related table or
+ * field she may not read and every formula over one
+ * ({@link relatedValuesRefusedTo}) — the records API leaves each of them out of
+ * her read, so no tool advertises, returns or filters on one.
  */
-const ownReadableColumns = (
+export const chatReadableColumns = (
   app: App | undefined,
   table: ProjectedTable,
   reader: ChatReader
-): ReadonlyArray<string> => {
+): { readonly readableColumns: ReadonlyArray<string> } => {
   const principal: ReadPrincipal = {
     role: reader.role,
     effectiveRoles: chatTableRoles(app, table.name, reader),
     isAuthenticated: reader.role !== '',
   }
   const readable = readableColumnsForTable(app, table, principal)
-  if (app === undefined) return readable
+  if (app === undefined) return { readableColumns: readable }
   const refused = relatedValuesRefusedTo(app, table.name, {
     role: reader.role,
     groups: reader.groups,
     signedOut: isSignedOut(reader),
   })
-  return readable.filter((column) => !refused.has(column))
-}
-
-/**
- * The columns a chat read of `table` may answer with: the reader's own, and for
- * an agent answering a person, only those she may read too — with the columns
- * that narrowing withholds from the agent's own reach.
- */
-export const chatReadableColumns = (
-  app: App | undefined,
-  table: ProjectedTable,
-  reader: ChatReader
-): {
-  readonly readableColumns: ReadonlyArray<string>
-  readonly withheldColumns?: ReadonlyArray<string>
-} => {
-  const own = ownReadableColumns(app, table, reader)
-  if (reader.answering === undefined) return { readableColumns: own }
-  const theirs = new Set(chatReadableColumns(app, table, reader.answering).readableColumns)
-  return {
-    readableColumns: own.filter((column) => theirs.has(column)),
-    withheldColumns: own.filter((column) => !theirs.has(column)),
-  }
+  return { readableColumns: readable.filter((column) => !refused.has(column)) }
 }
 
 /**
@@ -248,18 +194,3 @@ export interface ChatPrincipal {
   readonly effectiveRoles: readonly string[]
   readonly reader: ChatReader
 }
-
-/**
- * The person a declared agent answers: the signed-in caller, or
- * {@link signedOutReader} for a visitor signed in to nothing — in an app with
- * sign-in, and in one without, where every caller is that visitor and holds
- * only the tables that open `read` to everyone. The agent never shows her more
- * than its declared reach and hers both admit.
- */
-export const agentCaller = (
-  c: Context,
-  app: App
-): Effect.Effect<ChatReader, AuthDatabaseError, AuthRepository | DataSourceRepository> =>
-  getSessionContext(c) === undefined
-    ? Effect.sync(signedOutReader)
-    : Effect.map(resolveUserPrincipal(c, app), (principal) => principal.reader)

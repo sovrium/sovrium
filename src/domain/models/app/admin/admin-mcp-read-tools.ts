@@ -23,7 +23,7 @@
  * carries the infix while being an ordinary data tool every allowed role sees.
  */
 
-import { toolSafeTableName } from '@/domain/models/app/auth/ai-access'
+import { toolSafeTableName } from '@/domain/models/app/auth/mcp-tool-name-service'
 
 /** `{app}_admin_{suffix}`. */
 export const adminReadToolName = (appName: string, suffix: string): string =>

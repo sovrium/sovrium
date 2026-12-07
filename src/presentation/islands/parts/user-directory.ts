@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { readAddress } from '../runtime/island-read'
 import type { CandidatePage } from './use-candidate-search'
 
 /**
@@ -48,10 +49,7 @@ export async function fetchUserDirectoryPage(
     params.set('table', forField.table)
     params.set('field', forField.field)
   }
-  const res = await fetch(`/api/users/directory?${params.toString()}`, {
-    signal,
-    credentials: 'include',
-  })
+  const res = await readAddress(`/api/users/directory?${params.toString()}`, { signal })
   if (!res.ok) {
     throw new Error(`Failed to load the user directory: ${res.status}`)
   }

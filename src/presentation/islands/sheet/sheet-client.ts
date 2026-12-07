@@ -11,6 +11,7 @@
  * document after a conflict. Same origin, the reader's own session.
  */
 
+import { readAddress } from '../runtime/island-read'
 import type {
   SheetCell,
   SheetDocument,
@@ -81,7 +82,7 @@ export async function sendSheetBatch(
 /** The document as the records API serves it to this reader, or `undefined` when it cannot be read. */
 export async function readSheetDocument(target: SheetTarget): Promise<SheetDocument | undefined> {
   try {
-    const response = await fetch(recordPath(target), { credentials: 'same-origin' })
+    const response = await readAddress(recordPath(target))
     if (response.status !== 200) return undefined
     const body = (await response.json()) as { readonly fields?: Readonly<Record<string, unknown>> }
     const document = body.fields?.[target.field] as SheetDocument | null | undefined

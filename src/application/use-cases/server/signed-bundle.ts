@@ -6,6 +6,7 @@
  */
 
 import { Option, Schema } from 'effect'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { importEd25519PublicKey, verifyDetached } from '@/domain/kernel/identity/ed25519'
 import { findBundlePublicKey } from '@/domain/models/process-env/host-actions'
 import { BUNDLE_MANIFEST_ENTRY, bundleManifestSchema } from './bundle-manifest'
@@ -38,19 +39,12 @@ const refused = (reason: string): SignedBundleVerdict => ({ _tag: 'Refused', rea
 
 const decodeManifest = Schema.decodeUnknownOption(bundleManifestSchema)
 
-const parseJson = (bytes: Readonly<Uint8Array>): unknown => {
-  try {
-    return JSON.parse(new TextDecoder().decode(bytes)) as unknown
-  } catch {
-    return undefined
-  }
-}
-
 interface SignedBundleInput {
   readonly entries: ReadonlyMap<string, Uint8Array>
   readonly keyId: string
   readonly signature: string
-  readonly env?: Readonly<Record<string, string | undefined>>
+  /** The environment the trusted keys (`SOVRIUM_BUNDLE_PUBLIC_KEYS`) are read from. */
+  readonly env: Readonly<Record<string, string | undefined>>
 }
 
 /** Why the signature over `manifestBytes` is not good, or `undefined` when it is. */
@@ -58,7 +52,7 @@ const signatureProblem = (
   input: SignedBundleInput,
   manifestBytes: Readonly<Uint8Array>
 ): string | undefined => {
-  const publicKeyText = findBundlePublicKey(input.keyId, input.env ?? process.env)
+  const publicKeyText = findBundlePublicKey(input.keyId, input.env)
   if (publicKeyText === undefined) {
     return `no key "${input.keyId}" is trusted in SOVRIUM_BUNDLE_PUBLIC_KEYS`
   }
@@ -84,7 +78,7 @@ export const verifySignedBundle = (input: SignedBundleInput): SignedBundleVerdic
   if (manifestBytes === undefined) return refused(`the bundle holds no ${BUNDLE_MANIFEST_ENTRY}`)
   const badSignature = signatureProblem(input, manifestBytes)
   if (badSignature !== undefined) return refused(badSignature)
-  const raw = parseJson(manifestBytes)
+  const raw = parseJsonText(manifestBytes)
   if (raw !== null && typeof raw === 'object' && 'signature' in raw) {
     return refused(
       `${BUNDLE_MANIFEST_ENTRY} carries its own signature field; this host verifies a detached signature over the manifest only`

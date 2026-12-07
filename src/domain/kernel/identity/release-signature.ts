@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { parseUrl } from '../url/parse-url'
 import { importEd25519PublicKey, verifyDetached } from './ed25519'
 
 /**
@@ -111,12 +112,8 @@ export const originFor = (host: string): string =>
  * storage host, and a redirect is exactly where a downgrade to HTTP would hide.
  */
 export const isTrustedFinalUrl = (url: string): boolean => {
-  try {
-    const parsed = new URL(url)
-    return parsed.protocol === 'https:' || isLoopbackHost(parsed.host)
-  } catch {
-    return false
-  }
+  const parsed = parseUrl(url)
+  return parsed !== undefined && (parsed.protocol === 'https:' || isLoopbackHost(parsed.host))
 }
 
 /** The URL of one asset of the release `version`, served by `host`. */

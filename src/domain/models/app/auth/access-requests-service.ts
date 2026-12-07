@@ -19,6 +19,7 @@
  *    an administrator is made by an administrator's direct act.
  */
 
+import { isValidEmail } from '@/domain/kernel/sanitize/email-validation'
 import { emailDomainAllowed } from './allowed-email-domains-service'
 import { assignableRoleNames, canEditOperations, isAdminTier } from './roles/role'
 import { roleSegments } from './roles/role-write-validation'
@@ -191,8 +192,7 @@ export type AccessRequestReading =
 
 const refuse = (message: string): AccessRequestReading => ({ ok: false, message })
 
-const isAddress = (value: string): boolean =>
-  value.length <= 320 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
+const isAddress = isValidEmail
 
 /** The note: plain text, trimmed, absent when blank, or a refusal when too long. */
 const noteOf = (raw: unknown): string | undefined | AccessRequestReading => {

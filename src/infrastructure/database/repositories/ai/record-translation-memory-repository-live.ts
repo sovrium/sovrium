@@ -21,8 +21,7 @@ import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
 
 /** The table of the engine the layer speaks, chosen from the layer's own dialect. */
 const memoryOn = (dialect: Dialect): typeof memoryPg =>
-  // eslint-disable-next-line sovrium/no-double-assertion -- the SQLite mirror declares every column of the PostgreSQL table with the same JS type (resolveDialectSchema's own claim), and the queries read only those columns
-  dialect.kind === 'sqlite' ? (memorySqlite as unknown as typeof memoryPg) : memoryPg
+  dialect.sql.schemaTable(memoryPg, memorySqlite)
 
 /** Wrap a DB promise, adapting failures to RecordTranslationMemoryDatabaseError. */
 const wrap = makeDbWrap((cause) => new RecordTranslationMemoryDatabaseError({ cause }))

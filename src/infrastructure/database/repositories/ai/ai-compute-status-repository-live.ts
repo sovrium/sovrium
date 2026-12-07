@@ -10,8 +10,6 @@ import {
   AiComputeStatusRepository,
   AiComputeStoreError,
 } from '@/application/ports/repositories/ai/ai-compute-status-repository'
-import { ProcessEnv } from '@/application/ports/services/process-env'
-import { parseDatabaseDialectConfig } from '@/domain/models/process-env/database/database-dialect'
 import {
   countLiveAiComputeProposals,
   deleteAiComputeStatus,
@@ -96,7 +94,7 @@ const statusRepositoryOver = (refinementTurns: RefinementTurns) =>
       ),
     inTurn: () => refinementTurns.inTurn,
     hasSuccessor: () => hasSuccessorIn(refinementTurns),
-    // Read per write, as the write phase always did: SQLite has no listener.
-    refinesWritesInProcess: () =>
-      Effect.map(ProcessEnv, (env) => parseDatabaseDialectConfig(env).dialect === 'sqlite'),
+    // SQLite has no change listener, so this process refines its own writes.
+    refinesWritesInProcess: (_db, dialect) =>
+      Effect.succeed(dialect.sql.byEngine({ sqlite: true, postgres: false })),
   })

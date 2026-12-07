@@ -56,12 +56,7 @@ const applyOne = async (
   // Bounded over fills and text colours together. Refused inside the
   // transaction: the whole list is rolled back.
   if (exceedsCellColorsSize(next)) throw new ValidationError(CELL_COLORS_SIZE_REFUSAL)
-  const value =
-    next === undefined
-      ? sql`NULL`
-      : dialect.kind === 'sqlite'
-        ? sql`${next}`
-        : sql`${next}::text::jsonb`
+  const value = next === undefined ? sql`NULL` : dialect.sql.bindJsonText(next)
   const written = await executeRawOn(
     dialect.kind,
     tx,

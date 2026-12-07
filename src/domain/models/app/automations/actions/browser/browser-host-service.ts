@@ -20,6 +20,8 @@
  * Names are compared lower-case. Pure.
  */
 
+import { parseUrl } from '@/domain/kernel/url/parse-url'
+
 interface HostEntry {
   readonly wildcard: boolean
   /** The host name, lower-case, without the `*.` of a wildcard. */
@@ -37,15 +39,6 @@ const parseHostEntry = (entry: string): HostEntry => {
   return colon === -1
     ? { wildcard, hostname: rest, port: '' }
     : { wildcard, hostname: rest.slice(0, colon), port: rest.slice(colon + 1) }
-}
-
-/** The URL, parsed, or `undefined` when it does not parse. */
-const parseUrl = (url: string): Readonly<URL> | undefined => {
-  try {
-    return new URL(url)
-  } catch {
-    return undefined
-  }
 }
 
 const entryMatches = (entry: HostEntry, hostname: string, port: string): boolean => {

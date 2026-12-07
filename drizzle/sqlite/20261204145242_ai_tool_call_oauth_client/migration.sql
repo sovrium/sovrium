@@ -1,0 +1,1 @@
+ALTER TABLE `system_ai_tool_calls` ADD `oauth_client_id` text;

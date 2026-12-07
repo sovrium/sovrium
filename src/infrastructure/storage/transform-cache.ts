@@ -25,6 +25,13 @@
  * megabytes). When inserting an entry would exceed the cap, the
  * least-recently-used entries are evicted until it fits. A `get` promotes the
  * entry to most-recently-used.
+ *
+ * **Lifetime**: every entry is stamped with the time it was made, and a `get`
+ * past `STORAGE_TRANSFORM_CACHE_TTL_SECONDS` (default 600) after that stamp is
+ * a miss that drops the entry. The time counts from when the variant was made,
+ * not from its last read, so a variant read every second still expires: this
+ * bounds how long a server keeps answering a variant of bytes another server
+ * replaced in a shared store, which no write on this server can forget.
  */
 
 /** A cached transform result: the produced bytes plus response metadata. */
@@ -51,6 +58,36 @@ export interface ClearedTransforms {
   readonly bytes: number
 }
 
+/** A cached transform with the time (Unix milliseconds) it was made. */
+interface StampedTransform {
+  readonly value: CachedTransform
+  readonly madeAt: number
+}
+
+/** When a lookup happens, and how long an entry lives (both in milliseconds). */
+export interface TransformCacheClock {
+  readonly now: number
+  readonly ttlMs: number
+}
+
+/** Default lifetime (in seconds) of a cached variant when the env var is unset. */
+const DEFAULT_CACHE_TTL_SECONDS = 600
+
+/**
+ * Resolve the lifetime of a cached variant in milliseconds from
+ * `STORAGE_TRANSFORM_CACHE_TTL_SECONDS`. Falls back to
+ * {@link DEFAULT_CACHE_TTL_SECONDS} when the value is unset, empty, zero,
+ * negative or not a number.
+ */
+export const resolveTransformCacheTtlMs = (
+  env: Readonly<Record<string, string | undefined>>
+): number => {
+  const raw = env['STORAGE_TRANSFORM_CACHE_TTL_SECONDS']
+  const seconds = raw !== undefined && raw.trim() !== '' ? Number(raw) : DEFAULT_CACHE_TTL_SECONDS
+  const effective = Number.isFinite(seconds) && seconds > 0 ? seconds : DEFAULT_CACHE_TTL_SECONDS
+  return effective * 1000
+}
+
 /** Default cache cap (in megabytes) when the env var is unset. */
 const DEFAULT_CACHE_MAX_MB = 256
 
@@ -68,10 +105,13 @@ const resolveMaxBytes = (): number => {
 
 /** The primitive API returned by {@link createTransformCache}. */
 interface TransformCache {
-  /** Look up a cached transform, promoting it to most-recently-used. */
-  readonly get: (key: string) => CachedTransform | undefined
-  /** Insert a transform result, evicting LRU entries to honour the cap. */
-  readonly set: (key: string, value: CachedTransform) => void
+  /**
+   * Look up a cached transform, promoting it to most-recently-used. An entry
+   * older than `clock.ttlMs` is dropped and answered as a miss.
+   */
+  readonly get: (key: string, clock: TransformCacheClock) => CachedTransform | undefined
+  /** Insert a transform result made at `madeAt`, evicting LRU entries to honour the cap. */
+  readonly set: (key: string, value: CachedTransform, madeAt: number) => void
   /**
    * Drop every cached entry whose composite key belongs to the given storage
    * key. Used when a file is deleted so stale transformed bytes are not served.
@@ -95,14 +135,14 @@ interface TransformCache {
  * disables mark the deliberate stateful-cache mutations.
  */
 const createTransformCache = (): TransformCache => {
-  const entries = new Map<string, CachedTransform>()
+  const entries = new Map<string, StampedTransform>()
 
   /** Drop an entry from the map, returning its byte size (0 when absent). */
   const drop = (key: string): number => {
     const entry = entries.get(key)
     if (entry === undefined) return 0
     entries.delete(key)
-    return entry.bytes.byteLength
+    return entry.value.bytes.byteLength
   }
 
   /**
@@ -118,15 +158,20 @@ const createTransformCache = (): TransformCache => {
   }
 
   return {
-    get: (key) => {
+    get: (key, clock) => {
       const entry = entries.get(key)
       if (entry === undefined) return undefined
+      // Expired: counted from when the variant was made, never from its last read.
+      if (clock.now - entry.madeAt >= clock.ttlMs) {
+        drop(key)
+        return undefined
+      }
       // Promote to most-recently-used: re-insert moves the key to the tail.
       entries.delete(key)
       entries.set(key, entry)
-      return entry
+      return entry.value
     },
-    set: (key, value) => {
+    set: (key, value, madeAt) => {
       const maxBytes = resolveMaxBytes()
       const size = value.bytes.byteLength
       // Drop any prior entry for this key first so the size accounting is exact.
@@ -135,7 +180,7 @@ const createTransformCache = (): TransformCache => {
       if (size > maxBytes) return
       // Evict LRU entries until the new entry fits, then insert it.
       evictUntilFits(size, maxBytes)
-      entries.set(key, value)
+      entries.set(key, { value, madeAt })
     },
     evictKey: (storageKey) => {
       // Composite cache keys are `<storageKey>|<params>|<fmt>` (see
@@ -161,24 +206,29 @@ const createTransformCache = (): TransformCache => {
 }
 
 /** Sum the byte sizes of every cached entry. */
-const currentBytes = (entries: ReadonlyMap<string, CachedTransform>): number =>
-  [...entries.values()].reduce((total, entry) => total + entry.bytes.byteLength, 0)
+const currentBytes = (entries: ReadonlyMap<string, StampedTransform>): number =>
+  [...entries.values()].reduce((total, entry) => total + entry.value.bytes.byteLength, 0)
 
 /** Process-global singleton transform cache. */
 const cache = createTransformCache()
 
 /**
  * Look up a cached transform, promoting it to most-recently-used on a hit.
- * Returns `undefined` on a miss.
+ * Returns `undefined` on a miss, and on an entry older than `clock.ttlMs`,
+ * which it drops.
  */
-export const getCachedTransform = (key: string): CachedTransform | undefined => cache.get(key)
+export const getCachedTransform = (
+  key: string,
+  clock: TransformCacheClock
+): CachedTransform | undefined => cache.get(key, clock)
 
 /**
- * Insert a transform result into the cache, evicting least-recently-used
- * entries until the total cached size fits under the configured cap.
+ * Insert a transform result made at `madeAt` (Unix milliseconds),
+ * evicting least-recently-used entries until the total cached size
+ * fits under the configured cap.
  */
-export const setCachedTransform = (key: string, value: CachedTransform): void => {
-  cache.set(key, value)
+export const setCachedTransform = (key: string, value: CachedTransform, madeAt: number): void => {
+  cache.set(key, value, madeAt)
 }
 
 /**

@@ -87,11 +87,7 @@ function renderActionButton(
   actionAttrs: Record<string, string>
 ): ReactElement {
   const label = (props.label ?? props['data-label']) as string | undefined
-  const {
-    label: _label,
-    'data-label': _dataLabel,
-    ...restProps
-  } = omitInternalMarkers(props) as Record<string, unknown>
+  const { label: _label, 'data-label': _dataLabel, ...restProps } = omitInternalMarkers(props)
   const buttonContent = content || (children.length > 0 ? children : undefined) || label
   // When a destructive `confirm` prompt gates this button (overlaid onto the
   // element props as `data-confirm` by the schema-fallback layer), expose the
@@ -171,11 +167,11 @@ function clientActionAttributes(
   if (print !== undefined) return buildPrintDataAttributes(print, lang)
   if (isFetchAction(action)) return buildFetchDataAttributes(action)
   if (isCalendarFeedAction(action)) return buildCalendarFeedDataAttributes(action)
-  const toggle = crudToggleFetchAction(action, props as Record<string, unknown>)
+  const toggle = crudToggleFetchAction(action, props)
   if (toggle !== undefined)
     return {
       ...buildFetchDataAttributes(toggle),
-      ...crudTogglePressedAttribute(props as Record<string, unknown>),
+      ...crudTogglePressedAttribute(props),
     }
   if (isToastAction(action)) return buildToastDataAttributes(action)
   return recordBoundActionAttributes(action, props, routeParams)
@@ -264,11 +260,7 @@ function renderPlainButton({
   // The plain (action-less) button is a DOM boundary like any other: a button
   // inside a data-bound container carries the markers too, and this branch used
   // to strip none of them.
-  const {
-    label: _label,
-    'data-label': _dataLabel,
-    ...restProps
-  } = omitInternalMarkers(props) as Record<string, unknown>
+  const { label: _label, 'data-label': _dataLabel, ...restProps } = omitInternalMarkers(props)
 
   // Store interaction data in data attributes for client-side JavaScript handler
   const buttonProps = clickInteraction

@@ -47,7 +47,7 @@ const wrap = makeDbWrap((cause) => new ViewStateDatabaseError({ cause }))
  * `text(mode: 'json')` column encodes it once itself.
  */
 const encodedState = (state: unknown, dialect: Dialect): unknown =>
-  dialect.kind === 'sqlite' ? state : sql`${JSON.stringify(state)}::text::jsonb`
+  dialect.sql.jsonColumnValue(state)
 
 /** A stored instant as a `Date` (a driver may hand back a string or a number). */
 const asDate = (value: unknown): Date =>
@@ -75,9 +75,7 @@ const hers = (userId: string, key: string) =>
 
 /** The store's qualified name, as a `SQL` fragment, for the one hand-written statement below. */
 const viewStateTableSql = (dialect: Dialect): Readonly<SQL> =>
-  dialect.kind === 'sqlite'
-    ? sql`${sql.identifier('system_user_view_state')}`
-    : sql`${sql.identifier('system')}.${sql.identifier('user_view_state')}`
+  dialect.sql.systemTableRef('user_view_state')
 
 /** One row of {@link readerPageFactsQuery}: a role (`state` null) or a kept arrangement. */
 interface FactRow {
@@ -98,11 +96,10 @@ const readerPageFactsQuery = (
   keys: readonly string[]
 ): Readonly<SQL> => {
   const user = sql.identifier('user_id')
-  const noState = dialect.kind === 'sqlite' ? sql`NULL` : sql`NULL::text`
-  const state =
-    dialect.kind === 'sqlite'
-      ? sql`${sql.identifier('state')}`
-      : sql`${sql.identifier('state')}::text`
+  const { noState, state } = dialect.sql.byEngine({
+    sqlite: { noState: sql`NULL`, state: sql`${sql.identifier('state')}` },
+    postgres: { noState: sql`NULL::text`, state: sql`${sql.identifier('state')}::text` },
+  })
   // No key names no arrangement: `IN (NULL)` matches no row, and keeps the statement valid.
   const inKeys =
     keys.length === 0

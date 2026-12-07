@@ -35,6 +35,7 @@ import {
   type AdminRecordAttachmentLink,
 } from '@/application/ports/repositories/buckets/admin-bucket-files-repository'
 import { decodeSafe } from '@/domain/kernel/config-parsing/decode'
+import { parseJsonRecord } from '@/domain/kernel/format/json-text'
 import { stripStorageKeyUuidPrefix } from '@/domain/kernel/identity/storage-key'
 import {
   BUCKET_FILES_SORT_FIELDS,
@@ -159,16 +160,10 @@ export function encodeFilesCursor(value: string, id: string): string {
 export function decodeFilesCursor(
   cursor: string
 ): { readonly value: string; readonly id: string } | null {
-  try {
-    const decoded = JSON.parse(Buffer.from(cursor, 'base64').toString('utf8')) as {
-      readonly value?: unknown
-      readonly id?: unknown
-    }
-    if (typeof decoded.value !== 'string' || typeof decoded.id !== 'string') return null
-    return { value: decoded.value, id: decoded.id }
-  } catch {
-    return null
-  }
+  const decoded = parseJsonRecord(Buffer.from(cursor, 'base64').toString('utf8'))
+  const value = decoded?.['value']
+  const id = decoded?.['id']
+  return typeof value === 'string' && typeof id === 'string' ? { value, id } : null
 }
 
 /**

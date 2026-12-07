@@ -12,9 +12,10 @@
  */
 
 import { Effect } from 'effect'
+import { ProcessEnv } from '@/application/ports/services/process-env'
 import { mayTriggerAgentNamed } from '@/presentation/api/agents/agent-trigger-guard'
 import { findDeclaredAgent, resolveAgentTurnBinding, type AgentTurnBinding } from './agent-chat'
-import { agentCaller, agentReader, type ChatReader } from './chat-read-scope'
+import { resolveUserPrincipal, type ChatReader } from './chat-read-scope'
 import { toToolCallTables } from './chat-tool-calling'
 import type { App } from '@/domain/models/app'
 import type { Context } from 'hono'
@@ -32,38 +33,36 @@ export interface AgentTurnScope {
  * the app declares no such agent or the caller may not trigger it — both read
  * as an agent that does not exist.
  *
- * A DECLARED agent acts under its declared role, not the caller's — that is
- * what makes an agent's reach a property of the config rather than of whoever
- * happens to be chatting with it. An agent has no user identity and therefore
- * no group memberships, so its effective-role list is its declared role alone:
- * widening this to the CALLER's groups would be a privilege escalation, not a
- * group-awareness fix.
- *
- * Its reach is a ceiling, never a grant to its caller: when a signed-in person
- * chats with it, its tools read the intersection of its reach and hers
- * (`agentReader`), so an admin-role agent never hands a member a row her
- * row-level rule hides or a field she may not read. A visitor signed in to
- * nothing, using an agent open to everyone, reads the anonymous reach
- * (`agentCaller`).
+ * In a chat a declared agent acts as the person talking to it, with her full
+ * access: its tools read and write as her (her role, her groups, her field and
+ * row rules), and neither the agent's `role` nor its `tools.tables` narrows
+ * them. A visitor signed in to nothing, using an agent open to everyone, is
+ * read as the records API reads a request with no session. The agent's `role`
+ * still keys its rate limit and the approver level of a held call, which are
+ * the agent's, not the person's.
  *
  * The tables its prompt describes are built here, per turn, from that same
- * reader: the ones its tools read for her, with the fields both may read. A
- * table she may not read or whose list admits her no row is named nowhere in
- * what the model is sent.
+ * reader: the ones her tools read, with the fields she may read. A table she
+ * may not read or whose list admits her no row is named nowhere in what the
+ * model is sent.
  */
 export const resolveDeclaredAgentTurnScope = (c: Context, app: App, agentName: string) =>
   Effect.gen(function* () {
     const agent = findDeclaredAgent(app, agentName)
     // Its trigger grant, as on every road into an agent; refused as undeclared.
     if (agent === undefined || !(yield* mayTriggerAgentNamed(c, app, agentName))) return undefined
-    const reader = agentReader(agent.role, yield* agentCaller(c, app))
-    const tables = yield* toToolCallTables(app, reader)
-    const binding = resolveAgentTurnBinding(app, agent, tables)
+    const person = yield* resolveUserPrincipal(c, app)
+    const tables = yield* toToolCallTables(app, person.reader)
     const scope: AgentTurnScope = {
-      binding,
-      userRole: binding.role,
-      effectiveRoles: [binding.role],
-      reader,
+      binding: resolveAgentTurnBinding(
+        app,
+        agent,
+        { tables, userRole: person.userRole },
+        yield* ProcessEnv
+      ),
+      userRole: person.userRole,
+      effectiveRoles: person.effectiveRoles,
+      reader: person.reader,
     }
     return scope
   })

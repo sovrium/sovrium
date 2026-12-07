@@ -30,6 +30,7 @@ import { resolveStorageSigningSecret } from '@/application/use-cases/buckets/sig
 import { declaresBucketFileRule } from '@/domain/models/app/buckets/bucket-file-rule-service'
 import { canSignBucketUrl } from '@/domain/models/app/buckets/bucket-sign-validation'
 import { logError } from '@/infrastructure/logging/logger'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import { runOnRequest } from '@/presentation/api/runtime/run-effect'
 import type { SignFileUrl } from '@/application/ports/services/page-renderer'
 import type { BucketFileRuleCaller } from '@/application/use-cases/buckets/file-rule-judgement'
@@ -103,7 +104,7 @@ export const fileUrlSigner = (
         ...(display === undefined ? {} : { display }),
       },
       // A root-relative address: the page and the file are served by the one host.
-      { secret: resolveStorageSigningSecret(process.env), now: Date.now(), origin: '' }
+      { secret: resolveStorageSigningSecret(requestEnv(c)), now: Date.now(), origin: '' }
     ).signedUrl
   }
 }

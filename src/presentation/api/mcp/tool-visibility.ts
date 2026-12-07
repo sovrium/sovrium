@@ -15,62 +15,61 @@
 
 import { adminReadToolNames } from '@/application/use-cases/admin/admin-read-registry'
 import { isConfigToolName } from '@/application/use-cases/config/config-mcp-tools'
-import { isAdminTierCaller, type McpCaller } from '@/presentation/api/mcp/auth'
+import { MCP_CONSOLE_SCOPE } from '@/domain/models/app/auth/mcp-oauth-scope-service'
+import { type McpCaller } from '@/presentation/api/mcp/auth'
 import { automationToolIsOffered } from '@/presentation/api/mcp/automation-call'
-import { passesTablePermission } from '@/presentation/api/mcp/caller-authority'
+import { isAdminTierCaller } from '@/presentation/api/mcp/caller-tier'
 import { toolChangesNothing } from '@/presentation/api/mcp/read-key-tools'
 import {
-  authorityOnTable,
   callerListsTable,
-  isReadOperation,
-  resolveListingAuthority,
+  resolveAuthority,
   resolveTableTool,
 } from '@/presentation/api/mcp/table-tool-reach'
 import { toolFailure } from '@/presentation/api/mcp/tool-call-helpers'
+import {
+  authorityOnTable,
+  isReadOperation,
+  tableToolIsOffered,
+} from '@/presentation/api/runtime/table-tool-authority'
 import type { App } from '@/domain/models/app'
 import type { DomainContext } from '@/infrastructure/logging/request-effect'
 import type { CompiledTool } from '@/presentation/api/mcp/tool-compiler'
 
 /**
- * Filter the compiled tool catalog by the caller's MCP tier — the first of the
- * two filters `tools/list` applies, the one that needs no table permission.
- * Viewers never see mutating tools (`_create / _update / _delete` on tables
- * and any action template — action templates are always considered mutating
- * because they execute side-effecting workflows). For members and admins the
- * table tools are narrowed afterwards by each table's own permissions
- * ({@link filterToolsForCaller}), never by tier.
+ * Filter the compiled tool catalog by what needs no table permission — the
+ * first of the two filters `tools/list` applies. Every role, a viewer
+ * included, is offered a table's tools by that table's own `permissions`
+ * afterwards ({@link filterToolsForCaller}), never by tier.
  *
- * Internal tools (`_auth_*`, `_system_*` infixes) are admin-only — both
- * member and viewer roles never see them, regardless of operation type.
- * The `MCP_EXPOSE_INTERNALS=false` switch upstream removes the tools
- * entirely; this filter is the per-role gate for the remaining surface.
+ * Internal tools (`{app}_auth_*`, `{app}_system_*`), the config family and the
+ * admin reads are admin-only. The `MCP_EXPOSE_INTERNALS=false` switch upstream
+ * removes the internal tools entirely; this filter is the per-role gate for
+ * the rest.
  *
  * Manual automations are offered by the run's own role decision rather than by
  * tier ({@link automationToolIsOffered}): a role sees exactly the automations
- * `tools/call` would run for it — a viewer the ones naming `viewer`, a member
- * none it would be refused.
+ * `tools/call` would run for it.
  *
- * The app is threaded through for the config family (decided by an EXACT name
- * rather than an infix) and for the automation decision, which reads the
- * automation's trigger and the app's connections.
+ * A read key is offered only the tools that change nothing, whatever its role.
+ *
+ * An OAuth connection is offered the app's tools, not the operator console's:
+ * the console tools are listed to it only when its token holds the `console`
+ * scope ({@link listsConsoleTools}). Offered is not permitted: an admin-tier
+ * token calling one by name is answered as the admin API answers her.
  */
 export const filterToolsForRole = (
   tools: ReadonlyArray<CompiledTool>,
   caller: Readonly<McpCaller>,
   app: App,
   pausedNames: ReadonlySet<string>
-): ReadonlyArray<CompiledTool> => {
-  const { role } = caller
-  const offered = tools.filter(
+): ReadonlyArray<CompiledTool> =>
+  tools.filter(
     (tool) =>
-      (isAdminTierCaller(caller) || !isInternalTool(tool.name, app.name)) &&
+      (!isInternalTool(tool.name, app.name) || listsConsoleTools(caller)) &&
       automationToolIsOffered(app, tool.name, caller, pausedNames) &&
       // A read key is offered only what changes nothing (`read-key-tools.ts`).
       (caller.readOnly !== true || toolChangesNothing(app, tool.name))
   )
-  if (role !== 'viewer') return offered
-  return offered.filter((tool) => !isMutatingTool(tool.name))
-}
 
 /**
  * The tools `tools/list` offers `caller`: those her tier may see
@@ -101,7 +100,7 @@ export const filterToolsForCaller = async (
   })
   if (tableTools.length === 0) return offered
   const tables = [...new Set(tableTools.map((resolved) => resolved.table))]
-  const authority = await resolveListingAuthority(app, caller, tables, domainContext)
+  const authority = await resolveAuthority(app, caller, tables, domainContext)
   const readTables = [
     ...new Set(
       tableTools
@@ -121,13 +120,11 @@ export const filterToolsForCaller = async (
   return offered.filter((tool) => {
     const resolved = resolveTableTool(app, tool.name)
     if (resolved === undefined) return true
-    if (isReadOperation(resolved.operation)) return listedTables.has(resolved.table)
-    return passesTablePermission(
-      app,
-      resolved.table,
-      resolved.operation,
-      authorityOnTable(authority, resolved.table)
-    )
+    // The one judgement the consent screen names a table by, too.
+    return tableToolIsOffered(app, resolved.table, resolved.operation, {
+      authority: authorityOnTable(authority, resolved.table),
+      listsTable: listedTables.has(resolved.table),
+    })
   })
 }
 
@@ -153,40 +150,32 @@ export const refuseHeldAdminTool = (
   )
 }
 
+/**
+ * Whether the operator console's tools (internals, admin reads, config reads)
+ * are LISTED to `caller`: an admin-tier caller holding an API key, or an OAuth
+ * token that asked for the `console` scope. It narrows the list only; every
+ * console tool re-checks the caller's tier when it is called.
+ */
+const listsConsoleTools = (caller: Readonly<McpCaller>): boolean =>
+  isAdminTierCaller(caller) &&
+  (caller.credential !== 'oauth' || caller.scopes?.includes(MCP_CONSOLE_SCOPE) === true)
+
 const isInternalTool = (toolName: string, appName: string): boolean => {
   // Tool naming convention: `{appName}_auth_{table}_{op}` and
-  // `{appName}_system_{table}_{op}`. The infixes are unambiguous because
-  // user-defined tables cannot be named `auth_*` or `system_*` — the
-  // cross-validator rejects those at decode time.
+  // `{appName}_system_{table}_{op}`. They are matched as a PREFIX, never as a
+  // word anywhere in the name: a user table cannot be named `auth_*` or
+  // `system_*` (the cross-validator rejects those at decode time), so the
+  // prefix never meets a user table, while a table called `ops_system_notes`
+  // compiles to `{app}_ops_system_notes_list` and stays an ordinary data tool.
   //
-  // The config family ([internal ref] A8 surface 9) is gated HERE rather than in
-  // `isMutatingTool`: `{app}_config_read` ends in `_read`, so the viewer
-  // mutating-tool filter never catches it, and without this a member-role
-  // caller would see the whole configuration surface.
-  //
-  // It is matched by EXACT NAME rather than by a `_config_` infix, because the
-  // two namespaces above are not comparable to this one. `auth_*` and
-  // `system_*` are refused as table-name PREFIXES, so no user-defined table can
-  // ever produce those infixes. Only the exact name `config` is refused here,
-  // so a table legitimately called `config_backup` compiles to
-  // `{app}_config_backup_list` — which carries the infix while being an
-  // ordinary data tool. An infix match hid that operator's own table from every
-  // non-admin role, with nothing said and the call still succeeding by name.
+  // The config family ([internal ref] A8 surface 9) is matched by EXACT NAME for the
+  // same reason: only the exact name `config` is refused as a table name, so a
+  // table called `config_backup` compiles to `{app}_config_backup_list`, an
+  // ordinary data tool.
   return (
-    toolName.includes('_auth_') ||
-    toolName.includes('_system_') ||
+    toolName.startsWith(`${appName}_auth_`) ||
+    toolName.startsWith(`${appName}_system_`) ||
     isConfigToolName(appName, toolName) ||
     adminReadToolNames(appName).has(toolName)
   )
-}
-
-const isMutatingTool = (toolName: string): boolean => {
-  if (toolName.endsWith('_create')) return true
-  if (toolName.endsWith('_update')) return true
-  if (toolName.endsWith('_delete')) return true
-  // Action templates are never read-only by definition (they execute a
-  // workflow); withhold from viewer until per-template annotations are
-  // honored in M-6.
-  if (toolName.includes('_action_')) return true
-  return false
 }

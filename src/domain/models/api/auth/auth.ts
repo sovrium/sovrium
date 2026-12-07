@@ -655,31 +655,6 @@ export const teamMembersResponseSchema = Schema.Struct({
 /** @public */
 export type TeamMembersResponse = typeof teamMembersResponseSchema.Type
 
-/**
- * `POST /api/auth/oauth2/introspect`, RFC 7662: a token that is not active says
- * so and nothing else, so a caller learns nothing about why.
- */
-export const tokenIntrospectionResponseSchema = Schema.Union([
-  Schema.Struct({
-    active: Schema.Literal(false).annotate({ description: 'The token cannot be used' }),
-  }),
-  Schema.Struct({
-    active: Schema.Literal(true).annotate({ description: 'The token can be used' }),
-    client_id: Schema.String.annotate({ description: 'The client the token was issued to' }),
-    sub: optionalField(Schema.String.annotate({ description: 'The user the token acts for' })),
-    exp: Schema.Int.annotate({ description: 'When the token expires, in seconds since the epoch' }),
-    iat: Schema.Int.annotate({
-      description: 'When the token was issued, in seconds since the epoch',
-    }),
-    scope: optionalField(
-      Schema.String.annotate({ description: 'The scopes of the token, separated by spaces' })
-    ),
-  }),
-]).annotate({ identifier: 'TokenIntrospection' })
-
-/** @public */
-export type TokenIntrospectionResponse = typeof tokenIntrospectionResponseSchema.Type
-
 // ============================================================================
 // Two-step sign-in lockout
 // ============================================================================

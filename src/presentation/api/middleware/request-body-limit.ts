@@ -28,6 +28,7 @@ import { matchedRoutes } from 'hono/route'
 import { ApiErrorCode } from '@/domain/models/api/error'
 import { parsePositiveIntEnv } from '@/domain/models/process-env/positive-int-env'
 import { routeAcceptsFormBody } from '@/presentation/api/middleware/json-body'
+import type { ProcessEnvShape } from '@/application/ports/services/process-env'
 import type { Context, MiddlewareHandler } from 'hono'
 
 /** The body limit of every non-upload `/api/*` route when `API_BODY_LIMIT_BYTES` is unset (1 MiB). */
@@ -61,10 +62,9 @@ const payloadTooLarge = (c: Context): Response =>
     413
   )
 
-/** `API_BODY_LIMIT_BYTES`, or 1 MiB. */
-export const apiBodyLimitBytes = (
-  env: Readonly<Record<string, string | undefined>> = process.env
-): number => parsePositiveIntEnv(env['API_BODY_LIMIT_BYTES']) ?? DEFAULT_API_BODY_LIMIT_BYTES
+/** `API_BODY_LIMIT_BYTES`, or 1 MiB, read from `env`. */
+export const apiBodyLimitBytes = (env: ProcessEnvShape): number =>
+  parsePositiveIntEnv(env['API_BODY_LIMIT_BYTES']) ?? DEFAULT_API_BODY_LIMIT_BYTES
 
 /**
  * The `/api/*` body limit: `maxSize` bytes, except on a route that takes a file.

@@ -36,6 +36,7 @@ import { refuse } from '@/cli/commands/app-prelude'
 import { indented, judgeConfig, type RootFormat } from '@/cli/commands/library/add-config'
 import { renderYamlFragment } from '@/cli/commands/library/wire'
 import { validateParsedConfig } from '@/cli/commands/validate'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 
 type JsonObject = Readonly<Record<string, unknown>>
 
@@ -164,8 +165,9 @@ export const designIncludeOf = (
   declared: unknown
 ): string | undefined => {
   const root = (() => {
+    if (format === 'json') return parseJsonText(text)
     try {
-      return format === 'json' ? (JSON.parse(text) as unknown) : Bun.YAML.parse(text)
+      return Bun.YAML.parse(text)
     } catch {
       // An unparseable root was already refused by the validation that loaded it.
       return undefined
@@ -209,12 +211,9 @@ export const writeConfigDesign = async (
 }
 
 const sameJson = (text: string, value: unknown): boolean => {
-  try {
-    return JSON.stringify(JSON.parse(text)) === JSON.stringify(value)
-  } catch {
-    // Not JSON at all: certainly not this config's design.
-    return false
-  }
+  const parsed = parseJsonText(text)
+  // Not JSON at all: certainly not this config's design.
+  return parsed !== undefined && JSON.stringify(parsed) === JSON.stringify(value)
 }
 
 /**

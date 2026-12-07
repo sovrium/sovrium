@@ -35,24 +35,31 @@ const byCodeUnits = (left: string, right: string): number => {
   return left < right ? -1 : 1
 }
 
-/** The canonical spelling of `value`. A non-finite number spells `null`, as in `JSON.stringify`. */
-export const canonicalJson = (value: CanonicalJsonValue): string => {
-  if (value === null || typeof value === 'boolean' || typeof value === 'number') {
-    return JSON.stringify(value)
-  }
-  if (typeof value === 'string') return JSON.stringify(value)
+/**
+ * The canonical spelling of `value`. A non-finite number spells `null`, as in
+ * `JSON.stringify`.
+ *
+ * It takes any value, so a caller holding an `unknown` (a decoded config, a
+ * session state) needs no cast. A value JSON cannot spell is spelled as
+ * `JSON.stringify` spells it inside an array: `undefined`, a function or a
+ * symbol spell `null`, at the top as in an array (an object member holding one
+ * is left out, as above). An object that is not a plain one (a `Date`, a `Map`)
+ * spells its own enumerable members, so a `Date` spells `{}`.
+ */
+export const canonicalJson = (value: unknown): string => {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null'
   if (Array.isArray(value)) {
-    const items = value as readonly CanonicalJsonValue[]
+    const items = value as readonly unknown[]
     return `[${items.map(canonicalJson).join(',')}]`
   }
-  const record = value as { readonly [key: string]: CanonicalJsonValue | undefined }
+  const record = value as { readonly [key: string]: unknown }
   const members = Object.keys(record)
     .filter((key) => record[key] !== undefined)
     .toSorted(byCodeUnits)
-    .map((key) => `${JSON.stringify(key)}:${canonicalJson(record[key] as CanonicalJsonValue)}`)
+    .map((key) => `${JSON.stringify(key)}:${canonicalJson(record[key])}`)
   return `{${members.join(',')}}`
 }
 
 /** The UTF-8 bytes of the canonical spelling of `value`: what a hash is taken over. */
-export const canonicalJsonBytes = (value: CanonicalJsonValue): Uint8Array =>
+export const canonicalJsonBytes = (value: unknown): Uint8Array =>
   new TextEncoder().encode(canonicalJson(value))

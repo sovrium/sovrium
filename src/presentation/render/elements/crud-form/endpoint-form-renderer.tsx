@@ -214,6 +214,16 @@ function buildEndpointConfig(endpoint: EndpointConfig): SerializedEndpointConfig
   }
 }
 
+/** The `endpoint` a form posts to and the `fields` it declares, read off its decoded config. */
+function endpointFormOf(component: Component | undefined): {
+  readonly endpoint: EndpointConfig | undefined
+  readonly fields: readonly FormFieldConfig[]
+} {
+  const form = component !== undefined && 'endpoint' in component ? component : undefined
+  const fields = form !== undefined && 'fields' in form ? form.fields : undefined
+  return { endpoint: form?.endpoint, fields: fields ?? [] }
+}
+
 /**
  * Render an endpoint-bound `form` when the component carries a `form.endpoint`
  * block; returns `undefined` otherwise so the caller falls through to its normal
@@ -238,11 +248,9 @@ export function renderEndpointForm(
   designStyles?: ComponentDesignResolution,
   page: { readonly lang?: string; readonly languages?: Languages } = {}
 ): ReactElement | undefined {
-  const componentRecord = (component ?? {}) as Record<string, unknown>
-  const endpoint = componentRecord['endpoint'] as EndpointConfig | undefined
+  const { endpoint, fields } = endpointFormOf(component)
   if (!endpoint || typeof endpoint.url !== 'string') return undefined
 
-  const fields = (componentRecord['fields'] ?? []) as readonly FormFieldConfig[]
   const authorClassName = props.className as string | undefined
   const mergedClassName = resolveClasses(
     computeFormClasses(),

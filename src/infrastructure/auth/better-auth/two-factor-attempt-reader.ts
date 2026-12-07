@@ -15,6 +15,7 @@
  */
 
 import { eq, or } from 'drizzle-orm'
+import { toSafeRedirectPath } from '@/domain/kernel/url/redirect-safety'
 import { AUTH_COOKIE_PREFIX } from '@/domain/models/app/auth/session-cookie'
 import { resolveAuthSecret } from '@/infrastructure/auth/auth-secret'
 import { authVerificationsTable } from '@/infrastructure/database/drizzle/dialect-schema'
@@ -112,6 +113,17 @@ const liveRows = async (
 }
 
 /**
+ * Where the sign-in `id` was headed, from the row kept beside it: only a safe
+ * same-origin path, read again at the moment of use, so a kept value naming
+ * another site (`https://…`, `//…`) reads as no destination.
+ */
+export const keptDestination = (
+  rows: readonly { readonly identifier: string; readonly value: string }[],
+  id: string
+): string | undefined =>
+  toSafeRedirectPath(rows.find((row) => row.identifier === destinationIdentifier(id))?.value)
+
+/**
  * The attempt the request's cookies carry, read over `client`. No cookie, a
  * forged or tampered one, or an attempt whose row is gone or lapsed all read as
  * no attempt.
@@ -126,7 +138,7 @@ export const readTwoFactorAttemptIn =
       if (id === undefined || !id.startsWith('2fa-')) return NO_ATTEMPT
       const rows = await liveRows(client, id)
       if (!rows.some((row) => row.identifier === id)) return NO_ATTEMPT
-      const destination = rows.find((row) => row.identifier === destinationIdentifier(id))?.value
+      const destination = keptDestination(rows, id)
       return destination === undefined ? { live: true } : { live: true, destination }
     } catch (err) {
       // The code form then draws the expired notice and its way back to sign in:

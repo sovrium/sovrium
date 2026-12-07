@@ -24,11 +24,25 @@ type AuthoredRefStep = Omit<Extract<AutomationActionUnion, { readonly type: 'ref
 /** Nested steps, written the way top-level ones are. */
 type AuthoredSteps = { readonly actions: readonly AuthoredAutomationAction[] }
 
-/** A `loop` step, whose nested steps are authored steps. */
+/**
+ * A `loop` step, whose nested steps are authored steps.
+ *
+ * The loop step is a union, one member per operator (`each` walks `items`,
+ * `repeat` runs `times` times), so the relaxation is applied to each member
+ * whole: `Omit` over the union of the two props objects would keep only the
+ * keys both share and refuse every operator-specific one. Distributing over
+ * the whole step, not only its props, keeps `operator` deciding which props
+ * are legal.
+ */
 type LoopStep = Extract<AutomationActionUnion, { readonly type: 'loop' }>
-type AuthoredLoopStep = Omit<LoopStep, 'props'> & {
-  readonly props: Omit<LoopStep['props'], 'actions'> & AuthoredSteps
+type AuthoredLoopMember<S extends LoopStep> = Omit<S, 'props'> & {
+  readonly props: Omit<S['props'], 'actions'> & AuthoredSteps
 }
+type AuthoredLoopStep = LoopStep extends infer S extends LoopStep
+  ? S extends unknown
+    ? AuthoredLoopMember<S>
+    : never
+  : never
 
 /** A `path` step, whose branches hold authored steps. */
 type PathStep = Extract<AutomationActionUnion, { readonly type: 'path' }>

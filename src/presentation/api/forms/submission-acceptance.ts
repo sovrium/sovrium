@@ -74,7 +74,9 @@ const acceptWithinCeiling = (request: SubmissionRequest, submitted: Record<strin
   Effect.gen(function* () {
     const { c, app, session, isJsonClient } = request
     const keep = !isDraftForm(request.form)
-    if (keep && isFlowBound(request, submitted)) return yield* answerFlowBound(request, submitted)
+    if (keep && (yield* isFlowBound(request, submitted))) {
+      return yield* answerFlowBound(request, submitted)
+    }
     const rawBody = keep ? submitted : withoutFlowSignature(request.form, submitted)
     // Checked and kept over the fields the form offers this submitter.
     const form = yield* formForCaller(c, app, request.form, { session, read: request.read })

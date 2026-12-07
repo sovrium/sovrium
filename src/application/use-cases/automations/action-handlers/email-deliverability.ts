@@ -11,6 +11,7 @@ import {
   type EmailSuppressionReason,
 } from '@/application/ports/repositories/automations/email-deliverability-repository'
 import { emitAuditEvent } from '@/application/use-cases/admin/audit-log-emit'
+import { isBareMailbox } from '@/domain/kernel/sanitize/email-validation'
 import { AUDIT_ACTIONS } from '@/domain/models/api/admin/audit-log/action-catalog'
 import {
   isCalledRun,
@@ -22,9 +23,6 @@ import {
 } from '@/domain/models/app/automations/trigger/email-suppress-trigger-validation'
 import { actionAttributes, stringProp } from './shared'
 import type { ActionHandler, ActionRunContext } from './shared'
-
-/** One address, nothing else: no list, no display name, no spaces. */
-const SINGLE_ADDRESS = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/
 
 const REASONS: ReadonlySet<string> = new Set(['bounce', 'complaint', 'unsubscribe'])
 
@@ -88,7 +86,7 @@ export const handleEmailSuppress: ActionHandler = (action, app, automation, runC
     }
     const props = (action['props'] as Record<string, unknown> | undefined) ?? {}
     const address = stringProp(props, 'address').trim()
-    if (!SINGLE_ADDRESS.test(address)) {
+    if (!isBareMailbox(address)) {
       return { status: 'failure', error: 'email.suppress needs exactly one address' } as const
     }
     const reason = stringProp(props, 'reason')
@@ -126,7 +124,7 @@ interface LiftRequest {
 const liftRequestOf = (action: Readonly<Record<string, unknown>>): LiftRequest | undefined => {
   const props = (action['props'] as Record<string, unknown> | undefined) ?? {}
   const address = stringProp(props, 'address').trim()
-  if (!SINGLE_ADDRESS.test(address)) return undefined
+  if (!isBareMailbox(address)) return undefined
   const category = stringProp(props, 'category')
   return { address, category: category === '' ? null : category, forced: props['force'] === true }
 }

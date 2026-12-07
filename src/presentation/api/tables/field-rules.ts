@@ -36,7 +36,6 @@ import {
 } from '@/domain/models/app/tables/field-name-write-validation'
 import { findFieldFormatViolations } from '@/domain/models/app/tables/record-write-values-validation'
 import { findMissingRequiredFieldNames } from '@/domain/models/app/tables/required-fields-validation'
-import { resolveStoragePublicAccess } from '@/domain/models/process-env/storage/storage-public-access'
 import {
   FieldValidationError,
   FieldPermissionError,
@@ -337,7 +336,7 @@ export function validateAttachmentReferences(
       writer: ctx.signedOut
         ? { authenticated: false }
         : { authenticated: true, role: ctx.userRole, userId: ctx.writerId },
-      ...{ publicAccess: resolveStoragePublicAccess(process.env), held },
+      held,
     }).pipe(
       Effect.mapError((error) =>
         error._tag === 'AttachmentReferenceRefused'

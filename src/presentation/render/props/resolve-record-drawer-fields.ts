@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import {
   selectionMetaOf,
   type LinkSelectionMeta,
@@ -183,11 +184,9 @@ const optionsOverlay = (
 
 /** A `valueLabels` map as authored: string labels only, anything else dropped. */
 const authoredValueLabels = (raw: unknown): Readonly<Record<string, string>> =>
-  typeof raw === 'object' && raw !== null && !Array.isArray(raw)
+  isRecord(raw)
     ? Object.fromEntries(
-        Object.entries(raw as Record<string, unknown>).filter(
-          (pair): pair is [string, string] => typeof pair[1] === 'string'
-        )
+        Object.entries(raw).filter((pair): pair is [string, string] => typeof pair[1] === 'string')
       )
     : {}
 
@@ -263,8 +262,9 @@ function enrichDeclaredFields(
   const table = component ? resolveSourceTable(component, tables) : undefined
   const tableFields = table?.fields
   return declared.map((entry) => {
-    if (typeof entry !== 'object' || entry === null) return entry
-    const record = entry as Readonly<Record<string, unknown>>
+    // A decoded entry is a field name or an object, never a list.
+    if (!isRecord(entry)) return entry
+    const record = entry
     const column = tableFields?.find((field) => field.name === record['name'])
     const boundField = column as Readonly<Record<string, unknown>> | undefined
     const options = optionsOverlay(boundField, locale)
@@ -295,7 +295,8 @@ const buttonOverlay = (
 ): Pick<DerivedRecordField, 'button'> => {
   if (column?.type !== 'button') return {}
   const { button } = resolveButtonFieldMeta(column)
-  return button === undefined ? {} : { button: button as Readonly<Record<string, unknown>> }
+  // The meta's `button` is the object it builds, or absent.
+  return isRecord(button) ? { button } : {}
 }
 
 /**
@@ -333,7 +334,7 @@ export function deriveTableEntries(
   locale: DrawerFieldLocale = {}
 ): ReadonlyArray<DerivedRecordField> {
   return table.fields.map((field) => {
-    const declared = field as Readonly<Record<string, unknown>>
+    const declared = field
     const label = declaredFieldLabel(declared)
     const description = declaredFieldDescription(declared)
     const options = optionsOverlay(declared, locale)

@@ -19,8 +19,9 @@ import {
   type ConfigToolsProvider,
 } from '@/application/use-cases/config/config-mcp-tool-call'
 import {
+  asServedConfigTools,
   compileConfigTools,
-  isConfigToolName,
+  configToolNamedAs,
 } from '@/application/use-cases/config/config-mcp-tools'
 import { registerSkillPrompts } from '@/cli/commands/mcp-prompts'
 import type {
@@ -163,7 +164,9 @@ export const buildStdioServer = (
   // `tools/list` and the dispatcher below from disagreeing about which tools
   // exist. A name published but not dispatchable would be worse than either.
   const writeEnabled = provider.write !== undefined
-  const tools = compileConfigTools(provider.appName, { writeEnabled })
+  // Listed under the names every MCP transport serves (an app named
+  // `@acme/crm` lists `acme_crm_config_read`); a call is mapped back below.
+  const tools = asServedConfigTools(compileConfigTools(provider.appName, { writeEnabled }))
   const queue = new ToolCallQueue()
 
   server.setRequestHandler('tools/list', async () => ({ tools }) as never)
@@ -232,12 +235,13 @@ const dispatchToolCall = async (
   toolName: string,
   args: Readonly<Record<string, unknown>>
 ): Promise<StdioToolResult> => {
-  if (
-    !isConfigToolName(provider.appName, toolName, { writeEnabled: provider.write !== undefined })
-  ) {
+  const fullName = configToolNamedAs(provider.appName, toolName, {
+    writeEnabled: provider.write !== undefined,
+  })
+  if (fullName === undefined) {
     throw new ProtocolError(METHOD_NOT_FOUND, `Unknown tool: ${toolName}`)
   }
-  const outcome = await handleConfigToolCall(provider, toolName, args)
+  const outcome = await handleConfigToolCall(provider, fullName, args)
   if (outcome.kind === 'refused') {
     // `data` rides along when there is any — bound 3's findings reach the client
     // in `sovrium validate --json`'s vocabulary rather than as prose it would

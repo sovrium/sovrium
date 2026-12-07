@@ -38,6 +38,7 @@ import {
   parsePlatformSso,
   PLATFORM_SSO_PROVIDER_ID,
 } from '@/domain/models/process-env/platform-sso'
+import { renderEnv } from '@/presentation/render/page/render-env'
 import { servingMountHref } from '@/presentation/render/resolve/auth-form-facts-stamp'
 import {
   componentField,
@@ -250,7 +251,7 @@ function isUnservedSocialProvider(component: Component, judge: OAuthJudge): bool
 export function stripUnconfiguredOAuthForms(
   components: Page['components'],
   app: App,
-  env: SocialProviderEnv = process.env,
+  env: SocialProviderEnv = renderEnv(),
   specimen = false
 ): Page['components'] {
   if (!components) return components

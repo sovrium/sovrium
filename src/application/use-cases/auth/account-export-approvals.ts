@@ -18,6 +18,7 @@ import { AutomationApprovalRepository } from '@/application/ports/repositories/a
 import type { RecordSharesExport } from './account-export-record-shares'
 import type { SignatureExport } from './account-export-signatures'
 import type { SocialExport } from './account-export-social'
+import type { ConnectedAppsExport } from './oauth-connections'
 import type { exportInboundEmailFrom } from '@/application/use-cases/automations/inbound-email-ledger'
 import type { HeldElsewhereEntry } from '@/application/use-cases/tables/outside-personal-data-programs'
 import type { AccountExportApprovalAnswer } from '@/domain/models/api/auth/account/export'
@@ -39,6 +40,7 @@ interface InboundEmailExport {
 }
 
 export type AccountExportSocial = SocialExport &
+  ConnectedAppsExport &
   SignatureExport &
   ApprovalAnswerExport &
   HeldElsewhereExport &

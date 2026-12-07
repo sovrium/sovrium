@@ -13,6 +13,7 @@
  */
 
 import { DateTime, Option } from 'effect'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 
 /** What an appointment answer carries: the chosen start, and the zone she chose it in. */
 export interface BookingAnswer {
@@ -25,11 +26,7 @@ const UTC_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?Z$/
 /** A posted answer read as text: a start, or the JSON a picker writes into its hidden input. */
 const answerFromText = (value: string): unknown => {
   if (!value.trim().startsWith('{')) return { start: value.trim() }
-  try {
-    return JSON.parse(value) as unknown
-  } catch {
-    return undefined
-  }
+  return parseJsonText(value)
 }
 
 /** The zone she chose in, when the runtime knows it. */

@@ -251,8 +251,9 @@ const inSqliteQueue = <A>(key: string, body: () => Promise<A>): Promise<A> => {
 
 const members: MembersOverDatabase<typeof InboundEmailRepository> = {
   claim: (db, dialect) => (input) =>
-    dialect.kind === 'postgres'
-      ? withPromiseTransaction(
+    dialect.sql.singleWriter
+      ? wrap(() => inSqliteQueue(input.row.automationName, () => claimIn(db, input)))
+      : withPromiseTransaction(
           db,
           async (tx) => {
             await executeRawOn(
@@ -263,8 +264,7 @@ const members: MembersOverDatabase<typeof InboundEmailRepository> = {
             return claimIn(tx, input)
           },
           (cause) => new InboundEmailDatabaseError({ cause })
-        )
-      : wrap(() => inSqliteQueue(input.row.automationName, () => claimIn(db, input))),
+        ),
 
   attachRun:
     (db) =>

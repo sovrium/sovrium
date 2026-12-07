@@ -8,6 +8,7 @@
 import { withInheritedCurrency } from '@/domain/models/app/tables/rollup-currency-service'
 import { parseVideoRoomUrl } from '@/domain/models/process-env/video-room'
 import { declaredFieldLabel } from '@/presentation/design/field-display'
+import { renderEnv } from '@/presentation/render/page/render-env'
 import {
   resolveFieldDisplayMeta,
   resolveFieldEditMeta,
@@ -32,7 +33,7 @@ export const EMPTY_RESOLVED: TypeSpecificResolvedInputs = {
 }
 
 /** Whether the operator names a video service (`VIDEO_ROOM_URL`, validated at boot). */
-const videoServiceConfigured = (): boolean => parseVideoRoomUrl(process.env) !== undefined
+const videoServiceConfigured = (): boolean => parseVideoRoomUrl(renderEnv()) !== undefined
 
 /**
  * Extract the client-side config of a `type: 'button'` field: what the button
@@ -163,10 +164,9 @@ export function resolveDataTableInputs(
     dataTableTableFields: table.fields.map((f) => f.name),
     dataTableFieldMeta: Object.fromEntries(
       table.fields.map((f) => {
-        const field = f as Readonly<Record<string, unknown>>
         // A rollup over a `currency` field displays in that field's currency.
         const display = resolveFieldDisplayMeta(withInheritedCurrency(f, table, tables ?? []))
-        const edit = resolveFieldEditMeta(field, table.name)
+        const edit = resolveFieldEditMeta(f, table.name)
         return [
           f.name,
           {
@@ -175,9 +175,7 @@ export function resolveDataTableInputs(
             // column header in place of the raw `name`. Read through the shared
             // reader so a `button` field's `label` — its own caption — is not
             // mistaken for one.
-            ...(declaredFieldLabel(field) === undefined
-              ? {}
-              : { label: declaredFieldLabel(field) }),
+            ...(declaredFieldLabel(f) === undefined ? {} : { label: declaredFieldLabel(f) }),
             ...('options' in f && f.options ? { options: f.options } : {}),
             ...requiredMeta(f),
             ...(display ? { display } : {}),

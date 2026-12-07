@@ -172,10 +172,6 @@ views:
     groupBy:
       field: team
 
-# The assistant reads the leads to answer the team (see config/agents/), and
-# an AI client the team connects over MCP lists them.
-aiAccess: true
-
 # The team works the leads; only an admin deletes one. The fields the
 # workflows write are written by the workflows alone: a person, admin or
 # member, edits the lead's own facts, its status, its owner and its call. The

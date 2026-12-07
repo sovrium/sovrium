@@ -103,13 +103,16 @@ export type CodeBlockSize = 'default' | 'sm'
 /** shadcn/ui's Code Block variant. Mirrors the schema's `variant`. */
 export type CodeBlockVariant = 'default' | 'destructive'
 
+/** The block's `<pre>`, whose slot the frame renames to its content slot. */
+export type CodePreElement = ReactElement<{ readonly 'data-slot'?: string }>
+
 /** Inputs for the framed (`file` / `terminal`) composition. */
 interface FrameInput {
   readonly frame: Exclude<CodeFrame, 'none'>
   readonly filename: string | undefined
   readonly terminalLabel: string
   readonly output: string | undefined
-  readonly codePre: ReactElement
+  readonly codePre: CodePreElement
   readonly copyButton: ReactNode
   readonly copyStatus: ReactNode
   readonly size: CodeBlockSize
@@ -148,7 +151,7 @@ export function renderFramedBlock(input: FrameInput): ReactElement {
         copyStatus,
         captionPart: parts?.caption,
       })}
-      {cloneElement(codePre, { 'data-slot': 'code-block-content' } as Record<string, unknown>)}
+      {cloneElement(codePre, { 'data-slot': 'code-block-content' })}
       {output !== undefined && (
         <pre
           data-slot="code-block-footer"

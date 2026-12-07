@@ -166,14 +166,16 @@ const verifyingKey = (
  * keyring does not hold, is a configuration fault and fails the step.
  */
 export const handleCryptoVerify: ActionHandler = (action, _app, _automation, runContext) =>
-  Effect.sync((): ActionOutcome => {
-    const props = (action['props'] as Record<string, unknown> | undefined) ?? {}
-    const key = verifyingKey(props, runEnvOf(runContext))
-    if (typeof key === 'string') return failure(key)
-    const valid = verifyDetached(
-      utf8(stringProp(props, 'data')),
-      stringProp(props, 'signature'),
-      key
-    )
-    return { status: 'success', output: { valid } }
-  }).pipe(Effect.withSpan('automations.handle-crypto-verify'))
+  Effect.flatMap(runEnvOf(runContext), (env) =>
+    Effect.sync((): ActionOutcome => {
+      const props = (action['props'] as Record<string, unknown> | undefined) ?? {}
+      const key = verifyingKey(props, env)
+      if (typeof key === 'string') return failure(key)
+      const valid = verifyDetached(
+        utf8(stringProp(props, 'data')),
+        stringProp(props, 'signature'),
+        key
+      )
+      return { status: 'success', output: { valid } }
+    })
+  ).pipe(Effect.withSpan('automations.handle-crypto-verify'))

@@ -62,7 +62,7 @@ export const claimStaleAfterMs = (ceilingMs: number): number =>
   Math.max(CLAIM_STALE_FLOOR_MS, ceilingMs + CLAIM_STALE_MARGIN_MS)
 
 /** {@link claimStaleAfterMs} of this server's upload ceiling, read at start. */
-export const CLAIM_STALE_AFTER_MS = claimStaleAfterMs(bucketUploadTimeoutMs())
+export const CLAIM_STALE_AFTER_MS = claimStaleAfterMs(bucketUploadTimeoutMs(process.env))
 
 /**
  * The `storage_provider` a claim made for `provider` (`local`, `s3`) by the

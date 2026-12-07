@@ -103,7 +103,7 @@ export function renderRecordDisabledButton(
     'data-label': _dataLabel,
     disabled: _disabled,
     ...rest
-  } = omitInternalMarkers(props) as Record<string, unknown>
+  } = omitInternalMarkers(props)
   const verdict = { reason: control.disabledReason }
   const reasonId = reasonIdOf(control)
   const button = (

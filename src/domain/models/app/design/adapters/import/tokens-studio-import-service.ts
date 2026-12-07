@@ -19,12 +19,12 @@
  */
 
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import {
   adapterError,
   adapterOk,
   flattenTree,
   namesDark,
-  parseJson,
   parseLength,
   resolveAliases,
   treeHasKey,
@@ -87,7 +87,7 @@ const singleFileProject = (document: JsonObject): Project => ({
 })
 
 const folderProject = (source: ImportSource): Project => {
-  const byPath = new Map(source.files.map((file) => [file.path, parseJson(file.text)]))
+  const byPath = new Map(source.files.map((file) => [file.path, parseJsonText(file.text)]))
   return {
     sets: new Map(
       [...byPath.entries()]
@@ -193,7 +193,9 @@ const themesOf = (project: Project): readonly Theme[] =>
 
 const readProject = (source: ImportSource): Project | undefined => {
   if (source.entry === undefined) return folderProject(source)
-  const document = parseJson(source.files.find((file) => file.path === source.entry)?.text ?? '')
+  const document = parseJsonText(
+    source.files.find((file) => file.path === source.entry)?.text ?? ''
+  )
   return isRecord(document) ? singleFileProject(document) : undefined
 }
 

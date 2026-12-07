@@ -7,10 +7,11 @@
 
 import { Layer } from 'effect'
 import { OnlinePeople } from '@/application/ports/services/online-people'
-import { isPersonOnline, onlinePeopleOf } from './app-connections'
+import { connectPerson, isPersonOnline, onlinePeopleOf } from './app-connections'
 
 /** {@link OnlinePeople} over the running server's realtime hub. */
 export const OnlinePeopleLive = Layer.succeed(OnlinePeople, {
   isOnline: isPersonOnline,
   onlineOf: onlinePeopleOf,
+  connect: connectPerson,
 })

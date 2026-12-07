@@ -123,10 +123,6 @@ views:
       - { field: name, direction: asc }
     permissions: { public: true }
 
-# An AI client may read and edit this table once the operator sets
-# MCP_ENABLED=true, as the person whose key it uses: nothing more than she may.
-aiAccess: true
-
 # Every signed-in member reads and edits the accounts; only an admin deletes
 # one, because a company carries its contacts and deals with it.
 permissions:

@@ -10,7 +10,8 @@ import { RetentionSweeps } from '@/application/ports/services/retention-sweeps'
 
 /**
  * Run the expired sign-in rows sweep once, on demand: the same sweep the daily
- * job runs. Answers how many device codes and verification rows it deleted.
+ * job runs. Answers how many device codes, verification rows and unconnected
+ * metadata-document clients it deleted.
  */
 export const pruneExpiredAuthRows = Effect.fn('auth.prune-expired-auth-rows')(function* () {
   const sweeps = yield* RetentionSweeps

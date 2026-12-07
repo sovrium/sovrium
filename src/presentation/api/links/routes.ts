@@ -34,6 +34,7 @@
  */
 
 import { Effect } from 'effect'
+import { ProcessEnv } from '@/application/ports/services/process-env'
 import { requestSearch } from '@/domain/kernel/url/request-search'
 import { renderLinkGatePage } from '@/domain/models/app/links/link-gate-page'
 import { QR_MARKER_PARAM, resolveLinkOutcome } from '@/domain/models/app/links/link-resolver'
@@ -102,7 +103,7 @@ export function setupLinkRoutes(honoApp: Readonly<Hono>, app: App): Readonly<Hon
           requestSearch: requestSearch(c),
           draw: Math.random(),
           visitor: visitorContext(c),
-          passwordSatisfied: verifyPassword(gatePassword(app, link), supplied),
+          passwordSatisfied: verifyPassword(gatePassword(app, link, yield* ProcessEnv), supplied),
         })
 
         // A QR code encodes the link's ADDRESS, not its destination, so a gate is

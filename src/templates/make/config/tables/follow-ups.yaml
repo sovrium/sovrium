@@ -47,9 +47,6 @@ views:
     sorts:
       - { field: due_on, direction: desc }
 
-# The support assistant may read this table (config/agents/support-assistant.yaml).
-aiAccess: true
-
 # The workflow writes the checks; agents mark them done; an admin corrects or
 # deletes one. The depot dispatcher reads none.
 permissions:

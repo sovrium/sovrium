@@ -19,12 +19,7 @@
  * final: they are never rendered again.
  */
 
-import {
-  authoredReferenceRoots,
-  fillAuthoredReferences,
-  referenceAuthoredValues,
-} from '../authored-references'
-import { buildAutomationContext, resolveTriggerInValue } from '../resolve-trigger-data'
+import { referenceAuthoredValues } from '../authored-references'
 import { renderActionProps, type RenderedActionProps } from './render-action-props'
 import type { AuthoredReferenceValues } from '../authored-references'
 import type { RuntimeActionTemplate, StepContext } from './types'
@@ -74,101 +69,4 @@ export const renderAuthoredTemplateProps = (
         context,
         templates,
       })
-}
-
-/** An invoked action template filled in once, or why it cannot run. */
-export interface FilledTemplateAction {
-  readonly action: Readonly<Record<string, unknown>>
-  /** Why the action must not run: an argument cannot be placed safely. */
-  readonly refusal?: string
-  /** The template's variables as the call filled them, for an inline template's `$name`. */
-  readonly vars: Readonly<Record<string, unknown>>
-}
-
-/** The props of a code action invoked with values: its source is never a template. */
-const fillCodeProps = (
-  props: Readonly<Record<string, unknown>>,
-  values: AuthoredReferenceValues,
-  context: Readonly<Record<string, unknown>>,
-  templates: TemplateRenderer
-): Readonly<Record<string, unknown>> => {
-  const { inputData, ...rest } = props
-  const filled = fillAuthoredReferences(rest, { envLookup: values.envLookup })
-  return inputData === undefined
-    ? filled
-    : {
-        ...filled,
-        inputData: resolveTriggerInValue(
-          referenceAuthoredValues(inputData, values),
-          context,
-          templates
-        ),
-      }
-}
-
-/**
- * Fill an action template a caller invokes directly with arguments (an MCP
- * action tool) ONCE, into the action the run then executes with its props
- * FINAL: no step resolves `$env.` or renders `{{...}}` in them again.
- *
- * The template is authored config, prepared as a named template is: `$env.X`
- * and the template's `$name` variables become values the single template pass
- * inserts without parsing them. `{{name}}` reads an argument by name, and
- * `{{trigger.data.name}}` the same argument. A `$name` reads only a declared
- * parameter (`parameterNames`) over the template's `variables` defaults, so an
- * undeclared argument cannot stand in for a reference the engine resolves
- * later (`$currentUser`). A code action's source is never a template: only
- * its env references are filled in, and arguments reach it through
- * `inputData`.
- *
- * A non-code action is filled in by position, as a step of a run is
- * (`renderActionProps`): an argument in a URL is encoded as one path segment
- * or one query value, in a JSON-text body as JSON string content, in an email
- * body as text, and an address field reads exactly one recipient. An argument
- * that cannot be placed safely returns a `refusal`, and the caller runs
- * nothing.
- *
- * The text the template engine compiles is therefore the configuration as
- * written, never an argument.
- */
-export const fillInvokedTemplateAction = (input: {
-  readonly template: RuntimeActionTemplate
-  readonly args: Readonly<Record<string, unknown>>
-  readonly parameterNames: ReadonlyArray<string>
-  readonly envLookup: Readonly<Record<string, string>>
-  readonly templates: TemplateRenderer
-}): FilledTemplateAction => {
-  const { template, args, envLookup, templates } = input
-  const defaults = fillAuthoredReferences(template.variables ?? {}, { envLookup })
-  const declared = Object.fromEntries(
-    Object.entries(args).filter(([name]) => input.parameterNames.includes(name))
-  )
-  const values: AuthoredReferenceValues = { envLookup, vars: { ...defaults, ...declared } }
-  // Written last, so no argument shadows the trigger view or the two roots.
-  const context = {
-    ...defaults,
-    ...args,
-    ...buildAutomationContext({ body: args }),
-    ...authoredReferenceRoots(values),
-  }
-  const props = (template.action['props'] as Record<string, unknown> | undefined) ?? {}
-  const type = String(template.action['type'] ?? '')
-  if (type === 'code') {
-    return {
-      action: { ...template.action, props: fillCodeProps(props, values, context, templates) },
-      vars: values.vars ?? {},
-    }
-  }
-  const rendered = renderActionProps({
-    type,
-    operator: String(template.action['operator'] ?? ''),
-    authored: referenceAuthoredValues(props, values),
-    context,
-    templates,
-  })
-  const action = { ...template.action, props: rendered.props }
-  const vars = values.vars ?? {}
-  return rendered.refusal === undefined
-    ? { action, vars }
-    : { action, vars, refusal: rendered.refusal }
 }

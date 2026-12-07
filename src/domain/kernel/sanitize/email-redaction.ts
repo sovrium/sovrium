@@ -49,3 +49,22 @@ const ADDRESS_IN_TEXT = new RegExp(
  */
 export const redactEmailAddresses = (text: string): string =>
   text.replace(ADDRESS_IN_TEXT, (address) => redactEmail(address))
+
+/** Whether an address found in text has a dot in its domain (`ada@example.org`, not `root@localhost`). */
+const hasDottedDomain = (address: string): boolean =>
+  address.slice(address.lastIndexOf('@') + 1).includes('.')
+
+/**
+ * Every email address in free text, in the order it appears: a mailbox, `@`,
+ * then a domain of two or more dot-separated labels. The same scan
+ * {@link redactEmailAddresses} masks with, so the time it takes grows with the
+ * text's length and nothing else; a single-label domain is not counted here.
+ *
+ * For a value that READS addresses out of text (a template helper, a parser),
+ * where masking too much is not the safe direction.
+ */
+export const findEmailAddresses = (text: string): readonly string[] =>
+  (text.match(ADDRESS_IN_TEXT) ?? []).filter(hasDottedDomain)
+
+/** The first email address in free text (see {@link findEmailAddresses}), or `undefined`. */
+export const firstEmailAddress = (text: string): string | undefined => findEmailAddresses(text)[0]

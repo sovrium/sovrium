@@ -20,6 +20,7 @@
  *    widen them.
  */
 
+import { isValidEmail } from '@/domain/kernel/sanitize/email-validation'
 import { emailDomainAllowed } from './allowed-email-domains-service'
 import { addressDomain } from './domains-service'
 import {
@@ -256,8 +257,7 @@ export const readInviteLinkDraft = (
   return { ok: true, draft: { role, expiresInMs, maxUses, allowedEmailDomains } }
 }
 
-const isAddress = (value: string): boolean =>
-  value.length <= 320 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
+const isAddress = isValidEmail
 
 /**
  * The address typed on a link's page, lower case, or the refusal (a `400`):

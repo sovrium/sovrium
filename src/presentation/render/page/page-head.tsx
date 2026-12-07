@@ -98,8 +98,7 @@ function extractOpenGraphData(
   const openGraph = page.meta.openGraph || {}
 
   // Extract og:* prefixed properties from meta (type assertion needed for dynamic access)
-  const metaRecord = page.meta as Record<string, unknown>
-  const ogSiteName = metaRecord['og:site_name']
+  const ogSiteName = page.meta['og:site_name']
 
   // Resolve translation patterns in extracted properties
   const resolvedSiteName =

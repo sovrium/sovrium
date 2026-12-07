@@ -29,8 +29,9 @@
 
 import { Effect } from 'effect'
 import { type Hono, type Context } from 'hono'
-import { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
+import { ProcessEnv } from '@/application/ports/services/process-env'
 import { claimBootstrapToken } from '@/application/use-cases/auth/bootstrap-token'
+import { countHumanUsers } from '@/application/use-cases/auth/count-admins'
 import { ApiErrorCode } from '@/domain/models/api/error'
 import { bootstrapClaimResponseSchema } from '@/domain/models/api/server/bootstrap'
 import { logError } from '@/infrastructure/logging/logger'
@@ -70,11 +71,8 @@ interface ClaimRequestBody {
  */
 const isBootstrapMode = () =>
   Effect.gen(function* () {
-    if (process.env.AUTH_ADMIN_EMAIL) return false
-    const userCount = yield* Effect.gen(function* () {
-      const authRepository = yield* AuthRepository
-      return yield* authRepository.countHumanUsers
-    }).pipe(
+    if ((yield* ProcessEnv)['AUTH_ADMIN_EMAIL']) return false
+    const userCount = yield* countHumanUsers.pipe(
       Effect.tapCause((cause) =>
         Effect.sync(() => logError('[bootstrap] user-count probe failed', cause))
       ),

@@ -24,6 +24,7 @@ import { checkPermissionWithAdminOverride } from '@/domain/models/app/auth/permi
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles/role'
 import type { App } from '@/domain/models/app'
 import type { Agent } from '@/domain/models/app/agents/agent'
+import type { AgentAction } from '@/domain/models/app/agents/tools'
 
 /**
  * Does the agent's approval rule hold this action for a human?
@@ -126,6 +127,23 @@ export const RECORD_ACTION_TO_PERMISSION: Readonly<
 }
 
 /**
+ * The record actions: in a chat, the agent's data tools on the tables of the
+ * person chatting, offered whatever its `tools.actions` lists; with nobody
+ * asking, the ones its `tools.actions` grants on its `tools.tables`.
+ */
+export const RECORD_ACTIONS: ReadonlyArray<AgentAction> = [
+  'record.read',
+  'record.list',
+  'record.create',
+  'record.update',
+  'record.delete',
+]
+
+/** Is this one of the record actions ({@link RECORD_ACTIONS})? */
+export const isRecordAction = (action: string): boolean =>
+  RECORD_ACTION_TO_PERMISSION[action] !== undefined
+
+/**
  * Does an explicit table permission deny the role this record action?
  *
  * `false` when the action is not a record action or no rule constrains it.
@@ -180,7 +198,9 @@ const recordsApiAdmits = (
  * passes only where the records API would let HER perform it on that table, an
  * `auth.*` action only for an admin-equivalent caller (the admin API's own
  * bar), and a visitor signed in to nothing makes no record or `auth.*` action
- * through an agent at all — there is no one to judge her rows for. Code
+ * through an agent at all — there is no one to judge her rows for — and a
+ * record action on a table the app does not declare is refused as the records
+ * API refuses it. Code
  * ({@link isActionRefusedToCaller}) never runs for anyone.
  *
  * The row-level rules and field write audiences are judged again at execution,
@@ -214,8 +234,9 @@ const isCallerDeniedRecordAction = (
   const verb = RECORD_ACTION_TO_PERMISSION[input.action]
   if (verb === undefined) return false
   if (input.caller.signedOut) return true
+  // A table the app does not declare is one the records API answers her as unknown.
   const table = app?.tables?.find((candidate) => candidate.name === input.table)
-  if (app === undefined || table === undefined) return false
+  if (app === undefined || table === undefined) return true
   return !recordsApiAdmits(table, verb, input.caller.effectiveRoles, app)
 }
 
@@ -225,25 +246,40 @@ export type AgentToolRefusal = 'action-not-allowed' | 'table-not-allowed' | 'rol
 /**
  * The allowlist-and-role double gate for one agent action.
  *
- * Both must allow the call: the action and its table must be in the agent's
+ * With nobody asking (an automation step, a schedule, a structured execute),
+ * both must allow the call: the action and its table must be in the agent's
  * `tools` allowlist (an agent with no `tools` has no access at all), and the
  * agent's role must hold the table permission the action needs. The allowlist
  * can therefore only ever narrow a role, never widen it.
+ *
+ * Answering a person in a chat (`answeringPerson`), the agent acts as her: a
+ * record action passes here whatever its `tools` and `role` say, and is judged
+ * by her own standing instead ({@link isCallerDeniedAgentAction}); any other
+ * action must still be in `tools.actions`.
  */
 export const agentToolRefusal = (
   agent: Agent,
   call: { readonly action: string; readonly table: string | undefined },
-  app: App | undefined
+  app: App | undefined,
+  answeringPerson = false
 ): AgentToolRefusal | undefined => {
+  if (answeringPerson) return chatActionRefusal(agent, call.action)
   const { tools } = agent
   if (tools === undefined) return 'action-not-allowed'
   if (!(tools.actions as readonly string[]).includes(call.action)) return 'action-not-allowed'
   if (call.table === undefined) return undefined
-  if (!tools.tables.includes(call.table)) return 'table-not-allowed'
+  if (!(tools.tables ?? []).includes(call.table)) return 'table-not-allowed'
   return isRoleDeniedTableAction({ role: agent.role, table: call.table, action: call.action }, app)
     ? 'role-denied'
     : undefined
 }
+
+/** In a chat: a record action always passes here; any other must be in `tools.actions`. */
+const chatActionRefusal = (agent: Agent, action: string): AgentToolRefusal | undefined =>
+  isRecordAction(action) ||
+  (agent.tools?.actions as readonly string[] | undefined)?.includes(action)
+    ? undefined
+    : 'action-not-allowed'
 
 /** System default operational limits applied when a field is omitted. */
 export const DEFAULT_AGENT_LIMITS = {

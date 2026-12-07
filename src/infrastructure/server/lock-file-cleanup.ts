@@ -6,6 +6,7 @@
  */
 
 import { readFileSync, rmSync } from 'node:fs'
+import { parseJsonRecord } from '@/domain/kernel/format/json-text'
 import { getLockFilePath } from '@/infrastructure/server/lock-file'
 import { removeStatusFileSync } from '@/infrastructure/server/status-file'
 
@@ -52,8 +53,7 @@ export const cleanupLockFileSync = (): void => {
   try {
     const lockPath = getLockFilePath()
     const raw = readFileSync(lockPath, 'utf-8')
-    const data = JSON.parse(raw) as { pid: number }
-    if (data.pid === process.pid) {
+    if (parseJsonRecord(raw)?.['pid'] === process.pid) {
       rmSync(lockPath, { force: true })
     }
   } catch {

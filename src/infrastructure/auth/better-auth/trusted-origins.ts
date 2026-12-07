@@ -6,20 +6,24 @@
  */
 
 /**
- * The origins a cookie-bearing request may come from: the app's own, each SSO
- * provider's, and those `SOVRIUM_CORS_ORIGINS` lists.
+ * The origins a cookie-bearing request may come from, as both judges of a
+ * cross-site request read them: the origin guard in front of every route
+ * (`presentation/api/middleware/cross-site-request-guard.ts`) and Better
+ * Auth's own origin check behind it.
  *
- * ONE list, read by both judges of a cross-site request: Better Auth's origin
- * check on its sign-in routes, and the origin guard in front of every other
- * route (`presentation/api/middleware/cross-site-request-guard.ts`). Two lists
- * would drift, and the drift would be a route that admits an origin the other
- * refuses.
+ * The guard trusts the app's own origin and those `SOVRIUM_CORS_ORIGINS`
+ * lists, plus a provider's origin only for a `POST` to that provider's own
+ * answer address (Apple's callback, a SAML provider's assertion consumer
+ * address). The auth library's list also keeps every SSO provider's origin,
+ * because it needs an OIDC issuer to discover it and fetch its keys; the
+ * guard runs first and is the stricter of the two. Both lists are derived
+ * here from the same inputs, so they cannot drift.
  */
 
 import { getStrategy } from '@/domain/models/app/auth'
 import { preBindOrigin } from '@/domain/models/process-env/server'
 import { resolveCorsOrigins } from '@/infrastructure/process/security-posture'
-import { buildSsoContext, ssoTrustedOrigins } from './sso-origins'
+import { buildSsoContext, samlAnswerOrigins, ssoTrustedOrigins } from './sso-origins'
 import type { Auth } from '@/domain/models/app/auth'
 
 /**
@@ -35,6 +39,9 @@ export const trustedOriginsOf = (
   envLookup: Parameters<typeof ssoTrustedOrigins>[1]
 ): string[] => [baseURL, ...ssoTrustedOrigins(authConfig, envLookup), ...resolveCorsOrigins()]
 
+/** The origins trusted for every cookie-bearing write: the app's own, and `SOVRIUM_CORS_ORIGINS`. */
+const ownTrustedOrigins = (baseURL: string): string[] => [baseURL, ...resolveCorsOrigins()]
+
 /** Apple's own origin, the one its sign-in page posts its answer from. */
 export const APPLE_ORIGIN = 'https://appleid.apple.com'
 
@@ -43,19 +50,24 @@ export const APPLE_CALLBACK_PATH = '/api/auth/callback/apple'
 
 /**
  * The provider callbacks an identity provider answers by a cross-site form
- * post (`response_mode=form_post`), each with the one origin it is posted
- * from: Apple's callback from Apple's own site, when the app offers Sign in
- * with Apple; nothing otherwise. The exception is exactly that origin on
- * exactly that path for a `POST`: no other route trusts Apple, and no other
- * site may post to that callback. The callback still judges the answer by its
- * state, as every callback does, and only redirects to its own `GET`.
+ * post, each with the one origin it is posted from: Apple's callback from
+ * Apple's own site, when the app offers Sign in with Apple
+ * (`response_mode=form_post`), and each SAML provider's assertion consumer
+ * address from its sign-on URL's origin. The exception is exactly that origin
+ * on exactly that path for a `POST`: no other route trusts the provider, and
+ * no other site may post to that address. The callback still judges the
+ * answer itself, as every callback does.
  */
 export const formPostCallbackOrigins = (
-  authConfig: Auth | undefined
+  authConfig: Auth | undefined,
+  envLookup: Parameters<typeof samlAnswerOrigins>[1] = {}
 ): ReadonlyMap<string, string> =>
-  getStrategy(authConfig, 'oauth')?.providers.includes('apple') === true
-    ? new Map([[APPLE_CALLBACK_PATH, APPLE_ORIGIN]])
-    : new Map()
+  new Map([
+    ...(getStrategy(authConfig, 'oauth')?.providers.includes('apple') === true
+      ? [[APPLE_CALLBACK_PATH, APPLE_ORIGIN] as const]
+      : []),
+    ...samlAnswerOrigins(authConfig, envLookup),
+  ])
 
 /**
  * The auth library's trusted origins, read per request: the app's list, plus
@@ -77,22 +89,28 @@ const originOf = (value: string): string | undefined =>
   URL.canParse(value) ? new URL(value).origin : undefined
 
 /**
- * The trusted origins of an app, normalised as a browser writes them in
- * `Origin` (scheme, host and port; no path, no trailing slash).
+ * The cross-site guard's trusted origins, normalised as a browser writes them
+ * in `Origin` (scheme, host and port; no path, no trailing slash): the app's
+ * own and `SOVRIUM_CORS_ORIGINS`, never an identity provider's.
  */
-export const appTrustedOrigins = (
-  authConfig: Auth | undefined,
-  appEnv: Parameters<typeof buildSsoContext>[0]
-): readonly string[] => {
-  const baseURL = authBaseUrl()
-  const { envLookup } = buildSsoContext(appEnv, baseURL)
-  return trustedOriginsOf(baseURL, authConfig, envLookup)
+export const appTrustedOrigins = (): readonly string[] =>
+  ownTrustedOrigins(authBaseUrl())
     .map(originOf)
     .filter((origin): origin is string => origin !== undefined)
-}
 
 /**
- * The auth instance's `trustedOrigins`: the app's own list, and Apple's origin
+ * The cross-site guard's provider answers ({@link formPostCallbackOrigins}),
+ * a SAML provider's sign-on URL resolved against the app's variables.
+ */
+export const appFormPostCallbackOrigins = (
+  authConfig: Auth | undefined,
+  appEnv: Parameters<typeof buildSsoContext>[0]
+): ReadonlyMap<string, string> =>
+  formPostCallbackOrigins(authConfig, buildSsoContext(appEnv, authBaseUrl()).envLookup)
+
+/**
+ * The auth instance's `trustedOrigins`: the app's own list with every SSO
+ * provider's origin (discovery and key fetches need them), and Apple's origin
  * only for Apple's form post to Apple's callback.
  */
 export const authTrustedOrigins = (
@@ -102,5 +120,5 @@ export const authTrustedOrigins = (
 ): ((request?: Request) => string[]) =>
   trustedOriginsForRequest(
     trustedOriginsOf(baseURL, authConfig, envLookup),
-    formPostCallbackOrigins(authConfig)
+    formPostCallbackOrigins(authConfig, envLookup)
   )

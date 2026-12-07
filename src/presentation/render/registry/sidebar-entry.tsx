@@ -123,7 +123,7 @@ export function renderEntry(
   rail: SidebarRailBreakpoint | undefined = undefined
 ): ReactElement {
   const label = resolveChildTranslation(item.label, i18n.currentLang, i18n.languages)
-  const isCurrent = (item as Record<string, unknown>)[CURRENT_ENTRY_KEY] === true
+  const isCurrent = CURRENT_ENTRY_KEY in item && item[CURRENT_ENTRY_KEY] === true
   const authoredTitle = (item.props as Record<string, unknown> | undefined)?.['title']
   return (
     // The authored bag is spread FIRST, so every attribute the renderer owns is
@@ -363,7 +363,7 @@ export function renderDisclosureEntry(
    */
   { rail }: { readonly rail?: SidebarRailBreakpoint }
 ): ReactElement {
-  const sectionCurrent = (item as Record<string, unknown>)[CURRENT_SECTION_KEY] === true
+  const sectionCurrent = CURRENT_SECTION_KEY in item && item[CURRENT_SECTION_KEY] === true
   const label = resolveChildTranslation(item.label, i18n.currentLang, i18n.languages)
   const state: DisclosureState = {
     listId,

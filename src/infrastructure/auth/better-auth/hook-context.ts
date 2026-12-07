@@ -71,3 +71,23 @@ export const endpointSucceeded = (returned: unknown): boolean => {
   if (returned === undefined || returned === null || isAPIError(returned)) return false
   return !(returned instanceof Response) || returned.ok
 }
+
+/** A non-empty string, or `undefined`. */
+export const stringOf = (value: unknown): string | undefined =>
+  typeof value === 'string' && value !== '' ? value : undefined
+
+/** The answer an endpoint gave, as an object, whether called over HTTP or not. */
+export const returnedBody = async (
+  returned: unknown
+): Promise<Readonly<Record<string, unknown>>> => {
+  if (returned instanceof Response) {
+    const body: unknown = await returned
+      .clone()
+      .json()
+      .catch(() => undefined)
+    return typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {}
+  }
+  return typeof returned === 'object' && returned !== null
+    ? (returned as Record<string, unknown>)
+    : {}
+}

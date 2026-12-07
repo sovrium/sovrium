@@ -21,24 +21,30 @@ import { resolveMountBasePath } from '@/presentation/islands/runtime/mount-base-
  *
  * Every query value is untrusted: only `toSafeRedirectPath` output is ever
  * used, so a value naming another site (`https://…`, `//…`, `/\…`) is dropped.
- * A `redirect` or `next` pointing back at the sign-in page itself is dropped
- * too, and `next` is further held to the console's own paths — an allow-list,
- * so a link carrying `next=` with any app path signs in to the configured
- * destination instead.
+ * A `callbackURL`, `redirect` or `next` naming the page the reader signs in on,
+ * or `codePage` (where a sign-in owing its code is sent, `onTwoFactor.navigate`),
+ * is dropped too, as if absent: the next rule applies. `next` is further held to
+ * the console's own paths — an allow-list, so a link carrying `next=` with any
+ * app path signs in to the configured destination instead.
  */
-export const signInDestination = (configured: string | undefined): string | undefined => {
+export const signInDestination = (
+  configured: string | undefined,
+  codePage = ''
+): string | undefined => {
   const here = globalThis.location
   const query = new URLSearchParams(here?.search)
-  const safe = (key: string): string | undefined => toSafeRedirectPath(query.get(key))
   const pathnameOf = (path: string): string => new URL(path, here?.href).pathname
-  // A `redirect` or `next` naming the page the reader is signing in on is dropped.
-  const away = (path: string | undefined): string | undefined =>
-    path !== undefined && pathnameOf(path) !== here?.pathname ? path : undefined
-  const next = away(safe('next'))
+  // A safe way back from the query, dropped when it names the page the reader
+  // signs in on (the pathname of '') or her code page; an absent one reads as ''.
+  const wayBack = (key: string): string | undefined => {
+    const path = toSafeRedirectPath(query.get(key))
+    return ['', codePage].map(pathnameOf).includes(pathnameOf(path ?? '')) ? undefined : path
+  }
+  const next = wayBack('next')
   return (
-    safe('callbackURL') ??
-    away(safe('redirect')) ??
-    (next !== undefined && isConsolePath(pathnameOf(next)) ? next : undefined) ??
+    wayBack('callbackURL') ??
+    wayBack('redirect') ??
+    (isConsolePath(pathnameOf(next ?? '')) ? next : undefined) ??
     configured
   )
 }

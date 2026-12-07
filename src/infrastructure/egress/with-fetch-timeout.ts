@@ -6,6 +6,20 @@
  */
 
 /**
+ * The part of `fetch` this helper calls, declared structurally: the global type
+ * carries Bun-only extras (`preconnect`) that a test stub has no reason to fake.
+ */
+export type FetchLike = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
+
+/** Optional extras for {@link withFetchTimeout}. */
+export interface WithFetchTimeoutOptions {
+  /** The caller's own cancel signal, merged with the deadline's. */
+  readonly abortSignal?: AbortSignal
+  /** The `fetch` that sends the request; the global one when unset. */
+  readonly fetchImpl?: FetchLike
+}
+
+/**
  * Wrap a `fetch` call with a hard timeout via `AbortController` + `setTimeout`.
  *
  * Six identical copies of this pattern were scattered across the codebase
@@ -33,28 +47,36 @@
  * hop; a caller whose redirects are legitimate and whose target is fixed (the
  * release download, a configured AI endpoint) passes `redirect: 'follow'`.
  *
- * A caller's own signal is not read from `init`: it is the fourth argument,
- * `abortSignal`, merged with the deadline's (`AbortSignal.any`), so either
- * one aborts the request — a cancelled automation run stops its request in
- * flight this way.
+ * A caller's own signal is not read from `init`: it is `options.abortSignal`,
+ * merged with the deadline's (`AbortSignal.any`), so either one aborts the
+ * request — a cancelled automation run stops its request in flight this way.
+ *
+ * `options.fetchImpl` swaps the `fetch` that sends the request. It exists for a
+ * caller whose unit tests inject a stub `fetch` (the telemetry error reporter
+ * and boot probe), so the deadline and the redirect default stay this helper's
+ * even under test. Production callers leave it unset.
  */
 export async function withFetchTimeout(
   input: RequestInfo | URL,
   init: Readonly<Omit<RequestInit, 'signal'>>,
   timeoutMs: number,
-  abortSignal?: AbortSignal
+  options: WithFetchTimeoutOptions = {}
 ): Promise<Response> {
+  const { abortSignal, fetchImpl } = options
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
+  const signal =
+    abortSignal === undefined
+      ? controller.signal
+      : AbortSignal.any([controller.signal, abortSignal])
+  const redirect = init.redirect ?? 'manual'
   try {
-    return await fetch(input, {
-      ...init,
-      redirect: init.redirect ?? 'manual',
-      signal:
-        abortSignal === undefined
-          ? controller.signal
-          : AbortSignal.any([controller.signal, abortSignal]),
-    })
+    // Two calls rather than `(fetchImpl ?? fetch)(…)`: the outbound request
+    // census and `sovrium/require-egress-timeout` read a bare `fetch(…)` call,
+    // and would lose sight of this primitive behind an alias.
+    return fetchImpl === undefined
+      ? await fetch(input, { ...init, redirect, signal })
+      : await fetchImpl(input, { ...init, redirect, signal })
   } finally {
     clearTimeout(timer)
   }

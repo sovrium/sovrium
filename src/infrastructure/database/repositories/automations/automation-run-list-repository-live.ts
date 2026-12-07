@@ -119,15 +119,11 @@ export const toRun = (
  * started. A run another run started is not its chain starter's to read as such.
  */
 const relayNamesNoRun = (dialect: Dialect): SQL =>
-  dialect.kind === 'sqlite'
-    ? sql`json_extract(${automationRuns.relay}, '$.run') IS NULL`
-    : sql`(${automationRuns.relay} ->> 'run') IS NULL`
+  sql`(${dialect.sql.jsonExtractPath(automationRuns.relay, 'run')}) IS NULL`
 
 /** The runs whose relay names `runId`: those it handed its data to, the id bound. */
 export const relayNamesRunId = (dialect: Dialect, runId: string): SQL =>
-  dialect.kind === 'sqlite'
-    ? sql`json_extract(${automationRuns.relay}, '$.run') = ${runId}`
-    : sql`(${automationRuns.relay} ->> 'run') = ${runId}`
+  sql`(${dialect.sql.jsonExtractPath(automationRuns.relay, 'run')}) = ${runId}`
 
 /** Leave out the runs of the automations named: those only an admin reads. */
 const exceptAutomationsFilter = (names: readonly string[]): ReadonlyArray<SQL> =>
@@ -239,9 +235,10 @@ export const listAllRuns = async (
  * trigger data holds no such key one of the others, never neither.
  */
 const startedByHand = (dialect: Dialect): SQL =>
-  dialect.kind === 'sqlite'
-    ? sql`COALESCE(json_type(${automationRuns.triggerData}, '$.invokedOnDemand') = 'true', 0) = 1`
-    : sql`COALESCE((${automationRuns.triggerData} ->> 'invokedOnDemand') = 'true', false)`
+  dialect.sql.byEngine({
+    sqlite: sql`COALESCE(json_type(${automationRuns.triggerData}, '$.invokedOnDemand') = 'true', 0) = 1`,
+    postgres: sql`COALESCE((${automationRuns.triggerData} ->> 'invokedOnDemand') = 'true', false)`,
+  })
 
 /** The `?onDemand=` predicate: started by hand (`true`), or not (`false`). */
 export const onDemandCondition = (

@@ -16,7 +16,8 @@
  * `auth.scopeTables` table and to an admin, the one reader the listing answers.
  */
 
-import { useQuery } from '@tanstack/react-query'
+import { readAddress } from '../runtime/island-read'
+import { usePlannedQuery } from '../runtime/planned-query'
 import type { ReactElement } from 'react'
 
 type Row = Readonly<Record<string, unknown>>
@@ -33,9 +34,7 @@ const cellOf = (row: Row, name: string): string => {
 
 async function fetchGrants(table: string, recordId: string): Promise<readonly Row[]> {
   const params = new URLSearchParams({ table_slug: table, record_id: recordId })
-  const res = await fetch(`/api/tables/user_access/records?${params.toString()}`, {
-    credentials: 'include',
-  })
+  const res = await readAddress(`/api/tables/user_access/records?${params.toString()}`)
   if (!res.ok) return []
   return ((await res.json()) as { readonly records?: readonly Row[] }).records ?? []
 }
@@ -52,8 +51,10 @@ export function AccessPanel({
   readonly recordId: string
   readonly words: AccessWords
 }): ReactElement {
-  const grants = useQuery({
+  const grants = usePlannedQuery({
     queryKey: ['record-drawer', 'access', table, recordId],
+    // Read when the tab opens, as before: no write of the page reads it again.
+    meta: { reads: [], class: 'derived' },
     queryFn: () => fetchGrants(table, recordId),
     retry: false,
     refetchOnWindowFocus: false,

@@ -291,3 +291,18 @@ export const peopleAdmittedToRow = (
     })
     return new Set([...open, ...granted.map((person) => person.id)])
   }).pipe(Effect.withSpan('tables.people-admitted-to-row'))
+
+/**
+ * The live row whose `paramField` holds `paramValue` (a soft-deleted row
+ * reads as absent), every column, so a row-level read rule can be judged on
+ * it. ONE read, whatever comes of it.
+ */
+export const readLiveRowByParam = Effect.fn('tables.read-live-row-by-param')(function* (
+  tableName: string,
+  lookup: { readonly paramField: string; readonly paramValue: string }
+) {
+  const repo = yield* DataSourceRepository
+  return yield* repo.fetchSingleRecord(tableName, lookup.paramField, lookup.paramValue, {
+    liveOnly: true,
+  })
+})

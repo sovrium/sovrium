@@ -101,9 +101,7 @@ export const dataQuestionKey = (gate: DataVisibility): string =>
 const entriesAt = (node: unknown, path: readonly string[]): readonly unknown[] => {
   const value = path.reduce<unknown>(
     (current, key) =>
-      typeof current === 'object' && current !== null
-        ? (current as Readonly<Record<string, unknown>>)[key]
-        : undefined,
+      typeof current === 'object' && current !== null ? componentFields(current)[key] : undefined,
     node
   )
   if (Array.isArray(value)) return value
@@ -310,7 +308,7 @@ const strippedVisibility = <T extends object>(holder: T): T => {
   if (typeof visibility !== 'object' || visibility === null || !('data' in visibility)) {
     return holder
   }
-  const rest = withoutData(visibility as Readonly<Record<string, unknown>>)
+  const rest = withoutData(componentFields(visibility))
   const others = Object.fromEntries(
     Object.entries(holder).filter(([key]) => key !== 'visibility')
   ) as T
@@ -341,7 +339,7 @@ const withoutCommandRowGates = (node: object): object => {
       ? { items: rowsOf(group['items']).map(withoutDataGate) }
       : {}),
   }))
-  return { ...(node as Readonly<Record<string, unknown>>), groups: stripped }
+  return { ...node, groups: stripped }
 }
 
 /**

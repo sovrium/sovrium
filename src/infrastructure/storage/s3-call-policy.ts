@@ -5,9 +5,9 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { Data, Duration, Effect } from 'effect'
+import { Duration, Effect } from 'effect'
+import { S3TimeoutError } from '@/domain/errors/s3-timeout-error'
 import { egressRetrySchedule } from '@/infrastructure/egress/egress-retry'
-import { causeChainOf } from './storage-attempt'
 
 /**
  * How Sovrium calls an S3 endpoint: the deadline each operation runs under,
@@ -81,39 +81,12 @@ const isPermanentS3Error = (cause: unknown): boolean => {
 export const passThrough = (cause: unknown): unknown => cause
 
 /**
- * A deadline expired with the request still in flight.
- *
- * Tagged rather than a bare `Error` so it stays distinguishable from a
- * rejection the object store itself produced once it reaches a caller's
- * `catch`: everything else on this module's error channel is the peer's own
- * value, passed through untouched, and this is the one failure Sovrium
- * invented.
- */
-class S3TimeoutError extends Data.TaggedError('S3TimeoutError')<{
-  readonly operation: string
-  readonly timeoutMs: number
-  readonly message: string
-  readonly cause?: unknown
-}> {}
-
-/**
  * How long a delete owed for an upload whose answer timed out waits before a
  * retry may run it: the client's own attempts (the first and Bun's three
  * retries) at {@link S3_DATA_TIMEOUT_MS} each, with a margin. A request kept
  * open longer can still land after the delete.
  */
 export const ABANDONED_UPLOAD_WAIT_MS = 10 * 60_000
-
-/**
- * Whether a failure, anywhere along its cause chain, is a deadline that gave
- * up on a request still in flight: an {@link S3TimeoutError}, or the abort of
- * a `withFetchTimeout` request. Such a request may still reach the store.
- */
-export const isAbandonedS3Request = (error: unknown): boolean =>
-  causeChainOf(error).some((link) => {
-    const { _tag, name } = link as { readonly _tag?: unknown; readonly name?: unknown }
-    return _tag === 'S3TimeoutError' || name === 'AbortError' || name === 'TimeoutError'
-  })
 
 /**
  * The `Effect.timeoutOrElse` options for one S3 operation.

@@ -25,6 +25,7 @@ import {
   buildContentDirStructuredData,
   parseStructuredDataConfig,
 } from '@/domain/models/app/pages/content-dir-structured-data'
+import { renderEnv } from '@/presentation/render/page/render-env'
 import type { App } from '@/domain/models/app'
 import type { Page } from '@/domain/models/app/pages'
 import type { DocsRootCrumb } from '@/presentation/render/markdown/docs-root-crumb'
@@ -139,7 +140,7 @@ export function buildContentDirSeo(
   context: ContentDirSeoContext = {}
 ): ContentDirSeoMeta | undefined {
   if (page.contentDir === undefined) return undefined
-  const baseUrl = typeof Bun.env.BASE_URL === 'string' ? Bun.env.BASE_URL : undefined
+  const { BASE_URL: baseUrl } = renderEnv()
   return buildContentDirSeoMeta({
     pattern: context.indexBasePathPattern ?? primaryPagePath(page.path),
     routeParams,

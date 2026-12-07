@@ -18,6 +18,8 @@
  * `http` or `https` URL refuses the boot, naming the variable. Pure.
  */
 
+import { parseUrl } from '@/domain/kernel/url/parse-url'
+
 /** The variable naming the search service. */
 export const SOVRIUM_SEARCH_URL_VAR = 'SOVRIUM_SEARCH_URL'
 
@@ -33,13 +35,7 @@ export const parseSovriumSearchUrl = (
 ): string | undefined => {
   const raw = env[SOVRIUM_SEARCH_URL_VAR]?.trim() ?? ''
   if (raw === '') return undefined
-  const url = (() => {
-    try {
-      return new URL(raw)
-    } catch {
-      return undefined
-    }
-  })()
+  const url = parseUrl(raw)
   if (
     url === undefined ||
     (url.protocol !== 'http:' && url.protocol !== 'https:') ||

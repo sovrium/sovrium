@@ -31,6 +31,7 @@
  * (`$currentUser.name`) is still refused.
  */
 
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { resolveFilterRelativeDates, resolveRelativeDate } from './components/relative-date-filter'
 import { fromRecordsApiOperator } from './data-filter-api-service'
 import { pageConditionsInBag } from './shared-filter-condition-service'
@@ -139,13 +140,7 @@ export const fromRecordsApiFilterParam = (
   readsMoment?: ReadsMoment
 ): readonly DataFilter[] | undefined => {
   if (param === '') return []
-  const root = ((): unknown => {
-    try {
-      return JSON.parse(param) as unknown
-    } catch {
-      return undefined
-    }
-  })()
+  const root = parseJsonText(param)
   const nodes = (atMoments(root, clock, readsMoment) as { readonly and?: unknown } | undefined)?.and
   if (!Array.isArray(nodes)) return undefined
   const conditions = nodes.map((node: unknown) => {

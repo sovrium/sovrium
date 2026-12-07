@@ -11,7 +11,7 @@ import {
 } from '@/domain/models/app/tables/engine-relation-names'
 
 /** The release from which a unique rule under a name already taken is refused. */
-const REFUSED_FROM = '0.49.0'
+const REFUSED_FROM = '0.50.0'
 
 /** Where a warning says the engine keeps the index. */
 const HELD: Readonly<Record<EngineHolding, string>> = {
@@ -52,7 +52,7 @@ const warning = (rule: NamedRule, reason: string): { readonly message: string } 
 
 /**
  * One warning per unique rule whose index `name` is already taken (refused
- * from 0.49.0): by an earlier rule, in any table, or by one of the engine's
+ * from 0.50.0): by an earlier rule, in any table, or by one of the engine's
  * own indexes. Compared with letter case ignored, as SQLite compares index
  * names. Read on the RAW config, before it is decoded, like the other
  * deprecation warnings `sovrium validate`, `start` and `build` print.

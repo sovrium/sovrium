@@ -20,6 +20,8 @@
  * so the page shows neither the file nor its address.
  */
 
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { inferMimeFromKey, isFramablePreviewKey } from '@/domain/kernel/identity/mime-types'
 import { entryAsComponent, rewriteComponent, type ComponentEntry } from './component-rewrite'
 import { keyFromUrl } from './row-attachment-addresses'
@@ -58,11 +60,7 @@ const baseName = (key: string): string => key.split('/').filter(Boolean).at(-1) 
 /** A JSON-encoded attachment, or a bare storage key, as the object it names. */
 function parseStoredString(value: string): unknown {
   if (!value.trim().startsWith('{')) return value === '' ? undefined : { key: value }
-  try {
-    return JSON.parse(value) as unknown
-  } catch {
-    return undefined
-  }
+  return parseJsonText(value)
 }
 
 const firstString = (...candidates: readonly unknown[]): string | undefined =>
@@ -71,8 +69,8 @@ const firstString = (...candidates: readonly unknown[]): string | undefined =>
 /** One stored attachment value — an object, a bare key, or a JSON string of either. */
 function attachmentOf(value: unknown): StoredAttachment | undefined {
   const raw = typeof value === 'string' ? parseStoredString(value) : value
-  if (typeof raw !== 'object' || raw === null) return undefined
-  const record = raw as Record<string, unknown>
+  if (!isRecord(raw)) return undefined
+  const record = raw
   // A file a hosted form stored carries no key, only the url it was filed under.
   const key = firstString(record['key']) ?? keyFromUrl(record['url'])
   if (key === undefined || key === '') return undefined

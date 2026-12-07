@@ -5,8 +5,9 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
+import { readAddress } from '../runtime/island-read'
+import { usePlannedQuery } from '../runtime/planned-query'
 import { buildListUrl, pageSizeOf } from './comment-thread-api'
 import { useCommentMutations } from './use-comment-mutations'
 import { useScrollFetch } from './use-scroll-fetch'
@@ -27,11 +28,13 @@ function useCommentPages(input: {
 }) {
   const { tableName, recordId, limit, paginationStyle, sort, offset } = input
   const [loadedComments, setLoadedComments] = useState<CommentsListResponse['comments']>([])
-  const listQuery = useQuery<CommentsListResponse>({
+  const listQuery = usePlannedQuery<CommentsListResponse>({
     queryKey: ['comments', tableName, recordId, sort, offset, limit],
+    // A record's comments are no table's rows: the thread's own writes and its live follow refresh them.
+    meta: { reads: [], class: 'derived' },
     queryFn: async () => {
       const url = buildListUrl({ tableName, recordId, limit, offset, sort })
-      const response = await fetch(url, { credentials: 'include' })
+      const response = await readAddress(url)
       if (!response.ok) {
         return { comments: [], pagination: { total: 0, limit, offset, hasMore: false } }
       }

@@ -25,6 +25,7 @@
  */
 
 import { Effect, Option, Schema } from 'effect'
+import { forgettingImageVariants } from '@/application/use-cases/buckets/image-variants'
 import {
   captureSignature,
   SignatureCaptureRefusal,
@@ -37,7 +38,6 @@ import { MAX_SIGNATURE_IMAGE_BYTES } from '@/domain/models/api/signatures/sign'
 import { inlineSignRequestFieldsSchema } from '@/domain/models/api/tables/signatures'
 import { isGuestSession } from '@/domain/models/app/auth/guest-session'
 import { flowSignerFieldsOf } from '@/domain/models/app/signatures/signature-flow-fields-service'
-import { evictTransformCacheForKey } from '@/infrastructure/storage/transform-cache'
 import { getRequestTrustedClientIp } from '@/presentation/api/middleware/client-ip'
 import { formBodyLimit } from '@/presentation/api/middleware/request-body-limit'
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
@@ -142,20 +142,19 @@ const signResponse = (c: Context, app: App, field: string) =>
       return refusal(c, 'IMAGE_INVALID', 'The signature must be sent as PNG bytes')
     }
     const { session, tableName, userRole, userGroups } = getTableContext(c)
-    const input: CaptureSignatureInput = {
+    const input: Omit<CaptureSignatureInput, 'forgetDerivedVariants'> = {
       ...{ app, session, userRole, userGroups, tableName, field, consent },
       ...{ method: request.method, typedName: request.typedName, image: bytes },
       ...{ page: request.page, statementDigest: request.statementDigest },
       recordId: c.req.param('recordId') ?? '',
       linkReader: getLinkReader(c),
       origin: resolveRequestBaseUrl(c),
-      forgetDerivedVariants: evictTransformCacheForKey,
       network: {
         ipAddress: getRequestTrustedClientIp(c),
         userAgent: c.req.header('user-agent'),
       },
     }
-    return yield* Effect.match(captureSignature(input), {
+    return yield* Effect.match(forgettingImageVariants(captureSignature)(input), {
       onFailure: (error) => failureResponse(c, error),
       onSuccess: (value) => shapedJson(c, value, signatureValueV2Schema, 201),
     })

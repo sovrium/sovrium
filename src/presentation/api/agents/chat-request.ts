@@ -11,16 +11,15 @@
  * the per-user rate limit.
  */
 
+import { Effect } from 'effect'
+import { chargeChatMessage } from '@/application/use-cases/ai/person-ai-rate-limit'
 import { type ChatMessagePart } from '@/domain/models/api/ai/chat'
 import { type ContextPageScope } from '@/domain/models/app/agents/ai-chat-context'
-import {
-  checkChatRateLimit,
-  checkUserChatRateLimit,
-  type ChatRateLimitDecision,
-} from '@/infrastructure/ai/agents/chat-rate-limit'
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import { rateLimitedResponse } from '@/presentation/api/runtime/rate-limit-response'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
+import type { PersonAiRateDecision } from '@/application/ports/services/person-ai-rate-limiter'
 import type { Context } from 'hono'
 
 /** A decoded chat request. */
@@ -77,7 +76,7 @@ export const extractPageContext = (raw: unknown): ContextPageScope | undefined =
  * intended feature and surfaces as 503 from the service layer below.
  */
 export const aiDisabledResponse = (c: Context): Response | undefined => {
-  const provider = process.env.AI_PROVIDER
+  const provider = requestEnv(c)['AI_PROVIDER']
   if (provider === undefined) {
     return notFound(c, 'AI is not enabled. Set AI_PROVIDER to enable AI features.')
   }
@@ -94,16 +93,12 @@ export const aiDisabledResponse = (c: Context): Response | undefined => {
  * limiter decision when the request may proceed — the decision carries the
  * remaining quota surfaced as `X-RateLimit-Remaining` on the 200 response.
  */
-export const applyChatRateLimit = (
-  c: Context
-): { readonly rejected: Response } | { readonly decision: ChatRateLimitDecision } => {
-  const session = getSessionContext(c)
+export const applyChatRateLimit = (c: Context) =>
   // A signed-in user's chat takes the hosted-provider default; the shared
   // anonymous key keeps the explicit `AI_CHAT_RATE_LIMIT` only (an app without
   // `auth` is bounded per client address by the anonymous limit).
-  const decision =
-    session?.userId === undefined
-      ? checkChatRateLimit('anonymous')
-      : checkUserChatRateLimit(session.userId)
-  return decision.limited ? { rejected: rateLimitedResponse(c, decision.retryAfter) } : { decision }
-}
+  Effect.map(
+    chargeChatMessage(getSessionContext(c)?.userId),
+    (decision): { readonly rejected: Response } | { readonly decision: PersonAiRateDecision } =>
+      decision.limited ? { rejected: rateLimitedResponse(c, decision.retryAfter) } : { decision }
+  )

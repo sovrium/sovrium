@@ -6,9 +6,7 @@
  */
 
 import { Effect } from 'effect'
-import { CommentRepository } from '@/application/ports/repositories/comment-repository'
-import { listMentionableUsersProgram } from '@/application/use-cases/tables/comment-mention-picker-programs'
-import { NotFoundError } from '@/domain/errors'
+import { listMentionableUsersOfRecord } from '@/application/use-cases/tables/comment-mention-picker-programs'
 import { mentionableUsersResponseSchema } from '@/domain/models/api/tables/comments'
 import { isAuthenticatedSession } from '@/domain/models/app/auth/guest-session'
 import { requireSession } from '@/presentation/api/runtime/auth-helpers'
@@ -64,22 +62,12 @@ const mentionableResponse = (c: Context, app: App) =>
     if (gateError) return gateError
 
     const term = c.req.query('q')?.trim().slice(0, MAX_TERM_LENGTH)
-    const program = Effect.gen(function* () {
-      const comments = yield* CommentRepository
-      const readable = yield* comments.checkRecordExists({
-        session,
-        tableName: table.name,
-        recordId,
-      })
-      if (!readable) return yield* Effect.fail(new NotFoundError('Record not found'))
-      const users = yield* listMentionableUsersProgram({
-        app,
-        table,
-        recordId,
-        session,
-        term: term === '' ? undefined : term,
-      })
-      return { users }
+    const program = listMentionableUsersOfRecord({
+      app,
+      table,
+      recordId,
+      session,
+      term: term === '' ? undefined : term,
     })
 
     return yield* respondWith(c, program, mentionableUsersResponseSchema)

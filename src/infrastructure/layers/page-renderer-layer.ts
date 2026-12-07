@@ -11,6 +11,7 @@ import { AuthRepository } from '@/application/ports/repositories/auth/auth-repos
 import { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import { ViewStateRepository } from '@/application/ports/repositories/tables/view-state-repository'
 import { PageRenderer, type ReadQueryMasks } from '@/application/ports/services/page-renderer'
+import { ProcessEnv, type ProcessEnvShape } from '@/application/ports/services/process-env'
 import { SPECIMEN_INSTANT } from '@/domain/models/app/pages/specimen-sample-service'
 import { commentTableKeysOf } from '@/domain/models/app/tables/comment-address-service'
 import {
@@ -31,6 +32,7 @@ import {
 } from '@/infrastructure/telemetry/server-timing-tracer'
 import { overlaidReader, pageDataReaderFor } from '@/presentation/render/page/page-data-reader'
 import { atRenderInstant } from '@/presentation/render/page/render-clock'
+import { withRenderEnv } from '@/presentation/render/page/render-env'
 import { renderErrorPage, renderNotFoundPage } from '@/presentation/render/page/render-error-pages'
 import { renderPage } from '@/presentation/render/page/render-page'
 import { renderRssFeed } from '@/presentation/render/page/render-rss-feed'
@@ -305,6 +307,12 @@ const renderTimed = (
   )
 }
 
+/** Run a render in the environment the Layer was built with (`render-env.ts`). */
+const renderingIn =
+  (env: ProcessEnvShape) =>
+  <T>(render: () => T): T =>
+    withRenderEnv(env, render)
+
 export const PageRendererLive = Layer.effect(
   PageRenderer,
   Effect.gen(function* () {
@@ -331,53 +339,60 @@ export const PageRendererLive = Layer.effect(
     // comes from.
     // effect-promise: total -- `getSovriumVersion` falls back to the build-time define and wraps its `package.json` read in a try/catch, so it always resolves a string.
     const engineVersion = yield* Effect.promise(() => getSovriumVersion())
+    // The environment every render reads its operator tuning from — the time
+    // zone, the capabilities the deployment serves, the published origin —
+    // bound around each render (`render-env.ts`) rather than read ambiently.
+    const inEnv = renderingIn(yield* ProcessEnv)
 
     return {
-      renderPage: (app, path, requestContext) => {
-        const { specimen, specimenSeed, drawnAt, context, callerDb, readPublicFile } =
-          splitCallerReaders(db, requestContext)
-        // A specimen reads nothing of the instance: sample readers (or a seed
-        // folder's rows) only, none of the caller's own readers, and the sample
-        // person (or the seeded account) as its viewer, at the specimen instant
-        // (or the one it is drawn at) rather than at whatever the clock says.
-        if (specimen === true) {
-          return atRenderInstant(drawnAt ?? SPECIMEN_INSTANT, () =>
-            asSpecimenDrawing(() =>
-              renderPage(app, path, {
-                ...context,
-                session: specimenSessionOf(specimenSeed),
-                db: { ...specimenDbOf(app, specimenSeed), readPublicFile },
-                fetchSystemRows: specimenSystemRows,
-                islandBuilder,
-                engineVersion,
-                // Nor anything the hosting environment adds around a page: no dev-mode notice.
-                devNotice: false,
-                // The address is the caller's sample, never a visitor's request.
-                sampleAddress: true,
-              })
+      renderPage: (app, path, requestContext) =>
+        inEnv(() => {
+          const { specimen, specimenSeed, drawnAt, context, callerDb, readPublicFile } =
+            splitCallerReaders(db, requestContext)
+          // A specimen reads nothing of the instance: sample readers (or a seed
+          // folder's rows) only, none of the caller's own readers, and the sample
+          // person (or the seeded account) as its viewer, at the specimen instant
+          // (or the one it is drawn at) rather than at whatever the clock says.
+          if (specimen === true) {
+            return atRenderInstant(drawnAt ?? SPECIMEN_INSTANT, () =>
+              asSpecimenDrawing(() =>
+                renderPage(app, path, {
+                  ...context,
+                  session: specimenSessionOf(specimenSeed),
+                  db: { ...specimenDbOf(app, specimenSeed), readPublicFile },
+                  fetchSystemRows: specimenSystemRows,
+                  islandBuilder,
+                  engineVersion,
+                  // Nor anything the hosting environment adds around a page: no dev-mode notice.
+                  devNotice: false,
+                  // The address is the caller's sample, never a visitor's request.
+                  sampleAddress: true,
+                })
+              )
             )
-          )
-        }
-        const render = () =>
-          renderTimed(app, path, { context, callerDb, islandBuilder, engineVersion })
-        return drawnAt === undefined ? render() : atRenderInstant(drawnAt, render)
-      },
+          }
+          const render = () =>
+            renderTimed(app, path, { context, callerDb, islandBuilder, engineVersion })
+          return drawnAt === undefined ? render() : atRenderInstant(drawnAt, render)
+        }),
       // The `/404` page is a page: it gets the same process facts a page render
       // does, so `$app.engineVersion` resolves and `$session.*` text is filled.
       renderNotFound: (app, detectedLanguage, requestPath, session) =>
-        renderNotFoundPage(app, detectedLanguage, requestPath, {
-          // A custom not-found page draws data like any page: the same reader.
-          // With no app there is no custom page, only the default, which reads nothing.
-          db: app === undefined ? db : pageDataReaderFor(db, app, overlaidOnce(db, session)),
-          islandBuilder,
-          engineVersion,
-          ...(session === undefined ? {} : { session }),
-        }),
-      renderError: renderErrorPage,
+        inEnv(() =>
+          renderNotFoundPage(app, detectedLanguage, requestPath, {
+            // A custom not-found page draws data like any page: the same reader.
+            // With no app there is no custom page, only the default, which reads nothing.
+            db: app === undefined ? db : pageDataReaderFor(db, app, overlaidOnce(db, session)),
+            islandBuilder,
+            engineVersion,
+            ...(session === undefined ? {} : { session }),
+          })
+        ),
+      renderError: (...args) => inEnv(() => renderErrorPage(...args)),
       // The route's masks reader steers the feed's filter as a signed-out
       // reader's records list steers it, on the counts and lookups it names.
       renderRssFeed: (app, baseUrl, readQueryMasks, feedPath) =>
-        renderRssFeed(app, baseUrl, withQueryMasks(db, readQueryMasks), feedPath),
+        inEnv(() => renderRssFeed(app, baseUrl, withQueryMasks(db, readQueryMasks), feedPath)),
       fetchSitemapRecords: (tableName, options) => db.fetchRecords(tableName, options),
     }
   })

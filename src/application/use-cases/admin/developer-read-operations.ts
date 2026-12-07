@@ -38,9 +38,11 @@ import {
 } from '@/application/use-cases/admin/config/config-reflection'
 import {
   buildInstanceFacts,
+  buildInstanceMcpFacts,
   buildInstanceRuntimeFacts,
 } from '@/application/use-cases/admin/config/instance-facts'
 import { buildMcpToolsResponse } from '@/application/use-cases/admin/config/mcp-tool-listing'
+import { listConnectedAiClients } from '@/application/use-cases/admin/connected-ai-clients'
 import { resolveOperatorLanguage } from '@/application/use-cases/admin/operator-language'
 import {
   configDeclarationFamilySchema,
@@ -54,6 +56,7 @@ import {
   instanceFactsResponseSchema,
 } from '@/domain/models/api/admin/instance'
 import {
+  connectedAiClientsResponseSchema,
   mcpToolCategorySchema,
   mcpToolsQuerySchema,
   mcpToolsResponseSchema,
@@ -121,6 +124,7 @@ const instanceRead = defineAdminRead<number | undefined>({
         app.languages,
         yield* resolveOperatorLanguage(request)
       )
+      const env = yield* ProcessEnv
       return answerWithSchema(instanceFactsResponseSchema, {
         ...buildInstanceFacts(
           app,
@@ -128,7 +132,8 @@ const instanceRead = defineAdminRead<number | undefined>({
           limit,
           (table) => tableLabelsFor(table, translate).labelPlural
         ),
-        ...buildInstanceRuntimeFacts(app, host.processStartedAt, yield* ProcessEnv),
+        ...buildInstanceRuntimeFacts(app, host.processStartedAt, env),
+        ...buildInstanceMcpFacts(env),
       })
     }),
 })
@@ -170,13 +175,14 @@ const mcpToolsList = defineAdminRead<McpToolCategory | undefined>({
   openapi: {
     summary: 'List the MCP tools this configuration exposes to an AI',
     description:
-      'One row per exposed tool, carrying the exact identifier the MCP server advertises, ' +
-      'the family it derives from, and its description. Nothing is exposed without an ' +
-      'explicit `aiAccess` opt-in, so an empty array is the default posture. `admin` ' +
-      'answers the read tools mirroring the admin API. Admin only.',
+      'One row per tool in the configuration’s whole catalogue: five per table and one per ' +
+      'manual automation, each with the exact identifier the MCP server advertises, the ' +
+      'family it derives from, and its description. Which tools one account is offered is ' +
+      'decided per account, by the same permissions as the API. `admin` answers the read ' +
+      'tools mirroring the admin API. Admin only.',
     operationIdBase: 'getAdminMcpTools',
     querySchema: mcpToolsQuerySchema,
-    badRequestDescription: 'A category outside the four families',
+    badRequestDescription: 'A category outside the three families',
     responseSchema: mcpToolsResponseSchema,
     responseDescription: 'The exposed tools',
   },
@@ -203,6 +209,37 @@ const mcpToolsList = defineAdminRead<McpToolCategory | undefined>({
           buildMcpToolsResponse(app, category, { exposeInternals: readMcpExposeInternals(env) })
         )
       )
+    ),
+})
+
+const mcpClientsList = defineAdminRead<undefined>({
+  id: 'config.mcp-clients.list',
+  method: 'get',
+  path: '/api/admin/mcp/clients',
+  pathParams: [],
+  queryParams: [],
+  tool: {
+    suffix: 'mcp_clients_list',
+    description:
+      'The AI clients people connected to their accounts through the OAuth sign-in, one row per account and client, as GET /api/admin/mcp/clients answers them (admin-only, read-only).',
+    inputSchema: NO_ARGUMENTS,
+  },
+  openapi: {
+    summary: 'List the AI clients people connected to their accounts',
+    description:
+      'One row per grant: an account that allowed a client on the consent screen. Each row ' +
+      'names the client as the consent screen does, the account, when it connected and when ' +
+      'it last obtained access. No token, secret, client id or scope crosses the wire. ' +
+      'An empty list means nobody has connected one. Admin only.',
+    operationIdBase: 'getAdminMcpClients',
+    responseSchema: connectedAiClientsResponseSchema,
+    responseDescription: 'The connected AI clients',
+  },
+  subject: 'connected AI clients response',
+  decode: noInput,
+  read: () =>
+    Effect.map(listConnectedAiClients(), (body) =>
+      answerWithSchema(connectedAiClientsResponseSchema, body)
     ),
 })
 
@@ -304,6 +341,7 @@ const configDeclarations = defineAdminRead<ConfigDeclarationFamily | undefined>(
 export const DEVELOPER_READ_OPERATIONS: ReadonlyArray<AdminReadOperation> = [
   instanceRead,
   mcpToolsList,
+  mcpClientsList,
   configReflection,
   configDeclarations,
 ]

@@ -18,6 +18,8 @@ import {
   publishedCodesOf,
 } from '@/domain/models/app/pages/page-languages-service'
 import { findRssPage, resolveRssChannelIdentity } from '@/domain/models/app/pages/rss-feed-builder'
+import { publishedBaseUrl } from '@/domain/models/process-env/server'
+import { renderEnv } from '@/presentation/render/page/render-env'
 import { resolvePageLanguage } from './page-lang-resolver'
 import type { App } from '@/domain/models/app'
 import type { Languages } from '@/domain/models/app/languages'
@@ -165,7 +167,7 @@ export const selfCanonicalFor = (
   lang: string,
   languages: Languages | undefined
 ): string | undefined => {
-  const origin = (Bun.env.BASE_URL || Bun.env.SOVRIUM_BASE_URL)?.replace(/\/$/, '')
+  const origin = publishedBaseUrl(renderEnv())?.replace(/\/$/, '')
   const code = findDeclaredLanguageCode(languages, lang)
   const own = alternates.find((alternate) => alternate.language === code)
   return origin === undefined || origin === '' || own === undefined

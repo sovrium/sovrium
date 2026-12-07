@@ -20,6 +20,7 @@ import * as Renderers from '../elements'
 import { splitSlots } from '../elements/slot-children'
 import { mergePrestyle } from './interactive-prestyle-builders'
 import type { ComponentDispatchConfig } from './component-dispatch-config'
+import type { ComponentOfType } from '@/domain/models/app/pages/components'
 import type { ReactElement } from 'react'
 
 /** One part of the card, drawn only when it holds something. */
@@ -36,8 +37,8 @@ const part = (slot: string, className: string, content: unknown): ReactElement |
 
 /** A string field of the card, with its `$t:` tokens resolved. */
 const textReader =
-  (source: Readonly<Record<string, unknown>>, context: ComponentDispatchConfig) =>
-  (key: string): string | undefined =>
+  (source: Partial<ComponentOfType<'card'>>, context: ComponentDispatchConfig<'card'>) =>
+  (key: 'title' | 'description'): string | undefined =>
     typeof source[key] === 'string'
       ? String(resolveTranslationTokensDeep(source[key], context.currentLang, context.languages))
       : undefined
@@ -49,12 +50,12 @@ const textReader =
  * `card-content`, then the footer. A card declaring none keeps its children
  * directly inside it, inset by the root.
  */
-export function renderCardAnatomy(context: ComponentDispatchConfig): ReactElement {
+export function renderCardAnatomy(context: ComponentDispatchConfig<'card'>): ReactElement {
   const { elementPropsWithSpacing, content, renderedChildren, interactions, component } = context
-  const source = (component ?? {}) as Readonly<Record<string, unknown>>
+  const source: Partial<ComponentOfType<'card'>> = component ?? {}
   const text = textReader(source, context)
   const authorClassName = elementPropsWithSpacing['className'] as string | undefined
-  const size = source['size'] === 'sm' ? 'sm' : 'default'
+  const size = source.size === 'sm' ? 'sm' : 'default'
   const title = text('title')
   const description = text('description')
   const slots = splitSlots('card', component, renderedChildren)

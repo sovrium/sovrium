@@ -58,6 +58,7 @@ export const EDITOR_ONLY_WRITES: readonly EditorOnlyWrite[] = [
   ['DELETE', '/api/admin/design-system/shares/:id'],
   ['DELETE', '/api/admin/storage/transform-cache'],
   ['DELETE', '/api/admin/email/suppressions'],
+  ['POST', '/api/admin/mcp/clients/:id/disconnect'],
 ]
 
 /** A route pattern as an anchored matcher: each `:param` is exactly one segment. */

@@ -110,6 +110,21 @@ export const flattenRecord = (body: unknown): Row | undefined => {
 const isMap = (value: unknown): boolean =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
+/** Where a record carries the labels the server resolved for its keys: a related record's name, an account's. */
+const LABELS = '_display'
+
+/**
+ * `values`, with the labels of `fields` as the server sent them in `values`:
+ * a field it sent no label for has none any more (its key changed, or the
+ * reader may not read the one it now names), so a name it held before is
+ * never left over a key it no longer stands for.
+ */
+export const withLabelsOf = (values: Row, fields: readonly string[]): Row => {
+  const sent = (isMap(values[LABELS]) ? values[LABELS] : {}) as Row
+  const labels = fields.filter((field) => field !== LABELS).map((field) => [field, sent[field]])
+  return labels.length === 0 ? values : { ...values, [LABELS]: Object.fromEntries(labels) }
+}
+
 /**
  * `values` laid over a row: a picker's choice takes its label field as its
  * label. A row read in every language holds each translatable field as its
@@ -121,7 +136,14 @@ export const patchRow = (row: Row, values: Row, query: Query): Row => {
     const kept = Object.entries(values).filter(
       ([field, value]) => typeof value !== 'string' || !isMap(row[field])
     )
-    return { ...row, ...Object.fromEntries(kept) }
+    const patched = { ...row, ...Object.fromEntries(kept) }
+    if (!isMap(values[LABELS])) return patched
+    // The labels laid are merged field by field: those of the fields left alone stay.
+    const { [LABELS]: _laid, ...rest } = patched
+    const labels = Object.entries({ ...(row[LABELS] as Row), ...(values[LABELS] as Row) }).filter(
+      ([, label]) => label !== undefined
+    )
+    return labels.length === 0 ? rest : { ...rest, [LABELS]: Object.fromEntries(labels) }
   }
   const label = plannedOf(query)?.rows?.label
   const value = label === undefined ? undefined : values[label]

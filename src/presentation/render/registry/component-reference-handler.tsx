@@ -56,7 +56,7 @@ export function extractComponentReference(
   vars: Record<string, unknown> | undefined
 } {
   const refName = 'component' in component ? component.component : component.$ref
-  const vars = 'vars' in component ? (component.vars as Record<string, unknown>) : undefined
+  const vars = 'vars' in component ? component.vars : undefined
   const variables =
     'variables' in component
       ? (component as { variables: Record<string, unknown> }).variables

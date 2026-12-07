@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { resolveOutputFormat } from '@/domain/models/app/buckets/image-transform-cache-key'
 import { DEFAULT_QUALITY } from '@/domain/models/app/buckets/image-transform-params'
 import {
   ImageTooLargeError,
@@ -13,10 +14,7 @@ import {
   runImagePipeline,
   type ImageOutputFormat,
 } from './bun-image'
-import type {
-  TransformFormat,
-  TransformParams,
-} from '@/domain/models/app/buckets/image-transform-params'
+import type { TransformParams } from '@/domain/models/app/buckets/image-transform-params'
 
 /**
  * On-the-fly image transforms for the bucket download route, over `Bun.Image`.
@@ -95,52 +93,6 @@ export type ImageTransformOutcome = ImageTransformSuccess | ImageTransformFailur
 
 /** Canonical MIME type for a resolved output format. */
 export const mimeForFormat = (format: OutputFormat): string => MIME_BY_IMAGE_FORMAT[format]
-
-/**
- * Modern formats offered by `Accept`-header negotiation, best first.
- *
- * There is no AVIF entry and no runtime encodability filter: Linux `Bun.Image`
- * has no AV1 encoder, and WebP is encodable on every `Bun.Image` backend, so
- * such a filter could never return false for any candidate — a branch no test
- * and no production request could ever take.
- *
- * The list stays a list rather than collapsing to a constant because
- * negotiation is genuinely ordered: a second modern format re-enters here, and
- * only after its encoder is MEASURED on Linux, not inferred from a laptop.
- */
-const NEGOTIATED_FORMATS: readonly OutputFormat[] = ['webp']
-
-/**
- * Resolve the output format to transcode to.
- *
- * - explicit `format` (other than `origin`) — that format
- * - `format=origin` — `undefined` (no transcode, preserve original)
- * - `format` absent — the best `Accept`-advertised format this machine can
- *   encode, or `undefined` when the header offers no modern format
- */
-const resolveOutputFormat = (
-  format: TransformFormat | undefined,
-  acceptHeader: string | undefined
-): OutputFormat | undefined => {
-  if (format === 'origin') return undefined
-  if (format !== undefined) return format
-  const accept = (acceptHeader ?? '').toLowerCase()
-  return NEGOTIATED_FORMATS.find((candidate) => accept.includes(`image/${candidate}`))
-}
-
-/**
- * Resolve the output format string for a transform request, exposed so the
- * download route can derive a stable transform-cache key / ETag that matches
- * the bytes {@link applyImageTransform} will produce.
- *
- * Returns `'origin'` when no transcode occurs (the stored format is preserved
- * — either an explicit `format=origin` or an `Accept` header offering no
- * modern format).
- */
-export const resolveTransformOutputFormat = (
-  params: TransformParams,
-  acceptHeader?: string
-): string => resolveOutputFormat(params.format, acceptHeader) ?? 'origin'
 
 /**
  * Resolve the compression quality applied to lossy output formats.

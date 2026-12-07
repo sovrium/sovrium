@@ -11,6 +11,7 @@
  * `pagination.style` an operation declares.
  */
 
+import { parseUrl } from '@/domain/kernel/url/parse-url'
 import { nextLinkOf, readDotPath, withQueryParam } from './request'
 import type { OperationPagination } from '@/domain/models/app/connections'
 
@@ -42,12 +43,11 @@ export interface PagePosition {
  */
 const sameOriginLink = (current: string, next: string | undefined): string | undefined => {
   if (next === undefined) return undefined
-  try {
-    const resolved = new URL(next, current)
-    return resolved.origin === new URL(current).origin ? resolved.toString() : undefined
-  } catch {
-    return undefined
-  }
+  const resolved = parseUrl(next, current)
+  const origin = parseUrl(current)?.origin
+  return resolved !== undefined && origin !== undefined && resolved.origin === origin
+    ? resolved.toString()
+    : undefined
 }
 
 /** The 'page' style: the page number the response names, else the one after. */

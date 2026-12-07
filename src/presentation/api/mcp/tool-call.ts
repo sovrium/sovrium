@@ -28,13 +28,14 @@ import { createGetRecordProgram } from '@/application/use-cases/tables/read-reco
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { isGuestSession } from '@/domain/models/app/auth/guest-session'
 import { isRecordKeyShaped } from '@/domain/models/app/tables/record-id-service'
-import { handleActionCall, resolveActionTemplateTool } from './action-call'
-import { handleAutomationCall, resolveAutomationTool } from './automation-call'
+import { paginationArgumentsRefusal } from '@/presentation/api/runtime/pagination-refusal'
 import {
-  findFirstFieldWriteViolation,
+  isReadOperation,
   passesTablePermission,
   type CallerAuthority,
-} from './caller-authority'
+} from '@/presentation/api/runtime/table-tool-authority'
+import { handleAutomationCall, resolveAutomationTool } from './automation-call'
+import { findFirstFieldWriteViolation } from './caller-authority'
 import {
   listRowFilterOf,
   recordIsReadable,
@@ -42,35 +43,28 @@ import {
 } from './caller-row-context'
 import { callerMayNotList, createIsInScope, existingRowIsInScope } from './row-level-write-gate'
 import {
-  isReadOperation,
   listedTableFor,
-  resolveTableAuthority,
+  resolveAuthority,
   resolveTableTool,
   synthesizeSession,
   type ListedTable,
   type ResolvedTool,
 } from './table-tool-reach'
 import {
-  applyMcpFieldExposureToRecord,
-  applyMcpFieldExposureToRecords,
   toolFailure,
+  toolNotFound,
   toolSuccess,
   type McpToolResult,
+  RESOURCE_NOT_FOUND as RECORD_NOT_FOUND,
   runProgramAsToolResult,
 } from './tool-call-helpers'
 import { runMcpRecordCreate, runMcpRecordDelete, runMcpRecordUpdate } from './write-calls'
-import {
-  applyCreateRules,
-  applyUpdateRules,
-  findFirstWhitelistViolation,
-  refuseEngineKeptNames,
-} from './write-tool-rules'
+import { applyCreateRules, applyUpdateRules, refuseEngineKeptNames } from './write-tool-rules'
 import type { McpCaller } from './auth'
 import type { McpCallServices } from './automation-call'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { LinkReader } from '@/application/use-cases/tables/linked-row-visibility'
 import type { App, Table } from '@/domain/models/app'
-import type { AiAccessOperation } from '@/domain/models/app/auth/ai-access'
 import type { DomainContext } from '@/infrastructure/logging/request-effect'
 
 interface CallEnvelope {
@@ -98,29 +92,11 @@ export async function handleToolsCall(
     return handleAutomationCall({ app, caller, automation, envelope, domainContext, selfCall })
   }
 
-  // M-9: Action-template tools share the same infix-based separation as
-  // automation tools. The `_action_` infix is unambiguous against table
-  // tools (which always end in a CRUD operation suffix), so the order of
-  // these two prefix probes is incidental — kept symmetric with M-8 so
-  // each dispatcher's resolver has the first chance to claim a tool name
-  // it owns.
-  const template = resolveActionTemplateTool(app, envelope.toolName)
-  if (template !== undefined) {
-    // `tools/list` withholds every action from a viewer (an action is a side
-    // effect by definition); a hand-named call is refused the same way, since
-    // an action template declares no role gate of its own.
-    if (caller.role === 'viewer') {
-      return toolFailure(-32_603, "Operation 'action' is not permitted for the viewer role")
-    }
-    return handleActionCall({ app, caller, template, envelope, domainContext })
-  }
-
   const resolved = resolveTableTool(app, envelope.toolName)
   if (resolved === undefined) return toolNotFound(envelope.toolName)
 
-  if (viewerMayNotCall(resolved.operation, caller.role)) return toolNotFound(envelope.toolName)
-
-  const authority = await resolveTableAuthority(app, caller, resolved.table, domainContext)
+  // Every role, a viewer included, is judged by the table's own permissions.
+  const authority = await resolveAuthority(app, caller, [resolved.table], domainContext)
   // A read tool of a table her records list would answer as one that does not
   // exist is not offered her, and a call naming it answers as an unknown tool.
   const listed = isReadOperation(resolved.operation)
@@ -137,19 +113,6 @@ export async function handleToolsCall(
 
   return executeTool({ app, caller, authority, envelope, resolved, listed, domainContext })
 }
-
-/** The answer to a call naming a tool the caller is not offered or the server does not have. */
-const toolNotFound = (toolName: string): McpToolResult =>
-  toolFailure(-32_601, `Tool not found: ${toolName}`)
-
-/**
- * The viewer tier gate at the operation level. Mirrors `filterToolsForRole`
- * (which withholds every write tool from a viewer in `tools/list`), enforced
- * again at `tools/call` time so a viewer who names a write tool by hand is
- * answered as for a tool the server does not have.
- */
-const viewerMayNotCall = (operation: AiAccessOperation, role: McpCaller['role']): boolean =>
-  role === 'viewer' && !isReadOperation(operation)
 
 interface ExecuteToolInput {
   readonly app: App
@@ -225,6 +188,10 @@ async function executeList(input: ExecBranchInput, listed: ListedTable): Promise
   if (filter === 'refused') {
     return toolSuccess([])
   }
+  // A page the records API refuses is refused here too, after the same read
+  // checks and in the same words: never clamped to a page she did not ask for.
+  const refusal = paginationArgumentsRefusal(limitArg, offsetArg)
+  if (refusal !== undefined) return toolFailure(-32_602, refusal)
 
   return runProgramAsToolResult({
     domainContext: input.domainContext,
@@ -238,14 +205,9 @@ async function executeList(input: ExecBranchInput, listed: ListedTable): Promise
       limit,
       offset,
     }),
-    formatSuccess: (out) => {
-      const records = (out as { records?: ReadonlyArray<Record<string, unknown>> }).records ?? []
-      // M-10: Apply schema-author-declared field-exposure whitelist on top
-      // of the per-role RBAC filter that already ran in `processRecords`.
-      // Pass-through for `'all'` and `'permissioned'` modes — RBAC is the
-      // only narrowing in those modes.
-      return applyMcpFieldExposureToRecords(records, table)
-    },
+    // The records, each already narrowed to the fields her role may read.
+    formatSuccess: (out) =>
+      (out as { records?: ReadonlyArray<Record<string, unknown>> }).records ?? [],
   })
 }
 
@@ -267,15 +229,12 @@ async function executeRead(input: ExecBranchInput, listed: ListedTable): Promise
       app,
       userRole: authority.role,
       userGroups: authority.groups,
+      // The row rule judges the STORED row, before any field she may not read
+      // is stripped, as the records API's single read does. A row it refuses
+      // answers exactly as a missing one.
+      admits: (stored) => recordIsReadable({ app, table, authority, record: stored, ctx: userCtx }),
     }),
-    formatSuccess: (out) => {
-      const record = out as Record<string, unknown>
-      if (!recordIsReadable({ app, table, authority, record, ctx: userCtx })) return undefined
-      // M-10: Strip non-whitelisted fields from both the nested `fields`
-      // object and the root flat-spread aliases when whitelist mode is on.
-      return applyMcpFieldExposureToRecord(record, table)
-    },
-    notFoundResult: undefined,
+    formatSuccess: (out) => ({ ...(out as Record<string, unknown>) }),
   })
 }
 
@@ -297,9 +256,7 @@ async function executeCreate(input: ExecBranchInput): Promise<McpToolResult> {
     ...{ app, session, tableName: table.name, fields, userRole: authority.role },
     ...{ userGroups: authority.groups, linkReader: linkReaderOf(input) },
     ...{ domainContext: input.domainContext, conflictScope: input },
-    // The echoed record answers to the same whitelist a read does: a write
-    // naming only whitelisted fields must not hand back the rest of the row.
-    formatSuccess: (out) => applyMcpFieldExposureToRecord(out, table),
+    formatSuccess: (out) => ({ ...out }),
   })
 }
 
@@ -327,7 +284,7 @@ async function executeUpdate(input: ExecBranchInput): Promise<McpToolResult> {
     ...{ app, session, tableName: table.name, recordId, fields, userRole: authority.role },
     ...{ userGroups: authority.groups, linkReader: linkReaderOf(input) },
     ...{ domainContext: input.domainContext, conflictScope: input },
-    formatSuccess: (out) => applyMcpFieldExposureToRecord(out, table),
+    formatSuccess: (out) => ({ ...out }),
   })
 }
 
@@ -337,22 +294,19 @@ async function executeDelete(input: ExecBranchInput): Promise<McpToolResult> {
   if (!recordId) {
     return toolFailure(-32_602, "Missing 'id' parameter")
   }
-  // A table the caller may not read answers as a record that does not exist.
-  if (!readsTable(input)) return toolSuccess(MISSING_RECORD_DELETE)
-  // A record her list of the table does not admit answers as a missing one.
-  if ((await mayNotList(input, recordId)) || !(await rowIsInScope(input, recordId, 'delete')))
+  // A table the caller may not read, and a record her list of the table does
+  // not admit, answer as a record that does not exist.
+  if (
+    !readsTable(input) ||
+    (await mayNotList(input, recordId)) ||
+    !(await rowIsInScope(input, recordId, 'delete'))
+  )
     return toolFailure(-32_603, RECORD_NOT_FOUND)
   return runMcpRecordDelete({
     ...{ app, session, tableName: table.name, recordId, userRole: authority.role },
     ...{ userGroups: authority.groups, domainContext: input.domainContext },
   })
 }
-
-/** The records API's refusal for anything out of the caller's reach. */
-const RECORD_NOT_FOUND = 'Resource not found'
-
-/** What a delete answers for a record that does not exist. */
-const MISSING_RECORD_DELETE = { success: false, setNullPerformed: false, restrictViolation: false }
 
 /** Whether the caller's list of the table does not admit the record (`callerMayNotList`). */
 const mayNotList = (input: ExecBranchInput, recordId: string) =>
@@ -384,9 +338,9 @@ async function rowIsInScope(
 }
 
 /**
- * The permission rules a write tool enforces before the value rules, in the
- * records API's order: the MCP whitelist, then field-level write permission
- * under the caller's full authority (role and groups), which names no field.
+ * The permission rule a write tool enforces before the value rules, as the
+ * records API does: field-level write permission under the caller's full
+ * authority (role and groups), which names no field.
  * Throws the first violation as a JSON-RPC error; returns the requested values.
  */
 function checkWritePermissions(
@@ -394,13 +348,9 @@ function checkWritePermissions(
   fields: Readonly<Record<string, unknown>>
 ): Readonly<Record<string, unknown>> {
   const { app, authority, table } = input
-  const whitelistError = findFirstWhitelistViolation(table, fields)
-  if (whitelistError !== undefined) {
-    return toolFailure(-32_602, `Field '${whitelistError}' is not in aiAccess.whitelistFields`)
-  }
   // As the create chain answers a field she may not write (or a hidden undeclared name).
   if (findFirstFieldWriteViolation(app, table, authority, fields) !== undefined) {
-    return toolFailure(-32_603, 'Resource not found')
+    return toolFailure(-32_603, RECORD_NOT_FOUND)
   }
   return fields
 }

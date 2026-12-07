@@ -24,6 +24,7 @@
  * turning it into a malformed-value boot failure.
  */
 
+import { parseUrl } from '@/domain/kernel/url/parse-url'
 import { parseSentryDsn, type SentryDsn } from './sentry-dsn'
 
 /** A read-only `process.env`-shaped map (the only input this module reads). */
@@ -131,13 +132,7 @@ const resolveEnvironment = (env: EnvRecord): string =>
 const stripTrailingSlash = (value: string): string => value.replace(/\/+$/, '')
 
 /** Best-effort host extraction for the banner — never throws on a bad URL. */
-const safeHost = (rawUrl: string): string => {
-  try {
-    return new URL(rawUrl).hostname
-  } catch {
-    return rawUrl
-  }
-}
+const safeHost = (rawUrl: string): string => parseUrl(rawUrl)?.hostname ?? rawUrl
 
 /**
  * Parse `OTEL_EXPORTER_OTLP_HEADERS` (`k=v,k2=v2`) into a header record.

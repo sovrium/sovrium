@@ -6,7 +6,6 @@
  */
 
 import { Schema } from 'effect'
-import { AiAccessSchema } from '@/domain/models/app/auth/ai-access'
 import {
   findDuplicateNestedStepNames,
   findReservedNestedStepNames,
@@ -42,39 +41,6 @@ export const ActionTemplateSchema = Schema.Struct({
 
   /** Variable declarations with defaults */
   variables: Schema.optional(ActionTemplateVariablesSchema),
-
-  /**
-   * AI/MCP exposure configuration.
-   *
-   * Declares this action template as a directly-invocable MCP tool. The tool's
-   * input parameter schema is derived from `variables` (each variable becomes
-   * a tool parameter). Tool name follows `{appName}_action_{name}`.
-   *
-   * Whether the operator actually mounts the MCP server is controlled
-   * separately via `MCP_ENABLED`. This flag is the schema author's
-   * declaration of intent; the operator decides activation.
-   *
-   * @example AI-callable archive-record action
-   * ```typescript
-   * {
-   *   name: 'archive-record',
-   *   variables: { table: '', id: '' },
-   *   action: {
-   *     type: 'record', operator: 'update',
-   *     props: { table: '$table',
-   *              filter: { conditions: [{ field: 'id', operator: 'equals', value: '$id' }] },
-   *              data: { archived_at: '{{now}}' } }
-   *   },
-   *   aiAccess: {
-   *     description: 'Archive a record by setting its archived_at timestamp.',
-   *     annotations: { readOnly: false, destructive: false, idempotent: true },
-   *   },
-   * }
-   * ```
-   *
-   * @see AiAccessSchema for full configuration options
-   */
-  aiAccess: Schema.optional(AiAccessSchema),
 }).pipe(
   Schema.annotate({
     title: 'Reusable Action Template',
@@ -92,8 +58,6 @@ export const ActionTemplateSchema = Schema.Struct({
   ),
   Schema.annotate({ identifier: 'ActionTemplate' })
 )
-
-export type ActionTemplate = Schema.Schema.Type<typeof ActionTemplateSchema>
 
 /**
  * Reserved template names — these collide with the runtime `context.actions`

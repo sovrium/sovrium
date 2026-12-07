@@ -21,6 +21,7 @@
 
 import { Effect } from 'effect'
 import { liftEmailSuppression } from '@/application/use-cases/automations/email-suppression-lift'
+import { isBareMailbox } from '@/domain/kernel/sanitize/email-validation'
 import { AUDIT_ACTIONS } from '@/domain/models/api/admin/audit-log/action-catalog'
 import {
   liftEmailSuppressionRequestSchema,
@@ -35,15 +36,12 @@ import type { Context, Hono } from 'hono'
 
 const SUPPRESSIONS_PATH = '/api/admin/email/suppressions'
 
-/** One address, nothing else: no list, no display name, no spaces. */
-const SINGLE_ADDRESS = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/
-
 const actorOf = (c: Context): string => (c as ContextWithSession).var.session?.userId ?? ''
 
 async function handleLift(c: Context): Promise<Response> {
   const { decoded } = await decodeJsonBody(c, liftEmailSuppressionRequestSchema)
   const address = decoded.success ? decoded.data.address.trim() : ''
-  if (!decoded.success || !SINGLE_ADDRESS.test(address)) {
+  if (!decoded.success || !isBareMailbox(address)) {
     return validationError(c, [{ field: 'address', message: 'Name exactly one address to lift' }])
   }
   const category = decoded.data.category ?? null

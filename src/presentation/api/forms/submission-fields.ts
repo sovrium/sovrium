@@ -37,8 +37,10 @@
  */
 
 import { readStorageRoom } from '@/application/use-cases/buckets/bucket-file-programs'
+import { uploadReceivers } from '@/application/use-cases/buckets/upload-receiving'
 import { withoutIdempotencyField } from '@/presentation/api/runtime/idempotency'
 import { multipartBoundaryOf } from '@/presentation/api/runtime/multipart-stream'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import { runOnRequest } from '@/presentation/api/runtime/run-effect'
 import { fileCapOf, fileTooLargeRefusal } from './file-upload-admission'
 import { resolveFormBucket } from './file-upload-handler'
@@ -103,7 +105,11 @@ const readSubmissionFields = async (
     return { kind: 'read', fields: (json as Record<string, unknown> | undefined) ?? {} }
   }
   if (multipartBoundaryOf(contentType) !== undefined) {
-    const read = await readMultipartFormBody(c, capOf, room)
+    // The ledger of uploads in progress and the spools the files arrive in.
+    const receivers = await runOnRequest(c, uploadReceivers)
+    // Never a failure: the program only reads two services of the request's runtime.
+    if (receivers._tag === 'Failure') return { kind: 'unreadable' }
+    const read = await readMultipartFormBody(c, capOf, receivers.success, room)
     return read.kind === 'read' ? { kind: 'read', fields: normalisedFields(read.fields) } : read
   }
   // `parseBody({ all: true })` collects repeated keys into arrays: the inline-create
@@ -125,18 +131,19 @@ export const readCappedSubmission = async (
   isJsonClient: boolean
 ): Promise<Record<string, unknown> | Response> => {
   const bucketOf = (field: string): string => resolveFormBucket(app, form, field)
+  const env = requestEnv(c)
   // The room `STORAGE_MAX_TOTAL_SIZE` leaves, counted as the files arrive.
   const room = await runOnRequest(c, readStorageRoom)
   const read = await readSubmissionFields(
     c,
-    fileCapOf(app, form, bucketOf),
+    fileCapOf(app, form, bucketOf, env),
     room._tag === 'Success' ? room.success : undefined
   )
   if (read.kind === 'read') return read.fields
   if (read.kind === 'quota') return respondUploadsInProgress(c, isJsonClient, 'quota')
   if (read.kind === 'refused') return respondUploadsInProgress(c, isJsonClient, read.refusal)
   if (read.kind !== 'too-large') return respondUnreadableBody(c, isJsonClient, read.kind)
-  const refusal = fileTooLargeRefusal(app, form, bucketOf)(read.field, read.size)
+  const refusal = fileTooLargeRefusal(app, form, bucketOf, env)(read.field, read.size)
   return respondRefusedFile(c, isJsonClient, refusal)
 }
 

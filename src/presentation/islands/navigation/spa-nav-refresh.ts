@@ -36,8 +36,10 @@
  */
 
 import { runInjectedScripts } from '@/presentation/islands/runtime/injected-scripts'
+import { keepFocus } from './spa-nav-focus'
 import { runFullNavigation } from './spa-nav-leave'
 import { readOpening } from './spa-nav-opening'
+import { noteMove, refreshTurn, stillOn, type RefreshTurn } from './spa-nav-refresh-turn'
 import type { PageStore } from './spa-nav-page-store'
 import type { SwapContext, SwapIslands } from './spa-nav-swap'
 import type { NavigatedDetail } from '@/presentation/islands/runtime/event-bus'
@@ -100,30 +102,20 @@ function changed(field: Element): boolean {
 
 /**
  * Whether `region` holds what a refresh must not erase: unsaved input (an
- * island form says so with `data-unsaved`), the focus in a text field, or a
- * destructive question the reader has open (a confirm gate).
+ * island form says so with `data-unsaved`, unless its save was just accepted,
+ * `data-saved`), the focus in a text field, or a destructive question the
+ * reader has open (a confirm gate).
  */
 export function held(region: Element): boolean {
   const active = document.activeElement
-  if (active !== null && region.contains(active) && active.matches(TEXT_ENTRY)) return true
+  const typing = active?.matches(TEXT_ENTRY) === true && active.closest('form[data-saved]') === null
+  if (active !== null && region.contains(active) && typing) return true
   return (
-    region.querySelector('[data-unsaved="true"]') !== null ||
+    region.querySelector('[data-unsaved="true"]:not([data-saved])') !== null ||
     region.querySelector('[data-confirm-dialog]') !== null ||
     [...region.querySelectorAll('input,textarea,select')].some(changed)
   )
 }
-
-/** The child indexes from `root` down to `node`, or `undefined` when it is not inside. */
-function pathTo(node: Element | null, root: Element): readonly number[] | undefined {
-  if (node === null || !root.contains(node)) return undefined
-  const parent = node.parentElement
-  if (node === root || parent === null) return []
-  return [...(pathTo(parent, root) ?? []), [...parent.children].indexOf(node)]
-}
-
-/** The element at `path` under `root`. */
-const elementAt = (root: Element, path: readonly number[]): Element | undefined =>
-  path.reduce<Element | undefined>((node, index) => node?.children[index], root)
 
 /** What a replacement runs with: the loaders, the island runtime, and whether islands read again. */
 interface Drawing {
@@ -154,8 +146,11 @@ export async function replace(
 /** The page read last while a region waited, and the call that stops waiting. */
 const waiting: { page?: Document | undefined; stop?: (() => void) | undefined } = {}
 
-/** How many navigations have started: a page read before one of them is not drawn. */
-let moves = 0
+/** The refresh in flight, settled either way, while it reads and draws. */
+let running: Promise<void> | undefined
+
+/** The one refresh asked while another was in flight: every later ask joins it. */
+let queued: { quiet: boolean; done?: Promise<void> } | undefined
 
 /**
  * How many refreshes have started: only the latest one's page is drawn. Two
@@ -169,7 +164,8 @@ let refreshes = 0
 export function forgetRefresh(): void {
   waiting.stop?.()
   waiting.page = undefined
-  moves += 1
+  queued = undefined
+  noteMove()
 }
 
 /** The shell regions of `page` in place of the ones on screen, each but one someone is typing in. */
@@ -191,29 +187,25 @@ async function replaceShells(
   )
 }
 
-/** Where the focus is in `region`, and the call that puts it back in the region drawn next. */
-export function keepFocus(region: Element): (next: Element) => void {
-  const focus = document.activeElement
-  const id = focus?.id ?? ''
-  const path = pathTo(focus, region)
-  return (next) => {
-    const again =
-      (id === '' ? null : document.getElementById(id)) ??
-      (path === undefined ? undefined : elementAt(next, path))
-    if (again instanceof HTMLElement) again.focus({ preventScroll: true })
-  }
-}
-
-/** Draw `page` in place of the page on screen, keeping the scroll and the focus. */
-async function draw(page: Document, context: SwapContext, reread: boolean): Promise<void> {
+/**
+ * Draw `page`, read at `turn`, in place of the page on screen, keeping the
+ * scroll and the focus: unless the reader moved on meanwhile, so a page read
+ * for the address left is never drawn under the one arrived at.
+ */
+async function draw(
+  page: Document,
+  context: SwapContext,
+  { reread, turn }: { readonly reread: boolean; readonly turn: RefreshTurn }
+): Promise<void> {
   waiting.stop?.()
   waiting.page = undefined
   const live = document.getElementById(REGION_ID)
   const fresh = page.getElementById(REGION_ID)
-  if (live === null || fresh === null) return
+  if (live === null || fresh === null || !stillOn(turn)) return
   const { scrollX, scrollY } = window
   const refocus = keepFocus(live)
   const islands = await context.islands(fresh)
+  if (!live.isConnected || !stillOn(turn)) return
   refocus(await replace(live, fresh, { context, islands, reread }))
   await replaceShells(page, context, islands)
   if (page.title !== '') document.title = page.title
@@ -240,7 +232,11 @@ export function dropCarriedToasts(): void {
 }
 
 /** Wait to draw the page until `region` no longer holds unsaved input or the focus of a field. */
-function waitFor(region: HTMLElement, context: SwapContext, reread: boolean): void {
+function waitFor(
+  region: HTMLElement,
+  context: SwapContext,
+  drawing: { readonly reread: boolean; readonly turn: RefreshTurn }
+): void {
   region.setAttribute(DEFERRED, 'true')
   if (waiting.stop !== undefined) return
   const types = ['input', 'change', 'focusout'] as const
@@ -248,7 +244,7 @@ function waitFor(region: HTMLElement, context: SwapContext, reread: boolean): vo
     void setTimeout(() => {
       const { page } = waiting
       if (page !== undefined && region.isConnected && !held(region))
-        void draw(page, context, reread)
+        void draw(page, context, drawing)
     }, 0)
   types.forEach((type) => region.addEventListener(type, check))
   waiting.stop = () => {
@@ -308,13 +304,13 @@ function dropIfForeign(read: Read, kept: KeptPages): void {
  * a page drawn for another reader still means nothing kept may be used.
  */
 async function readLatest(
-  kept: KeptPages
+  kept: KeptPages,
+  at: RefreshTurn
 ): Promise<{ readonly read: Read | undefined } | undefined> {
-  const before = moves
   refreshes += 1
   const turn = refreshes
   const read = await readPage()
-  if (moves !== before) return undefined
+  if (!stillOn(at)) return undefined
   if (turn === refreshes) return { read }
   if (read !== undefined) dropIfForeign(read, kept)
   return undefined
@@ -332,17 +328,55 @@ const drawable = (read: Read | undefined): read is Read =>
  * the document is loaded again then. `kept` are the pages the tab keeps: a
  * refresh empties them first, and loads the document whenever they may not be
  * used, before reading anything and again once the page is read.
+ *
+ * Writes close together ask one refresh each: those asked while one is in
+ * flight are merged into ONE more, read once that one has settled, so a burst
+ * of writes costs at most two reads of the page. A navigation drops the one
+ * waiting: the page moved to is read by the move itself.
  */
-export async function refreshPage(
-  context: SwapContext,
-  quiet: boolean,
-  kept: KeptPages
-): Promise<void> {
-  const here = window.location.href
+export function refreshPage(context: SwapContext, quiet: boolean, kept: KeptPages): Promise<void> {
+  const inFlight = running
+  // A navigation under way reads the page it moves to: nothing is read for the page it leaves.
+  if (refreshTurn() === undefined) return Promise.resolve()
+  if (inFlight === undefined) return begin(context, quiet, kept)
+  if (queued !== undefined) {
+    queued.quiet = queued.quiet && quiet
+    return queued.done ?? Promise.resolve()
+  }
+  const next: { quiet: boolean; done?: Promise<void> } = { quiet }
+  queued = next
+  next.done = inFlight.then(() => {
+    if (queued !== next) return undefined
+    queued = undefined
+    return begin(context, next.quiet, kept)
+  })
+  return next.done
+}
+
+/** Start a refresh, as the one in flight until it settles. */
+function begin(context: SwapContext, quiet: boolean, kept: KeptPages): Promise<void> {
+  const run = refreshOnce(context, quiet, kept)
+  const settled = run.then(
+    () => undefined,
+    () => undefined
+  )
+  running = settled
+  void settled.then(() => {
+    if (running === settled) running = undefined
+  })
+  return run
+}
+
+/** One refresh: read the page on screen again and draw it, unless the reader moved on meanwhile. */
+async function refreshOnce(context: SwapContext, quiet: boolean, kept: KeptPages): Promise<void> {
+  // A navigation under way reads the page it moves to: nothing here is read for the page it leaves.
+  const turn = refreshTurn()
+  if (turn === undefined) return
+  const { here } = turn
   if (kept.stale()) return runFullNavigation(here, here)
   kept.store.clear()
   const clears = kept.store.clears()
-  const latest = await readLatest(kept)
+  const latest = await readLatest(kept, turn)
   if (latest === undefined) return
   const { read } = latest
   const region = document.getElementById(REGION_ID)
@@ -357,6 +391,6 @@ export async function refreshPage(
   }
   const { page } = read
   waiting.page = page
-  if (held(region)) waitFor(region, context, !quiet)
-  else await draw(page, context, !quiet)
+  if (held(region)) waitFor(region, context, { reread: !quiet, turn })
+  else await draw(page, context, { reread: !quiet, turn })
 }

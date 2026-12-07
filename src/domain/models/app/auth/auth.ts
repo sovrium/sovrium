@@ -660,6 +660,8 @@ export const AuthSchema = Schema.Struct({
    * (with the way back as `callbackURL`), and the default sign-in link of the
    * library's site header. A page access rule names its own `redirectTo` and
    * is not changed by it, and the operator console keeps its own sign-in page.
+   * When no page of the app answers at this path, the engine serves its own
+   * sign-in page there (`built-in-sign-in-page-service.ts`).
    *
    * It is a path on this app, never a host, because the engine appends the way
    * back to it: a leading `/`, no second `/` or `\` right after it (which a
@@ -671,7 +673,7 @@ export const AuthSchema = Schema.Struct({
         defaultNote: '/login',
         title: 'Login Page',
         description:
-          'Path of the app’s sign-in page. Every engine redirect that sends a signed-out visitor to sign in lands here, carrying the way back. An app-relative path: it starts with a single / and carries no host, query or fragment.',
+          'Path of the app’s sign-in page. Every engine redirect that sends a signed-out visitor to sign in lands here, carrying the way back. When no page of the app answers at this path, the engine serves its own sign-in page there, offering the ways in the app enables. An app-relative path: it starts with a single / and carries no host, query or fragment.',
         examples: ['/login', '/account/sign-in', '/fr/connexion'],
       }),
       // `makeFilter` first, then `isPattern`: the filter puts the refused value

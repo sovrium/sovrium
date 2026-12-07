@@ -79,7 +79,6 @@ const STEP_WRITE = {
   // A step keeps the stored files its update replaced, as it always has: the
   // attach step deletes one only once no record names it any more.
   replacedAttachments: 'keep',
-  forgetDerivedVariants: () => undefined,
 } as const
 
 /**

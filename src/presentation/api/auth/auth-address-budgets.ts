@@ -41,6 +41,7 @@ import {
   rateLimitedResponse,
   tooManyRequestsResponse,
 } from '@/presentation/api/runtime/rate-limit-response'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import { getRateLimitWindowMs } from './auth-route-utils'
 import type { Context, Hono, Next } from 'hono'
 
@@ -110,7 +111,7 @@ const guardSendWhen = (draws: DrawsOnBudget) => async (c: Context, next: Next) =
   const address = await addressOf(c)
   if (address !== undefined && draws(address)) {
     const decision = sendLimiter.consume(address, {
-      windowMs: getRateLimitWindowMs(),
+      windowMs: getRateLimitWindowMs(requestEnv(c)),
       maxRequests: ADDRESS_SEND_BUDGET,
     })
     if (decision.limited) return rateLimitedResponse(c, decision.retryAfter)

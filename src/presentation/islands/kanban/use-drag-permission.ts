@@ -5,8 +5,10 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { useQuery } from '@tanstack/react-query'
+import { fetchCoalesced } from '@/presentation/islands/runtime/coalesced-read'
+import { usePlannedQuery } from '@/presentation/islands/runtime/planned-query'
 import { createTableClient } from '@/presentation/islands/runtime/rpc-client'
+import type { PlannedReads } from '@/presentation/islands/runtime/planned-query'
 
 // ---------------------------------------------------------------------------
 // API client (singleton)
@@ -40,12 +42,15 @@ interface ResolveDragPermissionInput {
   readonly permissions: PermissionsResult | undefined
 }
 
+/**
+ * Whether the app signs anyone in, and whether this reader is: an app with no
+ * authentication answers the session route with a 404 (every reader a guest),
+ * which is not the same as a visitor of an app that has it. The request is
+ * shared with any identical one in flight on the page.
+ */
 async function probeAuthSession(): Promise<SessionProbeResult> {
   try {
-    const res = await fetch('/api/auth/get-session', {
-      credentials: 'include',
-      headers: { Accept: 'application/json' },
-    })
+    const res = await fetchCoalesced('/api/auth/get-session')
     if (res.status === 404) return { authEnabled: false, signedIn: false }
     if (!res.ok) return { authEnabled: true, signedIn: false }
     const body = (await res.json()) as { readonly user?: unknown } | null
@@ -55,6 +60,9 @@ async function probeAuthSession(): Promise<SessionProbeResult> {
     return { authEnabled: false, signedIn: false }
   }
 }
+
+/** Neither answer depends on a table's rows: no write of the page reads them again. */
+const UNCHANGED_BY_WRITES: PlannedReads = { reads: [], class: 'derived' }
 
 /**
  * Every AXIS field a drop could write must be writable, not just the first.
@@ -117,17 +125,19 @@ export function useDragPermission(
   writeFields: readonly (string | undefined)[],
   enabled: boolean
 ): DragPermissionState {
-  const sessionProbe = useQuery({
+  const sessionProbe = usePlannedQuery({
     queryKey: ['kanban-auth-probe'],
     enabled,
     retry: false,
     staleTime: 5 * 60 * 1000,
     queryFn: probeAuthSession,
+    meta: UNCHANGED_BY_WRITES,
   })
 
   const authEnabled = sessionProbe.data?.authEnabled ?? false
-  const permissionsQuery = useQuery({
+  const permissionsQuery = usePlannedQuery({
     queryKey: ['kanban-permissions', tableName],
+    meta: UNCHANGED_BY_WRITES,
     enabled: enabled && authEnabled && Boolean(tableName),
     retry: false,
     staleTime: 5 * 60 * 1000,

@@ -189,7 +189,7 @@ function substitutePageComponents(
     if ('component' in item || '$ref' in item) return item
     const substituted = substituteRecordInCollectionTemplate(
       item as Component,
-      record as Record<string, unknown>,
+      record,
       tableName,
       scope
     )
@@ -200,11 +200,7 @@ function substitutePageComponents(
     return tableName === undefined
       ? substituted
       : bindPageRecordToButtons(
-          injectRecordIntoNestedSingleMode(
-            substituted,
-            record as Record<string, unknown>,
-            tableName
-          ),
+          injectRecordIntoNestedSingleMode(substituted, record, tableName),
           record,
           tableName
         )

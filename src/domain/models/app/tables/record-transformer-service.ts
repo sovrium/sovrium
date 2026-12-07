@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { parseJsonOr } from '@/domain/kernel/format/json-text'
 import { sanitizeRecordRichText } from '@/domain/kernel/sanitize/html-sanitization'
 import {
   ALL_LANGUAGES,
@@ -53,34 +54,47 @@ export interface FormattedFieldValue {
 export interface TransformedRecord {
   readonly id: string
   readonly fields: Record<string, RecordFieldValue | FormattedFieldValue>
-  readonly createdAt: string
-  readonly updatedAt: string
+  /** The creation instant, or `null` when the stored stamp is missing or unreadable. */
+  readonly createdAt: string | null
+  /** The last-change instant, or `null` when the stored stamp is missing or unreadable. */
+  readonly updatedAt: string | null
   readonly createdBy?: string
   readonly updatedBy?: string
   readonly deletedBy?: string
 }
 
+/** An ISO 8601 date-time the response contract accepts as it stands (`looseIsoDateTime`). */
+const ISO_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?$/
+
 /**
- * Convert a value to ISO 8601 datetime string
- *
- * @param value - Value to convert (Date object or string)
- * @returns ISO 8601 datetime string
+ * A zone-less stamp as SQLite stores it: `YYYY-MM-DD HH:MM:SS` from
+ * `CURRENT_TIMESTAMP`, a `T` in place of the space, fractional seconds, or a
+ * bare day. It is read as UTC, which is what SQLite writes.
  */
-const toISOString = (value: unknown): string => {
-  if (value instanceof Date) {
-    return value.toISOString()
-  }
-  if (typeof value === 'string') {
-    // Already ISO-8601 (has the date/time `T` separator) → pass through.
-    if (value.includes('T')) return value
-    // SQLite's `CURRENT_TIMESTAMP` yields a bare UTC "YYYY-MM-DD HH:MM:SS" string
-    // (no T/Z/ms) that fails the ISO-8601 response validator. Normalise it while
-    // PRESERVING UTC — `new Date("YYYY-MM-DD HH:MM:SS")` would parse as LOCAL time
-    // and shift the instant, so append the explicit `T`/`Z` before parsing.
-    const normalized = new Date(`${value.replace(' ', 'T')}Z`)
-    return Number.isNaN(normalized.getTime()) ? value : normalized.toISOString()
-  }
-  return new Date().toISOString()
+const ZONELESS_STAMP = /^\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)?$/
+
+/** An unknown time, as the records API answers it: a JSON `null`, never the current time. */
+// eslint-disable-next-line unicorn/no-null -- `null` is the wire contract of an unknown stamp; `undefined` would drop the key
+const UNKNOWN_TIME = null
+
+const instantOrNull = (date: Readonly<Date>): string | null =>
+  Number.isNaN(date.getTime()) ? UNKNOWN_TIME : date.toISOString()
+
+/**
+ * The ISO 8601 instant a stored stamp holds, or `null` when it holds none.
+ *
+ * A `Date` answers its instant; text already in ISO 8601 form passes through
+ * unchanged; a zone-less SQLite stamp is read as UTC (`new Date('YYYY-MM-DD
+ * HH:MM:SS')` would read it in the process's zone and shift it). Anything else
+ * (absent, empty, free text, a number, an object, an invalid date) is an
+ * unknown time and answers `null`: it is never replaced by the current time.
+ */
+const toIsoInstantOrNull = (value: unknown): string | null => {
+  if (value instanceof Date) return instantOrNull(value)
+  if (typeof value !== 'string') return UNKNOWN_TIME
+  if (ISO_DATE_TIME.test(value)) return value
+  if (!ZONELESS_STAMP.test(value)) return UNKNOWN_TIME
+  return instantOrNull(new Date(`${value.replace(' ', 'T')}Z`))
 }
 
 /**
@@ -292,11 +306,7 @@ const deserializeJsonField = (
 ): RecordFieldValue => {
   if (typeof value !== 'string') return value
   if (!isJsonDeserializedField(app, tableName, fieldName)) return value
-  try {
-    return JSON.parse(value) as RecordFieldValue
-  } catch {
-    return value
-  }
+  return parseJsonOr(value, value) as RecordFieldValue
 }
 
 /**
@@ -591,7 +601,7 @@ export const cleanStoredRichTextRow = (
  * - Converts id to string
  * - Nests user-defined fields under `fields` property (Airtable-style)
  * - Keeps system fields (id, createdAt, updatedAt) at root level
- * - Normalizes created_at/updated_at to ISO strings (or current timestamp if missing)
+ * - Normalizes created_at/updated_at to ISO strings (`null` when missing or unreadable)
  * - Converts Date objects in field values to ISO 8601 strings for API compliance
  * - Optionally applies display formatting when format=display is requested
  *
@@ -648,8 +658,8 @@ export const transformRecord = (
   return {
     id: String(id),
     fields: transformedFields,
-    createdAt: createdAt ? toISOString(createdAt) : new Date().toISOString(),
-    updatedAt: updatedAt ? toISOString(updatedAt) : new Date().toISOString(),
+    createdAt: toIsoInstantOrNull(createdAt),
+    updatedAt: toIsoInstantOrNull(updatedAt),
     ...(createdBy ? { createdBy: String(createdBy) } : {}),
     ...(updatedBy ? { updatedBy: String(updatedBy) } : {}),
     ...(deletedBy ? { deletedBy: String(deletedBy) } : {}),

@@ -26,16 +26,7 @@ import { readUploadSpoolMaxBytes, uploadSpoolDirOf } from '@/domain/models/proce
 import { PRIVATE_DIRECTORY_MODE } from '@/infrastructure/filesystem/private-modes'
 import { logError } from '@/infrastructure/logging/logger'
 import { writeContentToHandle } from './upload-content'
-
-/** An upload being spooled. */
-export interface UploadSpool {
-  /** Append one slice; it is on disk once the promise resolves. */
-  readonly write: (slice: Uint8Array) => Promise<void>
-  /** Close the spool once every slice is written: the upload, as a `Blob` read from disk. */
-  readonly finish: () => Promise<Blob>
-  /** Remove the spool. Never fails: a file left behind is in the temporary directory. */
-  readonly discard: () => Promise<void>
-}
+import type { UploadSpool } from '@/application/ports/services/upload-spools'
 
 /**
  * Refuse a spool directory another user could reach: it must be a real

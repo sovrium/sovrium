@@ -19,6 +19,7 @@ import { bookingLinks as bookingLinksPg } from '@/infrastructure/database/drizzl
 import { bookingLinks as bookingLinksSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/booking-links'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
 import { executeRawTypedOn } from '@/infrastructure/database/sql/dialect-execute'
+import { dialectSqlStrategyFor } from '@/infrastructure/database/sql/dialect-sql-strategy'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
 
 /**
@@ -39,7 +40,10 @@ const millisOf = (value: unknown): number =>
 /** An instant bound as a value: a `timestamptz` on PostgreSQL, the stored ISO text on SQLite. */
 const instant = (dialect: DatabaseDialect, ms: number): SQL => {
   const iso = new Date(ms).toISOString()
-  return dialect === 'postgres' ? sql`${iso}::timestamptz` : sql`${iso}`
+  return dialectSqlStrategyFor(dialect).byEngine({
+    postgres: sql`${iso}::timestamptz`,
+    sqlite: sql`${iso}`,
+  })
 }
 
 /** The text of a stored value, or none. */
@@ -137,7 +141,7 @@ export const BookingRepositoryLive = layerOverDatabase(BookingRepository, {
         bookingSql(
           columns,
           recordId,
-          options?.lock === true && dialect.kind === 'postgres' ? sql` FOR UPDATE` : sql``
+          options?.lock === true && !dialect.sql.singleWriter ? sql` FOR UPDATE` : sql``
         )
       )
     ).pipe(

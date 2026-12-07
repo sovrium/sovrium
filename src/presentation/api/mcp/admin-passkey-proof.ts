@@ -7,7 +7,7 @@
 
 import { Effect } from 'effect'
 import { type Context } from 'hono'
-import { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
+import { findSessionSignInMethod } from '@/application/use-cases/auth/oauth-caller-standing'
 import { adminPlaneNeedsPasskey } from '@/domain/models/app/auth/passkeys-service'
 import { logError } from '@/infrastructure/logging/logger'
 import { runDomainPromise } from '@/infrastructure/logging/request-effect'
@@ -37,10 +37,7 @@ export const isHeldForPasskey = async (
 ): Promise<boolean> => {
   if (!adminPlaneNeedsPasskey(app, undefined)) return false
   if (sessionId === undefined) return true
-  const lookup = Effect.gen(function* () {
-    const authRepository = yield* AuthRepository
-    return yield* authRepository.findSessionSignInMethod(sessionId)
-  }).pipe(
+  const lookup = findSessionSignInMethod(sessionId).pipe(
     Effect.tapCause((cause) =>
       Effect.sync(() => logError('[mcp-auth] session sign-in method lookup failed', cause))
     ),

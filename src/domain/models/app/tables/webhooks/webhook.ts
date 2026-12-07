@@ -6,6 +6,7 @@
  */
 
 import { Schema } from 'effect'
+import { parseUrl } from '@/domain/kernel/url/parse-url'
 import { WebhookAuthSchema } from './auth'
 import { WebhookPayloadSchema } from './payload'
 import { WebhookRetrySchema } from './retry'
@@ -51,12 +52,8 @@ export const WebhookSchema = Schema.Struct({
           // Reject malformed URLs at schema-decode time. The webhook dispatcher
           // only ever issues http(s) POST requests, so anything that does not
           // parse as an absolute http/https URL is a configuration error.
-          try {
-            const parsed = new URL(value)
-            return parsed.protocol === 'http:' || parsed.protocol === 'https:'
-          } catch {
-            return false
-          }
+          const parsed = parseUrl(value)
+          return parsed?.protocol === 'http:' || parsed?.protocol === 'https:'
         },
         { message: 'Webhook url must be a valid http(s) URL' }
       )

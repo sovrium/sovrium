@@ -16,8 +16,6 @@ import {
   scopeChangeToReader,
   type RowReadRule,
 } from '@/domain/models/app/tables/realtime-row-scope-service'
-import { addChannelListener } from '@/infrastructure/realtime/channel-manager'
-import { tableChannel } from '@/infrastructure/realtime/record-change-publisher'
 import { orderedDelivery } from './ordered-delivery'
 import {
   readableChange,
@@ -26,7 +24,8 @@ import {
   withStringRelationshipLinks,
   type RowStreamColumns,
 } from './subscription-payload'
-import type { ConnectionHooks } from '@/infrastructure/realtime/connection-counter'
+import type { ConnectionHooks } from '@/application/ports/services/live-connections'
+import type { RequestRealtime } from '@/presentation/api/runtime/request-realtime'
 import type { Context } from 'hono'
 
 // ---------------------------------------------------------------------------
@@ -89,6 +88,8 @@ const deliveryOf = (
 
 /** What one WebSocket's events are built from. */
 interface WebSocketEventsParams {
+  /** The channels the socket listens on. */
+  readonly channels: RequestRealtime['channels']
   readonly appId: string
   readonly tableName: string
   readonly columns: RowStreamColumns
@@ -124,7 +125,8 @@ const buildWebSocketEvents = (params: WebSocketEventsParams) => {
       sendWebSocketMessage(ws, { type: 'subscribed', table: tableName })
       const deliver = deliveryOf(ws, () => state.unsubscribe?.(), params.standing)
 
-      state.unsubscribe = addChannelListener(tableChannel(appId, tableName), (event) => {
+      const channel = { kind: 'table', appId, table: tableName } as const
+      state.unsubscribe = params.channels.listen(channel, (event) => {
         const scoped = scopeChangeToReader(event, reads)
         if (scoped === undefined) return
         const wire = toWebSocketWireMessage(readableChange(columns, scoped), fields)
@@ -175,6 +177,7 @@ const buildWebSocketEvents = (params: WebSocketEventsParams) => {
  */
 export const handleWebSocketUpgrade = (params: {
   readonly c: Context
+  readonly channels: RequestRealtime['channels']
   readonly appId: string
   readonly tableName: string
   readonly columns: RowStreamColumns

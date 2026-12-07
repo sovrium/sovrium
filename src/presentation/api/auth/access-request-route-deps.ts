@@ -10,15 +10,16 @@
  * their programs need, and what an approval sets off once it is recorded.
  */
 
-import { closeUserConnections } from '@/infrastructure/realtime/connection-counter'
+import { Effect } from 'effect'
+import { closeLiveConnectionsOnGrantChange } from '@/application/use-cases/auth/close-live-connections'
 import type { InvitationServices } from '@/application/ports/contracts/invitation-services'
 import type { Invitations } from '@/application/ports/services/invitations'
+import type { LiveConnections } from '@/application/ports/services/live-connections'
 import type { AccessRequestAnswer } from '@/application/use-cases/auth/access-request-settle'
 import type { App } from '@/domain/models/app'
 import type { createAuthInstance } from '@/infrastructure/auth/better-auth/auth'
 import type { createEmailHandlers } from '@/infrastructure/auth/better-auth/email-handlers'
 import type { runHandlerEffect } from '@/presentation/api/runtime/run-effect'
-import type { Effect } from 'effect'
 
 /** What every access-request program needs: the request's services, and the invitation services. */
 export type AccessRequestRequirements =
@@ -46,13 +47,18 @@ export interface AccessRequestRouteDeps {
  * for a role, the requester's live connections closed, as an administrator's
  * role change closes them.
  */
-export const afterDecision = (deps: AccessRequestRouteDeps, answer: AccessRequestAnswer): void => {
-  if (answer.status !== 'decided' || answer.decision !== 'approved') return
+export const afterDecision = (
+  deps: AccessRequestRouteDeps,
+  answer: AccessRequestAnswer
+): Effect.Effect<void, never, LiveConnections> => {
+  if (answer.status !== 'decided' || answer.decision !== 'approved') return Effect.void
   deps.publishSecurityEvent?.({
     name: 'auth.access_request.approved',
     outcome: 'success',
     userId: answer.requesterId,
     surface: 'auth',
   })
-  if (answer.kind === 'role') closeUserConnections(answer.requesterId)
+  return answer.kind === 'role'
+    ? Effect.asVoid(closeLiveConnectionsOnGrantChange(answer.requesterId))
+    : Effect.void
 }

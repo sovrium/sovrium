@@ -1,8 +1,8 @@
 # Agent Tools
 
-> An agent's capability allowlist, and the second gate that means it can only ever narrow a role, never widen one.
+> What an agent may use when it runs on its own, and which actions it may take in a chat.
 
-`tools` lists the tables and actions an agent may use. An agent without `tools` can do nothing.
+`tools` lists what an agent may use when it runs on its own. In a chat it acts as the person talking to it.
 
 ```yaml
 agents:
@@ -19,9 +19,9 @@ agents:
 
 <!-- sovrium:options AgentCapabilitiesSchema -->
 
-## Two checks on every call
+## Two checks on an unattended run
 
-A call runs only when the agent's role allows it on that table **and** `tools` lists both the table and the action. So `tools` can narrow a role, never widen it: listing `record.delete` for a role that cannot delete grants nothing. Row and field rules still apply.
+A schedule or automation run makes a call only when the agent's `role` allows it **and** `tools` lists the table and the action. An agent without `tools` runs nothing.
 
 Removing an entry is always safe to try. If the agent still works, it never needed it.
 
@@ -33,10 +33,15 @@ Removing an entry is always safe to try. If the agent still works, it never need
 
 ## In a chat
 
-When an agent answers a person, the call must also be one she may make herself, and it runs as her. A visitor who is not signed in gets no record or `auth` action.
+An agent answering a person acts as her. Its data tools reach every table she may use, whatever `role` and `tools.tables` say. `tools.actions` still decides its other actions.
 
 :::details What changes when a person is chatting
 
+- A visitor who is not signed in gets no record or `auth` action.
+- To keep an agent's chats narrow, narrow the role of the people who use it.
+- Every agent offers the record actions on her tables, listed or not. A command such as "Update invoices #12 amount to 30" writes as the chat without an agent would.
+- The agent's `role` still sets its rate limit and the level an approval escalates from.
+- A `select` naming a field she may not read is narrowed to the fields she may read.
 - A file action reaches only the files the buckets API would serve her. Another person's chat upload is never reachable.
 - `email.send`, `http.request`, `file.upload` and `file.delete` always wait for approval, whatever `approval` says. She may reject them, but only someone with admin rights may approve.
 - `record.create`, `record.update` and `record.delete` ask her to confirm, unless the agent sets `approval: { mode: none }`.

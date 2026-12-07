@@ -19,6 +19,7 @@
 import { Effect } from 'effect'
 import { callDatabaseFunctionProgram } from '@/application/use-cases/tables/call-database-function-program'
 import { ValidationError } from '@/domain/errors'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { databaseFunctionCallResponseSchema } from '@/domain/models/api/tables/database-functions'
 import { enrichUserRole } from '@/presentation/api/middleware/table'
 import {
@@ -42,11 +43,9 @@ const readBody = async (c: Context): Promise<unknown> => {
   if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) {
     return new ValidationError(TOO_LARGE)
   }
-  try {
-    return text.trim() === '' ? {} : (JSON.parse(text) as unknown)
-  } catch {
-    return new ValidationError(NOT_AN_OBJECT)
-  }
+  if (text.trim() === '') return {}
+  const parsed = parseJsonText(text)
+  return parsed === undefined ? new ValidationError(NOT_AN_OBJECT) : parsed
 }
 
 async function handleCall(c: Context, app: App): Promise<Response> {

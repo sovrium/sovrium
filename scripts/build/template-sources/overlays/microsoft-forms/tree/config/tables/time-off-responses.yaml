@@ -165,10 +165,6 @@ views:
       key: $env.MERIDIAN_WORKBOOK_KEY
       formats: [csv, xlsx]
 
-# The desk's assistant (config/agents/desk-insights.yaml) may read the
-# requests to summarise them for the reader; it changes none of them.
-aiAccess: true
-
 # Anyone signed in asks; only a manager (admin) decides, changes or removes a
 # request. The decision and its reason are a manager's to write.
 permissions:

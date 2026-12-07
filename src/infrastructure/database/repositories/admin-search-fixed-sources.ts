@@ -160,7 +160,7 @@ export const readUsers = (
   dialect: Dialect,
   now: Readonly<Date>
 ): Promise<readonly AdminSearchUpsertRow[]> => {
-  const userTable: SQL = dialect.kind === 'sqlite' ? sql.raw('auth_user') : sql.raw('auth."user"')
+  const userTable: SQL = dialect.sql.authTableRef('user')
   return bestEffort('[admin-search] search source unreadable', { source: 'users' }).promise(
     executeRawOn(
       dialect.kind,

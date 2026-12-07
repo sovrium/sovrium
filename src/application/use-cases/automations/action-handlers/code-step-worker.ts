@@ -30,6 +30,7 @@
 
 import vm from 'node:vm'
 import { workerData } from 'node:worker_threads'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { callRejectionError, readCallRejection } from './call-rejection'
 import { renderArgument } from './code-log-collector'
 import { runSealed } from './code-step-sealed-realm'
@@ -146,15 +147,25 @@ const consoleShim = (): Readonly<Record<string, (...args: ReadonlyArray<unknown>
  */
 const plainOutput = (value: unknown): Readonly<Record<string, unknown>> => {
   if (value === undefined || value === null) return {}
+  const json = jsonTextOf(value)
+  if (json === UNSERIALISABLE) return { value: String(value) }
+  if (json === undefined) return {}
+  // Text `JSON.stringify` wrote always parses back.
+  const parsed = parseJsonText(json)
+  return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
+    ? (parsed as Record<string, unknown>)
+    : { value: parsed }
+}
+
+/** Marks a value `JSON.stringify` throws on (a cycle, a BigInt, a throwing `toJSON`). */
+const UNSERIALISABLE = Symbol('unserialisable')
+
+/** The JSON text of `value`, `undefined` when it has none, or the mark of one that throws. */
+const jsonTextOf = (value: unknown): string | undefined | typeof UNSERIALISABLE => {
   try {
-    const json = JSON.stringify(value)
-    if (json === undefined) return {}
-    const parsed = JSON.parse(json) as unknown
-    return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : { value: parsed }
+    return JSON.stringify(value)
   } catch {
-    return { value: String(value) }
+    return UNSERIALISABLE
   }
 }
 

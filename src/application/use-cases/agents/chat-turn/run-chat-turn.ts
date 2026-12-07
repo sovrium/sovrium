@@ -130,6 +130,8 @@ export interface ChatTurnSteps<I extends ChatTurnSubject, R> {
     turn: I,
     options: TurnSpecOptions
   ) => Effect.Effect<AgentTurnSpec<StepRequirements>, ChatTurnStepError, R>
+  /** A declared agent's turn that called no tool: does her message command a write the route completes? */
+  readonly writesFromMessage?: (turn: I) => Effect.Effect<boolean, ChatTurnStepError, R>
 }
 
 /** How the turn answers: whole, or streamed through a wire. */
@@ -151,7 +153,7 @@ export type TurnOutcome<I> =
       readonly toolResults: ReadonlyArray<AgentToolResult>
       readonly citations: ReadonlyArray<ChatCitation> | undefined
     }
-  /** A generic turn's prose, which the route completes as a query, a trigger or a write. */
+  /** Prose the route completes: a generic turn's, or a declared agent's on a write she commands. */
   | { readonly kind: 'prose'; readonly turn: I; readonly reply: string }
   /** Streamed through the wire, and remembered when its stream completed. */
   | { readonly kind: 'streamed' }
@@ -263,22 +265,42 @@ const noteChatActivity = (
     Effect.asVoid
   )
 
+/** Does a turn that called no tool hand its prose back: a generic one, or an agent's on a write? */
+const handsProseBack = <I extends ChatTurnSubject, R>(
+  turn: I,
+  steps: ChatTurnSteps<I, R>
+): Effect.Effect<boolean, ChatTurnStepError, R> => {
+  if (turn.agent === undefined) return Effect.succeed(true)
+  const { writesFromMessage } = steps
+  return turn.agent.builtIn === true || writesFromMessage === undefined
+    ? Effect.succeed(false)
+    : writesFromMessage(turn)
+}
+
 /**
- * Settle a buffered turn the model answered. A generic turn that called no
- * tool hands its prose back to the route; any other is remembered — the
- * model's answer, or for a turn that called tools its reply about them, with
- * one line per call — and recorded.
+ * Settle a buffered turn the model answered. A turn that called no tool and
+ * hands its prose back ({@link handsProseBack}) is completed by the route;
+ * any other is remembered — the model's answer, or for a turn that called
+ * tools its reply about them, with one line per call — and recorded.
  */
 const settleAnsweredTurn = Effect.fn('agents.chat.settle-answered-turn')(function* <
   I extends ChatTurnSubject,
+  R,
 >(
   turn: I,
+  steps: ChatTurnSteps<I, R>,
   known: { readonly turn: I; readonly passages: ReadonlyArray<KnowledgePassage> },
   answered: { readonly reply: string; readonly toolResults: ReadonlyArray<AgentToolResult> }
-): Effect.fn.Return<TurnOutcome<I>, never, AiMemoryRepository | AiActivityLogRepository> {
+): Effect.fn.Return<
+  TurnOutcome<I>,
+  ChatTurnStepError,
+  AiMemoryRepository | AiActivityLogRepository | R
+> {
   const { reply, toolResults } = answered
   const calledTools = toolResults.length > 0
-  if (!calledTools && turn.agent === undefined) return { kind: 'prose', turn: known.turn, reply }
+  if (!calledTools && (yield* handsProseBack(known.turn, steps))) {
+    return { kind: 'prose', turn: known.turn, reply }
+  }
   const answer = calledTools ? toolTurnReply(reply, toolResults) : reply
   const agentName = attributionOf(turn.agent)
   yield* rememberChatTurn({
@@ -317,7 +339,7 @@ const answerChatTurn = Effect.fn('agents.chat.answer-turn')(function* <
   const result = yield* runAgentTurnToEnd(spec)
   // A later call the agent's day refused is answered as a first one would be.
   if (result.refused !== undefined) return yield* result.refused
-  return yield* settleAnsweredTurn(turn, known, result)
+  return yield* settleAnsweredTurn(turn, steps, known, result)
 })
 
 /**

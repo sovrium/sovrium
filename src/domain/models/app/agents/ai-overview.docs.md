@@ -22,14 +22,14 @@ AI_MODEL=claude-sonnet-4-5
 
 The operator picks the infrastructure with environment variables. The schema declares what AI may touch.
 
-| Concern                               | Decided by   | Expressed as                                    |
-| ------------------------------------- | ------------ | ----------------------------------------------- |
-| Which provider, model and key to use  | The operator | `AI_PROVIDER`, `AI_MODEL`, `AI_API_KEY`         |
-| Provider routing precedence           | The operator | `ECO_AI_PROVIDER_PRECEDENCE`                    |
-| Whether the MCP server mounts         | The operator | `MCP_ENABLED` and its siblings                  |
-| Which entities are AI-eligible        | The schema   | `aiAccess` on tables, automations and templates |
-| An agent's identity, tools and limits | The schema   | the `agents` block                              |
-| AI computed columns                   | The schema   | `ai-*` field types on a table                   |
+| Concern                               | Decided by   | Expressed as                               |
+| ------------------------------------- | ------------ | ------------------------------------------ |
+| Which provider, model and key to use  | The operator | `AI_PROVIDER`, `AI_MODEL`, `AI_API_KEY`    |
+| Provider routing precedence           | The operator | `ECO_AI_PROVIDER_PRECEDENCE`               |
+| Whether the MCP server mounts         | The operator | `MCP_ENABLED` and its siblings             |
+| What a connected AI client may do     | The schema   | the tables' and automations' `permissions` |
+| An agent's identity, tools and limits | The schema   | the `agents` block                         |
+| AI computed columns                   | The schema   | `ai-*` field types on a table              |
 
 ## The building blocks
 
@@ -60,7 +60,7 @@ A blank value counts as unset.
 
 ## Permissions
 
-Fields, chat, agents and MCP all pass through the same authorization layer. An agent has its role's permissions. A chat user sees what their session may read. An MCP client is bounded by its token's role.
+Fields, chat, agents and MCP share one authorization layer. A chat reads as the person, agent or not; a lone agent run, as its role. An MCP client is bounded by its token's role.
 
 ## What each capability needs
 

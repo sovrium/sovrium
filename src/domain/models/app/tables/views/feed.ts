@@ -6,6 +6,7 @@
  */
 
 import { Schema } from 'effect'
+import { isValidEmail } from '@/domain/kernel/sanitize/email-validation'
 
 /**
  * A view published as a live file a spreadsheet reads: Google Sheets'
@@ -21,9 +22,6 @@ import { Schema } from 'effect'
 /** The formats a feed can answer. */
 export const VIEW_FEED_FORMATS = ['csv', 'xlsx'] as const
 
-/** A literal account address, never a template (the same rule as an automation's `runAs`). */
-const ACCOUNT_ADDRESS = /^[^\s@{}]+@[^\s@{}]+\.[^\s@{}]+$/
-
 export const ViewFeedSchema = Schema.Struct({
   readAs: Schema.String.pipe(
     Schema.annotate({
@@ -31,11 +29,14 @@ export const ViewFeedSchema = Schema.Struct({
         "The email address of the account the feed reads as: its rows and columns are the ones that account's export of the view holds, with its row rules, field permissions and masks. A missing or banned account makes the feed answer 404. Give the feed an account of its own.",
       examples: ['feeds@acme.example'],
     }),
+    // A literal account address, never a template (the same rule as an
+    // automation's `runAs`).
     Schema.check(
-      Schema.isPattern(ACCOUNT_ADDRESS, {
-        message:
-          "a feed's readAs must be a literal account email address, never a template: who a feed reads as is not chosen by its caller",
-      })
+      Schema.makeFilter((v: string) =>
+        isValidEmail(v) && !v.includes('{') && !v.includes('}')
+          ? undefined
+          : "a feed's readAs must be a literal account email address, never a template: who a feed reads as is not chosen by its caller"
+      )
     )
   ),
   key: Schema.String.pipe(

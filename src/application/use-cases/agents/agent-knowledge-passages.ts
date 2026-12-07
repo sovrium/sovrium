@@ -81,3 +81,27 @@ export const retrieveAgentKnowledge = (input: {
     Effect.orElseSucceed((): ReadonlyArray<EmbeddingSearchResult> => []),
     Effect.withSpan('agents.retrieve-knowledge')
   )
+
+/**
+ * The knowledge index's chunks most similar to `query`, before anyone has
+ * judged whether the caller may read them: the question is embedded by the
+ * configured provider, then ranked by the index (`query` also feeds the
+ * opt-in lexical-hybrid path). Narrowed to `agentName`'s own index when one is
+ * named.
+ */
+export const searchKnowledgeIndex = Effect.fn('agents.search-knowledge-index')(function* (input: {
+  readonly query: string
+  readonly agentName: string | undefined
+  readonly limits: KnowledgeRetrievalLimits
+}) {
+  const ai = yield* AiService
+  const repo = yield* AiEmbeddingRepository
+  const reply = yield* ai.embed({ text: input.query })
+  return yield* repo.search({
+    embedding: reply.embedding,
+    query: input.query,
+    agentName: input.agentName,
+    minSimilarity: input.limits.minSimilarity,
+    maxResults: input.limits.maxResults,
+  })
+})

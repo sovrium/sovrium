@@ -1,8 +1,8 @@
 # Server Mode
 
-> The six surfaces that become tools once the server is running, how an entity declares itself eligible, and the risk hints a client reads before deciding whether to ask its user first.
+> What becomes a tool once the server is running, who is offered each tool, and the risk hints a client reads before deciding whether to ask its user first.
 
-Nothing is exposed by default. A table, a manual automation or an action template becomes a tool only when it declares `aiAccess`.
+An AI client connected to an account does what that account can do. Every table is a tool, under the same `permissions` as the records API.
 
 ```yaml
 tables:
@@ -10,80 +10,65 @@ tables:
     name: contacts
     fields:
       - { id: 1, name: full_name, type: single-line-text }
-    aiAccess: true
+    permissions:
+      read: authenticated
+      create: [admin, member]
 ```
 
-The operator still has to turn the server on (see **MCP Overview**). Each credential sees only the tools its role and groups may call.
+The operator still has to turn the server on (see **MCP Overview**). A member's AI client here lists and reads contacts and creates them; a viewer's only lists and reads them.
 
-## The six surfaces that become tools
+## The surfaces that become tools
 
 | Surface            | Tool name                         | What it does                                                                               |
 | ------------------ | --------------------------------- | ------------------------------------------------------------------------------------------ |
 | User tables        | `{app}_{table}_{op}`              | Read, list, create, update and delete records                                              |
-| Manual automations | `{app}_automation_{name}`         | Invoke an automation that has a manual trigger                                             |
-| Action templates   | `{app}_action_{name}`             | Execute one action template                                                                |
+| Manual automations | `{app}_automation_{name}`         | Start an automation that has a manual trigger                                              |
 | Admin internals    | `{app}_auth_*` / `{app}_system_*` | Read-only views of auth and system tables, newest first and filterable, admin role only    |
 | Configuration      | `{app}_config_*`                  | Read-only views of the config, its findings, its schema and its run state, admin role only |
 | Admin reads        | `{app}_admin_*`                   | The admin API's own reads, automation run history first; admin role only, audited          |
 
-A table name keeps its capitals and hyphens, and any other character becomes `_`: `Open Deals` in an app named `crm` gives `crm_Open_Deals_list`.
+A table name keeps its capitals and hyphens, and any other character becomes `_`: `Open Deals` in an app named `crm` gives `crm_Open_Deals_list`. The app name drops a leading `@` the same way, so `@acme/sales` gives `acme_sales_…`.
 
-A create, update or delete tool runs the same write as the records API. The table's webhooks and record automations fire for it as they do for a `POST`, `PATCH` or `DELETE`.
+Each tool also has a title, the name a client shows a person: `List Open Deals`, an automation's own `label` (else its name as words, `Archive record` for `archive-record`), `Console: list the audit log` for a console read. Titles are in the app's default language and renamed under `sovrium.mcpTool.*` in `languages.translations`.
+
+An automation's tool is described by the automation's own `description`, so write it for the model: say when to start it. Its trigger's `requiredRole` decides who is offered it.
+
+```yaml
+automations:
+  - name: send-quarterly-report
+    description: Email the quarterly sales report to the board. Use it once a quarter.
+    trigger: { type: manual, label: Send the quarterly report, requiredRole: member } # admins only when omitted
+    actions:
+      - { name: remember, type: state, operator: set, props: { key: last_report, value: sent } }
+```
+
+A create, update or delete tool runs the same write as the records API. The table's webhooks and record automations fire for it as they do for a `POST`, `PATCH` or `DELETE`. A delete that a `restrict` link blocks is an error (`-32603`, data `{ "code": "CONFLICT" }`) carrying the records API's sentence, and the record stays.
 
 :::details Which tools a credential is offered
 
-- List and read tools appear only where the credential's records list would answer. Write tools appear only where the table's `permissions` admit that write. A viewer is never offered one.
-- A table the credential may neither read nor write offers no tool, so `all` and `whitelist` never name its fields.
+- List and read tools appear only where the credential's records list would answer. Write tools appear only where the table's `permissions` admit that write, for a viewer as for any role.
+- A table the credential may neither read nor write offers no tool. A table held in an outside database offers none.
+- A write tool names no field: it takes a `data` object, and field rules apply at call time. A read omits fields the caller may not read, and a write to such a field is refused.
+- An automation's tool is offered to exactly the accounts that may start it by name: its trigger's `requiredRole` (admins when unset), narrowed by `permissions.trigger`. A switched-off or paused automation is not offered.
+- An action template is never a tool. To let an AI client run one, call it from an automation with a manual trigger.
+- A read-only API key or a read-only OAuth connection is offered only the tools that change nothing, so no automation.
+- The console tools (internals, configuration, admin reads) are listed to an OAuth connection only when it holds the `console` scope.
 - Calling a tool the credential is not offered answers `-32601 Tool not found`, the same as a tool that does not exist.
-- Only manual-trigger automations become tools. A cron or record-change automation has no caller.
+- A tool name is at most 64 characters. A longer one is cut, and ends in a short hash of the full name followed by its operation, the same on every start.
 - A run that outlasts the request returns `{ runId, status, message }`, with `status` `queued` or `running`. Read it later with `{app}_admin_automation_run_read` or `GET /api/automations/runs/{runId}`.
 
 :::
 
-## Describing a table to the model
-
-The object form tunes the tool. Supplying any object turns it on; there is no `enabled` field.
-
-```yaml
-tables:
-  - id: 1
-    name: contacts
-    fields:
-      - { id: 1, name: full_name, type: single-line-text }
-    aiAccess:
-      description: Customer contacts. Use this when the user asks about people.
-      operations: [read, list, create, update]
-      fieldExposure: permissioned
-      annotations:
-        readOnly: false
-        destructive: false
-```
-
-**Write the `description` first.** The model picks tools by reading them, so say when to use the tool, not only what it touches. Automations and action templates accept the same block and ignore `operations`.
-
-<!-- sovrium:options AiAccessConfigSchema -->
-
-## How much of a table the tool schema names
-
-| Mode           | Fields in the tool schema                                    |
-| -------------- | ------------------------------------------------------------ |
-| `permissioned` | No field list: an opaque `data` object. The default          |
-| `all`          | Every field, still subject to field-level rules at call time |
-| `whitelist`    | Only the names in `whitelistFields`                          |
-
-Every caller sees the same tool schema. `permissioned` names no fields, so it reveals nothing about your columns to a role that cannot use them. Field rules still apply at call time: a read omits fields the caller may not read, and a write to such a field is refused.
-
-Use `whitelist` to hide columns a role may read but the model has no use for. Each record's `fields` then holds only those fields, with `createdAt` and `updatedAt` at the record's top level.
-
 ## Risk hints
 
-Annotations tell a client whether to run a call silently or ask its user first. They map onto the protocol's own hints.
+Each tool carries the protocol's hints, so a client knows whether to run a call silently or ask its user first. They follow what the tool does, and no config value changes them:
 
-<!-- sovrium:options ToolAnnotationsSchema -->
-
-Left unset, they follow the operation type. `MCP_CONFIRM_DESTRUCTIVE`, on by default, also marks delete tools and non-idempotent automations as destructive.
-
-Set `requireConfirmation: true` on an automation that cannot be undone but looks idempotent, such as sending an email or charging a card.
+| Tool                | `readOnlyHint` | `destructiveHint` | `idempotentHint` |
+| ------------------- | -------------- | ----------------- | ---------------- |
+| list, read          | `true`         | `false`           | `true`           |
+| create              | `false`        | `false`           | `false`          |
+| update, delete      | `false`        | `true`            | `true`           |
+| a manual automation | `false`        | `true`            | `false`          |
 
 ## The configuration tools
 
@@ -120,7 +105,7 @@ Each admin read tool runs the same read as an admin endpoint, with the same filt
 | `{app}_admin_env_list`                     | `GET /api/admin/env`                                       | none                                                                                                    |
 | `{app}_admin_config_version`               | `GET /api/admin/config/version`                            | none                                                                                                    |
 | `{app}_admin_instance_read`                | `GET /api/admin/instance`                                  | `limit`                                                                                                 |
-| `{app}_admin_mcp_tools_list`               | `GET /api/admin/mcp/tools`                                 | `category`: `table`, `action`, `automation` or `admin`                                                  |
+| `{app}_admin_mcp_tools_list`               | `GET /api/admin/mcp/tools`                                 | `category`: `table`, `automation` or `admin`                                                            |
 | `{app}_admin_config_reflection`            | `GET /api/admin/config/reflection`                         | none                                                                                                    |
 | `{app}_admin_config_declarations_list`     | `GET /api/admin/config/declarations`                       | `family`                                                                                                |
 | `{app}_admin_overview_read`                | `GET /api/admin/overview`                                  | none                                                                                                    |

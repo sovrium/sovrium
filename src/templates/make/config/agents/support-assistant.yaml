@@ -1,14 +1,15 @@
-# The assistant on the Assistant page. It only reads: it answers the team's
-# questions about the requests, their parcels and follow-ups and the
-# customers, and changes none of them. It acts with the `member` role, so it
-# sees what a member sees, and only the support team may ask it
-# (`permissions.trigger`): the depot dispatcher reads no request, so she does
-# not reach it either. The agent has no model of its own: it asks the model
-# the server names in AI_MODEL (or the provider's default, such as a local
-# Ollama model), so this file works with whichever provider you choose.
-#
-# Access is checked twice: the agent may only read a table that is BOTH listed
-# under `tools.tables` here AND open to AI with the table's own `aiAccess`.
+# The assistant on the Assistant page. It answers the team's questions about
+# the requests, their parcels and follow-ups and the customers, and its prompt
+# leaves every change to the pages.
+# In a chat it acts as the person asking: it reads only what she may read,
+# and could write only what she may write, once she confirms. Its `role` and
+# `tools` bind a run with nobody chatting (a schedule, an automation step); in
+# a chat, `role` sets its rate limit.
+# Only the support team may ask it (`permissions.trigger`): the depot
+# dispatcher reads no request, so she does not reach it either. The agent has
+# no model of its own: it asks the model the server names in AI_MODEL (or the
+# provider's default, such as a local Ollama model), so this file works with
+# whichever provider you choose.
 name: support-assistant
 role: member
 systemPrompt: |

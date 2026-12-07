@@ -34,6 +34,7 @@ On a server that shares a network with internal services, restrict outbound traf
 - Link-local and cloud metadata addresses (`169.254.0.0/16`, `fe80::/10`, `100.100.100.200`, `fd00:ec2::254`) and `64:ff9b:1::/48` stay refused. Listing one by value stops the start; a listed name that resolves to one is refused at request time.
 - An entry with a wildcard, a leading dot, a range or an impossible port stops the start, naming the entry.
 - An appointment question's busy-times calendar reaches a private address only through this list. `SOVRIUM_ALLOW_PRIVATE_OUTBOUND` does not apply to it.
+- An OAuth client's metadata document, at the address any visitor can name as a `client_id`, reaches a private address only through this list too.
 
 :::
 

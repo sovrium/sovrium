@@ -14,6 +14,7 @@
  * of the record it was drawn for ({@link CONVERSATION_RECORD_KEY}).
  */
 
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import {
   linkAddressesOfRecord,
   linkPreviewFieldsOf,
@@ -169,7 +170,7 @@ const recordOfButton = (
   node: Readonly<Record<string, unknown>>,
   recordId: string | undefined
 ): { readonly props?: Readonly<Record<string, unknown>> } => {
-  const props = (node['props'] ?? {}) as Readonly<Record<string, unknown>>
+  const props = isRecord(node['props']) ? node['props'] : {}
   if (node['type'] !== 'button' || recordId === undefined || props['_record'] !== undefined) {
     return {}
   }

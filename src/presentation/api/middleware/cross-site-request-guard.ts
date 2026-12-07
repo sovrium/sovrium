@@ -99,7 +99,7 @@ const isUnmarkedRunningRead = (
 const addressedHost = (c: Context): string | undefined => {
   const header = (name: string) => c.req.header(name)
   return (
-    trustedForwarding(header, readRequestOriginSettings().trustedProxyHops).host ??
+    trustedForwarding(header, readRequestOriginSettings(c).trustedProxyHops).host ??
     confineHost(header('host'))
   )?.toLowerCase()
 }

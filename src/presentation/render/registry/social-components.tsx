@@ -45,9 +45,9 @@ import {
   buildCommentCountIslandProps,
   buildCommentThreadIslandProps,
   commentsTitleIdOf,
-  pickString,
   resolveCommentCountFields,
   resolveCommentsFields,
+  stringOption,
   resolveCountLabel,
   resolveTableCommentsConfig,
 } from './social-components-helpers'
@@ -183,14 +183,9 @@ const canCommentOf = (rawProps: unknown): { readonly canComment?: boolean } => {
   return canComment === undefined ? {} : { canComment }
 }
 
-export const commentsComponent: ComponentRenderer = (context) => {
+export const commentsComponent: ComponentRenderer<'comments'> = (context) => {
   const { component, rawProps, elementProps, tables, session, currentLang, languages } = context
-  const display = pickString(
-    (component ?? {}) as Record<string, unknown>,
-    (rawProps ?? {}) as Record<string, unknown>,
-    'display',
-    'thread'
-  )
+  const display = stringOption(component?.display, rawProps?.['display']) ?? 'thread'
   if (display === 'count') return commentCountComponent(context)
   const f = resolveCommentsFields(component, rawProps, elementProps, {
     placeholder: resolveInterpreterString('comments.placeholder', currentLang, languages),
@@ -242,7 +237,11 @@ export const commentsComponent: ComponentRenderer = (context) => {
  * are both resolvable the span also carries `data-island="comment-count"`
  * so the hydration island swaps the SSR placeholder for the live count.
  */
-export const commentCountComponent: ComponentRenderer = ({ component, rawProps, elementProps }) => {
+export const commentCountComponent: ComponentRenderer<'comments'> = ({
+  component,
+  rawProps,
+  elementProps,
+}) => {
   const f = resolveCommentCountFields(component, rawProps, elementProps)
   const label = resolveCountLabel(0, f.format, f.emptyText, f.emptyTextWasCustomized)
   const islandProps = buildCommentCountIslandProps({ fields: f, elementProps })

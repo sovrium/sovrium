@@ -20,6 +20,7 @@ import {
   readZipEntries,
 } from '@/application/use-cases/automations/action-handlers/file/zip-read'
 import { refuse } from '@/cli/commands/app-prelude'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { ZAPFILE_ENTRY } from '@/domain/models/import/import-detection-service'
 import {
   adaptZapierExport,
@@ -41,15 +42,6 @@ const NEVER_IMPORTABLE = [
       'No Zapier export carries a credential: each app the Zaps used is reconnected in Sovrium, from the env names the report lists.',
   },
 ]
-
-const parse = (bytes: Uint8Array): unknown => {
-  try {
-    return JSON.parse(new TextDecoder().decode(bytes)) as unknown
-  } catch {
-    // Not JSON: refused by name below.
-    return undefined
-  }
-}
 
 /** The `Zapfile.json` members of an "Export my data" ZIP. */
 const zapfilesOf = (input: ImportInput): readonly ZapierDocument[] => {
@@ -75,13 +67,13 @@ const zapfilesOf = (input: ImportInput): readonly ZapierDocument[] => {
   }
   return entries
     .filter((entry) => names.has(entry.name))
-    .map((entry) => ({ path: entry.name, json: parse(entry.bytes) }))
+    .map((entry) => ({ path: entry.name, json: parseJsonText(entry.bytes) }))
 }
 
 const documentsOf = (input: ImportInput): readonly ZapierDocument[] =>
   input.exportKind === 'zip'
     ? zapfilesOf(input)
-    : [...input.raw.entries()].map(([path, bytes]) => ({ path, json: parse(bytes) }))
+    : [...input.raw.entries()].map(([path, bytes]) => ({ path, json: parseJsonText(bytes) }))
 
 /** Every Zap of a Zapier input. */
 export const readZapier = (input: ImportInput): SourceRead => {

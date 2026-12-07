@@ -6,6 +6,7 @@
  */
 
 import { DateTime, Option } from 'effect'
+import { parseJsonOr } from '../format/json-text'
 
 /**
  * Convert one SQLite cell into the text a PostgreSQL column of a given type
@@ -149,12 +150,12 @@ const convertBoolean = (value: unknown): ConvertedCell => {
   return problem('is not a checkbox value (0 or 1)')
 }
 
+/** Marks text that is no JSON, apart from a JSON `null`, which parses. */
+const NOT_JSON = Symbol('not-json')
+
 const parseJson = (text: string): { readonly parsed: unknown } | undefined => {
-  try {
-    return { parsed: JSON.parse(text) as unknown }
-  } catch {
-    return undefined
-  }
+  const parsed = parseJsonOr(text, NOT_JSON)
+  return parsed === NOT_JSON ? undefined : { parsed }
 }
 
 const convertJson = (value: unknown): ConvertedCell => {
@@ -173,8 +174,19 @@ const quoteArrayElement = (element: unknown): string =>
         .replace(/\\/g, '\\\\')
         .replace(/"/g, '\\"')}"`
 
+/**
+ * A SQLite list cell, decoded. The sign-in library writes its list columns (the
+ * OAuth client's redirect URIs, a token's scopes) as JSON text into a column
+ * itself declared JSON, so the cell holds a JSON string of a JSON list: a
+ * string that decodes to a string is decoded once more.
+ */
+const parseJsonList = (text: string): { readonly parsed: unknown } | undefined => {
+  const decoded = parseJson(text)
+  return typeof decoded?.parsed === 'string' ? parseJson(decoded.parsed) : decoded
+}
+
 const convertArray = (value: unknown): ConvertedCell => {
-  const decoded = typeof value === 'string' ? parseJson(value) : undefined
+  const decoded = typeof value === 'string' ? parseJsonList(value) : undefined
   if (decoded === undefined || !Array.isArray(decoded.parsed)) {
     return problem('is not a JSON list')
   }

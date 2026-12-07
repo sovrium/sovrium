@@ -46,6 +46,7 @@
  */
 
 import { Effect } from 'effect'
+import { ProcessEnv } from '@/application/ports/services/process-env'
 import { sendWeeklyDigest } from '@/application/use-cases/admin/weekly-digest-send'
 import { expireAutomationApprovals } from '@/application/use-cases/automations/expire-automation-approvals'
 import { reapInterruptedRuns } from '@/application/use-cases/automations/reap-interrupted-runs'
@@ -123,12 +124,15 @@ async function handleResumeDelayedRuns(c: Context, app: App): Promise<Response> 
 /** Delete the browser screenshots past their retention; answers `{ deleted: [keys] }`. */
 async function handleSweepBrowserArtifacts(c: Context): Promise<Response> {
   if (!isInternalSchedulerRequest(c)) return internalSchedulerNotFound(c)
-  const days = browserArtifactRetentionDays(process.env)
   return runHandlerEffect(
     c,
     respondWith(
       c,
-      Effect.map(sweepBrowserArtifacts(days), (deleted) => ({ deleted }))
+      Effect.flatMap(ProcessEnv, (env) =>
+        Effect.map(sweepBrowserArtifacts(browserArtifactRetentionDays(env)), (deleted) => ({
+          deleted,
+        }))
+      )
     )
   )
 }

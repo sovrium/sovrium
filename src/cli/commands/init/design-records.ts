@@ -34,6 +34,7 @@ import { access, mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { DEFAULT_CONFIG_FILENAMES } from '@/domain/kernel/config-parsing/default-config-files'
 import { detectFormat } from '@/domain/kernel/config-parsing/format-detection'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { embeddedTemplateDir } from '@/infrastructure/assets/embedded-static-assets'
 import { printDocument } from '@/infrastructure/logging/cli-output'
 import { isRemoteTemplateRef } from './remote-template'
@@ -119,8 +120,9 @@ const rawConfigOf = async (configPath: string): Promise<Readonly<Record<string, 
   const format = detectFormat(configPath)
   if (format !== 'yaml' && format !== 'json') return {}
   const text = await readFile(configPath, 'utf-8')
+  if (format === 'json') return recordOf(parseJsonText(text))
   try {
-    return recordOf(format === 'yaml' ? Bun.YAML.parse(text) : JSON.parse(text))
+    return recordOf(Bun.YAML.parse(text))
   } catch {
     return {}
   }

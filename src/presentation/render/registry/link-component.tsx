@@ -30,13 +30,11 @@ export const linkComponent: ComponentRenderer = ({
   elementProps,
   content,
   renderedChildren,
-  component,
   designStyles,
   currentLang,
   languages,
 }) => {
   const className = buildLinkClassName(
-    (component ?? {}) as Record<string, unknown>,
     elementProps['className'] as string | undefined,
     designStyles?.replace,
     (designStyles?.floor ?? '') !== ''

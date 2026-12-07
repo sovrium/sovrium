@@ -225,10 +225,6 @@ calendarFeed:
 comments:
   threading: true
 
-# An AI client may read and edit this table once the operator sets
-# MCP_ENABLED=true, as the person whose key it uses: nothing more than she may.
-aiAccess: true
-
 # Every member reads and moves deals; an admin, or a member of the Sales group
 # (config/auth.yaml), deletes one. Anyone else who tries is answered 404, the
 # same answer as for a deal that does not exist.

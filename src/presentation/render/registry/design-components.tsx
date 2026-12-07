@@ -51,7 +51,7 @@ import { fieldSpecimenComponent } from './field-specimen-component'
 import { mergePrestyle } from './interactive-prestyle-builders'
 import { previewComponent } from './preview-component'
 import { declaredViewportWidth, framedRootProps, specimenFrame } from './specimen-frame'
-import type { ComponentRenderer, DispatchableComponentType } from './component-dispatch-config'
+import type { ComponentRegistry, ComponentRenderer } from './component-dispatch-config'
 import type { ClassProvenanceEntry } from '@/domain/models/api/admin/design-system/component-types'
 import type { Design } from '@/domain/models/app/design'
 import type { Component } from '@/domain/models/app/pages/components'
@@ -456,7 +456,7 @@ const swatchComponent: ComponentRenderer = (context) => {
   return variant === 'curve' ? easingCurveComponent(context) : colorSwatchComponent(context)
 }
 
-export const designComponents: Partial<Record<DispatchableComponentType, ComponentRenderer>> = {
+export const designComponents: ComponentRegistry = {
   swatch: swatchComponent,
   'field-specimen': fieldSpecimenComponent,
   specimen: specimenComponent,

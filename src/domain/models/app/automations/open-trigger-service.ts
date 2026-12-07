@@ -14,12 +14,7 @@ import {
 import { hasOperationPermission } from '@/domain/models/app/auth/permission-evaluator-service'
 import { openPressReason, openPressesOf } from './manual-press-reach-service'
 import { requiredManualTriggerRole } from './manual-trigger-role-service'
-import {
-  offeredTemplateVars,
-  offersToAi,
-  stepWalkerOf,
-  type StepWalker,
-} from './reachable-steps-service'
+import { stepWalkerOf, type StepWalker } from './reachable-steps-service'
 import { rawTriggersOf } from './trigger-entries-service'
 
 /**
@@ -45,9 +40,9 @@ import { rawTriggersOf } from './trigger-entries-service'
  *   - a `record` event on a table no grant opens: no `create`, `update` or
  *     `delete` granted to such a role (everyone and every signed-in account
  *     included), no form open to such a caller adding to it, no open automation
- *     writing it (an `ai` agent step whose agent writes it included), no action
- *     template offered to AI clients writing it, no agent such a caller may ask
- *     that writes it, and no automation writing a table it names by a template.
+ *     writing it (an `ai` agent step whose agent writes it included), no agent
+ *     such a caller may ask that writes it, and no automation writing a table
+ *     it names by a template.
  *
  * A step writes the table it names (a record read aside), the record it
  * attaches a file to, and the record of the signing flow it moves
@@ -261,20 +256,6 @@ const writingReason = (
   return writes ? `${who} writes` : undefined
 }
 
-/** The first action template offered to AI clients that writes `table`, worded, or `undefined`. */
-const offeredTemplateWriting = ({ config, walker }: Scope, table: string): string | undefined =>
-  recordsOf(config['actions'])
-    .filter((template) => offersToAi(template['aiAccess']))
-    .map((template) =>
-      writingReason(
-        config,
-        walker.fromTemplate(template, offeredTemplateVars(template)).map((reached) => reached.step),
-        table,
-        `template '${nameOf(template)}', offered to AI clients,`
-      )
-    )
-    .find((reason) => reason !== undefined)
-
 /** Why a record event on its table is open, or `undefined`. */
 const recordEventReason = (judged: Judged): string | undefined => {
   const { config, trigger, roles, visited, walker } = judged
@@ -295,8 +276,6 @@ const recordEventReason = (judged: Judged): string | undefined => {
       : [`${where}, which ${reason}, and anyone may start it`]
   })
   if (writers[0] !== undefined) return writers[0]
-  const offered = offeredTemplateWriting(judged, table)
-  if (offered !== undefined) return `${where}, which ${offered}`
   const asked = recordsOf(config['agents']).flatMap((agent) => {
     const who = agentWrites(agent, table) ? agentAskedBy(agent, roles) : undefined
     return who === undefined ? [] : [`${where}, which agent '${nameOf(agent)}' writes, and ${who}`]

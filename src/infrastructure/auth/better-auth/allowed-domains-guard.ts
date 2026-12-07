@@ -34,6 +34,7 @@
  */
 
 import { APIError } from 'better-auth/api'
+import { parseJsonRecord } from '@/domain/kernel/format/json-text'
 import {
   accountStandsInAllowedDomains,
   emailDomainAllowed,
@@ -41,6 +42,7 @@ import {
 } from '@/domain/models/app/auth/allowed-email-domains-service'
 import { logWarning } from '@/infrastructure/logging/logger'
 import { refusalFor, type SessionCreateCtx } from './network-session-guard'
+import { oauthStoredTokenKey } from './oauth-stored-token-key'
 import type { Auth } from '@/domain/models/app/auth'
 import type { createAuthMiddleware } from 'better-auth/api'
 
@@ -214,22 +216,9 @@ const subjectOfJwt = (token: unknown): string | undefined => {
   if (typeof token !== 'string') return undefined
   const [, payload] = token.split('.')
   if (payload === undefined) return undefined
-  try {
-    const claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as {
-      readonly sub?: unknown
-    }
-    return typeof claims.sub === 'string' ? claims.sub : undefined
-  } catch {
-    return undefined
-  }
+  const sub = parseJsonRecord(Buffer.from(payload, 'base64url').toString('utf8'))?.['sub']
+  return typeof sub === 'string' ? sub : undefined
 }
-
-/**
- * How the provider stores a token it issued: the SHA-256 of the token,
- * base64url without padding (`storeTokens: 'hashed'`, its default and ours).
- */
-const storedTokenKey = (token: string): string =>
-  new Bun.CryptoHasher('sha256').update(token).digest('base64url')
 
 /** A stored token's account: its id, no row (`none`), or a lookup that failed (`failed`). */
 type TokenRowUser = string | 'none' | 'failed'
@@ -242,7 +231,7 @@ const tokenRowUser = async (
 ): Promise<TokenRowUser> => {
   if (typeof token !== 'string' || token === '') return 'none'
   const row = (await ctx.context.adapter
-    .findOne({ model, where: [{ field: 'token', value: storedTokenKey(token) }] })
+    .findOne({ model, where: [{ field: 'token', value: oauthStoredTokenKey(token) }] })
     .then(
       (found) => found ?? 'none',
       () => 'failed' as const
@@ -304,20 +293,28 @@ const grantAccountOf = async (ctx: AuthMiddlewareCtx, subject: string | undefine
   return subject === undefined ? undefined : await storedAccountOf(ctx, subject)
 }
 
+/** Whether the guard judges this call: the token endpoint, or an introspection over HTTP. */
+const judgesTokens = (ctx: AuthMiddlewareCtx): boolean =>
+  ctx.path === '/oauth2/token' || (ctx.path === '/oauth2/introspect' && ctx.request !== undefined)
+
 /**
  * The `after` hook's part on the OAuth endpoints: a refresh is a new
  * credential, so the token endpoint mints none for an account outside the
  * list, and introspection answers that account's tokens inactive. An account
  * that does not exist (a client acting for itself) is left to the endpoint; a
  * refresh whose account could not be read at all mints nothing.
+ *
+ * An introspection called inside the process (no HTTP request) is left as the
+ * provider answered it: its one caller, the MCP endpoint, judges the account
+ * itself (`oauth-caller-standing.ts`) and answers it as a request carrying no
+ * token, which an inactive answer here would turn into a refused token.
  */
 export async function applyAllowedDomainsTokenGuard(
   ctx: AuthMiddlewareCtx,
   authConfig: Auth | undefined
 ): Promise<unknown> {
-  if (!restrictsEmailDomains(authConfig)) return undefined
+  if (!restrictsEmailDomains(authConfig) || !judgesTokens(ctx)) return undefined
   const introspecting = ctx.path === '/oauth2/introspect'
-  if (!introspecting && ctx.path !== '/oauth2/token') return undefined
   const body = await returnedBody(ctx.context.returned)
   if (body === undefined) return undefined
   const subject = introspecting ? activeSubject(body) : await grantSubjectOf(ctx, body)

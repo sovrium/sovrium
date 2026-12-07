@@ -5,6 +5,8 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+
 /**
  * Fills a component template's slots with a placement's own components.
  *
@@ -58,9 +60,9 @@ export const placementSlotsOf = (
 ): Readonly<Record<string, readonly unknown[]>> => {
   if (typeof placement !== 'object' || placement === null) return {}
   const { slots } = placement as { readonly slots?: unknown }
-  if (typeof slots !== 'object' || slots === null || Array.isArray(slots)) return {}
+  if (!isRecord(slots)) return {}
   return Object.fromEntries(
-    Object.entries(slots as Record<string, unknown>).flatMap(([name, items]) =>
+    Object.entries(slots).flatMap(([name, items]) =>
       Array.isArray(items) ? [[name, items as readonly unknown[]] as const] : []
     )
   )

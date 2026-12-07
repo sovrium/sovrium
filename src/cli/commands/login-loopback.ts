@@ -29,6 +29,7 @@ import { hostname } from 'node:os'
 import { Data, Deferred, Effect, Option, Schema } from 'effect'
 import { openInBrowser } from '@/cli/runtime/browser-launch'
 import { CliRefusal } from '@/cli/runtime/run-command'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import {
   DEVICE_NAME_MAX_LENGTH,
   DEVICE_RETURN_HEADER,
@@ -185,14 +186,6 @@ const poll = (origin: URL, issued: DeviceCodeResponse, mode: SignInMode) =>
     mode,
   })
 
-const parseJson = (text: string): unknown => {
-  try {
-    return JSON.parse(text) as unknown
-  } catch {
-    return undefined
-  }
-}
-
 /**
  * `POST /api/auth/device/code`, and whether the cloud promised to send the
  * browser back. Not `callCloud`, which reads no header; the transport is the
@@ -213,7 +206,7 @@ const requestCode = (origin: URL, request: DeviceCodeRequest) =>
           REQUEST_STALL_MS,
           async (response) => ({
             status: response.status,
-            body: parseJson(await response.text()),
+            body: parseJsonText(await response.text()),
             returns: response.headers.get(DEVICE_RETURN_HEADER) === DEVICE_RETURN_LOOPBACK,
           })
         ),

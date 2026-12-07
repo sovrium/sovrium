@@ -36,14 +36,14 @@
  * writes nothing and sends nothing to the video service.
  */
 
-import { createHmac } from 'node:crypto'
 import { Effect } from 'effect'
+import { callRoomNameFor } from '@/application/use-cases/tables/call-room'
 import { createGetRecordProgram } from '@/application/use-cases/tables/read-record-programs'
 import { controlStateOn, findTableControl } from '@/domain/models/app/pages/record-control-service'
 import { isFieldReadableByCaller } from '@/domain/models/app/tables/field-read-filter-service'
 import { parseVideoRoomUrl, videoRoomAddress } from '@/domain/models/process-env/video-room'
-import { resolveAuthSecret } from '@/infrastructure/auth/auth-secret'
 import { getTableContext } from '@/presentation/api/runtime/context-helpers'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import { runHandlerEffect, toErrorResponse } from '@/presentation/api/runtime/run-effect'
 import { guardForTable } from './row-level-guard'
 import { checkGetReadGate, NOT_FOUND_RESPONSE, readRuleAdmits } from './row-level-read-helpers'
@@ -57,26 +57,6 @@ const isCallButton = (field: unknown): boolean => {
   const candidate = field as { readonly type?: unknown; readonly action?: unknown } | undefined
   return candidate?.type === 'button' && candidate.action === 'call'
 }
-
-/**
- * The sixteen letters a room name's nibbles are spelled with: no digit, so a
- * room name can never contain a record's numeric id by chance.
- */
-const ROOM_LETTERS = 'abcdefghijklmnop'
-
-/** The record's room name for `field`: keyed, so it cannot be worked out from the id. */
-export const callRoomName = (
-  secret: string,
-  room: { readonly table: string; readonly recordId: string; readonly field: string }
-): string =>
-  `sovrium-${[
-    ...createHmac('sha256', secret)
-      .update(JSON.stringify(['call', room.table, room.recordId, room.field]))
-      .digest()
-      .subarray(0, 16),
-  ]
-    .map((byte) => ROOM_LETTERS.charAt(byte >> 4) + ROOM_LETTERS.charAt(byte & 15))
-    .join('')}`
 
 /** The record as the caller reads it, or the refusal to answer. */
 export const readCallerRecord = (c: Context, app: App, tableName: string, recordId: string) => {
@@ -117,7 +97,7 @@ export async function handleRecordCall(c: Context, app: App): Promise<Response> 
     ?.find((candidate) => candidate.name === tableName)
     ?.fields?.find((candidate) => candidate.name === fieldName)
   // Validated at boot: a value read here is one the boot accepted.
-  const service = parseVideoRoomUrl(process.env)
+  const service = parseVideoRoomUrl(requestEnv(c))
   if (service === undefined || !isCallButton(field)) return NOT_FOUND_RESPONSE(c)
   // The button field's own read rule, judged before any record is read, as the
   // page judges it before drawing the link.
@@ -128,19 +108,23 @@ export async function handleRecordCall(c: Context, app: App): Promise<Response> 
   }
   return runHandlerEffect(
     c,
-    Effect.map(readCallerRecord(c, app, tableName, recordId), (record) => {
-      if (record instanceof Response) return record
-      if (!buttonUsableOn(app, tableName, fieldName, record)) return NOT_FOUND_RESPONSE(c)
+    Effect.flatMap(readCallerRecord(c, app, tableName, recordId), (record) => {
+      if (record instanceof Response) return Effect.succeed(record)
+      if (!buttonUsableOn(app, tableName, fieldName, record)) {
+        return Effect.succeed(NOT_FOUND_RESPONSE(c))
+      }
       // The stored id, not the path's spelling of it: one room per record.
-      const room = callRoomName(resolveAuthSecret(), {
+      const room = {
         table: tableName,
         recordId: String(record['id'] ?? recordId),
         field: fieldName,
+      }
+      return Effect.map(callRoomNameFor(room), (name) => {
+        // No cache keeps the room's address, and the service never learns the record's.
+        c.header('Cache-Control', 'no-store')
+        c.header('Referrer-Policy', 'no-referrer')
+        return c.redirect(videoRoomAddress(service, name), 302)
       })
-      // No cache keeps the room's address, and the service never learns the record's.
-      c.header('Cache-Control', 'no-store')
-      c.header('Referrer-Policy', 'no-referrer')
-      return c.redirect(videoRoomAddress(service, room), 302)
     })
   )
 }

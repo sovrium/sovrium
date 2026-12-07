@@ -25,6 +25,8 @@
  * private copy that can drift apart again.
  */
 
+import { parseJsonRecord, parseJsonText } from '../format/json-text'
+
 /**
  * Parse a cell that should hold a JSON OBJECT.
  *
@@ -38,14 +40,7 @@ export const parseJsonObjectCell = (
   value: unknown
 ): Readonly<Record<string, unknown>> | undefined => {
   if (typeof value !== 'string' || !value.startsWith('{')) return undefined
-  try {
-    const parsed: unknown = JSON.parse(value)
-    return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
-      ? (parsed as Readonly<Record<string, unknown>>)
-      : undefined
-  } catch {
-    return undefined
-  }
+  return parseJsonRecord(value)
 }
 
 /**
@@ -56,10 +51,6 @@ export const parseJsonObjectCell = (
  */
 export const parseJsonArrayCell = (value: unknown): readonly unknown[] | undefined => {
   if (typeof value !== 'string' || !value.startsWith('[')) return undefined
-  try {
-    const parsed: unknown = JSON.parse(value)
-    return Array.isArray(parsed) ? parsed : undefined
-  } catch {
-    return undefined
-  }
+  const parsed = parseJsonText(value)
+  return Array.isArray(parsed) ? parsed : undefined
 }

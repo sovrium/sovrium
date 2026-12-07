@@ -7,8 +7,10 @@
 
 /**
  * `POST /api/internal/auth/prune-expired` — run one sweep of the expired
- * device codes and verification rows on demand, and answer
- * `{ deviceCodes, verifications }`, the rows deleted from each table.
+ * device codes and verification rows, and of the OAuth clients a metadata
+ * document named that nobody connected, on demand, and answer
+ * `{ deviceCodes, verifications, metadataDocumentClients, registeredClients }`, the rows deleted
+ * from each table.
  *
  * The same sweep runs daily on its own (`register-auth-expired-rows-sweep.ts`).
  * Gated like every internal trigger route: 404 without a matching

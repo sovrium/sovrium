@@ -12,11 +12,28 @@ import {
   accountDeleteScheduledResponseSchema,
   accountExportResponseSchema,
 } from '@/domain/models/api/auth/account/account'
+import {
+  connectedAppAccessRequestSchema,
+  connectedAppDisconnectResponseSchema,
+  connectedAppRowSchema,
+  connectedAppsResponseSchema,
+} from '@/domain/models/api/auth/connected-apps'
 import { errorResponseSchema } from '@/domain/models/api/error'
-import { effectJsonBody, effectJsonResponse } from '@/presentation/api/openapi/route-fragments'
+import {
+  effectJsonBody,
+  effectJsonResponse,
+  effectParameters,
+} from '@/presentation/api/openapi/route-fragments'
 import { type StaticGroupSpec } from '../openapi/route-spec'
 
 const errorResponse = (description: string) => effectJsonResponse(errorResponseSchema, description)
+
+const connectionIdParam = effectParameters(
+  Schema.Struct({
+    id: Schema.String.annotate({ description: 'The id of one of the caller’s connections' }),
+  }),
+  'path'
+)
 
 /** Authenticated-user account data and erasure (GDPR) route group. */
 export const accountGroup: StaticGroupSpec = {
@@ -49,6 +66,48 @@ export const accountGroup: StaticGroupSpec = {
         400: errorResponse('Request matches neither the confirm nor the cancel shape'),
         401: errorResponse('Not authenticated'),
         409: errorResponse('The caller is the last admin who can sign in; nothing is scheduled'),
+      },
+    },
+    {
+      method: 'get',
+      pathTemplate: '/api/account/connected-apps',
+      summary: 'List connected AI clients',
+      description:
+        'The AI clients the authenticated user has connected to her account, newest first: who vouches for each, when she connected it, when it last obtained access, her role and the tables open to AI it reaches. No token, secret or scope.',
+      operationIdBase: 'getAccountConnectedApps',
+      responses: {
+        200: effectJsonResponse(connectedAppsResponseSchema, 'The caller’s connections'),
+        401: errorResponse('Not authenticated'),
+      },
+    },
+    {
+      method: 'delete',
+      pathTemplate: '/api/account/connected-apps/{id}',
+      summary: 'Disconnect an AI client',
+      description:
+        'Ends one of the caller’s connections: her consent is removed, the refresh tokens are revoked, and the access tokens the client still holds are refused on their next call.',
+      operationIdBase: 'deleteAccountConnectedApp',
+      parameters: connectionIdParam,
+      responses: {
+        200: effectJsonResponse(connectedAppDisconnectResponseSchema, 'The connection has ended'),
+        401: errorResponse('Not authenticated'),
+        404: errorResponse('Not one of the caller’s connections'),
+      },
+    },
+    {
+      method: 'patch',
+      pathTemplate: '/api/account/connected-apps/{id}',
+      summary: 'Change what an AI client may do',
+      description:
+        'Changes what one of the caller’s connections may do, `read` (only the tools that change nothing) or `full` (read and change), without reconnecting. The client sees the change on its next call with the token it already holds.',
+      operationIdBase: 'patchAccountConnectedApp',
+      parameters: connectionIdParam,
+      request: { body: effectJsonBody(connectedAppAccessRequestSchema) },
+      responses: {
+        200: effectJsonResponse(connectedAppRowSchema, 'The connection, as it now stands'),
+        400: errorResponse('The access is neither `read` nor `full`'),
+        401: errorResponse('Not authenticated'),
+        404: errorResponse('Not one of the caller’s connections'),
       },
     },
     {

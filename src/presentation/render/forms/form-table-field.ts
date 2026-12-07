@@ -96,7 +96,7 @@ function inputTypeForTableField(tableField: { readonly type: string }): string {
 function columnControlConfig(column: Readonly<Table['fields'][number]>): ControlAttributeField {
   return {
     type: column.type,
-    ...resolveTypedColumnConfig(column.type, column as Readonly<Record<string, unknown>>),
+    ...resolveTypedColumnConfig(column.type, column),
   }
 }
 

@@ -10,7 +10,7 @@
  * `POST` and the signed `PUT`.
  *
  * Each slice of the file is counted against the caps, sampled for the content
- * judge, and written to the upload's spool (`upload-spool.ts`) before the next
+ * judge, and written to the upload's spool (the `UploadSpools` port) before the next
  * is read, so memory holds a slice, the judge's sample, and nothing more. A
  * cap passed — the file's size cap, a signed URL's `maxSize`, the room
  * `STORAGE_MAX_TOTAL_SIZE` leaves — stops the read there and is answered while
@@ -24,16 +24,13 @@
  * waits for the bytes.
  */
 
-import { Data, Effect } from 'effect'
 import {
   quotaVerdictOf,
   type StorageRoom,
 } from '@/application/use-cases/buckets/bucket-file-programs'
+import { acquireUploadPlace } from '@/application/use-cases/buckets/upload-receiving'
 import { appendToSample, emptySample, sampleOf } from '@/domain/kernel/identity/byte-sample'
-import { uploadSpoolDirOf } from '@/domain/models/process-env/upload-spool'
 import { logError } from '@/infrastructure/logging/logger'
-import { processUploadLedger } from '@/infrastructure/storage/upload-ledger-live'
-import { openUploadSpool, type UploadSpool } from '@/infrastructure/storage/upload-spool'
 import {
   getRequestClientIp,
   getRequestTrustedClientIp,
@@ -52,34 +49,10 @@ import {
   type UploadBodyEnd,
 } from '@/presentation/api/runtime/upload-body'
 import type { UploadHolding, UploadOpenRefusal } from '@/application/ports/services/upload-ledger'
+import type { UploadSpool } from '@/application/ports/services/upload-spools'
 import type { ByteSample } from '@/domain/kernel/identity/attachment-content-type'
 import type { StreamingSample } from '@/domain/kernel/identity/byte-sample'
 import type { Context } from 'hono'
-
-/** The spool could not be opened, written or closed: the server's own failure. */
-export class UploadSpoolError extends Data.TaggedError('UploadSpoolError')<{
-  readonly cause: unknown
-}> {}
-
-/**
- * A spool for this request, in `UPLOAD_SPOOL_DIR` when one is named, removed
- * once the request is answered, whatever the answer.
- */
-export const acquireUploadSpool = Effect.acquireRelease(
-  Effect.tryPromise({
-    try: () => openUploadSpool(uploadSpoolDirOf(process.env)),
-    catch: (cause) => new UploadSpoolError({ cause }),
-  }),
-  // effect-promise: total -- `discard` catches every failure: a spool it cannot remove sits in the temporary directory.
-  (spool) => Effect.promise(() => spool.discard())
-)
-
-/** The spooled upload, closed and ready to be read by the store. */
-export const finishedSpool = (spool: UploadSpool): Effect.Effect<Blob, UploadSpoolError> =>
-  Effect.tryPromise({
-    try: () => spool.finish(),
-    catch: (cause) => new UploadSpoolError({ cause }),
-  })
 
 /**
  * This upload's place in the process's ledger of uploads in progress, opened
@@ -89,15 +62,7 @@ export const finishedSpool = (spool: UploadSpool): Effect.Effect<Blob, UploadSpo
  * instead (`429` past the per-address bound, `503` past the spool cap).
  */
 export const acquireUploadHolding = (c: Context, declared?: number) =>
-  Effect.acquireRelease(
-    Effect.sync(() =>
-      processUploadLedger.open({
-        address: getRequestTrustedClientIp(c) ?? getRequestClientIp(c),
-        declared,
-      })
-    ),
-    (held) => Effect.sync(() => (typeof held === 'string' ? undefined : held.release()))
-  )
+  acquireUploadPlace({ address: getRequestTrustedClientIp(c) ?? getRequestClientIp(c), declared })
 
 /**
  * The answer to an upload refused before its body was read: `429` when its
@@ -177,14 +142,16 @@ export const declaredBodyLength = (c: Context): number | undefined => {
  */
 export const capPassedByDeclaredLength = (
   declared: number | undefined,
-  caps: UploadCaps
+  caps: UploadCaps,
+  /** The bytes the uploads in progress reserved (`reservedUploadBytes`). */
+  reserved: number
 ): Extract<Unreceived<never>, { readonly kind: 'cap' }> | undefined => {
   if (declared === undefined) return undefined
   if (caps.maxBytes !== undefined && declared > caps.maxBytes) {
     return { kind: 'cap', passed: { kind: 'too-large', size: declared } }
   }
   // What the uploads in progress reserved counts, as it does while the bytes arrive.
-  const quota = quotaVerdictOf(caps.room, declared + processUploadLedger.reserved())
+  const quota = quotaVerdictOf(caps.room, declared + reserved)
   return quota.kind === 'exceeded'
     ? { kind: 'cap', passed: { kind: 'quota', projected: quota.projected, cap: quota.cap } }
     : undefined

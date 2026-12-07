@@ -5,7 +5,6 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { PasswordHashError } from '@/application/ports/services/password-hasher'
 import { BookingTimesUnavailableError } from '@/application/use-cases/forms/booking-busy-times-program'
 import {
   FormClosedError,
@@ -24,10 +23,10 @@ import {
   BookingUnansweredError,
 } from '@/application/use-cases/forms/submit-form-booking'
 import { CONSTRAINT_MESSAGES } from '@/domain/errors/constraint-violation-error'
-import { DatabaseError } from '@/domain/errors/database-error'
 import { findConstraintViolation } from '@/domain/errors/driver-failure'
 import { RecordEventDepthLimitError } from '@/domain/errors/record-event-depth-limit-error'
-import { UniqueConstraintViolationError } from '@/domain/errors/unique-constraint-violation-error'
+import { ValidationError } from '@/domain/errors/validation-error'
+import { parseUrl } from '@/domain/kernel/url/parse-url'
 import { toSafeRedirectPath } from '@/domain/kernel/url/redirect-safety'
 import { FORM_RETURN_PARAM } from '@/domain/models/app/forms/submission-ledger-service'
 import { logError } from '@/infrastructure/logging/logger'
@@ -68,12 +67,8 @@ export function resolveSubmitRedirectTarget(c: Context): string {
   if (typeof referer !== 'string' || referer === '') return '/'
   // Strip the origin so the redirect stays same-origin even if the reverse
   // proxy rewrote the Host header, then let the one redirect check decide.
-  try {
-    const url = new URL(referer)
-    return toSafeRedirectPath(`${url.pathname}${url.search}`) ?? '/'
-  } catch {
-    return '/'
-  }
+  const url = parseUrl(referer)
+  return url === undefined ? '/' : (toSafeRedirectPath(`${url.pathname}${url.search}`) ?? '/')
 }
 
 /**
@@ -250,11 +245,16 @@ const respondWriteRefusal = (
 /** What a visitor reads when the write failed for a reason no field explains. */
 const SUBMISSION_NOT_STORED_MESSAGE = 'The submission could not be stored.'
 
-/** A storage refusal the form flow could not attribute to a submitted field, or a password it could not hash. */
-const isStorageFault = (failure: unknown): boolean =>
-  failure instanceof DatabaseError ||
-  failure instanceof UniqueConstraintViolationError ||
-  failure instanceof PasswordHashError
+/**
+ * The words a visitor reads for a failure no earlier branch maps. Only the
+ * engine's own validation refusal (a column a signing flow writes, a signature
+ * already stored) was written for her and keeps its sentence; every other
+ * failure (a database, driver, network or hashing fault, or any error not
+ * foreseen here) may carry a table name, a query or a host (S4), so it reads
+ * the generic sentence and its detail stays in the log.
+ */
+const visitorMessageOf = (failure: unknown): string =>
+  failure instanceof ValidationError ? failure.message : SUBMISSION_NOT_STORED_MESSAGE
 
 /** The words of a slot taken meanwhile or never offered. */
 export const SLOT_TAKEN_MESSAGE = 'This time was just booked. Choose another one.'
@@ -321,9 +321,7 @@ export function respondSubmissionFailure(
   // raw `failure` is included so test debugging can see the underlying
   // Effect tagged error chain (FormSubmissionError / TableValidationError).
   logError(`[forms] submission rejected: ${detail}`, failure)
-  // A storage fault no field could be named for carries driver and table text
-  // (S4): the detail stays in the log, the visitor reads a generic sentence.
-  const message = isStorageFault(failure) ? SUBMISSION_NOT_STORED_MESSAGE : detail
+  const message = visitorMessageOf(failure)
   if (isJsonClient) return c.json({ error: 'submission_invalid', message }, 422)
   return c.html(renderSubmissionErrorHtml(message, '422 — submission rejected'), 422)
 }

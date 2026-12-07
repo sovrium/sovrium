@@ -28,7 +28,7 @@ import { inlineStepsOf, stepReferenceOf } from './reachable-steps-service'
 type RawRecord = Readonly<Record<string, unknown>>
 
 /** The release that refuses a template cycle. */
-export const CYCLE_REFUSED_IN = '0.49.0'
+export const CYCLE_REFUSED_IN = '0.50.0'
 
 const nameOf = (entry: RawRecord): string => String(entry['name'] ?? '(unnamed)')
 

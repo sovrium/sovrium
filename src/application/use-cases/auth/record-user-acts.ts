@@ -65,10 +65,11 @@ const personActor = (userId: string): Effect.Effect<Actor, never, AuthRepository
  * `audit_log.actor_id` references `auth.user`, so it can only ever hold an
  * account id, and the automation's name travels in the metadata instead.
  */
-const authorActor = (author: UserActAuthor): Effect.Effect<Actor, never, AuthRepository> =>
-  author.kind === 'user'
+export const authorActor = (author: UserActAuthor): Effect.Effect<Actor, never, AuthRepository> =>
+  (author.kind === 'user'
     ? personActor(author.userId)
     : Effect.succeed<Actor>({ id: null, type: 'automation', role: 'system' })
+  ).pipe(Effect.withSpan('auth.author-actor'))
 
 /**
  * Write one entry. The store's write is total — a failed write is logged and
@@ -143,8 +144,15 @@ export const recordImpersonation = (input: {
   }).pipe(Effect.withSpan('auth.record-impersonation'))
 
 /**
+ * Why an invitation taken back banned its account, as a `user.banned` entry
+ * names it: the operator's revoke, or the invitee's decline. A ban by an
+ * administrator or an automation carries no cause.
+ */
+export type InvitationBanCause = 'invitation_revoked' | 'invitation_declined'
+
+/**
  * Record a ban that stood: `user.banned`, with when it ends (`null` for a ban
- * without an end).
+ * without an end), and the cause when an invitation taken back made it.
  *
  * The ban REASON is never written: it is free text an admin wrote about the
  * person, it stays on the account row, and the account row is what an erasure
@@ -154,11 +162,13 @@ export const recordBan = (input: {
   readonly author: UserActAuthor
   readonly userId: string
   readonly expiresAt: string | null
+  readonly cause?: InvitationBanCause | undefined
 }): Effect.Effect<void, never, AuthRepository | AuditLogRepository> =>
   Effect.gen(function* () {
     const actor = yield* authorActor(input.author)
     yield* emitUserAct(AUDIT_ACTIONS.USER_BANNED, actor, input.userId, {
       expiresAt: input.expiresAt,
+      ...(input.cause === undefined ? {} : { cause: input.cause }),
       ...automationMetadata(input.author),
     })
   }).pipe(Effect.withSpan('auth.record-ban'))

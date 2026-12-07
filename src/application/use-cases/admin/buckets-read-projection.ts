@@ -17,6 +17,7 @@ import { Cause, DateTime, Effect } from 'effect'
 import { AdminBucketFilesRepository } from '@/application/ports/repositories/buckets/admin-bucket-files-repository'
 import { ProcessEnv } from '@/application/ports/services/process-env'
 import { readBucketUsage } from '@/application/use-cases/admin/bucket-files'
+import { parseJsonRecord } from '@/domain/kernel/format/json-text'
 import { readableName } from '@/domain/models/app/auth/readable-name-service'
 import {
   bucketIdForName,
@@ -75,16 +76,10 @@ export const encodeCursor = (afterId: string): string =>
 
 /** A malformed or stale cursor rewinds to the first page rather than erroring. */
 export const decodeCursor = (cursor: string, items: readonly BucketAdminItem[]): number => {
-  try {
-    const decoded = JSON.parse(Buffer.from(cursor, 'base64').toString('utf8')) as {
-      readonly afterId?: unknown
-    }
-    if (typeof decoded.afterId !== 'string') return 0
-    const index = items.findIndex((item) => item.id === decoded.afterId)
-    return index === -1 ? 0 : index + 1
-  } catch {
-    return 0
-  }
+  const afterId = parseJsonRecord(Buffer.from(cursor, 'base64').toString('utf8'))?.['afterId']
+  if (typeof afterId !== 'string') return 0
+  const index = items.findIndex((item) => item.id === afterId)
+  return index === -1 ? 0 : index + 1
 }
 
 export interface BucketsListInput {

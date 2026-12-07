@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { parseJsonRecord } from '@/domain/kernel/format/json-text'
 import { signSigV4 } from '@/infrastructure/email/ses-signature-v4'
 import type { SecretRead } from '@/application/ports/services/secret-store'
 import type {
@@ -73,17 +74,6 @@ const awsRequest = (store: AwsStoreConfig, path: string, now: number): StoreRequ
 export const storeRequest = (store: SecretStoreConfig, path: string, now: number): StoreRequest =>
   store.provider === 'vault' ? vaultRequest(store, path) : awsRequest(store, path, now)
 
-const parseObject = (text: string): Readonly<Record<string, unknown>> | undefined => {
-  try {
-    const value: unknown = JSON.parse(text)
-    return typeof value === 'object' && value !== null && !Array.isArray(value)
-      ? (value as Readonly<Record<string, unknown>>)
-      : undefined
-  } catch {
-    return undefined
-  }
-}
-
 /** The string, number and boolean values of an object, as strings; anything else has no key. */
 const keysOf = (data: Readonly<Record<string, unknown>> | undefined): SecretRead =>
   data === undefined
@@ -105,7 +95,7 @@ export type StoreAnswer = SecretRead | { readonly error: string }
 const vaultAnswer = (status: number, text: string): StoreAnswer => {
   if (status === 404) return { found: false }
   if (status !== 200) return { error: `the store answered HTTP ${String(status)}` }
-  const data = parseObject(text)?.['data']
+  const data = parseJsonRecord(text)?.['data']
   const inner = typeof data === 'object' && data !== null ? (data as Record<string, unknown>) : {}
   const values = inner['data']
   return typeof values === 'object' && values !== null && !Array.isArray(values)
@@ -114,7 +104,7 @@ const vaultAnswer = (status: number, text: string): StoreAnswer => {
 }
 
 const awsAnswer = (status: number, text: string): StoreAnswer => {
-  const parsed = parseObject(text)
+  const parsed = parseJsonRecord(text)
   if (status === 400 && String(parsed?.['__type'] ?? '').endsWith('ResourceNotFoundException')) {
     return { found: false }
   }
@@ -122,7 +112,7 @@ const awsAnswer = (status: number, text: string): StoreAnswer => {
   const secret = parsed?.['SecretString']
   if (typeof secret !== 'string') return { found: true, keys: {} }
   // A SecretString that is not a JSON object has no keys.
-  return keysOf(parseObject(secret))
+  return keysOf(parseJsonRecord(secret))
 }
 
 /** Read the store's answer to a read. The text is never quoted back: it holds the secret. */

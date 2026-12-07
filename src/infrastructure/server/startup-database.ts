@@ -14,7 +14,9 @@
  */
 
 import { Effect } from 'effect'
+import { ProcessEnv } from '@/application/ports/services/process-env'
 import { withOwnTablesOnly } from '@/domain/models/app/tables/source-service'
+import { mcpHttpToolsMountedIn } from '@/domain/models/process-env/mcp-http-tools'
 import { runSyncAgentUsers } from '@/infrastructure/auth/agent-user-sync'
 import { seedMcpResourceServerClient } from '@/infrastructure/auth/better-auth/mcp-resource-server'
 import { runOrgTeamSeeding } from '@/infrastructure/auth/better-auth/org-team-seeder'
@@ -261,23 +263,21 @@ export const runDatabaseStartup = (
     // Seed the MCP resource server's own confidential OAuth client and link it
     // to the MCP protected resource. It only ever authenticates the server to
     // its own introspection endpoint, so it is derived from the root secret
-    // rather than configured, and it is skipped entirely unless both auth and
-    // MCP are on. PRE-bind, because the very first MCP request introspects.
+    // rather than configured, and it is skipped unless the app has auth and
+    // MCP serves its tools over HTTP. PRE-bind: the first MCP request introspects.
     //
-    // The gate reads `MCP_ENABLED` raw rather than decoding the MCP env schema.
-    // Decoding here would raise the schema's own error ahead of the dedicated
-    // MCP validation step, replacing its actionable message
-    // ("MCP env validation failed: ...") with a bare decode failure — which is
-    // what an operator would then have to debug.
-    Effect.flatMap(() => Database),
-    Effect.flatMap(({ client }) =>
-      // effect-promise: total -- the trailing `.catch(() => undefined)` absorbs every rejection; MCP client seeding is skipped entirely unless both auth and MCP are on, and a failure must not take the boot with it.
+    // The mount's own question, so every spelling it reads as on seeds the
+    // client; a value that does not decode answers `false` and is left to the
+    // MCP validation step's own actionable message.
+    Effect.flatMap(() => Effect.all({ database: Database, env: ProcessEnv })),
+    Effect.flatMap(({ database: { client }, env }) =>
+      // effect-promise: total -- the trailing `.catch` logs and absorbs every rejection; MCP client seeding is skipped entirely unless both auth and MCP are on, and a failure must not take the boot with it.
       Effect.promise(() =>
         seedMcpResourceServerClient({
           hasAuth: !!app.auth,
-          mcpEnabled: process.env['MCP_ENABLED'] === 'true',
+          mcpEnabled: mcpHttpToolsMountedIn(env),
           client,
-        }).catch(() => undefined)
+        }).catch((cause: unknown) => logError('[server] MCP resource client seeding failed', cause))
       )
     ),
     // Two surveys of key material the current secrets may no longer be able to

@@ -22,6 +22,8 @@
  * unreadable: `undefined`, never a partial list.
  */
 
+import { Chunk } from 'effect'
+
 /** The kind of a tar entry, read from its typeflag. */
 export type TarEntryType =
   'file' | 'directory' | 'symlink' | 'hardlink' | 'char-device' | 'block-device' | 'fifo' | 'other'
@@ -133,13 +135,27 @@ const headerNumbers = (
   return size === undefined || mode === undefined ? undefined : { size, mode }
 }
 
-/** Read entries from `offset` on, recursively (a tail call), so no list is mutated. */
+/** The entries read so far, in archive order. */
+interface EntriesRead {
+  readonly entries: Chunk.Chunk<TarEntry>
+}
+
+/**
+ * Read entries from `offset` on, recursively, so no list is mutated.
+ *
+ * Two properties keep this safe on an archive of any entry count. Every
+ * recursive call is a TAIL call, which the runtime runs in constant stack: keep
+ * it that way, a `1 + readFrom(...)` would overflow past a few tens of
+ * thousands of entries. And the list grows through `Chunk.append`, not an array
+ * spread, which would copy every entry read so far for each new one and cost
+ * the square of the entry count.
+ */
 const readFrom = (
   tar: Uint8Array,
   offset: number,
   pending: Pending,
-  read: readonly TarEntry[]
-): readonly TarEntry[] | undefined => {
+  read: EntriesRead
+): EntriesRead | undefined => {
   const header = tar.subarray(offset, offset + BLOCK)
   if (header.byteLength < BLOCK || header.every((byte) => byte === 0)) return read
   const numbers = headerNumbers(header)
@@ -154,9 +170,12 @@ const readFrom = (
   const type = TYPEFLAGS[flag] ?? 'other'
   const path = entryPath(pending.path ?? headerPath(header), type)
   const entry = { path, type, mode: numbers.mode & 0o7777, bytes: body }
-  return readFrom(tar, next, {}, [...read, entry])
+  return readFrom(tar, next, {}, { entries: Chunk.append(read.entries, entry) })
 }
 
 /** Every entry of `tar`, in archive order, or `undefined` when the bytes are not a readable tar. */
-export const readTarEntries = (tar: Uint8Array): readonly TarEntry[] | undefined =>
-  tar.byteLength < BLOCK ? undefined : readFrom(tar, 0, {}, [])
+export const readTarEntries = (tar: Uint8Array): readonly TarEntry[] | undefined => {
+  if (tar.byteLength < BLOCK) return undefined
+  const read = readFrom(tar, 0, {}, { entries: Chunk.empty() })
+  return read === undefined ? undefined : Chunk.toReadonlyArray(read.entries)
+}

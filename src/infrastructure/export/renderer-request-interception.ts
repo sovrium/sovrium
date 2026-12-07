@@ -6,6 +6,7 @@
  */
 
 import { RENDER_DOCUMENT_ORIGIN } from '@/application/ports/services/document-renderer'
+import { parseUrl } from '@/domain/kernel/url/parse-url'
 import { guardedFetch } from '@/infrastructure/egress/guarded-fetch'
 import { judgeHost, systemResolveHost } from '@/infrastructure/egress/host-resolution'
 import { validateOutboundUrl } from '@/infrastructure/egress/validate-outbound-url'
@@ -55,13 +56,7 @@ export interface InterceptionContext {
   readonly fetchRemote?: (url: string) => Promise<RenderAsset | undefined>
 }
 
-const protocolOf = (url: string): string | undefined => {
-  try {
-    return new URL(url).protocol
-  } catch {
-    return undefined
-  }
-}
+const protocolOf = (url: string): string | undefined => parseUrl(url)?.protocol
 
 const guardedRemote =
   (timeoutMs: number, maxBytes: number) =>
@@ -152,13 +147,8 @@ const DOCUMENT_BASE = `${RENDER_DOCUMENT_ORIGIN}/document.html`
  * are, which no prefix pattern catches. `undefined` for a reference that does
  * not parse (the browser loads nothing for it either).
  */
-const resolveReference = (value: string): URL | undefined => {
-  try {
-    return new URL(value.trim(), DOCUMENT_BASE)
-  } catch {
-    return undefined
-  }
-}
+const resolveReference = (value: string): Readonly<URL> | undefined =>
+  parseUrl(value.trim(), DOCUMENT_BASE)
 
 /**
  * Whether a reference leaves the document: anything that resolves outside

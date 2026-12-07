@@ -48,7 +48,7 @@ A record answers with its id, its field values and the authorship the server sta
 
 <!-- sovrium:options recordSchema -->
 
-`_display` appears only where a link or a user field needs a label beside its stored key. `_aiCompute` appears only on a table with AI fields; see **AI Fields** for it and for `review: true` proposals.
+`_display` appears only where a link or a user field needs a label beside its stored key. A create or an update answers it for the links and user fields it wrote, as the writer may read them. `_aiCompute` appears only on a table with AI fields; see **AI Fields** for it and for `review: true` proposals.
 
 :::details AI field proposals over the API
 
@@ -89,6 +89,8 @@ The server stamps authorship on every write and ignores any value a request send
 | `createdBy` / `createdAt`         | The record is created        | Never changes                                     |
 | `updatedBy` / `updatedAt`         | Created, and on every update | Re-stamped on each write                          |
 | `deletedBy` / `fields.deleted_at` | Soft-deleted                 | Cleared on restore; a live record carries neither |
+
+`createdAt` or `updatedAt` reads `null` when the stored time is missing or does not read as a date-time, which only happens to a row written outside the records API. It is never filled in with the time of the request.
 
 To show them as columns, declare `created-by`, `updated-by` and `deleted-by` fields. `updatedAt` is also the optimistic-locking token (see **Create, Read and Update**).
 

@@ -37,6 +37,7 @@ import {
   type RecordWebhookEvent,
 } from '@/application/ports/services/record-webhook-dispatcher'
 import { incomingOne, withRefinementMarks } from '@/application/use-cases/ai/refinement-marks'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { serializeDriverRow } from '@/domain/models/app/tables/driver-value-service'
 import { withoutFieldsReadByNoOne } from '@/domain/models/app/tables/field-read-filter-service'
 import { isUserReferenceFieldType } from '@/domain/models/app/tables/field-type-classifier-service'
@@ -83,11 +84,8 @@ const userIdsIn = (value: unknown): readonly string[] => {
   if (Array.isArray(value)) return value.flatMap(userIdsIn)
   if (typeof value !== 'string' || value === '') return []
   if (!value.startsWith('[')) return [value]
-  try {
-    return userIdsIn(JSON.parse(value) as unknown)
-  } catch {
-    return [value]
-  }
+  const list = parseJsonText(value)
+  return list === undefined ? [value] : userIdsIn(list)
 }
 
 /**

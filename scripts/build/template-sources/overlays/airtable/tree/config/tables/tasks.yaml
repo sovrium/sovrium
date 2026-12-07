@@ -115,10 +115,6 @@ retention:
   field: due_date
   days: 365
 
-# An AI client may read and edit this table once the operator sets
-# MCP_ENABLED=true, as the person whose key it uses: nothing more than she may.
-aiAccess: true
-
 permissions:
   read: [admin, member, editor, commenter, viewer]
   create: [admin, member, editor]

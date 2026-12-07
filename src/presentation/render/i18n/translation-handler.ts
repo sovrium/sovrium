@@ -6,6 +6,7 @@
  */
 
 import { mapStringsDeep } from '@/domain/kernel/config-parsing/map-strings-deep'
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import {
   collectTranslationsForKey,
   resolveTranslationPattern,
@@ -111,10 +112,8 @@ export function substitutePropsTranslationTokens(
 
   // The shared deep walk: an object a driver returned (a record's `Date`) is a
   // leaf it passes through, where a private copy rebuilt it as `{}`.
-  return mapStringsDeep(props, (str) => resolveTranslationPattern(str, lang, languages)) as Record<
-    string,
-    unknown
-  >
+  const translated = mapStringsDeep(props, (str) => resolveTranslationPattern(str, lang, languages))
+  return isRecord(translated) ? translated : props
 }
 
 /**
@@ -141,7 +140,9 @@ export function resolveLiftedTranslationTokens(
   languages: Languages | undefined
 ): Record<string, unknown> {
   const lang = getCurrentLanguage(currentLang, languages)
-  return resolveTranslationTokensDeep(lifted, lang, languages) as Record<string, unknown>
+  const resolved = resolveTranslationTokensDeep(lifted, lang, languages)
+  // A plain object maps to a plain object; the guard only names that for the compiler.
+  return isRecord(resolved) ? resolved : lifted
 }
 
 /**

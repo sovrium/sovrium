@@ -7,7 +7,8 @@
 
 import { resolveTranslationTokensDeep } from '@/domain/models/app/languages/translation-resolver'
 import { hostComponentType } from './island-host-attributes'
-import type { ComponentRenderer } from './component-dispatch-config'
+import type { ComponentRegistry, ComponentRenderer } from './component-dispatch-config'
+import type { ComponentOfType } from '@/domain/models/app/pages/components'
 
 /** A label the author may override, with its default. */
 const labelOf = (source: Readonly<Record<string, unknown>>, key: string, fallback: string) =>
@@ -21,13 +22,13 @@ const labelOf = (source: Readonly<Record<string, unknown>>, key: string, fallbac
  *
  * Source: src/domain/models/app/pages/components/component-types/data/questionnaire.ts
  */
-const questionnaireComponent: ComponentRenderer = ({
+const questionnaireComponent: ComponentRenderer<'questionnaire'> = ({
   elementProps,
   component,
   currentLang,
   languages,
 }) => {
-  const source = (component ?? {}) as Readonly<Record<string, unknown>>
+  const source: Partial<ComponentOfType<'questionnaire'>> = component ?? {}
   const props = resolveTranslationTokensDeep(
     {
       formRef: source['formRef'],
@@ -70,4 +71,4 @@ const questionnaireComponent: ComponentRenderer = ({
 /** The questionnaire renderer, keyed by type. */
 export const questionnaireComponents = {
   questionnaire: questionnaireComponent,
-} as const satisfies Readonly<Record<string, ComponentRenderer>>
+} as const satisfies ComponentRegistry

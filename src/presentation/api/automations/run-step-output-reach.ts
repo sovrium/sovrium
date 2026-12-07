@@ -31,7 +31,11 @@
  */
 
 import { Effect } from 'effect'
-import { AutomationRunRepository } from '@/application/ports/repositories/automations/automation-run-repository'
+import {
+  loadRequestRun,
+  type JudgedRun,
+  type ReadRun,
+} from '@/application/use-cases/automations/judged-run'
 import { startedByHandBy } from '@/application/use-cases/automations/run-access'
 import {
   adminOnlyLinesOfSteps,
@@ -42,6 +46,7 @@ import {
   stepWithMaskedAddresses,
   triggerDataWithMaskedAddresses,
 } from '@/application/use-cases/automations/run-person-address-mask'
+import { visibleStepCount } from '@/application/use-cases/automations/run-step-reach'
 import { getUserAccessRoles, getUserGroups } from '@/application/use-cases/tables/user-groups'
 import { getUserRole } from '@/application/use-cases/tables/user-role'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles/role'
@@ -50,12 +55,8 @@ import { templateFeed } from '@/domain/models/app/automations/template-feed-serv
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import { runErrorWithClientError, stepsWithClientErrors } from './run-client-error'
 import { nestedWithClientErrors, publishedNestedSteps, withheldStep } from './run-nested-steps'
-import { visibleStepCount, type JudgedRun, type JudgedStep } from './run-step-reach'
-import type { Reader } from './run-record-reach'
-import type {
-  PersistedRun,
-  PersistedStep,
-} from '@/application/ports/repositories/automations/automation-run-repository'
+import type { PersistedRun } from '@/application/ports/repositories/automations/automation-run-repository'
+import type { Reader } from '@/application/use-cases/automations/run-record-reach'
 import type { App } from '@/domain/models/app'
 import type { DomainServices } from '@/infrastructure/logging/request-effect'
 import type { Context } from 'hono'
@@ -93,35 +94,6 @@ const callerOfRun = (c: Context, app: App, access: RunAccess) =>
     if (startedItByHand) return 'starter'
     return { role, groups, accessRoles, userId }
   })
-
-/** A judged run whose steps also carry what they ran in a path or a loop, raw. */
-type ReadRun = Omit<JudgedRun, 'steps'> & {
-  readonly steps: ReadonlyArray<
-    JudgedStep & {
-      readonly nested?: unknown
-      readonly error?: string | null
-      readonly clientError?: string | null
-    }
-  >
-}
-
-/** A persisted run and its steps as the judgement reads them. */
-export const judgedRunOf = (run: PersistedRun, steps: readonly PersistedStep[]): ReadRun => ({
-  automationName: run.automationName,
-  triggerName: run.triggerName,
-  triggerData: run.triggerData,
-  relay: run.relay,
-  valuesErasedAt: run.valuesErasedAt,
-  steps: steps.map((step) => ({
-    name: step.actionName,
-    status: step.status,
-    output: step.output,
-    reads: step.reads,
-    nested: step.nested,
-    error: step.error,
-    clientError: step.clientError,
-  })),
-})
 
 /** A nested step keeps no timings of its own; the lines it carries need none. */
 const NO_TIMINGS = { startedAt: null, completedAt: null } as const
@@ -293,18 +265,6 @@ interface ApprovalLike {
   readonly stepIndex: number
   readonly message: string | null
 }
-
-/** The run a request pauses, with its access and its steps, or `undefined`. */
-const loadRequestRun = (runId: string) =>
-  Effect.gen(function* () {
-    const repo = yield* AutomationRunRepository
-    const run = yield* repo.findById(runId)
-    if (run === undefined) return undefined
-    return { run, judged: judgedRunOf(run, yield* repo.findStepsByRunId(runId)) }
-  }).pipe(
-    // effect-swallow: fails closed, a run that cannot be read shows no message
-    Effect.catchCause(() => Effect.undefined)
-  )
 
 /**
  * True when every value the request step's authored message reads stays within

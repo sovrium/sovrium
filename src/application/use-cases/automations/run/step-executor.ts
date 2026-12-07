@@ -74,9 +74,7 @@ type StepProps = Record<string, unknown>
  * template pass inserts without parsing it, so neither an env value nor
  * text a template pulls in from a caller is ever read as a template or for
  * `$env.` (see referenceAuthoredProps). A code action's source is never a
- * template: its env references are filled in as text. Final props (an
- * invoked template, filled in once before the run) are taken as given, here
- * and by the handler.
+ * template: its env references are filled in as text.
  */
 const fillStepProps = (
   acc: RunAccumulator,
@@ -87,12 +85,9 @@ const fillStepProps = (
   readonly resolvedProps: StepProps
   /** The props as the run records them: rendered from listed values already `***`. */
   readonly recordedProps?: StepProps
-  readonly final: boolean
   readonly refusal?: string
 } => {
   const props = rawAction['props'] ?? {}
-  if (ctx.propsFinal === true)
-    return { authored: props, resolvedProps: props as StepProps, final: true }
   const { type, operator } = readActionIdentity(rawAction)
   const authored = keepHandlerFilledProps(
     referenceAuthoredProps(props, ctx),
@@ -102,7 +97,7 @@ const fillStepProps = (
   )
   if (type === 'code') {
     const filled = fillAuthoredReferences(props, { envLookup: ctx.envLookup })
-    return { authored, resolvedProps: filled as StepProps, final: false }
+    return { authored, resolvedProps: filled as StepProps }
   }
   const stepsView = buildStepsResultView(withStepMetadata(acc.actions, acc.stepMetadata))
   const context = {
@@ -128,7 +123,6 @@ const fillStepProps = (
     authored,
     resolvedProps: rendered.props,
     ...(recorded === undefined ? {} : { recordedProps: renderWith(recorded).props }),
-    final: false,
     ...(rendered.refusal === undefined ? {} : { refusal: rendered.refusal }),
   }
 }
@@ -136,8 +130,7 @@ const fillStepProps = (
 /**
  * A step run from a named action template carries the template's variables as
  * `$vars`: as the calling automation wrote them (a `$ref`, filled in here,
- * against the run, once), or as an MCP client's arguments already filled them
- * (final props, taken as given). An inline template inside the step kept its
+ * against the run, once). An inline template inside the step kept its
  * `$name` references (`{{$vars.name}}`) and reads them from here.
  */
 const withExpandedTemplateVars = <C extends ActionRunContext>(
@@ -305,7 +298,7 @@ const dispatchStep = (
   Effect.gen(function* () {
     const passed = yield* passedOverOrRefused(acc, rawAction, ctx)
     if (passed !== undefined) return passed
-    const { authored, final, refusal, ...props } = fillStepProps(acc, rawAction, ctx)
+    const { authored, refusal, ...props } = fillStepProps(acc, rawAction, ctx)
     const fold = (outcome: ActionOutcome, durationMs: number) =>
       foldOutcome({ acc, rawAction, ...props, outcome, ctx, durationMs })
     const scope = stepScope(acc, rawAction, ctx, buildAutomationInvoker)
@@ -324,7 +317,6 @@ const dispatchStep = (
       rawAction,
       authoredProps: authored as Readonly<Record<string, unknown>>,
       ...(props.recordedProps === undefined ? {} : { recordedProps: props.recordedProps }),
-      ...(final ? { propsFinal: true as const } : {}),
       ...runEnvironmentOf(ctx, acc),
       readsSoFar: scope.readsSoFar,
       // The 0-indexed position of the action about to run (after a resumed segment's first

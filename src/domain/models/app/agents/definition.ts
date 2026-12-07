@@ -67,10 +67,11 @@ export const AgentDefinitionSchema = Schema.Struct({
     })
   ),
 
-  /** Auth role this agent operates as (must reference a role defined in auth.roles) */
+  /** Auth role an unattended run of this agent acts as (must reference a role defined in auth.roles) */
   role: Schema.String.pipe(
     Schema.annotate({
-      description: 'Auth role this agent operates as (must exist in auth.roles)',
+      description:
+        'The role an unattended run (a schedule, an automation step) acts as; it must exist in `auth.roles`. In a chat the agent acts as the person talking to it, with that person’s tables, and this role still sets its rate limit and the level an approval escalates from.',
     }),
     Schema.check(Schema.isMinLength(1))
   ),

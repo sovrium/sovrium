@@ -33,6 +33,7 @@
  */
 
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+import { parseJsonOr } from '@/domain/kernel/format/json-text'
 import { objectsOf, plainText, readFormSnapshot, textOf } from '../form/snapshot-service'
 import { adaptJotformSubmissions, jotformContent } from './jotform-responses-service'
 import type { CanonicalForm } from '../canonical-form'
@@ -77,15 +78,8 @@ const documentOf = (json: unknown): Json => {
 }
 
 /** A string holding JSON, parsed; anything else as it is. */
-const parsedText = (value: unknown): unknown => {
-  if (typeof value !== 'string') return value
-  try {
-    return JSON.parse(value) as unknown
-  } catch {
-    // Not JSON: the text is quoted as it is.
-    return value
-  }
-}
+const parsedText = (value: unknown): unknown =>
+  typeof value === 'string' ? parseJsonOr(value, value) : value
 
 /** One condition, with its terms and actions parsed from their JSON strings. */
 export interface JotformCondition {

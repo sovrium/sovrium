@@ -285,8 +285,8 @@ env:
   - name: 'MCP_ENABLED'
     section: 'AI clients'
     description: |-
-      Set to true to let your own AI client read the orders and customers at /mcp, as the person
-      whose API key it sends.
+      Set to true to let your own AI client use the app at /mcp, as the person who signed it in
+      (read only, or read and change): it can do what that person's role can do.
     example: 'true'
   - name: 'SOVRIUM_AUTOMATION_RUN_RETENTION_DAYS'
     section: 'Run history'

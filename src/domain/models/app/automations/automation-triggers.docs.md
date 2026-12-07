@@ -74,7 +74,6 @@ Each trigger keeps its own rules: the manual trigger's `requiredRole` does not c
 - Two record triggers on the same event of the same table are refused: one write would start two runs.
 - An event matching several triggers starts one run, under the first one listed. Two schedules due at the same tick start one run.
 - A `webhook/response` step in a run another trigger started is recorded `skipped`.
-- `aiAccess` needs a manual trigger, and is refused on an automation reaching an `instance` step, directly or through a template or a called automation.
 
 :::
 

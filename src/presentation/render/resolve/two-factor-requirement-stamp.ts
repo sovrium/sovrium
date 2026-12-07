@@ -15,6 +15,7 @@
  * redirect that sends her here.
  */
 
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { mustEnrol } from '@/domain/models/app/auth/two-factor-requirement-service'
 import { displayNameOf } from '@/domain/models/app/display-name-service'
 import type { App } from '@/domain/models/app'
@@ -30,8 +31,8 @@ const isEnrolmentForm = (node: Readonly<Record<string, unknown>>): boolean => {
 /** `tree` with `_enrolmentRequiredBy: appName` on the action of every enrolment form. */
 const withStamp = (tree: unknown, appName: string): unknown => {
   if (Array.isArray(tree)) return tree.map((child) => withStamp(child, appName))
-  if (typeof tree !== 'object' || tree === null) return tree
-  const node = tree as Readonly<Record<string, unknown>>
+  if (!isRecord(tree)) return tree
+  const node = tree
   const walked = Object.fromEntries(
     Object.entries(node).map(([key, value]) => [
       key,

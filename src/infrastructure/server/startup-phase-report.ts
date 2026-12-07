@@ -36,6 +36,7 @@ import { isPublicOrigin } from '@/infrastructure/process/security-posture'
 import { getSovriumVersion, getSovriumVersionSync } from '@/infrastructure/process/version'
 import { adminMountsFor } from '@/infrastructure/server/admin-mounts'
 import { applyBootstrapTokenToSummary } from '@/infrastructure/server/bootstrap-banner'
+import { collectHreflangOriginPhases } from '@/infrastructure/server/hreflang-origin-phases'
 import { PREVIEW_BANNER_LINE } from '@/infrastructure/server/middleware/preview-gate'
 import { collectSignUpExposurePhases } from '@/infrastructure/server/sign-up-exposure-phases'
 import { runDatabaseStartup } from '@/infrastructure/server/startup-database'
@@ -174,6 +175,10 @@ const collectInfraPhases = (
     // without its tools. See collectMcpClientPhases.
     const mcpClientPhases = collectMcpClientPhases(app, env)
 
+    // A multi-language app with no BASE_URL publishes no hreflang alternates.
+    // See collectHreflangOriginPhases.
+    const hreflangPhases = collectHreflangOriginPhases(app, (yield* ServerEnv).baseUrl, env)
+
     // Open sign-up exposure — which tables a stranger reaches by registering.
     // See collectSignUpExposurePhases.
     const signUpExposurePhases = collectSignUpExposurePhases(app)
@@ -209,6 +214,7 @@ const collectInfraPhases = (
         ...smtpPhases,
         ...aiProviderPhases,
         ...mcpClientPhases,
+        ...hreflangPhases,
         ...signUpExposurePhases,
         ...storagePhases,
         ...telemetryPhases,

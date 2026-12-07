@@ -32,6 +32,7 @@ import {
   resolveOperatorLanguage,
   type ConsoleLanguage,
 } from '@/application/use-cases/admin/operator-language'
+import { parseJsonRecord } from '@/domain/kernel/format/json-text'
 import {
   agentAdminDetailSchema,
   agentsListQuerySchema,
@@ -72,16 +73,10 @@ const encodeAgentCursor = (afterName: string): string =>
   Buffer.from(JSON.stringify({ afterName }), 'utf8').toString('base64')
 
 const decodeAgentCursor = (cursor: string, names: ReadonlyArray<string>): number => {
-  try {
-    const decoded = JSON.parse(Buffer.from(cursor, 'base64').toString('utf8')) as {
-      readonly afterName?: unknown
-    }
-    if (typeof decoded.afterName !== 'string') return 0
-    const index = names.indexOf(decoded.afterName)
-    return index === -1 ? 0 : index + 1
-  } catch {
-    return 0
-  }
+  const afterName = parseJsonRecord(Buffer.from(cursor, 'base64').toString('utf8'))?.['afterName']
+  if (typeof afterName !== 'string') return 0
+  const index = names.indexOf(afterName)
+  return index === -1 ? 0 : index + 1
 }
 
 interface AgentsIndexInput {

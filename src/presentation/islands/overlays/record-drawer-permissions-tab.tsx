@@ -15,7 +15,8 @@
  * to an admin only, the one reader the permissions read answers.
  */
 
-import { useQuery } from '@tanstack/react-query'
+import { readAddress } from '../runtime/island-read'
+import { usePlannedQuery } from '../runtime/planned-query'
 import type { AccessWords } from './record-drawer-access-tab'
 import type { ReactElement } from 'react'
 
@@ -32,7 +33,7 @@ interface AccessRow {
 
 async function fetchMatrix(table: string, recordId: string): Promise<readonly AccessRow[]> {
   const path = `/api/admin/tables/${encodeURIComponent(table)}/records/${encodeURIComponent(recordId)}/access`
-  const res = await fetch(path, { credentials: 'include' })
+  const res = await readAddress(path)
   if (!res.ok) return []
   const body = (await res.json()) as { roles?: AccessRow[]; grants?: AccessRow[] }
   return [...(body.roles ?? []), ...(body.grants ?? [])]
@@ -126,8 +127,10 @@ export function PermissionsPanel({
   readonly recordId: string
   readonly words: AccessWords
 }): ReactElement {
-  const matrix = useQuery({
+  const matrix = usePlannedQuery({
     queryKey: ['record-drawer', 'permissions', table, recordId],
+    // Read when the tab opens, as before: no write of the page reads it again.
+    meta: { reads: [], class: 'derived' },
     queryFn: () => fetchMatrix(table, recordId),
     retry: false,
     refetchOnWindowFocus: false,

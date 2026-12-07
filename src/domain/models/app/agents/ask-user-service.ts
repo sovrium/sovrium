@@ -18,6 +18,7 @@
  */
 
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+import { isValidEmail } from '@/domain/kernel/sanitize/email-validation'
 import type { ChatToolDefinition } from './ai-chat-tools'
 
 /** The built-in tool through which an agent asks the person it is chatting with. */
@@ -251,7 +252,6 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/
 /** A date and a time, RFC 3339 in shape, the seconds and the offset optional (a browser's local time sends neither). */
 const DATE_TIME =
   /^(\d{4}-\d{2}-\d{2})T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})?$/i
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 /** Whether `value` is a calendar date written `YYYY-MM-DD`. */
 const isCalendarDate = (value: string): boolean => {
@@ -267,7 +267,7 @@ const FORMAT_CHECKS: Readonly<Record<(typeof STRING_FORMATS)[number], (value: st
       const day = DATE_TIME.exec(value)?.[1]
       return day !== undefined && isCalendarDate(day) && !Number.isNaN(Date.parse(value))
     },
-    email: (value) => EMAIL.test(value),
+    email: isValidEmail,
     uri: (value) => URL.canParse(value),
   }
 

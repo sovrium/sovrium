@@ -43,6 +43,7 @@
 
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { Effect } from 'effect'
+import { ProcessEnv } from '@/application/ports/services/process-env'
 import {
   countFeedReadOf,
   withSingleFeedRead,
@@ -60,6 +61,7 @@ import { parseSovriumFeedMaxRows } from '@/domain/models/process-env/view-export
 import { logError } from '@/infrastructure/logging/logger'
 import { getRequestRateLimitKey } from '@/presentation/api/middleware/client-ip'
 import { notFoundBody } from '@/presentation/api/runtime/auth-helpers'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import { runHandlerEffect } from '@/presentation/api/runtime/run-effect'
 import { readExportRows, type ExportReader, type ExportRows } from './export-read'
 import { CSV_CONTENT_TYPE, csvText, workbookBytes, XLSX_CONTENT_TYPE } from './export-render'
@@ -121,7 +123,7 @@ const readAsReader = (app: App, address: string) =>
 /** Whether the request names a format the feed lists and carries its key. */
 const keyAdmits = (c: Context, app: App, found: ResolvedViewFeed, format: string): boolean => {
   if (!(feedFormats(found.feed) as readonly string[]).includes(format)) return false
-  const expected = feedKeyValue(found.feed, app, process.env)
+  const expected = feedKeyValue(found.feed, app, requestEnv(c))
   const given = c.req.query('key') ?? ''
   return expected !== undefined && feedKeyMatches(expected, given)
 }
@@ -149,7 +151,7 @@ const feedAnswer = (c: Context, app: App, found: ResolvedViewFeed, format: strin
       table: found.table,
       view: found.view,
       reader,
-      maxRows: parseSovriumFeedMaxRows(process.env),
+      maxRows: parseSovriumFeedMaxRows(yield* ProcessEnv),
     })
     return read instanceof Response ? undefined : feedResponse(read, format)
   })

@@ -181,10 +181,3 @@ permissions:
     - field: carrier_status
       read: [admin, finance, ops, viewer]
       write: [admin, ops]
-
-# Readable by the support desk's assistant and, once MCP_ENABLED is set, by
-# the team's own AI client over MCP. Read only: nothing is written that way.
-aiAccess:
-  description: >-
-    The orders: customer, total, status, delivery day and tracking number. Use this when someone asks where an order is, what a customer ordered, or what ships this week.
-  operations: [list, read]

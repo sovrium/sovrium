@@ -31,3 +31,16 @@ export const countActiveAdmins = (
     Effect.orElseSucceed(() => undefined),
     Effect.withSpan('auth.count-active-admins')
   )
+
+/**
+ * Count the sign-in-capable (human) users: those backed by an `auth.account`
+ * row, so an app's agent service identities never count. Failures propagate;
+ * each caller states what "cannot tell" means for it.
+ */
+export const countHumanUsers: Effect.Effect<
+  number,
+  Effect.Error<AuthRepository['Service']['countHumanUsers']>,
+  AuthRepository
+> = Effect.gen(function* () {
+  return yield* (yield* AuthRepository).countHumanUsers
+}).pipe(Effect.withSpan('auth.count-human-users'))

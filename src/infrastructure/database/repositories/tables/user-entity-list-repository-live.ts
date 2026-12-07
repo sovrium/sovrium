@@ -177,8 +177,10 @@ const members: MembersOverDatabase<typeof UserEntityListRepository> = {
       // (the SQLite client has no `.execute()`). `OFFSET` without a `LIMIT` is a
       // PostgreSQL extension — SQLite requires an explicit `LIMIT` before `OFFSET`,
       // where `LIMIT -1` means "no upper bound".
-      const offsetClause =
-        dialect.kind === 'sqlite' ? sql`LIMIT -1 OFFSET ${maxItems}` : sql`OFFSET ${maxItems}`
+      const offsetClause = dialect.sql.byEngine({
+        sqlite: sql`LIMIT -1 OFFSET ${maxItems}`,
+        postgres: sql`OFFSET ${maxItems}`,
+      })
       await executeRawOn(
         dialect.kind,
         db,

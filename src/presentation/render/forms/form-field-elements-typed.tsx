@@ -46,6 +46,7 @@ import {
 } from '@/presentation/design/forms-default-classes'
 import { RatingGlyph } from '@/presentation/design/rating-glyph'
 import { toLocalInputValue } from '@/presentation/design/zoned-datetime'
+import { renderEnv } from '@/presentation/render/page/render-env'
 import { FieldLabelText } from './form-answer-recall'
 import {
   controlsOff,
@@ -292,6 +293,6 @@ export function zonedValue(
   if (WALL_CLOCK_MINUTE.test(value)) return value
   return toLocalInputValue(
     value,
-    field.column?.timeZone ?? parseSovriumTimezone(process.env).zoneId
+    field.column?.timeZone ?? parseSovriumTimezone(renderEnv()).zoneId
   )
 }

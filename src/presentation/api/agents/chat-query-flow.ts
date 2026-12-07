@@ -106,8 +106,7 @@ const grantOpenedFields = (input: QueryTurnInput, table: QueryTableWithPerms) =>
   Effect.gen(function* () {
     const { app, reader } = input
     const readable = new Set(chatReadableColumns(app, table, reader).readableColumns)
-    const rows =
-      reader.answering === undefined ? yield* chatReaderRows(app, table.name, reader) : undefined
+    const rows = yield* chatReaderRows(app, table.name, reader)
     const related = { role: reader.role, groups: reader.groups, signedOut: isSignedOut(reader) }
     return (field: string): 'own-role' | readonly string[] | undefined => {
       if (readable.has(field)) return 'own-role'

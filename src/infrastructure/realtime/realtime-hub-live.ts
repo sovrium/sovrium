@@ -78,7 +78,8 @@ const productionTiming = (
 ): RealtimeHubTiming => ({
   reapEveryMs: REALTIME_TRANSPORT_CONFIG.presenceStaleTimeoutMs,
   presenceStaleAfterMs: REALTIME_TRANSPORT_CONFIG.presenceStaleTimeoutMs,
-  recheckEveryMs: realtimeRecheckIntervalMs() ?? REALTIME_TRANSPORT_CONFIG.grantRecheckIntervalMs,
+  recheckEveryMs:
+    realtimeRecheckIntervalMs(process.env) ?? REALTIME_TRANSPORT_CONFIG.grantRecheckIntervalMs,
   readLiveSessions,
   judgeEveryConnection,
 })

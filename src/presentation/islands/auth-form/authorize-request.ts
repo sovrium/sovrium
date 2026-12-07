@@ -24,6 +24,8 @@
  * every page carrying an auth form.
  */
 
+import { WAY_BACK_PARAMS } from '@/domain/models/app/auth/magic-link-refusal-service'
+
 /** The query key Better Auth lists each signed parameter's name under. */
 const SIGNED_NAMES_PARAM = 'ba_param'
 
@@ -40,6 +42,23 @@ export function authorizeRequestOf(): string | undefined {
     ([key]) => key === 'sig' || key === SIGNED_NAMES_PARAM || signed.includes(key)
   )
   return new URLSearchParams(kept).toString()
+}
+
+/**
+ * This page's path with only the way back its address carries and, when it has
+ * one, its signed authorize request: where a refused sign-in link, or a sign-in
+ * cancelled at a provider, comes back to, so another way in still continues.
+ */
+export function returnHere(request: string | undefined): string {
+  const { pathname, search } = globalThis.location
+  const query = new URLSearchParams(search)
+  const kept = new URLSearchParams(
+    WAY_BACK_PARAMS.flatMap((key) => {
+      const value = query.get(key)
+      return value === null ? [] : [[key, value]]
+    })
+  ).toString()
+  return withAuthorizeRequest(kept === '' ? pathname : `${pathname}?${kept}`, request)
 }
 
 /** `path` (a same-origin path) with the authorize request added, so the next page keeps it. */

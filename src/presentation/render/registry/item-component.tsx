@@ -20,6 +20,7 @@ import * as Renderers from '../elements'
 import { splitSlots } from '../elements/slot-children'
 import { mergePrestyle } from './interactive-prestyle-builders'
 import type { ComponentRenderer } from './component-dispatch-config'
+import type { ComponentOfType } from '@/domain/models/app/pages/components'
 import type { ReactElement, ReactNode } from 'react'
 
 type ItemVariant = 'default' | 'outline' | 'muted'
@@ -80,7 +81,7 @@ const rowStateOf = (
  * pointer; `selected` and `disabled` drive its state. `itemVariant` and
  * `itemSize` are named on the row (`data-variant`, `data-size`).
  */
-export const itemComponent: ComponentRenderer = (config) => {
+export const itemComponent: ComponentRenderer<'item'> = (config) => {
   const {
     elementProps,
     content,
@@ -90,16 +91,15 @@ export const itemComponent: ComponentRenderer = (config) => {
     languages,
     designStyles,
   } = config
-  const source = (component ?? {}) as Readonly<Record<string, unknown>>
-  const text = (key: string): string | undefined =>
-    typeof source[key] === 'string'
-      ? String(resolveTranslationTokensDeep(source[key], currentLang, languages))
+  const declared: Partial<ComponentOfType<'item'>> = component ?? {}
+  const text = (value: unknown): string | undefined =>
+    typeof value === 'string'
+      ? String(resolveTranslationTokensDeep(value, currentLang, languages))
       : undefined
+  const declaredVariant = declared.itemVariant
   const variant: ItemVariant =
-    source['itemVariant'] === 'outline' || source['itemVariant'] === 'muted'
-      ? source['itemVariant']
-      : 'default'
-  const size = source['itemSize'] === 'sm' ? 'sm' : 'default'
+    declaredVariant === 'outline' || declaredVariant === 'muted' ? declaredVariant : 'default'
+  const size = declared.itemSize === 'sm' ? 'sm' : 'default'
   const interactive =
     Boolean(elementProps['onClick']) ||
     Boolean(elementProps['href']) ||
@@ -113,7 +113,7 @@ export const itemComponent: ComponentRenderer = (config) => {
   const children = [
     slot('item-header', computeItemEdgeClasses(), slots['header']),
     slot('item-media', computeItemMediaClasses(), slots['media']),
-    renderContent(text('title'), text('description')),
+    renderContent(text(declared.title), text(declared.description)),
     ...(slots['$children'] ?? []),
     slot('item-actions', computeItemActionsClasses(), slots['actions']),
     slot('item-footer', computeItemEdgeClasses(), slots['footer']),

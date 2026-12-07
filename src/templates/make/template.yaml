@@ -283,9 +283,10 @@ env:
   - name: 'MCP_ENABLED'
     section: 'AI clients over MCP (optional)'
     description: |-
-      true opens the app's MCP server at /mcp, so an AI client lists the requests and runs
-      chase-parcel as the person whose API key it holds. Each person creates her key on her
-      Account page (/account).
+      true opens the app's MCP server at /mcp, so an AI client works on the requests and runs
+      chase-parcel as the person who signed it in (read only, or read and change) or whose API
+      key it holds, within that person's role. Each person creates her key on her Account page
+      (/account).
     example: 'true'
   - name: 'MCP_CLIENT_SERVERS'
     section: 'AI clients over MCP (optional)'

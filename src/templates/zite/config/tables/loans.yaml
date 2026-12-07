@@ -184,14 +184,3 @@ rowLevelPermissions:
   read:
     when: { field: requested_by, operator: eq, value: $currentUser.id }
     exemptRoles: [admin, member]
-
-aiAccess:
-  description: >-
-    The loans of the kit: requests, items out and returns. Use this when the
-    user asks what is out, what is late, who has an item, or wants to request,
-    approve or close a loan.
-  operations:
-    - read
-    - list
-    - create
-    - update

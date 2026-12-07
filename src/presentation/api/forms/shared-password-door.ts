@@ -48,6 +48,7 @@ import {
 } from '@/infrastructure/process/sliding-window-limiter'
 import { getRequestRateLimitKey } from '@/presentation/api/middleware/client-ip'
 import { readFormBody } from '@/presentation/api/runtime/request-body'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import { renderPasswordPrompt } from '@/presentation/render/page/password-prompt-page'
 import { runFormProgram } from './form-program'
 import type { App } from '@/domain/models/app'
@@ -99,8 +100,8 @@ export const unlockCookieName = (door: SharedPasswordDoor): string =>
   `sovrium_unlock_${door.key.replace(/[^A-Za-z0-9_-]/g, '_')}`
 
 /** The password the door expects now: `''` while its variable is unset. */
-const expectedPasswordOf = (app: Readonly<App>, door: SharedPasswordDoor): string =>
-  resolveSecretInString(door.password, buildEnvLookup(app.env, process.env))
+const expectedPasswordOf = (c: HonoContext, app: Readonly<App>, door: SharedPasswordDoor): string =>
+  resolveSecretInString(door.password, buildEnvLookup(app.env, requestEnv(c)))
 
 /** Whether this request carries the unlock cookie of `door` under its current password. */
 export const isDoorUnlocked = (
@@ -108,7 +109,11 @@ export const isDoorUnlocked = (
   app: Readonly<App>,
   door: SharedPasswordDoor
 ): boolean =>
-  unlockSealMatches(door.key, expectedPasswordOf(app, door), getCookie(c, unlockCookieName(door)))
+  unlockSealMatches(
+    door.key,
+    expectedPasswordOf(c, app, door),
+    getCookie(c, unlockCookieName(door))
+  )
 
 /**
  * The language the prompt is written in: the `/{lang}/` prefix of the address
@@ -209,7 +214,7 @@ const answerAttempt = (
     const retryAfter = attempts.getRetryAfter(attemptKey, WINDOW_MS, { minSeconds: 1 })
     return answerPasswordPrompt(c, app, { ...door, returnTo, notice: 'locked', retryAfter })
   }
-  const expected = expectedPasswordOf(app, door)
+  const expected = expectedPasswordOf(c, app, door)
   if (!sharedPasswordMatches(expected, attempt.password)) {
     attempts.record(attemptKey, ATTEMPT_WINDOW)
     return answerPasswordPrompt(c, app, { ...door, returnTo, notice: 'wrong' })

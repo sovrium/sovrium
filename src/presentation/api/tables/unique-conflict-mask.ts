@@ -19,24 +19,23 @@
  *
  * Every records road that writes a unique column hands its answer through
  * {@link maskUnreadableUniqueConflict}: create, update (JSON and form), batch
- * create and update, upsert, import, single and batch restore. The decision is
- * the pure `decideUniqueCollisionAnswer`; this module only gathers its inputs,
+ * create and update, upsert, import, single and batch restore. Whether the
+ * caller may see the conflict is the use-case's (`callerMaySeeUniqueConflict`,
+ * which the AI chat asks too); this module only hands it the request's caller,
  * and does so only when the answer is a unique conflict.
  */
 
 import { Effect } from 'effect'
 import {
   recordsByIdProgram,
-  uniqueConflictAnswerProgram,
   type UniqueWrite,
 } from '@/application/use-cases/tables/unique-conflict-answer-program'
+import { callerMaySeeUniqueConflict } from '@/application/use-cases/tables/unique-conflict-caller'
+import { readPasswordsForRecordsRead } from '@/presentation/api/middleware/read-password-unlocks'
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getTableContext } from '@/presentation/api/runtime/context-helpers'
 import { isUniqueConflictAnswer } from '@/presentation/api/runtime/unique-conflict-answer'
 import { RESTORE_UNIQUE_CONFLICT_PREFIX } from './error-handlers'
-import { guardForTable } from './row-level-guard'
-import { readRuleAdmits } from './row-level-read-helpers'
-import { callerReadsTable } from './table-read-gate'
 import type { App, Table } from '@/domain/models/app'
 import type { Context } from 'hono'
 
@@ -60,23 +59,14 @@ const isUniqueConflict = (response: Response) =>
   })
 
 /** Whether the conflict may be answered to this caller as it stands. */
-const callerMaySeeConflict = (c: Context, app: App, table: Table, write: UniqueWrite) =>
-  Effect.gen(function* () {
-    const { session, userRole, userGroups } = getTableContext(c)
-    const guard = yield* guardForTable(session, { userRole, userGroups }, table, app)
-    const readRule =
-      guard?.current.isUnrestricted === true ? undefined : readRuleAdmits(guard, table)
-    const reader = {
-      role: userRole,
-      groups: userGroups,
-      readsTable: yield* callerReadsTable(c, app, table),
-      rowReadable: readRule,
-    }
-    const answer = yield* Effect.result(
-      uniqueConflictAnswerProgram({ session, app, table, write, reader })
-    )
-    return answer._tag === 'Success' && answer.success === 'conflict'
+const callerMaySeeConflict = (c: Context, app: App, table: Table, write: UniqueWrite) => {
+  const { session, userRole, userGroups } = getTableContext(c)
+  return callerMaySeeUniqueConflict({
+    ...{ session, app, table, write },
+    caller: { userRole, userGroups },
+    unlockedReadPasswords: readPasswordsForRecordsRead(c, app),
   })
+}
 
 /**
  * {@link maskUnreadableUniqueConflict} for a row written to `tableName`, which

@@ -9,8 +9,13 @@ import { AI_CHAT_UI_STRINGS } from './interpreter-ui-strings-ai-chat'
 import { CONSOLE_UI_STRINGS } from './interpreter-ui-strings-console'
 import { CONTROL_UI_STRINGS } from './interpreter-ui-strings-controls'
 import { FORM_SETTINGS_UI_STRINGS } from './interpreter-ui-strings-form-settings'
+import { MCP_TOOL_UI_STRINGS } from './interpreter-ui-strings-mcp-tools'
+import { OAUTH_CONNECTED_APPS_UI_STRINGS } from './interpreter-ui-strings-oauth-connected-apps'
+import { OAUTH_CONSENT_UI_STRINGS } from './interpreter-ui-strings-oauth-consent'
+import { OAUTH_ERROR_UI_STRINGS } from './interpreter-ui-strings-oauth-error'
 import { RECORD_SHEET_UI_STRINGS } from './interpreter-ui-strings-record-sheet'
 import { SHARE_UI_STRINGS } from './interpreter-ui-strings-share'
+import { SIGN_IN_PAGE_UI_STRINGS } from './interpreter-ui-strings-sign-in-page'
 import { SIGNING_UI_STRINGS } from './interpreter-ui-strings-signing'
 import { SPREADSHEET_UI_STRINGS } from './interpreter-ui-strings-spreadsheet'
 import { SURFACE_UI_STRINGS } from './interpreter-ui-strings-surfaces'
@@ -255,6 +260,11 @@ export const COMPONENT_UI_STRINGS: Readonly<Record<string, Readonly<Record<strin
   ...CONTROL_UI_STRINGS,
   ...CONSOLE_UI_STRINGS,
   ...FORM_SETTINGS_UI_STRINGS,
+  ...MCP_TOOL_UI_STRINGS,
+  ...OAUTH_CONNECTED_APPS_UI_STRINGS,
+  ...OAUTH_CONSENT_UI_STRINGS,
+  ...OAUTH_ERROR_UI_STRINGS,
+  ...SIGN_IN_PAGE_UI_STRINGS,
   ...RECORD_SHEET_UI_STRINGS,
   ...SHARE_UI_STRINGS,
   ...SIGNING_UI_STRINGS,

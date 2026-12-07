@@ -54,7 +54,7 @@ function renderButtonGroup({
     'data-label': _dataLabel,
     className,
     ...rest
-  } = omitInternalMarkers(elementProps) as Record<string, unknown>
+  } = omitInternalMarkers(elementProps)
   const cn = className as string | undefined
   // The prestyled-islands rule (prestyled-by-default): the button-group container ships a
   // surface chrome (rounded + subtle shadow) from

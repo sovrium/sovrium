@@ -1,6 +1,6 @@
 ---
 name: sovrium-agents
-description: Use when a Sovrium app's own AI has to be designed, built or reviewed — an assistant, a chatbot, a support or sales agent, "let the AI answer from our FAQ", "let the AI read this table", RAG on documents, AI fields, AI steps in an automation, voice dictation, a local model with Ollama, or connecting an outside AI client to the app's live data. It plans and checks the app's agents (role, tools, approval, trigger, limits, schedule, knowledge, memory, skills, external MCP servers), the ai-chat component, the seven ai-* field types, type ai automation actions, the AI access a table or automation offers, the provider and its local-first precedence, speech-to-text, and how the app degrades without a provider, then proves the agent with realistic questions against the running app. Not this skill for editing the config with an AI client, the config MCP or the dev loop, which are `sovrium-app`; nor for the chat rate cap and the agent's borrowed reach as launch items, which are `sovrium-security`.
+description: Use when a Sovrium app's own AI has to be designed, built or reviewed — an assistant, a chatbot, a support or sales agent, "let the AI answer from our FAQ", "let the AI read this table", RAG on documents, AI fields, AI steps in an automation, voice dictation, a local model with Ollama, or connecting an outside AI client to the app's live data. It plans and checks the app's agents (role, tools, approval, trigger, limits, schedule, knowledge, memory, skills, external MCP servers), the ai-chat component, the seven ai-* field types, type ai automation actions, what a connected outside AI client reaches, the provider and its local-first precedence, speech-to-text, and how the app degrades without a provider, then proves the agent with realistic questions against the running app. Not this skill for editing the config with an AI client, the config MCP or the dev loop, which are `sovrium-app`; nor for the chat rate cap and the agent's borrowed reach as launch items, which are `sovrium-security`.
 license: BSL-1.1
 metadata:
   author: sovrium
@@ -9,17 +9,17 @@ metadata:
 
 # Sovrium agents
 
-A bare agent builds a Sovrium assistant like a chatbot framework: it looks for an `ai:` block to put the API key and model in, gives the agent the `admin` role "so it never gets stuck", lists every action, skips approval, leaves who may trigger it unwritten, embeds a table on SQLite and wonders why the answers are empty, and declares success when the chat replies once. In Sovrium the provider is the operator's environment (`AI_PROVIDER`, never the config), an agent is a user whose `role` is the ceiling of everything it does, `tools` only narrows that role and an agent with no `tools` can do nothing, an email it sends cannot be taken back, `AI_CHAT_RATE_LIMIT` caps a hosted provider at 60 messages a minute and leaves a local model uncapped, table knowledge needs PostgreSQL, and an AI field's value is not proof that a model wrote it. An agent is only as good as the answers it gives real people about real records: test it that way.
+A bare agent builds a Sovrium assistant like a chatbot framework: it looks for an `ai:` block to put the API key and model in, gives the agent the `admin` role "so it never gets stuck", lists every action, skips approval, leaves who may trigger it unwritten, embeds a table on SQLite and wonders why the answers are empty, and declares success when the chat replies once. In Sovrium the provider is the operator's environment (`AI_PROVIDER`, never the config), in a chat an agent acts as the person talking to it, with her reach and never more, while its `role` and `tools.tables` bound only the runs no person is behind (a schedule, an automation step) and `tools.actions` gates its other actions everywhere, an email it sends cannot be taken back, `AI_CHAT_RATE_LIMIT` caps a hosted provider at 60 messages a minute and leaves a local model uncapped, table knowledge needs PostgreSQL, and an AI field's value is not proof that a model wrote it. An agent is only as good as the answers it gives real people about real records: test it that way.
 
 Run the core loop from `sovrium-app` underneath this skill. Manual: `sovrium docs ai/ai-overview`, `sovrium docs agents/ai-agents`, `sovrium docs agents/agent-tools`, `sovrium docs agents/agent-approvals`, `sovrium docs components-more/ai-chat-component`, `sovrium docs configuration/env-vars-ai`, `sovrium docs mcp/mcp-server`.
 
 ## Scope
 
-**Config keys**: `agents[]` (`name`, `role`, `systemPrompt`, `instructions`, `temperature`, `maxTokens`, `enabled`, `tools`, `approval`, `permissions`, `limits`, `schedule`, `knowledge`, `memory`, `mcp`, `skills`, `description`); the `ai-chat` component and its conversation parts; the seven `ai-*` field types; `type: ai` automation actions (`generate`, `classify`, `extract`, `transcribe`, `agent`); `aiAccess` on tables, automations and action templates; `visibility: { runtime: ai }`. Every option: `references/agent-options.generated.md`, or `sovrium docs config agents[].<key>`.
+**Config keys**: `agents[]` (`name`, `role`, `systemPrompt`, `instructions`, `temperature`, `maxTokens`, `enabled`, `tools`, `approval`, `permissions`, `limits`, `schedule`, `knowledge`, `memory`, `mcp`, `skills`, `description`); the `ai-chat` component and its conversation parts; the seven `ai-*` field types; `type: ai` automation actions (`generate`, `classify`, `extract`, `transcribe`, `agent`); a manual automation's `description` and trigger `requiredRole`, which an outside AI client reads and is held to; `visibility: { runtime: ai }`. Every option: `references/agent-options.generated.md`, or `sovrium docs config agents[].<key>`.
 
 **Environment the operator sets**: the provider and model (`AI_PROVIDER`, `AI_API_KEY`, `AI_BASE_URL`, `AI_MODEL`), where a call may go (`ECO_AI_PROVIDER_PRECEDENCE`), chat limits (`AI_CHAT_*`), retention (`AI_MEMORY_*`), retrieval tuning (`AI_RAG_*`), speech (`STT_*`), the app's MCP server (`MCP_ENABLED`) and the external servers agents may call (`MCP_CLIENT_SERVERS`). Never in the config, and there is no top-level `ai` key.
 
-**What the binary does on its own**: a built-in read-only `system` agent once a provider is set; chat narrowed to what the person chatting may read; tool calls checked before they run; answers rendered and sanitised on the server; a status line in place of the chat where no provider is configured.
+**What the binary does on its own**: a built-in read-only `system` agent once a provider is set; an agent in a chat that acts as the person chatting, with her reach; every table and manual automation a user may use offered to her AI client once `MCP_ENABLED` is set; tool calls checked before they run; answers rendered and sanitised on the server; a status line in place of the chat where no provider is configured.
 
 **Not this skill**: the config MCP (`sovrium mcp`, which edits the configuration files on the author's machine) and the edit-reload loop belong to `sovrium-app`. The app's own MCP server, which serves live records to an outside client, is this skill's. They are different things; keep them apart in every answer.
 
@@ -45,14 +45,14 @@ Agent progress:
 - [ ] 3 Pick its role: a role of its own, at the level the job needs
 - [ ] 4 Write the agent: systemPrompt (who it is), instructions (one rule per line), tools, approval, permissions.trigger, limits
 - [ ] 5 Add knowledge or memory only if the job needs it (check the database: table knowledge needs PostgreSQL)
-- [ ] 6 Place it: ai-chat on a page, an automation step, a schedule, or aiAccess for an outside client
+- [ ] 6 Place it: ai-chat on a page, an automation step or a schedule (an outside AI client needs no agent: it reaches what its user may)
 - [ ] 7 sovrium validate; fix; repeat
 - [ ] 8 Write ten realistic questions (Evaluate below) and their expected answers from the records
 - [ ] 9 Ask them on the running app as two users; fix the prompt, tools or permissions; ask again
 - [ ] 10 Hand the launch items to sovrium-security (rate cap, trigger, role)
 ```
 
-**Survey**: read the tables the agent will read, their permissions, and who will talk to it. The agent never shows a person more than she may read in a chat, so the tables' own rules do most of the protecting: a customer sees only her own tickets through the agent only if the table already says so (the row rule below). Check those rules exist before trusting the agent; writing them is `sovrium-data-model`.
+**Survey**: read the tables the agent will read, their permissions, and who will talk to it. In a chat the agent acts as the person, so the tables' own rules do all of the protecting, whatever the agent's `role`: a customer sees only her own tickets through the agent only if the table already says so (the row rule below). Check those rules exist before trusting the agent; writing them is `sovrium-data-model`.
 
 **Implement**: config edits only; the provider is set in `.env` by the operator. A minimal working agent, validated:
 
@@ -92,8 +92,7 @@ agents:
       - Answer only from the tickets and the FAQ; say so when neither holds the answer.
       - Never promise a refund or a delivery date.
     tools:
-      tables: [tickets, faq]
-      actions: [record.list, record.read, email.send]
+      actions: [email.send]
     approval:
       mode: selective
       required: [email.send]
@@ -126,8 +125,8 @@ Tags in brackets point to `references/sources.md`.
 
 **CRITICAL** — what the agent can do to data and people
 
-1. `own-role` — the agent has a role of its own (`auth.roles`), at the lowest level the job needs. Never `admin` for convenience, never `member` (what members gain later, it gains too). The role is the ceiling: wherever no person narrows it, it acts with all of it. Details: `references/agents-config.md`. [S4][S5]
-2. `tools-minimal` — `tools.tables` and `tools.actions` list only what the job needs. `record.read` fetches one record by id; `record.list` sweeps a table: grant the second only to an agent that must search. An agent with no `tools` can do nothing at all. [S1][S4]
+1. `own-role` — the agent has a role of its own (`auth.roles`), at the lowest level the job needs. Never `admin` for convenience, never `member` (what members gain later, it gains too). In a chat the agent acts as the person, whatever its role; on every run no person is behind (a schedule, an automation's `agent` step) it acts with all of its role. The role also sets its rate limit and who may decide its held calls. Details: `references/agents-config.md`. [S4][S5]
+2. `tools-minimal` — `tools.actions` lists only the actions the job needs beyond the records (`email.send`, `http.request`, `ai.*`, `file.*`…): it gates them in a chat as on every other road. In a chat the agent offers the record actions on every table the person may use, so `tools.tables` and the `record.*` entries bound only its unattended runs; there, `record.read` fetches one record by id and `record.list` sweeps a table (grant the second only to an agent that must search), and an agent with no `tools` runs nothing. [S1][S4]
 3. `irreversible-waits` — every action that cannot be undone (`email.send`, `auth.*`, `http.request`, `record.delete`, `browser.use` aside) is in `approval.required` with `mode: selective`, or the agent runs `mode: all` while you learn what it does. A sent email is gone. `code.runTypescript` is not an approval question: only an agent with `permissions.trigger: none` may hold it. [S4][S5]
 4. `trigger-written` — `permissions.trigger` is written on every agent people can reach. Omitted, any signed-in caller may use it and read its prompts back; `all` opens it to anonymous visitors. A refused caller gets `404`. [S5]
 5. `provider-in-env` — the provider, key, model and endpoint are environment variables; the config holds no key and no `ai:` key. `ECO_AI_PROVIDER_PRECEDENCE` routes calls local-first by default. Details: `references/providers-and-env.md`. [S8][S9]
@@ -137,7 +136,7 @@ Tags in brackets point to `references/sources.md`.
 6. `knowledge-fits-the-database` — table knowledge (`knowledge.tables`) is embedded on PostgreSQL only; on SQLite an agent retrieves nothing from it, silently. Documents work on both. Details: `references/knowledge-memory-rag.md`. [S6]
 7. `limits-on-unattended` — every agent on a `schedule`, or run by an automation's `agent` step, has `limits`, and the step has `maxSteps`. A schedule's `taskPrompt` has a definite end state. [S4]
 8. `chat-cap-set` — the operator chooses `AI_CHAT_RATE_LIMIT` for any chat signed-in people use; unset, a hosted provider is capped at 60 messages a minute and a local Ollama model not at all, and `0` lifts the cap. A launch item for `sovrium-security`. [S4]
-9. `aiAccess-deliberate` — `aiAccess` on a table offers it to outside AI clients through the app's MCP server, once the operator sets `MCP_ENABLED`. Narrow `operations`, write a `description` that says when to use the tool, and set `requireConfirmation` on an irreversible automation. It offers; it never permits beyond the caller's role. Details: `references/ai-access-and-mcp-server.md`. [S1][S2][S3]
+9. `ai-client-reach` — an AI client connected to a user account does exactly what its user may do, over the app's MCP server as over the REST API, once the operator sets `MCP_ENABLED`: every table she may use, and every manual automation she may start by name. Nothing is declared per table; narrow the person (her role, a read-only key, the read-only access choice when she connects), and write each manual automation's `description` for the model. An action template is never a tool: call it from a manual automation. Details: `references/mcp-server.md`. [S1][S2][S3]
 10. `degrades-honestly` — a page with `ai-chat` also says what happens where AI cannot run: `visibility: { runtime: ai }` on the chat and an alternative with `unlessRuntime: ai`. [S7]
 11. `external-tools-scoped` — an agent reaches an external MCP server only by naming it in `mcp.servers`, narrowed with `mcp.allowedTools`. The operator declares the server; a tool not marked read-only waits for approval. [S2][S5][S10]
 
@@ -176,22 +175,23 @@ Nominate only a choice a future operator would ask about (the data-model shape, 
 
 1. The provider, key or model is set in the config, or there is an `ai:` key.
 2. The config MCP is the app's AI, or `sovrium mcp` serves live records.
-3. An agent with no `tools` block can read every table.
-4. `tools` can grant what the agent's role does not allow.
+3. An agent's `role` or `tools.tables` narrows what it reaches in a chat.
+4. `tools` can grant what the agent's role does not allow on a schedule or an automation step.
 5. Giving the agent the `admin` role is a safe default.
 6. A signed-in user's chat is rate-limited by default.
 7. Table knowledge works on SQLite.
 8. The app's MCP server needs an AI provider.
-9. `aiAccess` exposes anything before the operator sets `MCP_ENABLED`.
+9. The app's MCP server exposes anything before the operator sets `MCP_ENABLED`, or a table needs a declaration of its own to be offered there.
 10. An AI field's value proves a model produced it.
 11. An approved action runs as the approver.
+12. An action template is an MCP tool.
 
 ## References
 
-- [references/agents-config.md](references/agents-config.md) — read when writing or reviewing an agent: every key, its default, how an agent's reach is narrowed or borrowed, approval, schedule, limits, skills.
+- [references/agents-config.md](references/agents-config.md) — read when writing or reviewing an agent: every key, its default, whose reach an agent uses in a chat and on its own, approval, schedule, limits, skills.
 - [references/providers-and-env.md](references/providers-and-env.md) — read before choosing a provider: the six providers, aliases, local-first precedence, what happens without one, speech-to-text.
 - [references/knowledge-memory-rag.md](references/knowledge-memory-rag.md) — read before grounding an agent in tables or documents, or giving it memory.
 - [references/chat-fields-actions.md](references/chat-fields-actions.md) — read when placing the AI: the `ai-chat` component, files and voice, the seven AI fields, the `ai` automation actions.
-- [references/ai-access-and-mcp-server.md](references/ai-access-and-mcp-server.md) — read when an outside AI client should reach live data: `aiAccess`, the app's MCP server, risk hints, client mode.
-- [references/agent-options.generated.md](references/agent-options.generated.md) — read for every option of the app's agents and AI access in the binary you run; generated from it.
+- [references/mcp-server.md](references/mcp-server.md) — read when an outside AI client should reach live data: what a connected client reaches, narrowing a connection, risk hints, client mode.
+- [references/agent-options.generated.md](references/agent-options.generated.md) — read for every option of the app's agents in the binary you run; generated from it.
 - [references/sources.md](references/sources.md) — the sources behind every tag above.

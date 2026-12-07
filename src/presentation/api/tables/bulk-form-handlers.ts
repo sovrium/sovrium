@@ -12,6 +12,7 @@ import {
 } from '@/application/use-cases/tables/record-batch-orchestration'
 import { recordWriteRequester } from '@/application/use-cases/tables/record-create-orchestration'
 import { buildEffectiveRoles } from '@/application/use-cases/tables/user-groups'
+import { parseJsonOr } from '@/domain/kernel/format/json-text'
 import { isSafeRedirectPath } from '@/domain/kernel/url/redirect-safety'
 import { successResponseSchema } from '@/domain/models/api/common'
 import {
@@ -49,11 +50,7 @@ import type { Context } from 'hono'
  */
 function parseJsonField<T>(value: unknown, fallback: T): T {
   if (typeof value !== 'string') return fallback
-  try {
-    return JSON.parse(value) as T
-  } catch {
-    return fallback
-  }
+  return parseJsonOr(value, fallback) as T
 }
 
 /**

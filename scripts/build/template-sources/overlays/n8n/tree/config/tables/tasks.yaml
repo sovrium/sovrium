@@ -66,9 +66,6 @@ views:
     sorts:
       - { field: created_at, direction: desc }
 
-# The assistant reads the tasks too, to answer what is open for a lead.
-aiAccess: true
-
 permissions:
   read: authenticated
   create: [admin, member]

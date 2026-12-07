@@ -6,6 +6,7 @@
  */
 
 import { readFileSync } from 'node:fs'
+import { parseJsonRecord } from '@/domain/kernel/format/json-text'
 import { resolvePackagePath } from './package-paths'
 
 /**
@@ -40,12 +41,13 @@ export const getSovriumVersionSync = (): string => {
   if (typeof __SOVRIUM_VERSION__ !== 'undefined') {
     return __SOVRIUM_VERSION__
   }
-  try {
-    const { version } = JSON.parse(readFileSync(resolvePackagePath('package.json'), 'utf8')) as {
-      version?: string
+  const text = ((): string | undefined => {
+    try {
+      return readFileSync(resolvePackagePath('package.json'), 'utf8')
+    } catch {
+      return undefined
     }
-    return typeof version === 'string' && version.length > 0 ? version : '0.0.0'
-  } catch {
-    return '0.0.0'
-  }
+  })()
+  const version = text === undefined ? undefined : parseJsonRecord(text)?.['version']
+  return typeof version === 'string' && version.length > 0 ? version : '0.0.0'
 }

@@ -23,6 +23,7 @@
  */
 
 import { Effect, Schema } from 'effect'
+import { forgettingImageVariants } from '@/application/use-cases/buckets/image-variants'
 import { announceSignatureMoves } from '@/application/use-cases/signatures/announce-signature-moves'
 import {
   declineSignatureRequest,
@@ -35,7 +36,6 @@ import { declineRequestSchema, declineResponseSchema } from '@/domain/models/api
 import { SIGNING_NOT_FOUND_BODY } from '@/domain/models/api/signatures/error'
 import { signRequestFieldsSchema, signResponseSchema } from '@/domain/models/api/signatures/sign'
 import { detectLanguageIfEnabled } from '@/domain/models/app/languages/language-detection'
-import { evictTransformCacheForKey } from '@/infrastructure/storage/transform-cache'
 import { getRequestTrustedClientIp } from '@/presentation/api/middleware/client-ip'
 import { signingSessionOf } from '@/presentation/api/middleware/signing-session'
 import { readUploadedBytes } from '@/presentation/api/runtime/multipart-file'
@@ -49,6 +49,7 @@ import { SIGNING_REFUSAL_STATUS } from '@/presentation/api/runtime/signing-refus
 import { renderSigningLinkInvalidPage } from '@/presentation/render/page/signing-link-invalid-page'
 import type { SigningCodeAnswer } from '@/application/use-cases/signatures/challenge-verify'
 import type { App } from '@/domain/models/app'
+import type { DomainServices } from '@/infrastructure/logging/request-effect'
 import type { Context } from 'hono'
 
 /**
@@ -125,7 +126,7 @@ const decodedSignBody = (c: Context) =>
     return { consent, fields, bytes, codeAnswer: codeAnswerOf(text('challengeId'), text('code')) }
   })
 
-const signResponse = (c: Context, app: App) =>
+const signResponse = (c: Context, app: App, signerId: string) =>
   Effect.gen(function* () {
     // effect-swallow: a body that cannot be read is the client's malformed request, answered 400.
     const decoded = yield* Effect.result(decodedSignBody(c))
@@ -134,14 +135,13 @@ const signResponse = (c: Context, app: App) =>
     const method = fields._tag === 'Some' ? fields.value.method : 'typed'
     const typedName = fields._tag === 'Some' ? fields.value.typedName : undefined
     const signed = yield* Effect.result(
-      signSignatureRequest({
-        ...{ app, token: undefined, signerId: signingSessionOf(c) ?? '' },
+      forgettingImageVariants(signSignatureRequest)({
+        ...{ app, token: undefined, signerId },
         ...{ consent, method, typedName, image: bytes, codeAnswer },
         network: {
           ipAddress: getRequestTrustedClientIp(c),
           userAgent: c.req.header('user-agent'),
         },
-        forgetDerivedVariants: evictTransformCacheForKey,
       })
     )
     if (signed._tag === 'Failure') return failureResponse(c, signed.failure)
@@ -150,7 +150,7 @@ const signResponse = (c: Context, app: App) =>
     return shapedJson(c, answer, signResponseSchema)
   })
 
-const declineResponse = (c: Context, app: App) =>
+const declineResponse = (c: Context, app: App, signerId: string) =>
   Effect.gen(function* () {
     // effect-promise: total -- decodeJsonBody answers an unreadable body as a failed decode, never rejects.
     const { decoded } = yield* Effect.promise(() => decodeJsonBody(c, declineRequestSchema))
@@ -159,7 +159,7 @@ const declineResponse = (c: Context, app: App) =>
       declineSignatureRequest({
         app,
         token: undefined,
-        signerId: signingSessionOf(c) ?? '',
+        signerId,
         reason,
       })
     )
@@ -168,13 +168,25 @@ const declineResponse = (c: Context, app: App) =>
     return shapedJson(c, { status: declined.success.status }, declineResponseSchema)
   })
 
-// No signing session, nothing read: the one not-found answer, before any body is (S1).
+/**
+ * `respond` for the session's signer. No signing session, nothing read: the
+ * one not-found answer, before any body is (S1).
+ */
+const inSigningSession = (
+  c: Context,
+  respond: (signerId: string) => Effect.Effect<Response, never, DomainServices>
+): Promise<Response> =>
+  runHandlerEffect(
+    c,
+    Effect.flatMap(signingSessionOf(c), (signerId) =>
+      signerId === undefined ? Effect.succeed(signingNotFound(c)) : respond(signerId)
+    )
+  )
+
 export function handleSign(c: Context, app: App): Promise<Response> {
-  if (signingSessionOf(c) === undefined) return Promise.resolve(signingNotFound(c))
-  return runHandlerEffect(c, signResponse(c, app))
+  return inSigningSession(c, (signerId) => signResponse(c, app, signerId))
 }
 
 export function handleDecline(c: Context, app: App): Promise<Response> {
-  if (signingSessionOf(c) === undefined) return Promise.resolve(signingNotFound(c))
-  return runHandlerEffect(c, declineResponse(c, app))
+  return inSigningSession(c, (signerId) => declineResponse(c, app, signerId))
 }

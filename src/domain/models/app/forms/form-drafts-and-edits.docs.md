@@ -37,6 +37,7 @@ The form's page shows a "save and continue later" action. The submitter gives an
 - A client saves a draft with `POST /api/forms/{name}/drafts` and `{ "email": "...", "data": { ... } }`, plus `"step"` on a multi-step form. It answers `201` with the expiry, never the link.
 - Each save sends a mail, so saves count against the form's submission rate limits.
 - A form without `saveAndResume` answers the drafts endpoint `404`.
+- The page a resume link opens sends no referrer, so the next page you open never sees the link.
 
 :::
 
@@ -54,5 +55,6 @@ The form's submit automation does not fire again; a table automation on record u
 - Once `window` has passed, the edit page answers 404, as it does for a link that never existed.
 - A file already sent is kept when the edit picks no new one.
 - A client saves an edit with `PUT /api/forms/{name}/submissions/edit/<token>`.
+- The edit page sends no referrer, so the next page you open never sees the link.
 
 :::

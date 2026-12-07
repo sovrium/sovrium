@@ -29,6 +29,7 @@ import {
 import { serverNow } from '@/domain/models/process-env/dev-clock'
 import { instanceZoneId } from '@/domain/models/process-env/timezone'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import { validateFilterParam } from './field-permission-validation'
 import { parseFilterParameter } from './filter-parser'
 import { parseFormulaToFilter } from './formula-parser'
@@ -211,7 +212,7 @@ function parseFilterInput(c: Context, app: App, tableName: string, param: string
     error: false,
     value: resolveFilterRelativeDates(
       parsedFilterResult.filter,
-      requestDateClock(),
+      requestDateClock(c),
       momentFieldReader(fields)
     ),
   }
@@ -221,11 +222,13 @@ function parseFilterInput(c: Context, app: App, tableName: string, param: string
  * The clock this request reads relative dates against (`$today`, `$now-1h`):
  * one reading of the server's clock, which `SOVRIUM_DEV_CLOCK` pins on a
  * development server, its day counted in the instance zone
- * (`SOVRIUM_TIMEZONE`, else UTC). A view's filters and a caller's `?filter=`
- * read the same.
+ * (`SOVRIUM_TIMEZONE`, else UTC), both read off the environment of the server
+ * answering `c`. A view's filters and a caller's `?filter=` read the same.
  */
-export const requestDateClock = (): RelativeDateClock =>
-  relativeDateClockAt(serverNow(process.env), instanceZoneId(process.env))
+export const requestDateClock = (c: Context): RelativeDateClock => {
+  const env = requestEnv(c)
+  return relativeDateClockAt(serverNow(env), instanceZoneId(env))
+}
 
 /** Why a filter that is not an `and` list is refused, naming the shape `?filter` takes. */
 const NOT_AN_AND_LIST_REFUSAL =

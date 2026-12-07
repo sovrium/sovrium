@@ -31,6 +31,7 @@
  */
 
 import { Effect } from 'effect'
+import { ProcessEnv, type ProcessEnvShape } from '@/application/ports/services/process-env'
 import {
   aggregateDynamicRecords,
   countDynamicRecords,
@@ -87,8 +88,8 @@ export interface RunQueryInput {
 const DEFAULT_MAX_QUERY_ROWS = 100
 
 /** Resolve the operator-tunable result-row cap from the environment. */
-const resolveMaxQueryRows = (): number => {
-  const raw = process.env.AI_CHAT_MAX_QUERY_ROWS
+const resolveMaxQueryRows = (env: ProcessEnvShape): number => {
+  const raw = env['AI_CHAT_MAX_QUERY_ROWS']
   if (raw === undefined) return DEFAULT_MAX_QUERY_ROWS
   const parsed = Number(raw)
   return Number.isInteger(parsed) && parsed > 0 ? parsed : DEFAULT_MAX_QUERY_ROWS
@@ -258,7 +259,7 @@ export const runQuery = (input: RunQueryInput) =>
     const scope = narrowToIds(gated, input.fieldRows)
 
     const { intent } = input
-    const rowCap = resolveMaxQueryRows()
+    const rowCap = resolveMaxQueryRows(yield* ProcessEnv)
     const description = `Queried the "${intent.table}" table.`
 
     const reply = yield* runQueryReply({

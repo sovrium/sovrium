@@ -46,7 +46,8 @@ const wrap = makeDbWrap((cause) => new McpAuditDatabaseError({ cause }))
  * `timestamptz` on Postgres, an INTEGER of epoch **milliseconds** on SQLite
  * (`integer('created_at', { mode: 'timestamp_ms' })` in `schema-sqlite/ai.ts`).
  *
- * Deliberately NOT `nowExpr()` from `sql/dialect-sql.ts`, which is the
+ * So it is the strategy's `nowTimestamp()` (`now()` / this process's epoch
+ * milliseconds), and deliberately NOT its `nowExpr()`, which is the
  * obvious-looking helper and the wrong one here: its SQLite arm emits an
  * ISO-8601 **TEXT** value, the right choice for the dynamic-table `TEXT`
  * timestamp family and the wrong one for this INTEGER column. SQLite's loose
@@ -55,8 +56,7 @@ const wrap = makeDbWrap((cause) => new McpAuditDatabaseError({ cause }))
  * with, and decodes to garbage through `timestamp_ms`. That failure is silent,
  * which is why it is called out rather than left to be rediscovered.
  */
-const auditCreatedAt = (dialect: Dialect) =>
-  dialect.kind === 'sqlite' ? sql`${Date.now()}` : sql.raw('now()')
+const auditCreatedAt = (dialect: Dialect) => dialect.sql.nowTimestamp()
 
 const members: MembersOverDatabase<typeof McpAuditRepository> = {
   recordToolCall: (db, dialect) => (entry: McpToolCallAuditEntry) =>
@@ -90,7 +90,7 @@ const members: MembersOverDatabase<typeof McpAuditRepository> = {
         dialect.kind,
         db,
         sql`INSERT INTO ${dialect.sql.systemTableRef('ai_tool_calls')}
-            (id, created_at, tool_name, caller_type, caller_id, caller_role, input, output, error_message, error_code, latency_ms, transport)
+            (id, created_at, tool_name, caller_type, caller_id, caller_role, oauth_client_id, input, output, error_message, error_code, latency_ms, transport)
             VALUES (
               ${crypto.randomUUID()},
               ${auditCreatedAt(dialect)},
@@ -98,6 +98,7 @@ const members: MembersOverDatabase<typeof McpAuditRepository> = {
               ${entry.callerType},
               ${entry.callerId},
               ${entry.callerRole},
+              ${entry.oauthClientId ?? null},
               ${inputJson},
               ${outputJson},
               ${errorMessageFragment},
@@ -110,7 +111,7 @@ const members: MembersOverDatabase<typeof McpAuditRepository> = {
 
   listToolCalls: (db, dialect) => (query: McpInternalListQuery) =>
     wrap(async () =>
-      // The 12-column projection is load-bearing and must stay explicit: it is
+      // The 13-column projection is load-bearing and must stay explicit: it is
       // the only thing that distinguishes this tier-1 read from the generic
       // internals dispatcher, which answers `SELECT *` and — because
       // `ai_tool_calls` declares `denylistFields: []` — would put `session_id`

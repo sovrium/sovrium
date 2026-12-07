@@ -76,14 +76,284 @@
           },
           "children": [
             {
-              "component": "console-facts-card",
-              "key": "facts-card",
+              "type": "container",
+              "key": "mcp-connect",
+              "element": "section",
+              "props": {
+                "aria-label": "$t:admin.mcp.connect.heading",
+                "data-testid": "mcp-connect",
+                "className": "flex flex-col"
+              },
+              "children": [
+                {
+                  "component": "console-facts-card",
+                  "key": "facts-card",
+                  "children": [
+                    {
+                      "type": "container",
+                      "key": "mcp-connect-header",
+                      "props": {
+                        "className": "border-b border-border p-6"
+                      },
+                      "children": [
+                        {
+                          "type": "text",
+                          "element": "h2",
+                          "props": {
+                            "className": "text-xl font-semibold text-foreground"
+                          },
+                          "content": "$t:admin.mcp.connect.heading"
+                        },
+                        {
+                          "type": "text",
+                          "element": "p",
+                          "props": {
+                            "className": "mt-1 text-sm text-muted-foreground"
+                          },
+                          "content": "$t:admin.mcp.connect.blurb",
+                          "visibility": {
+                            "record": {
+                              "field": "mcpEnabled",
+                              "eq": true
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "container",
+                      "key": "mcp-connect-body",
+                      "element": "div",
+                      "props": {
+                        "className": "flex flex-col gap-4 px-6 pb-6"
+                      },
+                      "children": [
+                        {
+                          "type": "container",
+                          "key": "mcp-connect-off-gate",
+                          "element": "div",
+                          "visibility": {
+                            "record": {
+                              "field": "mcpEnabled",
+                              "eq": false
+                            }
+                          },
+                          "children": [
+                            {
+                              "type": "alert",
+                              "key": "mcp-connect-off",
+                              "title": "$t:admin.mcp.connect.off.title",
+                              "props": {
+                                "data-testid": "mcp-connect-off"
+                              },
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "element": "p",
+                                  "content": "$t:admin.mcp.connect.off.body"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "container",
+                          "key": "mcp-connect-notes",
+                          "element": "div",
+                          "props": {
+                            "className": "flex flex-col gap-4"
+                          },
+                          "visibility": {
+                            "record": {
+                              "field": "mcpEnabled",
+                              "eq": true
+                            }
+                          },
+                          "children": [
+                            {
+                              "type": "container",
+                              "key": "mcp-connect-base-url-gate",
+                              "element": "div",
+                              "visibility": {
+                                "record": {
+                                  "field": "publicBaseUrl",
+                                  "eq": false
+                                }
+                              },
+                              "children": [
+                                {
+                                  "type": "alert",
+                                  "key": "mcp-connect-base-url",
+                                  "title": "$t:admin.mcp.connect.baseUrl.title",
+                                  "props": {
+                                    "data-testid": "mcp-connect-base-url"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "element": "p",
+                                      "content": "$t:admin.mcp.connect.baseUrl.body"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "container",
+                              "key": "mcp-connect-network-gate",
+                              "element": "div",
+                              "visibility": {
+                                "record": {
+                                  "field": "apiNetworkRule",
+                                  "eq": true
+                                }
+                              },
+                              "children": [
+                                {
+                                  "type": "alert",
+                                  "key": "mcp-connect-network",
+                                  "title": "$t:admin.mcp.connect.network.title",
+                                  "props": {
+                                    "data-testid": "mcp-connect-network"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "element": "p",
+                                      "content": "$t:admin.mcp.connect.network.body"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "code",
+                          "filename": "$t:admin.mcp.endpoint.filename",
+                          "props": {
+                            "language": "http",
+                            "data-testid": "mcp-connect-endpoint"
+                          },
+                          "content": "$record.origin$record.mcpMountPath"
+                        },
+                        {
+                          "type": "container",
+                          "key": "mcp-connect-steps",
+                          "element": "div",
+                          "props": {
+                            "className": "flex flex-col gap-3"
+                          },
+                          "visibility": {
+                            "record": {
+                              "field": "mcpEnabled",
+                              "eq": true
+                            }
+                          },
+                          "children": [
+                            {
+                              "type": "container",
+                              "key": "mcp-connect-step-list",
+                              "element": "ol",
+                              "props": {
+                                "className": "text-foreground marker:text-muted-foreground flex list-decimal flex-col gap-1.5 pl-5 text-sm"
+                              },
+                              "children": [
+                                {
+                                  "type": "container",
+                                  "element": "li",
+                                  "props": {
+                                    "className": "pl-1"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "element": "span",
+                                      "props": {
+                                        "className": "text-foreground text-sm"
+                                      },
+                                      "content": "$t:admin.mcp.connect.step1"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "container",
+                                  "element": "li",
+                                  "props": {
+                                    "className": "pl-1"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "element": "span",
+                                      "props": {
+                                        "className": "text-foreground text-sm"
+                                      },
+                                      "content": "$t:admin.mcp.connect.step2"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "container",
+                                  "element": "li",
+                                  "props": {
+                                    "className": "pl-1"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "element": "span",
+                                      "props": {
+                                        "className": "text-foreground text-sm"
+                                      },
+                                      "content": "$t:admin.mcp.connect.step3"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "element": "p",
+                              "props": {
+                                "className": "text-muted-foreground text-sm"
+                              },
+                              "content": "$t:admin.mcp.connect.reach"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "key": "mcp-connect-roles",
+                          "element": "p",
+                          "props": {
+                            "className": "text-muted-foreground text-sm",
+                            "data-testid": "mcp-connect-roles"
+                          },
+                          "content": "$t:admin.mcp.connect.roles"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "container",
+              "key": "mcp-connected-clients",
+              "element": "section",
+              "props": {
+                "aria-label": "$t:admin.mcp.clients.heading",
+                "data-testid": "mcp-connected-clients",
+                "className": "flex flex-col gap-4"
+              },
               "children": [
                 {
                   "type": "container",
-                  "key": "admin-surface-content-2-2-1",
+                  "key": "mcp-connected-clients-header",
+                  "element": "div",
                   "props": {
-                    "className": "border-b border-border p-6"
+                    "className": "flex flex-col gap-1"
                   },
                   "children": [
                     {
@@ -92,36 +362,105 @@
                       "props": {
                         "className": "text-xl font-semibold text-foreground"
                       },
-                      "content": "$t:admin.mcp.endpoint.heading"
+                      "content": "$t:admin.mcp.clients.heading"
                     },
                     {
                       "type": "text",
                       "element": "p",
                       "props": {
-                        "className": "mt-1 text-sm text-muted-foreground"
+                        "className": "max-w-3xl text-sm text-muted-foreground"
                       },
-                      "content": "$t:admin.mcp.endpoint.blurb"
+                      "content": "$t:admin.mcp.clients.blurb"
                     }
                   ]
                 },
                 {
-                  "type": "container",
-                  "key": "admin-surface-content-2-2-2",
-                  "element": "div",
+                  "type": "table",
+                  "key": "mcp-connected-clients-grid",
                   "props": {
-                    "className": "flex flex-col gap-3 px-6 pb-6"
+                    "id": "admin-mcp-clients-grid",
+                    "aria-label": "$t:admin.mcp.clients.heading"
                   },
-                  "children": [
-                    {
-                      "type": "code",
-                      "filename": "$t:admin.mcp.endpoint.filename",
-                      "props": {
-                        "language": "http",
-                        "data-testid": "mcp-connect-endpoint"
-                      },
-                      "content": "$record.origin/mcp"
+                  "dataSource": {
+                    "system": {
+                      "endpoint": "/api/admin/mcp/clients",
+                      "rowsKey": "clients",
+                      "idKey": "id"
                     }
-                  ]
+                  },
+                  "phoneLayout": "rows",
+                  "rowActions": {
+                    "display": "inline"
+                  },
+                  "columns": [
+                    {
+                      "field": "account.email",
+                      "label": "$t:admin.mcp.clients.col.account"
+                    },
+                    {
+                      "field": "name",
+                      "label": "$t:admin.mcp.clients.col.client"
+                    },
+                    {
+                      "field": "access",
+                      "label": "$t:admin.mcp.clients.col.access",
+                      "valueLabels": {
+                        "read": "$t:admin.mcp.clients.access.read",
+                        "full": "$t:admin.mcp.clients.access.full"
+                      }
+                    },
+                    {
+                      "field": "identifiedBy",
+                      "label": "$t:admin.mcp.clients.col.identifiedBy",
+                      "secondaryField": "redirectOrigin",
+                      "valueLabels": {
+                        "null": "$t:admin.mcp.clients.registered"
+                      }
+                    },
+                    {
+                      "field": "connectedAt",
+                      "label": "$t:admin.mcp.clients.col.connected",
+                      "format": "long-date"
+                    },
+                    {
+                      "field": "lastActiveAt",
+                      "label": "$t:admin.mcp.clients.col.lastUsed",
+                      "format": "day-relative-time",
+                      "valueLabels": {
+                        "null": "$t:admin.mcp.clients.never"
+                      }
+                    },
+                    {
+                      "type": "actions",
+                      "label": "$t:admin.mcp.clients.col.actions",
+                      "capability": "edit-operations",
+                      "actions": [
+                        {
+                          "label": "$t:admin.mcp.clients.disconnect",
+                          "icon": "unplug",
+                          "variant": "destructive",
+                          "action": {
+                            "type": "fetch",
+                            "url": "/api/admin/mcp/clients/$record.id/disconnect",
+                            "method": "POST",
+                            "onError": {
+                              "type": "toast",
+                              "message": "$t:admin.mcp.clients.disconnectFailed",
+                              "variant": "error"
+                            }
+                          },
+                          "confirm": {
+                            "title": "$t:admin.mcp.clients.confirm.title",
+                            "message": "$t:admin.mcp.clients.confirm.body",
+                            "role": "alertdialog",
+                            "confirmLabel": "$t:admin.mcp.clients.disconnect",
+                            "cancelLabel": "$t:admin.common.cancel"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "emptyMessage": "$t:admin.mcp.clients.empty"
                 }
               ]
             },
@@ -226,7 +565,7 @@
                         "language": "json",
                         "data-testid": "mcp-reference-config"
                       },
-                      "content": "{\n  \"mcpServers\": {\n    \"$app.name\": {\n      \"url\": \"$record.origin/mcp\",\n      \"transport\": \"http\"\n    }\n  }\n}"
+                      "content": "{\n  \"mcpServers\": {\n    \"$app.name\": {\n      \"url\": \"$record.origin$record.mcpMountPath\",\n      \"transport\": \"http\"\n    }\n  }\n}"
                     }
                   ]
                 }
@@ -291,74 +630,6 @@
                         {
                           "type": "container",
                           "key": "mcp-tools-section-2-1",
-                          "element": "div",
-                          "props": {
-                            "className": "flex flex-col gap-0.5 px-3 py-2"
-                          },
-                          "children": [
-                            {
-                              "type": "text",
-                              "element": "code",
-                              "props": {
-                                "className": "text-foreground font-mono text-sm"
-                              },
-                              "content": "$record.name"
-                            },
-                            {
-                              "type": "text",
-                              "element": "span",
-                              "props": {
-                                "className": "text-foreground-subtle text-sm"
-                              },
-                              "content": "$record.description"
-                            }
-                          ]
-                        }
-                      ]
-                    }
-                  ]
-                },
-                {
-                  "type": "container",
-                  "key": "mcp-tools-section-3",
-                  "element": "div",
-                  "props": {
-                    "className": "flex flex-col gap-2"
-                  },
-                  "visibility": {
-                    "record": {
-                      "field": "mcpToolCountAction",
-                      "gt": 0
-                    }
-                  },
-                  "children": [
-                    {
-                      "type": "text",
-                      "element": "h3",
-                      "props": {
-                        "className": "text-foreground text-sm font-medium"
-                      },
-                      "content": "$t:admin.mcp.tools.actions"
-                    },
-                    {
-                      "type": "list",
-                      "props": {
-                        "className": "bg-card text-card-foreground overflow-hidden rounded-xl ring-1 ring-foreground/10 divide-border divide-y"
-                      },
-                      "dataSource": {
-                        "system": {
-                          "endpoint": "/api/admin/mcp/tools",
-                          "rowsKey": "tools",
-                          "idKey": "name",
-                          "query": {
-                            "category": "action"
-                          }
-                        }
-                      },
-                      "children": [
-                        {
-                          "type": "container",
-                          "key": "mcp-tools-section-3-1",
                           "element": "div",
                           "props": {
                             "className": "flex flex-col gap-0.5 px-3 py-2"

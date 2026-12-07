@@ -49,18 +49,19 @@
  */
 
 import { Cron, DateTime, Effect, Result } from 'effect'
+import { ProcessEnv } from '@/application/ports/services/process-env'
 import { agentScheduleResponseSchema } from '@/domain/models/api/agents/agents'
 import { ApiErrorCode } from '@/domain/models/api/error'
 import { isAiProviderConfigured } from '@/domain/models/process-env/ai/ai-providers'
-import { releaseConcurrencySlot } from '@/infrastructure/ai/agents/agent-limits'
 import { resolveOperatorTimezone } from '@/infrastructure/process/operator-timezone'
 import { checkTriggerPermission } from '@/presentation/api/agents/agent-trigger-guard'
 import { agentCallRefusalResponse } from '@/presentation/api/runtime/agent-call-refusal'
 import { agentNotFound, findAgent } from '@/presentation/api/runtime/agent-lookup'
 import { errorBody } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import { answerFailures, runHandlerEffect, shapedJson } from '@/presentation/api/runtime/run-effect'
-import { chargeRun, checkExecutionGates, checkLimitGates } from './agent-execution-gates'
+import { chargeRun, checkExecutionGates, withinLimitGates } from './agent-execution-gates'
 import { scheduledAgentTask } from './agent-schedule-runner'
 import { answerCompleted, answerPendingApproval } from './approval-presenter'
 import { agentAllowanceRefusal, memberTurnCharge } from './member-allowance-gate'
@@ -114,7 +115,7 @@ const handleGetSchedule = (app: App | undefined) => (c: Context) =>
         const { agent, schedule } = target
 
         // An omitted zone is the operator timezone (SOVRIUM_TIMEZONE, UTC when unset).
-        const timezone = schedule.timezone ?? resolveOperatorTimezone(process.env)
+        const timezone = schedule.timezone ?? resolveOperatorTimezone(requestEnv(c))
         return shapedJson(
           c,
           {
@@ -147,7 +148,7 @@ const triggerWithinSlot = (
     const chargeMember = yield* memberTurnCharge(agent, getSessionContext(c)?.userId)
     const outcome = yield* scheduledAgentTask(agent, taskPrompt, app, chargeMember)
     // The gates only asked; a run whose actions charged nothing is charged once.
-    if (outcome.actionsCharged === 0) chargeRun(agent)
+    if (outcome.actionsCharged === 0) yield* chargeRun(agent)
     if (outcome.kind === 'refused') return agentCallRefusalResponse(c, outcome.refused)
     if (outcome.kind === 'pending_approval') {
       return answerPendingApproval(c, outcome.approvalId, agent.name)
@@ -165,7 +166,7 @@ const triggerProgram = (c: Context, app: App | undefined) =>
     // declared and discoverable but not runnable. Degrade with 503 rather than
     // calling an unreachable provider and then reporting `completed` for a run
     // that never happened.
-    if (!isAiProviderConfigured(process.env)) {
+    if (!isAiProviderConfigured(yield* ProcessEnv)) {
       return c.json(
         errorBody({
           error: 'AI provider not configured — the assistant is currently unavailable.',
@@ -179,20 +180,20 @@ const triggerProgram = (c: Context, app: App | undefined) =>
     // Both gates ASK without counting: each action the run takes is charged as
     // it passes the agent's own gates, and an action-less run is charged once
     // after it (`chargeRun`) — so a run's first action is never counted twice.
-    const gateResponse = checkExecutionGates(c, agent, { record: false })
+    const gateResponse = yield* checkExecutionGates(c, agent, { record: false })
     if (gateResponse) return gateResponse
 
     // A member past her allowance (`limits.perMember`) → 429 before the provider is called.
     const overAllowance = yield* agentAllowanceRefusal(c, app ?? {}, agent)
     if (overAllowance) return overAllowance
 
-    // Operational budget → 202 `queued` (SCHEDULE-011). Claims a concurrency
-    // slot when it lets the run through.
-    const limitGate = checkLimitGates(c, agent, { record: false })
-    if (limitGate) return limitGate
-
-    return yield* triggerWithinSlot(c, agent, { taskPrompt: schedule.taskPrompt, app }).pipe(
-      Effect.ensuring(Effect.sync(() => releaseConcurrencySlot(agent.name)))
+    // Operational budget → 202 `queued` (SCHEDULE-011). Holds a concurrency
+    // slot for the run when it lets the run through.
+    return yield* withinLimitGates(
+      c,
+      agent,
+      { record: false },
+      triggerWithinSlot(c, agent, { taskPrompt: schedule.taskPrompt, app })
     )
   })
 

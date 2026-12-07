@@ -18,8 +18,9 @@
  * its own; closing the dialog gives the focus back to the button.
  */
 
-import { useQuery } from '@tanstack/react-query'
 import { lazy, Suspense, useCallback, useRef, useState, type ReactElement } from 'react'
+import { readAddress } from '../runtime/island-read'
+import { usePlannedQuery } from '../runtime/planned-query'
 import { renderToast } from '../runtime/toast'
 import type { ShareWords } from './record-drawer-share'
 import type { ShareList } from './record-drawer-share-requests'
@@ -31,7 +32,7 @@ const BUTTON =
 
 async function probeShares(table: string, recordId: string): Promise<ShareList | null> {
   const path = `/api/tables/${encodeURIComponent(table)}/records/${encodeURIComponent(recordId)}/shares`
-  const res = await fetch(path, { credentials: 'include' })
+  const res = await readAddress(path)
   return res.ok ? ((await res.json()) as ShareList) : null
 }
 
@@ -51,8 +52,10 @@ export function ShareControl(props: ShareControlProps): ReactElement | null {
   const [open, setOpen] = useState(false)
   const [lost, setLost] = useState(false)
   const button = useRef<HTMLButtonElement | null>(null)
-  const { data } = useQuery({
+  const { data } = usePlannedQuery({
     queryKey: ['sovrium', 'record-shares', table, recordId],
+    // A record's shares are no table's rows: the Share dialog refreshes them itself.
+    meta: { reads: [], class: 'derived' },
     queryFn: () => probeShares(table, recordId),
     enabled: dialog !== undefined,
   })

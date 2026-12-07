@@ -84,7 +84,7 @@ export const invitationStoreOver = (
 ): InvitationStore =>
   invitationStoreOn(database.client, database.dialect.kind, {
     eraseProvisionedAccount: eraseAccountOf(database, app),
-    banAccount: (userId) => banAndSignOut(database.client, userId),
+    banAccount: (userId) => banAndSignOut(database.client, database.dialect, userId),
   })
 
 const invitationStoreOn = (

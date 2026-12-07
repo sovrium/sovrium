@@ -26,6 +26,7 @@ import {
 } from '@/domain/models/app/pages/page-ai-action-service'
 import { isQueryView } from '@/domain/models/app/tables/views/view-read-service'
 import { isAiProviderConfigured } from '@/domain/models/process-env/ai/ai-providers'
+import { renderEnv } from '@/presentation/render/page/render-env'
 import { writeGateRoles } from './write-permission-gates'
 import type { OpenImportGateContext } from './open-import-gate'
 
@@ -96,7 +97,7 @@ const agentLends = (
   target: AiActionTarget
 ): boolean => {
   const agent = ctx.app.agents?.find((candidate) => candidate.name === action.agent)
-  return agent?.enabled !== false && agent?.tools?.tables.includes(target.table.name) === true
+  return agent?.enabled !== false && agent?.tools?.tables?.includes(target.table.name) === true
 }
 
 /**
@@ -128,6 +129,6 @@ export function isOpenAiActionAdmitted(node: unknown, ctx: OpenImportGateContext
   const action = openAiAction(node)
   if (action === undefined) return true
   if (ctx.session === undefined || ctx.granted !== undefined) return false
-  if (!isAiProviderConfigured(process.env)) return false
+  if (!isAiProviderConfigured(renderEnv())) return false
   return actionAdmits(action, ctx, writeGateRoles(ctx.session))
 }

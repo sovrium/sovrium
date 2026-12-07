@@ -6,6 +6,7 @@
  */
 
 import { Effect } from 'effect'
+import { forgettingImageVariants } from '@/application/use-cases/buckets/image-variants'
 import {
   autosaveFormDraftProgram,
   autosavesDrafts,
@@ -31,10 +32,10 @@ import {
   splitResumeStep,
   validResumeStep,
 } from '@/domain/models/app/forms/form-resume-step-service'
+import { FORM_RETURN_PARAM } from '@/domain/models/app/forms/submission-ledger-service'
 import { hashAccessToken, issueAccessToken } from '@/infrastructure/forms/access-token'
 import { hashIp, resolveIpHashSalt } from '@/infrastructure/forms/ip-hash'
 import { createSlidingWindowLimiter } from '@/infrastructure/process/sliding-window-limiter'
-import { evictTransformCacheForKey } from '@/infrastructure/storage/transform-cache'
 import {
   denyFormAccess,
   evaluateFormAccessForRequest,
@@ -107,6 +108,12 @@ export const editPathOf = (formName: string, token: string): string =>
   `/forms/${encodeURIComponent(formName)}/edit/${token}`
 
 /**
+ * A token page's post names the page it comes back to: the page sends no
+ * referrer, so a post without JavaScript could not find its way back otherwise.
+ */
+const returningTo = (page: string): string => `${FORM_RETURN_PARAM}=${encodeURIComponent(page)}`
+
+/**
  * `GET /forms/:name?resume=<token>`: the saved answers and a form that posts
  * back with the token (so the submit consumes the draft) — or, for an
  * expired, used or unknown token, the same notice and an empty form.
@@ -119,7 +126,8 @@ export const resolveResumeLink = (c: Context, form: Readonly<Form>) =>
     if (saved === undefined) return { unavailable: true } satisfies FormLinkState
     return {
       ...reopenAt(c, form, saved),
-      action: `/api/forms/${encodeURIComponent(form.name)}/submissions?resume=${encodeURIComponent(token)}`,
+      // Back to the form without the spent link, never to the token's address.
+      action: `/api/forms/${encodeURIComponent(form.name)}/submissions?resume=${encodeURIComponent(token)}&${returningTo(`/forms/${encodeURIComponent(form.name)}`)}`,
     } satisfies FormLinkState
   })
 
@@ -153,6 +161,8 @@ export const handleGetEditPage = <E>(
   runFormProgram(
     c,
     Effect.gen(function* () {
+      // The token is in the address: every answer here, a dead link's included, sends no referrer.
+      c.header('Referrer-Policy', 'no-referrer')
       const form = yield* servedFormOf(c, app, c.req.param('name') ?? '', 'keep')
       const token = c.req.param('token') ?? ''
       if (form?.editAfterSubmit === undefined) return yield* answerNotFound(c)
@@ -166,7 +176,7 @@ export const handleGetEditPage = <E>(
       if (row === undefined) return yield* answerNotFound(c)
       return yield* respond(form, {
         answers: answersFromLedgerData(form, row.data),
-        action: `/api/forms/${encodeURIComponent(form.name)}/submissions/edit/${token}`,
+        action: `/api/forms/${encodeURIComponent(form.name)}/submissions/edit/${token}?${returningTo(editPathOf(form.name, token))}`,
         editing: true,
       })
     })
@@ -231,14 +241,13 @@ export const handleEditSubmission = (
       })
       if (uploaded instanceof Response) return uploaded
       const result = yield* Effect.result(
-        editFormSubmissionProgram({
+        forgettingImageVariants(editFormSubmissionProgram)({
           app,
           formName: form.name,
           form: offered,
           tokenHash,
           body: uploaded,
           lang: c.req.query('lang'),
-          forgetDerivedVariants: evictTransformCacheForKey,
         })
       )
       if (result._tag === 'Failure') {

@@ -33,7 +33,7 @@ export interface WriteOnlyControlWarning {
 
 /** The release that deprecates the shape, and the one that will refuse it. */
 const DEPRECATED_IN = '0.48.0'
-const REMOVED_IN = '0.49.0'
+const REMOVED_IN = '0.50.0'
 
 /** Every object under `value`, itself included, at any depth. */
 const objectsUnder = (value: unknown): readonly Node[] => {

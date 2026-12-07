@@ -1,8 +1,9 @@
 # The assistant on the team's Assistant page. It answers "how do I…" questions
 # about running the site from the Sovrium manual this binary carries, and
 # questions about the site's own content from the posts, case studies,
-# services and team. It only reads, and it acts with the `editor` role, so it
-# never reads more than an editor. Only the team may ask it
+# services and team. In a chat it acts as the person asking, so it never
+# reads more than she may, and its prompt keeps it to reading; its `role` and
+# `tools` bind a run with nobody chatting. Only the team may ask it
 # (`permissions.trigger`). The agent has no model of its own: it asks the
 # model the server names in AI_MODEL (or the provider's default, such as a
 # local Ollama model).

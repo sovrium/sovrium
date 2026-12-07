@@ -39,6 +39,7 @@
 
 import { Effect } from 'effect'
 import { decodeSafe } from '@/domain/kernel/config-parsing/decode'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { toSafeAssetUrl } from '@/domain/kernel/url/asset-url-safety'
 import { embedChatRequestSchema, embedChatResponseSchema } from '@/domain/models/api/agents/agents'
 import { ApiErrorCode } from '@/domain/models/api/error'
@@ -63,9 +64,11 @@ import { isOwnOrigin } from '@/presentation/api/middleware/cross-site-request-gu
 import { nonJsonBodyRefusal } from '@/presentation/api/middleware/json-body'
 import { agentCallRefusalResponse } from '@/presentation/api/runtime/agent-call-refusal'
 import { errorBody, notFound } from '@/presentation/api/runtime/auth-helpers'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import { answerFailures, runHandlerEffect, shapedJson } from '@/presentation/api/runtime/run-effect'
 import { agentEmbedWidgetPage } from '@/presentation/render/page/agent-embed-widget-page'
 import { agentEmbedLauncherScript } from '@/presentation/render/scripts/agent-embed-launcher-script'
+import type { ProcessEnvShape } from '@/application/ports/services/process-env'
 import type { EmbedChatRequest } from '@/domain/models/api/agents/agents'
 import type { App } from '@/domain/models/app'
 import type { Agent } from '@/domain/models/app/agents/agent'
@@ -111,7 +114,7 @@ const fromOwnWidget = (c: Context): boolean => {
  * summary and drafts routes read).
  */
 const embeddedAgent = (c: Context, agents: EmbeddedAgents): Agent | undefined =>
-  isAiProviderConfigured(process.env) ? agents.get(c.req.param('name') ?? '') : undefined
+  isAiProviderConfigured(requestEnv(c)) ? agents.get(c.req.param('name') ?? '') : undefined
 
 /** A `lang` the launcher passed on: a primary language subtag, or nothing. */
 const requestedLang = (c: Context): string | undefined => {
@@ -158,7 +161,7 @@ const serveLauncher = (c: Context, agents: EmbeddedAgents): Response =>
   c.body(
     agentEmbedLauncherScript(
       Object.fromEntries(
-        (isAiProviderConfigured(process.env) ? [...agents.values()] : []).flatMap((agent) => {
+        (isAiProviderConfigured(requestEnv(c)) ? [...agents.values()] : []).flatMap((agent) => {
           const path = widgetPath(agent)
           return path === undefined ? [] : [[agent.name, { title: titleOf(agent), path }]]
         })
@@ -222,16 +225,11 @@ const readTurn = async (
   const text = await c.req.text().catch(() => undefined)
   if (text === undefined) return badRequest('The request body could not be read.')
   if (new TextEncoder().encode(text).byteLength > EMBED_BODY_MAX_BYTES) return tooLarge()
-  const raw = ((): unknown => {
-    try {
-      return JSON.parse(text)
-    } catch {
-      return undefined
-    }
-  })()
+  const raw = parseJsonText(text)
   const decoded = decodeSafe(embedChatRequestSchema)(raw)
   if (!decoded.success) return badRequest(decoded.error.message)
-  const limit = resolveChatErrorConfig().maxMessageLength ?? EMBED_DEFAULT_MESSAGE_LENGTH
+  const limit =
+    resolveChatErrorConfig(requestEnv(c)).maxMessageLength ?? EMBED_DEFAULT_MESSAGE_LENGTH
   const texts = [decoded.data.message, ...(decoded.data.history ?? []).map((turn) => turn.text)]
   return texts.some((written) => written.length > limit)
     ? badRequest(`Message exceeds the maximum length of ${String(limit)} characters.`)
@@ -284,14 +282,14 @@ const handleTurn = async (
  * Chain the embedded agents' launcher, widget pages and turn route, when the
  * app embeds an agent and the operator named an origin; otherwise nothing.
  */
-export function chainAgentEmbedRoutes(honoApp: Hono, app: App): Hono {
+export function chainAgentEmbedRoutes(honoApp: Hono, app: App, env: ProcessEnvShape): Hono {
   // A disabled agent is not embedded: no widget page, no launcher entry, no turn.
   const agents: EmbeddedAgents = new Map(
     (app.agents ?? [])
       .filter((agent) => isEmbeddedAgent(agent) && agent.enabled !== false)
       .map((agent) => [agent.name, agent])
   )
-  const origins = agentEmbedOriginsOf(process.env)
+  const origins = agentEmbedOriginsOf(env)
   if (agents.size === 0 || origins.length === 0) return honoApp
   // One window per route chain: `serverMode: 'inprocess'` boots many servers in one process.
   const anonLimit = createAiAnonRateLimit()

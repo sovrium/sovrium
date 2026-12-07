@@ -6,6 +6,7 @@
  */
 
 import { sql } from 'drizzle-orm'
+import { parseJsonOr } from '@/domain/kernel/format/json-text'
 import { toFiniteCount } from '@/domain/kernel/sql/count-coercion'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import type {
@@ -45,14 +46,8 @@ const toApiStatus = (status: string): 'success' | 'failed' =>
  * routes redact a header set by name, which an unparsed string slips past.
  * Text that does not parse is returned as it came.
  */
-const headersOf = (stored: unknown): unknown => {
-  if (typeof stored !== 'string') return stored
-  try {
-    return JSON.parse(stored) as unknown
-  } catch {
-    return stored
-  }
-}
+const headersOf = (stored: unknown): unknown =>
+  typeof stored === 'string' ? parseJsonOr(stored, stored) : stored
 
 /** Map a raw `_webhook_deliveries` row to a {@link DeliveryLogEntry}. */
 const mapRow = (row: RawDeliveryRow): DeliveryLogEntry => ({

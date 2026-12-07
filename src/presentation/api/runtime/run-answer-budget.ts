@@ -29,10 +29,8 @@ const ANSWER_MARGIN_MS = 2000
 /** Never shorter than this, so a narrow guard still lets a quick run answer in full. */
 const MIN_ANSWER_BUDGET_MS = 1000
 
-/** The time budget, in milliseconds, under the environment's guards (8 s by default). */
-export const runAnswerBudgetMs = (
-  env: Readonly<Record<string, string | undefined>> = process.env
-): number => {
+/** The time budget, in milliseconds, under the guards `env` sets (8 s by default). */
+export const runAnswerBudgetMs = (env: Readonly<Record<string, string | undefined>>): number => {
   const guardMs = resolveRequestIdleTimeoutSeconds(env) * 1000
   const apiTimeoutMs = parsePositiveIntEnv(env['API_TIMEOUT_MS']) ?? DEFAULT_API_TIMEOUT_MS
   return Math.max(MIN_ANSWER_BUDGET_MS, Math.min(guardMs, apiTimeoutMs) - ANSWER_MARGIN_MS)

@@ -189,7 +189,7 @@ export interface CallerCapabilityGateInput {
    * Each is a conjunction of an app half and an env half
    * (`resolveRuntimeCapabilities`), and the env half is what keeps it out of
    * the gate: resolving it once per request at the filter-pipeline entry is
-   * what lets every case below be unit-tested without an ambient `process.env`,
+   * what lets every case below be unit-tested without an ambient environment,
    * and what keeps `appRequiresAi`'s whole-tree walk off the per-node
    * recursion. The shape mirrors {@link grantedCapabilities} for the same
    * reason — the layer above holds a fact the renderer does not.
@@ -323,7 +323,7 @@ function queryGateMet(
  * ─── WHY THE ANSWER ARRIVES RESOLVED ───────────────────────────────────────
  *
  * The env half is read ONCE PER REQUEST by the caller, never here. A gate
- * reaching for `process.env` mid-render cannot be unit-tested per case.
+ * reaching for the environment mid-render cannot be unit-tested per case.
  *
  * ─── WHY EXCLUSION ─────────────────────────────────────────────────────────
  *
@@ -383,5 +383,5 @@ function gateColumns(node: object, ctx: GateContext): object {
     return capability === undefined || holdsCapability(ctx, capability)
   })
   if (kept.length === columns.length) return node
-  return { ...(node as Record<string, unknown>), columns: kept }
+  return { ...node, columns: kept }
 }

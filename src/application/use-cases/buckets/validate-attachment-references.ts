@@ -41,6 +41,7 @@
  */
 
 import { Data, Effect } from 'effect'
+import { ProcessEnv } from '@/application/ports/services/process-env'
 import {
   isStorageObjectNotFound,
   StorageService,
@@ -55,7 +56,10 @@ import {
   type BucketFileFacts,
 } from '@/domain/models/app/buckets/bucket-file-rule-service'
 import { isAttachmentFieldType } from '@/domain/models/app/tables/field-type-classifier-service'
-import { isFilePublic } from '@/domain/models/process-env/storage/storage-public-access'
+import {
+  isFilePublic,
+  resolveStoragePublicAccess,
+} from '@/domain/models/process-env/storage/storage-public-access'
 import { logError } from '@/infrastructure/logging'
 import {
   bucketForField,
@@ -104,7 +108,7 @@ export interface AttachmentWriter {
  * A column bound to a bucket the config cannot resolve refuses.
  */
 const writerMayDownload = (
-  input: Readonly<ValidateAttachmentReferencesInput>,
+  input: Readonly<JudgedReferencesInput>,
   bucketName: string,
   key: string
 ): boolean => {
@@ -161,7 +165,7 @@ const cataloguedFacts = (
  * as nobody keeps its own rule ("stored by this run"). No condition admits.
  */
 const writerPassesCondition = (
-  input: Readonly<ValidateAttachmentReferencesInput>,
+  input: Readonly<JudgedReferencesInput>,
   bucketName: string,
   facts: BucketFileFacts | undefined
 ) => {
@@ -187,10 +191,7 @@ const writerPassesCondition = (
 }
 
 /** Every reference in one column; `true` when all of them are admissible. */
-const columnReferencesAdmissible = (
-  input: Readonly<ValidateAttachmentReferencesInput>,
-  fieldName: string
-) => {
+const columnReferencesAdmissible = (input: Readonly<JudgedReferencesInput>, fieldName: string) => {
   const bucketName = bucketForField(input.scope, fieldName)
   const keys = newAttachmentReferences(fieldName, input.fields, input.held ?? [])
   return Effect.forEach(keys, (key) =>
@@ -215,8 +216,6 @@ export interface ValidateAttachmentReferencesInput {
   readonly scope: AttachmentScope
   readonly fields: Readonly<Record<string, unknown>>
   readonly writer: AttachmentWriter
-  /** The operator's `STORAGE_PUBLIC_PATHS` / `STORAGE_DEFAULT_ACCESS` toggles. */
-  readonly publicAccess: StoragePublicAccess
   /** Columns whose values this request uploaded itself (multipart forms). */
   readonly exemptFields?: ReadonlySet<string>
   /**
@@ -228,10 +227,20 @@ export interface ValidateAttachmentReferencesInput {
 }
 
 /**
+ * {@link ValidateAttachmentReferencesInput} with the operator's
+ * `STORAGE_PUBLIC_PATHS` / `STORAGE_DEFAULT_ACCESS` toggles, as `ProcessEnv`
+ * holds them.
+ */
+type JudgedReferencesInput = ValidateAttachmentReferencesInput & {
+  readonly publicAccess: StoragePublicAccess
+}
+
+/**
  * Refuse a write whose attachment columns reference a file outside the column's
  * bucket or outside the writer's reach. Only columns the payload SUPPLIES are
  * inspected, which is what keeps a partial update of a row holding a seeded or
- * legacy reference writable through its other columns.
+ * legacy reference writable through its other columns. A public file is
+ * judged by the operator's storage toggles, read from `ProcessEnv`.
  */
 export const validateAttachmentReferences = (
   input: Readonly<ValidateAttachmentReferencesInput>
@@ -240,22 +249,25 @@ export const validateAttachmentReferences = (
   AttachmentReferenceRefused | AttachmentStorageUnavailable,
   StorageService | AuthRepository | DataSourceRepository
 > =>
-  Effect.forEach(
-    referenceColumnsOf(input.scope).filter(
-      (name) => name in input.fields && input.exemptFields?.has(name) !== true
-    ),
-    (name) =>
-      columnReferencesAdmissible(input, name).pipe(
-        Effect.flatMap((admissible) =>
-          admissible
-            ? Effect.void
-            : Effect.fail(
-                new AttachmentReferenceRefused({
-                  message: ATTACHMENT_REFERENCE_REFUSAL,
-                  field: name,
-                })
-              )
-        )
+  Effect.flatMap(ProcessEnv, (env) => {
+    const judged = { ...input, publicAccess: resolveStoragePublicAccess(env) }
+    return Effect.forEach(
+      referenceColumnsOf(input.scope).filter(
+        (name) => name in input.fields && input.exemptFields?.has(name) !== true
       ),
-    { discard: true }
-  ).pipe(Effect.withSpan('attachments.validate-references'))
+      (name) =>
+        columnReferencesAdmissible(judged, name).pipe(
+          Effect.flatMap((admissible) =>
+            admissible
+              ? Effect.void
+              : Effect.fail(
+                  new AttachmentReferenceRefused({
+                    message: ATTACHMENT_REFERENCE_REFUSAL,
+                    field: name,
+                  })
+                )
+          )
+        ),
+      { discard: true }
+    )
+  }).pipe(Effect.withSpan('attachments.validate-references'))

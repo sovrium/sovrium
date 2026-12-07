@@ -62,6 +62,30 @@ export type AccountActRecord = {
   readonly userId: string
 }
 
+/**
+ * Which act ended a person's connections to OAuth clients, as the audit trail
+ * names it (`ai_client.disconnected`'s `metadata.cause`).
+ */
+export type OAuthEndingCause =
+  | 'disconnected'
+  | 'operator'
+  | 'ban'
+  | 'unban'
+  | 'password_reset'
+  | 'password_change'
+  | 'password_set'
+  | 'two_factor_enabled'
+  | 'invitation_revoked'
+  | 'invitation_declined'
+
+/** An act that ends every connection an account holds, and who did it. */
+export type OAuthConnectionEnding = {
+  readonly userId: string
+  readonly cause: OAuthEndingCause
+  /** The account that did the act; absent when none is known, recorded as the system's act. */
+  readonly actorId: string | undefined
+}
+
 /** One auth event, as the hooks that observed it hand it to the app's automations. */
 export interface AuthEventDispatch {
   readonly app: App
@@ -80,7 +104,7 @@ export interface AuthHookPolicies {
   readonly writeUserRole: (userId: string, role: string) => Promise<void>
   readonly recordRoleChange: (input: RoleChangeRecord) => Promise<void>
   readonly recordImpersonation: (input: ImpersonationRecord) => Promise<void>
-  /** Whether the account is banned now; `undefined` when unreadable. */
+  /** Whether the account is banned now; `undefined` when absent. REJECTS when unreadable. */
   readonly isUserBanned: (userId: string) => Promise<boolean | undefined>
   readonly recordBan: (input: BanRecord) => Promise<void>
   readonly recordUnban: (input: AccountActRecord) => Promise<void>
@@ -103,6 +127,33 @@ export interface AuthHookPolicies {
    * when it took the place of a confirmed number; never a number.
    */
   readonly recordPhoneNumberConfirmed: (userId: string, replaced: boolean) => Promise<void>
+  /**
+   * End every connection the account holds to an OAuth client: its consents
+   * removed, its refresh tokens and stored access tokens deleted, each ended
+   * connection put on the audit trail with the ending's cause and actor. Run
+   * when an administrator bans the account and when its password is reset or
+   * set by an administrator. REJECTS when it cannot end them, so a failure is
+   * never a silent connection left standing; a failed audit write never rejects.
+   */
+  readonly endOAuthConnections: (ending: OAuthConnectionEnding) => Promise<void>
+  /**
+   * Record a person's answer on the consent screen to the client `clientId`:
+   * allowed or refused. Never rejects.
+   */
+  readonly recordOAuthConsentAnswer: (input: {
+    readonly userId: string
+    readonly clientId: string
+    readonly allowed: boolean
+  }) => Promise<void>
+  /**
+   * Record a refresh token of the account's connection to `clientId` that the
+   * token endpoint refused and removed because the connection had ended.
+   * Never rejects.
+   */
+  readonly recordOAuthRefreshRefused: (input: {
+    readonly userId: string
+    readonly clientId: string
+  }) => Promise<void>
   /** Start the app's `auth` automations for an event. Never rejects. */
   readonly dispatchAuthEvent: (input: AuthEventDispatch) => Promise<void>
 }

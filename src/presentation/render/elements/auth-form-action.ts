@@ -154,9 +154,12 @@ export function resolveOnSuccessRedirect(
   action: AuthFormAction,
   landingPath?: string
 ): string | undefined {
+  // A code form: where the waiting sign-in was headed wins over its own destination,
+  // as the way back a sign-in page carries wins over the sign-in form's.
+  const kept = action._twoFactor?.destination
+  if (kept !== undefined) return kept
   if (action.onSuccess?.type === 'role-landing') return landingPath
-  // A code form naming no destination: where the waiting sign-in was headed.
-  const named = action.onSuccess?.navigate ?? action._twoFactor?.destination
+  const named = action.onSuccess?.navigate
   const mailedLink = (action.method ?? 'login') === 'login' && action.strategy === 'magicLink'
   return named ?? (mailedLink ? landingPath : undefined)
 }

@@ -11,7 +11,7 @@
  * **Bundled into a single `validateAllAgentApprovalRules` helper** to keep the
  * AppSchema `.pipe()` chain short (TypeScript's deep-instantiation depth limit
  * is hit when too many `Schema.filter` calls stack on top of `Schema.Struct`).
- * Same pattern as `validateAllFormsReferences` and `validateAllAiAccessRules`.
+ * Same pattern as `validateAllFormsReferences`.
  *
  * The helper uses loose-typed parameters (rather than the App type) to prevent
  * `Schema.filter` from narrowing the App type to `never` via predicate

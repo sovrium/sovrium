@@ -6,6 +6,7 @@
  */
 
 import vm from 'node:vm'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 
 /**
  * The SEALED realm a read model's code runs in, inside its worker
@@ -143,21 +144,17 @@ const hostCallOf =
 
 /** Read the realm's report: text, or nothing a run could have meant. */
 const readOutcome = (report: string): SealedOutcome => {
-  try {
-    const parsed = JSON.parse(report) as {
-      readonly ok?: unknown
-      readonly json?: unknown
-      readonly error?: unknown
-    }
-    return parsed.ok === true && typeof parsed.json === 'string'
-      ? { ok: true, json: parsed.json }
-      : {
-          ok: false,
-          error: typeof parsed.error === 'string' ? parsed.error : 'the read model failed',
-        }
-  } catch {
+  const parsed = parseJsonText(report)
+  // `null` reads as text that is not JSON, as it did when reading its fields threw.
+  if (parsed === undefined || parsed === null) {
     return { ok: false, error: 'the read model answered something that is not JSON' }
   }
+  const fields: Readonly<Record<string, unknown>> =
+    typeof parsed === 'object' ? (parsed as Readonly<Record<string, unknown>>) : {}
+  const { ok, json, error } = fields
+  return ok === true && typeof json === 'string'
+    ? { ok: true, json }
+    : { ok: false, error: typeof error === 'string' ? error : 'the read model failed' }
 }
 
 /**

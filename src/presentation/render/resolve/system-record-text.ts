@@ -17,6 +17,7 @@ import {
 } from '@/domain/models/app/tables/record-text-service'
 import { parseSovriumTimezone } from '@/domain/models/process-env/timezone'
 import { renderNow } from '@/presentation/render/page/render-clock'
+import { renderEnv } from '@/presentation/render/page/render-env'
 import type { ReadEndpointRows } from '@/application/ports/services/page-endpoint-reads'
 import type { RecordTextContext } from '@/presentation/render/props/record-value-format'
 
@@ -35,7 +36,7 @@ export const systemRecordWithText = (
     ? record
     : withRecordTextFields(
         record,
-        isoDateTextFieldsOf(record, parseSovriumTimezone(process.env).zoneId),
+        isoDateTextFieldsOf(record, parseSovriumTimezone(renderEnv()).zoneId),
         context.locale,
         renderNow()
       )
@@ -52,6 +53,4 @@ export const rowsWithText = (
   fetchSystemRows === undefined
     ? undefined
     : async (endpoint, rowsKey) =>
-        (await fetchSystemRows(endpoint, rowsKey)).map(
-          (row) => systemRecordWithText(row, context) as Record<string, unknown>
-        )
+        (await fetchSystemRows(endpoint, rowsKey)).map((row) => systemRecordWithText(row, context))

@@ -15,6 +15,8 @@ import {
 import { ApiErrorCode } from '@/domain/models/api/error'
 import { isSystemAgentName, SYSTEM_AGENT_NAME } from '@/domain/models/app/agents/agent-identity'
 import { isAiProviderConfigured } from '@/domain/models/process-env/ai/ai-providers'
+import { mcpHttpToolsMountedIn } from '@/domain/models/process-env/mcp-http-tools'
+import { mcpMountPathOf } from '@/domain/models/process-env/mcp-mount-path'
 import { checkTriggerPermission } from '@/presentation/api/agents/agent-trigger-guard'
 import { withChatTurnReads } from '@/presentation/api/agents/chat-reader-rows'
 import { agentBoundChatTurn } from '@/presentation/api/agents/chat-routes'
@@ -25,8 +27,10 @@ import {
 import { agentNotFound } from '@/presentation/api/runtime/agent-lookup'
 import { errorBody, notFoundBody } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import { answerFailures, runHandlerEffect, shapedJson } from '@/presentation/api/runtime/run-effect'
 import type { McpServerStatus } from '@/application/ports/services/mcp-client'
+import type { ProcessEnvShape } from '@/application/ports/services/process-env'
 import type { App } from '@/domain/models/app'
 import type { Context, Hono } from 'hono'
 
@@ -35,9 +39,9 @@ import type { Context, Hono } from 'hono'
  *
  * Routes registered here:
  *
- *   GET  /api/ai/mcp/server/status   — JSON body when MCP server is enabled
- *                                      (MCP_SERVER_ENABLED or MCP_ENABLED), 404
- *                                      when both are unset / disabled.
+ *   GET  /api/ai/mcp/server/status   — JSON body when the MCP route is
+ *                                      mounted (MCP on, over streamable-http),
+ *                                      404 otherwise, as the route itself.
  *   GET  /api/ai/mcp/client/status   — Per declared server (`MCP_CLIENT_SERVERS`):
  *                                      its name, address, `authType`, and the
  *                                      state of its session — `connected` with
@@ -98,14 +102,11 @@ interface AgentChatRequestBody {
   readonly sessionId?: unknown
 }
 
-const isTruthyEnvFlag = (value: string | undefined): boolean =>
-  value === 'true' || value === 'TRUE' || value === '1'
-
-const isMcpServerEnabled = (env: NodeJS.ProcessEnv): boolean =>
-  isTruthyEnvFlag(env.MCP_SERVER_ENABLED) || isTruthyEnvFlag(env.MCP_ENABLED)
+/** Enabled exactly where the MCP route answers: the mount's own question. */
+const isMcpServerEnabled = (env: ProcessEnvShape): boolean => mcpHttpToolsMountedIn(env)
 
 const handleServerStatus = (c: Context): Response => {
-  const { env } = process
+  const env = requestEnv(c)
   if (!isMcpServerEnabled(env)) {
     return c.json(
       {
@@ -117,8 +118,8 @@ const handleServerStatus = (c: Context): Response => {
   }
   const body: ServerStatusBody = {
     enabled: true,
-    transport: env.MCP_TRANSPORT ?? 'streamable-http',
-    mountPath: env.MCP_MOUNT_PATH ?? '/mcp',
+    transport: 'streamable-http',
+    mountPath: mcpMountPathOf(env),
   }
   return shapedJson(c, body, mcpServerStatusSchema)
 }
@@ -226,7 +227,7 @@ const chatRefusal = (c: Context, app: App | undefined, name: string) =>
       const triggerRefusal = yield* checkTriggerPermission(c, agent, app)
       if (triggerRefusal) return triggerRefusal
     }
-    return isAiProviderConfigured(process.env) ? undefined : providerUnavailable(c)
+    return isAiProviderConfigured(requestEnv(c)) ? undefined : providerUnavailable(c)
   })
 
 /**
@@ -271,8 +272,8 @@ const handleAgentChat = (app: App | undefined) => (c: Context) =>
  *
  * Always registered: when the relevant env vars are unset, handlers return
  * 404 so the API shape stays stable across configurations. The MCP server
- * route itself (`/mcp`) is mounted separately by `setupMcpRoutes` and is
- * gated by `MCP_ENABLED`.
+ * route itself (`/mcp`) is mounted separately by `setupMcpRoutes`; the server
+ * status answers the same question it does.
  *
  * @param app — Optional app schema. When present, the agent chat handler
  *   resolves the agent from `app.agents`. When absent, chat requests for any

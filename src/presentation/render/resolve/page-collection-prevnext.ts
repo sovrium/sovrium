@@ -30,6 +30,7 @@
  * deterministic across runs without requiring a schema change.
  */
 
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import {
   componentField,
   entryAsComponent,
@@ -274,7 +275,8 @@ function substituteCollectionInProps(
       typeof value === 'string' ? fill(value) : value,
     ])
   )
-  return holdAddresses(props, filled, fill, COLLECTION_NAMESPACE) as Record<string, unknown>
+  const held = holdAddresses(props, filled, fill, COLLECTION_NAMESPACE)
+  return isRecord(held) ? held : filled
 }
 
 /**

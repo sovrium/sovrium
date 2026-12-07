@@ -5,14 +5,15 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import type { DrawerFieldAccess } from './resolve-record-drawer-access'
 
 /** The field a footer action's `visibleWhen` reads, when it reads one. */
 const conditionFieldOf = (action: unknown): string | undefined => {
-  if (typeof action !== 'object' || action === null) return undefined
-  const condition = (action as Readonly<Record<string, unknown>>)['visibleWhen']
-  if (typeof condition !== 'object' || condition === null) return undefined
-  const { field } = condition as Readonly<Record<string, unknown>>
+  if (!isRecord(action)) return undefined
+  const condition = action['visibleWhen']
+  if (!isRecord(condition)) return undefined
+  const { field } = condition
   return typeof field === 'string' ? field : undefined
 }
 

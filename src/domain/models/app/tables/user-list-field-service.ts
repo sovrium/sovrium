@@ -16,6 +16,7 @@
  * less its repeats — whichever door it came through.
  */
 
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { filterWithFieldLiterals } from './checkbox-literal-service'
 import { normalizeDateValuesIn } from './empty-date-service'
 
@@ -53,16 +54,8 @@ const entriesOf = (value: unknown): readonly unknown[] | undefined => {
   if (typeof value !== 'string') return undefined
   const trimmed = value.trim()
   if (trimmed === '') return []
-  if (trimmed.startsWith('[')) {
-    try {
-      // @effect-diagnostics effect/preferSchemaOverJson:off
-      const parsed: unknown = JSON.parse(trimmed)
-      return Array.isArray(parsed) ? parsed : [value]
-    } catch {
-      return [value]
-    }
-  }
-  return [value]
+  const parsed = trimmed.startsWith('[') ? parseJsonText(trimmed) : undefined
+  return Array.isArray(parsed) ? parsed : [value]
 }
 
 /**

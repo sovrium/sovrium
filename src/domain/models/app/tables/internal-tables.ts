@@ -305,9 +305,14 @@ export const SYSTEM_INTERNAL_TABLES: ReadonlyArray<InternalTableEntry> = [
   {
     schema: 'system',
     name: 'ai_messages',
-    denylistFields: [],
+    // What a person typed to an agent, and what it answered, is her private
+    // text. An admin reads a transcript through the admin conversation read,
+    // which records one audit entry per transcript; the raw rows must not be a
+    // second, unrecorded way to read every message, so the text, its parts and
+    // its tool calls are withheld, as a form submission's body is.
+    denylistFields: ['content', 'parts', 'toolCalls'],
     description:
-      'Individual AI conversation messages (role, content). Nothing is withheld: vectors live in `ai_embeddings`, and `parts` holds references only, never file text.',
+      'Individual AI conversation messages: their conversation, role and status. The text, its parts and its tool calls are withheld; read a transcript through the admin conversation read.',
   },
   {
     schema: 'system',

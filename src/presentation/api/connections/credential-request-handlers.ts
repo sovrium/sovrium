@@ -58,6 +58,7 @@ import { createSlidingWindowLimiter } from '@/infrastructure/process/sliding-win
 import { getRequestClientIp } from '@/presentation/api/middleware/client-ip'
 import { notFound, requireSession } from '@/presentation/api/runtime/auth-helpers'
 import { decodeJsonBody } from '@/presentation/api/runtime/request-body'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import { answerFailures, runHandlerEffect, shapedJson } from '@/presentation/api/runtime/run-effect'
 import { holdsAppScopePower, isAppScopedOAuth2 } from './app-scope-gate'
 import { openConsent } from './consent-start'
@@ -257,7 +258,7 @@ export function pressCredentialRequest(c: Context, app: App): Promise<Response> 
         const callbackPath = `/api/connections/${link.conn.name}/callback`
         const ready = requireAuthCodeFields(
           c,
-          resolveOAuth2PropsEnv(link.conn.props, app),
+          resolveOAuth2PropsEnv(link.conn.props, app, requestEnv(c)),
           callbackPath
         )
         if ('response' in ready) return credentialLinkPage(c, 'unavailable', 503)

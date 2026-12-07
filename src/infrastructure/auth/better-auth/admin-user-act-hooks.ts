@@ -5,6 +5,9 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { APIError, getSessionFromCtx } from 'better-auth/api'
+import { isAdminEquivalent } from '@/domain/models/app/auth/roles/role'
+import { logError } from '@/infrastructure/logging/logger'
 import {
   endpointSucceeded,
   readTargetUserId,
@@ -13,6 +16,7 @@ import {
   type AuthMiddlewareCtx,
 } from './hook-context'
 import type { AuthHookPolicies } from '@/application/ports/contracts/auth-hook-policies'
+import type { AdminRoleResolvable } from '@/domain/models/app/auth/roles/role'
 
 /**
  * What follows the account acts Better Auth performs on its own routes:
@@ -33,8 +37,58 @@ import type { AuthHookPolicies } from '@/application/ports/contracts/auth-hook-p
  */
 export type AdminUserActPolicies = Pick<
   AuthHookPolicies,
-  'isUserBanned' | 'recordBan' | 'recordUnban' | 'recordPasswordSet'
+  'isUserBanned' | 'recordBan' | 'recordUnban' | 'recordPasswordSet' | 'endOAuthConnections'
 >
+
+/**
+ * The id of the caller of a request when she holds the permission the unban
+ * endpoint asks for; `undefined` when she does not.
+ */
+export type UnbanAuthorization = (ctx: AuthMiddlewareCtx) => Promise<string | undefined>
+
+/**
+ * How the caller's session is read: Better Auth's `getSessionFromCtx`, handed
+ * in so a unit test can see the options it is read with.
+ */
+export type UnbanSessionRead = (
+  ctx: AuthMiddlewareCtx,
+  options: { readonly disableRefresh: true; readonly disableCookieCache: true }
+) => Promise<unknown>
+
+/**
+ * The unban endpoint's own test of its caller, read in the `before` hook: a
+ * signed-in caller one of whose roles is admin-equivalent, the roles the admin
+ * plugin grants `user: ['ban']` (`plugins/admin.ts`). The role is read from the
+ * session as the endpoint reads it, from the session store with the cookie
+ * cache off, so a role changed since the cookie was cached is never read here
+ * when the endpoint reads another.
+ */
+export const unbanAuthorizationOf =
+  (
+    app: AdminRoleResolvable,
+    readSession: UnbanSessionRead = getSessionFromCtx
+  ): UnbanAuthorization =>
+  async (ctx) => {
+    const session = await readSession(ctx, {
+      disableRefresh: true,
+      disableCookieCache: true,
+    }).catch(() => null)
+    const user = (
+      session as { readonly user?: { readonly id?: unknown; readonly role?: unknown } } | null
+    )?.user
+    const role = user?.role
+    if (typeof role !== 'string' || typeof user?.id !== 'string' || user.id === '') return undefined
+    return role.split(',').some((name) => isAdminEquivalent(name.trim(), app)) ? user.id : undefined
+  }
+
+/**
+ * What an unban whose account's connections could not be ended, or whose ban
+ * state could not be read, is answered: the ban stays.
+ */
+const unbanKeptRefusal = () =>
+  new APIError('INTERNAL_SERVER_ERROR', {
+    message: 'The ban could not be lifted. Try again.',
+  })
 
 /** The Better Auth routes whose successful requests this module follows up. */
 const RECORDED_PATHS: ReadonlySet<string> = new Set([
@@ -53,16 +107,45 @@ const bannedBeforeUnban = new WeakSet<object>()
  * The `before` half: remember whether the account an unban names is banned
  * right now. Lifting a ban nobody had is not a change, and the `after` hook can
  * no longer tell — by then the columns read "not banned" either way.
+ *
+ * For an account that is banned, and a caller the endpoint will let unban it,
+ * the account's connections to OAuth clients end here, before the ban is
+ * lifted: a failure refuses the request, so the ban stays and a retry still
+ * finds the account banned and ends them. An account that is not banned keeps
+ * its connections, and an unauthorized request ends nothing. A ban state that
+ * cannot be read refuses the request the same way, ending nothing, since
+ * reading it as "not banned" would lift the ban and leave the connections.
  */
 export async function applyAdminUserActBeforeHooks(
   ctx: AuthMiddlewareCtx,
-  policies: AdminUserActPolicies
+  policies: AdminUserActPolicies,
+  mayUnban: UnbanAuthorization
 ) {
   if (ctx.path !== '/admin/unban-user') return
   const userId = readTargetUserId(ctx)
   const key = requestKey(ctx)
   if (userId === undefined || key === undefined) return
-  if ((await policies.isUserBanned(userId)) !== true) return
+  const banned = await policies.isUserBanned(userId).catch(() => 'unreadable' as const)
+  if (banned === 'unreadable') {
+    // The reader logged the cause. Refused for a caller the endpoint would let
+    // through, so nothing is ended and nothing lifted; any other caller gets the
+    // endpoint's own refusal.
+    if ((await mayUnban(ctx)) !== undefined) throw unbanKeptRefusal()
+    return
+  }
+  if (banned !== true) return
+  const adminId = await mayUnban(ctx)
+  if (adminId !== undefined) {
+    await policies
+      .endOAuthConnections({ userId, cause: 'unban', actorId: adminId })
+      .catch((cause: unknown) => {
+        logError(
+          '[auth] a ban was kept because its OAuth client connections could not be ended',
+          cause
+        )
+        throw unbanKeptRefusal()
+      })
+  }
   bannedBeforeUnban.add(key)
 }
 

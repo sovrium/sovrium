@@ -15,8 +15,9 @@
  * moved to. While the history loads the panel says so in a polite status.
  */
 
-import { useQuery } from '@tanstack/react-query'
 import { fillPlaceholders } from '@/domain/kernel/format/placeholder-format'
+import { readAddress } from '../runtime/island-read'
+import { usePlannedQuery } from '../runtime/planned-query'
 import { relativeTimeText } from './record-drawer-relative-time'
 import type { ReactElement } from 'react'
 
@@ -39,7 +40,7 @@ const ACTION_KEY: Readonly<Record<HistoryEntry['action'], string>> = {
 
 async function fetchHistory(table: string, recordId: string): Promise<readonly HistoryEntry[]> {
   const url = `/api/tables/${encodeURIComponent(table)}/records/${encodeURIComponent(recordId)}/history?sort=createdAt:desc`
-  const res = await fetch(url, { credentials: 'include' })
+  const res = await readAddress(url)
   if (!res.ok) return []
   const body = (await res.json()) as { readonly history?: readonly HistoryEntry[] }
   return body.history ?? []
@@ -104,8 +105,10 @@ export function ActivityPanel({
   readonly words: ActivityWords
   readonly labelOf: (name: string) => string
 }): ReactElement {
-  const history = useQuery({
+  const history = usePlannedQuery({
     queryKey: ['record-drawer', 'history', table, recordId],
+    // Read when the tab opens, as before: no write of the page reads it again.
+    meta: { reads: [], class: 'derived' },
     queryFn: () => fetchHistory(table, recordId),
     retry: false,
     refetchOnWindowFocus: false,

@@ -19,6 +19,7 @@
 
 import { Effect, Fiber, Option } from 'effect'
 import { AutomationFiberBridge } from '@/application/ports/services/automation-fiber-bridge'
+import { ProcessEnv } from '@/application/ports/services/process-env'
 import { triggerAcceptedResponseSchema } from '@/domain/models/api/automations/automations'
 import { runAnswerBudgetMs } from './run-answer-budget'
 import { respondWith } from './run-effect'
@@ -63,7 +64,9 @@ export const runWithinAnswerBudget = <A, E, R>(
         })
       )
     )
-    const inTime = yield* Fiber.join(fiber).pipe(Effect.timeoutOption(runAnswerBudgetMs()))
+    const inTime = yield* Fiber.join(fiber).pipe(
+      Effect.timeoutOption(runAnswerBudgetMs(yield* ProcessEnv))
+    )
     if (Option.isSome(inTime)) return { _tag: 'Ended' as const, outcome: inTime.value }
     if (progress.runId === undefined) {
       return { _tag: 'Ended' as const, outcome: yield* Fiber.join(fiber) }

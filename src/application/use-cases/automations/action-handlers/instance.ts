@@ -149,10 +149,9 @@ export const gatedInstanceStep = (
     env: Readonly<Record<string, string | undefined>>
   ) => Effect.Effect<Record<string, unknown>, StepError, InstanceRequirements>
 ) =>
-  Effect.suspend(() => {
-    const env = runEnvOf(runContext)
-    return isHostActionsEnabled(env) ? body(env) : refuse(HOST_ACTIONS_DISABLED_MESSAGE)
-  }).pipe(
+  Effect.flatMap(runEnvOf(runContext), (env) =>
+    isHostActionsEnabled(env) ? body(env) : refuse(HOST_ACTIONS_DISABLED_MESSAGE)
+  ).pipe(
     Effect.map((output): ActionOutcome => ({ status: 'success', output })),
     Effect.catch((error: Readonly<StepError>) =>
       Effect.succeed<ActionOutcome>({

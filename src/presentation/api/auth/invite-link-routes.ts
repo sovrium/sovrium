@@ -43,6 +43,7 @@ import {
   type InviteLinkPageAnswer,
 } from '@/application/use-cases/auth/invite-link-redeem'
 import { getUserRole } from '@/application/use-cases/tables/user-role'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { escapeHtmlAttribute, escapeHtmlText } from '@/domain/kernel/sanitize/html-escaping'
 import {
   createInviteLinkBodySchema,
@@ -262,15 +263,11 @@ const askedBody = async (c: Context): Promise<Readonly<Record<string, unknown>>>
   const text = await c.req.text().catch(() => '')
   if (text.length > MAX_BODY_BYTES) return {}
   if (isFormPost(c)) return { email: new URLSearchParams(text).get('email') ?? undefined }
-  try {
-    const parsed: unknown = JSON.parse(text)
-    return typeof parsed === 'object' && parsed !== null
-      ? (parsed as Readonly<Record<string, unknown>>)
-      : {}
-  } catch {
-    // A body that is not JSON carries no address.
-    return {}
-  }
+  // A body that is not JSON carries no address.
+  const parsed = parseJsonText(text)
+  return typeof parsed === 'object' && parsed !== null
+    ? (parsed as Readonly<Record<string, unknown>>)
+    : {}
 }
 
 /** The HTTP answer for a page road's answer: a page for the form, JSON for a script. */

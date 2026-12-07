@@ -14,6 +14,11 @@ import { Effect } from 'effect'
 import { CommentRepository } from '@/application/ports/repositories/comment-repository'
 import { NotFoundError } from '@/domain/errors'
 import { isGuestSession } from '@/domain/models/app/auth/guest-session'
+import {
+  isModerationEnabled,
+  type CommentModerationConfig,
+} from '@/domain/models/app/tables/comment-moderation-policy'
+import { logError } from '@/infrastructure/logging/logger'
 import { formatCommentResponse, type CreatedCommentWithGuestEmail } from './comment-query-programs'
 import type { UserMetadataWithOptionalImage } from '@/application/ports/contracts/user-metadata'
 import type { UserSession } from '@/application/ports/contracts/user-session'
@@ -128,3 +133,59 @@ export function createCommentProgram(config: CreateCommentConfig): Effect.Effect
     }
   }).pipe(Effect.withSpan('tables.create-comment-program'))
 }
+
+/**
+ * Resolve the `autoApprove.previouslyApproved` input for the moderation policy
+ * has this guest email already earned an
+ * approved comment on this table?
+ *
+ * The lookup lives here rather than in `resolveCommentModerationStatus` because
+ * that helper is pure and synchronous by contract — it declares
+ * `priorApprovedCommentExists` as a caller-resolved input, which the comment
+ * post route resolves through this program before it parses the body.
+ *
+ * Guarded so a table that has not opted in pays nothing — no query is issued
+ * unless ALL of:
+ *   - moderation is actually on (an unmoderated table approves regardless),
+ *   - `autoApprove.previouslyApproved` is explicitly `true` (the schema field
+ *     is optional with NO default, and the policy requires `=== true`),
+ *   - the caller is a guest (an authenticated caller is served by the
+ *     `authenticated` rung and carries no `guestEmail`),
+ *   - a `guestEmail` was actually supplied.
+ *
+ * Fail-closed: a failed lookup resolves `false`, so an infrastructure fault
+ * queues the comment for review rather than publishing it unmoderated.
+ */
+export const resolvePriorGuestApproval = Effect.fn('tables.resolve-prior-guest-approval')(
+  function* (input: {
+    readonly session: Readonly<UserSession>
+    /** Every key of the table (`commentTableKeysOf`): an approval counts under any of them. */
+    readonly tableKeys: readonly string[]
+    readonly moderationConfig: CommentModerationConfig
+    readonly isAuthenticated: boolean
+    readonly guestEmail: string | undefined
+  }) {
+    const { session, tableKeys, moderationConfig, isAuthenticated, guestEmail } = input
+    if (!isModerationEnabled(moderationConfig)) return false
+    if (moderationConfig.autoApprove?.previouslyApproved !== true) return false
+    if (isAuthenticated || guestEmail === undefined) return false
+
+    // effect-swallow: fail closed — an unreadable approval history reads as "not approved before", so the comment waits for review instead of publishing unmoderated; the cause is logged on the way past.
+    const lookup = yield* Effect.result(
+      Effect.gen(function* () {
+        const repo = yield* CommentRepository
+        return yield* repo.hasApprovedGuestComment({ session, tableKeys, guestEmail })
+      }).pipe(
+        Effect.tapCause((cause) =>
+          Effect.sync(() =>
+            logError(
+              '[comments] prior guest approval lookup failed; the comment is queued for review',
+              cause
+            )
+          )
+        )
+      )
+    )
+    return lookup._tag === 'Success' && lookup.success
+  }
+)

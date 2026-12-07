@@ -8,24 +8,19 @@
 /**
  * The request middleware `createHonoApp` mounts between the guard chain
  * (`app-guard-chain.ts`) and the first route, in its one fixed order: the trace
- * boundary, the retired-host redirect, the `X-Sovrium-Config` header, the
- * analytics retention purge, then the access log.
+ * boundary, the retired-host redirect, the `X-Sovrium-Config` header, then the
+ * access log. None of them deletes: expired analytics events go in a daily
+ * sweep (`register-analytics-retention.ts`), never on a request.
  *
  * Extracted from `compose-hono-app.ts` so the composition root reads as its
  * phases. Every link here is infrastructure or an application use-case; none
  * names presentation.
  */
 
-import { Effect } from 'effect'
-import { purgeOldAnalyticsData } from '@/application/use-cases/analytics/purge-old-data'
-import { logDebug } from '@/infrastructure/logging/logger'
-import { resolveOperatorTimezone } from '@/infrastructure/process/operator-timezone'
-import { provideDomain } from '@/infrastructure/server/domain-runtime'
 import { hostRedirect } from '@/infrastructure/server/middleware/host-redirect'
 import { requestLogger } from '@/infrastructure/server/middleware/request-logger'
 import { createRequestTraceMiddleware } from '@/infrastructure/telemetry/performance-middleware'
 import { getTelemetryConfig } from '@/infrastructure/telemetry/telemetry-config'
-import type { App } from '@/domain/models/app'
 import type { Hono } from 'hono'
 
 /**
@@ -68,42 +63,11 @@ const mountConfigHashHeader = (honoApp: Readonly<Hono>, configHash: string | und
 }
 
 /**
- * Analytics retention cleanup middleware — purges stale page view records.
- * Runs awaited on page requests to guarantee old data is removed before response.
- */
-const mountAnalyticsPurge = (honoApp: Readonly<Hono>, app: App): void => {
-  const analyticsEnabled = app.analytics !== undefined && app.analytics !== false
-  if (!analyticsEnabled) return
-  const retentionDays = typeof app.analytics === 'object' ? app.analytics.retentionDays : undefined
-
-  honoApp.use('*', async (c, next) => {
-    await Effect.runPromise(
-      provideDomain(
-        c,
-        purgeOldAnalyticsData(app.name, retentionDays, resolveOperatorTimezone(process.env))
-      ).pipe(
-        Effect.tapCause((cause) =>
-          Effect.sync(() => {
-            logDebug('[analytics] retention purge failed', { cause: String(cause) })
-          })
-        ),
-        // effect-swallow: see the tap above. This runs awaited on EVERY page
-        // request, so it is logged at debug rather than error — and a
-        // housekeeping sweep must never be the reason a page fails to render.
-        Effect.catch(() => Effect.void)
-      )
-    )
-    return next()
-  })
-}
-
-/**
  * Mount the request middleware on `honoApp`, in order, and return the app with
  * the access log (debug level only, excludes /assets/*) as its last link.
  */
 export const mountRequestMiddleware = (
   honoApp: Readonly<Hono>,
-  app: App,
   configHash: string | undefined
 ): Readonly<Hono> => {
   // Per-request trace boundary (the infrastructure observability performance
@@ -123,7 +87,6 @@ export const mountRequestMiddleware = (
   honoApp.use('*', hostRedirect)
 
   mountConfigHashHeader(honoApp, configHash)
-  mountAnalyticsPurge(honoApp, app)
 
   return honoApp.use('*', requestLogger)
 }

@@ -10,6 +10,8 @@ import {
   SOVRIUM_FAULT_INJECTION_DETAIL_VAR,
   isPageFaultInjected,
 } from '@/domain/models/process-env/fault-injection'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
+import type { Context } from 'hono'
 
 /**
  * The non-production `SOVRIUM_FAULT_INJECTION=page:<path>` seam: the render of
@@ -22,12 +24,14 @@ import {
  * that answers a failed render. Read from the server's environment, like the
  * `action:<automation>` seam; inert under `NODE_ENV=production`.
  */
-export const throwIfPageFaultInjected = (path: string): void => {
-  if (!isPageFaultInjected(process.env, path)) return
+export const throwIfPageFaultInjected = (c: Context): void => {
+  const env = requestEnv(c)
+  const { path } = c.req
+  if (!isPageFaultInjected(env, path)) return
   throw new InjectedFaultError({
     value: `page:${path}`,
     command: 'start',
     cwd: process.cwd(),
-    detail: process.env[SOVRIUM_FAULT_INJECTION_DETAIL_VAR],
+    detail: env[SOVRIUM_FAULT_INJECTION_DETAIL_VAR],
   })
 }

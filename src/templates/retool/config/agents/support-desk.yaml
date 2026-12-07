@@ -1,15 +1,14 @@
 # The support desk's assistant on the Assistant page. It answers questions
 # about an order or a customer from the records ("where is AP-1042", "what did
 # Fjord Hotel Group order last month"), and from the return policy below. It
-# reads and never writes: filing or deciding a refund stays with a person.
+# acts as the person asking, reading only what she may, and its prompt keeps
+# it to reading: filing or deciding a refund stays with a person. Its `role`
+# and `tools` bind a run with nobody chatting.
 #
 # The agent has no model of its own: it asks the model the server names in
 # AI_MODEL (or the provider's default, such as a local Ollama model), so this
 # file works with whichever provider you choose. Without AI_PROVIDER the
 # Assistant page says the assistant is not set up yet.
-#
-# Double-gated access: the agent touches a table only if it is listed under
-# `tools.tables` here AND the table opts in with `aiAccess`.
 name: support-desk
 role: ops
 # Who may talk to the assistant, and so read its definition: the team that

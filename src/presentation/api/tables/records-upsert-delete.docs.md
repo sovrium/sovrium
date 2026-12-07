@@ -75,7 +75,7 @@ GET /api/tables/orders/records?format=display&timezone=Europe/Paris
 | Duration                        | `h:mm`, `h:mm:ss` or decimal hours, per the field                |
 | Single and multiple attachments | The upload constraints the field declares, where it declares any |
 
-Other types come back unchanged. Write back the raw value, never the rendered one.
+Other types come back unchanged, and so does a date with no value or one that does not read as a date: it has no display form, so an empty date reads `null`, never today. Write back the raw value, never the rendered one.
 
 :::details `format` values that are refused
 

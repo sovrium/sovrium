@@ -173,9 +173,6 @@ views:
     sorts:
       - { field: received_at, direction: desc }
 
-# The assistant may read this table (config/agents/orders-assistant.yaml).
-aiAccess: true
-
 # Members pack and ship the orders; only an admin deletes one, and a deleted
 # order waits in the trash, where an admin restores it.
 #

@@ -56,14 +56,14 @@
  * `infrastructure/realtime/dev-reload-channel.ts` (W5b), because the hot-swap
  * path in `server-reload.ts` calls the push and infrastructure must not import
  * presentation to do it. This file owns the SUBSCRIBE half — the SSE endpoint,
- * the injected client and the tag that loads it.
+ * the injected client and the tag that loads it — and listens on the channel
+ * through the `RealtimeChannels` port, never the module that pushes.
  */
 
 import { Effect, Queue, Stream } from 'effect'
-import { addChannelListener } from '@/infrastructure/realtime/channel-manager'
-import { DEV_RELOAD_CHANNEL } from '@/infrastructure/realtime/dev-reload-channel'
 import { runEffectSse } from '@/presentation/api/runtime/effect-sse'
 import { layerResponse } from '@/presentation/api/runtime/replace-response'
+import { requestRealtime, type RequestRealtime } from '@/presentation/api/runtime/request-realtime'
 import type { Hono, MiddlewareHandler } from 'hono'
 
 /** SSE endpoint path. Namespaced under `/__sovrium_dev/` to avoid app routes. */
@@ -193,6 +193,28 @@ ${OVERLAY_CLIENT}
 })()
 `
 
+/** The dev-reload channel this server pushes a hot swap and a refused save down. */
+const DEV_RELOAD = { kind: 'dev-reload' } as const
+
+/**
+ * One open dev page's messages: a listener on the dev-reload channel, torn
+ * down with the stream's scope. The source is not `Stream.never`, which would
+ * leave the reconnect as the only delivery mechanism — a stream that emits
+ * nothing has nothing to push a hot swap onto. Same `Stream.callback` shape as
+ * the record-subscription endpoint, including the finalizer: v4 does NOT treat
+ * the returned effect as the cleanup, so the unsubscribe must be registered
+ * against the scope or it never runs and the listener leaks on every disconnect.
+ */
+const devReloadSource = (channels: RequestRealtime['channels']) =>
+  Stream.callback<Record<string, unknown>>((queue) =>
+    Effect.gen(function* () {
+      const unsubscribe = channels.listen(DEV_RELOAD, (event) => {
+        Queue.offerUnsafe(queue, event)
+      })
+      yield* Effect.addFinalizer(() => Effect.sync(() => unsubscribe()))
+    })
+  )
+
 /**
  * Chain the dev live-reload routes onto a Hono app. The caller is responsible
  * for the production gate (see `setupDevReloadRoute`).
@@ -207,34 +229,23 @@ export function chainDevReloadRoutes<T extends Hono>(honoApp: T) {
   const generation = crypto.randomUUID()
   const clientScript = buildClientScript()
 
-  // One listener per open connection, torn down with the stream's scope. The
-  // source is not `Stream.never`, which would leave the reconnect as the only
-  // delivery mechanism — a stream that emits nothing has nothing to push a hot
-  // swap onto. Same `Stream.callback` shape as the record-subscription
-  // endpoint, including the finalizer: v4 does NOT treat the returned effect
-  // as the cleanup, so the unsubscribe must be registered against the scope or
-  // it never runs and the listener leaks on every disconnect.
-  const source = Stream.callback<Record<string, unknown>>((queue) =>
-    Effect.gen(function* () {
-      const unsubscribe = addChannelListener(DEV_RELOAD_CHANNEL, (event) => {
-        Queue.offerUnsafe(queue, event)
-      })
-      yield* Effect.addFinalizer(() => Effect.sync(() => unsubscribe()))
-    })
-  )
-
   return honoApp
     .get(DEV_RELOAD_SSE_PATH, (c) =>
-      runEffectSse(c, source, (event) => ({ kind: 'data', payload: event }), {
-        preamble: [{ type: 'connected', generation }],
-        // The reconnect IS the delivery mechanism here: the page only learns
-        // about a new `generation` when it re-opens the stream against the
-        // reloaded server. Left to a browser's own default (3 s in Chrome)
-        // that reconnect is the single largest cost of a `--watch` save,
-        // dwarfing the reload itself. 100 ms is cheap because the stream drops
-        // only when the dev server restarts.
-        retryMs: 100,
-      })
+      runEffectSse(
+        c,
+        devReloadSource(requestRealtime(c).channels),
+        (event) => ({ kind: 'data', payload: event }),
+        {
+          preamble: [{ type: 'connected', generation }],
+          // The reconnect IS the delivery mechanism here: the page only learns
+          // about a new `generation` when it re-opens the stream against the
+          // reloaded server. Left to a browser's own default (3 s in Chrome)
+          // that reconnect is the single largest cost of a `--watch` save,
+          // dwarfing the reload itself. 100 ms is cheap because the stream drops
+          // only when the dev server restarts.
+          retryMs: 100,
+        }
+      )
     )
     .get(DEV_RELOAD_SCRIPT_PATH, (c) =>
       c.body(clientScript, 200, {

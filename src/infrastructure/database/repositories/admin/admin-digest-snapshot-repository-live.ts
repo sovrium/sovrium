@@ -12,6 +12,7 @@ import {
   AdminDigestSnapshotRepository,
   type AdminDigestSnapshot,
 } from '@/application/ports/repositories/admin/admin-digest-snapshot-repository'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import {
   weeklyDigestSchema,
   type WeeklyDigest,
@@ -48,12 +49,7 @@ const decodeDigest = Schema.decodeUnknownResult(weeklyDigestSchema)
  * object; a driver that returned the raw text still reads.
  */
 const parseStored = (value: unknown): unknown => {
-  if (typeof value !== 'string') return value
-  try {
-    return JSON.parse(value) as unknown
-  } catch {
-    return undefined
-  }
+  return typeof value === 'string' ? parseJsonText(value) : value
 }
 
 /** The stored document as a version-1 digest, or `undefined` when it is not one. */
@@ -124,16 +120,20 @@ const members: MembersOverDatabase<typeof AdminDigestSnapshotRepository> = {
   // SQLite rows are stamped by this process (`$defaultFn`), so its clock IS the
   // database's; PostgreSQL stamps with its own `now()`.
   clock: (db, dialect) =>
-    wrap(async () => {
-      if (dialect.kind === 'sqlite') return new Date()
-      const rows = await executeRawTypedOn<{ readonly now: unknown }>(
-        dialect.kind,
-        db,
-        sql`SELECT now() AS now`
-      )
-      // A driver value that does not parse falls back to this process's clock.
-      return new Date((toInstant(rows[0]?.now) ?? new Date()).getTime())
-    }),
+    wrap(
+      dialect.sql.byEngine({
+        sqlite: async () => new Date(),
+        postgres: async () => {
+          const rows = await executeRawTypedOn<{ readonly now: unknown }>(
+            dialect.kind,
+            db,
+            sql`SELECT now() AS now`
+          )
+          // A driver value that does not parse falls back to this process's clock.
+          return new Date((toInstant(rows[0]?.now) ?? new Date()).getTime())
+        },
+      })
+    ),
 
   latest: (db) =>
     wrap(() =>

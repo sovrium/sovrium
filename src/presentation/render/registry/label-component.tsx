@@ -12,7 +12,7 @@ import {
 } from '../../design/form-layout-classes'
 import { omitInternalMarkers } from '../props/internal-marker-props'
 import { mergePrestyle } from './interactive-prestyle-builders'
-import type { ComponentRenderer } from './component-dispatch-config'
+import type { ComponentRegistry, ComponentRenderer } from './component-dispatch-config'
 
 /**
  * `label` — the visible name of one form control (`data-slot="label"`), wired to
@@ -22,16 +22,15 @@ import type { ComponentRenderer } from './component-dispatch-config'
  *
  * Source: src/domain/models/app/pages/components/component-types/form-controls/label.ts
  */
-const labelComponent: ComponentRenderer = ({
+const labelComponent: ComponentRenderer<'label'> = ({
   elementPropsWithSpacing,
   component,
   currentLang,
   languages,
 }) => {
-  const source = (component ?? {}) as Readonly<Record<string, unknown>>
-  const rawText = typeof source['text'] === 'string' ? source['text'] : ''
+  const rawText = typeof component?.text === 'string' ? component.text : ''
   const text = String(resolveTranslationTokensDeep(rawText, currentLang, languages))
-  const target = typeof source['for'] === 'string' ? source['for'] : undefined
+  const target = typeof component?.for === 'string' ? component.for : undefined
   const { className: authorClassName, ...rest } = omitInternalMarkers(elementPropsWithSpacing)
   return (
     <label
@@ -41,7 +40,7 @@ const labelComponent: ComponentRenderer = ({
       className={mergePrestyle(computeLabelClasses(), authorClassName as string | undefined)}
     >
       {text}
-      {source['required'] === true ? (
+      {component?.required === true ? (
         <span
           aria-hidden="true"
           data-slot="label-required"
@@ -57,4 +56,4 @@ const labelComponent: ComponentRenderer = ({
 /** The label renderer, keyed by type. */
 export const labelComponents = {
   label: labelComponent,
-} as const satisfies Readonly<Record<string, ComponentRenderer>>
+} as const satisfies ComponentRegistry

@@ -20,8 +20,9 @@ import { adminReadToolNames } from '@/application/use-cases/admin/admin-read-reg
 import { isConfigToolName } from '@/application/use-cases/config/config-mcp-tools'
 import { isInternalAuditListTool } from '@/presentation/api/mcp/audit'
 import { resolveInternalTool } from '@/presentation/api/mcp/internals'
-import { isReadOperation, resolveTableTool } from '@/presentation/api/mcp/table-tool-reach'
-import { toolFailure } from '@/presentation/api/mcp/tool-call-helpers'
+import { resolveTableTool } from '@/presentation/api/mcp/table-tool-reach'
+import { toolNotFound } from '@/presentation/api/mcp/tool-call-helpers'
+import { isReadOperation } from '@/presentation/api/runtime/table-tool-authority'
 import type { App } from '@/domain/models/app'
 import type { McpCaller } from '@/presentation/api/mcp/auth'
 
@@ -48,6 +49,6 @@ export const refuseReadKeyChange = (
   toolName: string
 ): void => {
   if (caller.readOnly === true && !toolChangesNothing(app, toolName)) {
-    toolFailure(-32_601, `Tool not found: ${toolName}`)
+    toolNotFound(toolName)
   }
 }

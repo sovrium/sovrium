@@ -7,7 +7,9 @@
 
 import { Effect } from 'effect'
 import { profiledProperties } from '@/domain/models/app/analytics/analytics-profile-service'
+import { parseSovriumTimezone } from '@/domain/models/process-env/timezone'
 import { AnalyticsRepository } from '../../ports/repositories/analytics/analytics-repository'
+import { ProcessEnv } from '../../ports/services/process-env'
 import { parseUserAgent } from './ua-parser'
 import { visitorIdentifiers } from './visitor-hash'
 import type { AnalyticsDatabaseError } from '../../ports/repositories/analytics/analytics-repository'
@@ -25,8 +27,6 @@ export interface CollectOutboundClickInput {
   readonly pagePath: string
   readonly ip: string
   readonly userAgent: string
-  /** IANA zone whose calendar day rotates the visitor identifier (the operator timezone). */
-  readonly timeZone: string
   /** `audience-only` stores the destination and the page without their query strings. */
   readonly profile: AnalyticsProfile
 }
@@ -57,7 +57,8 @@ export const collectOutboundClick = (
     const { visitorHash, sessionHash } = yield* visitorIdentifiers({
       address: input.ip,
       userAgent: input.userAgent,
-      timeZone: input.timeZone,
+      // The operator timezone (`SOVRIUM_TIMEZONE`, else UTC): its calendar day rotates the visitor identifier.
+      timeZone: parseSovriumTimezone(yield* ProcessEnv).zoneId,
       profile: input.profile,
     })
     const { deviceType, browserName, osName } = parseUserAgent(input.userAgent)

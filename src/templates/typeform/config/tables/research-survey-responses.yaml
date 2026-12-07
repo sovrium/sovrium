@@ -214,11 +214,6 @@ views:
     groupBy:
       field: role
 
-# The responses are open to AI: the MCP server (`sovrium mcp`) lists tools to
-# read them, and the insights agent (config/agents/insights.yaml) may summarise
-# them. Each still reads only what its caller's role may read.
-aiAccess: true
-
 # The form writes a response for a visitor with no account; inside the app the
 # team reads them all, and only an admin deletes one, since an answer cannot
 # be asked for again.

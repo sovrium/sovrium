@@ -359,6 +359,9 @@ export const AiEmbeddingRepositorySqlite = layerOverDatabase(AiEmbeddingReposito
 export const AiEmbeddingRepositoryActive: Layer.Layer<AiEmbeddingRepository, never, Database> =
   Layer.unwrap(
     Effect.map(Database, ({ dialect }) =>
-      dialect.kind === 'sqlite' ? AiEmbeddingRepositorySqlite : AiEmbeddingRepositoryLive
+      dialect.sql.byEngine({
+        sqlite: AiEmbeddingRepositorySqlite,
+        postgres: AiEmbeddingRepositoryLive,
+      })
     )
   )

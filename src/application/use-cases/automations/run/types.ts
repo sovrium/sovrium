@@ -185,8 +185,6 @@ export interface StepContext {
   readonly writeJournal?: RunWriteJournal
   /** The actions its scripts dispatched (`./unkept-runs.ts`). */
   readonly calledActions?: RunCalledActions
-  /** See `ExecuteAutomationRunInput.propsFinal`. */
-  readonly propsFinal?: true
   /** On a mail-started run, the steps whose output derives from the message (`message-taint-service.ts`). */
   readonly messageDerived?: ReadonlySet<string>
   /** A resumed segment: its first action's index in the run, and the container it re-enters. */
@@ -281,13 +279,6 @@ export interface ExecuteAutomationRunInput {
    */
   readonly startedByHand?: boolean
   readonly startedAsGuest?: boolean
-  /**
-   * The actions' props are values already filled in once (an action template
-   * a caller invoked with arguments, see `fillInvokedTemplateAction`): no step
-   * resolves `$env.` or renders `{{...}}` in them again, and each handler takes
-   * them as given. Omitted for a run of authored actions.
-   */
-  readonly propsFinal?: boolean
   /** Call-stack depth: omitted (0) for a top-level trigger, `callerDepth + 1` for a call. */
   readonly callDepth?: number
   /** See `StepContext.recordEventDepth`; omitted means 0. */

@@ -17,6 +17,7 @@ import { Schema } from 'effect'
 import {
   MCP_CONFIG_WRITE_IGNORED_NOTICE,
   McpEnvSchema,
+  mcpBaseUrlNotice,
   parseMcpConfigWrite,
   resolveMcpEnv,
   validateMcpEnv,
@@ -60,8 +61,18 @@ export const parseAndValidateMcpEnv = (
   if (validationError !== undefined) {
     throw new Error(`MCP env validation failed: ${validationError}`)
   }
+  const baseUrlNotice = mcpBaseUrlNotice(env)
+  if (baseUrlNotice !== undefined) logWarning(baseUrlNotice)
   return resolved
 }
+
+/**
+ * The MCP configuration `env` resolves to, defaults applied, without the
+ * mount's own checks and notices: for a reader of the configuration that
+ * mounts nothing, once the mount has validated it at boot.
+ */
+export const resolvedMcpEnvOf = (env: Readonly<NodeJS.ProcessEnv>): ResolvedMcpEnvConfig =>
+  resolveMcpEnv(decodeMcpEnv(env))
 
 const decodeMcpEnv = (env: Readonly<NodeJS.ProcessEnv>): McpEnvConfig => {
   try {

@@ -8,6 +8,7 @@
 import { mapStringsFillingAddresses } from '@/domain/kernel/url/action-url'
 import { substituteRecordVars } from '@/domain/models/app/pages/substitute-record-vars'
 import { fillRecordIntoTypedField } from '@/presentation/render/elements/button-navigate-action'
+import { keyOf } from './component-rewrite'
 import { withEditSelectRecord } from './edit-select-record'
 import { readerZoneCurrentLabelOf } from './reader-zone-substitution'
 import { fillAddress, holdAddresses, isAddressProp } from './record-address-attributes'
@@ -64,12 +65,7 @@ export function substituteRecordInTypedFields(
   const fill = (key: string, value: unknown): unknown =>
     key === 'action'
       ? fillRecordIntoTypedField(key, value, substitute)
-      : (
-          mapStringsFillingAddresses({ type: component.type, [key]: value }, substitute) as Record<
-            string,
-            unknown
-          >
-        )[key]
+      : keyOf(mapStringsFillingAddresses({ type: component.type, [key]: value }, substitute), key)
 
   const fields = Object.fromEntries(
     Object.entries(withEditSelectRecord(component, record))

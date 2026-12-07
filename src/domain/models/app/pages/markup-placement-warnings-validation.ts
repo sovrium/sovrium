@@ -33,7 +33,7 @@ export interface MarkupPlacementWarning {
  */
 export const MARKUP_PLACEMENT_DEPRECATION = {
   deprecatedIn: '0.48',
-  removedIn: '0.49',
+  removedIn: '0.50',
 } as const
 
 /** The namespaces of the references a page pass fills into an author's HTML. */

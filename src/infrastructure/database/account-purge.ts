@@ -39,6 +39,7 @@ import { settleErasedSignatures } from './account-purge-signatures'
 import {
   deleteAiActivityRows,
   deleteAiToolCallRows,
+  deleteCommentsOf,
   deleteUserOwnedGatedSystemRows,
   shedDesignSystemShareMinterIdentifier,
   shedGrantIssuerIdentifier,
@@ -104,7 +105,8 @@ const runOn = ({ tx, dialect }: TransactionOn, query: SQL) => executeRawOn(diale
  *      what survived (see `SHED_AUTHORSHIP_FIELDS` in `account-purge-authorship.ts`)
  *   2. `system.form_submissions` rows where `submitter_user_id = userId`, and
  *      the `draft` rows saved under their address
- *   3. `system.record_comments` rows where `user_id = userId`
+ *   3. `system.record_comments` rows where `user_id = userId`, and the guest
+ *      comments left under her address ({@link deleteCommentsOf})
  *   4. `system.comment_read_state` + `system.user_access` rows where
  *      `user_id = userId` (both config-gated — see
  *      `USER_OWNED_GATED_SYSTEM_TABLES` in `account-purge-steps.ts`); then `user_access.created_by`
@@ -140,8 +142,8 @@ const runOn = ({ tx, dialect }: TransactionOn, query: SQL) => executeRawOn(diale
  * came to survive erasure intact: its `submitter_user_id` is a bare column
  * with no foreign key on either dialect, so nothing cascaded and nothing
  * named it. Adding a cascade would have hidden that row from this list too;
- * naming the table keeps the erasure surface readable in one place. Step 3 is
- * therefore behaviour-NEUTRAL — the cascade already removed the same rows —
+ * naming the table keeps the erasure surface readable in one place. Step 3's
+ * signed-in half is therefore behaviour-NEUTRAL — the cascade already removed the same rows —
  * and exists so the list is the honest answer to "what does erasure delete?".
  *
  * @param userId - The user whose account is being erased.
@@ -176,15 +178,10 @@ async function eraseAccountRows(
   //    under their address — see `deleteFormSubmissionsOf`.
   await deleteFormSubmissionsOf({ tx, dialect }, userId, erasedEmail, { appTables, appId, forms })
 
-  // 3. Comments the user authored. BEHAVIOUR-NEUTRAL: `record_comments.user_id`
-  //    carries `ON DELETE CASCADE` on both dialects, so step 9 already removes
-  //    exactly these rows; naming it keeps this list the answer to "what does
-  //    erasure delete?". `moderated_by` is NOT matched: moderating another's
+  // 3. Comments the user authored, signed in or as a guest under her address
+  //    (`deleteCommentsOf`). `moderated_by` is NOT matched: moderating another's
   //    comment is an act ON it, and its FK is `ON DELETE SET NULL`.
-  await runOn(
-    { tx, dialect },
-    sql`DELETE FROM ${dialect.sql.systemTableRef('record_comments')} WHERE user_id = ${userId}`
-  )
+  await deleteCommentsOf({ tx, dialect }, userId, erasedEmail)
 
   // 4. The config-gated, user-owned system rows — the per-user comment
   //    read-state watermark and the row-level access grants. Hard DELETE, and

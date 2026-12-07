@@ -34,6 +34,7 @@
 
 import { listAdminReadTools } from '@/application/use-cases/admin/admin-read-registry'
 import { listMcpTools } from '@/domain/models/app/admin/admin-mcp-tool-listing'
+import { servedEngineToolName } from '@/domain/models/app/auth/mcp-tool-name-service'
 import type {
   McpToolCategory,
   McpToolListing,
@@ -70,7 +71,11 @@ export function buildMcpToolsResponse(
 ): McpToolsResponse {
   if (category === 'admin') {
     const tools: ReadonlyArray<McpToolListing> = options.exposeInternals
-      ? listAdminReadTools(app.name).map((tool) => ({ ...tool, category: 'admin' as const }))
+      ? listAdminReadTools(app.name).map((tool) => ({
+          ...tool,
+          name: servedEngineToolName(tool.name),
+          category: 'admin' as const,
+        }))
       : []
     return { tools, total: tools.length }
   }

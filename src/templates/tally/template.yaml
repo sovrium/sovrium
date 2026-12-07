@@ -59,7 +59,7 @@ sections:
         with the `tester` role. She signs in with a link mailed to her address and reads no
         signup.
       - **An assistant over MCP**: with `MCP_ENABLED=true`, an assistant connected with an
-        account may read and list the signups, and change nothing.
+        account may work on the signups as that account's role allows.
       - **How long signups are kept**: two years, then the daily sweep deletes them
         (`retention` in `config/tables/waitlist-responses.yaml`). Change `days` to your own rule.
 assistant: |
@@ -155,8 +155,8 @@ env:
   - name: 'MCP_ENABLED'
     section: 'An assistant over MCP'
     description: |-
-      true lets an assistant connected with an account read and list the
-      signups over MCP. Off by default.
+      true lets an assistant connected with an account work on the signups
+      over MCP, as that account's role allows. Off by default.
     example: 'true'
 demo:
   seed: true

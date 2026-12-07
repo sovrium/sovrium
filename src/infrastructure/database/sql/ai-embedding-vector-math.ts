@@ -20,6 +20,8 @@
  * dialects.
  */
 
+import { parseJsonText } from '@/domain/kernel/format/json-text'
+
 /** Serialize an embedding vector into a `Float32Array`-backed byte buffer. */
 export const serializeEmbedding = (embedding: ReadonlyArray<number>): Uint8Array =>
   new Uint8Array(Float32Array.from(embedding).buffer)
@@ -71,14 +73,7 @@ export const cosineSimilarity = (a: ReadonlyArray<number>, b: ReadonlyArray<numb
  * recorded their fields — or when the metadata cannot be read.
  */
 export const chunkFieldsOf = (metadata: unknown): ReadonlyArray<string> | undefined => {
-  const parsed = ((): unknown => {
-    if (typeof metadata !== 'string') return metadata
-    try {
-      return JSON.parse(metadata) as unknown
-    } catch {
-      return undefined
-    }
-  })()
+  const parsed = typeof metadata === 'string' ? parseJsonText(metadata) : metadata
   if (parsed === null || typeof parsed !== 'object') return undefined
   const { fields } = parsed as { readonly fields?: unknown }
   return Array.isArray(fields) && fields.every((field) => typeof field === 'string')

@@ -5,7 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { and, between, count, countDistinct, eq, inArray, lt, or, sql } from 'drizzle-orm'
+import { and, between, count, countDistinct, eq, inArray, or, sql } from 'drizzle-orm'
 import {
   AnalyticsRepository,
   AnalyticsDatabaseError,
@@ -333,22 +333,6 @@ const members: MembersOverDatabase<typeof AnalyticsRepository> = {
         pageViews: row.pageViews,
         uniqueVisitors: row.uniqueVisitors,
       }))
-    }),
-
-  deleteOlderThan: (db) => (appName, cutoff) =>
-    wrap(async () => {
-      const result = await db
-        .delete(analyticsEvents)
-        .where(
-          and(
-            // Delete records for this app OR records with the default app name
-            or(eq(analyticsEvents.appName, appName), eq(analyticsEvents.appName, 'default')),
-            lt(analyticsEvents.timestamp, cutoff)
-          )
-        )
-        .returning({ id: analyticsEvents.id })
-
-      return result.length
     }),
 
   countEventsByName: (db) => (params) => countEventsByName(db, params),

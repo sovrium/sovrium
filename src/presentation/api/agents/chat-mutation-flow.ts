@@ -23,17 +23,17 @@
  */
 
 import { Effect } from 'effect'
+import {
+  applyMutation,
+  commitConfirmedMutation,
+  type MutationOutcome,
+  type PendingConfirmation,
+} from '@/application/use-cases/agents/chat-mutation'
+import { consumeConfirmation } from '@/application/use-cases/agents/chat-pending-confirmations'
 import { findUserEmailById } from '@/application/use-cases/auth/find-user-email'
 import { getUserAccessRoles, getUserGroups } from '@/application/use-cases/tables/user-groups'
 import { parseMutationIntent } from '@/domain/models/app/agents/ai-chat-mutation-parser'
 import { mayUseField } from '@/domain/models/app/tables/field-name-write-validation'
-import {
-  applyMutation,
-  commitConfirmedMutation,
-  consumeConfirmation,
-  type MutationOutcome,
-  type PendingConfirmation,
-} from './chat-mutation'
 import { passesChatTableGate, type ChatReader } from './chat-read-scope'
 import { keepListedTables } from './chat-reader-rows'
 import { projectAppTables } from './chat-table-projection'
@@ -95,7 +95,7 @@ const toMutationTables = (app: App | undefined): ReadonlyArray<MutationTableWith
  * lists but may not write keeps its refusal.
  */
 const listedMutationTables = (
-  input: MutationTurnInput,
+  input: Pick<MutationTurnInput, 'app' | 'reader'>,
   tables: ReadonlyArray<MutationTableWithPerms>
 ) =>
   keepListedTables(
@@ -157,6 +157,27 @@ const toTurnResult = (outcome: MutationOutcome): MutationTurnResult => {
 }
 
 /**
+ * Is the person's message a record write she may command — a create, an
+ * update or a delete naming a table she lists, read against the fields she
+ * may use? The same reading {@link evaluateMutationTurn} makes, without
+ * writing: a declared agent's turn that called no tool is completed as this
+ * write, since in a chat the data tools are the person's, with or without an
+ * agent.
+ */
+export const isWriteCommand = (
+  input: Pick<MutationTurnInput, 'app' | 'message' | 'userId' | 'userRole' | 'reader'>
+) =>
+  Effect.gen(function* () {
+    const { app } = input
+    if (app === undefined || input.userId === 'anonymous') return false
+    const listed = yield* listedMutationTables(input, toMutationTables(app))
+    if (listed.length === 0) return false
+    const userGroups = yield* getUserGroups(input.userId)
+    const usable = usableFieldsOf(app, listed, { role: input.userRole, groups: userGroups })
+    return parseMutationIntent(input.message, usable) !== undefined
+  })
+
+/**
  * Evaluate a chat turn for record mutations.
  *
  * Resolution order:
@@ -169,7 +190,7 @@ export const evaluateMutationTurn = (input: MutationTurnInput) =>
   Effect.gen(function* () {
     // ── confirmation path ──────────────────────────────────────────────────
     if (input.confirmationToken !== undefined) {
-      const stored = consumeConfirmation(input.confirmationToken, input.userId)
+      const stored = yield* consumeConfirmation(input.confirmationToken, input.userId)
       if (stored !== undefined) {
         if (isNegative(input.message)) return CANCELLED
         if (isAffirmative(input.message))

@@ -144,7 +144,7 @@ A grid draws no search box or filter of its own. Compose them on the page, publi
 
 - `layout: fill` needs an ancestor with a set height. Inside a tab panel, the tabs must declare `layout: fill` too.
 - `rowColorField` naming no field of the table is refused by `sovrium validate`. An option with no colour leaves its row unfilled, and a filled row is never striped.
-- Below 768px a grid that opens its rows hides its action columns: the actions stay reachable from what the row opens.
+- Below 768px a grid that opens its rows hides its action columns: the actions stay reachable from what the row opens. A grid read as items (`phoneLayout: rows` or `rows-always`) keeps them: each item ends with its row's buttons, or with its one Actions menu under `rowActions.display: menu`.
 
 :::
 

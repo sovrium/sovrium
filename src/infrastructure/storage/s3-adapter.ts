@@ -102,7 +102,7 @@ export interface S3WriteBounds {
 /** A write is cut after {@link S3_WRITE_STALL_MS} without progress, or the upload's own ceiling in all. */
 const writeBounds = (): S3WriteBounds => ({
   stallMs: S3_WRITE_STALL_MS,
-  ceilingMs: bucketUploadTimeoutMs(),
+  ceilingMs: bucketUploadTimeoutMs(process.env),
 })
 
 /**
@@ -172,7 +172,7 @@ const s3Exists = (
 export type S3ConditionalPut = (url: string, init: Readonly<RequestInit>) => Promise<Response>
 
 const sendConditionalPut: S3ConditionalPut = (url, init) =>
-  withFetchTimeout(url, init, bucketUploadTimeoutMs())
+  withFetchTimeout(url, init, bucketUploadTimeoutMs(process.env))
 
 /**
  * {@link s3Upload} that replaces nothing: `taken` when an object is stored at

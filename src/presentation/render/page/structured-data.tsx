@@ -7,6 +7,7 @@
 
 import { type ReactElement } from 'react'
 import { mapStringsDeep } from '@/domain/kernel/config-parsing/map-strings-deep'
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { serializeJsonForScript } from '@/domain/kernel/sanitize/json-script-serialization'
 import type { Page } from '@/domain/models/app/pages'
 
@@ -29,9 +30,7 @@ interface TaggedJsonLdEntry {
 
 /** Type guard for an entry shaped like `{ type, properties? }`. */
 function isTaggedJsonLdEntry(value: unknown): value is TaggedJsonLdEntry {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
-  const candidate = value as Record<string, unknown>
-  return typeof candidate.type === 'string'
+  return isRecord(value) && typeof value['type'] === 'string'
 }
 
 /**
@@ -64,10 +63,8 @@ function expandJsonLdValue(value: unknown): unknown {
       : []
     return { '@type': value.type, ...Object.fromEntries(propertyEntries) }
   }
-  if (value !== null && typeof value === 'object') {
-    return Object.fromEntries(
-      Object.entries(value as Record<string, unknown>).map(([k, v]) => [k, expandJsonLdValue(v)])
-    )
+  if (isRecord(value)) {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, expandJsonLdValue(v)]))
   }
   return value
 }
@@ -155,8 +152,7 @@ function renderOrchestratorJsonLd(structuredData: object): Readonly<ReactElement
  * Synthesised documents arrive separately via the `synthesized` prop.
  */
 function isStructuredDataToggle(value: unknown): boolean {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
-  return 'enabled' in (value as Record<string, unknown>)
+  return isRecord(value) && 'enabled' in value
 }
 
 /** Renders an array of direct Schema.org objects as separate `<script>` tags. */

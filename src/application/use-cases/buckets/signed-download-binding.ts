@@ -17,14 +17,15 @@ import {
 } from '@/application/ports/services/storage-service'
 import { resolveStorageSigningSecret } from '@/application/use-cases/buckets/signing-secret'
 import { verifySignedUrl } from '@/domain/models/app/buckets/signed-url-service'
+import type { ProcessEnvShape } from '@/application/ports/services/process-env'
 import type {
   SignedUrlClaims,
   SignedUrlDisplay,
 } from '@/domain/models/app/buckets/signed-url-service'
 
 /** Whether `token` is the one minted for these claims (constant-time). */
-const tokenVerifies = (claims: SignedUrlClaims, token: string): boolean =>
-  verifySignedUrl(resolveStorageSigningSecret(process.env), claims, token)
+const tokenVerifies = (claims: SignedUrlClaims, token: string, env: ProcessEnvShape): boolean =>
+  verifySignedUrl(resolveStorageSigningSecret(env), claims, token)
 
 /**
  * The display a link claims (`display=inline`). It is verified with the rest of
@@ -40,12 +41,13 @@ export const signedLinkDisplay = (
  * `automation` scope and reaches its object as the automation's `file` actions
  * do, bucket-less; the scope is bound into the token, so no link signed for a
  * bucket can claim it. The display the link claims is bound the same way.
- * Expiry is the caller's to judge.
+ * Expiry is the caller's to judge. `env` holds the signing secret.
  */
 export const verifiedDownloadBinding = (
   query: Readonly<Record<string, string>>,
   claims: { readonly bucket: string; readonly path: string; readonly expires: number },
-  token: string
+  token: string,
+  env: ProcessEnvShape
 ): BucketBinding | undefined => {
   const download = {
     ...claims,
@@ -53,9 +55,9 @@ export const verifiedDownloadBinding = (
     display: signedLinkDisplay(query),
   }
   if (query['scope'] === 'automation') {
-    return tokenVerifies({ ...download, scope: 'automation' }, token)
+    return tokenVerifies({ ...download, scope: 'automation' }, token, env)
       ? UNATTRIBUTED_BUCKET
       : undefined
   }
-  return tokenVerifies(download, token) ? claims.bucket : undefined
+  return tokenVerifies(download, token, env) ? claims.bucket : undefined
 }

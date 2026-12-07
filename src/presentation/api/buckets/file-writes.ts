@@ -19,10 +19,10 @@ import {
   judgeBucketFileFacts,
   judgeStoredBucketFile,
 } from '@/application/use-cases/buckets/file-rule-judgement'
+import { forgetImageVariants } from '@/application/use-cases/buckets/image-variants'
+import { isAbandonedS3Request } from '@/domain/errors/s3-timeout-error'
 import { bucketUploadResponseSchema } from '@/domain/models/api/buckets/files'
 import { logError, logWarning } from '@/infrastructure/logging/logger'
-import { isAbandonedS3Request } from '@/infrastructure/storage/s3-call-policy'
-import { evictTransformCacheForKey } from '@/infrastructure/storage/transform-cache'
 import { spellingTaken } from '@/presentation/api/buckets/object-ownership-gate'
 import { storageErrorBody, notFound } from '@/presentation/api/runtime/auth-helpers'
 import { requestLogAttributes } from '@/presentation/api/runtime/context-helpers'
@@ -70,7 +70,7 @@ export const persistUpload = (
 
     // A write at an explicit path may replace an object already served: drop its
     // cached transforms, or the next download answers the bytes it replaced.
-    evictTransformCacheForKey(key)
+    yield* forgetImageVariants(key)
 
     return yield* respondWith(
       c,

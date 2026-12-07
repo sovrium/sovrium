@@ -20,6 +20,7 @@
  */
 
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+import { isValidEmail } from '@/domain/kernel/sanitize/email-validation'
 
 interface JsonSchemaLike {
   readonly type?: string
@@ -36,7 +37,7 @@ const validateString = (value: unknown, schema: JsonSchemaLike): string | undefi
   if (schema.minLength !== undefined && value.length < schema.minLength) {
     return `must be at least ${String(schema.minLength)} characters`
   }
-  if (schema.format === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+  if (schema.format === 'email' && !isValidEmail(value)) {
     return 'must be a valid email'
   }
   return undefined

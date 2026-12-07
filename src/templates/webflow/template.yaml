@@ -124,8 +124,8 @@ sections:
         `config/auth.yaml`) for "Sign in with your company account", and `SCIM_TOKEN` to let
         your identity provider add and remove the team's accounts at `/api/scim/v2`.
       - **Your own AI on the content**: set `MCP_ENABLED=true`, create an API key on **Your
-        account**, and an MCP client (Claude, ChatGPT…) reads the posts, case studies, services
-        and team with your rights at `/mcp`.
+        account**, and an MCP client (Claude, ChatGPT…) works on the posts, case studies,
+        services and team with your rights at `/mcp`.
       - **The blocks on another site**: the sections of these pages are library blocks under
         `library/block/`. Copy a file into another Sovrium app's `library/block/` and add its
         `$ref`, or install the original there with `sovrium library add block/<name>`.
@@ -193,8 +193,9 @@ env:
   - name: 'MCP_ENABLED'
     section: 'AI clients'
     description: |-
-      Set to true to let an AI client read the posts, case studies, services and team at /mcp, as
-      the person whose API key it sends.
+      Set to true to let an AI client use the posts, case studies, services and team at /mcp, as
+      the person who signed it in (read only, or read and change) or whose API key it sends: it
+      can do what that person's role can do.
     example: 'true'
   - name: 'SMTP_HOST'
     section: 'Email'

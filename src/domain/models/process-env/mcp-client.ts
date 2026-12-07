@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { parseUrl } from '@/domain/kernel/url/parse-url'
 import { parsePositiveIntEnv } from './positive-int-env'
 
 /**
@@ -97,12 +98,8 @@ const parseEntry = (raw: string, position: number): Parsed<Entry> => {
 }
 
 const isHttpUrl = (raw: string): boolean => {
-  try {
-    const parsed = new URL(raw)
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
-  } catch {
-    return false
-  }
+  const parsed = parseUrl(raw)
+  return parsed?.protocol === 'http:' || parsed?.protocol === 'https:'
 }
 
 const nonEmpty = (value: string | undefined): string | undefined =>

@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { EMAIL_PATTERN_SOURCE, MAX_EMAIL_LENGTH } from '@/domain/kernel/sanitize/email-validation'
 import { MOUNTED_NODE } from './claude-design-canvas-mount'
 
 /**
@@ -238,7 +239,7 @@ export const PROTOTYPE_RUNTIME = String.raw`function (config, doc, props, makeSt
   var messageOf = function (input) {
     var required = input.required || input.getAttribute('aria-required') === 'true'
     if (required && input.value.trim() === '') return MESSAGES.required
-    if (input.type === 'email' && input.value !== '' && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(input.value)) return MESSAGES.email
+    if (input.type === 'email' && input.value !== '' && !(input.value.length <= ${MAX_EMAIL_LENGTH} && new RegExp(${JSON.stringify(EMAIL_PATTERN_SOURCE)}).test(input.value))) return MESSAGES.email
     return ''
   }
   // An id is unique within its view: a Prototype board draws every page, two

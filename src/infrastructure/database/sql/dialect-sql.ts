@@ -5,7 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { sql } from 'drizzle-orm'
+import { sql, type Column, type SQL } from 'drizzle-orm'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
 
 /**
@@ -63,3 +63,71 @@ export const sqliteSystemTableName = (name: string) => `system_${name}`
  */
 export const systemTableRefOn = (dialect: DatabaseDialect, name: string) =>
   dialect === 'sqlite' ? sql.raw(sqliteSystemTableName(name)) : sql.raw(`system."${name}"`)
+
+/**
+ * The current instant for a timestamp column: PostgreSQL's `now()` for a
+ * `timestamptz`, this process's clock bound as epoch milliseconds for SQLite's
+ * `integer(mode: 'timestamp_ms')`.
+ */
+export const nowTimestampOn = (dialect: DatabaseDialect): SQL =>
+  dialect === 'sqlite' ? sql`${Date.now()}` : sql`now()`
+
+/**
+ * An instant bound as a timestamp column stores it: the `Date` itself on
+ * PostgreSQL, its epoch milliseconds on SQLite (bun:sqlite binds a `Date` as
+ * NULL, which would silently drop the value).
+ */
+export const bindInstantOn = (dialect: DatabaseDialect, date: Readonly<Date>): SQL =>
+  dialect === 'sqlite' ? sql`${date.getTime()}` : sql`${date}`
+
+/**
+ * JSON text already serialised, bound as one parameter: cast once to `jsonb`
+ * on PostgreSQL (`::text::jsonb`, so bun:sql cannot encode it a second time, as
+ * a string), the text itself on SQLite.
+ */
+export const bindJsonTextOn = (dialect: DatabaseDialect, json: string): SQL =>
+  dialect === 'sqlite' ? sql`${json}` : sql`${json}::text::jsonb`
+
+/**
+ * A value for a Drizzle JSON column write: on SQLite the value itself, which
+ * the `text(mode: 'json')` column encodes once; on PostgreSQL its JSON bound
+ * through {@link bindJsonTextOn}, since the stock `jsonb` column would encode it
+ * a second time.
+ */
+export const jsonColumnValueOn = (dialect: DatabaseDialect, value: unknown): unknown =>
+  dialect === 'sqlite' ? value : bindJsonTextOn(dialect, JSON.stringify(value))
+
+/** A JSON object key a path may name: a plain identifier, so it is safe to inline. */
+const JSON_PATH_KEY = /^[A-Za-z_][A-Za-z0-9_]*$/
+
+/**
+ * The value at a nested key path of a JSON column, as text on both engines (a
+ * JSON number reads as its digits).
+ *
+ * - PostgreSQL: `(column -> 'a' ->> 'b')`.
+ * - SQLite: `CAST(json_extract(column, '$.a.b') AS TEXT)`.
+ *
+ * Every key is inlined into the statement, so each must be a plain identifier;
+ * any other key throws. The keys come from code, never from a caller's input.
+ */
+export const jsonTextAtOn = (
+  dialect: DatabaseDialect,
+  column: SQL | Column,
+  path: readonly [string, ...string[]]
+): SQL<string | null> => {
+  const invalid = path.find((key) => !JSON_PATH_KEY.test(key))
+  if (invalid !== undefined) {
+    throw new Error(`jsonTextAt: key "${invalid}" is not a plain identifier`)
+  }
+  if (dialect === 'sqlite') {
+    // sql-literal: keyword -- every key is checked to be a plain identifier above.
+    return sql`CAST(json_extract(${column}, ${sql.raw(`'$.${path.join('.')}'`)}) AS TEXT)`
+  }
+  const steps = path.map((key) => `'${key}'`)
+  const through = steps
+    .slice(0, -1)
+    .map((step) => ` -> ${step}`)
+    .join('')
+  // sql-literal: keyword -- every key is checked to be a plain identifier above.
+  return sql`(${column}${sql.raw(`${through} ->> ${steps.at(-1) ?? ''}`)})`
+}

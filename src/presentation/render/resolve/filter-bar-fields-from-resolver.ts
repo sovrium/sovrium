@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { servesMountedOperator } from '@/domain/models/app/auth/anonymous-grant-service'
 import { deriveFilterBarFields } from '@/domain/models/app/pages/components/component-types/data/filter-bar-fields-from-service'
 import {
@@ -78,8 +79,8 @@ function resolveNode(node: unknown, ctx: FilterBarFieldsFromContext): unknown {
     const walked = node.map((child) => resolveNode(child, ctx))
     return walked.every((child, index) => child === node[index]) ? node : walked
   }
-  if (typeof node !== 'object' || node === null) return node
-  const record = node as Readonly<Record<string, unknown>>
+  if (!isRecord(node)) return node
+  const record = node
   if ('$ref' in record || 'component' in record) return node
   const own = resolveBar(record, ctx)
   const children = resolveNode(record['children'], ctx)

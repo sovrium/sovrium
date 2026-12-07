@@ -7,6 +7,7 @@
 
 import { Effect } from 'effect'
 import { resolveOfferedScope } from '@/application/use-cases/tables/offered-records-scope'
+import { parseJsonRecord } from '@/domain/kernel/format/json-text'
 import { getTableContext } from '@/presentation/api/runtime/context-helpers'
 import { answerFailures } from '@/presentation/api/runtime/run-effect'
 import {
@@ -34,14 +35,7 @@ const parsedValues = (
   raw: string | undefined
 ): Readonly<Record<string, unknown>> | undefined | 'malformed' => {
   if (raw === undefined) return undefined
-  try {
-    const parsed: unknown = JSON.parse(raw)
-    return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
-      ? (parsed as Readonly<Record<string, unknown>>)
-      : 'malformed'
-  } catch {
-    return 'malformed'
-  }
+  return parseJsonRecord(raw) ?? 'malformed'
 }
 
 /**

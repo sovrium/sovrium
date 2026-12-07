@@ -6,8 +6,8 @@
  */
 
 import { Effect } from 'effect'
-import { UserDirectoryRepository } from '@/application/ports/repositories/auth/user-directory-repository'
 import { OnlinePeople } from '@/application/ports/services/online-people'
+import { listDirectoryPage } from '@/application/use-cases/auth/user-directory-page'
 import { lastSeenOfProgram } from '@/application/use-cases/auth/user-presence-programs'
 import {
   getUserAccessRoles,
@@ -15,6 +15,7 @@ import {
   tableEffectiveRoles,
 } from '@/application/use-cases/tables/user-groups'
 import { getUserRole } from '@/application/use-cases/tables/user-role'
+import { parseJsonRecord } from '@/domain/kernel/format/json-text'
 import { userDirectoryResponseSchema } from '@/domain/models/api/admin/user-directory'
 import { ApiErrorCode } from '@/domain/models/api/error'
 import {
@@ -268,21 +269,19 @@ const presenceFactsFor = (
  */
 function onlineAskedBy(raw: string | undefined): boolean | undefined {
   if (raw === undefined || raw === '') return undefined
-  try {
-    const parsed = JSON.parse(raw) as { readonly and?: unknown }
-    const leaves = Array.isArray(parsed.and) ? parsed.and : [parsed]
-    const leaf = leaves.find(
-      (candidate: unknown): candidate is { readonly value: unknown } =>
-        typeof candidate === 'object' &&
-        candidate !== null &&
-        (candidate as Record<string, unknown>)['field'] === 'online' &&
-        (candidate as Record<string, unknown>)['operator'] === 'eq'
-    )
-    return leaf === undefined ? undefined : String(leaf.value) === 'true'
-  } catch {
-    // A filter that is not JSON narrows nothing here.
-    return undefined
-  }
+  // A filter that is not a JSON object narrows nothing here.
+  const parsed = parseJsonRecord(raw)
+  if (parsed === undefined) return undefined
+  const { and } = parsed
+  const leaves: readonly unknown[] = Array.isArray(and) ? and : [parsed]
+  const leaf = leaves.find(
+    (candidate: unknown): candidate is { readonly value: unknown } =>
+      typeof candidate === 'object' &&
+      candidate !== null &&
+      (candidate as Record<string, unknown>)['field'] === 'online' &&
+      (candidate as Record<string, unknown>)['operator'] === 'eq'
+  )
+  return leaf === undefined ? undefined : String(leaf.value) === 'true'
 }
 
 /**
@@ -315,20 +314,13 @@ const directoryProgram = (c: Context, app: App, readerId: string) =>
 
     const scope = yield* scopeOf(app, readerId)
     const listed = yield* Effect.result(
-      Effect.gen(function* () {
-        const repository = yield* UserDirectoryRepository
-        const people = yield* OnlinePeople
-        // Narrowed to who is (or is not) online, and to who shares a scope
-        // record with the reader, in the query itself: one page in the
-        // directory's order, however far into it those people sort.
-        return yield* repository.listPickableUsers({
-          term,
-          limit,
-          scope,
-          roles: narrowing === 'none' ? undefined : narrowing.roles,
-          ids:
-            online === undefined ? undefined : { within: online, ids: people.onlineOf(app.name) },
-        })
+      listDirectoryPage({
+        appName: app.name,
+        term,
+        limit,
+        scope,
+        roles: narrowing === 'none' ? undefined : narrowing.roles,
+        online,
       })
     )
     if (listed._tag === 'Failure') {

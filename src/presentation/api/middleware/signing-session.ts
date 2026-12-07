@@ -12,11 +12,9 @@
  * signer through {@link signingSessionOf}.
  */
 
+import { Effect } from 'effect'
 import { getCookie, setCookie } from 'hono/cookie'
-import {
-  openSigningSessionSeal,
-  sealSigningSession,
-} from '@/infrastructure/auth/signing-session-seal'
+import { SigningSessionSeal } from '@/application/ports/services/signing-session-seal'
 import { isTransportRelaxed } from '@/infrastructure/process/security-posture'
 import type { SigningPage } from '@/domain/models/app/signatures/signing-page-service'
 import type { Context } from 'hono'
@@ -25,12 +23,14 @@ import type { Context } from 'hono'
 export const SIGNING_SESSION_COOKIE = 'sovrium_signing'
 
 /** The signer the request's signing cookie names while it has not ended; `undefined` otherwise. */
-export const signingSessionOf = (c: Context): string | undefined =>
-  openSigningSessionSeal(getCookie(c, SIGNING_SESSION_COOKIE), Date.now())
+export const signingSessionOf = (
+  c: Context
+): Effect.Effect<string | undefined, never, SigningSessionSeal> =>
+  SigningSessionSeal.use((seal) => seal.open(getCookie(c, SIGNING_SESSION_COOKIE), Date.now()))
 
 /**
  * Hold a signing session for `signerId` in the response's cookie, for
- * `lifetimeSeconds`.
+ * `lifetimeSeconds`, sealed through {@link SigningSessionSeal}.
  *
  * `SameSite=Lax`, not `Strict`: a signing link is opened from a mail client,
  * a cross-site navigation, and a strict cookie set during one is withheld from
@@ -38,20 +38,22 @@ export const signingSessionOf = (c: Context): string | undefined =>
  * Lax still keeps it off every cross-site sub-request and every cross-site
  * POST. `HttpOnly`, so no script reads it; `Secure` on a secure posture.
  */
-export const holdSigningSession = (c: Context, signerId: string, lifetimeSeconds: number): void => {
-  setCookie(
-    c,
-    SIGNING_SESSION_COOKIE,
-    sealSigningSession(signerId, Date.now() + lifetimeSeconds * 1000),
-    {
-      path: '/',
-      httpOnly: true,
-      sameSite: 'Lax',
-      secure: !isTransportRelaxed() || new URL(c.req.url).protocol === 'https:',
-      maxAge: lifetimeSeconds,
-    }
+export const holdSigningSession = (
+  c: Context,
+  signerId: string,
+  lifetimeSeconds: number
+): Effect.Effect<void, never, SigningSessionSeal> =>
+  SigningSessionSeal.use((seal) => seal.seal(signerId, Date.now() + lifetimeSeconds * 1000)).pipe(
+    Effect.map((sealed) =>
+      setCookie(c, SIGNING_SESSION_COOKIE, sealed, {
+        path: '/',
+        httpOnly: true,
+        sameSite: 'Lax',
+        secure: !isTransportRelaxed() || new URL(c.req.url).protocol === 'https:',
+        maxAge: lifetimeSeconds,
+      })
+    )
   )
-}
 
 /** The request-scoped key a signing page's gate hands the page renderer its session's page under. */
 const SIGNING_PAGE_KEY = 'signingPage'

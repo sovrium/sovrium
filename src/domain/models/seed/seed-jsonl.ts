@@ -63,6 +63,7 @@
  */
 
 import { Schema } from 'effect'
+import { parseJsonOr } from '@/domain/kernel/format/json-text'
 import { SeedRecordSchema, type SeedFile } from './seed-file'
 
 /** The header format identifier. */
@@ -119,15 +120,15 @@ export type SeedJsonlParse =
 const decodeHeader = Schema.decodeUnknownResult(SeedJsonlHeaderSchema)
 const decodeRecord = Schema.decodeUnknownResult(SeedRecordSchema)
 
+/** Marks a line that is no JSON, apart from a JSON `null`, which parses. */
+const NOT_JSON = Symbol('not-json')
+
 const parseLine = (
   text: string,
   line: number
 ): { readonly ok: true; readonly value: unknown } | Extract<SeedJsonlParse, { ok: false }> => {
-  try {
-    return { ok: true, value: JSON.parse(text) as unknown }
-  } catch {
-    return { ok: false, line, message: 'not valid JSON' }
-  }
+  const value = parseJsonOr(text, NOT_JSON)
+  return value === NOT_JSON ? { ok: false, line, message: 'not valid JSON' } : { ok: true, value }
 }
 
 const decodeRecordLine = (entry: {

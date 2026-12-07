@@ -58,6 +58,7 @@ import { withChatTurnReads } from '@/presentation/api/agents/chat-reader-rows'
 import { respondWithTurnStream } from '@/presentation/api/agents/chat-stream'
 import { errorBody, notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import {
   respondWith,
   runHandlerEffect,
@@ -164,7 +165,8 @@ const respond = (c: Context, held: HeldChatElicitation, answer: ElicitationAnswe
 
 const handleChatElicitation = async (c: Context): Promise<Response | TypedResponse<unknown>> => {
   const userId = getSessionContext(c)?.userId
-  if (process.env.AI_PROVIDER === undefined || userId === undefined) return notFound(c, NOT_FOUND)
+  if (requestEnv(c)['AI_PROVIDER'] === undefined || userId === undefined)
+    return notFound(c, NOT_FOUND)
   const lookup = findChatElicitation(c.req.param('elicitationId') ?? '', userId)
   if (lookup.kind === 'none') return notFound(c, NOT_FOUND)
   const body = await validateRequest(c, elicitationAnswerSchema)

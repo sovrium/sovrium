@@ -45,32 +45,33 @@ export function resolveOnSuccessText(
   activeLang: string | undefined
 ): FormOnSuccess {
   if (languages === undefined) return onSuccess
-  const record = onSuccess as Record<string, unknown>
-  const { actions, toast } = record
-  const toastMessage = (toast as { readonly message?: unknown } | undefined)?.message
+  const actions = 'actions' in onSuccess ? onSuccess.actions : undefined
+  const toast = 'toast' in onSuccess ? onSuccess.toast : undefined
+  // Widened, not cast: each text key lives on some branches of the union only.
+  const fields: Readonly<Record<string, unknown>> = onSuccess
+  const toastMessage = toast?.message
   return {
-    ...record,
+    ...onSuccess,
     ...(typeof toastMessage === 'string'
       ? {
           toast: {
-            ...(toast as Record<string, unknown>),
+            ...toast,
             message: resolveText(toastMessage, languages, '', activeLang),
           },
         }
       : {}),
     ...Object.fromEntries(
       ON_SUCCESS_TEXT_KEYS.flatMap((key) => {
-        const text = record[key]
+        const text = fields[key]
         return typeof text === 'string' ? [[key, resolveText(text, languages, '', activeLang)]] : []
       })
     ),
     ...(Array.isArray(actions)
       ? {
           actions: actions.map((action) => {
-            const entry = action as Record<string, unknown>
-            const { label, url: actionUrl } = entry
+            const { label, url: actionUrl } = action
             return {
-              ...entry,
+              ...action,
               ...(typeof label === 'string'
                 ? { label: resolveText(label, languages, '', activeLang) }
                 : {}),
@@ -95,10 +96,9 @@ export function resolveOnErrorText(
   activeLang: string | undefined
 ): FormOnError {
   if (languages === undefined) return onError
-  const record = onError as Record<string, unknown>
-  const { message } = record
+  const { message } = onError
   return {
-    ...record,
+    ...onError,
     ...(typeof message === 'string'
       ? { message: resolveText(message, languages, '', activeLang) }
       : {}),

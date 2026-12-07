@@ -7,6 +7,7 @@
 
 import { Cause, Effect } from 'effect'
 import { StorageError } from '@/application/ports/services/storage-service'
+import { causeChainOf } from '@/domain/errors/s3-timeout-error'
 
 /** Any failure a storage driver raises, as the port's one error. */
 export const toStorageError = (cause: unknown): StorageError => new StorageError({ cause })
@@ -27,15 +28,6 @@ export const attemptStorage = <A>(run: DriverCall<A>): Effect.Effect<A, StorageE
   isDriverEffect(run)
     ? Effect.mapError(run, toStorageError)
     : Effect.tryPromise({ try: run, catch: toStorageError })
-
-/** `error` and the errors along its `cause` chain, at most five deep. */
-export const causeChainOf = (error: unknown): readonly unknown[] => {
-  const chain = (value: unknown, depth: number): readonly unknown[] =>
-    depth > 4 || value === null || typeof value !== 'object'
-      ? []
-      : [value, ...chain((value as { readonly cause?: unknown }).cause, depth + 1)]
-  return chain(error, 0)
-}
 
 /**
  * The store's error as a log may name it: the first error CODE along the cause

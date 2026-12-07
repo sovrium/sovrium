@@ -28,6 +28,7 @@
 import { createAuthMiddleware } from 'better-auth/api'
 import { eq } from 'drizzle-orm'
 import { decodeJwt } from 'jose'
+import { parseJsonRecord } from '@/domain/kernel/format/json-text'
 import {
   authUsersTable,
   authVerificationsTable,
@@ -75,11 +76,7 @@ const magicLinkAddress = async (db: PortableDb, token: string): Promise<string |
     .limit(1)
   const value = rows[0]?.value
   if (value === undefined) return undefined
-  try {
-    return textOf((JSON.parse(value) as { readonly email?: unknown }).email)
-  } catch {
-    return undefined
-  }
+  return textOf(parseJsonRecord(value)?.['email'])
 }
 
 /** The address an address-confirmation link's token carries, decoded only (verified later). */

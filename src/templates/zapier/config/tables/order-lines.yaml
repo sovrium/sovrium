@@ -39,9 +39,6 @@ views:
     sorts:
       - { field: order_ref, direction: desc }
 
-# The assistant may read this table (config/agents/orders-assistant.yaml).
-aiAccess: true
-
 # One `fields` entry turns off the built-in viewer's name-only default, so
 # a viewer reads every field here, as she does on an order.
 permissions:

@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { fillTemplateText } from '@/domain/models/app/pages/template-input-service'
 import { interpolateTemplateVariables } from '@/domain/models/app/pages/template-variable-service'
 import { toKebabCase } from '@/presentation/design/string-utils'
@@ -177,7 +178,8 @@ export function substitutePlacementValues(
   node: object,
   vars?: Record<string, unknown>
 ): Record<string, unknown> {
-  const record = node as Record<string, unknown>
+  // A list names no placement, so it reads as the empty node it always drew.
+  const record: Readonly<Record<string, unknown>> = isRecord(node) ? node : {}
   const placed = record['component'] ?? record['$ref']
   if (!vars || typeof placed !== 'string') return {}
   return Object.fromEntries(
@@ -218,13 +220,11 @@ export function substituteActiveMarker(
   vars?: Record<string, unknown>
 ): Record<string, unknown> {
   if (!vars) return {}
-  const record = node as Record<string, unknown>
+  const record: Readonly<Record<string, unknown>> = isRecord(node) ? node : {}
   return Object.fromEntries(
     ACTIVE_MARKER_KEYS.flatMap((key) => {
       const value = record[key]
-      return value !== null && typeof value === 'object' && !Array.isArray(value)
-        ? [[key, substitutePropsVariables(value as Record<string, unknown>, vars)]]
-        : []
+      return isRecord(value) ? [[key, substitutePropsVariables(value, vars)]] : []
     })
   )
 }
@@ -317,11 +317,11 @@ export function substitutePropsVariables(
     if (typeof value === 'string') {
       // Handle partial substitution within strings (e.g., 'box-$variant' → 'box-primary')
       return { ...acc, [normalizedKey]: interpolateTemplateVariables(value, vars) }
-    } else if (value && typeof value === 'object' && !Array.isArray(value)) {
+    } else if (isRecord(value)) {
       // Recursively handle nested objects (like style props)
       return {
         ...acc,
-        [normalizedKey]: substitutePropsVariables(value as Record<string, unknown>, vars),
+        [normalizedKey]: substitutePropsVariables(value, vars),
       }
     } else {
       return { ...acc, [normalizedKey]: value }

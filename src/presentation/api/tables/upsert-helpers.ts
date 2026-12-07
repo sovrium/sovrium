@@ -6,6 +6,7 @@
  */
 
 import { Effect } from 'effect'
+import { anyMergeMatch } from '@/application/use-cases/tables/upsert-merge-matches'
 import { tableEffectiveRoles } from '@/application/use-cases/tables/user-groups'
 import {
   hasCreatePermissionForRoles,
@@ -18,7 +19,6 @@ import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import { validateFieldWritePermissions } from '@/presentation/api/runtime/field-permission-validator'
 import { forbiddenCreateResponse } from './response-helpers'
 import { resolveAccessRolesFor } from './row-level-guard'
-import { anyMergeMatch } from './upsert-merge-matches'
 import { enforceUpsertRowGate, hiddenMatchesOf, unresolvableMergeField } from './upsert-row-gate'
 import type { App } from '@/domain/models/app'
 import type { FieldWriter } from '@/domain/models/app/tables/field-write-permission-service'

@@ -58,13 +58,14 @@ import {
   type NewBootLedgerEntry,
 } from '@/application/ports/repositories/admin/boot-ledger-repository'
 import {
-  canonicalJson,
   deriveStats,
   diffSnapshots,
   summariseDiff,
   type Snapshot,
 } from '@/application/use-cases/admin/boot-ledger-diff'
 import { redactSecretsForApp } from '@/application/use-cases/automations/redact-secrets'
+import { canonicalJson } from '@/domain/kernel/format/canonical-json'
+import { declaredApp } from '@/domain/models/app/pages/built-in-sign-in-page-service'
 import { serverNow } from '@/domain/models/process-env/dev-clock'
 import { readAppliedMigrations } from '@/infrastructure/database/drizzle/applied-migrations'
 import {
@@ -102,9 +103,12 @@ import type { Database } from '@/infrastructure/database/drizzle/layer'
  */
 const RETAINED_ROWS = 200
 
-/** The `App` reduced to a plain JSON document — no functions, no `undefined`. */
+/**
+ * The `App` as its author declared it, reduced to a plain JSON document — no
+ * functions, no `undefined`, no page the engine added to run it.
+ */
 const plainSnapshot = (app: App): Snapshot =>
-  JSON.parse(JSON.stringify(app)) as Record<string, unknown>
+  JSON.parse(JSON.stringify(declaredApp(app))) as Record<string, unknown>
 
 /**
  * How the process started — never who started it.

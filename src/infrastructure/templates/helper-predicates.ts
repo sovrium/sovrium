@@ -15,17 +15,17 @@
 
 import { createHash } from 'node:crypto'
 import { Result } from 'effect'
+import { firstEmailAddress } from '@/domain/kernel/sanitize/email-redaction'
 import { findPatternMatches } from '@/domain/models/app/automations/comparison-operators'
 import { toStr } from './helper-coercion'
 
 // ─── extraction patterns ─────────────────────────────────────────────────
 
-const EMAIL_RE = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/
 const URL_RE = /https?:\/\/[^\s<>"']+/
 const NUMBER_RE = /-?\d+(?:\.\d+)?/
 
 /** First match of a fixed pattern, or "" — the `extract*` singular contract. */
-export const firstEmail = (value: unknown): string => firstMatch(value, EMAIL_RE)
+export const firstEmail = (value: unknown): string => firstEmailAddress(toStr(value)) ?? ''
 export const firstUrl = (value: unknown): string => firstMatch(value, URL_RE)
 export const firstNumber = (value: unknown): string => firstMatch(value, NUMBER_RE)
 

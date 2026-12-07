@@ -25,8 +25,7 @@ import type { UnkeptRunHourTally } from '@/domain/models/app/automations/unkept-
  * dialect rather than once at import, so one process can hold both engines.
  */
 const unkeptOn = (dialect: Dialect): typeof unkeptPg =>
-  // eslint-disable-next-line sovrium/no-double-assertion -- the SQLite mirror declares every column of the PostgreSQL table with the same JS type (resolveDialectSchema's own claim), and the queries read only those columns
-  dialect.kind === 'sqlite' ? (unkeptSqlite as unknown as typeof unkeptPg) : unkeptPg
+  dialect.sql.schemaTable(unkeptPg, unkeptSqlite)
 
 /** Wrap a DB promise, adapting failures to AutomationUnkeptRunDatabaseError. */
 const wrap = makeDbWrap((cause) => new AutomationUnkeptRunDatabaseError({ cause }))

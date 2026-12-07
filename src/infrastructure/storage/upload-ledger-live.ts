@@ -5,10 +5,12 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { Layer } from 'effect'
+import { UploadLedger } from '@/application/ports/services/upload-ledger'
 import { uploadSpoolMaxBytes } from '@/domain/models/process-env/upload-spool'
 import type {
   UploadHolding,
-  UploadLedger,
+  UploadLedgerShape,
   UploadOpenRefusal,
 } from '@/application/ports/services/upload-ledger'
 
@@ -31,7 +33,7 @@ interface Entry {
  * they opened: the oldest always proceeds, so the cap never starves every
  * upload at once.
  */
-export const makeUploadLedger = (capOf: () => number): UploadLedger => {
+export const makeUploadLedger = (capOf: () => number): UploadLedgerShape => {
   const holdings = new Map<number, Entry>()
   const counter = { next: 0 }
   const reserved = (): number => [...holdings.values()].reduce((sum, entry) => sum + entry.bytes, 0)
@@ -73,6 +75,13 @@ export const makeUploadLedger = (capOf: () => number): UploadLedger => {
  * One per process by design: every server the process runs spools into the
  * same disk, so they share one budget.
  */
-export const processUploadLedger: UploadLedger = makeUploadLedger(() =>
+export const processUploadLedger: UploadLedgerShape = makeUploadLedger(() =>
   uploadSpoolMaxBytes(process.env)
 )
+
+/**
+ * {@link UploadLedger} over {@link processUploadLedger}: every runtime the
+ * process builds is handed the same ledger, so the servers it runs share one
+ * budget.
+ */
+export const UploadLedgerLive = Layer.succeed(UploadLedger, processUploadLedger)

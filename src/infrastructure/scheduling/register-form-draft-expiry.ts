@@ -19,15 +19,17 @@ const DRAFT_EXPIRY_JOB_ID = 'form-draft-expiry'
 const BOOT_SWEEP_JOB_ID = 'form-draft-expiry-boot'
 
 /**
- * One sweep, its outcome logged every time (zero included, so the journal
- * shows it ran) and its failure absorbed: the next tick retries.
+ * One sweep: a line when it deleted something, nothing when it deleted
+ * nothing, and its failure logged and absorbed: the next tick retries.
  */
 const sweepOnce = (app: App, when: 'boot' | 'scheduled') =>
   purgeExpiredFormDrafts(app).pipe(
     Effect.tap((removed) =>
-      Effect.sync(() =>
-        logInfo(`[form-drafts] ${when} sweep deleted ${String(removed)} expired draft(s)`)
-      )
+      removed === 0
+        ? Effect.void
+        : Effect.sync(() =>
+            logInfo(`[form-drafts] ${when} sweep deleted ${String(removed)} expired draft(s)`)
+          )
     ),
     Effect.tapCause((cause) =>
       Effect.sync(() =>

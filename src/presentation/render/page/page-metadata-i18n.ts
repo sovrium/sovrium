@@ -41,8 +41,7 @@ function resolveMetaI18n(
   langCode: string,
   languages: Languages
 ): { title?: string; description?: string; keywords?: string; 'og:site_name'?: string } {
-  const metaRecord = meta as Record<string, unknown>
-  const ogSiteName = metaRecord['og:site_name']
+  const ogSiteName = meta['og:site_name']
 
   return {
     ...(meta.title && {
@@ -99,8 +98,7 @@ function mergeI18n(
  * Resolves base meta fields with translation patterns
  */
 function resolveBaseMeta(meta: Meta, currentLang: string, languages: Languages): Meta {
-  const metaRecord = meta as Record<string, unknown>
-  const ogSiteName = metaRecord['og:site_name']
+  const ogSiteName = meta['og:site_name']
 
   const resolvedMeta = {
     ...meta,
@@ -200,12 +198,7 @@ export function buildPageMetadataI18n(
   )
 
   // Merge existing meta.i18n with generated i18n (existing takes precedence)
-  const existingI18n = (meta as Record<string, unknown>).i18n as
-    | Record<
-        string,
-        { title?: string; description?: string; keywords?: string; 'og:site_name'?: string }
-      >
-    | undefined
+  const existingI18n = meta.i18n
 
   const i18n = Object.fromEntries(
     Object.entries(mergeI18n(generatedI18n, existingI18n)).map(([code, entry]) => [

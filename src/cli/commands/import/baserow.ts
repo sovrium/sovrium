@@ -29,6 +29,7 @@ import {
   readZipEntries,
 } from '@/application/use-cases/automations/action-handlers/file/zip-read'
 import { refuse } from '@/cli/commands/app-prelude'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import {
   adaptBaserowExport,
   isBaserowDatabase,
@@ -60,15 +61,6 @@ const isFlatName = (name: string): boolean =>
   name !== '' && !/[/\\:]/.test(name) && !name.startsWith('.') && name.length <= 255
 
 const sha256 = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex')
-
-const parse = (bytes: Uint8Array): unknown => {
-  try {
-    return JSON.parse(new TextDecoder().decode(bytes)) as unknown
-  } catch {
-    // Not JSON: the member is not an application, and is read as a user file.
-    return undefined
-  }
-}
 
 /** The archive's members, refused unless every one has the shape Baserow writes. */
 const membersOf = (input: ImportInput): ReadonlyMap<string, Uint8Array> => {
@@ -143,7 +135,7 @@ export const readBaserowZip = (input: ImportInput): SourceRead => {
   const parsed = [...members.entries()]
     .filter(([name]) => APPLICATION_MEMBER.test(name))
     .toSorted(([a], [b]) => a.localeCompare(b))
-    .map(([name, bytes]) => ({ name, json: parse(bytes) }))
+    .map(([name, bytes]) => ({ name, json: parseJsonText(bytes) }))
   const databases = parsed.flatMap((one) => (isBaserowDatabase(one.json) ? [one.json] : []))
   const automations = parsed.flatMap((one) => (isBaserowAutomation(one.json) ? [one.json] : []))
   const { pathOf, assets } = userFilesOf(members, new Set(parsed.map((one) => one.name)))
@@ -160,7 +152,7 @@ export const readBaserowZip = (input: ImportInput): SourceRead => {
 export const readBaserowSnapshot = (input: ImportInput): SourceRead => {
   const raw = new Map(
     [...input.raw.entries()].flatMap(([path, bytes]) => {
-      const json = parse(bytes)
+      const json = parseJsonText(bytes)
       return json === undefined ? [] : [[path, json] as const]
     })
   )

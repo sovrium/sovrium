@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { escapeHtmlAttribute } from '@/domain/kernel/sanitize/html-escaping'
 import { REFUSED_ACTION_URL } from '@/domain/kernel/url/action-address-pin'
 import { fillActionUrl, isRequestAddressKey } from '@/domain/kernel/url/action-url'
@@ -206,8 +207,8 @@ const walk = (value: unknown, pass: TemplateFill, place: WalkPlace): unknown => 
   if (typeof value === 'string') return walkString(value, pass, place)
   if (Array.isArray(value))
     return value.map((item) => walk(item, pass, { under, pinnedToText: false, data }))
-  if (value === null || typeof value !== 'object') return value
-  const node = value as Readonly<Record<string, unknown>>
+  if (!isRecord(value)) return value
+  const node = value
   const pinned = hasPlainTextPin(node['props'])
   const mapped = Object.fromEntries(
     Object.entries(node).flatMap(([key, entry]) => {

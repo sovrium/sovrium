@@ -29,6 +29,7 @@
  */
 
 import { Data, Duration, Effect } from 'effect'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { egressRetrySchedule } from '../egress-retry'
 import { withFetchTimeout } from '../with-fetch-timeout'
 
@@ -196,14 +197,8 @@ const recordOf = (value: unknown): Readonly<Record<string, unknown>> =>
  * Only the code is kept: a message may echo what the request carried.
  */
 const errorCodeOf = (bytes: Uint8Array): string => {
-  const parsed = (() => {
-    try {
-      return JSON.parse(new TextDecoder().decode(bytes)) as unknown
-    } catch {
-      // A body that is not JSON names no code; the status alone is reported.
-      return undefined
-    }
-  })()
+  // A body that is not JSON names no code; the status alone is reported.
+  const parsed = parseJsonText(bytes)
   const code = recordOf(recordOf(parsed)['error'])['code'] ?? recordOf(parsed)['code']
   return typeof code === 'string' && /^[A-Za-z0-9_.-]{1,64}$/.test(code) ? ` (${code})` : ''
 }

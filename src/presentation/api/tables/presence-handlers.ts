@@ -65,24 +65,15 @@ import {
 } from '@/application/use-cases/auth/user-presence-programs'
 import { resolvePresencePage } from '@/domain/models/app/pages/page-presence-access-service'
 import { logError } from '@/infrastructure/logging/logger'
-import { addChannelListener } from '@/infrastructure/realtime/channel-manager'
-import {
-  registerConnection,
-  type ConnectionRegistration,
-} from '@/infrastructure/realtime/connection-counter'
-import {
-  joinPresence,
-  presenceChannel,
-  watchPresence,
-  type PresenceMembership,
-} from '@/infrastructure/realtime/presence-manager'
-import { tableChannel } from '@/infrastructure/realtime/record-change-publisher'
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import { runEffectSse } from '@/presentation/api/runtime/effect-sse'
+import { requestRealtime, type RequestRealtime } from '@/presentation/api/runtime/request-realtime'
 import { runOnRequest } from '@/presentation/api/runtime/run-effect'
 import { admitsPresenceRecord, type WatchedRecord } from './presence-record-gate'
 import { tooManyConnectionsResponse } from './subscribe-handlers'
+import type { AcceptedRegistration } from '@/application/ports/services/live-connections'
+import type { PresenceMembership } from '@/application/ports/services/realtime-channels'
 import type { RealtimePresenceEntry } from '@/domain/models/api/realtime/realtime'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
@@ -138,12 +129,14 @@ async function admitPresence(
  */
 function watchRecordsForRevocation(input: {
   readonly c: Context
+  /** The channels the record changes are heard on. */
+  readonly channels: RequestRealtime['channels']
   readonly app: App
   readonly match: DeclaredPageMatch
   readonly watched: readonly WatchedRecord[]
   readonly end: () => void
 }): () => void {
-  const { c, app, match, watched, end } = input
+  const { c, channels, app, match, watched, end } = input
   const tables = [...new Set(watched.map((record) => record.table))]
   const touchesWatched = (table: string, event: Readonly<Record<string, unknown>>): boolean =>
     event.type === 'resync' ||
@@ -161,7 +154,7 @@ function watchRecordsForRevocation(input: {
       })
   }
   const unsubscribes = tables.map((table) =>
-    addChannelListener(tableChannel(app.name, table), (event) => {
+    channels.listen({ kind: 'table', appId: app.name, table }, (event) => {
       if (touchesWatched(table, event)) rejudge()
     })
   )
@@ -210,7 +203,8 @@ export async function handlePresence(
 
   // The stream counts against her presence cap: past it, the request is
   // answered 429 before anything is joined or broadcast.
-  const registration = registerConnection(session.userId, session.id, { pool: 'presence' })
+  const { channels, connections } = requestRealtime(c)
+  const registration = connections.register(session.userId, session.id, { pool: 'presence' })
   if (!registration.accepted) {
     return tooManyConnectionsResponse(c, registration.current, registration.limit)
   }
@@ -235,11 +229,12 @@ export async function handlePresence(
   const appId = app.name
   const membership =
     session.apiKeyScope?.access === 'read'
-      ? watchPresence({ appId, pagePath })
-      : joinPresence({ appId, connectionId, pagePath, entry })
+      ? channels.watchPresence({ appId, pagePath })
+      : channels.joinPresence({ appId, connectionId, pagePath, entry })
 
   return openPresenceStream({
     c,
+    channels,
     app,
     admitted,
     presence: { appId, pagePath },
@@ -254,6 +249,8 @@ export async function handlePresence(
  */
 function openPresenceStream(input: {
   readonly c: Context
+  /** The channels the stream listens on. */
+  readonly channels: RequestRealtime['channels']
   readonly app: App
   readonly admitted: {
     readonly match: DeclaredPageMatch
@@ -266,16 +263,17 @@ function openPresenceStream(input: {
   /** Her joined entry: its snapshot, and how it stays and goes. */
   readonly membership: PresenceMembership
   /** Her slot in the presence pool, taken before she joined. */
-  readonly registration: Extract<ConnectionRegistration, { readonly accepted: true }>
+  readonly registration: AcceptedRegistration
 }): Response {
-  const { c, app, admitted, presence, membership, registration } = input
+  const { c, channels, app, admitted, presence, membership, registration } = input
   const { appId, pagePath } = presence
   // The queue is created EAGERLY, as the record subscription's is: it is the
   // buffer the presence listener writes to from the moment the request is
   // handled, and ending it is how the stream is ended from outside — by a
   // revocation door — without waiting for its lifetime.
   const queue = Effect.runSync(Queue.unbounded<Record<string, unknown>, Cause.Done>())
-  const unsubscribePresence = addChannelListener(presenceChannel(appId, pagePath), (event) => {
+  const page = { kind: 'page-presence', appId, pagePath } as const
+  const unsubscribePresence = channels.listen(page, (event) => {
     Queue.offerUnsafe(queue, event)
   })
   const end = (): void => {
@@ -291,6 +289,7 @@ function openPresenceStream(input: {
   // moves a watched record out of her reach ends it too.
   const unwatchRecords = watchRecordsForRevocation({
     c,
+    channels,
     app,
     match: admitted.match,
     watched: admitted.watched,

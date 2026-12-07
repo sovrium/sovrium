@@ -16,6 +16,7 @@ import {
 } from '@/application/ports/services/batched-read-dispatch'
 import { PAGE_READ_ENV_KEY } from '@/application/ports/services/read-set-cache'
 import { SHARED_ROW_COUNTS_ENV_KEY } from '@/application/ports/services/shared-row-counts'
+import { parseJsonOr } from '@/domain/kernel/format/json-text'
 import { readKeyOf } from '@/domain/models/api/tables/read-key'
 import { withoutAuthCookies } from '@/domain/models/app/auth/session-cookie'
 import {
@@ -104,14 +105,7 @@ const peerOf = (c: Context): unknown => {
 }
 
 /** A read's body: its JSON, or its text when it is not JSON, or `null` when it has none. */
-const bodyOf = (text: string): unknown => {
-  if (text === '') return null
-  try {
-    return JSON.parse(text) as unknown
-  } catch {
-    return text
-  }
-}
+const bodyOf = (text: string): unknown => (text === '' ? null : parseJsonOr(text, text))
 
 /** Who a dispatch reads as: the request's own session, the page's resolved reader, or a visitor. */
 export interface CallerReadOptions {

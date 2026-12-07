@@ -6,6 +6,7 @@
  */
 
 import { recordsReadBudgetOf } from './auth-route-utils'
+import type { ProcessEnvShape } from '@/application/ports/services/process-env'
 
 /**
  * Admissions to a caller's records read budget made several reads at a time:
@@ -43,14 +44,15 @@ const NOTHING_RECORDED: TablesReadAdmission = { release: () => 0 }
  * Spend `reads` record reads of the caller's budget at once, all of them or
  * none, and say how to hand back the ones that turn out unused (the page data
  * plan reserves its page's read bound before the draw and releases the rest
- * after it). Refused, it spends nothing.
+ * after it). Refused, it spends nothing. `env` sets the budget's size and window.
  */
 export const admitTablesReadsReleasable = (
   callerKey: string,
   reads: number,
+  env: ProcessEnvShape,
   now: number = Date.now()
 ): TablesReadsVerdict => {
-  const budget = recordsReadBudgetOf(callerKey)
+  const budget = recordsReadBudgetOf(callerKey, env)
   if (budget === undefined || reads <= 0) return { admitted: true, admission: NOTHING_RECORDED }
   const { limiter, key, config } = budget
   const { windowMs, maxRequests } = config
@@ -81,13 +83,14 @@ export const admitTablesReadsReleasable = (
  * Spend `reads` record reads of the caller's budget at once, all of them or
  * none, as a batch of reads must (`POST /api/reads`): `undefined` once spent,
  * or the whole seconds (at least 1) until the batch would fit, having spent
- * nothing. Each read draws on the budget its `GET` draws on.
+ * nothing. Each read draws on the budget its `GET` draws on, under `env`.
  */
 export const admitTablesReads = (
   callerKey: string,
   reads: number,
+  env: ProcessEnvShape,
   now: number = Date.now()
 ): number | undefined => {
-  const verdict = admitTablesReadsReleasable(callerKey, reads, now)
+  const verdict = admitTablesReadsReleasable(callerKey, reads, env, now)
   return verdict.admitted ? undefined : verdict.retryAfterSeconds
 }

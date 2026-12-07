@@ -2,7 +2,7 @@
 
 > Run and control a server with `start`, `stop`, `restart` and `reload` (which applies an edited config to a running server), plus the lock file that ties the four together and the status file a running instance publishes about itself.
 
-`start` runs the server. `stop`, `restart` and `reload` find it through the lock file it writes at boot (PID, port, config path), so you never name the config again.
+`start` runs the server. `stop`, `restart` and `reload` find it through the lock file it writes at boot (PID, port, bind host, config path), so you never name the config again.
 
 ```bash
 sovrium start app.yaml
@@ -51,6 +51,7 @@ On `SIGTERM` or `Ctrl-C`, the server finishes in-flight requests, closes streams
 :::details When `stop` does not stop
 
 - **The recorded PID no longer exists**: `Server was not running — removed a stale lock file for PID 12345.`
+- **The recorded PID is alive but serves nothing.** If the lock names a process that is alive but serves nothing on its port or socket (for example after a reboot), `stop`, `restart` and `reload` never signal it: they remove the stale lock and say no server was serving; `stop` exits 0, `reload` exits 1, `restart` starts the new server.
 - **The server is alive after 5 seconds.** It exits 1 and keeps the lock:
 
   ```text

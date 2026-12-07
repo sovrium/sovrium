@@ -218,15 +218,3 @@ rowLevelPermissions:
       operator: eq
       value: Published
     exemptRoles: [admin, editor]
-
-# What an AI client reaches over MCP (the operator turns the server on with
-# MCP_ENABLED) and what the Assistant may read: it acts as the person asking,
-# with her role, so a visitor's rules still hold.
-aiAccess:
-  description: >-
-    The studio's blog posts: drafts, scheduled and published, with
-    their summary, body, author and tags. Use this when the user asks what
-    was written about a subject, or wants a post found or drafted.
-  operations:
-    - read
-    - list

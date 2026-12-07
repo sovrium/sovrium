@@ -24,6 +24,7 @@
  */
 
 import { DateTime, Option } from 'effect'
+import { parseJsonOr } from '@/domain/kernel/format/json-text'
 import {
   SEED_IMPORT_LAYER,
   SEED_JSONL_FORMAT,
@@ -187,14 +188,7 @@ const attachmentValue = (field: MappedField, value: CanonicalValue): unknown => 
 const LIST_TYPES: ReadonlySet<string> = new Set(['multi-select', 'array'])
 
 /** A JSON field's value: the document its source text holds, or the text itself. */
-const jsonValue = (value: string): unknown => {
-  try {
-    return JSON.parse(value) as unknown
-  } catch {
-    // Not a JSON document: the text is the value.
-    return value
-  }
-}
+const jsonValue = (value: string): unknown => parseJsonOr(value, value)
 
 /**
  * A date-time with an offset, as one UTC instant spelled as the database reads

@@ -38,6 +38,7 @@
  * funnel and is stamped as the anonymous visitor.
  */
 
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { isReviewedAiField } from '@/domain/models/app/tables/ai-review-service'
 import { narrowToBoundView, resolveBoundView } from './view-binding-inputs'
 import type { TypeSpecificResolvedInputs } from './resolve-type-specific-inputs'
@@ -347,7 +348,8 @@ export function alternateViewsForReader<C extends object>(
   if (callerTable === undefined) return component
   const readable = new Set(readableFieldsOf(table, callerTable))
   const declared = new Set(table.fields.map((f) => f.name))
-  const bag = component as Readonly<Record<string, unknown>>
+  // A component is never a list: the guard only says so to the compiler.
+  const bag: Readonly<Record<string, unknown>> = isRecord(component) ? component : {}
   const hidden = ALTERNATE_VIEW_AXES.filter(({ key, fieldOf }) => {
     const field = fieldOf(bag[key])
     return typeof field === 'string' && declared.has(field) && !readable.has(field)

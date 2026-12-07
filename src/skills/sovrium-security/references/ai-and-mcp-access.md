@@ -4,12 +4,12 @@ This file holds only what a launch review checks. How to design an agent, its to
 
 Manual: `sovrium docs agents/agent-approvals`, `sovrium docs agents/agent-tools`, `sovrium docs ai/ai-chat`, `sovrium docs configuration/env-vars-ai`, `sovrium docs mcp/mcp-security`, `sovrium docs mcp/mcp-server`.
 
-## An agent borrows nothing from the caller, and lends its role
+## An agent acts as the person in a chat, and lends its role everywhere else
 
-Every agent is a user of its own, with its own `role`. That role is the ceiling of everything it can do; its `tools` allowlist only narrows it.
+Every agent is a user of its own, with its own `role`.
 
-- **In a chat**, Sovrium narrows the agent to the person: its record reads are the intersection of her reach and the agent's, and its record actions run as her. A visitor signed in to nothing gets only what the records API serves anonymously, and no record or auth action.
-- **Wherever no person narrows it** (its own schedule, an automation's agent step started by a record event, a webhook or a cron), it acts with its own role. Whoever can set that road in motion borrows the agent's reach for the length of the run.
+- **In a chat**, the agent acts as the person: it reads and writes what she may, as her, whatever its `role` and `tools.tables` say. A visitor signed in to nothing gets only what the records API serves anonymously, and no record or auth action. `tools.actions` still decides its other actions, and the `role` still sets its rate limit and who may decide its held calls.
+- **Wherever no person is behind the run** (its own schedule, an automation's agent step started by a record event, a webhook or a cron), it acts with its own role, narrowed to its `tools`. Whoever can set that road in motion borrows the agent's reach for the length of the run.
 - `permissions.trigger` decides who may set it in motion, and who may read it back (its prompts and allowlist are exactly what a prompt injection needs). Omitted, any signed-in caller may; `all` opens it to anonymous visitors. A refused caller gets `404`.
 
 Launch items:
@@ -34,11 +34,12 @@ Launch items:
 
 Off until the operator sets `MCP_ENABLED`, and refused at boot without an `auth` block. Then:
 
-- A caller is a real user: an API key on `x-api-key` or an OAuth token on `Authorization: Bearer`. Every tool call meets that user's role, field and row rules; a viewer's key reads and lists only.
-- An entity appears as a tool only when it declares `aiAccess`. `aiAccess` widens what is offered, never what is permitted: the worst case is that a role sees through a tool what it could already fetch through the API.
+- A caller is a real user: an API key on `x-api-key` or an OAuth token on `Authorization: Bearer`. Her AI client does exactly what she may do, over MCP as over the REST API: every table her role reaches is offered as tools, and every manual automation whose trigger `requiredRole` she holds (admins when unset), narrowed by its `permissions.trigger`. There is no per-table opt-in: turning the server on offers every user's AI client her whole reach, so review the roles before you do.
+- The person narrows her own connection: a read-only API key, or **read only** on the consent screen, reads and lists and starts no automation.
+- An action template is never a tool; an AI client reaches one only through a manual automation that calls it, under that automation's trigger role.
 - Admins also get read-only tools over the internal auth and system tables. `MCP_EXPOSE_INTERNALS=false` removes them when outside clients are meant for business data only.
 - Per-credential limits default to a minute and a day budget (`MCP_RATE_LIMIT_PER_MINUTE`, `MCP_RATE_LIMIT_PER_DAY`); every call is audited unless `MCP_AUDIT_ENABLED` is turned off, which is a bad default to change.
-- `requireConfirmation: true` on an `aiAccess` block marks an irreversible automation as destructive, so a careful client asks its user first.
+- Every manual automation is marked destructive to the client, so a careful client asks its user before starting one. No config value changes the hints.
 
 ## Not the app's AI: the config MCP
 

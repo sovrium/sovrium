@@ -19,6 +19,7 @@
 
 import { recordTitleOf } from '@/domain/models/app/tables/record-title-service'
 import { usePlannedQuery } from '../runtime/planned-query'
+import { createRecordsClient } from '../runtime/rpc-client'
 import type { RecordDrawerField } from './record-drawer-field'
 import type { ReactElement } from 'react'
 
@@ -40,6 +41,9 @@ export interface LinkedPick {
   readonly title: string
 }
 
+/** The records routes, asked as this page's reader. */
+const records = createRecordsClient(typeof window === 'undefined' ? '' : window.location.origin)
+
 const idValue = (recordId: string): string | number =>
   /^\d+$/.test(recordId) ? Number(recordId) : recordId
 
@@ -49,11 +53,10 @@ async function fetchLinked(
   limit: number
 ): Promise<{ readonly rows: readonly Row[]; readonly total: number }> {
   const condition = { field: section.field, operator: 'equals', value: idValue(recordId) }
-  const params = new URLSearchParams({
-    limit: String(limit),
-    filter: JSON.stringify({ and: [condition] }),
+  const res = await records.api.tables[':tableId'].records.$get({
+    param: { tableId: encodeURIComponent(section.table) },
+    query: { limit: String(limit), filter: JSON.stringify({ and: [condition] }) },
   })
-  const res = await fetch(`/api/tables/${encodeURIComponent(section.table)}/records?${params}`)
   if (!res.ok) return { rows: [], total: 0 }
   const body = (await res.json()) as {
     readonly records?: readonly (Row & { readonly fields?: Row })[]

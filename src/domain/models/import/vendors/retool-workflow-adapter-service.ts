@@ -31,6 +31,7 @@
  */
 
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { isCredentialName } from '../credential-redaction-service'
 import { decodeTransitJson } from '../transit-json-service'
 import {
@@ -148,14 +149,8 @@ const LANGUAGES: Readonly<Record<string, 'javascript' | 'python'>> = {
 
 /** A list of `{ key, value }` pairs written as JSON (Retool's headers and JSON bodies) as an object. */
 const pairsOf = (value: unknown): Json | undefined => {
-  const parsed = ((): unknown => {
-    try {
-      return typeof value === 'string' ? (JSON.parse(value) as unknown) : value
-    } catch {
-      // Not a JSON list of pairs: the caller keeps the value as written.
-      return undefined
-    }
-  })()
+  // Text that is no JSON list of pairs: the caller keeps the value as written.
+  const parsed = typeof value === 'string' ? parseJsonText(value) : value
   if (!Array.isArray(parsed) || !parsed.every(isRecord)) return undefined
   return Object.fromEntries(
     parsed

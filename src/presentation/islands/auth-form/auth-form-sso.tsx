@@ -22,6 +22,7 @@ import { computeInputDefaultClasses } from '@/presentation/design/input-default-
 import { pendingControlProps } from '@/presentation/design/pending-state'
 import { resolveClasses } from '@/presentation/design/resolve-classes'
 import { pressWhilePending } from '@/presentation/islands/runtime/pending-control'
+import { resumingAuthorize, returnHere } from './authorize-request'
 
 /** One identity provider as the sign-in control needs it: no secret ever reaches the browser. */
 export interface SsoButtonProvider {
@@ -55,19 +56,24 @@ async function startSsoSignIn(
   callbackUrl?: string
 ): Promise<string | undefined> {
   const failed = words['sso.signInFailed']
-  const response = await fetch('/api/auth/sign-in/sso', {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      providerId,
-      callbackURL: toSafeRedirectPath(callbackUrl) ?? '/',
-      errorCallbackURL: window.location.pathname,
-    }),
-  }).catch(() => undefined)
-  if (response === undefined || !response.ok) return failed
-  const body = (await response.json().catch(() => ({}))) as { readonly url?: unknown }
-  const target = toSafeAssetUrl(body.url)
+  // A page an application's request opened sends it: the server keeps it beside the provider leg,
+  // and a refusal at the provider comes back here with it.
+  const { body } = await resumingAuthorize(async (extra) => {
+    const response = await fetch('/api/auth/sign-in/sso', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        providerId,
+        callbackURL: toSafeRedirectPath(callbackUrl) ?? '/',
+        errorCallbackURL: toSafeRedirectPath(returnHere(extra.oauth_query)),
+        ...extra,
+      }),
+    }).catch(() => undefined)
+    const answer = (await response?.json().catch(() => ({}))) as { readonly url?: unknown }
+    return response?.ok === true ? { body: answer } : { error: answer ?? {} }
+  })
+  const target = toSafeAssetUrl(body?.url)
   if (target === undefined) return failed
   window.location.assign(target)
   return undefined

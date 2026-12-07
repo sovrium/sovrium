@@ -20,6 +20,7 @@ import { hasCreatePermissionForRoles } from '@/domain/models/app/auth/permission
 import { resolveTranslationPattern } from '@/domain/models/app/languages/translation-resolver'
 import { declaredFieldLabel } from '@/presentation/design/field-display'
 import { resolveTableImportFields } from '@/presentation/render/props/data-table-field-inputs'
+import { keyOf } from './component-rewrite'
 import { withLanguageTargets } from './import-language-targets'
 import { writeGateRoles } from './write-permission-gates'
 import type { App } from '@/domain/models/app'
@@ -174,7 +175,7 @@ function withCarriedLabels(
   table: object,
   offered: readonly string[]
 ): Readonly<Record<string, readonly string[]>> {
-  const carried = (table as Readonly<Record<string, unknown>>)[IMPORT_FIELD_LABELS_KEY] as
+  const carried = keyOf(table, IMPORT_FIELD_LABELS_KEY) as
     Readonly<Record<string, readonly string[]>> | undefined
   if (carried === undefined) return candidates
   return Object.fromEntries(
@@ -206,8 +207,7 @@ function withOptionLabels(
     table.fields,
     translators.length > 0 ? translators : [(text: string) => text]
   )
-  const carried = (table as Readonly<Record<string, unknown>>)[IMPORT_OPTION_LABELS_KEY] as
-    OptionLabelCandidates | undefined
+  const carried = keyOf(table, IMPORT_OPTION_LABELS_KEY) as OptionLabelCandidates | undefined
   return Object.fromEntries(
     Object.entries(fieldMeta).map(([name, meta]) => {
       const byValue = [own[name], carried?.[name]].flatMap((labels) => Object.entries(labels ?? {}))

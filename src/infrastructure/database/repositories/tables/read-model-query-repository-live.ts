@@ -20,6 +20,7 @@ import {
   ReadModelQueryRepository,
   type ReadModelQueryPlan,
 } from '@/application/ports/repositories/tables/read-model-query-repository'
+import { parseJsonOr } from '@/domain/kernel/format/json-text'
 import { Database } from '@/infrastructure/database/drizzle/layer'
 import { makeDbWrap, passingFilterRefusal } from '@/infrastructure/database/sql/db-effect'
 import { executeRawTypedOn } from '@/infrastructure/database/sql/dialect-execute'
@@ -46,12 +47,7 @@ const asFigure = (value: unknown): unknown => {
 
 /** An include's json, whichever form the driver handed it back in. */
 const asJson = (value: unknown): unknown => {
-  if (typeof value !== 'string') return value ?? null
-  try {
-    return JSON.parse(value) as unknown
-  } catch {
-    return null
-  }
+  return typeof value === 'string' ? parseJsonOr(value, null) : (value ?? null)
 }
 
 /** A record id as the records API spells it: its text, `null` kept. */

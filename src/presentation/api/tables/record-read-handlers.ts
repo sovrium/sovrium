@@ -177,7 +177,7 @@ function resolveView(
   }
   const { session, userRole } = getTableContext(c)
   const reader = viewReader(session?.userId, userRole, caller.anonymous === true)
-  const filters = viewFiltersForReader(foundView.filters, reader, requestDateClock(), table.fields)
+  const filters = viewFiltersForReader(foundView.filters, reader, requestDateClock(c), table.fields)
   return {
     error: false,
     view: { filter: viewFilterStructure(filters), sort: viewSortParam(foundView.sorts) },

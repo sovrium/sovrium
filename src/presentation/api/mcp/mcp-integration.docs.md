@@ -16,20 +16,20 @@ MCP_TRANSPORT=streamable-http
 
 ## Server mode
 
-Server mode turns tables into create, read, update and delete tools, and makes manual automations and action templates callable. **It needs no AI provider**: the model runs at the client, so no API key or model setting is involved.
+Server mode turns tables into create, read, update and delete tools, and makes manual automations callable. **It needs no AI provider**: the model runs at the client, so no API key or model setting is involved.
 
-Nothing in the schema turns it on. `aiAccess` declares which tables are eligible; the environment opens the route.
+Nothing in the schema turns it on: the environment opens the route.
 
 | Variable                    | Default           | Purpose                                                                                                                             |
 | --------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `MCP_ENABLED`               | `false`           | Master switch. The route exists only when `true`                                                                                    |
 | `MCP_TRANSPORT`             | `streamable-http` | `streamable-http` mounts the route; `stdio` un-mounts it and serves nothing in its place. A local client uses `sovrium mcp` instead |
-| `MCP_MOUNT_PATH`            | `/mcp`            | Route prefix under `streamable-http`                                                                                                |
+| `MCP_MOUNT_PATH`            | `/mcp`            | Route prefix under `streamable-http`. OAuth sign-in names this address as the resource                                              |
 | `MCP_RATE_LIMIT_PER_MINUTE` | `60`              | Requests per minute, per credential                                                                                                 |
 | `MCP_RATE_LIMIT_PER_DAY`    | `5000`            | Requests per day, per credential                                                                                                    |
 | `MCP_AUDIT_ENABLED`         | `true`            | Record every tool call                                                                                                              |
 | `MCP_EXPOSE_INTERNALS`      | `true`            | Give admins read-only tools over auth and system tables, and the admin read tools                                                   |
-| `MCP_CONFIRM_DESTRUCTIVE`   | `true`            | Mark deletes and non-idempotent calls as needing confirmation                                                                       |
+| `MCP_CONFIRM_DESTRUCTIVE`   | `true`            | Accepted and no longer read: update, delete and automation tools are always marked destructive                                      |
 
 Clients authenticate with an API key on `x-api-key` or an OAuth access token on `Authorization: Bearer`. Both work at once, and there is no credential variable to set.
 

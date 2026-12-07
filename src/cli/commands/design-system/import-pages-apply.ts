@@ -32,6 +32,7 @@ import { refuse } from '@/cli/commands/app-prelude'
 import { indented, judgeConfig, rootFormatOf } from '@/cli/commands/library/add-config'
 import { bindingName } from '@/cli/commands/library/wire'
 import { validateParsedConfig } from '@/cli/commands/validate'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import {
   conflictingKeys,
   type TranslationWrite,
@@ -152,8 +153,9 @@ const patchYamlTranslations = (
 
 /** The raw root of a YAML or JSON file, or `undefined` when it does not parse. */
 const rawRootOf = (text: string, format: 'yaml' | 'json'): unknown => {
+  if (format === 'json') return parseJsonText(text)
   try {
-    return format === 'json' ? (JSON.parse(text) as unknown) : Bun.YAML.parse(text)
+    return Bun.YAML.parse(text)
   } catch {
     // Already refused by the validation that loaded it.
     return undefined

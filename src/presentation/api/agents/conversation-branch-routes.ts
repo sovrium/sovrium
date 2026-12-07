@@ -33,6 +33,7 @@ import {
   loadConversationTree,
   recordConversationBranch,
 } from '@/application/use-cases/ai/conversation-memory'
+import { chargeChatMessage } from '@/application/use-cases/ai/person-ai-rate-limit'
 import {
   conversationEditRequestSchema,
   conversationTurnResponseSchema,
@@ -42,11 +43,11 @@ import { currentBranch, pathTo } from '@/domain/models/app/agents/conversation-b
 import { storedToolCalls } from '@/domain/models/app/agents/stored-tool-call-service'
 import { toolTurnReply } from '@/domain/models/app/agents/tool-turn-reply-service'
 import { hasCodeRoleClasses } from '@/domain/models/app/design/code-block-service'
-import { checkUserChatRateLimit } from '@/infrastructure/ai/agents/chat-rate-limit'
 import { logError } from '@/infrastructure/logging/logger'
 import { errorBody, notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import { rateLimitedResponse } from '@/presentation/api/runtime/rate-limit-response'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import {
   answerFailures,
   respondWith,
@@ -317,7 +318,7 @@ const openBranchTurn = (c: Context) =>
     const userId = getSessionContext(c)?.userId
     const sessionId = c.req.param('sessionId') ?? ''
     const messageId = c.req.param('messageId') ?? ''
-    if (userId === undefined || process.env.AI_PROVIDER === undefined) {
+    if (userId === undefined || requestEnv(c)['AI_PROVIDER'] === undefined) {
       return refused(notFound(c, 'Conversation not found.'))
     }
     const loaded = yield* Effect.result(loadConversationTree({ userId, sessionId }))
@@ -331,7 +332,7 @@ const openBranchTurn = (c: Context) =>
       )
     }
     if (loaded.success === undefined) return refused(notFound(c, 'Conversation not found.'))
-    const limit = checkUserChatRateLimit(userId)
+    const limit = yield* chargeChatMessage(userId)
     if (limit.limited) return refused(rateLimitedResponse(c, limit.retryAfter))
     const branch: OpenedBranchTurn = { userId, sessionId, messageId, thread: loaded.success }
     return branch
@@ -367,9 +368,8 @@ const runBranchTurn = (
 const handleEdit = async (c: Context, app: App): Promise<Response | TypedResponse<unknown>> => {
   const body = await validateRequest(c, conversationEditRequestSchema)
   if (!body.success) return body.response
-  // The operator's `AI_CHAT_MAX_MESSAGE_LENGTH`, as on `POST /api/ai/chat`: an
-  // edited question is a question asked.
-  const { maxMessageLength } = resolveChatErrorConfig()
+  // `AI_CHAT_MAX_MESSAGE_LENGTH`, as on `POST /api/ai/chat`: an edited question is a question asked.
+  const { maxMessageLength } = resolveChatErrorConfig(requestEnv(c))
   if (maxMessageLength !== undefined && body.data.content.length > maxMessageLength) {
     const error = `Message exceeds the maximum length of ${String(maxMessageLength)} characters.`
     return c.json(errorBody({ error, code: ApiErrorCode.BAD_REQUEST }), 400)

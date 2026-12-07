@@ -27,6 +27,7 @@
  */
 
 import { Option, Schema } from 'effect'
+import { parseJsonOr } from '@/domain/kernel/format/json-text'
 import {
   sentryEnvelopeHeaderSchema,
   sentryEnvelopeItemHeaderSchema,
@@ -67,12 +68,18 @@ const lineEndOf = (bytes: Uint8Array, from: number): number => {
 const MALFORMED = Symbol('malformed')
 type Decoded<A> = A | typeof MALFORMED
 
-const parseJson = (bytes: Uint8Array): Decoded<unknown> => {
+/** The bytes as UTF-8 text, `MALFORMED` when they are not (the decoder is fatal). */
+const textOf = (bytes: Uint8Array): Decoded<string> => {
   try {
-    return JSON.parse(utf8.decode(bytes)) as unknown
+    return utf8.decode(bytes)
   } catch {
     return MALFORMED
   }
+}
+
+const parseJson = (bytes: Uint8Array): Decoded<unknown> => {
+  const text = textOf(bytes)
+  return text === MALFORMED ? MALFORMED : parseJsonOr(text, MALFORMED)
 }
 
 const decodeAs = <S extends Schema.Top & { readonly DecodingServices: never }>(

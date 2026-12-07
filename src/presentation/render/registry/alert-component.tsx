@@ -67,8 +67,11 @@ const ALERT_ICON: Readonly<Record<AlertVariant, LucideIcon>> = {
  * `alertVariant`, else the older top-level `variant`, else `props.variant`;
  * `default` when none of them names a tone.
  */
-const variantOf = (component: Record<string, unknown>, propsVariant: unknown): AlertVariant => {
-  const raw = component['alertVariant'] ?? component['variant'] ?? propsVariant
+const variantOf = (
+  alert: { readonly alertVariant?: unknown; readonly variant?: unknown },
+  propsVariant: unknown
+): AlertVariant => {
+  const raw = alert.alertVariant ?? alert.variant ?? propsVariant
   return typeof raw === 'string' && ALERT_VARIANTS.has(raw) ? (raw as AlertVariant) : 'default'
 }
 
@@ -126,7 +129,7 @@ function styleOf(
   return Object.keys(merged).length === 0 ? {} : { style: merged }
 }
 
-export const alertComponent: ComponentRenderer = ({
+export const alertComponent: ComponentRenderer<'alert'> = ({
   elementProps,
   content,
   renderedChildren,
@@ -135,12 +138,9 @@ export const alertComponent: ComponentRenderer = ({
   currentLang,
   languages,
 }) => {
-  const c = (component ?? {}) as Record<string, unknown>
-  const variant = variantOf(c, elementProps['variant'])
+  const variant = variantOf(component ?? {}, elementProps['variant'])
   const Icon = ALERT_ICON[variant]
-  const { dismissible, className, style, ...domProps } = omitInternalMarkers(
-    elementProps
-  ) as Record<string, unknown>
+  const { dismissible, className, style, ...domProps } = omitInternalMarkers(elementProps)
   const alertId = dismissible === true ? crypto.randomUUID() : undefined
   return (
     <div
@@ -153,7 +153,7 @@ export const alertComponent: ComponentRenderer = ({
       {...styleOf(domProps['variant'], design, style)}
     >
       <Icon aria-hidden="true" />
-      {titleOf(c['title'], currentLang, languages)}
+      {titleOf(component?.title, currentLang, languages)}
       <div
         data-slot="alert-description"
         className={computeAlertDescriptionClasses()}

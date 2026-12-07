@@ -1,3 +1,114 @@
+## [0.49.0](https://github.com/sovrium/sovrium/compare/v0.48.2...v0.49.0) (2026-12-07)
+
+### BREAKING CHANGES
+
+- **mcp**: an AI client connected over MCP does exactly what its user can do
+- **agents**: an agent in a chat acts with the full access of the person chatting
+
+### Features
+
+- **ai**: introduce the MCP server by the app's own name, description, address and icons
+- **auth**: show why connecting an AI client failed on a page of the app
+- **auth**: let a person choose whether a connected AI client may change anything
+- **ai**: offer an OAuth connection the app's tools, and the console only on request
+- **ai**: give every MCP tool a title and a name AI clients accept
+- **auth**: record the life of each AI client connection on the audit trail
+- **admin**: let an operator see and disconnect the AI clients people connected
+- **auth**: serve a built-in sign-in page when an app declares none
+- **auth**: add a connected apps page where a person sees and disconnects her AI clients
+- **auth**: let a signed-in person list and disconnect the AI clients connected to her account
+- **auth**: make the OAuth consent screen say who vouches for a client, who is connecting and what it will reach
+- **auth**: let an OAuth client identify itself by its metadata document, so Claude connects without registration
+- **ai**: serve MCP clients that speak an older protocol revision
+
+### Bug Fixes
+
+- **pages**: stop an infinite-scroll grid loading rows nobody scrolled to
+- **config**: say the refusals warned since 0.48 come in 0.50.0
+- **pages**: keep the #fragment of an address a form moves on to
+- **list**: keep the focus on the same record when a list is drawn in another order
+- **forms**: give back the submit of a form whose run moves on to its own page
+- **pages**: keep a record page still when other records change, and never draw the page left after a move
+- **tables**: an edited relationship cell shows the related record's label again
+- **automations**: config types accept `items` and `times` on loop steps
+- **buckets**: a changed or deleted image is no longer served in an older size, and cached sizes are remade every 10 minutes
+- **ai**: the assistant refuses a record it may not create and says when a value is already taken
+- **mcp**: report the MCP server as enabled only when it is serving its tools
+- **mcp**: accept every enabled spelling when preparing the MCP server's own sign-in client
+- **auth**: refuse AI connection requests while the MCP server is not serving its tools
+- **auth**: stop naming tables and automations as reachable by AI tools when the MCP server is not mounted
+- **cli**: never signal a process that does not serve the lock in stop, restart and reload
+- **cli**: treat a lock whose process no longer serves as stale in dev and start
+- **tables**: answer an unknown record time as null instead of the current time
+- **tables**: keep a row's inline actions on its phone item
+- **security**: report an OAuth token a network rule ignores as a security event
+- **auth**: answer the authorization address to GET only
+- **automations**: bound the email check on webhook values
+- **rendering**: retry a document render whose browser was still shutting down
+- **auth**: bound open client registration and sweep clients nobody connected
+- **auth**: include a connected client's access in the account data export
+- **auth**: answer the sign-in library's read of one consent by id as an unknown address
+- **auth**: bound the name and addresses an OAuth client gives itself
+- **ai**: check MCP tool names for collisions across every tool an instance could serve
+- **cli**: serve the config tools over stdio under the names AI clients accept
+- **auth**: grant the console scope only when a client asks for it, and say what it lists on the consent screen
+- **auth**: record on the audit log the ban that withdrawing an invitation makes
+- **ai**: serve actions and automations as destructive by default, and never serve a hint that contradicts the operation
+- **ai**: hold every MCP request with a signed-in token to its account's budget
+- **auth**: refuse token introspection to a client that holds no secret
+- **ai**: count an MCP request carrying a valid sign-in token against its person, not its address
+- **auth**: answer an MCP token of an account outside the allowed domains as no credential
+- **auth**: keep a ban when whether the account is banned cannot be read
+- **auth**: lift a ban without disconnecting AI clients unless the account was banned
+- **auth**: end a banned account's AI client connections even when its sessions cannot be ended
+- **auth**: refuse an opaque token once its connection has ended
+- **auth**: ignore a way back that leads into signing in again
+- **auth**: keep a ban when its AI client connections cannot be ended
+- **auth**: end AI client connections when a ban is lifted or an account is removed
+- **auth**: send a reader on where her sign-in was headed once her two-step code is checked
+- **auth**: refuse a code or refresh token at the token endpoint once its client is disconnected
+- **auth**: ask for the second step on the built-in sign-in page of an app signing in by mailed link
+- **auth**: keep a sign-in destination's fragment and spelling through the second step
+- **auth**: read the profile endpoint's access token the way the provider reads it
+- **auth**: report a disconnected client's token inactive on introspection
+- **auth**: end connected clients when two-step verification is turned on
+- **auth**: end connected clients on a ban by an automation or an invitation revoke
+- **auth**: continue an application's sign-in request through single sign-on and social providers
+- **auth**: continue an application's sign-in request after a passkey sign-in
+- **auth**: continue an application's sign-in request after a sign-up
+- **auth**: continue an application's sign-in request after a mailed sign-in link
+- **auth**: end a connected client's access when its account is banned or its password is reset
+- **ai**: accept MCP sign-in tokens on a new database's first boot
+- **auth**: limit how many unknown OAuth clients one address can name, and clear the ones nobody connected
+- **database**: restore a SQLite backup holding OAuth clients into PostgreSQL
+- **auth**: name on the consent screen only the tables whose tools the account is offered
+- **auth**: keep a connected OAuth client working for a day when its metadata host is down
+- **auth**: connect an OAuth client through the browser on SQLite
+- **account**: erase the guest comments left under the erased address
+- **auth**: stop trusting single sign-on providers' sites for signed-in writes
+- **forms**: send no referrer from resume and edit link pages
+- **auth**: bound the whole fetch of a client's metadata document, name lookup included
+- **auth**: name on the consent screen every table the account reaches through a group
+- **cli**: read large app bundles in time proportional to their size
+- **automations**: refuse oversized archive directories before reading them
+- **ai**: make OAuth sign-in follow a custom MCP mount path
+- **auth**: serve the authorization-server metadata at every discovery address
+- **ai**: judge MCP tools by the table's permissions for every role, and keep no write-only value in the tool-call trail
+- **auth**: refuse a banned account's token on the OAuth profile endpoint
+- **auth**: name BASE_URL when sign-in refuses a plain-http public address
+- **ai**: name the reason an MCP token is refused, and accept local DPoP clients
+- **ai**: check MCP sign-in tokens inside the server, so a server behind a proxy accepts them
+- **auth**: refuse a banned account's OAuth token on every request
+- **ai**: name BASE_URL when MCP refuses a plain-http public address
+- **ai**: leave message text out of the raw MCP AI message tools
+- **ai**: offer an MCP action template only to callers who may make its change
+- **ai**: refuse a list page outside 1 to 100 over MCP as the records API does
+- **ai**: answer an automation the caller may not start as an unknown MCP tool
+- **ai**: answer a record the caller cannot see like a missing one over MCP
+- **analytics**: limit beacons per address and delete expired events in a daily sweep
+- **connections**: keep network error text out of a failed token exchange answer
+- **forms**: answer the generic sentence for any unmapped submission failure
+
 ## [0.48.2](https://github.com/sovrium/sovrium/compare/v0.48.1...v0.48.2) (2026-12-02)
 
 ### Notes

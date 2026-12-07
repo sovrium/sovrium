@@ -70,17 +70,20 @@ const exchangeLink = (c: Context, app: App, page: SigningPageRef, token: string 
   runHandlerEffect(
     c,
     Effect.zip(liveSigningSession(app, token), nowInstant).pipe(
-      Effect.match({
-        onFailure: () => linkInvalid(c, app),
+      Effect.matchEffect({
+        onFailure: () => Effect.succeed(linkInvalid(c, app)),
         onSuccess: ([{ session }, now]) => {
           const lifetime = signingSessionLifetime(now.ms, [
             session.request.expiresAt,
             session.tokenExpiresAt,
           ])
-          if (lifetime <= 0) return linkInvalid(c, app)
-          holdSigningSession(c, session.signerId, lifetime)
-          noTrace(c)
-          return c.redirect(signingSessionAddress(c.req.path, page.path), 303)
+          if (lifetime <= 0) return Effect.succeed(linkInvalid(c, app))
+          return holdSigningSession(c, session.signerId, lifetime).pipe(
+            Effect.map(() => {
+              noTrace(c)
+              return c.redirect(signingSessionAddress(c.req.path, page.path), 303)
+            })
+          )
         },
       })
     )
@@ -89,7 +92,7 @@ const exchangeLink = (c: Context, app: App, page: SigningPageRef, token: string 
 /** The signing page the request's session shows on `page`, or `undefined`. */
 const sessionPage = (c: Context, app: App, page: SigningPageRef) =>
   Effect.gen(function* () {
-    const signerId = signingSessionOf(c)
+    const signerId = yield* signingSessionOf(c)
     if (signerId === undefined) return undefined
     return yield* readSigningPage({
       ...{ app, signerId, pageName: page.name },
@@ -127,22 +130,23 @@ export const signingPageGate =
   }
 
 /** `GET /api/signatures/document`: the frozen copy, inside a live signing session only. */
-export const handleSigningDocument = (c: Context, app: App): Promise<Response> => {
-  const signerId = signingSessionOf(c)
-  noTrace(c)
-  if (signerId === undefined) return Promise.resolve(c.json(SIGNING_NOT_FOUND_BODY, 404))
-  return runHandlerEffect(
+export const handleSigningDocument = (c: Context, app: App): Promise<Response> =>
+  runHandlerEffect(
     c,
-    readSigningDocument(app, signerId).pipe(
-      Effect.match({
-        onFailure: () => c.json(SIGNING_NOT_FOUND_BODY, 404),
-        onSuccess: (bytes) =>
-          c.body(new Uint8Array(bytes), 200, {
-            'Content-Type': 'application/pdf',
-            'Content-Disposition': 'inline; filename="document.pdf"',
-            'X-Content-Type-Options': 'nosniff',
-          }),
-      })
-    )
+    Effect.gen(function* () {
+      const signerId = yield* signingSessionOf(c)
+      noTrace(c)
+      if (signerId === undefined) return c.json(SIGNING_NOT_FOUND_BODY, 404)
+      return yield* readSigningDocument(app, signerId).pipe(
+        Effect.match({
+          onFailure: () => c.json(SIGNING_NOT_FOUND_BODY, 404),
+          onSuccess: (bytes) =>
+            c.body(new Uint8Array(bytes), 200, {
+              'Content-Type': 'application/pdf',
+              'Content-Disposition': 'inline; filename="document.pdf"',
+              'X-Content-Type-Options': 'nosniff',
+            }),
+        })
+      )
+    })
   )
-}

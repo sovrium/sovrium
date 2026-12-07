@@ -41,8 +41,8 @@ assistant: |
   run into `.claude/skills/`; start from `sovrium-app` for any change to the config. A saved
   question about a table ("available now", "requests to approve") is a view in its
   `config/tables/<table>.yaml`; a new way of looking at it is a page plus one line in
-  `config/pages/_shell.yaml`. What the in-app assistant may read and edit is set twice, in
-  `config/agents/kit-assistant.yaml` and in each table's `aiAccess`.
+  `config/pages/_shell.yaml`. What the in-app assistant may read and edit is set in
+  `config/agents/kit-assistant.yaml`.
 whatsInside: |
   An open alternative to Zite that runs on your own server: one binary, your records in your own
   database (SQLite by default, PostgreSQL when you set `DATABASE_URL`), and every table, page,
@@ -128,8 +128,8 @@ sections:
         `item-photos` and `loan-slips`; an admin lists and removes them in the console's Files
         page.
       - **Your own AI on the records**: set `MCP_ENABLED=true`, mint an API key from your
-        account, and an MCP client (Claude, ChatGPT…) reads and edits the loans with your rights
-        at `/mcp`.
+        account, and an MCP client (Claude, ChatGPT…) reads and edits the records with your
+        rights at `/mcp`.
 env:
   - name: 'CAGE_SCANNER_TOKEN'
     section: 'Cage scanner'
@@ -178,8 +178,9 @@ env:
   - name: 'MCP_ENABLED'
     section: 'AI clients'
     description: |-
-      Set to true to let an AI client read and edit the loans at /mcp, as the person whose API
-      key it sends.
+      Set to true to let an AI client read and edit the records at /mcp, as the person who signed
+      it in (read only, or read and change) or whose API key it sends: it can do what that
+      person's role can do.
     example: 'true'
 demo:
   seed: true

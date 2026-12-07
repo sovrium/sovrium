@@ -45,6 +45,7 @@ import type {
   InvitationStore,
   PendingInvitationRow,
 } from '@/application/ports/contracts/invitation-services'
+import type { AuditLogRepository } from '@/application/ports/repositories/admin/audit-log-repository'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { Auth } from '@/domain/models/app/auth'
 import type { AdminRoleResolvable } from '@/domain/models/app/auth/roles'
@@ -206,18 +207,19 @@ export const resendInvitation = Effect.fn('auth.resend-invitation')(function* (p
  *
  * The account ends with it when the invitation created it (erased, or banned
  * through the last-administrator rail when it already got in another way; see
- * {@link withdrawByRevoke}), then the row goes. When the rail refuses, the revoke answers `conflict` and writes nothing. Deleting the row is what makes the
+ * {@link withdrawByRevoke}; the ban is recorded as the administrator `adminId`'s), then the row goes. When the rail refuses, the revoke answers `conflict` and writes nothing. Deleting the row is what makes the
  * emailed link INERT: the accept flow resolves a token by looking that row up,
  * so once it is gone the link fails closed. A revoke that only cleared an
  * operator list would leave a standing grant the operator believes they cancelled.
  */
 export const revokeInvitation = Effect.fn('auth.revoke-invitation')(function* (
   id: string,
-  app: AdminRoleResolvable
+  app: AdminRoleResolvable,
+  adminId: string
 ): Effect.fn.Return<
   InvitationActionResult<string>,
   InvitationServiceError,
-  Invitations | AuthRepository
+  Invitations | AuthRepository | AuditLogRepository
 > {
   const { store } = yield* Invitations
   const invitation = yield* invitationCall('find the invitation', () =>
@@ -226,7 +228,7 @@ export const revokeInvitation = Effect.fn('auth.revoke-invitation')(function* (
   if (!invitation) {
     return { status: 'not-found', message: 'Not Found' }
   }
-  return yield* withdrawByRevoke(store, invitation, app)
+  return yield* withdrawByRevoke(store, invitation, app, adminId)
 })
 
 /** Push an invitation's expiry out; whether it was stored (a failure is logged). */
@@ -263,7 +265,7 @@ export const declineInvitation = Effect.fn('auth.decline-invitation')(function* 
 ): Effect.fn.Return<
   InvitationActionResult<string>,
   InvitationServiceError,
-  Invitations | AuthRepository
+  Invitations | AuthRepository | AuditLogRepository
 > {
   const { store } = yield* Invitations
   const invitation =

@@ -40,7 +40,7 @@ it.
   notify-warehouse, resend-to-warehouse, text-owner, ask-for-review) and `housekeeping/` (morning-digest, check-shop-page,
   log-failure)
 - **Connections** (3): warehouse, birch-shop, twilio
-- **Agents** (2): orders-assistant, which reads the orders for the team and changes nothing; shop-help, a chat button for the shop website's visitors
+- **Agents** (2): orders-assistant, which answers the team's questions about the orders; shop-help, a chat button for the shop website's visitors
 - **Singletons**: auth, design
 - **Static assets**: `public/` (served at the site root)
 

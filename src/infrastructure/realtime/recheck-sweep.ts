@@ -12,7 +12,8 @@
  */
 
 import { logError } from '@/infrastructure/logging/logger'
-import type { LiveSessionReader, RecheckSweep } from './connection-counter'
+import type { LiveSessionReader } from './connection-counter'
+import type { RecheckSweep } from '@/application/ports/services/live-connections'
 
 /**
  * What the sweep knows of a session it asked about: alive, dead, or unknown

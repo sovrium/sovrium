@@ -8,6 +8,7 @@
 import { Effect, Schema, Struct } from 'effect'
 import { OutboundHttp, outboundText } from '@/application/ports/services/outbound-http'
 import { ProcessEnv } from '@/application/ports/services/process-env'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { HttpSearchActionSchema } from '@/domain/models/app/automations/actions/http'
 import {
   DEFAULT_SEARCH_LIMIT,
@@ -80,15 +81,6 @@ const searchAddress = (base: string, query: string, language: string | undefined
   return url.href
 }
 
-/** The answer's JSON, or `undefined` when it is not JSON (its text is never echoed). */
-const parsedJson = (text: string): unknown => {
-  try {
-    return JSON.parse(text) as unknown
-  } catch {
-    return undefined
-  }
-}
-
 /** The step's outcome from the service's answer. */
 const answeredSearch = (
   step: string,
@@ -112,7 +104,8 @@ const answeredSearch = (
       `the search service answered more than 1 MiB (${String(SEARCH_ANSWER_MAX_BYTES)} bytes)`
     )
   }
-  const json = parsedJson(text)
+  // The answer's JSON, or `undefined` when it is not JSON (its text is never echoed).
+  const json = parseJsonText(text)
   if (json === undefined) return failed(step, 'the search service did not answer JSON')
   const reading = searchResultsOf(json, limit)
   if (!reading.ok) return failed(step, reading.reason)

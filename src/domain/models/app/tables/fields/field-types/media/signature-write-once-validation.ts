@@ -18,15 +18,11 @@
  * Pure: the caller hands the row as stored and the fields the update sends.
  */
 
+import { parseJsonOr } from '@/domain/kernel/format/json-text'
+
 /** The stored value as a structure: SQLite holds the JSON as text. */
-const parsed = (value: unknown): unknown => {
-  if (typeof value !== 'string') return value
-  try {
-    return JSON.parse(value) as unknown
-  } catch {
-    return value
-  }
-}
+const parsed = (value: unknown): unknown =>
+  typeof value === 'string' ? parseJsonOr(value, value) : value
 
 /** A JSON-comparable rendering of a value, with object keys sorted. */
 const canonical = (value: unknown): string =>

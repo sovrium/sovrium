@@ -138,6 +138,12 @@ export class ImageTransformService extends Context.Service<
       options: ImageTransformOptions
     ) => Effect.Effect<ImageTransformResult, ImageTransformError>
     /**
+     * The container format a source image's header names (`png`, `jpeg`,
+     * `webp`, …). Fails when the bytes are no image the pipeline recognises,
+     * whatever type their uploader declared.
+     */
+    readonly readFormat: (input: Uint8Array) => Effect.Effect<string, ImageTransformError>
+    /**
      * The on-the-fly bucket-download transform: resize and transcode from URL
      * parameters, negotiating the output format from the request's `Accept`
      * header when no explicit format is given. Never fails — an image that cannot

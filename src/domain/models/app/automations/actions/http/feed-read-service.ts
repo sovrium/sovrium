@@ -35,6 +35,7 @@
  */
 
 import { DateTime, Option } from 'effect'
+import { parseUrl } from '@/domain/kernel/url/parse-url'
 import { SOVRIUM_AUTOMATION_MAX_STEP_OUTPUT_BYTES_VAR } from '@/domain/models/process-env/automation-run-ceilings'
 import { jsonValueBytes } from '../data/json-size-service'
 import { decodeXmlText, parseXmlDocument } from '../data/xml-service'
@@ -165,12 +166,8 @@ const atomTextField = (value: unknown, asHtml: boolean): string => {
  */
 const webLink = (text: string): string | null => {
   if (!/^https?:\/\//i.test(text)) return NONE
-  try {
-    const url = new URL(text)
-    return url.protocol === 'http:' || url.protocol === 'https:' ? text : NONE
-  } catch {
-    return NONE
-  }
+  const url = parseUrl(text)
+  return url !== undefined && (url.protocol === 'http:' || url.protocol === 'https:') ? text : NONE
 }
 
 /** A field that may be absent: `null` when it holds no text. */

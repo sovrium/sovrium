@@ -56,7 +56,7 @@ The records API, a `table`, a `list` and a single-record component serve it. Cha
 
 - No created or updated stamps, authors, trash, history, comments, attachments, AI fields or cell colours, and no relationship, lookup, rollup or formula. A delete is the database's own delete.
 - No `dataProtection` rule: a mask or a block would apply to none of its values. Keep values that need one in a table the app stores.
-- Any automation step, a form that adds to it or offers its rows, `aiAccess` or an agent's tools or knowledge, a webhook, an app action, a page collection, and any other page component (a chart, a KPI, a calendar, a board). The message names the road and the table.
+- Any automation step, a form that adds to it or offers its rows, an agent's tools or knowledge, a webhook, an app action, a page collection, and any other page component (a chart, a KPI, a calendar, a board). The message names the road and the table.
 - A step that names it only when it runs (a template, a code step) fails naming the table. An MCP tool or an AI summary answers as for a table the caller may not read.
 - Search leaves its rows out, and the console's tables overview does not count them.
 - `PATCH` and `DELETE` on `/records/batch` answer `404`. A row whose key is the text `batch` is read with a filter on its key.

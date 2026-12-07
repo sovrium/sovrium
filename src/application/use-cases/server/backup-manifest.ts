@@ -6,6 +6,7 @@
  */
 
 import { Schema } from 'effect'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 
 /**
  * The archive contract `sovrium backup` writes and `sovrium restore` reads
@@ -113,13 +114,7 @@ export const isRestorableEntry = (path: string): boolean => {
  */
 export const parseBackupManifest = (bytes: Uint8Array | undefined): BackupManifest | undefined => {
   if (bytes === undefined) return undefined
-  const json = ((): unknown => {
-    try {
-      return JSON.parse(new TextDecoder().decode(bytes))
-    } catch {
-      return undefined
-    }
-  })()
+  const json = parseJsonText(bytes)
   const decoded = Schema.decodeUnknownOption(BackupManifestSchema)(json)
   if (decoded._tag === 'None') return undefined
   const manifest = decoded.value

@@ -21,12 +21,16 @@
 
 import { oauthApplicationTypeFor } from '@/domain/kernel/url/oauth-loopback'
 import { listMcpTools } from '@/domain/models/app/admin/admin-mcp-tool-listing'
+import { networkRulesOf, rulesCoverSurface } from '@/domain/models/app/auth/network-access-service'
 import { appRequiresAi } from '@/domain/models/app/requires-ai'
 import {
   resolveAiEcoRouting,
   resolveOllamaBaseUrl,
 } from '@/domain/models/process-env/ai/ai-eco-routing'
 import { parseDatabaseDialectConfig } from '@/domain/models/process-env/database/database-dialect'
+import { parseMcpEnabled } from '@/domain/models/process-env/mcp'
+import { mcpMountPathOf } from '@/domain/models/process-env/mcp-mount-path'
+import { declaresPublicBaseUrl } from '@/domain/models/process-env/server'
 import { parseStorageEnvConfig } from '@/domain/models/process-env/storage/storage'
 import type { InstanceFactsResponse } from '@/domain/models/api/admin/instance'
 import type { McpToolCategory } from '@/domain/models/api/admin/mcp'
@@ -55,7 +59,7 @@ export function buildInstanceFacts(
   origin: string,
   limit: number | undefined,
   labelOf: (table: Table) => string
-): Omit<InstanceFactsResponse, keyof InstanceRuntimeFacts> {
+): Omit<InstanceFactsResponse, keyof InstanceRuntimeFacts | keyof InstanceMcpFacts> {
   const tables = app.tables ?? []
   const example = tables[0]
   const mcpTools = listMcpTools(app)
@@ -84,8 +88,8 @@ export function buildInstanceFacts(
     })),
     mcpToolCount: mcpTools.length,
     mcpToolCountTable: countOf('table'),
-    mcpToolCountAction: countOf('action'),
     mcpToolCountAutomation: countOf('automation'),
+    apiNetworkRule: rulesCoverSurface(networkRulesOf(app.auth), 'api'),
     generatedAt: new Date().toISOString(),
   }
 }
@@ -118,5 +122,26 @@ export function buildInstanceRuntimeFacts(
       parseDatabaseDialectConfig(processEnv).dialect === 'postgres' ? 'postgresql' : 'sqlite',
     storage: parseStorageEnvConfig(processEnv).provider,
     aiProvider: routing?.resolvedProvider ?? null,
+  }
+}
+
+/** How the MCP endpoint is reached, as the instance read adds them to its facts. */
+type InstanceMcpFacts = Pick<InstanceFactsResponse, 'mcpEnabled' | 'mcpMountPath' | 'publicBaseUrl'>
+
+/**
+ * How a person reaches this instance's MCP endpoint, read from the process:
+ * whether it is served, the path it is mounted at (the same reading the mount
+ * and the OAuth resource identifier use, so the console's address is the one
+ * tokens are bound to), and whether `BASE_URL` names an address a hosted AI
+ * client can reach. Facts only: the console composes the address from
+ * `origin` and the path, and the base URL itself is never repeated here.
+ */
+export function buildInstanceMcpFacts(
+  processEnv: Readonly<Record<string, string | undefined>>
+): Required<InstanceMcpFacts> {
+  return {
+    mcpEnabled: parseMcpEnabled(processEnv),
+    mcpMountPath: mcpMountPathOf(processEnv),
+    publicBaseUrl: declaresPublicBaseUrl(processEnv),
   }
 }

@@ -42,6 +42,7 @@ export {
   type UpdateLinkCommand,
 } from './mutate-link'
 export { countLinkClicks, resolveEntryState } from './link-state'
+export { findStoredLink, recordLinkClickEvent } from './link-redirect'
 export {
   listLinkCatalog,
   readLinkEntry,

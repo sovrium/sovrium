@@ -64,6 +64,7 @@ import {
 } from '@/infrastructure/database/drizzle/layer'
 import { type RawSqlRunner } from '@/infrastructure/database/sql/dialect-execute'
 import { executeRawTypedOn } from '@/infrastructure/database/sql/dialect-execute'
+import { dialectSqlStrategyFor } from '@/infrastructure/database/sql/dialect-sql-strategy'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
 
 /** Projection shared by both dialects' catalog queries. */
@@ -183,18 +184,14 @@ const readTotalBytes = async (
   runner: Readonly<RawSqlRunner>,
   dialect: DatabaseDialect
 ): Promise<number> => {
-  const rows =
-    dialect === 'postgres'
-      ? await executeRawTypedOn<TotalBytesRow>(
-          dialect,
-          runner,
-          sql`SELECT pg_database_size(current_database()) AS bytes`
-        )
-      : await executeRawTypedOn<TotalBytesRow>(
-          dialect,
-          runner,
-          sql`SELECT (SELECT * FROM pragma_page_count()) * (SELECT * FROM pragma_page_size()) AS bytes`
-        )
+  const rows = await executeRawTypedOn<TotalBytesRow>(
+    dialect,
+    runner,
+    dialectSqlStrategyFor(dialect).byEngine({
+      postgres: sql`SELECT pg_database_size(current_database()) AS bytes`,
+      sqlite: sql`SELECT (SELECT * FROM pragma_page_count()) * (SELECT * FROM pragma_page_size()) AS bytes`,
+    })
+  )
   return toFiniteCount(rows[0]?.bytes)
 }
 
@@ -229,12 +226,15 @@ const readTableSizes = async (
 ): Promise<readonly TableSizeRow[]> => {
   const unavailable = (): readonly TableSizeRow[] => tableNames.map(unmeasuredTable)
   try {
-    if (dialect === 'postgres') {
-      return projectCatalog(tableNames, await readPostgresCatalog(runner), 'pg_total_relation_size')
-    }
-    // SQLite — no `dbstat` in this build means no per-table attribution at all.
-    if (!(await probeDbstat(runner))) return unavailable()
-    return projectCatalog(tableNames, await readSqliteCatalog(runner), 'sqlite_dbstat')
+    return await dialectSqlStrategyFor(dialect).byEngine({
+      postgres: async () =>
+        projectCatalog(tableNames, await readPostgresCatalog(runner), 'pg_total_relation_size'),
+      // SQLite — no `dbstat` in this build means no per-table attribution at all.
+      sqlite: async () =>
+        (await probeDbstat(runner))
+          ? projectCatalog(tableNames, await readSqliteCatalog(runner), 'sqlite_dbstat')
+          : unavailable(),
+    })()
   } catch {
     return unavailable()
   }

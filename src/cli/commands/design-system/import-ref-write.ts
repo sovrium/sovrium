@@ -34,9 +34,9 @@ import { chmod, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { refuse } from '@/cli/commands/app-prelude'
 import { indented, judgeConfig } from '@/cli/commands/library/add-config'
 import {
-  canonicalJson,
   firstDifference,
   sameTree,
+  treeKey,
   valueAt,
   type Pointer,
 } from '@/domain/kernel/config-parsing/ref-tree-compare'
@@ -201,7 +201,7 @@ export const planWriteThrough = async (input: WriteThrough): Promise<PlannedWrit
     (input.extraVisits ?? []).length === 0
       ? input.next
       : resolveTrees(config.graph, new Map([...config.graph.trees, ...trees]))
-  if (canonicalJson(judged.parsed) !== canonicalJson(expected)) {
+  if (treeKey(judged.parsed) !== treeKey(expected)) {
     refuse(
       `Error: The files of "${config.configPath}" could not be patched in place, so nothing was written.\n\n` +
         '  Copy the dry-run changes into the files the report names.'

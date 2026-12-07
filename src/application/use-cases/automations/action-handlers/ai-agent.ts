@@ -22,6 +22,7 @@
 import { Effect } from 'effect'
 import { AiEmbeddingRepository } from '@/application/ports/repositories/ai/ai-embedding-repository'
 import { AiService } from '@/application/ports/services/ai-service'
+import { ProcessEnv } from '@/application/ports/services/process-env'
 import {
   runAgentTurnToEnd,
   type AgentTurnResult,
@@ -112,7 +113,7 @@ const retrieveKnowledgeChunks = (input: {
     if (memory === undefined || memory.enabled !== true) return []
     // The operator's retrieval tuning (`AI_RAG_MAX_RESULTS`, `AI_RAG_SIMILARITY`)
     // applies to every agent: no agent declares its own.
-    const { maxResults: limit, similarity: threshold } = resolveRagConfig(process.env, '')
+    const { maxResults: limit, similarity: threshold } = resolveRagConfig(yield* ProcessEnv, '')
     const sources = memory.sources ?? []
 
     const ai = yield* AiService
@@ -199,6 +200,7 @@ const resolveAgentTask = (
  */
 const composeSystemPrompt = (
   agent: Readonly<Agent>,
+  appName: string,
   knowledgeChunks: readonly { readonly content: string }[]
 ): string => {
   const knowledgeContext =
@@ -209,7 +211,7 @@ const composeSystemPrompt = (
           ...knowledgeChunks.map((chunk, idx) => `[${idx + 1}] ${chunk.content}`),
         ].join('\n')
       : ''
-  return [buildAgentSystemPrompt(agent), knowledgeContext]
+  return [buildAgentSystemPrompt(agent, appName), knowledgeContext]
     .filter((part) => part.trim().length > 0)
     .join('\n\n')
 }
@@ -363,7 +365,7 @@ export const handleAiAgent: ActionHandler = (action, app: App, automation, runCo
         origin: yield* approvalOriginOf(automation, runContext),
         ...actingOnRun(agent, automation, runContext),
         messages: [
-          { role: 'system', content: composeSystemPrompt(agent, knowledgeChunks) },
+          { role: 'system', content: composeSystemPrompt(agent, app.name, knowledgeChunks) },
           { role: 'user', content: task },
         ],
         toolDefinitions,

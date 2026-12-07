@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { isGuestSession } from '@/domain/models/app/auth/guest-session'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
@@ -81,10 +82,7 @@ const BADGE_TABLE = /^\/api\/tables\/([^/?#]+)\/records(?:[?#]|$)/
 /** The table a node's badge counts, if it has one. */
 const badgeTable = (record: Readonly<Record<string, unknown>>): readonly string[] => {
   const { badge } = record
-  const endpoint =
-    typeof badge === 'object' && badge !== null
-      ? (badge as Readonly<Record<string, unknown>>)['endpoint']
-      : undefined
+  const endpoint = isRecord(badge) ? badge['endpoint'] : undefined
   const named = typeof endpoint === 'string' ? BADGE_TABLE.exec(endpoint)?.[1] : undefined
   return named === undefined ? [] : [decodeURIComponent(named)]
 }
@@ -92,29 +90,25 @@ const badgeTable = (record: Readonly<Record<string, unknown>>): readonly string[
 /** The tables a sidebar's badges count, at any depth: the only thing a layout's sidebar is followed for. */
 const badgeTables = (node: unknown): readonly string[] => {
   if (Array.isArray(node)) return node.flatMap(badgeTables)
-  if (typeof node !== 'object' || node === null) return []
-  const record = node as Readonly<Record<string, unknown>>
-  return [...badgeTable(record), ...Object.values(record).flatMap(badgeTables)]
+  if (!isRecord(node)) return []
+  return [...badgeTable(node), ...Object.values(node).flatMap(badgeTables)]
 }
 
 /** The table a counted tab counts (`panels[].count`), if the node has one. */
 const countTable = (record: Readonly<Record<string, unknown>>): readonly string[] => {
   const { count } = record
-  if (typeof count !== 'object' || count === null) return []
-  const { table } = count as Readonly<Record<string, unknown>>
+  if (!isRecord(count)) return []
+  const { table } = count
   return typeof table === 'string' ? [table] : []
 }
 
 /** The tables a component tree reads: its bindings' tables, its comment threads', its counted tabs' and its badges'. */
 const treeTables = (node: unknown): readonly string[] => {
   if (Array.isArray(node)) return node.flatMap(treeTables)
-  if (typeof node !== 'object' || node === null) return []
-  const record = node as Readonly<Record<string, unknown>>
+  if (!isRecord(node)) return []
+  const record = node
   const source = record['dataSource']
-  const own =
-    typeof source === 'object' && source !== null
-      ? sourceTables(source as Readonly<Record<string, unknown>>)
-      : []
+  const own = isRecord(source) ? sourceTables(source) : []
   const thread =
     record['type'] === 'comments' && typeof record['table'] === 'string' ? [record['table']] : []
   return [

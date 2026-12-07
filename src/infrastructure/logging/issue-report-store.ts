@@ -9,6 +9,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { appendFile, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { isOperatorFix, type OperatorFix } from '@/domain/errors/operator-fixable-error'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { parseDataDir } from '@/domain/models/process-env/data-dir'
 
 /**
@@ -58,12 +59,15 @@ const LAST_FAILURE_FILE = 'last-error.json'
 const reportsDir = (dataDir: string): string => join(dataDir, 'reports')
 
 const readJson = (path: string): unknown => {
-  try {
-    return JSON.parse(readFileSync(path, 'utf8')) as unknown
-  } catch {
-    // Absent or unreadable: nothing was kept.
-    return undefined
-  }
+  const text = ((): string | undefined => {
+    try {
+      return readFileSync(path, 'utf8')
+    } catch {
+      // Absent or unreadable: nothing was kept.
+      return undefined
+    }
+  })()
+  return text === undefined ? undefined : parseJsonText(text)
 }
 
 /** Write through a temporary file and a rename, so a reader never sees half a file. */
@@ -167,13 +171,9 @@ export const retainedServerFailures = (
 const parseServerFailureLines = (text: string): readonly KeptServerFailure[] =>
   text.split('\n').flatMap((line) => {
     if (line.trim() === '') return []
-    try {
-      const value = JSON.parse(line) as unknown
-      return isServerFailure(value) ? [value] : []
-    } catch {
-      // A torn or foreign line: not a kept error.
-      return []
-    }
+    // A torn or foreign line (not JSON, or not this shape): not a kept error.
+    const value = parseJsonText(line)
+    return isServerFailure(value) ? [value] : []
   })
 
 const toServerFailureLines = (entries: readonly KeptServerFailure[]): string =>

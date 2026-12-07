@@ -22,6 +22,7 @@ import {
   type SetStateAction,
 } from 'react'
 import { usePlannedQuery, type PlannedReads } from '../runtime/planned-query'
+import { createRecordsClient } from '../runtime/rpc-client'
 import {
   toDisplayRecord,
   toEntryFormValues,
@@ -44,6 +45,9 @@ const READ_RETRY_DELAY_MS = 300
  */
 type RecordRead = { readonly record: RawRecord; readonly notFound: boolean }
 
+/** The records routes, asked as this page's reader. */
+const records = createRecordsClient(typeof window === 'undefined' ? '' : window.location.origin)
+
 /**
  * Read one record. A `404` is an answer (the record is not there for this
  * reader); any other failure — a dropped connection, a `5xx` from a proxy —
@@ -55,9 +59,11 @@ async function fetchRecord(
   recordId: string,
   everyLanguage: boolean
 ): Promise<RecordRead> {
-  // A translatable field is edited in every language: its whole map is read.
-  const query = everyLanguage ? '?lang=*' : ''
-  const res = await fetch(`/api/tables/${table}/records/${encodeURIComponent(recordId)}${query}`)
+  const res = await records.api.tables[':tableId'].records[':recordId'].$get({
+    param: { tableId: table, recordId: encodeURIComponent(recordId) },
+    // A translatable field is edited in every language: its whole map is read.
+    query: everyLanguage ? { lang: '*' } : {},
+  })
   if (res.status === 404) return { record: {}, notFound: true }
   if (!res.ok) throw new Error(`Record read failed (${res.status})`)
   const body = (await res.json()) as { readonly record?: RawRecord }

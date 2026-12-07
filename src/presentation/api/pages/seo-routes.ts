@@ -17,6 +17,7 @@ import {
   generateSitemapContent,
 } from '@/application/use-cases/server/sitemap-content'
 import { runDomainPromise } from '@/infrastructure/logging/request-effect'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import { runHandlerEffect } from '@/presentation/api/runtime/run-effect'
 import { trustedForwarding } from '../../../domain/kernel/url/request-base-url'
 import { readRequestOriginSettings, resolveRequestBaseUrl } from '../runtime/request-origin'
@@ -69,11 +70,11 @@ const buildLanguageOptions = (
  * promote links to absolute — it returns `''` (relative). The trailing slash is
  * trimmed so callers can append `${path}` safely.
  */
-const resolveLlmsBaseUrl = (header: (name: string) => string | undefined): string => {
-  const { baseUrl, trustedProxyHops } = readRequestOriginSettings()
+const resolveLlmsBaseUrl = (c: Context): string => {
+  const { baseUrl, trustedProxyHops } = readRequestOriginSettings(c)
   if (baseUrl) return baseUrl.replace(/\/$/, '')
 
-  const forwarded = trustedForwarding(header, trustedProxyHops)
+  const forwarded = trustedForwarding((name) => c.req.header(name), trustedProxyHops)
   if (forwarded.host) {
     return `${forwarded.proto ?? 'https'}://${forwarded.host}`.replace(/\/$/, '')
   }
@@ -96,13 +97,9 @@ const isLlmsEnabled = (app: App): boolean => {
 const respondWithLlmsIndex = (c: Context, app: App, language: string | undefined) =>
   runHandlerEffect(
     c,
-    Effect.orDie(
-      generateLlmsTxtContent(
-        app,
-        resolveLlmsBaseUrl((name) => c.req.header(name)),
-        language
-      )
-    ).pipe(Effect.map((body) => c.body(body, 200, { 'Content-Type': 'text/plain; charset=utf-8' })))
+    Effect.orDie(generateLlmsTxtContent(app, resolveLlmsBaseUrl(c), language)).pipe(
+      Effect.map((body) => c.body(body, 200, { 'Content-Type': 'text/plain; charset=utf-8' }))
+    )
   )
 
 /** Serve the concatenated bodies for one locale (or every page when `undefined`). */
@@ -132,13 +129,13 @@ const SITEMAP_CACHE_MAX_ENTRIES = 32
  * addressed to, so a shared cache must not keep one and serve it to a request
  * for another host: `no-store`, and `Vary: Host` for a cache that ignores it.
  */
-const hostNamingHeaders = (): Readonly<Record<string, string>> =>
-  Bun.env.BASE_URL ? {} : { 'Cache-Control': 'no-store', Vary: 'Host' }
+const hostNamingHeaders = (c: Context): Readonly<Record<string, string>> =>
+  requestEnv(c)['BASE_URL'] ? {} : { 'Cache-Control': 'no-store', Vary: 'Host' }
 
 /** The headers of a sitemap document. */
-const xmlHeaders = (): Readonly<Record<string, string>> => ({
+const xmlHeaders = (c: Context): Readonly<Record<string, string>> => ({
   'Content-Type': 'application/xml; charset=utf-8',
-  ...hostNamingHeaders(),
+  ...hostNamingHeaders(c),
 })
 
 /**
@@ -200,7 +197,7 @@ const setupSitemapRoutes = (
       const xml = await cached(`${baseUrl}#0`, () =>
         runDomainPromise(c, generateSitemapContent(pages, baseUrl, withMasks(c)))
       )
-      return c.body(xml ?? '', 200, xmlHeaders())
+      return c.body(xml ?? '', 200, xmlHeaders(c))
     })
     .get('/:file{sitemap-[0-9]+\\.xml}', async (c) => {
       const index = Number(/\d+/.exec(c.req.param('file'))?.[0] ?? '0')
@@ -208,7 +205,7 @@ const setupSitemapRoutes = (
       const xml = await cached(`${baseUrl}#${String(index)}`, () =>
         runDomainPromise(c, generateSitemapChildContent(pages, baseUrl, index, withMasks(c)))
       )
-      return xml === undefined ? c.notFound() : c.body(xml, 200, xmlHeaders())
+      return xml === undefined ? c.notFound() : c.body(xml, 200, xmlHeaders(c))
     })
 }
 
@@ -250,7 +247,7 @@ export function setupSeoRoutes(
     const body = generateRobotsContent(pages, baseUrl, true)
     return c.body(body, 200, {
       'Content-Type': 'text/plain; charset=utf-8',
-      ...hostNamingHeaders(),
+      ...hostNamingHeaders(c),
     })
   })
 

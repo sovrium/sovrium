@@ -67,3 +67,70 @@ export function authorizeResumePath(
   )
   return `${AUTHORIZE_PATH}?${request.toString()}`
 }
+
+/**
+ * The key a way back left in a mailed link (a sign-in link, an address
+ * confirmation) carries the page's signed authorize request under: the same
+ * signed query Better Auth's sign-in endpoints take as `oauth_query`, encoded
+ * as one value so it cannot mix with the way back's own query.
+ *
+ * The server takes it out of the way back when the link is followed, checks
+ * its signature and lifetime again, and continues the request only when both
+ * hold; the browser never reads it (`mailed-authorize-request.ts`).
+ */
+export const MAILED_REQUEST_PARAM = 'oauth_query'
+
+/**
+ * `path` (a same-origin way back) carrying the signed request `request` for a
+ * mailed link, or `path` itself when there is none.
+ */
+export const withMailedRequest = (path: string, request: string | undefined): string =>
+  request === undefined
+    ? path
+    : // Into the query, ahead of any fragment: after a `#` the server would never see it.
+      path.replace(
+        /^[^#]*/,
+        (head) =>
+          `${head}${head.includes('?') ? '&' : '?'}${MAILED_REQUEST_PARAM}=${encodeURIComponent(request)}`
+      )
+
+/**
+ * The signed authorize request a mailed way back carries, and that way back
+ * without it. `path` is a path or an absolute address on this app.
+ */
+export function takeMailedRequest(
+  path: string,
+  origin: string
+): { readonly request: string | undefined; readonly path: string } {
+  const url = new URL(path, origin)
+  const request = url.searchParams.get(MAILED_REQUEST_PARAM)
+  // A way back carrying none stays exactly as written: its fragment, and its query as spelled.
+  if (request === null) return { request: undefined, path }
+  url.searchParams.delete(MAILED_REQUEST_PARAM)
+  const rest =
+    url.origin === new URL(origin).origin ? `${url.pathname}${url.search}${url.hash}` : url.href
+  return { request: request === '' ? undefined : request, path: rest }
+}
+
+/**
+ * `loginPage` with a signed authorize request spread into its address, as the
+ * authorize endpoint itself sends it there, so the forms on that page send it
+ * back (a second step owed after a mailed link).
+ */
+export const withAuthorizeRequestSpread = (loginPage: string, request: string): string =>
+  `${loginPage}${loginPage.includes('?') ? '&' : '?'}${new URLSearchParams(request).toString()}`
+
+/**
+ * The authorize address continuing the signed request `request` (a query
+ * string, its repeated parameters kept), with the same refusals as
+ * {@link authorizeResumePath}. The caller has checked the signature.
+ */
+export function authorizeResumePathOf(request: string, nowMs: number): string | undefined {
+  const params = new URLSearchParams(request)
+  const query = Object.fromEntries(params)
+  if (!carriesAuthorizeRequest(query) || asksToSignInAgain(query)) return undefined
+  const expires = Number(query['exp'])
+  if (!Number.isFinite(expires) || expires * 1000 < nowMs) return undefined
+  const kept = new URLSearchParams([...params].filter(([key]) => !SIGNATURE_PARAMS.has(key)))
+  return `${AUTHORIZE_PATH}?${kept.toString()}`
+}

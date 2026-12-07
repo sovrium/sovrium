@@ -18,6 +18,7 @@ import {
   removeGone,
   same,
   setRows,
+  withLabelsOf,
   type RemovedRow,
   type Row,
 } from './apply-write-rows'
@@ -261,9 +262,12 @@ async function settleWrite(started: StartedWrite, answer: WriteAnswer, client: Q
     setPendingRecord(started.intent.table, id, false)
     // The answer speaks for this record only when it IS this record: a bulk
     // change or an action answers a count or its own body, which names no value.
-    const own = saved !== undefined && String(saved['id']) === id && !lost(id) ? saved : undefined
+    const record =
+      saved !== undefined && String(saved['id']) === id && !lost(id) ? saved : undefined
     // The saved record, whole: what the server computed shows from the answer, with no read.
-    if (own !== undefined) movedFields(patch.held, own).forEach((field) => started.moved.add(field))
+    if (record !== undefined) movedFields(patch.held, record).forEach((f) => started.moved.add(f))
+    // A written key shows by the label the answer gave it, never by the one it held before.
+    const own = record && withLabelsOf(record, Object.keys(patch.values))
     closePatch(client, {
       table: started.intent.table,
       id,

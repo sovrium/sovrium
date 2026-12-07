@@ -40,6 +40,7 @@ import {
   callerReadsRecord,
 } from '@/application/use-cases/tables/permissions/caller-record-gate'
 import { findPageRoute } from '@/domain/kernel/matching/localized-path'
+import { parseUrl } from '@/domain/kernel/url/parse-url'
 import { routeParamLookupOf } from '@/domain/models/app/tables/route-param-lookup-service'
 import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
 import type { App } from '@/domain/models/app'
@@ -85,11 +86,7 @@ export type InlinePrefillRevalidationResult =
 const extractRefererPathname = (referer: string | undefined): string | undefined => {
   if (typeof referer !== 'string' || referer === '') return undefined
   if (referer.startsWith('/')) return referer.split('?')[0]
-  try {
-    return new URL(referer).pathname
-  } catch {
-    return undefined
-  }
+  return parseUrl(referer)?.pathname
 }
 
 /**

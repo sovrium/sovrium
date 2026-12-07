@@ -15,7 +15,7 @@ Run the core loop from `sovrium-app` underneath this skill. Manual: `sovrium doc
 
 ## Scope
 
-**Config keys this skill reviews**: `auth` (its strategies, `allowSignUp`, `defaultRole`, `roles`, `twoFactor`, `passkeys`, `sso`, `scim`, `apiKeys`, `immediateAccountDeletion`), `pages[].access`, `forms[].access`, `forms[].availability`, `buckets[].permissions` and `public`, the top-level `env` block and every `$env.NAME`, `tables[].retention`, `tables[].aiAccess`, and `agents[].permissions.trigger`. Every option: `references/auth-options.generated.md`, or `sovrium docs config <path>`.
+**Config keys this skill reviews**: `auth` (its strategies, `allowSignUp`, `defaultRole`, `roles`, `twoFactor`, `passkeys`, `sso`, `scim`, `apiKeys`, `immediateAccountDeletion`), `pages[].access`, `forms[].access`, `forms[].availability`, `buckets[].permissions` and `public`, the top-level `env` block and every `$env.NAME`, `tables[].retention`, a manual automation's trigger `requiredRole`, and `agents[].permissions.trigger`. Every option: `references/auth-options.generated.md`, or `sovrium docs config <path>`.
 
 **Owned elsewhere, linked, never repeated**: how `permissions` on a table, a field and a row are written, and why a refused caller gets `404`, are in `sovrium-data-model`, `references/permissions.md`. This skill checks that those blocks exist and hold against the running app; it does not teach their grammar.
 
@@ -73,7 +73,7 @@ Tags in brackets point to `references/sources.md`.
 4. `secrets-in-env` — no key, token or password inline in the config, a record, a template or a commit; a signing seal key and `SIGNATURE_OTP_SECRET` included. Every `$env.NAME` is declared in the `env` block, its value lives in `.env`, and `.env` is not committed. Details: `references/secrets-and-env.md`. [S1][S10]
 5. `every-table-has-a-block` — every table carries a `permissions` block written for this app; a table with none stays open to every non-viewer role. Write and test the grammar with `sovrium-data-model`, `references/permissions.md`. [S1]
 6. `bucket-grants-declared` — every bucket whose files not every user should read or add declares `download` and `upload`, and `delete` when someone other than the uploader may remove files. Undeclared, any signed-in user uploads to it and, unless it is `public`, reads every file in it. [S1]
-7. `agent-reach-is-delegated` — an agent's `role` is the ceiling of what it does, and whoever passes `permissions.trigger` sets that reach in motion. Wherever no person narrows it (outside a chat), it acts with its own role, so an admin-role agent with a wide trigger lends admin reach to callers who lack it. Details: `references/ai-and-mcp-access.md`. [S4][S5]
+7. `agent-reach-is-delegated` — in a chat an agent acts as the person chatting, with her reach and no more. Wherever no person is behind the run (its schedule, an automation's `agent` step), it acts with its own `role`, and whoever passes `permissions.trigger` sets that reach in motion, so an admin-role agent with a wide trigger lends admin reach to callers who lack it. Details: `references/ai-and-mcp-access.md`. [S4][S5]
 
 **HIGH** — reachable by any signed-in user, or costly at scale
 
@@ -82,7 +82,7 @@ Tags in brackets point to `references/sources.md`.
 10. `gate-at-the-data` — the protection of a row lives in the table's permissions, never in a page's `access`, a `dataSource` filter or a hidden component: the records API still answers. Test the API, not the page. [S1]
 11. `public-writes-bounded` — every surface an anonymous visitor writes to is intended: a form with no `access` (public by default), a table with `create: all`, a bucket with `upload: all`, a signing grant of `all`. Forms keep their default honeypot and rate limit; never `honeypot: false` on a public form. Details: `references/public-surfaces.md`. [S1]
 12. `admin-sign-in-strong` — admins use two-factor or a passkey; with passkeys enabled, `auth.passkeys.requireForAdmin: true`. [S2][S16]
-13. `mcp-server-deliberate` — `MCP_ENABLED` only where an outside AI client should reach live data; each table that declares `aiAccess` is one you mean to offer; `MCP_EXPOSE_INTERNALS=false` when admins do not need the internal tables there. `aiAccess` widens what is offered, never what is permitted. [S4][S19]
+13. `mcp-server-deliberate` — `MCP_ENABLED` only where an outside AI client should reach live data. Once it is on, every signed-in user's AI client does exactly what that user may do: every table her role reaches and every manual automation whose `requiredRole` she holds. So the roles and table `permissions` are the review, and a role that reaches more than its people's AI clients should is the finding. `MCP_EXPOSE_INTERNALS=false` when admins do not need the internal tables there. [S4][S19]
 14. `proxy-hops-exact` — behind a reverse proxy, `TRUSTED_PROXY_HOPS` equals the number of proxies actually in front, never more; a higher count lets a client choose the address its rate limits are counted against. [S1]
 
 **MEDIUM** — needs a precondition, or limits the damage
@@ -152,7 +152,7 @@ A vulnerability in Sovrium itself, an access check the manual says holds and doe
 2. `allowSignUp` is on by default.
 3. `requireEmailVerification` is on by default in an app with no federated provider, or works without SMTP.
 4. A page's `access`, a page filter or a hidden component protects the rows behind it.
-5. `aiAccess` grants a permission the role does not have.
+5. An AI client connected to an account can do something that account cannot, or a table must opt in before that client reaches it.
 6. Sovrium locks an account after failed sign-ins.
 7. `NODE_ENV=production` turns on `Secure` cookies or the CSRF check.
 8. A signed-in user's chat is rate-limited by default.

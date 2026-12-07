@@ -36,11 +36,7 @@ export function renderOpenImportButton(
   const fields = (props as { readonly _import?: unknown })._import
   // A button names itself by its content, or by the `label` a config (a library
   // block, say) wrote instead — read here, never forwarded as an attribute.
-  const {
-    label: declared,
-    'data-label': dataLabel,
-    ...buttonProps
-  } = omitInternalMarkers(props) as Record<string, unknown>
+  const { label: declared, 'data-label': dataLabel, ...buttonProps } = omitInternalMarkers(props)
   const name = label ?? [declared, dataLabel].find((value) => typeof value === 'string')
   const islandProps = {
     table,

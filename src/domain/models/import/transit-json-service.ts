@@ -30,6 +30,7 @@
  */
 
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 
 /** A tagged value whose tag the reader does not unfold. */
 export interface TransitTagged {
@@ -179,10 +180,7 @@ export const decodeTransitValue = (document: unknown): unknown =>
 
 /** A Transit JSON string as plain data, or `undefined` when it is not JSON. */
 export const decodeTransitJson = (text: string): unknown => {
-  try {
-    return decodeTransitValue(JSON.parse(text) as unknown)
-  } catch {
-    // Not JSON at all: the caller reports the block bodies as unreadable.
-    return undefined
-  }
+  const document = parseJsonText(text)
+  // Not JSON at all: the caller reports the block bodies as unreadable.
+  return document === undefined ? undefined : decodeTransitValue(document)
 }

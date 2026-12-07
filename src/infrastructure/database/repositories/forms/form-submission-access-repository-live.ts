@@ -23,6 +23,7 @@ import { FormSubmissionDatabaseError } from '@/application/ports/repositories/fo
 import { formSubmissionsTable } from '@/infrastructure/database/drizzle/dialect-schema'
 import { inReadWriteTransaction } from '@/infrastructure/database/read-write-sweep'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
+import { dialectSqlStrategyFor } from '@/infrastructure/database/sql/dialect-sql-strategy'
 import { recordDbRowsReturned } from '@/infrastructure/telemetry/db-query-counter'
 import type { FormSubmissionRepository } from '@/application/ports/repositories/forms/form-submission-repository'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
@@ -92,9 +93,10 @@ const deleteDraftsOutside =
  * accepted), which the count and the newest instant can both miss.
  */
 const instantsSum = (kind: DatabaseDialect, column: SQLWrapper): SQL<unknown> =>
-  kind === 'sqlite'
-    ? sql<unknown>`sum(${column})`
-    : sql<unknown>`sum(floor(extract(epoch from ${column}) * 1000))`
+  dialectSqlStrategyFor(kind).byEngine({
+    sqlite: sql<unknown>`sum(${column})`,
+    postgres: sql<unknown>`sum(floor(extract(epoch from ${column}) * 1000))`,
+  })
 
 const stampInstant = (value: unknown): string =>
   value === null || value === undefined ? '-' : String(new Date(value as string).getTime())

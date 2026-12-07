@@ -56,7 +56,13 @@ export function useGridRecords(
     records.query.isPlaceholderData,
     records.loadMore
   )
-  const cursorFeed = useCursorFeedView(records.cursorPages, page, records.query.isPlaceholderData)
+  // A load-more or infinite page arrives without the rows the grid holds.
+  const cursorFeed = useCursorFeedView(
+    records.cursorPages,
+    page,
+    records.query.isPlaceholderData,
+    records.loadMore
+  )
   const { limit } = ctx.params.dataSource
   const { pageIndex, pageSize } = layout.tableState.pagination
   // A feed holds every page it has loaded, so its cap counts from its first row.

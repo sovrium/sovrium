@@ -16,10 +16,8 @@
  *
  * It lives in the client runtime, not in the island bundle: a page with no
  * island takes part in navigation too, and must not download the island
- * runtime to do so. When a swap brings islands in (or the page already runs
- * them), the engine imports the island entry the page names — the same module
- * the page's own `<script>` loaded, so the islands share one runtime and one
- * query cache.
+ * runtime to do so. A swap bringing islands in imports the island entry the
+ * page names, the module its own `<script>` loaded: one runtime, one cache.
  *
  * The operator console never runs this module: it has its own navigation
  * island (`spa-nav-controller.ts`), over its own region.
@@ -35,9 +33,10 @@ import { createPageStore } from './spa-nav-page-store'
 import { fetchPartial, type FetchedPartial, type PartialAnswer } from './spa-nav-partial'
 import { adoptAnswer, followParts, wholeAnswer } from './spa-nav-parts'
 import { dropCarriedToasts, forgetRefresh } from './spa-nav-refresh'
+import { settleMove } from './spa-nav-refresh-turn'
 import { refreshAsked, type PageRequest } from './spa-nav-regions'
 import { REVISIT_ATTRIBUTE, samePage, watchInteraction, type RevisitState } from './spa-nav-revisit'
-import { followScroll } from './spa-nav-scroll'
+import { followScroll, withFragmentOf } from './spa-nav-scroll'
 import { drawnForSignedIn, watchSession } from './spa-nav-session-mark'
 import { swapFetched } from './spa-nav-shells'
 import type { SpaRegion } from './spa-nav-swap'
@@ -146,9 +145,10 @@ const beginPending = (arrived: boolean, askedAt?: number): void => {
   clearPending = arrived ? undefined : showPending(REGION.regionId, askedAt)
 }
 
-/** End the pending feedback of the navigation `controller`, unless a newer one took over. */
+/** End the navigation `controller` and its pending feedback, unless a newer one took over. */
 const endPending = (controller: AbortController): void => {
   if (current !== controller) return
+  settleMove()
   clearPending?.()
   clearPending = undefined
 }
@@ -177,8 +177,10 @@ async function arrive(
   }
   // The page left is kept on the entry, so a page whose record is deleted can go back to it.
   const from = window.location.pathname + window.location.search
-  if (push) window.history.pushState({ sovriumSpa: true, from }, '', outcome.url)
+  const arrived = withFragmentOf(outcome.url, url)
+  if (push) window.history.pushState({ sovriumSpa: true, from }, '', arrived)
   shown = keyOf(window.location.href)
+  settleMove()
   dropCarriedToasts()
   scroll.arrive(push)
   // The event bus's `dispatch`, written out: importing it would share a module
@@ -337,8 +339,7 @@ const takeOver = (push: boolean): AbortController => {
  * `askedAt` is when the reader asked (`performance.now()` at the click), so the
  * pending feedback counts from there and not from the engine's arrival.
  *
- * `sovrium:navigated` fires AFTER `pushState`: its contract is that
- * `window.location` already names the new path when it fires.
+ * `sovrium:navigated` fires AFTER `pushState`: `window.location` names the new path by then.
  */
 export async function navigate(url: string, push: boolean, askedAt?: number): Promise<void> {
   // First, before anything kept is looked at: the page seen, the page fetched

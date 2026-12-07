@@ -16,6 +16,7 @@
  * at most 100, posted natively under the question's name.
  */
 
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { DRAWN_SLOTS_UNAVAILABLE } from '@/domain/models/app/forms/form-appointment-busy-service'
 import { appointmentRulesOf } from '@/domain/models/app/forms/form-appointment-slot-service'
 import { resolveInterpreterString } from '@/domain/models/app/languages/translation-resolver'
@@ -85,12 +86,8 @@ export interface ResolvedAppointment {
 /** The drawn slots the form's choices carry under the question's name. */
 const drawnSlotsOf = (optionSets: FormOptionSets | undefined, name: string): DrawnSlot[] =>
   (optionSets?.[name] ?? []).flatMap((item) => {
-    try {
-      const parts = JSON.parse(item.label) as Omit<DrawnSlot, 'start'>
-      return [{ ...parts, start: item.value }]
-    } catch {
-      return []
-    }
+    const parts = parseJsonText(item.label) as Omit<DrawnSlot, 'start'> | undefined
+    return parts === undefined ? [] : [{ ...parts, start: item.value }]
   })
 
 /** Resolve an appointment question into the renderer's shape. */

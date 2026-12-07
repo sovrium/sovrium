@@ -10,7 +10,7 @@ components:
     limit: 20
     sort: newest
     paginationStyle: loadMore
-    props: { placeholder: 'Add a comment…' }
+    placeholder: 'Add a comment…'
   - type: comments
     display: count
     format: '{count} comments'
@@ -38,7 +38,7 @@ Typing `@` opens a list of the people who can read the record. A picked person i
 - A mention of someone who cannot read the record, or of a deleted account, shows as `@unknown user`.
 - A key belonging to the other display is ignored, with no error. Only a thread reads `placeholder`, `limit`, `sort`, `paginationStyle`, `title` and `hideWhenEmpty`; only a count reads `format`.
 - `emptyText` defaults to "No comments yet" on a thread and "0 comments" on a count.
-- `placeholder` is read only from `props`. The other keys work beside `type` or in `props`.
+- Every key works beside `type` or in `props`. When both are set, the one beside `type` wins.
 
 :::
 

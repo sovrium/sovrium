@@ -6,9 +6,9 @@
  */
 
 import { Effect } from 'effect'
-import { CommentRepository } from '@/application/ports/repositories/comment-repository'
 import { InProcessDepths } from '@/application/ports/services/app-self-dispatch'
 import { triggerCommentEventAutomations } from '@/application/use-cases/automations/trigger-comment-event'
+import { resolvePriorGuestApproval } from '@/application/use-cases/tables/comment-create-programs'
 import {
   NestedCommentReplyError,
   postCommentProgram,
@@ -23,7 +23,6 @@ import {
 import { isAuthenticatedSession } from '@/domain/models/app/auth/guest-session'
 import { commentTableKeysOf } from '@/domain/models/app/tables/comment-address-service'
 import {
-  isModerationEnabled,
   resolveCommentModerationStatus,
   requiresAuthenticationForComment,
   type CommentModerationConfig,
@@ -156,52 +155,6 @@ const resolveCommentableTable = (c: Context, app: App, tableName: string) => {
     return verdict._tag === 'Allowed' ? table : notFoundResponse(c)
   })
 }
-
-/**
- * Resolve the `autoApprove.previouslyApproved` input for the moderation policy
- * has this guest email already earned an
- * approved comment on this table?
- *
- * The lookup lives here rather than in `resolveCommentModerationStatus` because
- * that helper is pure and synchronous by contract — it declares
- * `priorApprovedCommentExists` as a caller-resolved input precisely so the repo
- * call sits at the route layer. Mirrors [[checkReplyParent]]'s
- * `CommentRepository` read on the request's services.
- *
- * Guarded so a table that has not opted in pays nothing — no query is issued
- * unless ALL of:
- *   - moderation is actually on (an unmoderated table approves regardless),
- *   - `autoApprove.previouslyApproved` is explicitly `true` (the schema field
- *     is optional with NO default, and the policy requires `=== true`),
- *   - the caller is a guest (an authenticated caller is served by the
- *     `authenticated` rung and carries no `guestEmail`),
- *   - a `guestEmail` was actually supplied.
- *
- * Fail-closed: a failed lookup resolves `false`, so an infrastructure fault
- * queues the comment for review rather than publishing it unmoderated.
- */
-const resolvePriorGuestApproval = (input: {
-  readonly session: ReturnType<typeof getTableContext>['session']
-  /** Every key of the table (`commentTableKeysOf`): an approval counts under any of them. */
-  readonly tableKeys: readonly string[]
-  readonly moderationConfig: CommentModerationConfig
-  readonly isAuthenticated: boolean
-  readonly guestEmail: string | undefined
-}) =>
-  Effect.gen(function* () {
-    const { session, tableKeys, moderationConfig, isAuthenticated, guestEmail } = input
-    if (!isModerationEnabled(moderationConfig)) return false
-    if (moderationConfig.autoApprove?.previouslyApproved !== true) return false
-    if (isAuthenticated || guestEmail === undefined) return false
-
-    const lookup = yield* Effect.result(
-      Effect.gen(function* () {
-        const repo = yield* CommentRepository
-        return yield* repo.hasApprovedGuestComment({ session, tableKeys, guestEmail })
-      })
-    )
-    return lookup._tag === 'Success' && lookup.success
-  })
 
 /**
  * PG-02 moderation: `'auth-required'` mode rejects guest submissions outright.

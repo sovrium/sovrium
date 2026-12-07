@@ -43,6 +43,7 @@ import { resolveListIslandInputs } from './list-island-inputs'
 import { substituteRecordInComponent } from './record-substitution'
 import { filterChildrenForRecord } from './record-visibility'
 import { bindRouteParams } from './route-param-binding'
+import { recordStamp } from './row-record-stamp'
 import type { App } from '@/domain/models/app'
 import type { Component } from '@/domain/models/app/pages/components'
 
@@ -151,16 +152,15 @@ export function expandDataSourceChildren(
     // A record that gated away EVERY child of its template gets no row element
     // at all. The per-row filter reaches the children; stopping one element
     // short of the wrapper would leave such a record an `<li>` holding nothing
-    // — and no config could prevent it, because `rowWrapper` is
-    // chosen here and has no node an author could hang a predicate on.
-    //
-    // Stated on the FILTERED CHILDREN, so it fires whatever emptied the row —
-    // unlike the `children.length === 0` short-circuit above (an empty template).
+    // — and no config could prevent it, because `rowWrapper` is chosen here and
+    // has no node an author could hang a predicate on. Stated on the FILTERED
+    // CHILDREN, so it fires whatever emptied the row (unlike an empty template).
     if (kept.length === 0) return []
 
     return [
       synthesizedComponent({
         type: rowWrapper,
+        ...recordStamp(record),
         // String children render as React children (escaped) — see the note in
         // `substituteRecordInComponent`. Component children route through it,
         // which is where the content pin is applied.

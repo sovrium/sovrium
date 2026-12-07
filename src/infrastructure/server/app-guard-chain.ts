@@ -31,8 +31,8 @@ import { selfFramedPaths } from '@/domain/models/app/pages/self-framed-paths-ser
 import { isDevPublicEnabled, parseDevNoticeEnvConfig } from '@/domain/models/process-env/dev-notice'
 import { parseFrameAncestors } from '@/domain/models/process-env/preview'
 import {
+  appFormPostCallbackOrigins,
   appTrustedOrigins,
-  formPostCallbackOrigins,
 } from '@/infrastructure/auth/better-auth/trusted-origins'
 import { isApiPath } from '@/infrastructure/server/api-error-envelope'
 import { domainContextMiddleware } from '@/infrastructure/server/domain-runtime'
@@ -177,8 +177,8 @@ export const mountGuardChain = (
       .use(
         '*',
         crossSiteGuardFor(
-          appTrustedOrigins(app.auth, app.env),
-          formPostCallbackOrigins(app.auth),
+          appTrustedOrigins(),
+          appFormPostCallbackOrigins(app.auth, app.env),
           functionEndpointOrigins(app)
         )
       )

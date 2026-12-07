@@ -34,12 +34,14 @@ import { isModelImageType } from '@/domain/kernel/identity/attachment-content-ty
 import { ApiErrorCode } from '@/domain/models/api/error'
 import { logError } from '@/infrastructure/logging/logger'
 import { errorBody, notFound } from '@/presentation/api/runtime/auth-helpers'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import type { AiMessagePart } from '@/application/ports/repositories/ai/ai-memory-repository'
 import type {
   ChatMessage,
   MessageContent,
   MessagePart,
 } from '@/application/ports/services/ai-service'
+import type { ProcessEnvShape } from '@/application/ports/services/process-env'
 import type { ChatMessagePart } from '@/domain/models/api/ai/chat'
 import type { Context } from 'hono'
 
@@ -52,8 +54,8 @@ export interface AdmittedTurnParts {
 }
 
 /** Whether the operator declared the model able to read pictures (`AI_VISION=1`). */
-const readsImages = (): boolean => {
-  const raw = process.env.AI_VISION?.trim().toLowerCase()
+const readsImages = (env: ProcessEnvShape): boolean => {
+  const raw = env['AI_VISION']?.trim().toLowerCase()
   return raw === '1' || raw === 'true'
 }
 
@@ -114,7 +116,7 @@ export const admitTurnParts = (
           userId: request.userId,
           sessionId: request.sessionId,
           attachmentIds,
-          readsImages: readsImages(),
+          readsImages: readsImages(requestEnv(c)),
         })
   ).pipe(
     Effect.match({

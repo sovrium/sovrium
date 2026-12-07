@@ -39,6 +39,7 @@ import { chainEmailSuppressionAdminRoutes } from '@/presentation/api/admin/email
 import { chainAdminFormsRoutes } from '@/presentation/api/admin/forms-routes'
 import { chainInboundMailAdminRoutes } from '@/presentation/api/admin/inbound-mail-routes'
 import { chainAdminLinksRoutes } from '@/presentation/api/admin/links-routes'
+import { chainAdminMcpClientsRoutes } from '@/presentation/api/admin/mcp-clients-routes'
 import { chainAdminOrganisationRoutes } from '@/presentation/api/admin/organisation-routes'
 import { chainAdminRoutes } from '@/presentation/api/admin/overview-routes'
 import { chainAdminReadRoutes } from '@/presentation/api/admin/read-operation-routes'
@@ -140,8 +141,12 @@ export const chainAdminApiRoutes = <T extends Hono>(honoWithForms: T, app: App) 
   // /api/admin/automations + /api/admin/automations/*.
   // With them, received email exported or erased by its sender's address.
   // And an address put back on a mailing list (the suppression list's lift).
-  const honoWithAdminAutomations = chainEmailSuppressionAdminRoutes(
-    chainInboundMailAdminRoutes(chainAdminAutomationsRoutes(honoWithAdminConfigReads, app), app)
+  // And an administrator ending one AI client's connection to one account,
+  // the write beside the connected AI clients read mounted above.
+  const honoWithAdminAutomations = chainAdminMcpClientsRoutes(
+    chainEmailSuppressionAdminRoutes(
+      chainInboundMailAdminRoutes(chainAdminAutomationsRoutes(honoWithAdminConfigReads, app), app)
+    )
   )
 
   // Chain admin/users routes (overview tile). Auth gating is applied above

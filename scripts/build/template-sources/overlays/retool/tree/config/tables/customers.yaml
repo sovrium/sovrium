@@ -153,10 +153,3 @@ permissions:
     - field: contacts
       read: [admin, finance, ops, viewer]
       write: [admin]
-
-# Readable by the support desk's assistant and, once MCP_ENABLED is set, by
-# the team's own AI client over MCP. Read only: nothing is written that way.
-aiAccess:
-  description: >-
-    The trade customers: plan, country and city, and their order count and lifetime value. Use this when someone asks about a customer or what it has bought.
-  operations: [list, read]

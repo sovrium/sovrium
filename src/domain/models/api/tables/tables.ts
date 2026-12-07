@@ -7,6 +7,7 @@
 
 import { Schema } from 'effect'
 import { describedRef } from '@/domain/kernel/config-parsing/described-ref'
+import { looseIsoDateTime } from '@/domain/kernel/config-parsing/formats'
 import { optionalField } from '@/domain/kernel/config-parsing/optional-field'
 import { FILTER_OPERATOR_VOCABULARY } from '@/domain/models/app/tables/closed-vocabulary'
 import { paginationSchema, timestampSchema } from '../common'
@@ -187,6 +188,26 @@ export const tableSummarySchema = Schema.Struct({
 // ============================================================================
 
 /**
+ * A record's two stamps. Each is the ISO 8601 instant the engine stored, or
+ * `null` when the stored stamp is missing or cannot be read as a date-time —
+ * an unknown time is answered as unknown, never as the time of the request.
+ */
+const recordTimestampFields = {
+  createdAt: Schema.NullOr(
+    looseIsoDateTime({
+      description:
+        'When the record was created, as an ISO 8601 date-time. `null` when the stored creation time is missing or cannot be read as a date-time, which only happens to a row written outside the records API',
+    })
+  ),
+  updatedAt: Schema.NullOr(
+    looseIsoDateTime({
+      description:
+        'When the record was last changed, as an ISO 8601 date-time. `null` when the stored time is missing or cannot be read as a date-time',
+    })
+  ),
+}
+
+/**
  * Record schema (Airtable-style)
  *
  * Represents a record in a table.
@@ -234,7 +255,7 @@ export const recordSchema = Schema.Struct({
       })
     ),
   }).fields,
-  ...timestampSchema.fields,
+  ...recordTimestampFields,
 }).annotate({ identifier: 'Record' })
 
 // ============================================================================
@@ -460,7 +481,7 @@ export const getRecordResponseSchema = Schema.StructWithRest(
       ),
       _expanded: optionalField(expandedRecordsSchema),
     }).fields,
-    ...timestampSchema.fields,
+    ...recordTimestampFields,
   }),
   [Schema.Record(Schema.String, Schema.Unknown)]
 ).annotate({ title: 'sovrium:open-keys' })
@@ -490,7 +511,7 @@ export const createRecordResponseSchema = Schema.StructWithRest(
         Schema.String.annotate({ description: 'User who last updated the record' })
       ),
     }).fields,
-    ...timestampSchema.fields,
+    ...recordTimestampFields,
   }),
   [Schema.Record(Schema.String, Schema.Unknown)]
 ).annotate({ title: 'sovrium:open-keys' })
@@ -503,12 +524,14 @@ const writtenRecordFields = {
   fields: Schema.Record(Schema.String, Schema.Unknown).annotate({
     description: 'The fields of the record the writer may read',
   }),
-  ...timestampSchema.fields,
+  ...recordTimestampFields,
   createdBy: optionalField(Schema.String.annotate({ description: 'User who created the record' })),
   updatedBy: optionalField(
     Schema.String.annotate({ description: 'User who last updated the record' })
   ),
   deletedBy: optionalField(Schema.String.annotate({ description: 'User who deleted the record' })),
+  /** The labels of the related records and accounts the write named, as the writer may read them. */
+  _display: optionalField(displayLabelsSchema),
 }
 
 /**

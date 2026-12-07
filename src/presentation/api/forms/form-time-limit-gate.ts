@@ -30,7 +30,12 @@
  */
 
 import { Effect } from 'effect'
-import { FormClockRepository } from '@/application/ports/repositories/forms/form-clock-repository'
+import { ProcessEnv } from '@/application/ports/services/process-env'
+import {
+  forgetRespondentFormClock,
+  readFormClock,
+  startOrReadFormClock,
+} from '@/application/use-cases/forms/respondent-form-clock'
 import { ApiErrorCode } from '@/domain/models/api/error'
 import {
   isDraftForm,
@@ -52,7 +57,7 @@ export const FORM_STARTED_HEADER = 'X-Sovrium-Form-Started'
 export const FORM_TIME_UP_HEADER = 'X-Sovrium-Form-Time-Up'
 
 /** "Now" as the server answers it (`SOVRIUM_DEV_CLOCK` pins it on a development server only). */
-const nowMs = (): number => serverNow(process.env).getTime()
+const nowMs = Effect.map(ProcessEnv, (env) => serverNow(env).getTime())
 
 /** The signed-in caller of a form request, by id. */
 type Caller = { readonly userId: string } | undefined
@@ -84,14 +89,10 @@ export const formClockForPage = (form: Readonly<Form>, caller: Caller) =>
   Effect.gen(function* () {
     const limit = formTimeLimitMs(form)
     if (limit === undefined) return undefined
-    const now = nowMs()
+    const now = yield* nowMs
     const startedAt = !keepsClock(form, caller)
       ? now
-      : (yield* (yield* FormClockRepository).startOrRead(
-          caller.userId,
-          form.name,
-          new Date(now)
-        )).getTime()
+      : (yield* startOrReadFormClock(caller.userId, form.name, now)).getTime()
     return {
       started: sealFormStart(form.name, startedAt, caller?.userId ?? ''),
       remainingMs: Math.max(0, startedAt + limit - now),
@@ -107,7 +108,7 @@ export const judgeFormClock = (c: Context, form: Readonly<Form>, caller: Caller)
   Effect.gen(function* () {
     const limit = formTimeLimitMs(form)
     if (limit === undefined) return undefined
-    const now = nowMs()
+    const now = yield* nowMs
     const sealed = readFormStart(c.req.header(FORM_STARTED_HEADER), {
       formName: form.name,
       account: caller?.userId ?? '',
@@ -117,7 +118,7 @@ export const judgeFormClock = (c: Context, form: Readonly<Form>, caller: Caller)
       return judgeTimedRequest(sealed, limit, now)
     }
     // A signed-in respondent's clock is the one kept for her, never an older seal's.
-    const kept = yield* (yield* FormClockRepository).readClock(caller.userId, form.name)
+    const kept = yield* readFormClock(caller.userId, form.name)
     return judgeTimedRequest(kept?.getTime(), limit, now)
   })
 
@@ -151,9 +152,7 @@ export const withoutRequiredQuestions = (form: Readonly<Form>): Readonly<Form> =
 export const forgetFormClock = (form: Readonly<Form>, caller: Caller) =>
   formTimeLimitMs(form) === undefined || caller === undefined
     ? Effect.void
-    : Effect.gen(function* () {
-        yield* (yield* FormClockRepository).forget(caller.userId, form.name)
-      }).pipe(
+    : forgetRespondentFormClock(caller.userId, form.name).pipe(
         // The answer is stored: a clock left behind only shows in her export
         // until her account goes, so the submission still succeeds.
         Effect.tapCause((cause) =>

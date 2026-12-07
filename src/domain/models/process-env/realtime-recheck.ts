@@ -31,7 +31,7 @@ export const MAX_REALTIME_RECHECK_SECONDS = 300
  * when it is unset, blank, or not a whole number of seconds from 1 to 300.
  */
 export const realtimeRecheckIntervalMs = (
-  env: Readonly<Record<string, string | undefined>> = process.env
+  env: Readonly<Record<string, string | undefined>>
 ): number | undefined => {
   const seconds = parsePositiveIntEnv(env[SOVRIUM_REALTIME_RECHECK_SECONDS_VAR])
   return seconds !== undefined && seconds <= MAX_REALTIME_RECHECK_SECONDS

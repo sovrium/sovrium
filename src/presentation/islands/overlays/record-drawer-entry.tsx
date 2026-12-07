@@ -72,6 +72,7 @@ export function StructuredFieldDisplay({
       <StructuredValue
         renderAs={field.renderAs ?? 'json'}
         keyLabels={field.keyLabels}
+        valueLabels={field.valueLabels}
         value={value}
       />
       <EntryDescription field={field} />
@@ -326,6 +327,7 @@ export function ReadOnlyDetail({
         <StructuredValue
           renderAs={field.renderAs ?? 'json'}
           keyLabels={field.keyLabels}
+          valueLabels={field.valueLabels}
           value={readRecordPath(record, field.name)}
         />
         <EntryDescription field={field} />

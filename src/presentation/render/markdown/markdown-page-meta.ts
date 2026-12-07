@@ -14,6 +14,7 @@ import {
   resolveDocsRootCrumb,
   type DocsRootCrumb,
 } from '@/presentation/render/markdown/docs-root-crumb'
+import { renderEnv } from '@/presentation/render/page/render-env'
 import { getContentBaseDir } from '@/presentation/render/resolve/content-base-dir'
 import { type CollectionNavData } from '@/presentation/render/resolve/content-dir-lister'
 import { derivePageSourceFile } from './markdown-page-source'
@@ -56,7 +57,7 @@ const formatHumanDate = (input: string | Date, lang?: string): string | undefine
     year: 'numeric',
     month: 'long',
     day: 'numeric',
-    timeZone: isCalendarDate(input, date) ? 'UTC' : parseSovriumTimezone(process.env).zoneId,
+    timeZone: isCalendarDate(input, date) ? 'UTC' : parseSovriumTimezone(renderEnv()).zoneId,
   }
   try {
     return new Intl.DateTimeFormat(lang ?? 'en', options).format(date)

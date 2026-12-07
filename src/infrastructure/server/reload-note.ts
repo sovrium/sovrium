@@ -21,6 +21,7 @@
 
 import { readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import { parseJsonRecord } from '@/domain/kernel/format/json-text'
 import { getLockFilePath } from './lock-file'
 
 /** How old a note may be and still be believed: the reload command's own wait. */
@@ -57,20 +58,13 @@ export const writeReloadNote = async (message: string | null, pid: number): Prom
  * @public
  */
 export const parseReloadNote = (content: string, pid: number, now: number): string | null => {
-  try {
-    const note = JSON.parse(content) as {
-      readonly message?: unknown
-      readonly pid?: unknown
-      readonly at?: unknown
-    }
-    if (note.pid !== pid || typeof note.at !== 'number' || typeof note.message !== 'string') {
-      return null
-    }
-    const age = now - note.at
-    return age >= 0 && age <= NOTE_MAX_AGE_MS ? note.message : null
-  } catch {
+  const note: { readonly message?: unknown; readonly pid?: unknown; readonly at?: unknown } =
+    parseJsonRecord(content) ?? {}
+  if (note.pid !== pid || typeof note.at !== 'number' || typeof note.message !== 'string') {
     return null
   }
+  const age = now - note.at
+  return age >= 0 && age <= NOTE_MAX_AGE_MS ? note.message : null
 }
 
 /**

@@ -15,6 +15,7 @@
  * renderer.
  */
 
+import { keyOf } from '@/presentation/render/resolve/component-rewrite'
 import type { ComponentDesignResolution } from '@/presentation/design/resolve-component-classes'
 
 export type RawProps = Record<string, unknown> | undefined
@@ -94,17 +95,8 @@ export function baseProps(elementProps: ElemProps, designStyles?: ComponentDesig
  *
  * Returns `c[key]` if defined, otherwise falls back to `rawProps[key]`.
  */
-export function pickFromComponent(
-  c: Record<string, unknown>,
-  rawProps: RawProps,
-  key: string
-): unknown {
-  return c[key] ?? rawProps?.[key]
-}
-
-/** Convenience: coerce `component` to the unknown record shape `pickFromComponent` expects. */
-export function asRecord(component?: unknown): Record<string, unknown> {
-  return (component ?? {}) as Record<string, unknown>
+export function pickFromComponent(c: object | undefined, rawProps: RawProps, key: string): unknown {
+  return keyOf(c, key) ?? rawProps?.[key]
 }
 
 /**

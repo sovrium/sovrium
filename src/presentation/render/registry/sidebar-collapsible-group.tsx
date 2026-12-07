@@ -27,7 +27,7 @@ export interface CollapsibleGroupInput {
 /** Whether the group holds the entry the reader is on, at any depth the server resolved. */
 const holdsCurrentEntry = (group: SidebarGroup): boolean =>
   (group.items ?? []).some(
-    (item) => (item as Readonly<Record<string, unknown>>)[CURRENT_SECTION_KEY] === true
+    (item) => CURRENT_SECTION_KEY in item && item[CURRENT_SECTION_KEY] === true
   )
 
 /** A short, stable id for the region, derived from the group's label. */

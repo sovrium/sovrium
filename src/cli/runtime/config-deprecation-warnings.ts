@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { escapeRegExp } from '@/domain/kernel/sanitize/escape-regexp'
 import {
   DEPRECATED_KEYS,
@@ -72,14 +73,10 @@ const toDeprecatedKey = (raw: unknown): DeprecatedKey | undefined => {
 const extraDeprecations = (): readonly DeprecatedKey[] => {
   const value = process.env[EXTRA_DEPRECATIONS_ENV]
   if (value === undefined || value.trim() === '') return []
-  try {
-    const parsed: unknown = JSON.parse(value)
-    return Array.isArray(parsed)
-      ? parsed.map(toDeprecatedKey).filter((entry) => entry !== undefined)
-      : []
-  } catch {
-    return []
-  }
+  const parsed = parseJsonText(value)
+  return Array.isArray(parsed)
+    ? parsed.map(toDeprecatedKey).filter((entry) => entry !== undefined)
+    : []
 }
 
 /**
@@ -103,9 +100,9 @@ export const collectConfigDeprecationWarnings = (
   ...collectNavigationDepthWarnings(config),
   // A control condition on a write-only field's own value, deprecated.
   ...collectWriteOnlyControlWarnings(config),
-  // A table stored under a name the engine holds that some config can still use: refused from 0.49.0.
+  // A table stored under a name the engine holds that some config can still use: refused from 0.50.0.
   ...collectEngineNameWarnings(config),
-  // A unique rule under an index name another rule or the engine holds: refused from 0.49.0.
+  // A unique rule under an index name another rule or the engine holds: refused from 0.50.0.
   ...collectUniqueIndexNameWarnings(config),
   // A date or datetime default that names no date: kept as written.
   ...collectDateDefaultWarnings(config),
@@ -125,7 +122,7 @@ export const collectConfigDeprecationWarnings = (
   ...collectMarkupPlacementWarnings(config),
   // Action templates reaching each other through $ref: the repeated step fails, refused in a later release.
   ...collectTemplateCycleWarnings(config),
-  // A component addressing its record by a field its view leaves out: finds none, refused from 0.49.0.
+  // A component addressing its record by a field its view leaves out: finds none, refused from 0.50.0.
   ...collectViewParamWarnings(config),
 ]
 

@@ -6,6 +6,7 @@
  */
 
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 
 /**
  * The JSON-RPC 2.0 framing of the MCP Streamable HTTP transport, at the
@@ -60,14 +61,6 @@ export type RpcOutcome =
   /** No response with that id: the body was not JSON-RPC. */
   | { readonly kind: 'malformed'; readonly message: string }
 
-const parseJson = (text: string): unknown => {
-  try {
-    return JSON.parse(text)
-  } catch {
-    return undefined
-  }
-}
-
 /** The JSON payload of one event's `data:` fields, or `undefined` for an event with none. */
 const eventData = (event: string): string =>
   event
@@ -83,7 +76,7 @@ const eventStreamMessages = (body: string): readonly unknown[] =>
     .split('\n\n')
     .map(eventData)
     .filter((data) => data.length > 0)
-    .map(parseJson)
+    .map((data) => parseJsonText(data))
 
 /**
  * An event-stream reader fed one chunk of text at a time, as the body arrives:
@@ -136,7 +129,7 @@ export const createEventStreamReader = (): {
 /** The JSON-RPC messages of a whole answer, `application/json` or an event stream. */
 export const messagesOf = (contentType: string, body: string): readonly unknown[] => {
   if (contentType.toLowerCase().includes('text/event-stream')) return eventStreamMessages(body)
-  const parsed = parseJson(body)
+  const parsed = parseJsonText(body)
   return Array.isArray(parsed) ? parsed : [parsed]
 }
 

@@ -36,6 +36,7 @@
  */
 
 import { Data, Effect } from 'effect'
+import { ProcessEnv } from '@/application/ports/services/process-env'
 import { sendExportEmail } from '@/application/use-cases/tables/send-export-email'
 import { reserveEmailedAddresses } from '@/application/use-cases/tables/view-export-limits'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
@@ -58,6 +59,7 @@ import {
 import { logError } from '@/infrastructure/logging/logger'
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getTableContext } from '@/presentation/api/runtime/context-helpers'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import { answerFailures, runHandlerEffect, shapedJson } from '@/presentation/api/runtime/run-effect'
 import { validateRequest } from '@/presentation/api/runtime/validate-request'
 import { gateExport, readAdmittedExportRows, type ExportRows } from './export-read'
@@ -122,8 +124,7 @@ const boundedWorkbook = (rows: ExportRows, maxBytes: number): Uint8Array | undef
 }
 
 /** The attachment of one send, or `undefined` when it would pass the bound. */
-const attachmentOf = (rows: ExportRows, format: 'csv' | 'xlsx') => {
-  const maxBytes = parseSovriumEmailExportMaxBytes(process.env)
+const attachmentOf = (rows: ExportRows, format: 'csv' | 'xlsx', maxBytes: number) => {
   const content =
     format === 'csv' ? boundedUtf8(csvLineStream(rows), maxBytes) : boundedWorkbook(rows, maxBytes)
   if (content === undefined) return undefined
@@ -160,7 +161,7 @@ const sendTarget = (c: Context, app: App, body: EmailExportRequest) => {
   const { session, tableName } = getTableContext(c)
   const table = app.tables?.find((t) => t.name === tableName)
   if (table === undefined || session.impersonatedBy) return notFound(c)
-  if (!isOutgoingEmailConfigured(process.env)) return notFound(c)
+  if (!isOutgoingEmailConfigured(requestEnv(c))) return notFound(c)
   const view = body.view === undefined ? undefined : findViewByKey(table.views, body.view)
   if (body.view !== undefined && view === undefined) return notFound(c)
   return { table, view }
@@ -227,7 +228,7 @@ const boundedAttachment = (c: Context, read: ExportRows, body: EmailExportReques
   if (read.truncated) {
     return tooLarge(c, 'The view holds more rows than this instance emails; narrow it first')
   }
-  const attachment = attachmentOf(read, body.format)
+  const attachment = attachmentOf(read, body.format, parseSovriumEmailExportMaxBytes(requestEnv(c)))
   return (
     attachment ??
     tooLarge(c, 'The file is larger than this instance emails; narrow the view or download it')
@@ -247,7 +248,7 @@ const emailExportResponse = (
     if (gated instanceof Response) return gated
     const { table, view } = gated
     const reader = { session, userRole, userGroups }
-    const maxRows = parseSovriumFeedMaxRows(process.env)
+    const maxRows = parseSovriumFeedMaxRows(yield* ProcessEnv)
     const ask = { c, app, table, view, reader, maxRows }
     const admitted = yield* gateExport(ask)
     if (admitted instanceof Response) return notFound(c)

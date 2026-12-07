@@ -35,8 +35,8 @@ import type { ActionHandler, ActionOutcome } from './shared'
  */
 
 /** The step output bound of the run, as the dispatcher reads it. */
-const outputBoundOf = (runContext: Parameters<ActionHandler>[3]): number =>
-  resolveAutomationMaxStepOutputBytes(runEnvOf(runContext))
+const outputBoundOf = (runContext: Parameters<ActionHandler>[3]): Effect.Effect<number> =>
+  Effect.map(runEnvOf(runContext), resolveAutomationMaxStepOutputBytes)
 
 /** The step's props as written, each resolved against the run: whole templates keep their type. */
 const resolvedProps = (
@@ -58,25 +58,24 @@ const failed = (operator: string, action: Readonly<Record<string, unknown>>, rea
   }) as const satisfies ActionOutcome
 
 export const handleDataParseCsv: ActionHandler = (action, _app, _automation, runContext) =>
-  Effect.sync((): ActionOutcome => {
-    const prop = resolvedProps(action, runContext)
-    const options = csvReadOptions({
-      header: prop('header'),
-      delimiter: prop('delimiter'),
-      maxBytes: prop('maxBytes'),
-      maxRows: prop('maxRows'),
+  Effect.flatMap(outputBoundOf(runContext), (maxOutputBytes) =>
+    Effect.sync((): ActionOutcome => {
+      const prop = resolvedProps(action, runContext)
+      const options = csvReadOptions({
+        header: prop('header'),
+        delimiter: prop('delimiter'),
+        maxBytes: prop('maxBytes'),
+        maxRows: prop('maxRows'),
+      })
+      if (!options.ok) return failed('parseCsv', action, options.reason)
+      const csv = prop('csv')
+      if (typeof csv !== 'string') return failed('parseCsv', action, 'the CSV is not text')
+      const read = parseCsvText(csv, { ...options.value, maxOutputBytes })
+      return read.ok
+        ? { status: 'success', output: { ...read.value } }
+        : failed('parseCsv', action, read.reason)
     })
-    if (!options.ok) return failed('parseCsv', action, options.reason)
-    const csv = prop('csv')
-    if (typeof csv !== 'string') return failed('parseCsv', action, 'the CSV is not text')
-    const read = parseCsvText(csv, {
-      ...options.value,
-      maxOutputBytes: outputBoundOf(runContext),
-    })
-    return read.ok
-      ? { status: 'success', output: { ...read.value } }
-      : failed('parseCsv', action, read.reason)
-  }).pipe(Effect.withSpan('automations.handle-data-parse-csv'))
+  ).pipe(Effect.withSpan('automations.handle-data-parse-csv'))
 
 /** A key `as` or `keep` may name: never a built-in object property. */
 const ITEM_KEY = /^(?!(?:__proto__|constructor|prototype)$)[A-Za-z_][A-Za-z0-9_]{0,63}$/
@@ -120,18 +119,17 @@ const splitOutOptions = (
 }
 
 export const handleDataSplitOut: ActionHandler = (action, _app, _automation, runContext) =>
-  Effect.sync((): ActionOutcome => {
-    const prop = resolvedProps(action, runContext)
-    const checked = splitOutOptions(prop)
-    if ('reason' in checked) return failed('splitOut', action, checked.reason)
-    const split = splitOutItems(asArray(prop('input')), {
-      ...checked.options,
-      maxOutputBytes: outputBoundOf(runContext),
+  Effect.flatMap(outputBoundOf(runContext), (maxOutputBytes) =>
+    Effect.sync((): ActionOutcome => {
+      const prop = resolvedProps(action, runContext)
+      const checked = splitOutOptions(prop)
+      if ('reason' in checked) return failed('splitOut', action, checked.reason)
+      const split = splitOutItems(asArray(prop('input')), { ...checked.options, maxOutputBytes })
+      return split.ok
+        ? { status: 'success', output: { result: split.value, count: split.value.length } }
+        : failed('splitOut', action, split.reason)
     })
-    return split.ok
-      ? { status: 'success', output: { result: split.value, count: split.value.length } }
-      : failed('splitOut', action, split.reason)
-  }).pipe(Effect.withSpan('automations.handle-data-split-out'))
+  ).pipe(Effect.withSpan('automations.handle-data-split-out'))
 
 export const handleDataLineItems: ActionHandler = (action, _app, _automation, runContext) =>
   Effect.sync((): ActionOutcome => {

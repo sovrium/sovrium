@@ -47,6 +47,7 @@ import {
   setUserActive,
   UNVERIFIED_ACCOUNT_DETAIL,
   type ScimAuthContext,
+  type ScimServerWrite,
 } from './scim-store'
 import type { ScimUserRow } from './scim-resources'
 import type { App } from '@/domain/models/app'
@@ -94,7 +95,7 @@ const list = (app: App, context: ContextOf) => (c: Context) =>
     )
   )
 
-const create = (app: App, context: ContextOf) => (c: Context) =>
+const create = (app: App, context: ContextOf, serverWrite: ScimServerWrite) => (c: Context) =>
   runHandlerEffect(
     c,
     answerFailures(
@@ -111,7 +112,7 @@ const create = (app: App, context: ContextOf) => (c: Context) =>
           return scimError(409, 'A user with this userName already exists', 'uniqueness')
         }
         const user = yield* scimStore(() =>
-          createUser(ctx, { email, name: scimDisplayNameOf(body) })
+          createUser(ctx, { email, name: scimDisplayNameOf(body) }, serverWrite)
         )
         if (body.active === false) yield* scimStore(() => setUserActive(ctx, user.id, false))
         yield* recordScimWrite('scim.user.created', user.id)
@@ -237,10 +238,15 @@ const decodeReplace = async (c: Context): Promise<ScimUserChanges | Response> =>
 const decodeDelete = async (): Promise<ScimUserChanges> => ({ active: false })
 
 /** Mount the Users endpoints. */
-export const chainScimUserRoutes = (hono: Hono, app: App, context: ContextOf): Hono => {
+export const chainScimUserRoutes = (
+  hono: Hono,
+  app: App,
+  context: ContextOf,
+  serverWrite: ScimServerWrite
+): Hono => {
   const path = `${SCIM_BASE_PATH}/Users`
   hono.get(path, list(app, context))
-  hono.post(path, create(app, context))
+  hono.post(path, create(app, context, serverWrite))
   hono.get(`${path}/:id`, read(app, context))
   hono.patch(`${path}/:id`, update(app, context, decodePatch))
   hono.put(`${path}/:id`, update(app, context, decodeReplace))

@@ -4262,6 +4262,11 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.auditLog.action.agent.detail.queried': 'Read an agent',
         'admin.auditLog.action.agent.list.queried': 'Read the agents',
         'admin.auditLog.action.ai.summary.generated': 'Asked an agent to summarise a view',
+        'admin.auditLog.action.ai_client.access_changed': 'Changed an AI client’s access',
+        'admin.auditLog.action.ai_client.connected': 'Connected an AI client',
+        'admin.auditLog.action.ai_client.denied': 'Denied an AI client',
+        'admin.auditLog.action.ai_client.disconnected': 'Disconnected an AI client',
+        'admin.auditLog.action.ai_client.refresh_refused': 'Turned away a disconnected AI client',
         'admin.auditLog.action.audit.export.queried': 'Exported the audit log',
         'admin.auditLog.action.auth.sms.limit_reached': 'Hourly text limit reached',
         'admin.auditLog.action.automation.auto_paused': 'Automation paused itself',
@@ -4347,6 +4352,16 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.auditLog.action.user.unbanned': 'Lifted a ban',
         'admin.auditLog.blurb':
           'Who read or changed what on this instance, when, and through which door. Read-only, newest first.',
+        'admin.auditLog.cause.ban': 'Account banned',
+        'admin.auditLog.cause.disconnected': 'The person disconnected it',
+        'admin.auditLog.cause.invitation_declined': 'Invitation declined',
+        'admin.auditLog.cause.invitation_revoked': 'Invitation revoked',
+        'admin.auditLog.cause.operator': 'An administrator disconnected it',
+        'admin.auditLog.cause.password_change': 'Password changed',
+        'admin.auditLog.cause.password_reset': 'Password reset',
+        'admin.auditLog.cause.password_set': 'Password set',
+        'admin.auditLog.cause.two_factor_enabled': 'Two-step verification turned on',
+        'admin.auditLog.cause.unban': 'Ban lifted',
         'admin.auditLog.col.action': 'Action',
         'admin.auditLog.col.actor': 'Actor',
         'admin.auditLog.col.resource': 'Resource',
@@ -4357,17 +4372,24 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.auditLog.copyResourceId': 'Copy resource ID',
         'admin.auditLog.count.one': '{count} event',
         'admin.auditLog.count.other': '{count} events',
+        'admin.auditLog.detail.access': 'Access',
+        'admin.auditLog.detail.account': 'Account',
         'admin.auditLog.detail.added': 'Groups joined',
         'admin.auditLog.detail.automation': 'Automation',
         'admin.auditLog.detail.calledBy': 'Called by',
+        'admin.auditLog.detail.cause': 'Cause',
+        'admin.auditLog.detail.client': 'AI client',
         'admin.auditLog.detail.erasedEmail': 'Erased email',
         'admin.auditLog.detail.erasedUserId': 'Erased account',
         'admin.auditLog.detail.expiresAt': 'Ban ends',
         'admin.auditLog.detail.field': 'Field',
         'admin.auditLog.detail.fields': 'Fields',
         'admin.auditLog.detail.gracePeriodDays': 'Grace period in days',
+        'admin.auditLog.detail.identifiedBy': 'Identified by',
+        'admin.auditLog.detail.previousAccess': 'Previous access',
         'admin.auditLog.detail.previousRole': 'Previous role',
         'admin.auditLog.detail.reason': 'Reason',
+        'admin.auditLog.detail.redirectOrigin': 'Sends back to',
         'admin.auditLog.detail.removed': 'Groups left',
         'admin.auditLog.detail.role': 'New role',
         'admin.auditLog.detail.runId': 'Run',
@@ -4397,6 +4419,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.auditLog.region': 'Audit log',
         'admin.auditLog.resource.accessRequest': 'Access request',
         'admin.auditLog.resource.agent': 'Agent',
+        'admin.auditLog.resource.aiClient': 'AI client connection',
         'admin.auditLog.resource.auditLog': 'Audit log',
         'admin.auditLog.resource.automation': 'Automation',
         'admin.auditLog.resource.automationRun': 'Run',
@@ -5376,7 +5399,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.locked.audit.gdpr.exportScope':
           'Download a JSON archive of your data (profile, records you created, form submissions, activity).',
         'admin.locked.audit.mcp.exposureNotice':
-          'You decide what your AI can do: nothing is exposed by default.',
+          'Your AI can do only what your account can do: its role decides.',
         'admin.locked.audit.schema.readOnlyNotice':
           'Edit your app config file and restart to change any of this. The console reads the running configuration; it never writes it.',
         'admin.locked.audit.schema.redactionNotice':
@@ -5395,29 +5418,66 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.login.signedOut': 'You’re signed out.',
         'admin.login.submit': 'Sign in',
         'admin.mcp.blurb':
-          'Connect your AI (Claude, Cursor…) to this instance over MCP. Issue a credential, paste the config into your client, and your AI reaches the tools below — reading and writing data, actions, and automations.',
+          'Connect an AI client, such as Claude or Cursor, to this app over MCP. It works through the tools listed at the bottom of this page.',
+        'admin.mcp.clients.access.full': 'Read and change',
+        'admin.mcp.clients.access.read': 'Read only',
+        'admin.mcp.clients.blurb':
+          'Who connected which AI client to their account. Disconnecting ends that client’s access at once; the person can connect it again.',
+        'admin.mcp.clients.col.access': 'Access',
+        'admin.mcp.clients.col.account': 'Account',
+        'admin.mcp.clients.col.actions': 'Actions',
+        'admin.mcp.clients.col.client': 'Client',
+        'admin.mcp.clients.col.connected': 'Connected',
+        'admin.mcp.clients.col.identifiedBy': 'Identified by',
+        'admin.mcp.clients.col.lastUsed': 'Last used',
+        'admin.mcp.clients.confirm.body':
+          'The client stops working for this account at once. The person can connect it again; to stop that, ban the account.',
+        'admin.mcp.clients.confirm.title': 'Disconnect $record.name from $record.account.email?',
+        'admin.mcp.clients.disconnect': 'Disconnect',
+        'admin.mcp.clients.disconnectFailed':
+          'This client could not be disconnected. Reload the page and try again.',
+        'admin.mcp.clients.empty': 'No one has connected an AI client yet.',
+        'admin.mcp.clients.heading': 'Connected AI clients',
+        'admin.mcp.clients.never': 'Never',
+        'admin.mcp.clients.registered': 'Registered client, not verified',
         'admin.mcp.config.blurb':
-          'The MCP config to paste into your client, with the endpoint already set to this instance’s address.',
+          'For a client that reads its servers from a config file. The endpoint is already set to this app’s address.',
         'admin.mcp.config.filename': 'MCP client config',
         'admin.mcp.config.heading': 'Reference configuration',
+        'admin.mcp.connect.baseUrl.body':
+          'Claude reaches this app over the internet. Set BASE_URL to the app’s public https address and restart before anyone connects.',
+        'admin.mcp.connect.baseUrl.title': 'Claude needs a public address',
+        'admin.mcp.connect.blurb':
+          'Each person connects Claude to their own account. Give them this address.',
+        'admin.mcp.connect.heading': 'Connect Claude',
+        'admin.mcp.connect.network.body':
+          'This app accepts its API only from the networks listed in networkAccess. Claude on the web, the desktop app and mobile call from Anthropic’s servers, so people can connect but every call is refused. Add the addresses Anthropic publishes for its servers to the rule, or use Claude Code from an allowed network.',
+        'admin.mcp.connect.network.title': 'Claude on the web may be refused',
+        'admin.mcp.connect.off.body':
+          'Claude cannot connect yet. Set MCP_ENABLED=true and restart the app; the steps to connect appear here.',
+        'admin.mcp.connect.off.title': 'MCP is off on this app',
+        'admin.mcp.connect.reach':
+          'Claude then works as that person and reaches only what their account can. It only reads unless they choose Read and change.',
+        'admin.mcp.connect.roles':
+          'A person’s AI client can do what their role can do. Review your roles before turning on MCP_ENABLED.',
+        'admin.mcp.connect.step1': 'In Claude, add a custom connector.',
+        'admin.mcp.connect.step2': 'Paste this address as the connector’s URL.',
+        'admin.mcp.connect.step3':
+          'Sign in with your account on this app, choose what Claude may do, then click Allow.',
         'admin.mcp.credential.anonymous':
-          'Claude Desktop, Cursor and ChatGPT Dev Mode register themselves before any browser session exists. To let them, set “SOVRIUM_OAUTH_ANONYMOUS_CLIENT_REGISTRATION=true” — registration then accepts any caller, capped at 20 per minute per IP.',
+          'Some clients register themselves before anyone signs in. To let them, set “SOVRIUM_OAUTH_ANONYMOUS_CLIENT_REGISTRATION=true”: registration then accepts any caller, up to 20 per minute per IP, and those clients show as unverified on the consent screen. Claude doesn’t need this: it identifies itself by the address of its metadata document.',
         'admin.mcp.credential.blurb':
-          'Register an MCP client to obtain a credential. The response returns a “client_id” and a “client_secret” to paste into your AI client. Run it signed in as an admin — without a session the endpoint answers 401, and “$SOVRIUM_SESSION” carries your login cookie.',
+          'Claude needs none of this. Register a client by hand only when it cannot sign in through a browser; for a script, an API key is simpler. Run the command signed in as an admin: “$SOVRIUM_SESSION” carries your login cookie, and without it the endpoint answers 401. The response returns a “client_id” and a “client_secret” to paste into that client.',
         'admin.mcp.credential.comment':
           '# POST /api/auth/oauth2/register — issue an MCP credential (RFC 7591)',
         'admin.mcp.credential.heading': 'Issue a credential',
-        'admin.mcp.endpoint.blurb':
-          'Your MCP server is mounted at this address. Paste it into your AI client’s config as-is.',
         'admin.mcp.endpoint.filename': 'Endpoint',
-        'admin.mcp.endpoint.heading': 'MCP endpoint',
         'admin.mcp.heading': 'MCP',
-        'admin.mcp.tools.actions': 'Actions',
         'admin.mcp.tools.automations': 'Automations',
         'admin.mcp.tools.data': 'Data',
         'admin.mcp.tools.empty': 'No tools exposed yet',
         'admin.mcp.tools.emptyHint':
-          'Add “aiAccess” to a table, an action, or a manual automation in your app config to expose it here as an MCP tool.',
+          'This app has no table and no manual automation, so an AI client has nothing to use.',
         'admin.mcp.tools.heading': 'Available tools',
         'admin.mcp.tools.region': 'Available MCP tools',
         'admin.meta.acceptInvitation': '$app.label — Accept invitation',
@@ -6251,6 +6311,11 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.auditLog.action.agent.detail.queried': 'A lu un agent',
         'admin.auditLog.action.agent.list.queried': 'A lu les agents',
         'admin.auditLog.action.ai.summary.generated': 'A demandé à un agent de résumer une vue',
+        'admin.auditLog.action.ai_client.access_changed': 'A modifié l’accès d’un client IA',
+        'admin.auditLog.action.ai_client.connected': 'A connecté un client IA',
+        'admin.auditLog.action.ai_client.denied': 'A refusé un client IA',
+        'admin.auditLog.action.ai_client.disconnected': 'A déconnecté un client IA',
+        'admin.auditLog.action.ai_client.refresh_refused': 'A écarté un client IA déconnecté',
         'admin.auditLog.action.audit.export.queried': 'A exporté le journal d’audit',
         'admin.auditLog.action.auth.sms.limit_reached': 'Limite horaire de SMS atteinte',
         'admin.auditLog.action.automation.auto_paused': 'Automatisation mise en pause d’elle-même',
@@ -6344,6 +6409,16 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.auditLog.action.user.unbanned': 'A levé un bannissement',
         'admin.auditLog.blurb':
           'Qui a lu ou modifié quoi sur cette instance, quand, et par quel accès. En lecture seule, du plus récent au plus ancien.',
+        'admin.auditLog.cause.ban': 'Compte banni',
+        'admin.auditLog.cause.disconnected': 'La personne l’a déconnecté',
+        'admin.auditLog.cause.invitation_declined': 'Invitation refusée',
+        'admin.auditLog.cause.invitation_revoked': 'Invitation révoquée',
+        'admin.auditLog.cause.operator': 'Un administrateur l’a déconnecté',
+        'admin.auditLog.cause.password_change': 'Mot de passe modifié',
+        'admin.auditLog.cause.password_reset': 'Mot de passe réinitialisé',
+        'admin.auditLog.cause.password_set': 'Mot de passe défini',
+        'admin.auditLog.cause.two_factor_enabled': 'Vérification en deux étapes activée',
+        'admin.auditLog.cause.unban': 'Bannissement levé',
         'admin.auditLog.col.action': 'Action',
         'admin.auditLog.col.actor': 'Auteur',
         'admin.auditLog.col.resource': 'Ressource',
@@ -6354,17 +6429,24 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.auditLog.copyResourceId': 'Copier l’ID de la ressource',
         'admin.auditLog.count.one': '{count} événement',
         'admin.auditLog.count.other': '{count} événements',
+        'admin.auditLog.detail.access': 'Accès',
+        'admin.auditLog.detail.account': 'Compte',
         'admin.auditLog.detail.added': 'Groupes rejoints',
         'admin.auditLog.detail.automation': 'Automatisation',
         'admin.auditLog.detail.calledBy': 'Lancé par',
+        'admin.auditLog.detail.cause': 'Cause',
+        'admin.auditLog.detail.client': 'Client IA',
         'admin.auditLog.detail.erasedEmail': 'E-mail effacé',
         'admin.auditLog.detail.erasedUserId': 'Compte effacé',
         'admin.auditLog.detail.expiresAt': 'Fin du bannissement',
         'admin.auditLog.detail.field': 'Champ',
         'admin.auditLog.detail.fields': 'Champs',
         'admin.auditLog.detail.gracePeriodDays': 'Délai de grâce en jours',
+        'admin.auditLog.detail.identifiedBy': 'Identifié par',
+        'admin.auditLog.detail.previousAccess': 'Accès précédent',
         'admin.auditLog.detail.previousRole': 'Rôle précédent',
         'admin.auditLog.detail.reason': 'Motif',
+        'admin.auditLog.detail.redirectOrigin': 'Renvoie vers',
         'admin.auditLog.detail.removed': 'Groupes quittés',
         'admin.auditLog.detail.role': 'Nouveau rôle',
         'admin.auditLog.detail.runId': 'Exécution',
@@ -6394,6 +6476,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.auditLog.region': 'Journal d’audit',
         'admin.auditLog.resource.accessRequest': 'Demande d’accès',
         'admin.auditLog.resource.agent': 'Agent',
+        'admin.auditLog.resource.aiClient': 'Connexion d’un client IA',
         'admin.auditLog.resource.auditLog': 'Journal d’audit',
         'admin.auditLog.resource.automation': 'Automatisation',
         'admin.auditLog.resource.automationRun': 'Exécution',
@@ -7388,7 +7471,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.locked.audit.gdpr.exportScope':
           'Télécharge une archive JSON de tes données (profil, enregistrements que tu as créés, réponses de formulaire, activité).',
         'admin.locked.audit.mcp.exposureNotice':
-          'Tu décides de ce que ton IA peut faire : rien n’est exposé par défaut.',
+          'Ton IA ne peut faire que ce que ton compte permet : c’est ton rôle qui décide.',
         'admin.locked.audit.schema.readOnlyNotice':
           'Modifie ton fichier de config d’app et redémarre pour changer quoi que ce soit ici. La console lit la configuration qui tourne ; elle ne l’écrit jamais.',
         'admin.locked.audit.schema.redactionNotice':
@@ -7408,29 +7491,66 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.login.signedOut': 'Déconnexion effectuée.',
         'admin.login.submit': 'Se connecter',
         'admin.mcp.blurb':
-          'Connecte ton IA (Claude, Cursor…) à cette instance via MCP. Émets un identifiant, colle la config dans ton client, et ton IA atteint les outils ci-dessous — lecture et écriture de données, actions et automatisations.',
+          'Connecte un client IA, comme Claude ou Cursor, à cette app via MCP. Il agit par les outils listés en bas de cette page.',
+        'admin.mcp.clients.access.full': 'Lecture et modification',
+        'admin.mcp.clients.access.read': 'Lecture seule',
+        'admin.mcp.clients.blurb':
+          'Qui a connecté quel client IA à son compte. Déconnecter coupe l’accès de ce client tout de suite ; la personne peut le reconnecter.',
+        'admin.mcp.clients.col.access': 'Accès',
+        'admin.mcp.clients.col.account': 'Compte',
+        'admin.mcp.clients.col.actions': 'Actions',
+        'admin.mcp.clients.col.client': 'Client',
+        'admin.mcp.clients.col.connected': 'Connecté le',
+        'admin.mcp.clients.col.identifiedBy': 'Identifié par',
+        'admin.mcp.clients.col.lastUsed': 'Dernière utilisation',
+        'admin.mcp.clients.confirm.body':
+          'Le client cesse de fonctionner pour ce compte tout de suite. La personne peut le reconnecter ; pour l’en empêcher, bannis le compte.',
+        'admin.mcp.clients.confirm.title': 'Déconnecter $record.name de $record.account.email ?',
+        'admin.mcp.clients.disconnect': 'Déconnecter',
+        'admin.mcp.clients.disconnectFailed':
+          'Impossible de déconnecter ce client. Recharge la page et réessaie.',
+        'admin.mcp.clients.empty': 'Personne n’a encore connecté de client IA.',
+        'admin.mcp.clients.heading': 'Clients IA connectés',
+        'admin.mcp.clients.never': 'Jamais',
+        'admin.mcp.clients.registered': 'Client enregistré, non vérifié',
         'admin.mcp.config.blurb':
-          'La config MCP à coller dans ton client, avec le point d’accès déjà réglé sur l’adresse de cette instance.',
+          'Pour un client qui lit ses serveurs dans un fichier de config. Le point d’accès est déjà réglé sur l’adresse de cette app.',
         'admin.mcp.config.filename': 'Config du client MCP',
         'admin.mcp.config.heading': 'Configuration de référence',
+        'admin.mcp.connect.baseUrl.body':
+          'Claude atteint cette app par internet. Mets BASE_URL sur l’adresse https publique de l’app et redémarre avant que quelqu’un s’y connecte.',
+        'admin.mcp.connect.baseUrl.title': 'Claude a besoin d’une adresse publique',
+        'admin.mcp.connect.blurb':
+          'Chaque personne connecte Claude à son propre compte. Donne-lui cette adresse.',
+        'admin.mcp.connect.heading': 'Connecter Claude',
+        'admin.mcp.connect.network.body':
+          'Cette app n’accepte son API que depuis les réseaux listés dans networkAccess. Claude sur le web, l’application de bureau et le mobile appellent depuis les serveurs d’Anthropic : on peut se connecter, mais chaque appel est refusé. Ajoutez à la règle les adresses qu’Anthropic publie pour ses serveurs, ou utilisez Claude Code depuis un réseau autorisé.',
+        'admin.mcp.connect.network.title': 'Claude sur le web risque d’être refusé',
+        'admin.mcp.connect.off.body':
+          'Claude ne peut pas encore s’y connecter. Mets MCP_ENABLED=true et redémarre l’app : les étapes pour connecter Claude s’affichent ici.',
+        'admin.mcp.connect.off.title': 'MCP est désactivé sur cette app',
+        'admin.mcp.connect.reach':
+          'Claude agit alors comme cette personne et n’atteint que ce que son compte permet. Il ne fait que lire, sauf si elle choisit Lecture et modification.',
+        'admin.mcp.connect.roles':
+          'Le client IA d’une personne peut faire ce que son rôle lui permet. Vérifie tes rôles avant d’activer MCP_ENABLED.',
+        'admin.mcp.connect.step1': 'Dans Claude, ajoute un connecteur personnalisé.',
+        'admin.mcp.connect.step2': 'Colle cette adresse comme URL du connecteur.',
+        'admin.mcp.connect.step3':
+          'Connecte-toi avec ton compte sur cette app, choisis ce que Claude pourra faire, puis clique sur Autoriser.',
         'admin.mcp.credential.anonymous':
-          'Claude Desktop, Cursor et ChatGPT Dev Mode s’enregistrent eux-mêmes avant qu’aucune session de navigateur n’existe. Pour le leur permettre, mets « SOVRIUM_OAUTH_ANONYMOUS_CLIENT_REGISTRATION=true » — l’enregistrement accepte alors n’importe quel appelant, plafonné à 20 par minute et par IP.',
+          'Certains clients s’enregistrent eux-mêmes avant toute connexion. Pour le leur permettre, mets « SOVRIUM_OAUTH_ANONYMOUS_CLIENT_REGISTRATION=true » : l’enregistrement accepte alors n’importe quel appelant, jusqu’à 20 par minute et par IP, et ces clients apparaissent comme non vérifiés sur l’écran de consentement. Claude n’en a pas besoin : il s’identifie par l’adresse de son document de métadonnées.',
         'admin.mcp.credential.blurb':
-          'Enregistre un client MCP pour obtenir un identifiant. La réponse renvoie un « client_id » et un « client_secret » à coller dans ton client IA. Lance-la connecté en tant qu’admin — sans session, le point d’accès répond 401, et « $SOVRIUM_SESSION » porte ton cookie de connexion.',
+          'Claude n’en a pas besoin. N’enregistre un client à la main que s’il ne peut pas se connecter par un navigateur ; pour un script, une clé d’API est plus simple. Lance la commande connecté en tant qu’admin : « $SOVRIUM_SESSION » porte ton cookie de connexion, et sans lui le point d’accès répond 401. La réponse renvoie un « client_id » et un « client_secret » à coller dans ce client.',
         'admin.mcp.credential.comment':
           '# POST /api/auth/oauth2/register — émettre un identifiant MCP (RFC 7591)',
         'admin.mcp.credential.heading': 'Émettre un identifiant',
-        'admin.mcp.endpoint.blurb':
-          'Ton serveur MCP est monté à cette adresse. Colle-la telle quelle dans la config de ton client IA.',
         'admin.mcp.endpoint.filename': 'Point d’accès',
-        'admin.mcp.endpoint.heading': 'Point d’accès MCP',
         'admin.mcp.heading': 'MCP',
-        'admin.mcp.tools.actions': 'Actions',
         'admin.mcp.tools.automations': 'Automatisations',
         'admin.mcp.tools.data': 'Données',
         'admin.mcp.tools.empty': 'Aucun outil exposé pour l’instant',
         'admin.mcp.tools.emptyHint':
-          'Ajoute « aiAccess » à une table, une action ou une automatisation manuelle dans ta config d’app pour l’exposer ici comme outil MCP.',
+          'Cette app n’a ni table ni automatisation manuelle : un client IA n’a rien à utiliser.',
         'admin.mcp.tools.heading': 'Outils disponibles',
         'admin.mcp.tools.region': 'Outils MCP disponibles',
         'admin.meta.acceptInvitation': '$app.label — Accepter l’invitation',
@@ -10296,6 +10416,13 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                       'agent.detail.queried': '$t:admin.auditLog.action.agent.detail.queried',
                       'agent.list.queried': '$t:admin.auditLog.action.agent.list.queried',
                       'ai.summary.generated': '$t:admin.auditLog.action.ai.summary.generated',
+                      'ai_client.access_changed':
+                        '$t:admin.auditLog.action.ai_client.access_changed',
+                      'ai_client.connected': '$t:admin.auditLog.action.ai_client.connected',
+                      'ai_client.denied': '$t:admin.auditLog.action.ai_client.denied',
+                      'ai_client.disconnected': '$t:admin.auditLog.action.ai_client.disconnected',
+                      'ai_client.refresh_refused':
+                        '$t:admin.auditLog.action.ai_client.refresh_refused',
                       'audit.export.queried': '$t:admin.auditLog.action.audit.export.queried',
                       'auth.sms.limit_reached': '$t:admin.auditLog.action.auth.sms.limit_reached',
                       'automation.auto_paused': '$t:admin.auditLog.action.automation.auto_paused',
@@ -10546,6 +10673,10 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                       label: '$t:admin.auditLog.resource.emailSuppression',
                       value: 'email.suppression',
                     },
+                    {
+                      label: '$t:admin.auditLog.resource.aiClient',
+                      value: 'ai_client',
+                    },
                   ],
                   props: {
                     className:
@@ -10678,6 +10809,13 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                       'agent.detail.queried': '$t:admin.auditLog.action.agent.detail.queried',
                       'agent.list.queried': '$t:admin.auditLog.action.agent.list.queried',
                       'ai.summary.generated': '$t:admin.auditLog.action.ai.summary.generated',
+                      'ai_client.access_changed':
+                        '$t:admin.auditLog.action.ai_client.access_changed',
+                      'ai_client.connected': '$t:admin.auditLog.action.ai_client.connected',
+                      'ai_client.denied': '$t:admin.auditLog.action.ai_client.denied',
+                      'ai_client.disconnected': '$t:admin.auditLog.action.ai_client.disconnected',
+                      'ai_client.refresh_refused':
+                        '$t:admin.auditLog.action.ai_client.refresh_refused',
                       'audit.export.queried': '$t:admin.auditLog.action.audit.export.queried',
                       'auth.sms.limit_reached': '$t:admin.auditLog.action.auth.sms.limit_reached',
                       'automation.auto_paused': '$t:admin.auditLog.action.automation.auto_paused',
@@ -10789,6 +10927,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                     valueLabels: {
                       access_request: '$t:admin.auditLog.resource.accessRequest',
                       agent: '$t:admin.auditLog.resource.agent',
+                      ai_client: '$t:admin.auditLog.resource.aiClient',
                       audit: '$t:admin.auditLog.resource.auditLog',
                       'auth.sms': '$t:admin.auditLog.resource.sms',
                       automation: '$t:admin.auditLog.resource.automation',
@@ -10962,17 +11101,24 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   },
                   {
                     keyLabels: {
+                      access: '$t:admin.auditLog.detail.access',
+                      account: '$t:admin.auditLog.detail.account',
                       added: '$t:admin.auditLog.detail.added',
                       automation: '$t:admin.auditLog.detail.automation',
                       calledBy: '$t:admin.auditLog.detail.calledBy',
+                      cause: '$t:admin.auditLog.detail.cause',
+                      client: '$t:admin.auditLog.detail.client',
                       erasedEmail: '$t:admin.auditLog.detail.erasedEmail',
                       erasedUserId: '$t:admin.auditLog.detail.erasedUserId',
                       expiresAt: '$t:admin.auditLog.detail.expiresAt',
                       field: '$t:admin.auditLog.detail.field',
                       fields: '$t:admin.auditLog.detail.fields',
                       gracePeriodDays: '$t:admin.auditLog.detail.gracePeriodDays',
+                      identifiedBy: '$t:admin.auditLog.detail.identifiedBy',
+                      previousAccess: '$t:admin.auditLog.detail.previousAccess',
                       previousRole: '$t:admin.auditLog.detail.previousRole',
                       reason: '$t:admin.auditLog.detail.reason',
+                      redirectOrigin: '$t:admin.auditLog.detail.redirectOrigin',
                       removed: '$t:admin.auditLog.detail.removed',
                       role: '$t:admin.auditLog.detail.role',
                       runId: '$t:admin.auditLog.detail.runId',
@@ -10986,6 +11132,20 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                     name: 'metadata',
                     renderAs: 'key-value',
                     type: 'json',
+                    valueLabels: {
+                      ban: '$t:admin.auditLog.cause.ban',
+                      disconnected: '$t:admin.auditLog.cause.disconnected',
+                      full: '$t:admin.mcp.clients.access.full',
+                      invitation_declined: '$t:admin.auditLog.cause.invitation_declined',
+                      invitation_revoked: '$t:admin.auditLog.cause.invitation_revoked',
+                      operator: '$t:admin.auditLog.cause.operator',
+                      password_change: '$t:admin.auditLog.cause.password_change',
+                      password_reset: '$t:admin.auditLog.cause.password_reset',
+                      password_set: '$t:admin.auditLog.cause.password_set',
+                      read: '$t:admin.mcp.clients.access.read',
+                      two_factor_enabled: '$t:admin.auditLog.cause.two_factor_enabled',
+                      unban: '$t:admin.auditLog.cause.unban',
+                    },
                   },
                 ],
               },
@@ -12450,7 +12610,271 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                     {
                       children: [
                         {
-                          content: '$t:admin.mcp.endpoint.heading',
+                          children: [
+                            {
+                              content: '$t:admin.mcp.connect.heading',
+                              element: 'h2',
+                              props: {
+                                className: 'text-xl font-semibold text-foreground',
+                              },
+                              type: 'text',
+                            },
+                            {
+                              content: '$t:admin.mcp.connect.blurb',
+                              element: 'p',
+                              props: {
+                                className: 'mt-1 text-sm text-muted-foreground',
+                              },
+                              type: 'text',
+                              visibility: {
+                                record: {
+                                  eq: true,
+                                  field: 'mcpEnabled',
+                                },
+                              },
+                            },
+                          ],
+                          key: 'mcp-connect-header',
+                          props: {
+                            className: 'border-b border-border p-6',
+                          },
+                          type: 'container',
+                        },
+                        {
+                          children: [
+                            {
+                              children: [
+                                {
+                                  children: [
+                                    {
+                                      content: '$t:admin.mcp.connect.off.body',
+                                      element: 'p',
+                                      type: 'text',
+                                    },
+                                  ],
+                                  key: 'mcp-connect-off',
+                                  props: {
+                                    'data-testid': 'mcp-connect-off',
+                                  },
+                                  title: '$t:admin.mcp.connect.off.title',
+                                  type: 'alert',
+                                },
+                              ],
+                              element: 'div',
+                              key: 'mcp-connect-off-gate',
+                              type: 'container',
+                              visibility: {
+                                record: {
+                                  eq: false,
+                                  field: 'mcpEnabled',
+                                },
+                              },
+                            },
+                            {
+                              children: [
+                                {
+                                  children: [
+                                    {
+                                      children: [
+                                        {
+                                          content: '$t:admin.mcp.connect.baseUrl.body',
+                                          element: 'p',
+                                          type: 'text',
+                                        },
+                                      ],
+                                      key: 'mcp-connect-base-url',
+                                      props: {
+                                        'data-testid': 'mcp-connect-base-url',
+                                      },
+                                      title: '$t:admin.mcp.connect.baseUrl.title',
+                                      type: 'alert',
+                                    },
+                                  ],
+                                  element: 'div',
+                                  key: 'mcp-connect-base-url-gate',
+                                  type: 'container',
+                                  visibility: {
+                                    record: {
+                                      eq: false,
+                                      field: 'publicBaseUrl',
+                                    },
+                                  },
+                                },
+                                {
+                                  children: [
+                                    {
+                                      children: [
+                                        {
+                                          content: '$t:admin.mcp.connect.network.body',
+                                          element: 'p',
+                                          type: 'text',
+                                        },
+                                      ],
+                                      key: 'mcp-connect-network',
+                                      props: {
+                                        'data-testid': 'mcp-connect-network',
+                                      },
+                                      title: '$t:admin.mcp.connect.network.title',
+                                      type: 'alert',
+                                    },
+                                  ],
+                                  element: 'div',
+                                  key: 'mcp-connect-network-gate',
+                                  type: 'container',
+                                  visibility: {
+                                    record: {
+                                      eq: true,
+                                      field: 'apiNetworkRule',
+                                    },
+                                  },
+                                },
+                              ],
+                              element: 'div',
+                              key: 'mcp-connect-notes',
+                              props: {
+                                className: 'flex flex-col gap-4',
+                              },
+                              type: 'container',
+                              visibility: {
+                                record: {
+                                  eq: true,
+                                  field: 'mcpEnabled',
+                                },
+                              },
+                            },
+                            {
+                              content: '$record.origin$record.mcpMountPath',
+                              filename: '$t:admin.mcp.endpoint.filename',
+                              props: {
+                                'data-testid': 'mcp-connect-endpoint',
+                                language: 'http',
+                              },
+                              type: 'code',
+                            },
+                            {
+                              children: [
+                                {
+                                  children: [
+                                    {
+                                      children: [
+                                        {
+                                          content: '$t:admin.mcp.connect.step1',
+                                          element: 'span',
+                                          props: {
+                                            className: 'text-foreground text-sm',
+                                          },
+                                          type: 'text',
+                                        },
+                                      ],
+                                      element: 'li',
+                                      props: {
+                                        className: 'pl-1',
+                                      },
+                                      type: 'container',
+                                    },
+                                    {
+                                      children: [
+                                        {
+                                          content: '$t:admin.mcp.connect.step2',
+                                          element: 'span',
+                                          props: {
+                                            className: 'text-foreground text-sm',
+                                          },
+                                          type: 'text',
+                                        },
+                                      ],
+                                      element: 'li',
+                                      props: {
+                                        className: 'pl-1',
+                                      },
+                                      type: 'container',
+                                    },
+                                    {
+                                      children: [
+                                        {
+                                          content: '$t:admin.mcp.connect.step3',
+                                          element: 'span',
+                                          props: {
+                                            className: 'text-foreground text-sm',
+                                          },
+                                          type: 'text',
+                                        },
+                                      ],
+                                      element: 'li',
+                                      props: {
+                                        className: 'pl-1',
+                                      },
+                                      type: 'container',
+                                    },
+                                  ],
+                                  element: 'ol',
+                                  key: 'mcp-connect-step-list',
+                                  props: {
+                                    className:
+                                      'text-foreground marker:text-muted-foreground flex list-decimal flex-col gap-1.5 pl-5 text-sm',
+                                  },
+                                  type: 'container',
+                                },
+                                {
+                                  content: '$t:admin.mcp.connect.reach',
+                                  element: 'p',
+                                  props: {
+                                    className: 'text-muted-foreground text-sm',
+                                  },
+                                  type: 'text',
+                                },
+                              ],
+                              element: 'div',
+                              key: 'mcp-connect-steps',
+                              props: {
+                                className: 'flex flex-col gap-3',
+                              },
+                              type: 'container',
+                              visibility: {
+                                record: {
+                                  eq: true,
+                                  field: 'mcpEnabled',
+                                },
+                              },
+                            },
+                            {
+                              content: '$t:admin.mcp.connect.roles',
+                              element: 'p',
+                              key: 'mcp-connect-roles',
+                              props: {
+                                className: 'text-muted-foreground text-sm',
+                                'data-testid': 'mcp-connect-roles',
+                              },
+                              type: 'text',
+                            },
+                          ],
+                          element: 'div',
+                          key: 'mcp-connect-body',
+                          props: {
+                            className: 'flex flex-col gap-4 px-6 pb-6',
+                          },
+                          type: 'container',
+                        },
+                      ],
+                      component: 'console-facts-card',
+                      key: 'facts-card',
+                    },
+                  ],
+                  element: 'section',
+                  key: 'mcp-connect',
+                  props: {
+                    'aria-label': '$t:admin.mcp.connect.heading',
+                    className: 'flex flex-col',
+                    'data-testid': 'mcp-connect',
+                  },
+                  type: 'container',
+                },
+                {
+                  children: [
+                    {
+                      children: [
+                        {
+                          content: '$t:admin.mcp.clients.heading',
                           element: 'h2',
                           props: {
                             className: 'text-xl font-semibold text-foreground',
@@ -12458,42 +12882,118 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                           type: 'text',
                         },
                         {
-                          content: '$t:admin.mcp.endpoint.blurb',
+                          content: '$t:admin.mcp.clients.blurb',
                           element: 'p',
                           props: {
-                            className: 'mt-1 text-sm text-muted-foreground',
+                            className: 'max-w-3xl text-sm text-muted-foreground',
                           },
                           type: 'text',
                         },
                       ],
-                      key: 'admin-surface-content-2-2-1',
+                      element: 'div',
+                      key: 'mcp-connected-clients-header',
                       props: {
-                        className: 'border-b border-border p-6',
+                        className: 'flex flex-col gap-1',
                       },
                       type: 'container',
                     },
                     {
-                      children: [
+                      columns: [
                         {
-                          content: '$record.origin/mcp',
-                          filename: '$t:admin.mcp.endpoint.filename',
-                          props: {
-                            'data-testid': 'mcp-connect-endpoint',
-                            language: 'http',
+                          field: 'account.email',
+                          label: '$t:admin.mcp.clients.col.account',
+                        },
+                        {
+                          field: 'name',
+                          label: '$t:admin.mcp.clients.col.client',
+                        },
+                        {
+                          field: 'access',
+                          label: '$t:admin.mcp.clients.col.access',
+                          valueLabels: {
+                            full: '$t:admin.mcp.clients.access.full',
+                            read: '$t:admin.mcp.clients.access.read',
                           },
-                          type: 'code',
+                        },
+                        {
+                          field: 'identifiedBy',
+                          label: '$t:admin.mcp.clients.col.identifiedBy',
+                          secondaryField: 'redirectOrigin',
+                          valueLabels: {
+                            null: '$t:admin.mcp.clients.registered',
+                          },
+                        },
+                        {
+                          field: 'connectedAt',
+                          format: 'long-date',
+                          label: '$t:admin.mcp.clients.col.connected',
+                        },
+                        {
+                          field: 'lastActiveAt',
+                          format: 'day-relative-time',
+                          label: '$t:admin.mcp.clients.col.lastUsed',
+                          valueLabels: {
+                            null: '$t:admin.mcp.clients.never',
+                          },
+                        },
+                        {
+                          actions: [
+                            {
+                              action: {
+                                method: 'POST',
+                                onError: {
+                                  message: '$t:admin.mcp.clients.disconnectFailed',
+                                  type: 'toast',
+                                  variant: 'error',
+                                },
+                                type: 'fetch',
+                                url: '/api/admin/mcp/clients/$record.id/disconnect',
+                              },
+                              confirm: {
+                                cancelLabel: '$t:admin.common.cancel',
+                                confirmLabel: '$t:admin.mcp.clients.disconnect',
+                                message: '$t:admin.mcp.clients.confirm.body',
+                                role: 'alertdialog',
+                                title: '$t:admin.mcp.clients.confirm.title',
+                              },
+                              icon: 'unplug',
+                              label: '$t:admin.mcp.clients.disconnect',
+                              variant: 'destructive',
+                            },
+                          ],
+                          capability: 'edit-operations',
+                          label: '$t:admin.mcp.clients.col.actions',
+                          type: 'actions',
                         },
                       ],
-                      element: 'div',
-                      key: 'admin-surface-content-2-2-2',
-                      props: {
-                        className: 'flex flex-col gap-3 px-6 pb-6',
+                      dataSource: {
+                        system: {
+                          endpoint: '/api/admin/mcp/clients',
+                          idKey: 'id',
+                          rowsKey: 'clients',
+                        },
                       },
-                      type: 'container',
+                      emptyMessage: '$t:admin.mcp.clients.empty',
+                      key: 'mcp-connected-clients-grid',
+                      phoneLayout: 'rows',
+                      props: {
+                        'aria-label': '$t:admin.mcp.clients.heading',
+                        id: 'admin-mcp-clients-grid',
+                      },
+                      rowActions: {
+                        display: 'inline',
+                      },
+                      type: 'table',
                     },
                   ],
-                  component: 'console-facts-card',
-                  key: 'facts-card',
+                  element: 'section',
+                  key: 'mcp-connected-clients',
+                  props: {
+                    'aria-label': '$t:admin.mcp.clients.heading',
+                    className: 'flex flex-col gap-4',
+                    'data-testid': 'mcp-connected-clients',
+                  },
+                  type: 'container',
                 },
                 {
                   children: [
@@ -12584,7 +13084,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                       children: [
                         {
                           content:
-                            '{\n  "mcpServers": {\n    "$app.name": {\n      "url": "$record.origin/mcp",\n      "transport": "http"\n    }\n  }\n}',
+                            '{\n  "mcpServers": {\n    "$app.name": {\n      "url": "$record.origin$record.mcpMountPath",\n      "transport": "http"\n    }\n  }\n}',
                           filename: '$t:admin.mcp.config.filename',
                           props: {
                             'data-testid': 'mcp-reference-config',
@@ -12680,75 +13180,6 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                       visibility: {
                         record: {
                           field: 'mcpToolCountTable',
-                          gt: 0,
-                        },
-                      },
-                    },
-                    {
-                      children: [
-                        {
-                          content: '$t:admin.mcp.tools.actions',
-                          element: 'h3',
-                          props: {
-                            className: 'text-foreground text-sm font-medium',
-                          },
-                          type: 'text',
-                        },
-                        {
-                          children: [
-                            {
-                              children: [
-                                {
-                                  content: '$record.name',
-                                  element: 'code',
-                                  props: {
-                                    className: 'text-foreground font-mono text-sm',
-                                  },
-                                  type: 'text',
-                                },
-                                {
-                                  content: '$record.description',
-                                  element: 'span',
-                                  props: {
-                                    className: 'text-foreground-subtle text-sm',
-                                  },
-                                  type: 'text',
-                                },
-                              ],
-                              element: 'div',
-                              key: 'mcp-tools-section-3-1',
-                              props: {
-                                className: 'flex flex-col gap-0.5 px-3 py-2',
-                              },
-                              type: 'container',
-                            },
-                          ],
-                          dataSource: {
-                            system: {
-                              endpoint: '/api/admin/mcp/tools',
-                              idKey: 'name',
-                              query: {
-                                category: 'action',
-                              },
-                              rowsKey: 'tools',
-                            },
-                          },
-                          props: {
-                            className:
-                              'bg-card text-card-foreground overflow-hidden rounded-xl ring-1 ring-foreground/10 divide-border divide-y',
-                          },
-                          type: 'list',
-                        },
-                      ],
-                      element: 'div',
-                      key: 'mcp-tools-section-3',
-                      props: {
-                        className: 'flex flex-col gap-2',
-                      },
-                      type: 'container',
-                      visibility: {
-                        record: {
-                          field: 'mcpToolCountAction',
                           gt: 0,
                         },
                       },

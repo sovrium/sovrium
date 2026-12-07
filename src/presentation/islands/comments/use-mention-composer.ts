@@ -5,13 +5,15 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { keepPreviousData } from '@tanstack/react-query'
 import { useContext, useLayoutEffect, useRef, useState } from 'react'
 import {
   encodeMentionPicks,
   mentionMarkup,
   type MentionPick,
 } from '@/domain/models/app/tables/comment-mention-markup-service'
+import { readAddress } from '../runtime/island-read'
+import { usePlannedQuery } from '../runtime/planned-query'
 import { CommentMentionSource } from './comment-mention-source'
 import type { ChangeEvent, KeyboardEvent, RefObject, SyntheticEvent } from 'react'
 
@@ -56,9 +58,9 @@ async function fetchMentionable(
   signal: AbortSignal
 ): Promise<readonly MentionCandidate[]> {
   const params = new URLSearchParams(term === '' ? {} : { q: term })
-  const response = await fetch(
+  const response = await readAddress(
     `/api/tables/${source.tableName}/records/${encodeURIComponent(source.recordId)}/comments/mentionable?${params.toString()}`,
-    { credentials: 'include', signal }
+    { signal }
   )
   if (!response.ok) {
     throw new Error(`mentionable ${response.status}`)
@@ -166,8 +168,10 @@ export function useMentionComposer(
   const open = source !== undefined && query !== undefined && query.anchor !== dismissedAnchor
   const term = query?.term ?? ''
 
-  const search = useQuery({
+  const search = usePlannedQuery({
     queryKey: ['comment-mentionable', source?.tableName, source?.recordId, term],
+    // Who may be mentioned is no table's rows: asked per term, never after a write.
+    meta: { reads: [], class: 'derived' },
     queryFn: ({ signal }) =>
       source === undefined ? Promise.resolve([]) : fetchMentionable(source, term, signal),
     enabled: open,

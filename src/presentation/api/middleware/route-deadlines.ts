@@ -45,10 +45,11 @@ import {
 import { parsePositiveIntEnv } from '@/domain/models/process-env/positive-int-env'
 import { MAX_SILENT_ANSWER_SECONDS } from '@/domain/models/process-env/server-lifecycle'
 import { isBucketUploadRoute } from '@/presentation/api/middleware/upload-deadline'
+import type { ProcessEnvShape } from '@/application/ports/services/process-env'
 
-/** The general deadline, `API_TIMEOUT_MS` (default 30 s). */
-export const apiTimeoutMs = (): number =>
-  parsePositiveIntEnv(process.env['API_TIMEOUT_MS']) ?? 30_000
+/** The general deadline, `API_TIMEOUT_MS` (default 30 s), read from `env`. */
+export const apiTimeoutMs = (env: ProcessEnvShape): number =>
+  parsePositiveIntEnv(env['API_TIMEOUT_MS']) ?? 30_000
 
 /** How long a function endpoint's run may take before it is cancelled and answered `504`. */
 export const FUNCTION_RUN_DEADLINE_MS = 30_000
@@ -76,14 +77,14 @@ const MAX_DECLARED_WAIT_MS = MAX_SILENT_ANSWER_SECONDS * 1000
  * invalid speech configuration falls back to the default deadline; the route
  * answers 503 or refuses the boot in those cases anyway.
  */
-const speechTimeoutMs = (): number => {
-  const parsed = parseSpeechEnv(process.env)
+const speechTimeoutMs = (env: ProcessEnvShape): number => {
+  const parsed = parseSpeechEnv(env)
   return parsed.ok && parsed.config !== undefined ? parsed.config.timeoutMs : DEFAULT_STT_TIMEOUT_MS
 }
 
 /** How long a streamed chat turn may take to open its stream. */
-const chatStreamOpenMs = (): number =>
-  resolveChatStreamTimeoutMs(process.env) ?? DEFAULT_CHAT_STREAM_OPEN_MS
+const chatStreamOpenMs = (_apiTimeoutMs: number, env: ProcessEnvShape): number =>
+  resolveChatStreamTimeoutMs(env) ?? DEFAULT_CHAT_STREAM_OPEN_MS
 
 /** One row of the table. */
 export interface RouteDeadline {
@@ -103,9 +104,9 @@ export interface RouteDeadline {
   /**
    * The `/api/*` timeout layer's ceiling for the route, from arrival;
    * `undefined` exempts it (a response that streams for long). Unused outside
-   * `/api/*`.
+   * `/api/*`. `env` is the server's environment, for a ceiling an operator tunes.
    */
-  readonly apiCeilingMs: (apiTimeoutMs: number) => number | undefined
+  readonly apiCeilingMs: (apiTimeoutMs: number, env: ProcessEnvShape) => number | undefined
 }
 
 /**
@@ -132,7 +133,7 @@ export const ROUTE_DEADLINES: readonly RouteDeadline[] = [
     method: 'POST',
     matches: (path) => path === '/api/ai/transcriptions',
     waitMs: () => undefined,
-    apiCeilingMs: (api) => speechTimeoutMs() + api,
+    apiCeilingMs: (api, env) => speechTimeoutMs(env) + api,
   },
   // A function endpoint runs in its request for up to 30 s, then its run is
   // cancelled and answered 504 (`function-endpoint-handler.ts`). It can be
@@ -195,11 +196,10 @@ type RouteOwnedPhase =
  * deadline (a request whose body arrived in full the guard lets go). The
  * composition root hands it to the listener.
  */
-export const routeOwnedPhases = (): ((
-  method: string,
-  path: string
-) => RouteOwnedPhase | undefined) => {
-  const timeoutMs = apiTimeoutMs()
+export const routeOwnedPhases = (
+  env: ProcessEnvShape
+): ((method: string, path: string) => RouteOwnedPhase | undefined) => {
+  const timeoutMs = apiTimeoutMs(env)
   const body: RouteOwnedPhase = { phase: 'body', silenceSeconds: Math.ceil(timeoutMs / 1000) }
   return (method, path) => {
     if (isBucketUploadRoute(method, path)) return body

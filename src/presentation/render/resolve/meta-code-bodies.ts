@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { componentFields } from './component-rewrite'
 import type { Page } from '@/domain/models/app/pages'
 
 /**
@@ -39,7 +40,7 @@ const restoreKey = (
     const original = authored?.[index]
     if (typeof original !== 'object' || original === null || !(key in original)) return entry
     if (typeof entry !== 'object' || entry === null) return entry
-    return { ...entry, [key]: (original as Readonly<Record<string, unknown>>)[key] }
+    return { ...entry, [key]: componentFields(original)[key] }
   })
 
 /**

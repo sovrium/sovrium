@@ -17,13 +17,13 @@ import { tableEffectiveRoles } from '@/application/use-cases/tables/user-groups'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
 import { readStoredValues } from '@/domain/models/app/tables/stored-value-service'
 import { runOnDomain, type DomainContext } from '@/infrastructure/logging/request-effect'
-import type { CallerAuthority } from './caller-authority'
 import type { AuthorizationCaller } from '@/application/use-cases/tables/permissions/authorization-caller'
 import type { App, Table } from '@/domain/models/app'
 import type {
   CurrentUserContext,
   RowLevelFilterNode,
 } from '@/domain/models/app/tables/row-level-evaluator-service'
+import type { CallerAuthority } from '@/presentation/api/runtime/table-tool-authority'
 
 /**
  * The caller a verdict judges: her row-level context, and the effective roles

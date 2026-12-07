@@ -314,3 +314,12 @@ export const analyticsCampaignsResponseSchema = Schema.Struct({
 })
 
 export type AnalyticsCampaignsResponse = typeof analyticsCampaignsResponseSchema.Type
+
+/**
+ * `POST /api/internal/analytics/retention-due`: the events the sweep deleted.
+ */
+export const analyticsRetentionResponseSchema = Schema.Struct({
+  deleted: Schema.Int.annotate({
+    description: 'How many analytics events the retention sweep deleted',
+  }).pipe(Schema.check(Schema.isGreaterThanOrEqualTo(0))),
+})

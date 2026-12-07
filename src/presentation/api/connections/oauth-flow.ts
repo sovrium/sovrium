@@ -24,6 +24,7 @@ import {
   buildEnvLookup,
   resolveEnvInValue,
 } from '@/application/use-cases/automations/resolve-env-vars'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { computeCodeChallenge } from '@/domain/kernel/identity/pkce'
 import { OAUTH_CALLBACK_TIMEOUT_MS } from '@/domain/kernel/time/timeouts'
 import { exchangeMetaLongLivedToken } from '@/infrastructure/connections/long-lived-token-exchange'
@@ -31,16 +32,19 @@ import {
   guardedFetch,
   guardedText,
   TOKEN_RESPONSE_MAX_BYTES,
+  type GuardedResponse,
 } from '@/infrastructure/egress/guarded-fetch'
+import { logError } from '@/infrastructure/logging/logger'
 // prettier-ignore
 import { RESERVED_AUTH_PARAMS, RESERVED_TOKEN_PARAMS, applyExtraParamsExcludingReserved } from './oauth2-reserved-params'
 import type { OAuth2AuthCodeProps, OAuth2Props } from './oauth2-props'
+import type { ProcessEnvShape } from '@/application/ports/services/process-env'
 import type { App } from '@/domain/models/app'
 import type { EnvVars } from '@/domain/models/app/env'
 
 /**
  * Resolve `$env.VAR` references in every string leaf of an oauth2 props object
- * against `app.env` (schema `default` fallback) + `process.env`. The connection
+ * against `app.env` (schema `default` fallback) + `env`. The connection
  * prop schema documents clientId / clientSecret / redirectUri / tokenUrl /
  * authorizationUrl / audience as "supports $env.VAR", so the OAuth flow MUST
  * resolve them before they reach the provider — otherwise a shipped app that
@@ -57,8 +61,12 @@ import type { EnvVars } from '@/domain/models/app/env'
  * `OAuth2AuthCodeProps` for the caller (the resolution is value-only — the set
  * of keys and their types are unchanged).
  */
-export const resolveOAuth2PropsEnv = <P extends OAuth2Props>(props: P, app: App): P => {
-  const envLookup = buildEnvLookup((app as { env?: EnvVars }).env, process.env)
+export const resolveOAuth2PropsEnv = <P extends OAuth2Props>(
+  props: P,
+  app: App,
+  env: ProcessEnvShape
+): P => {
+  const envLookup = buildEnvLookup((app as { env?: EnvVars }).env, env)
   return resolveEnvInValue(props, envLookup) as P
 }
 
@@ -215,10 +223,37 @@ const CODE_EXCHANGE_OPTIONS = {
 } as const
 
 /**
+ * The token endpoint's answer as tokens. Cut at the size cap, the answer is not
+ * JSON: say so rather than surface the parser's message about a truncated
+ * document. An answer that is not JSON comes back nameless, like any other
+ * failure the exchange does not name, and goes to the server log only.
+ */
+const tokensOf = (
+  response: GuardedResponse
+):
+  | { readonly ok: true; readonly tokens: OAuthTokenResponse }
+  | { readonly ok: false; readonly error: string | undefined } => {
+  if (response.truncated) return { ok: false, error: 'token_response_too_large' }
+  const parsed = parseJsonText(guardedText(response))
+  if (parsed !== undefined) return { ok: true, tokens: parsed as OAuthTokenResponse }
+  logError(
+    '[connections] token exchange failed',
+    new Error('the token endpoint answered something that is not JSON')
+  )
+  return { ok: false, error: undefined }
+}
+
+/**
  * Exchange an authorization code (+ PKCE verifier) for tokens at the provider
  * `tokenUrl`. SSRF-guarded on the URL and every redirect hop (`guardedFetch`)
  * so a misconfigured `tokenUrl` cannot exchange the auth code against an
  * internal host.
+ *
+ * A failure the exchange names (`token_endpoint_401`, `token_response_too_large`,
+ * `token_invalid_url_*`, `long_lived_*`) comes back as that name. Any other
+ * failure (an unreachable endpoint, an answer that is not JSON) comes back with
+ * no name at all: its own text can name an internal host and port, so it goes
+ * to the server log only.
  */
 export const exchangeCodeForToken = async (
   props: OAuth2AuthCodeProps,
@@ -230,7 +265,7 @@ export const exchangeCodeForToken = async (
       readonly tokens: OAuthTokenResponse
       readonly fields: Readonly<Record<string, string>> | undefined
     }
-  | { readonly ok: false; readonly error: string }
+  | { readonly ok: false; readonly error: string | undefined }
 > => {
   const body = buildTokenExchangeBody(props, code, codeVerifier)
 
@@ -252,10 +287,9 @@ export const exchangeCodeForToken = async (
     if (!response.ok) {
       return { ok: false, error: `token_endpoint_${String(response.status)}` }
     }
-    // Cut at the size cap, the answer is not JSON; say so rather than surface
-    // the parser's message about a truncated document.
-    if (response.truncated) return { ok: false, error: 'token_response_too_large' }
-    const tokens = JSON.parse(guardedText(response)) as OAuthTokenResponse
+    const read = tokensOf(response)
+    if (!read.ok) return read
+    const { tokens } = read
     const exchanged = await toLongLivedToken(props, tokens)
     if (!exchanged.ok) return exchanged
     return {
@@ -264,9 +298,9 @@ export const exchangeCodeForToken = async (
       fields: keptTokenFields(tokens, props.tokenFields),
     }
   } catch (error) {
-    return {
-      ok: false,
-      error: error instanceof Error ? error.message : 'token_exchange_failed',
-    }
+    // Swallowed into a nameless failure on purpose: the caller answers 502
+    // without the error's text, which stays here, in the log, cause included.
+    logError('[connections] token exchange failed', error)
+    return { ok: false, error: undefined }
   }
 }

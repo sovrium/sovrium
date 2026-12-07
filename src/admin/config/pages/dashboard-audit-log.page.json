@@ -187,6 +187,11 @@
                   "inbound_mail.exported": "$t:admin.auditLog.action.inbound_mail.exported",
                   "inbound_mail.erased": "$t:admin.auditLog.action.inbound_mail.erased",
                   "email.suppression.lifted": "$t:admin.auditLog.action.email.suppression.lifted",
+                  "ai_client.connected": "$t:admin.auditLog.action.ai_client.connected",
+                  "ai_client.denied": "$t:admin.auditLog.action.ai_client.denied",
+                  "ai_client.disconnected": "$t:admin.auditLog.action.ai_client.disconnected",
+                  "ai_client.refresh_refused": "$t:admin.auditLog.action.ai_client.refresh_refused",
+                  "ai_client.access_changed": "$t:admin.auditLog.action.ai_client.access_changed",
                   "scim.user.created": "$t:admin.auditLog.action.scim.user.created",
                   "scim.user.updated": "$t:admin.auditLog.action.scim.user.updated",
                   "scim.user.deactivated": "$t:admin.auditLog.action.scim.user.deactivated",
@@ -366,6 +371,10 @@
                 {
                   "value": "email.suppression",
                   "label": "$t:admin.auditLog.resource.emailSuppression"
+                },
+                {
+                  "value": "ai_client",
+                  "label": "$t:admin.auditLog.resource.aiClient"
                 }
               ]
             },
@@ -534,6 +543,11 @@
                   "inbound_mail.exported": "$t:admin.auditLog.action.inbound_mail.exported",
                   "inbound_mail.erased": "$t:admin.auditLog.action.inbound_mail.erased",
                   "email.suppression.lifted": "$t:admin.auditLog.action.email.suppression.lifted",
+                  "ai_client.connected": "$t:admin.auditLog.action.ai_client.connected",
+                  "ai_client.denied": "$t:admin.auditLog.action.ai_client.denied",
+                  "ai_client.disconnected": "$t:admin.auditLog.action.ai_client.disconnected",
+                  "ai_client.refresh_refused": "$t:admin.auditLog.action.ai_client.refresh_refused",
+                  "ai_client.access_changed": "$t:admin.auditLog.action.ai_client.access_changed",
                   "scim.user.created": "$t:admin.auditLog.action.scim.user.created",
                   "scim.user.updated": "$t:admin.auditLog.action.scim.user.updated",
                   "scim.user.deactivated": "$t:admin.auditLog.action.scim.user.deactivated",
@@ -597,7 +611,8 @@
                   "auth.sms": "$t:admin.auditLog.resource.sms",
                   "access_request": "$t:admin.auditLog.resource.accessRequest",
                   "inbound_mail": "$t:admin.auditLog.resource.inboundMail",
-                  "email.suppression": "$t:admin.auditLog.resource.emailSuppression"
+                  "email.suppression": "$t:admin.auditLog.resource.emailSuppression",
+                  "ai_client": "$t:admin.auditLog.resource.aiClient"
                 }
               },
               {
@@ -747,7 +762,28 @@
                   "gracePeriodDays": "$t:admin.auditLog.detail.gracePeriodDays",
                   "scheduledErasureAt": "$t:admin.auditLog.detail.scheduledErasureAt",
                   "erasedUserId": "$t:admin.auditLog.detail.erasedUserId",
-                  "erasedEmail": "$t:admin.auditLog.detail.erasedEmail"
+                  "erasedEmail": "$t:admin.auditLog.detail.erasedEmail",
+                  "client": "$t:admin.auditLog.detail.client",
+                  "identifiedBy": "$t:admin.auditLog.detail.identifiedBy",
+                  "redirectOrigin": "$t:admin.auditLog.detail.redirectOrigin",
+                  "account": "$t:admin.auditLog.detail.account",
+                  "cause": "$t:admin.auditLog.detail.cause",
+                  "access": "$t:admin.auditLog.detail.access",
+                  "previousAccess": "$t:admin.auditLog.detail.previousAccess"
+                },
+                "valueLabels": {
+                  "read": "$t:admin.mcp.clients.access.read",
+                  "full": "$t:admin.mcp.clients.access.full",
+                  "disconnected": "$t:admin.auditLog.cause.disconnected",
+                  "operator": "$t:admin.auditLog.cause.operator",
+                  "ban": "$t:admin.auditLog.cause.ban",
+                  "unban": "$t:admin.auditLog.cause.unban",
+                  "password_reset": "$t:admin.auditLog.cause.password_reset",
+                  "password_change": "$t:admin.auditLog.cause.password_change",
+                  "password_set": "$t:admin.auditLog.cause.password_set",
+                  "two_factor_enabled": "$t:admin.auditLog.cause.two_factor_enabled",
+                  "invitation_revoked": "$t:admin.auditLog.cause.invitation_revoked",
+                  "invitation_declined": "$t:admin.auditLog.cause.invitation_declined"
                 }
               }
             ]

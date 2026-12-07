@@ -6,6 +6,7 @@
  */
 
 import { Schema } from 'effect'
+import { parseUrl } from '@/domain/kernel/url/parse-url'
 
 /**
  * How a server binds and lives under a supervisor.
@@ -187,11 +188,7 @@ const isIpv4Literal = (value: string): boolean => {
 const isIpv6Literal = (value: string): boolean => {
   const bare = value.replace(/^\[(.*)\]$/, '$1')
   if (!bare.includes(':') || !/^[0-9a-f:.]+$/i.test(bare)) return false
-  try {
-    return new URL(`http://[${bare}]/`).hostname !== ''
-  } catch {
-    return false
-  }
+  return (parseUrl(`http://[${bare}]/`)?.hostname ?? '') !== ''
 }
 
 /** Whether a bind host is one `SOVRIUM_BIND_HOST` accepts: `localhost` or an IP literal. */

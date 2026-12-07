@@ -1,7 +1,8 @@
 # Ask the orders-assistant agent about the orders, in plain words: which are
 # still to pack, what a buyer bought last, why yesterday's run failed. It
-# reads the tables as a member does and changes nothing. Without an AI
-# provider (AI_PROVIDER), the chat says what to set instead of answering.
+# reads the tables as the person asking, and leaves changes to the pages.
+# Without an AI provider (AI_PROVIDER), the chat says what to set instead of
+# answering.
 name: assistant
 path: /assistant
 access:

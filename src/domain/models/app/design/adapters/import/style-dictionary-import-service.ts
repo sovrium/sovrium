@@ -16,13 +16,13 @@
  */
 
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import {
   adapterError,
   adapterOk,
   flattenTree,
   mergeTrees,
   parseColor,
-  parseJson,
   resolveAliases,
   treeHasKey,
   unresolvedAlias,
@@ -51,7 +51,7 @@ const LEGACY_TYPES: Readonly<Record<string, string>> = {
 const documentsOf = (source: ImportSource): readonly JsonObject[] =>
   source.files
     .filter((file) => file.path.endsWith('.json'))
-    .map((file) => parseJson(file.text))
+    .map((file) => parseJsonText(file.text))
     .filter(isRecord)
 
 const tokensOf = (document: JsonObject): readonly CanonicalToken[] => {

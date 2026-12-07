@@ -14,6 +14,7 @@
  * Pure: the caller reads the record, the clock and the rows.
  */
 
+import { isValidEmail } from '@/domain/kernel/sanitize/email-validation'
 import type { SignaturePlacementRefusalCode } from './signature-placement-service'
 import type { App } from '@/domain/models/app'
 
@@ -167,12 +168,9 @@ export const frozenSigners = (
     }
   })
 
-/** A loose shape test for an address: something, an at sign, something with a dot. */
-const ADDRESS_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-
 /** The first signer whose address cannot be written to, or `undefined`. */
 export const signerWithoutContact = (signers: readonly FrozenSigner[]): FrozenSigner | undefined =>
-  signers.find((signer) => !ADDRESS_PATTERN.test(signer.email))
+  signers.find((signer) => !isValidEmail(signer.email))
 
 /** A phone a text message can be sent to: international format, a plus and 8 to 15 digits. */
 const PHONE_PATTERN = /^\+[1-9]\d{7,14}$/

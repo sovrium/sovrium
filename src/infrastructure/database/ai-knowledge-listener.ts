@@ -7,6 +7,7 @@
 
 import { Context, Effect, Layer, type Scope } from 'effect'
 import { ProcessEnv, type ProcessEnvShape } from '@/application/ports/services/process-env'
+import { parseJsonRecord } from '@/domain/kernel/format/json-text'
 import { escapeSqlString, quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
 import { filterAgentKnowledgeTables } from '@/domain/models/app/agents/rag-knowledge-access'
@@ -299,17 +300,11 @@ export const runRagKnowledgeStartup = async (
 }
 
 const parsePayload = (raw: string): KnowledgePayload | undefined => {
-  try {
-    const parsed = JSON.parse(raw) as KnowledgePayload
-    if (
-      (parsed.op === 'INSERT' || parsed.op === 'UPDATE' || parsed.op === 'DELETE') &&
-      typeof parsed.table === 'string' &&
-      typeof parsed.id === 'string'
-    ) {
-      return parsed
-    }
-    return undefined
-  } catch {
-    return undefined
-  }
+  const parsed = parseJsonRecord(raw) as Partial<KnowledgePayload> | undefined
+  return parsed !== undefined &&
+    (parsed.op === 'INSERT' || parsed.op === 'UPDATE' || parsed.op === 'DELETE') &&
+    typeof parsed.table === 'string' &&
+    typeof parsed.id === 'string'
+    ? (parsed as KnowledgePayload)
+    : undefined
 }

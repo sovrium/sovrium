@@ -80,12 +80,12 @@ const renderKeys = (
  * why a single key renders as one cap and NOTHING else: a renderer that always
  * interposed a joining character would put a stray glyph beside `Esc`.
  */
-export const kbdComponent: ComponentRenderer = ({ elementPropsWithSpacing, component }) => {
-  const source = (component ?? {}) as Readonly<Record<string, unknown>>
-  const keys = Array.isArray(source['keys'])
-    ? (source['keys'] as readonly unknown[]).filter((key): key is string => typeof key === 'string')
+export const kbdComponent: ComponentRenderer<'kbd'> = ({ elementPropsWithSpacing, component }) => {
+  const declaredKeys: unknown = component?.keys
+  const keys = Array.isArray(declaredKeys)
+    ? (declaredKeys as readonly unknown[]).filter((key): key is string => typeof key === 'string')
     : []
-  const declaredSeparator = source['separator']
+  const declaredSeparator = component?.separator
   const separator = typeof declaredSeparator === 'string' ? declaredSeparator : undefined
   const { className: authorClassName, ...rest } = omitInternalMarkers(elementPropsWithSpacing)
 

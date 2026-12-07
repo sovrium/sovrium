@@ -8,8 +8,8 @@
 # it: see "Reaching the depots" in the scaffold's notes.
 #
 # A member of the support team may run it (`requiredRole: member`; an admin
-# always may), from the parcel or from an AI client over MCP (`aiAccess`),
-# which lists it as a tool. Who runs it acts as herself: the parcel is changed
+# always may), from the parcel or from an AI client over MCP, which lists it
+# as a tool. Who runs it acts as herself: the parcel is changed
 # under her own rights.
 #
 # Every run leaves a dated line on the parcel, Last chase and Chase result,
@@ -27,7 +27,6 @@ name: chase-parcel
 label: Chase a parcel with the depot
 description: Ask the depot that holds a parcel where it is. Needs DEPOT_API_URL and DEPOT_API_KEY (Calais), DOVER_DEPOT_API_URL and DOVER_DEPOT_API_KEY (Dover).
 enabled: true
-aiAccess: true
 trigger:
   type: manual
   requiredRole: member

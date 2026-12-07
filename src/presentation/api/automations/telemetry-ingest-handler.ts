@@ -9,6 +9,7 @@ import { Data, Effect } from 'effect'
 import { depthsOf, selfDispatchMark } from '@/application/ports/services/app-self-dispatch'
 import { loadPausedAutomationNames } from '@/application/use-cases/automations/paused-automation-names'
 import { runWebhookAutomation } from '@/application/use-cases/automations/run-automation'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import {
   decodeOtlpLogsRequest,
   normaliseOtlpLogs,
@@ -34,6 +35,7 @@ import {
 import { logError } from '@/infrastructure/logging/logger'
 import { provideDomain } from '@/infrastructure/logging/request-effect'
 import { getRequestRateLimitKey } from '@/presentation/api/middleware/client-ip'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import {
   answerFailures,
   runHandlerEffect,
@@ -275,7 +277,7 @@ const BODY_REFUSALS: Readonly<Record<IngestBodyRefusal, (c: Context) => Response
 const readBody = (c: Context) =>
   Effect.map(
     Effect.tryPromise({
-      try: () => readIngestBody(c.req.raw, ingestBodyLimitBytes()),
+      try: () => readIngestBody(c.req.raw, ingestBodyLimitBytes(requestEnv(c))),
       catch: (cause) => new IngestBodyReadError({ cause }),
     }),
     (body): Gate<Uint8Array> =>
@@ -371,14 +373,6 @@ export const handleSentryEnvelope = (c: Context, app: App): Promise<Response> =>
     })
   )
 
-const parseJsonBytes = (bytes: Uint8Array): unknown => {
-  try {
-    return JSON.parse(new TextDecoder().decode(bytes)) as unknown
-  } catch {
-    return undefined
-  }
-}
-
 /** `POST /v1/logs` — an OTLP/HTTP JSON logs request, one run per receiver. */
 export const handleOtlpLogs = (c: Context, app: App): Promise<Response> =>
   serveIngest(
@@ -390,7 +384,7 @@ export const handleOtlpLogs = (c: Context, app: App): Promise<Response> =>
         segment: undefined,
       })
       if ('response' in gate) return gate.response
-      const request = decodeOtlpLogsRequest(parseJsonBytes(gate.pass.body))
+      const request = decodeOtlpLogsRequest(parseJsonText(gate.pass.body))
       if (request === undefined) return ingestMalformed(c)
       const data = normaliseOtlpLogs(request, Date.now())
       gate.pass.accepted.forEach((receiver) => dispatchRun(c, app, receiver, data))

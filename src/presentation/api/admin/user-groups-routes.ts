@@ -35,19 +35,17 @@
  */
 
 import { Effect } from 'effect'
-import { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import {
   changeUserGroups,
   describeMembershipRefusal,
+  mayChangeUserGroups,
   type GroupMembershipOutcome,
 } from '@/application/use-cases/auth/group-membership'
-import { getUserRole } from '@/application/use-cases/tables/user-role'
 import {
   adminUserGroupsUpdateRequestSchema,
   adminUserGroupsUpdateResponseSchema,
 } from '@/domain/models/api/admin/users/groups'
 import { ApiErrorCode } from '@/domain/models/api/error'
-import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
 import { logError } from '@/infrastructure/logging/logger'
 import { badRequest, internalError, notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext, requestLogAttributes } from '@/presentation/api/runtime/context-helpers'
@@ -55,17 +53,6 @@ import { respondWith, runHandlerEffect } from '@/presentation/api/runtime/run-ef
 import { validateRequest } from '@/presentation/api/runtime/validate-request'
 import type { App } from '@/domain/models/app'
 import type { Context, Hono } from 'hono'
-
-/**
- * Whether the caller may set this account's groups: an admin-equivalent caller,
- * and an account that exists. Either "no" is the same 404.
- */
-const admitsCaller = (callerId: string, userId: string, app: App) =>
-  Effect.gen(function* () {
-    const role = yield* getUserRole(callerId, app)
-    if (!isAdminEquivalent(role, app)) return false
-    return yield* (yield* AuthRepository).userExists(userId)
-  })
 
 /** The answer for a membership change that ran: the new membership, or the refusal. */
 const answerOutcome = (
@@ -115,7 +102,7 @@ function handleSetUserGroups(c: Context, app: App): Promise<Response> | Response
   return runHandlerEffect(
     c,
     Effect.gen(function* () {
-      const admitted = yield* Effect.result(admitsCaller(session.userId, userId, app))
+      const admitted = yield* Effect.result(mayChangeUserGroups(session.userId, userId, app))
       if (admitted._tag === 'Failure') return answerFailed(c, 'caller check', admitted.failure)
       if (!admitted.success) return notFound(c)
 

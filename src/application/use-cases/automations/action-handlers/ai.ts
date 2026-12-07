@@ -7,6 +7,7 @@
 
 import { Effect } from 'effect'
 import { AiService } from '@/application/ports/services/ai-service'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import {
   classificationAnswerBudget,
   declaredPropertyCount,
@@ -296,11 +297,7 @@ const extractUserContent = (
 const parseJsonReply = (text: string): unknown => {
   const trimmed = text.trim()
   const fenced = trimmed.replace(/^```(?:json)?\s*/i, '').replace(/```$/, '')
-  try {
-    return JSON.parse(fenced.trim())
-  } catch {
-    return undefined
-  }
+  return parseJsonText(fenced.trim())
 }
 
 /**

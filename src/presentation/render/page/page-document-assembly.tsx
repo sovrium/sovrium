@@ -48,6 +48,7 @@ import {
 import { resolveClientRuntimePreloadHrefs } from '@/presentation/render/page/page-client-runtime-assets'
 import { PageDrawingContexts } from '@/presentation/render/page/page-drawing-contexts'
 import { bindsToIsland } from '@/presentation/render/page/page-island-detection'
+import { renderEnv } from '@/presentation/render/page/render-env'
 import { pageFoldsDocsNav } from '@/presentation/render/registry/docs-nav-drawer-mode'
 import {
   ISLAND_COMPONENT_TYPES,
@@ -316,7 +317,7 @@ export function renderPageHtml(input: RenderPageHtmlInput): string {
   const injectAnalytics = shouldInjectAnalyticsOnPage(app, page.path, urlLanguage, routeParams)
   const beaconSettings = extractBeaconSettings(app.consent, app.languages)
   const head = input.headReferences ?? ((text: string) => text)
-  const canSendMail = resolveRuntimeCapabilities(policyApp, process.env).includes('email')
+  const canSendMail = resolveRuntimeCapabilities(policyApp, renderEnv()).includes('email')
   const html = renderToString(
     <ClientScriptPathsContext.Provider value={clientScriptPaths}>
       <HeadReferencesContext.Provider value={head}>

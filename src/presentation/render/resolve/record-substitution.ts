@@ -18,6 +18,7 @@
  * The per-row expansion lives in `data-source-rows.ts`, which calls in per row.
  */
 
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { escapeHtmlAttribute } from '@/domain/kernel/sanitize/html-escaping'
 import { mapStringsFillingEndpoints } from '@/domain/kernel/url/endpoint-value'
 import { substituteRecordInFilter } from '@/domain/models/app/pages/record-filter-substitution-service'
@@ -184,9 +185,7 @@ export const withContentPins = (
 
 /** Has an earlier pass already pinned this component's content to the text branch? */
 export const hasPlainTextPin = (props: unknown): boolean =>
-  props !== null &&
-  typeof props === 'object' &&
-  (props as Readonly<Record<string, unknown>>)[CONTENT_PLAIN_TEXT_ATTR] === true
+  isRecord(props) && props[CONTENT_PLAIN_TEXT_ATTR] === true
 
 /**
  * Substitutes `$record.<field>` tokens inside `dataSource.filter[].value`

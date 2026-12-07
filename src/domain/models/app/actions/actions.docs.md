@@ -70,31 +70,37 @@ automations:
 
 A variable's value is never read as template syntax. A value holding `{{…}}`, `$env.` or `$name` arrives as those characters, also inside `{{uppercase $name}}`, from `context.actions.ref('<name>', vars)` and as an MCP tool.
 
-## Exposing a template to AI
+## Running a template from an AI client
 
-An `aiAccess` block turns a template into an MCP tool named after the app and the template, with its `variables` as parameters.
-
-Such a template has no role list of its own: every signed-in account that is not a viewer may call it, and so may every AI client such an account has authorised. It runs as the caller, so the table, field and row rules bound every record it touches, but what it sends out (a request, an email, a call to a connection) is sent for any of them. Offer a template only when that is what you mean, and keep an operation for a few people in a manual automation, whose `requiredRole` decides who may start it. A template that reaches an `instance` step cannot be offered at all.
+A template is not an MCP tool: it has no permission of its own. Call it from an automation with a manual trigger, and that automation is the tool.
 
 ```yaml
+env:
+  - { key: SLACK_WEBHOOK_URL, description: Slack incoming webhook URL }
+
 actions:
-  - name: archive-order
-    variables:
-      reference: ''
+  - name: notify-team
+    variables: { channel: general, message: Something happened. }
     action:
-      type: record
-      operator: update
+      type: http
+      operator: post
       props:
-        table: orders
-        filter:
-          conditions: [{ field: reference, operator: equals, value: '$reference' }]
-        data: { archived: true }
-    aiAccess:
-      description: Archive one order by its reference.
-      annotations: { readOnly: false, destructive: false, idempotent: true }
+        url: $env.SLACK_WEBHOOK_URL
+        body: { channel: '$channel', text: '$message' }
+
+automations:
+  - name: page-on-call
+    description: Ask the on-call team to look at the shop now.
+    trigger: { type: manual, requiredRole: member }
+    actions:
+      - {
+          name: page,
+          $ref: notify-team,
+          $vars: { channel: on-call, message: 'Please check the shop.' },
+        }
 ```
 
-Each argument fills its `$variable`, over the default. With `fieldExposure: whitelist`, the parameters are the `whitelistFields`. Inside `{{…}}`, read an argument by name (`{{reference}}`). An environment variable decides whether the server mounts these tools.
+An AI client connected to an account is offered the automation exactly when that account may start it. The template then runs as that account, so the table, field and row rules bound every record it touches.
 
 :::details When a template is refused
 
@@ -104,7 +110,7 @@ Each argument fills its `$variable`, over the default. With `fieldExposure: whit
 - A loop or path template whose inner steps share a name. Give each step its own name.
 - A `code` action's source is never filled from arguments. Pass them through its `inputData`.
 - An automation or a template that expands to more than 10,000 steps once its templates and calls are inlined, each use counted: a template used several times inside another multiplies. The run stops at the same bound.
-- A chain of `$ref`s that comes back to a template it left is warned about at `sovrium validate` and at start, naming the templates. The repeated step fails when it runs. From 0.49.0 the app is refused.
+- A chain of `$ref`s that comes back to a template it left is warned about at `sovrium validate` and at start, naming the templates. The repeated step fails when it runs. From 0.50.0 the app is refused.
 
 :::
 

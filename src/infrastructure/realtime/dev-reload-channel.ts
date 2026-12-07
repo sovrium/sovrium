@@ -22,7 +22,7 @@
  * own vocabulary, so it was already in the wrong file. The SUBSCRIBE half —
  * the SSE endpoint, the injected client script, the env gate — stays in
  * `presentation/api/server/dev-reload-routes.ts`, where a route belongs, and
- * imports the two constants from here.
+ * listens on this channel through the `RealtimeChannels` port (`dev-reload`).
  *
  * Reusing the record-change fan-out rather than growing a second registry: it
  * already owns the "one listener per open connection, unsubscribed on teardown,

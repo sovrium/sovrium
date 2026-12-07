@@ -31,7 +31,13 @@ const writeLockFile = (
 ): Effect.Effect<void, never> =>
   Effect.tryPromise({
     try: () =>
-      writeLockFileToDisk({ pid: process.pid, ...listenFields(listen), configHash, configPath }),
+      writeLockFileToDisk({
+        pid: process.pid,
+        ...listenFields(listen),
+        ...lockHostField(listen),
+        configHash,
+        configPath,
+      }),
     catch: (cause) => new LockFileWriteError(cause),
   }).pipe(
     Effect.tapCause((cause) =>
@@ -83,10 +89,12 @@ export const writeSidecarFiles = (
     )
   })
 
-/** Where a bound listener answers: a TCP port, or a Unix socket. */
+/** Where a bound listener answers: a TCP port on a host, or a Unix socket. */
 interface ListenAddress {
   readonly port: number | undefined
   readonly socketPath: string | undefined
+  /** The host the TCP listener bound; recorded in the lock only. */
+  readonly host?: string | undefined
 }
 
 /**
@@ -98,3 +106,11 @@ const listenFields = (
   listen: ListenAddress
 ): { readonly port: number } | { readonly socketPath: string } =>
   listen.socketPath !== undefined ? { socketPath: listen.socketPath } : { port: listen.port ?? 0 }
+
+/**
+ * The bound host as the lock records it, for a TCP listener only: `stop`,
+ * `reload` and a second `start` probe the port on that host to tell a serving
+ * instance from a stale lock (`lock-liveness.ts`).
+ */
+const lockHostField = (listen: ListenAddress): { readonly host?: string } =>
+  listen.socketPath === undefined && listen.host !== undefined ? { host: listen.host } : {}

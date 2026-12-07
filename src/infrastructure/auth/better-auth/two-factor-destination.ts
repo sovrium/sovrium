@@ -7,6 +7,7 @@
 
 import { createAuthMiddleware } from 'better-auth/api'
 import { toSafeRedirectPath } from '@/domain/kernel/url/redirect-safety'
+import { takeMailedRequest } from '@/domain/models/app/auth/authorize-resume-service'
 import { logError } from '@/infrastructure/logging/logger'
 import { destinationIdentifier, TWO_FACTOR_COOKIE } from './two-factor-attempt-keys'
 import type { AuthMiddlewareCtx } from './hook-context'
@@ -64,11 +65,13 @@ const setCookiesOf = (ctx: AuthMiddlewareCtx): readonly string[] => {
 const keepDestination = async (ctx: AuthMiddlewareCtx): Promise<void> => {
   // A password or code sign-in names it in its body; a followed sign-in link
   // carries it in its address.
-  const destination = toSafeRedirectPath(
+  const named = toSafeRedirectPath(
     (ctx.body as { callbackURL?: unknown } | undefined)?.callbackURL ??
       (ctx.query as { callbackURL?: unknown } | undefined)?.callbackURL
   )
-  if (destination === undefined) return
+  if (named === undefined) return
+  // An application's request a link carried continues from the sign-in page, never from here.
+  const destination = takeMailedRequest(named, ctx.context.baseURL).path
   const cookieName = ctx.context.createAuthCookie(TWO_FACTOR_COOKIE).name
   const attemptId = attemptIdFromSetCookie(setCookiesOf(ctx), cookieName)
   if (attemptId === undefined) return

@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { parseJsonRecord } from '@/domain/kernel/format/json-text'
 import { resolveInterpreterStringOverrides } from '@/domain/models/app/languages/translation-resolver'
 import type { Languages } from '@/domain/models/app/languages'
 
@@ -17,18 +18,6 @@ const RAW_ISLAND_STRING_PREFIXES: Readonly<Record<string, readonly string[]>> = 
   'admin-agent-conversations': ['agentConversations.'],
   'admin-report-link': ['report.'],
   'api-key-manager': ['apiKeys.'],
-}
-
-/** The serialised props, parsed, or `undefined` when they are not a JSON object. */
-const parseIslandProps = (json: string): Record<string, unknown> | undefined => {
-  try {
-    const parsed: unknown = JSON.parse(json)
-    return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : undefined
-  } catch {
-    return undefined
-  }
 }
 
 /**
@@ -48,7 +37,8 @@ export function withRawIslandUiStrings(
   const prefixes = typeof island === 'string' ? RAW_ISLAND_STRING_PREFIXES[island] : undefined
   if (prefixes === undefined || typeof json !== 'string') return props
   const uiStrings = resolveInterpreterStringOverrides(prefixes, currentLang, languages)
-  const parsed = parseIslandProps(json)
+  // The serialised props, parsed, or `undefined` when they are not a JSON object.
+  const parsed = parseJsonRecord(json)
   if (uiStrings === undefined || parsed === undefined) return props
   return { ...props, 'data-island-props': JSON.stringify({ ...parsed, uiStrings }) }
 }

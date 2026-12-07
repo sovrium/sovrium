@@ -240,8 +240,7 @@ export const aiFieldCache = systemTable(
  * are observational only — no create/update/delete).
  *
  * Fields:
- * - `toolName`: full prefixed tool name (e.g. `crm_contacts_list`,
- *   `crm_action_archive_record`)
+ * - `toolName`: full prefixed tool name (e.g. `crm_contacts_list`, `crm_automation_archive-record`)
  * - `callerType`: `'token' | 'oauth'` — which MCP_AUTH_STRATEGY produced this call
  * - `callerId`: token tag (for token strategy) or user_id (for oauth strategy)
  * - `callerRole`: the resolved role at invocation time (`admin`, `member`,
@@ -276,6 +275,7 @@ export const aiToolCalls = systemTable(
     transport: text('transport').notNull(),
     sessionId: text('session_id'),
     requestId: text('request_id'),
+    oauthClientId: text('oauth_client_id'),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
       .$defaultFn(() => new Date()),

@@ -43,6 +43,7 @@ import { resolveInboundEmailBounds } from '@/domain/models/process-env/inbound-e
 import { getRequestRateLimitKey } from '@/presentation/api/middleware/client-ip'
 import { constantTimeEqual } from '@/presentation/api/runtime/constant-time-equal'
 import { readAtMost } from '@/presentation/api/runtime/request-body'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import { answerFailures, runHandlerEffect, shapedJson } from '@/presentation/api/runtime/run-effect'
 import {
   recordRelayRefusal,
@@ -78,7 +79,10 @@ const emailRelayOf = (app: App, name: string | undefined): OpenedRelay | undefin
 
 /** Whether the request's bearer is the relay's token, compared in constant time. */
 const carriesToken = (c: Context, app: App, trigger: EmailTrigger): boolean => {
-  const expected = resolveSecretInString(trigger.source.token, buildEnvLookup(app.env, process.env))
+  const expected = resolveSecretInString(
+    trigger.source.token,
+    buildEnvLookup(app.env, requestEnv(c))
+  )
   const header = c.req.header('Authorization') ?? ''
   if (expected === '' || !header.startsWith(BEARER)) return false
   return constantTimeEqual(header.slice(BEARER.length), expected)

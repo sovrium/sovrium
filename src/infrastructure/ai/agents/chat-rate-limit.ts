@@ -38,6 +38,7 @@
 import { resolveUserChatRateLimit } from '@/domain/models/process-env/ai/ai-chat-caps'
 import { parsePositiveIntEnv } from '@/domain/models/process-env/positive-int-env'
 import { createSlidingWindowLimiter } from '@/infrastructure/process/sliding-window-limiter'
+import type { PersonAiSurface } from '@/application/ports/services/person-ai-rate-limiter'
 import type { LimitCheckOptions } from '@/infrastructure/ai/agents/agent-rate-limit'
 
 const limiter = createSlidingWindowLimiter()
@@ -145,9 +146,6 @@ export const checkUserChatRateLimit = (
   userId: string,
   options: LimitCheckOptions = {}
 ): ChatRateLimitDecision => decide(userId, resolveUserChatRateLimitConfig(), options)
-
-/** The AI surfaces outside the chat that charge a person's budget, one window each. */
-export type PersonAiSurface = 'transcriptions' | 'attachments' | 'knowledge-search'
 
 /**
  * {@link checkUserChatRateLimit} for one of a person's other AI surfaces: the

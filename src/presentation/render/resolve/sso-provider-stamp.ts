@@ -7,6 +7,7 @@
 
 import { isSsoProviderOn } from '@/domain/models/app/auth/sso/sso-service'
 import { buildEnvLookup } from '@/domain/models/app/env-reference-service'
+import { renderEnv } from '@/presentation/render/page/render-env'
 import type { App } from '@/domain/models/app'
 import type { Component } from '@/domain/models/app/pages/components'
 
@@ -40,7 +41,7 @@ export const withSsoProviders = (component: Component, app: App): Component => {
   if (component.type !== 'form' || action?.type !== 'auth' || action.strategy !== 'sso') {
     return component
   }
-  const envLookup = buildEnvLookup(app.env, process.env)
+  const envLookup = buildEnvLookup(app.env, renderEnv())
   const providers: readonly StampedSsoProvider[] = (app.auth?.sso ?? [])
     .filter((provider) => typeof action.provider !== 'string' || provider.id === action.provider)
     .filter((provider) => isSsoProviderOn(provider, envLookup))

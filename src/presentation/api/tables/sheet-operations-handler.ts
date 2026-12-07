@@ -167,7 +167,6 @@ const operationsResponse = (c: Context, app: App, field: string) =>
       recordId: c.req.param('recordId') ?? '',
       linkReader: getLinkReader(c),
       origin: resolveRequestBaseUrl(c),
-      forgetDerivedVariants: () => undefined,
     })
     return yield* Effect.match(program, {
       onFailure: (error) => failureResponse(c, error),

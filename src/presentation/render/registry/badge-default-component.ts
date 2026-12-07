@@ -24,9 +24,12 @@ const BADGE_VARIANTS = new Set<BadgeVariant>([
   'info',
 ])
 
+/** The two badge options the default mode reads off its decoded config. */
+type BadgeOptions = { readonly badgeVariant?: unknown; readonly href?: unknown }
+
 /** The tone a badge's `badgeVariant` names; base-nova's `default` when unset or unknown. */
-function resolveBadgeVariant(componentRaw: Record<string, unknown>): BadgeVariant {
-  const rawVariant = componentRaw['badgeVariant']
+function resolveBadgeVariant(badge: BadgeOptions): BadgeVariant {
+  const rawVariant = badge.badgeVariant
   return BADGE_VARIANTS.has(rawVariant as BadgeVariant) ? (rawVariant as BadgeVariant) : 'default'
 }
 
@@ -36,7 +39,7 @@ export /**
  */
 function defaultBadge(
   context: Parameters<ComponentRenderer>[0],
-  c: Record<string, unknown>,
+  c: BadgeOptions,
   authorClassName: string | undefined
 ): ReturnType<ComponentRenderer> {
   const { elementProps, content, renderedChildren, interactions } = context
@@ -53,12 +56,8 @@ function defaultBadge(
   // A `$session.<field>` in the content is filled from the caller's own session.
   const bound = bindSessionContent(badgeProps, content)
   // With an `href` the badge IS the link (shadcn's `render={<a />}`).
-  if (typeof c['href'] === 'string') {
-    return Renderers.renderLink(
-      { ...bound.props, href: c['href'] },
-      bound.content,
-      renderedChildren
-    )
+  if (typeof c.href === 'string') {
+    return Renderers.renderLink({ ...bound.props, href: c.href }, bound.content, renderedChildren)
   }
   return Renderers.renderHTMLElement({
     type: 'span',

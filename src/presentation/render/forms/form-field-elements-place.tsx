@@ -16,6 +16,7 @@
  * without it. A refusal is drawn under the group and marks it, as a duration's is.
  */
 
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import {
   buttonSlotAttributes,
   computeButtonDefaultClasses,
@@ -43,8 +44,8 @@ const partsOf = (value: PrefillValue | undefined): Readonly<Record<string, unkno
     const point = /^\(\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*\)$/.exec(value)
     return point === null ? {} : { latitude: point[1], longitude: point[2] }
   }
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return {}
-  const parts = value as Readonly<Record<string, unknown>>
+  if (!isRecord(value)) return {}
+  const parts = value
   // A point read back from a `geolocation` column: `{ x: latitude, y: longitude }`.
   return parts['x'] !== undefined && parts['latitude'] === undefined
     ? { latitude: parts['x'], longitude: parts['y'] }

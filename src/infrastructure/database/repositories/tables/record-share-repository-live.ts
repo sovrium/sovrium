@@ -148,11 +148,11 @@ const sameRecipient = (share: StoredRecordShare, row: StoredRecordShare): boolea
 const storeOnce = (database: DatabaseService, input: StoreInput): Promise<ShareStoreOutcome> =>
   inReadWriteTransaction(database, async (tx) => {
     const { row, bound, now, mayChange } = input
-    if (database.dialect.kind === 'postgres') {
+    if (!database.dialect.sql.singleWriter) {
       // Two shares of one record never count and insert at once: a transaction
       // lock keyed by the record (its table may be a view, which no row lock reaches).
       await executeRawOn(
-        'postgres',
+        database.dialect.kind,
         tx,
         sql`SELECT pg_advisory_xact_lock(hashtext(${`record_shares:${row.tableName}:${row.recordId}`}))`
       )
@@ -208,14 +208,9 @@ const activityOn =
     readonly changes: Readonly<Record<string, unknown>>
   }) => {
     const table = dialect.sql.systemTableRef('activity_logs')
-    const changes = JSON.stringify(entry.changes)
     const id = crypto.randomUUID()
-    const statement =
-      dialect.kind === 'postgres'
-        ? sql`INSERT INTO ${table} (id, user_id, action, table_name, record_id, changes)
-            VALUES (${id}, ${entry.userId}, ${entry.action}, ${entry.tableName}, ${entry.recordId}, ${changes}::text::jsonb)`
-        : sql`INSERT INTO ${table} (id, created_at, user_id, action, table_name, record_id, changes)
-            VALUES (${id}, ${Date.now()}, ${entry.userId}, ${entry.action}, ${entry.tableName}, ${entry.recordId}, ${changes})`
+    const statement = sql`INSERT INTO ${table} (id, created_at, user_id, action, table_name, record_id, changes)
+            VALUES (${id}, ${dialect.sql.nowTimestamp()}, ${entry.userId}, ${entry.action}, ${entry.tableName}, ${entry.recordId}, ${dialect.sql.bindJsonb(entry.changes)})`
     return wrap(() => executeRawOn(dialect.kind, db, statement)).pipe(Effect.asVoid)
   }
 

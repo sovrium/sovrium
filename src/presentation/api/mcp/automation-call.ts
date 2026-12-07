@@ -21,8 +21,8 @@
  *
  * Error mapping mirrors the manual-trigger HTTP route in
  * `presentation/api/routes/automations/index.ts`:
- *   - `AutomationManualRoleRequired` → -32603 (operation not permitted)
- *   - `AutomationNotFound` / `AutomationNotManualTriggered` → -32601
+ *   - `AutomationManualRoleRequired` / `AutomationNotFound` /
+ *     `AutomationNotManualTriggered` → -32601 `Tool not found`
  *   - Anything else (RegistrySeedError, runtime fault) → -32603
  *
  * The role required by the trigger is resolved by `runManualAutomation`
@@ -41,18 +41,19 @@ import {
 } from '@/application/use-cases/automations/run-automation'
 import { runManualAutomation } from '@/application/use-cases/automations/run-manual-automation'
 import { lastOutputAsSeenBy } from '@/application/use-cases/automations/run-person-address-mask'
-import { isAiAccessEnabled } from '@/domain/models/app/auth/ai-access'
+import {
+  buildAutomationToolName,
+  servedEngineToolName,
+} from '@/domain/models/app/auth/mcp-tool-name-service'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
-import { instanceStepReachedBy } from '@/domain/models/app/automations/ai-instance-reach-service'
-import { isAutomationOperationallyEnabled } from '@/domain/models/app/automations/automation-operational-state'
-import { mayStartAutomationByName } from '@/domain/models/app/automations/manual-trigger-role-service'
 import { hasTriggerOfType } from '@/domain/models/app/automations/trigger-entries-service'
 import { runOnDomain } from '@/infrastructure/logging/request-effect'
+import { automationToolIsOfferedTo } from '@/presentation/api/runtime/automation-tool-authority'
 import {
   runWithinAnswerBudget,
   type AcceptedRun,
 } from '@/presentation/api/runtime/run-within-answer-budget'
-import { toolFailure, toolSuccess, type McpToolResult } from './tool-call-helpers'
+import { toolFailure, toolNotFound, toolSuccess, type McpToolResult } from './tool-call-helpers'
 import type { McpCaller } from './auth'
 import type { SelfCallInheritance } from '@/application/use-cases/automations/run/step-context'
 import type { App } from '@/domain/models/app'
@@ -64,37 +65,24 @@ interface CallEnvelope {
   readonly args: Record<string, unknown>
 }
 
-const AUTOMATION_INFIX = '_automation_'
-
 /**
- * Detect whether a tool name targets a manual-trigger automation. Returns
- * the resolved {automation} when the name matches the
- * `{appName}_automation_{automationName}` pattern AND the named automation
- * has aiAccess declared AND its trigger is manual. Returns `undefined` to
- * signal "not an automation tool" — the caller falls back to the
- * table-record dispatcher.
+ * Detect whether a tool name targets an automation with a manual trigger.
+ * Returns the resolved {automation} when the name is
+ * `{appName}_automation_{automationName}` for one of them, or `undefined` to
+ * signal "not an automation tool" — the caller falls back to the table-record
+ * dispatcher. Who may RUN it is the trigger's own decision
+ * ({@link automationToolIsOffered}, `runManualAutomation`).
  *
- * The aiAccess + manual-trigger preconditions mirror the discoverability
- * logic in `compileAutomationTools` so a tool name that was never
- * advertised in `tools/list` cannot be resurrected by a hand-crafted
+ * The manual-trigger precondition mirrors `compileAutomationTools`, so a tool
+ * name that was never compiled cannot be resurrected by a hand-crafted
  * `tools/call` payload.
  */
-export const resolveAutomationTool = (app: App, toolName: string): Automation | undefined => {
-  const prefix = `${app.name}${AUTOMATION_INFIX}`
-  if (!toolName.startsWith(prefix)) return undefined
-  const automationName = toolName.slice(prefix.length)
-  if (automationName.length === 0) return undefined
-
-  const automation = (app.automations ?? []).find((a) => a.name === automationName)
-  if (automation === undefined) return undefined
-  if (!isAiAccessEnabled(automation.aiAccess)) return undefined
-  if (!hasTriggerOfType(automation, 'manual')) return undefined
-  // No AI road reaches an instance step: such an automation is not a tool, whatever the decode let through.
-  if (instanceStepReachedBy(app, { kind: 'automation', name: automationName }) !== undefined) {
-    return undefined
-  }
-  return automation
-}
+export const resolveAutomationTool = (app: App, toolName: string): Automation | undefined =>
+  (app.automations ?? []).find(
+    (automation) =>
+      buildAutomationToolName(app.name, automation.name) === toolName &&
+      hasTriggerOfType(automation, 'manual')
+  )
 
 /**
  * The role `runManualAutomation` matches against the trigger's `requiredRole`:
@@ -110,7 +98,7 @@ const callerRoleForManualTrigger = (caller: McpCaller): string => caller.account
  * Whether `tools/list` offers this tool to the caller, as far as manual
  * automations are concerned: a tool that is not an automation tool is left to
  * the other filters, and an automation tool is offered exactly when the call
- * would run it — the same role, through the same {@link mayStartAutomationByName}
+ * would run it — the same role, through the same `mayStartAutomationByName`
  * decision `runManualAutomation` applies to a call by name.
  *
  * An automation that is off — switched off in config (`enabled: false`) or
@@ -126,8 +114,8 @@ export const automationToolIsOffered = (
 ): boolean => {
   const automation = resolveAutomationTool(app, toolName)
   if (automation === undefined) return true
-  if (!isAutomationOperationallyEnabled(automation, pausedNames)) return false
-  return mayStartAutomationByName(automation, app, callerRoleForManualTrigger(caller))
+  // The one judgement the consent screen and connected apps name an automation by, too.
+  return automationToolIsOfferedTo(app, automation, callerRoleForManualTrigger(caller), pausedNames)
 }
 
 /**
@@ -144,25 +132,22 @@ export const loadPausedAutomations = (domainContext: DomainContext): Promise<Rea
  * error code. Mirrors the HTTP-route mapping in `manualTriggerErrorResponse`
  * but emits JSON-RPC envelopes:
  *
- *   - `AutomationManualRoleRequired` → -32603 (caller authenticated but role
- *     does not satisfy the trigger gate; matches the spec's
- *     "operation not permitted" semantics)
- *   - `AutomationNotFound` / `AutomationNotManualTriggered` → -32601
- *     (defensive — should not fire here because `resolveAutomationTool`
- *     already short-circuits these cases. The dispatcher still maps them
- *     in case the schema reloaded between resolution and execution.)
+ *   - `AutomationManualRoleRequired`, `AutomationNotFound` and
+ *     `AutomationNotManualTriggered` → -32601 `Tool not found: <tool>`, the
+ *     answer to a tool the server does not have. The trigger route answers
+ *     all three 404, as for an unknown name. A paused or disabled automation
+ *     raises `AutomationNotFound` before its role is read, so one answer for
+ *     the three keeps the order of those checks from showing, to every caller.
  *   - `AutomationRegistrySeedError` → -32603 (DB unavailable; the
  *     run-history seed step failed before any action ran)
  */
-const automationErrorToJsonRpc = (error: RunAutomationError): never => {
-  if (error._tag === 'AutomationManualRoleRequired') {
-    return toolFailure(
-      -32_603,
-      `Operation not permitted: this automation requires the '${error.required}' role`
-    )
-  }
-  if (error._tag === 'AutomationNotFound' || error._tag === 'AutomationNotManualTriggered') {
-    return toolFailure(-32_601, `Automation not found: ${error.name}`)
+const automationErrorToJsonRpc = (error: RunAutomationError, toolName: string): never => {
+  if (
+    error._tag === 'AutomationManualRoleRequired' ||
+    error._tag === 'AutomationNotFound' ||
+    error._tag === 'AutomationNotManualTriggered'
+  ) {
+    return toolNotFound(toolName)
   }
   if (error._tag === 'AutomationRegistrySeedError') {
     return toolFailure(-32_603, `Failed to register automation: ${error.name}`)
@@ -222,7 +207,7 @@ const buildAutomationResultBody = (
 const acceptedRunBody = (app: App, accepted: AcceptedRun) => ({
   runId: accepted.runId,
   status: accepted.status,
-  message: `The run goes on in the background. Read it with ${app.name}_admin_automation_run_read or at GET /api/automations/runs/${accepted.runId}.`,
+  message: `The run goes on in the background. Read it with ${servedEngineToolName(`${app.name}_admin_automation_run_read`)} or at GET /api/automations/runs/${accepted.runId}.`,
 })
 
 /**
@@ -305,7 +290,7 @@ export const handleAutomationCall = async (
 
   const { outcome } = run
   if (outcome._tag === 'Failure') {
-    return automationErrorToJsonRpc(outcome.failure)
+    return automationErrorToJsonRpc(outcome.failure, envelope.toolName)
   }
   return toolSuccess(
     buildAutomationResultBody(app, {

@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { resolveTranslationPattern } from '@/domain/models/app/languages/translation-resolver'
 import { normalizeRouteParamRef } from '@/domain/models/app/pages/route-param-ref'
 import {
@@ -20,6 +21,7 @@ import {
 import { recordTitleFields } from '@/domain/models/app/tables/record-title-service'
 import { tableLabelPlural } from '@/domain/models/app/tables/table-display-name-service'
 import { WRITE_ONLY_PRESENCE_LABELS } from '@/presentation/render/props/write-only-presence-labels'
+import { componentFields } from './component-rewrite'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 import type { Page } from '@/domain/models/app/pages'
@@ -130,7 +132,7 @@ function withRouteBoundPageTable(
 function collectRouteBoundParams(nodes: readonly unknown[]): readonly string[] {
   return nodes.flatMap((node) => {
     if (typeof node !== 'object' || node === null) return []
-    const ref = normalizeRouteParamRef(declaredTableBinding(node as Record<string, unknown>))
+    const ref = normalizeRouteParamRef(declaredTableBinding(componentFields(node)))
     const own = ref === undefined ? [] : [ref.name]
     const { children } = node as { readonly children?: unknown }
     return Array.isArray(children) ? [...own, ...collectRouteBoundParams(children)] : own
@@ -165,7 +167,7 @@ function mapNodes(nodes: readonly unknown[], ctx: ResolutionContext): readonly u
 /** Resolve one node's bindings, then recurse into its children. */
 function mapNode(node: unknown, ctx: ResolutionContext): unknown {
   if (typeof node !== 'object' || node === null) return node
-  const resolved = resolveGridBindings(namedCrumb(node as Record<string, unknown>, ctx), ctx)
+  const resolved = resolveGridBindings(namedCrumb(componentFields(node), ctx), ctx)
 
   const { children } = resolved as { readonly children?: unknown }
   if (!Array.isArray(children) || children.length === 0) return resolved
@@ -216,8 +218,8 @@ function namedByLabel(
   tableName: string,
   ctx: ResolutionContext
 ): Record<string, unknown> {
-  const props = node['props'] as Readonly<Record<string, unknown>> | undefined
-  const accessibleName = props?.['aria-label']
+  const props = isRecord(node['props']) ? node['props'] : {}
+  const accessibleName = props['aria-label']
   const reference = `$param.${param}`
   if (typeof accessibleName !== 'string' || !accessibleName.includes(reference)) return node
   const label = pluralLabelOf(tableName, ctx)

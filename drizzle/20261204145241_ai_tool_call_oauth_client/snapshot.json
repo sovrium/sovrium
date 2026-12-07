@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "d9a7d123-c782-4308-9b0a-1548dab83946",
+  "prevIds": [
+    "7db9f498-164b-4a70-acf8-5a8c2c625f33"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "system",
+        "ai_tool_calls",
+        "oauth_client_id"
+      ],
+      "writes": [
+        "s|col|system.ai_tool_calls.oauth_client_id",
+        "n|col|system.ai_tool_calls.oauth_client_id",
+        "e|col|system.ai_tool_calls.oauth_client_id"
+      ],
+      "reads": [
+        "n|tbl|system.ai_tool_calls",
+        "n|sch|system"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "ai_tool_calls",
+        "name": "oauth_client_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

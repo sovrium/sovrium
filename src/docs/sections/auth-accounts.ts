@@ -234,7 +234,7 @@ export const authAccounts = defineSection({
       sidebarLabel: 'OAuth Server',
       body: authOauthServerBody,
       documents: [],
-      stories: ['US-AUTH-OAUTH-SERVER'],
+      stories: ['US-AUTH-OAUTH-SERVER', 'US-AUTH-OAUTH-SERVER-CONNECTED-APPS'],
     }),
   ],
 })

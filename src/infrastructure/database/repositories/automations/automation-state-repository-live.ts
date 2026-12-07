@@ -5,7 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { and, eq, like, or, gt, isNull, sql, type SQL } from 'drizzle-orm'
+import { and, eq, like, or, gt, isNull, sql } from 'drizzle-orm'
 import {
   AutomationStateDatabaseError,
   AutomationStateRepository,
@@ -52,8 +52,8 @@ const wrap = makeDbWrap((cause) => new AutomationStateDatabaseError({ cause }))
  *   - Before fix (stock jsonb()):       value::text = `"\"10\""` (DOUBLE)
  *   - After fix (`::text::jsonb`):      value::text = `"10"`     (single)
  */
-const encodeJsonbValue = (value: unknown, dialect: Dialect): unknown | SQL =>
-  dialect.kind === 'sqlite' ? value : sql`${JSON.stringify(value)}::text::jsonb`
+const encodeJsonbValue = (value: unknown, dialect: Dialect): unknown =>
+  dialect.sql.jsonColumnValue(value)
 
 const members: MembersOverDatabase<typeof AutomationStateRepository> = {
   set:
@@ -142,10 +142,10 @@ const members: MembersOverDatabase<typeof AutomationStateRepository> = {
         //   value, not a JSON-quoted form); cast to REAL, add the delta. The
         //   SQLite mirror's `text(mode:'json')` column re-encodes the bound
         //   number as JSON on write, preserving the round-trip semantics.
-        const incrementExpr =
-          dialect.kind === 'sqlite'
-            ? sql`(CAST(json_extract(${automationState.value}, '$') AS REAL) + ${amount})`
-            : sql`(((${automationState.value} #>> '{}')::numeric) + ${amount})::text::jsonb`
+        const incrementExpr = dialect.sql.byEngine({
+          sqlite: sql`(CAST(json_extract(${automationState.value}, '$') AS REAL) + ${amount})`,
+          postgres: sql`(((${automationState.value} #>> '{}')::numeric) + ${amount})::text::jsonb`,
+        })
 
         const rows = await db
           .insert(automationState)

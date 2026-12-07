@@ -35,13 +35,13 @@ An agent names no model: every agent, AI field and AI step calls the model the o
 
 ## Who the agent acts as
 
-The `role` is a ceiling, never a grant to whoever talks to it.
+In a chat the agent acts as the person talking to it. Wherever no person is behind the run, it acts with its own `role`.
 
-- **In a chat with a signed-in person**, the agent's record tools read the intersection of its reach and hers (rows both may read, fields both may read, nothing in the trash), filtering on a field she may not read is refused, and its record actions run **as her**: her row and field write rules apply, and the records name her as author. An `auth` action needs a caller with admin rights. A call held for approval still runs as her once approved.
+- **In a chat with a signed-in person**, the agent's data tools reach every table she may use, whatever its `role` and `tools.tables` say: her rows, her fields, nothing in the trash, and filtering on a field she may not read is refused. Its record actions run **as her**: her row and field write rules apply, and the records name her as author. It offers a `record.*` action only where she may use it on at least one table. `tools.actions` still decides its other actions. An `auth` action needs a caller with admin rights. A call held for approval still runs as her once approved. `{{userRole}}` in its prompt is her role.
 - **A visitor signed in to nothing**, on an agent whose trigger is `all`, gets what the records API serves anonymously, and no record or `auth` action.
-- **Wherever no person narrows it** (its own schedule, an automation's `agent` step started by a record event, a webhook or a cron), the agent acts with its own role. Whoever can set that road in motion borrows the agent's reach for the run. A run someone starts by hand grounds its knowledge only on what that person may read.
+- **Wherever no person is behind the run** (its own schedule, an automation's `agent` step started by a record event, a webhook or a cron), the agent acts with its own role, narrowed to `tools`. Whoever can set that road in motion borrows the agent's reach for the run. A run someone starts by hand grounds its knowledge only on what that person may read.
 
-So an admin-role agent opened to members is safe in a chat, and not on a road with no person behind it. Choose the role for the widest road the agent will travel.
+So a chat is narrowed by narrowing the people who use it, never the agent. The agent's `role` still sets its rate limit and the level its held calls need to be decided: choose it for the unattended roads the agent will travel, and give it no more.
 
 ## tools: the allowlist
 
@@ -51,12 +51,12 @@ tools:
   actions: [record.list, record.read, email.send]
 ```
 
-- **No `tools` block means no access at all.** An agent that seems to do nothing is often one whose allowlist was forgotten.
-- Every call passes two gates: the role allows it, and `tools` lists it. `tools` can only narrow the role; listing `record.delete` on a role that cannot delete grants nothing. Tightening the allowlist is always safe to try.
+- **On an unattended run**, a call passes two gates: the role allows it, and `tools` lists the table and the action. `tools` can only narrow the role there; listing `record.delete` on a role that cannot delete grants nothing, and an agent with no `tools` runs nothing. Tightening the allowlist is always safe to try.
+- **In a chat**, `tools.tables` and the `record.*` entries are not read: the person's reach decides. `tools.actions` still gates every other action (`email.send`, `http.request`, `ai.*`, `file.*`, `browser.use`, `auth.*`, `state.*`). `tools.tables` may be left out on an agent people only chat with.
 - The action vocabulary is the automation engine's `type.operator`: `record.*`, `state.*` (only when an automation runs the agent), `http.request`, `ai.generate|classify|extract`, `code.runTypescript` (only on an agent with `permissions.trigger: none`, refused on any agent people can reach), `email.send`, `auth.createUser|assignRole|banUser|unbanUser`, `file.*`, `browser.use`. Read the current list with `sovrium docs config agents[].tools.actions[]`.
 - `record.read` reads one record by id; `record.list` returns a filtered, sorted set. Granting one does not grant the other.
 - `browser.use` needs `tools.browser.allowedHosts` (and the stored `sessions` it may start from); it never sends data, only reads.
-- Reaching tools on an external MCP server is a separate allowlist, `mcp.servers` and `mcp.allowedTools` (see `ai-access-and-mcp-server.md`).
+- Reaching tools on an external MCP server is a separate allowlist, `mcp.servers` and `mcp.allowedTools` (see `mcp-server.md`).
 
 ## approval
 
@@ -73,6 +73,7 @@ approval:
 - Who may see and decide: the callers `permissions.trigger` admits, and admins; deciding also needs a role level at least the agent's own.
 - Ask of each action: if the model gets it wrong, can I undo it? An audited update can be undone; a sent email, a ban, a payment cannot. Running `mode: all` for the first weeks shows what the agent actually does.
 - A tool on an external MCP server that is not marked read-only always waits for approval.
+- In a chat, `email.send`, `http.request`, `file.upload` and `file.delete` always wait for someone with admin rights to approve, whatever `approval` says; a record write the model proposes asks the person to confirm, unless `mode: none`. A write the person types herself ("set invoice 12's amount to 30") follows the chat's own rule instead of `approval`: a single update is applied, a delete or a change to many records waits for her confirmation.
 
 ## permissions.trigger
 
@@ -85,7 +86,7 @@ permissions:
 - Omitted: any signed-in caller, nobody anonymous. `all` opens it to anonymous visitors (a public support bot). A role list narrows it.
 - It governs every road that sets the agent in motion (chat, the execute and chat endpoints, a manual schedule trigger, an automation) and every road that reads it back (definition, prompts, schedule, usage, approvals). A refused caller gets `404`, byte for byte the answer for an agent that does not exist.
 - The agent's own cron is outside the grant: a timer is not a caller.
-- Read it as delegation: a viewer allowed to trigger an admin-role agent sets admin reach in motion on any road no person narrows.
+- Read it as delegation: a viewer allowed to trigger an admin-role agent sets admin reach in motion on any road no person is behind.
 
 ## limits and schedule
 

@@ -55,6 +55,7 @@ import { resolveInterpreterString } from '@/domain/models/app/languages/translat
 import { withoutExportStamps } from '@/domain/models/app/pages/export-node-stamp-service'
 import { hostComponentType } from '@/presentation/render/registry/island-host-attributes'
 import type { ComponentRenderer } from './component-dispatch-config'
+import type { ComponentOfType } from '@/domain/models/app/pages/components'
 import type { CSSProperties, ReactElement } from 'react'
 
 /** Seconds for one full loop when the author does not set `marqueeSpeed`. */
@@ -129,17 +130,19 @@ function renderPauseControl(labels: {
 }
 
 /** `marquee` renderer — see the module doc for the DOM contract. */
-export const marqueeComponent: ComponentRenderer = ({
+export const marqueeComponent: ComponentRenderer<'marquee'> = ({
   elementProps,
   component,
   renderedChildren,
   currentLang,
   languages,
 }) => {
-  const c = (component ?? {}) as Record<string, unknown>
-  const direction = typeof c['marqueeDirection'] === 'string' ? c['marqueeDirection'] : 'left'
-  const speed = typeof c['marqueeSpeed'] === 'number' ? c['marqueeSpeed'] : DEFAULT_SPEED_SECONDS
-  const gap = typeof c['marqueeGap'] === 'string' ? c['marqueeGap'] : undefined
+  const declared: Partial<ComponentOfType<'marquee'>> = component ?? {}
+  const direction =
+    typeof declared.marqueeDirection === 'string' ? declared.marqueeDirection : 'left'
+  const speed =
+    typeof declared.marqueeSpeed === 'number' ? declared.marqueeSpeed : DEFAULT_SPEED_SECONDS
+  const gap = typeof declared.marqueeGap === 'string' ? declared.marqueeGap : undefined
   const cloneHtml = stripCloneIdentity(
     renderedChildren.map((child) => renderToStaticMarkup(child)).join('')
   )
@@ -149,8 +152,8 @@ export const marqueeComponent: ComponentRenderer = ({
       data-component-type={hostComponentType(elementProps)}
       data-marquee-direction={direction}
       data-marquee-axis={resolveAxis(direction)}
-      data-marquee-pause-on-hover={c['pauseOnHover'] === true ? 'true' : undefined}
-      data-marquee-fade={c['marqueeFade'] === true ? 'true' : undefined}
+      data-marquee-pause-on-hover={declared.pauseOnHover === true ? 'true' : undefined}
+      data-marquee-fade={declared.marqueeFade === true ? 'true' : undefined}
       data-testid={elementProps['data-testid'] as string | undefined}
       id={elementProps['id'] as string | undefined}
       className={elementProps['className'] as string | undefined}
@@ -169,7 +172,7 @@ export const marqueeComponent: ComponentRenderer = ({
           />
         </div>
       </div>
-      {c['pauseControl'] === true &&
+      {declared.pauseControl === true &&
         renderPauseControl({
           pause: resolveInterpreterString('marquee.pause', currentLang, languages),
           resume: resolveInterpreterString('marquee.resume', currentLang, languages),

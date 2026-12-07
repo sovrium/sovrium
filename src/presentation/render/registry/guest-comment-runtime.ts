@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { EMAIL_PATTERN_SOURCE, MAX_EMAIL_LENGTH } from '@/domain/kernel/sanitize/email-validation'
 import { COMMENTS_FORM_READY_MARK } from '@/presentation/design/runtime-ready-marks'
 
 /**
@@ -23,7 +24,8 @@ import { COMMENTS_FORM_READY_MARK } from '@/presentation/design/runtime-ready-ma
  *    the form's `data-comments-refusal-email` message.
  *  - client-side `email` format check;
  *    renders inline the form's `data-comments-refusal-invalid-email`
- *    message when the value does not match the canonical `/.+@.+\..+/` shape.
+ *    message when the value is not an address by the kernel's `EMAIL_PATTERN`
+ *    (at most `MAX_EMAIL_LENGTH` characters).
  *  - `data-comments-refusal-comment` for an empty comment. Each message is
  *    resolved by the server in the page language; the English sentence is
  *    the fallback when the form carries none.
@@ -74,7 +76,7 @@ export const GUEST_COMMENT_FORM_RUNTIME = `(function () {
     var errors = [];
     if (name.length === 0) errors.push(refusal('name', 'Name is required'));
     if (emailRequired && email.length === 0) errors.push(refusal('email', 'Email is required'));
-    if (email.length > 0 && !/.+@.+\\..+/.test(email)) errors.push(refusal('invalid-email', 'Enter a valid email'));
+    if (email.length > 0 && !(email.length <= ${MAX_EMAIL_LENGTH} && new RegExp(${JSON.stringify(EMAIL_PATTERN_SOURCE)}).test(email))) errors.push(refusal('invalid-email', 'Enter a valid email'));
     if (content.length === 0) errors.push(refusal('comment', 'Comment is required'));
     for (var i = 0; i < errors.length; i++) showError(form, errors[i]);
     return errors.length === 0;

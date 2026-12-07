@@ -39,14 +39,15 @@ import { readStoredValues } from '@/domain/models/app/tables/stored-value-servic
 import { logError } from '@/infrastructure/logging'
 import { runDomainPromise, type DomainServices } from '@/infrastructure/logging/request-effect'
 import { resolvesApiKeySession } from '@/presentation/api/middleware/request-credential'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import { guardForTable, type GuardCaller, type RowLevelGuardContext } from './row-level-guard'
 import { rowStreamColumnsOf, type RowStreamColumns } from './subscription-payload'
 import type { StampSource } from './ordered-delivery'
 import type { UserSession } from '@/application/ports/contracts/user-session'
+import type { RecheckSweep } from '@/application/ports/services/live-connections'
 import type { App } from '@/domain/models/app'
 import type { RowReadAdmission } from '@/domain/models/app/tables/row-read-admission-service'
 import type { Table } from '@/domain/models/app/tables/table'
-import type { RecheckSweep } from '@/infrastructure/realtime/connection-counter'
 import type { Context } from 'hono'
 
 // ---------------------------------------------------------------------------
@@ -271,7 +272,7 @@ const sessionStandingOf = (
   // (`classify-config-change.ts`), so it restarts the server and drops every socket before
   // a stale `app` could keep a session standing. The census in
   // `classify-config-change.test.ts` fails if either key leaves that list.
-  const limits = sessionLimitsOf(app.auth, buildEnvLookup(app.env, process.env))
+  const limits = sessionLimitsOf(app.auth, buildEnvLookup(app.env, requestEnv(c)))
   return limits === undefined || isGuestSession(session.userId) || resolvesApiKeySession(c)
     ? undefined
     : () =>

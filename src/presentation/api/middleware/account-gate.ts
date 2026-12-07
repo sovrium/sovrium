@@ -157,6 +157,28 @@ export interface NetworkRefusal {
   readonly surface: string | undefined
 }
 
+/**
+ * The event for a credential a network rule ignored on `surface`: the account,
+ * the client address, the user agent and the surface, never the credential.
+ * The account gate builds it for a session or an API key, and `/mcp` and the
+ * OAuth profile endpoint for an OAuth access token
+ * (`runtime/oauth-caller-standing.ts`).
+ */
+export const networkRefusalOf = (
+  c: Context,
+  account: Pick<GateAccount, 'id' | 'email' | 'role'>,
+  surface: string | undefined
+): NetworkRefusal => ({
+  name: 'auth.network.refused',
+  outcome: 'failure',
+  userId: account.id,
+  email: account.email,
+  role: account.role,
+  clientAddress: getRequestClientIp(c),
+  userAgent: c.req.header('user-agent'),
+  surface,
+})
+
 /** The account a session envelope names, or `undefined`. */
 const accountOf = (result: unknown): GateAccount | undefined => {
   if (typeof result !== 'object' || result === null || !('user' in result)) return undefined
@@ -236,16 +258,7 @@ const admitFromHere = (
   const surfaces = surfacesOf(c.req.path, consoleBasePaths)
   if (allowedHere(rules, resolved, surfaces, getRequestClientIp(c))) return resolved
   logDebug('[account-gate] credential ignored outside its networks', { path: c.req.path })
-  refusedHere?.({
-    name: 'auth.network.refused',
-    outcome: 'failure',
-    userId: resolved.id,
-    email: resolved.email,
-    role: resolved.role,
-    clientAddress: getRequestClientIp(c),
-    userAgent: c.req.header('user-agent'),
-    surface: surfaces[0],
-  })
+  refusedHere?.(networkRefusalOf(c, resolved, surfaces[0]))
   dropCredential(c)
   return undefined
 }

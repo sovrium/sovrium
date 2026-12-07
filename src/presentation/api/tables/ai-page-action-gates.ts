@@ -25,8 +25,11 @@
  */
 
 import { Data, Effect } from 'effect'
-import { AiMemberUsageRepository } from '@/application/ports/repositories/ai/ai-member-usage-repository'
-import { admitMemberTurn, chargeMemberTurn } from '@/application/use-cases/agents/member-allowance'
+import {
+  admitMemberTurn,
+  memberTurnChargeOf,
+} from '@/application/use-cases/agents/member-allowance'
+import { chargeChatMessage } from '@/application/use-cases/ai/person-ai-rate-limit'
 import { getUserGroups } from '@/application/use-cases/tables/user-groups'
 import { getUserRole, getUserRoleColumn } from '@/application/use-cases/tables/user-role'
 import { ApiErrorCode } from '@/domain/models/api/error'
@@ -37,7 +40,6 @@ import {
 } from '@/domain/models/app/pages/page-ai-action-service'
 import { findTableByIdOrName } from '@/domain/models/app/tables/table-lookup-service'
 import { findViewByKey } from '@/domain/models/app/tables/views/view-read-service'
-import { checkUserChatRateLimit } from '@/infrastructure/ai/agents/chat-rate-limit'
 import { logError } from '@/infrastructure/logging/logger'
 import { errorBody, notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
@@ -99,7 +101,7 @@ const pageSessionOf = (c: Context, getSession: AiPageSessionReader | undefined) 
  */
 const agentFor = (app: App, name: string, table: Table): Agent | undefined => {
   const agent = app.agents?.find((candidate) => candidate.name === name)
-  return agent?.enabled !== false && agent?.tools?.tables.includes(table.name) === true
+  return agent?.enabled !== false && agent?.tools?.tables?.includes(table.name) === true
     ? agent
     : undefined
 }
@@ -157,7 +159,7 @@ export const aiCostRefusal = (c: Context, app: App, admitted: AdmittedAiAction) 
   Effect.gen(function* () {
     const { agent, reader } = admitted
     const { userId } = reader.session
-    const rate = checkUserChatRateLimit(userId)
+    const rate = yield* chargeChatMessage(userId)
     if (rate.limited) return rateLimitedResponse(c, rate.retryAfter)
     const perMember = agent.limits?.perMember
     if (perMember !== undefined) {
@@ -187,21 +189,14 @@ export const aiCostRefusal = (c: Context, app: App, admitted: AdmittedAiAction) 
  * The charge to her allowance of what the call cost, on the usage store the
  * request's services hold; `undefined` when the agent counts nobody's tokens.
  */
-export const aiMemberCharge = (admitted: AdmittedAiAction) =>
-  Effect.gen(function* () {
-    const perMember = admitted.agent.limits?.perMember
-    if (perMember === undefined) return undefined
-    const usage = yield* AiMemberUsageRepository
-    const member = {
-      agentName: admitted.agent.name,
-      perMember,
-      userId: admitted.reader.session.userId,
-    }
-    return (tokens: number): Effect.Effect<void> =>
-      chargeMemberTurn({ ...member, tokens }).pipe(
-        Effect.provideService(AiMemberUsageRepository, usage)
-      )
-  })
+export const aiMemberCharge = (admitted: AdmittedAiAction) => {
+  const perMember = admitted.agent.limits?.perMember
+  return memberTurnChargeOf(
+    perMember === undefined
+      ? undefined
+      : { agentName: admitted.agent.name, perMember, userId: admitted.reader.session.userId }
+  )
+}
 
 /** What a page AI call borrows from the agent: its prompt and its sampling settings, never its tools. */
 export const borrowedAgent = (agent: Agent) => ({

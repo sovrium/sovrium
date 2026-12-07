@@ -26,9 +26,10 @@
  * for sign-in: with no trusted proxy, a forged `X-Forwarded-For` buys no fresh
  * budget.
  *
- * The same budget covers the MCP endpoint wherever `MCP_MOUNT_PATH` mounts it
- * (its API-key path is the same lookup, its OAuth path an introspection call),
- * and page, `.md` twin and console requests that carry a credential — the
+ * The same budget covers the MCP endpoint wherever `MCP_MOUNT_PATH` mounts it,
+ * for every request that carries no token this server signed for it (the
+ * endpoint counts its own requests, see {@link mcpAddressCounterOf}), and
+ * page, `.md` twin and console requests that carry a credential — the
  * ones that make the page look a session up — every request for a page that
  * reads the app's data, credential or not (counted by the page pipeline, past
  * the anonymous page cache, `admitDataPageAtCeiling`), and every request to a short
@@ -62,6 +63,8 @@ import { getRateLimitWindowMs } from '@/presentation/api/auth/auth-route-utils'
 import { getRequestRateLimitKey } from '@/presentation/api/middleware/client-ip'
 import { carriesCredential } from '@/presentation/api/middleware/request-credential'
 import { rateLimitedResponse } from '@/presentation/api/runtime/rate-limit-response'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
+import type { ProcessEnvShape } from '@/application/ports/services/process-env'
 import type { App } from '@/domain/models/app'
 import type { Context, Hono, MiddlewareHandler, Next } from 'hono'
 
@@ -82,12 +85,20 @@ const counted = new WeakSet<Request>()
  */
 interface IpCeiling {
   readonly admit: (c: Context) => Response | undefined
+  /**
+   * Count a request once, whoever defers it, and answer the whole seconds to
+   * wait past the ceiling (nothing within it, or when it is not counted here).
+   */
+  readonly consume: (c: Context) => number | undefined
   readonly middleware: MiddlewareHandler
 }
 
-const createIpCeiling = (maxRequests: () => number): IpCeiling => {
+const createIpCeiling = (
+  maxRequests: (env: ProcessEnvShape) => number,
+  isDeferred: (c: Context) => boolean
+): IpCeiling => {
   const limiter = createSlidingWindowLimiter()
-  const admit = (c: Context): Response | undefined => {
+  const consume = (c: Context): number | undefined => {
     // A read a batch dispatched in process was counted with its batch, and a
     // page the app's own static build writes comes from no address.
     if (
@@ -99,14 +110,22 @@ const createIpCeiling = (maxRequests: () => number): IpCeiling => {
       return undefined
     }
     counted.add(c.req.raw)
+    const env = requestEnv(c)
     const { limited, retryAfter } = limiter.consume(getRequestRateLimitKey(c), {
-      windowMs: getRateLimitWindowMs(),
-      maxRequests: maxRequests(),
+      windowMs: getRateLimitWindowMs(env),
+      maxRequests: maxRequests(env),
     })
-    return limited ? rateLimitedResponse(c, retryAfter) : undefined
+    return limited ? Math.max(1, retryAfter) : undefined
+  }
+  // A request whose route counts it itself, in its own order, passes the mounts.
+  const admit = (c: Context): Response | undefined => {
+    if (isDeferred(c)) return undefined
+    const retryAfter = consume(c)
+    return retryAfter === undefined ? undefined : rateLimitedResponse(c, retryAfter)
   }
   return {
     admit,
+    consume,
     middleware: async (c: Context, next: Next) => {
       const refused = admit(c)
       if (refused !== undefined) return refused
@@ -118,20 +137,33 @@ const createIpCeiling = (maxRequests: () => number): IpCeiling => {
 const ceilings = new WeakMap<object, IpCeiling>()
 
 /**
+ * The requests each server's routes count themselves (see
+ * {@link mcpAddressCounterOf}), registered at boot and read per request.
+ */
+const deferrals = new WeakMap<object, ReadonlyArray<(c: Context) => boolean>>()
+
+/**
  * The ONE ceiling of the server `hono` belongs to, created on first use with
  * `maxRequests` (`API_IP_RATE_LIMIT` when absent).
  */
-const ipCeilingOf = (hono: Readonly<Hono>, maxRequests?: () => number): IpCeiling => {
+const ipCeilingOf = (
+  hono: Readonly<Hono>,
+  maxRequests?: (env: ProcessEnvShape) => number
+): IpCeiling => {
   const existing = ceilings.get(hono)
   if (existing !== undefined) return existing
-  const created = createIpCeiling(maxRequests ?? (() => resolveApiIpRateLimit(process.env)))
+  const created = createIpCeiling(maxRequests ?? resolveApiIpRateLimit, (c) =>
+    (deferrals.get(hono) ?? []).some((deferred) => deferred(c))
+  )
   ceilings.set(hono, created)
   return created
 }
 
 /** The ceiling's guard, for a mount. */
-const ceilingOf = (hono: Readonly<Hono>, maxRequests?: () => number): MiddlewareHandler =>
-  ipCeilingOf(hono, maxRequests).middleware
+const ceilingOf = (
+  hono: Readonly<Hono>,
+  maxRequests?: (env: ProcessEnvShape) => number
+): MiddlewareHandler => ipCeilingOf(hono, maxRequests).middleware
 
 /** The first segment of every `/api/<segment>/…` path a route or guard is registered under. */
 const ENGINE_SEGMENT = /^\/api\/([^/:*]+)\//
@@ -202,8 +234,11 @@ export const applyApiIpCeiling = <T extends Hono>(
   hono: T,
   app: App,
   authConfigured: boolean,
-  /** The requests one address may make per window; `API_IP_RATE_LIMIT` when absent. */
-  maxRequests?: () => number
+  /**
+   * The requests one address may make per window, read from the request's
+   * environment; `API_IP_RATE_LIMIT` when absent.
+   */
+  maxRequests?: (env: ProcessEnvShape) => number
 ): T => {
   const ceiling = ceilingOf(hono, maxRequests)
   const marked = declaresTelemetryProtocol(app.automations, 'sentry')
@@ -227,13 +262,30 @@ export const applyApiIpCeiling = <T extends Hono>(
   )
 }
 
+/** The methods the MCP endpoint answers (Hono answers `HEAD` with the `GET` route). */
+const MCP_METHODS: ReadonlySet<string> = new Set(['POST', 'GET', 'HEAD', 'DELETE'])
+
 /**
- * Mount the ceiling on the MCP endpoint, `POST` and `GET`, ahead of its
- * credential check. A mount under `/api/` was already counted there and
- * passes through.
+ * The MCP endpoint's own count against the ceiling, wherever `MCP_MOUNT_PATH`
+ * mounts it (under `/api/` included). Every other mount lets a request to it
+ * pass uncounted, because the endpoint counts in its own order: a request
+ * carrying a token this server signed for it is never counted against its
+ * address (it spends its account's MCP budget instead), and one carrying no
+ * valid token is (`mcp/request-gate.ts`). Answers the whole seconds to wait
+ * once the address is past the ceiling, for the endpoint's own refusal shape.
  */
-export const applyMcpIpCeiling = <T extends Hono>(hono: T, mountPath: string): T =>
-  hono.on(['POST', 'GET'], mountPath, ceilingOf(hono)) as T
+export const mcpAddressCounterOf = (
+  hono: Readonly<Hono>,
+  mountPath: string
+): ((c: Context) => number | undefined) => {
+  // The exact path the routes match (Hono is strict about a trailing slash), so
+  // a request no MCP route answers is never let past the other mounts uncounted.
+  const isMcpRequest = (c: Context): boolean =>
+    MCP_METHODS.has(c.req.method) && c.req.path === mountPath
+  deferrals.set(hono, [...(deferrals.get(hono) ?? []), isMcpRequest])
+  const ceiling = ipCeilingOf(hono)
+  return (c) => ceiling.consume(c)
+}
 
 /**
  * Mount the ceiling ahead of a route outside `/api/*` that looks a token from

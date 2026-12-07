@@ -9,6 +9,7 @@ import { isAdminEquivalent } from '@/domain/models/app/auth/roles/role'
 import { WALLET_SIGN_IN_PATH } from '@/domain/models/app/auth/wallet-sign-in-service'
 import { deleteShareEntriesNaming } from '@/infrastructure/database/account-purge-share-entries'
 import { inReadWriteTransaction } from '@/infrastructure/database/read-write-sweep'
+import { endConnectionsOn } from '@/infrastructure/database/repositories/auth/oauth-connection-repository-live'
 import { logError } from '@/infrastructure/logging/logger'
 import {
   guardCreatedAccount,
@@ -284,10 +285,14 @@ export function buildDatabaseHooks(
       update: refusingPlaceholderAddress(emailVerifiedHooks(hookContext)),
       // Whatever road removes the account (an admin, the person herself, the
       // scheduled purge), the share entries that named her as a record's
-      // recipient go with it: they hold her address.
+      // recipient go with it: they hold her address. Her connections to OAuth
+      // clients end first, by the statements every other ending runs, while the
+      // tokens still name her: once the row goes, a stored access token keeps
+      // no account (`ON DELETE SET NULL`) and nothing could find it again.
       delete: {
         before: async (user: Readonly<{ id: string; email?: string | null }>): Promise<void> => {
           const { database } = hookContext
+          await endConnectionsOn(database.client, database.dialect, user.id)
           await inReadWriteTransaction(database, (tx) =>
             deleteShareEntriesNaming(
               { tx, dialect: database.dialect },

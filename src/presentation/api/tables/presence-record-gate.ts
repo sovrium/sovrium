@@ -5,9 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { Effect } from 'effect'
-import { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
-import { readerRowsOf } from '@/application/use-cases/tables/row-read-admission'
+import { readLiveRowByParam, readerRowsOf } from '@/application/use-cases/tables/row-read-admission'
 import { isGroupReference, stripGroupPrefix } from '@/domain/models/app/auth/groups/group-reference'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
 import {
@@ -61,16 +59,7 @@ async function findLiveRecord(
   tableName: string,
   lookup: { readonly paramField: string; readonly paramValue: string }
 ): Promise<Readonly<Record<string, unknown>> | undefined> {
-  const { paramField, paramValue } = lookup
-  const found = await runOnRequest(
-    c,
-    Effect.gen(function* () {
-      const repo = yield* DataSourceRepository
-      return yield* repo.fetchSingleRecord(tableName, paramField, paramValue, {
-        liveOnly: true,
-      })
-    })
-  )
+  const found = await runOnRequest(c, readLiveRowByParam(tableName, lookup))
   if (found._tag === 'Success') return found.success
   // A read that fails refuses the stream, exactly as a missing record does —
   // logged, so a reader the rules admit is never refused without a trace.

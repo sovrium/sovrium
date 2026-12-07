@@ -206,7 +206,7 @@ export function withChannelFilter(
   table: ChannelTable,
   restricted: ReadonlySet<string>
 ): Component {
-  const props = component.props as Readonly<Record<string, unknown>> | undefined
+  const { props } = component
   if (props === undefined || !(CHANNEL_FILTER in props || CHANNEL_SEARCH in props)) return component
   const { [CHANNEL_FILTER]: marked, [CHANNEL_SEARCH]: _term, ...rest } = props
   const published = marked ?? []
@@ -236,7 +236,7 @@ export function channelSearchOf(
   component: Component,
   { table, restricted, translatable }: SearchedTable
 ): PageSearchValue | undefined {
-  const term = (component.props as Readonly<Record<string, unknown>> | undefined)?.[CHANNEL_SEARCH]
+  const term = component.props?.[CHANNEL_SEARCH]
   return typeof term === 'string'
     ? pageSearchOf(table, term, { restricted, translatable })
     : undefined

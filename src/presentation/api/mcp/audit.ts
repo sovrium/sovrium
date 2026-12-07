@@ -41,27 +41,29 @@
  */
 
 import { Effect } from 'effect'
-import {
-  McpAuditRepository,
-  TOOL_CALL_LEDGER_COLUMNS,
-} from '@/application/ports/repositories/mcp/mcp-audit-repository'
-import { McpInternalsRepository } from '@/application/ports/repositories/mcp/mcp-internals-repository'
+import { TOOL_CALL_LEDGER_COLUMNS } from '@/application/ports/repositories/mcp/mcp-audit-repository'
+import { listInternalColumns } from '@/application/use-cases/mcp/internal-table-reads'
+import { listMcpToolCalls, recordMcpToolCall } from '@/application/use-cases/mcp/tool-call-ledger'
 import {
   InternalTableRegistry,
   type InternalTableEntry,
 } from '@/domain/models/app/tables/internal-tables'
 import { logError } from '@/infrastructure/logging/logger'
 import { runOnDomain } from '@/infrastructure/logging/request-effect'
-import { isAdminTierCaller } from '@/presentation/api/mcp/auth'
+import { isAdminTierCaller } from '@/presentation/api/mcp/caller-tier'
 import {
   isRefusedValue,
   parseInternalListArguments,
   WHERE_VALUE_REFUSAL,
 } from './internal-list-arguments'
-import { withheldLedgerEntry } from './ledger-withholding'
+import { withheldLedgerEntry, withWriteOnlyValuesMasked } from './ledger-withholding'
 import { toolFailure, toolSuccess, type McpToolResult } from './tool-call-helpers'
+import type { McpAuditRepository } from '@/application/ports/repositories/mcp/mcp-audit-repository'
+import type { McpInternalsRepository } from '@/application/ports/repositories/mcp/mcp-internals-repository'
+import type { App } from '@/domain/models/app'
 import type { DomainContext } from '@/infrastructure/logging/request-effect'
-import type { McpCaller, McpCallerRole } from '@/presentation/api/mcp/auth'
+import type { McpCaller } from '@/presentation/api/mcp/auth'
+import type { McpCallerRole } from '@/presentation/api/mcp/caller-tier'
 
 // ---------------------------------------------------------------------------
 // Audit row insert
@@ -107,25 +109,24 @@ const insertAuditRow = async (
     readonly callerRole: McpCallerRole
     readonly callerId: string
     readonly callerType: 'oauth' | 'token'
+    readonly oauthClientId: string | undefined
     readonly toolName: string
     readonly inputArgs: Record<string, unknown>
     readonly outcome: DispatchOutcome
     readonly latencyMs: number
   }
 ): Promise<void> => {
-  const write = Effect.gen(function* () {
-    const repository = yield* McpAuditRepository
-    yield* repository.recordToolCall({
-      toolName: entry.toolName,
-      callerType: entry.callerType,
-      callerId: entry.callerId,
-      callerRole: entry.callerRole,
-      inputArgs: entry.inputArgs,
-      result: entry.outcome.result,
-      errorMessage: entry.outcome.errorMessage,
-      errorCode: entry.outcome.errorCode,
-      latencyMs: entry.latencyMs,
-    })
+  const write = recordMcpToolCall({
+    toolName: entry.toolName,
+    callerType: entry.callerType,
+    callerId: entry.callerId,
+    callerRole: entry.callerRole,
+    oauthClientId: entry.oauthClientId,
+    inputArgs: entry.inputArgs,
+    result: entry.outcome.result,
+    errorMessage: entry.outcome.errorMessage,
+    errorCode: entry.outcome.errorCode,
+    latencyMs: entry.latencyMs,
   }).pipe(
     Effect.tapCause((cause) =>
       Effect.sync(() => logError('[mcp-audit] failed to persist tool-call audit row', cause))
@@ -170,6 +171,8 @@ const deriveCallerIdentity = (
 
 export interface AuditDispatchInput {
   readonly auditEnabled: boolean
+  /** The app whose `writeOnly` fields the ledger never keeps a value of. */
+  readonly app: App
   /** The resolved domain services this dispatch runs on. */
   readonly domainContext: DomainContext
   readonly caller: McpCaller
@@ -209,7 +212,7 @@ export const auditedToolsCallDispatch = async (
   const recorded =
     input.withholdAnswer === true
       ? withheldLedgerEntry(input.args, settled.outcome)
-      : { inputArgs: input.args, outcome: settled.outcome }
+      : withWriteOnlyValuesMasked(input.app, input.args, settled.outcome)
 
   // The `await` here is intentional: it ensures the audit row is committed
   // before the response leaves the handler so a subsequent `executeQuery`
@@ -220,6 +223,7 @@ export const auditedToolsCallDispatch = async (
     callerRole: input.caller.role,
     callerId: identity.callerId,
     callerType: identity.callerType,
+    oauthClientId: input.caller.oauthClientRowId,
     toolName: input.toolName,
     inputArgs: recorded.inputArgs,
     outcome: recorded.outcome,
@@ -280,7 +284,7 @@ const runDispatchToOutcome = async (
 // routed to `handleAuditListCall` (below) BEFORE the generic internals
 // dispatcher claims it — because that dispatcher answers `SELECT *`, and
 // `ai_tool_calls` declares `denylistFields: []`, so it would put `session_id`
-// and `request_id` on the wire. The 12-column projection below is the whole
+// and `request_id` on the wire. The 13-column projection below is the whole
 // point of the ordering, and an AI MCP audit spec pins it.
 //
 // It is NOT an anti-recursion gate: the constraint is about data exposure, not
@@ -350,13 +354,7 @@ export const handleAuditListCall = async (input: {
   }
 
   const projected = new Set<string>(TOOL_CALL_LEDGER_COLUMNS)
-  const catalogue = await readLedger(
-    input.domainContext,
-    Effect.gen(function* () {
-      const repository = yield* McpInternalsRepository
-      return yield* repository.listColumns(LEDGER_ENTRY)
-    })
-  )
+  const catalogue = await readLedger(input.domainContext, listInternalColumns(LEDGER_ENTRY))
   // `toolFailure` throws the JSON-RPC error, so the refusal is raised OUTSIDE
   // `readLedger`, whose catch would otherwise turn it into -32603.
   const parsed = parseInternalListArguments(
@@ -366,12 +364,6 @@ export const handleAuditListCall = async (input: {
   )
   if (parsed._tag === 'Invalid') return toolFailure(-32_602, parsed.message)
 
-  const rows = await readLedger(
-    input.domainContext,
-    Effect.gen(function* () {
-      const repository = yield* McpAuditRepository
-      return yield* repository.listToolCalls(parsed.query)
-    })
-  )
+  const rows = await readLedger(input.domainContext, listMcpToolCalls(parsed.query))
   return toolSuccess(rows)
 }

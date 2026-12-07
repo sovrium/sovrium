@@ -22,6 +22,7 @@ import type {
   AuthDatabaseError,
   UserBanState,
 } from '@/application/ports/repositories/auth/auth-repository'
+import type { OAuthConnectionRecord } from '@/application/ports/repositories/auth/oauth-connection-repository'
 import type { AdminRoleResolvable } from '@/domain/models/app/auth/roles'
 
 /**
@@ -53,6 +54,18 @@ export type RailedWrite<A> =
   | { readonly _tag: 'NotApplied' }
   /** The write stands. `previous` is what it replaced. */
   | { readonly _tag: 'Written'; readonly previous: A }
+
+/**
+ * A railed ban: a {@link RailedWrite} whose `Written` also names the OAuth
+ * client connections the ban ended, for the audit trail.
+ */
+export type RailedBan =
+  | Exclude<RailedWrite<undefined>, { readonly _tag: 'Written' }>
+  | {
+      readonly _tag: 'Written'
+      readonly previous: undefined
+      readonly endedConnections: ReadonlyArray<OAuthConnectionRecord>
+    }
 
 /** An account with no readable ban columns is restored as not banned. */
 const NOT_BANNED: UserBanState = { banned: false, banReason: null }
@@ -135,7 +148,7 @@ export const banUnderLastAdminRail = (
   userId: string,
   reason: string | undefined,
   app: AdminRoleResolvable
-): Effect.Effect<RailedWrite<undefined>, never, AuthRepository> =>
+): Effect.Effect<RailedBan, never, AuthRepository> =>
   Effect.gen(function* () {
     const repo = yield* AuthRepository
     const role = yield* readUserRoleById(userId)
@@ -164,18 +177,19 @@ export const banUnderLastAdminRail = (
       )
       if (refusal !== undefined) return { _tag: 'Refused', message: refusal } as const
     }
-    // The ban stands: the account is signed out everywhere, as an administrator's
-    // ban does. Only now, so a refused ban ends nothing.
-    yield* repo.endUserSessions(userId).pipe(
+    // The ban stands: the account is signed out everywhere and its OAuth client
+    // connections end, as an administrator's ban does. Only now, so a refused
+    // ban ends nothing.
+    const endedConnections = yield* repo.endUserSessions(userId).pipe(
       Effect.tapCause((cause) =>
         Effect.sync(() => {
-          logError('[auth] a ban stood but its sessions could not be ended', cause)
+          logError('[auth] a ban stood but its sessions or connections could not be ended', cause)
         })
       ),
-      // effect-swallow: logged above; the ban stands and refuses every new sign-in and API key, so the step reports the ban it made.
-      Effect.ignore
+      // effect-swallow: logged above; the ban stands and refuses every new sign-in, API key and OAuth access token while it does, so the step reports the ban it made. A connection left standing here outlives a later unban, which the log is the operator's cue to end by hand.
+      Effect.orElseSucceed((): ReadonlyArray<OAuthConnectionRecord> => [])
     )
-    return { _tag: 'Written', previous: undefined } as const
+    return { _tag: 'Written', previous: undefined, endedConnections } as const
   }).pipe(Effect.withSpan('auth.ban-under-last-admin-rail'))
 
 /**

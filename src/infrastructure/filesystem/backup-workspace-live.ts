@@ -27,6 +27,7 @@ import {
   BackupWorkspace,
   type BackupArchiveEntry,
 } from '@/application/ports/services/backup-workspace'
+import { parseJsonRecord } from '@/domain/kernel/format/json-text'
 import {
   dropRestoredObjects,
   inspectPostgresTarget,
@@ -254,15 +255,8 @@ const writeOne = async (path: string, bytes: Uint8Array, mode: number | undefine
 const lockedByLiveServer = async (lockDirectory: string): Promise<boolean> => {
   const content = await readIfExists(lockFilePathIn(lockDirectory))
   if (content === undefined) return false
-  const pid = ((): number | undefined => {
-    try {
-      const parsed = JSON.parse(new TextDecoder().decode(content)) as { readonly pid?: unknown }
-      return typeof parsed.pid === 'number' ? parsed.pid : undefined
-    } catch {
-      return undefined
-    }
-  })()
-  return pid !== undefined && isProcessRunning(pid)
+  const pid = parseJsonRecord(content)?.['pid']
+  return typeof pid === 'number' && isProcessRunning(pid)
 }
 
 const loadGraph = async (configPath: string) => {

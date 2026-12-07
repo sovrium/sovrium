@@ -36,6 +36,7 @@ import { parsePositiveIntEnv } from '@/domain/models/process-env/positive-int-en
 import { createSlidingWindowLimiter } from '@/infrastructure/process/sliding-window-limiter'
 import { getRequestRateLimitKey } from '@/presentation/api/middleware/client-ip'
 import { rateLimitedResponse } from '@/presentation/api/runtime/rate-limit-response'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import type { App } from '@/domain/models/app'
 import type { Context } from 'hono'
 
@@ -67,10 +68,10 @@ export const createAiAnonRateLimit = (): AiAnonRateLimit => {
   const limiter = createSlidingWindowLimiter()
   return (c, app, surface) => {
     if (app?.auth !== undefined && surface !== 'embed') return undefined
-    const maxRequests = parsePositiveIntEnv(process.env['AI_ANON_RATE_LIMIT']) ?? DEFAULT_ANON_LIMIT
+    const env = requestEnv(c)
+    const maxRequests = parsePositiveIntEnv(env['AI_ANON_RATE_LIMIT']) ?? DEFAULT_ANON_LIMIT
     const windowMs =
-      (parsePositiveIntEnv(process.env['AI_ANON_RATE_WINDOW']) ?? DEFAULT_ANON_WINDOW_SECONDS) *
-      1000
+      (parsePositiveIntEnv(env['AI_ANON_RATE_WINDOW']) ?? DEFAULT_ANON_WINDOW_SECONDS) * 1000
     const { limited, retryAfter } = limiter.consume(`${surface}:${getRequestRateLimitKey(c)}`, {
       windowMs,
       maxRequests,

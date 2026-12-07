@@ -96,9 +96,6 @@ views:
     sorts:
       - { field: remaining, direction: asc }
 
-# The assistant may read the budget lines, as the person asking may.
-aiAccess: true
-
 # Everyone signed in reads the budgets, so a member knows what is left before
 # spending; only an admin sets or changes them.
 permissions:

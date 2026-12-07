@@ -24,6 +24,7 @@ import {
   type AuthDatabaseError,
 } from '@/application/ports/repositories/auth/auth-repository'
 import { TableRepository } from '@/application/ports/repositories/tables/table-repository'
+import { ProcessEnv } from '@/application/ports/services/process-env'
 import { projectionsWithRows } from '@/application/use-cases/ai/status-projection'
 import { shapeRecordsForReader } from '@/application/use-cases/tables/read-record-programs'
 import { asReaderRow, readingOfRecords } from '@/application/use-cases/tables/rows-as-reader-reads'
@@ -360,13 +361,14 @@ export const buildReadOutput = (
   Effect.gen(function* () {
     const { app, tableName, fields } = context
     const reader = yield* readerOfRun(app, context.access, context.automation)
+    const env = yield* ProcessEnv
     const config = {
       app,
       tableName,
       session: reader.session,
       userRole: reader.role,
       userGroups: reader.groups ?? [],
-      origin: attachmentOrigin(process.env),
+      origin: attachmentOrigin(env),
       readsWriteOnly: keepsWriteOnly(context.access, context.automation),
       // An automation acts for the app: it reads a masked value as stored; a read model never.
       readsProtected: context.automation.readsMasked !== true,

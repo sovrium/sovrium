@@ -34,7 +34,7 @@ export const AgentSchema = Schema.Struct({
   /** Human-in-the-loop approval workflow configuration */
   approval: Schema.optional(AgentApprovalSchema),
 
-  /** Tool allowlist defining which tables and actions the agent can access */
+  /** What an unattended run may use; in a chat the agent uses the person's tables */
   tools: Schema.optional(AgentCapabilitiesSchema),
 
   /** Rate limits, token budgets, and concurrency caps */

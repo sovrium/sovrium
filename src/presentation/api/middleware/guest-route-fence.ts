@@ -43,6 +43,11 @@ export const GUEST_ENGINE_ROUTES: Readonly<Record<string, GuestRouteRule>> = {
   'GET /api/account/lists/:list': allowed(
     "her own sessions, passkeys and keys, each read through the auth library's endpoint, whose own fence answers a guest none; the members and invitations lists need an administrator"
   ),
+  'GET /api/account/connected-apps': allowed('the AI clients connected to her own account'),
+  'DELETE /api/account/connected-apps/:id': allowed('ending one of her own connections'),
+  'PATCH /api/account/connected-apps/:id': allowed(
+    'changing what one of her own connections may do'
+  ),
   'POST /api/account/avatar': fenced('a file upload: not until she signs up'),
   'DELETE /api/account/avatar': fenced('the picture she cannot upload'),
   'POST /api/account/purge-due': fenced("an internal scheduler trigger, never a person's"),
@@ -70,6 +75,8 @@ export const GUEST_ENGINE_ROUTES: Readonly<Record<string, GuestRouteRule>> = {
   'POST /api/auth/access-requests/email': fenced("an approver's decision link"),
   'POST /api/auth/oauth2/introspect': fenced('an OAuth client'),
   'GET /api/auth/oauth2/authorize': fenced('an OAuth consent'),
+  'GET /api/auth/oauth2/get-consent': allowed('an unknown address for every caller'),
+  'GET /api/auth/error': allowed('the page a failed connection ends on, which writes nothing'),
   'GET /api/auth/oauth2/userinfo': fenced('an OAuth client'),
   'POST /api/auth/oauth2/userinfo': fenced('an OAuth client'),
   'GET /api/auth/organization/list-teams': fenced('not a member until she signs up'),

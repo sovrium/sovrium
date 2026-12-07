@@ -27,6 +27,7 @@ import {
 import { readXlsxForImport } from '@/application/use-cases/automations/action-handlers/file/xlsx-cell-formats'
 import { readZipDirectory } from '@/application/use-cases/automations/action-handlers/file/zip-read'
 import { refuse } from '@/cli/commands/app-prelude'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import {
   adaptWebflowCollectionCsv,
   adaptZapierTablesCsv,
@@ -86,15 +87,6 @@ export interface SourceRead {
 /** The ZIP entries a probe may list: a page export is never this large. */
 const MAX_ZIP_ENTRIES = 50_000
 
-const parseJson = (bytes: Uint8Array): unknown => {
-  try {
-    return JSON.parse(new TextDecoder().decode(bytes)) as unknown
-  } catch {
-    // Not JSON: detection simply finds no JSON-shaped tool.
-    return undefined
-  }
-}
-
 const zipEntriesOf = (bytes: Uint8Array): readonly string[] | undefined => {
   const directory = readZipDirectory(bytes)
   if (directory === undefined || directory.length > MAX_ZIP_ENTRIES) return undefined
@@ -116,7 +108,7 @@ const detectedTools = (input: ImportInput): readonly ImportSourceTool[] => {
   const bytes = raw?.bytes ?? new Uint8Array()
   return detectImportTools({
     extension,
-    ...(extension === '.json' ? { json: parseJson(bytes) } : {}),
+    ...(extension === '.json' ? { json: parseJsonText(bytes) } : {}),
     ...(extension === '.zip' ? { zipEntries: zipEntriesOf(bytes) ?? [] } : {}),
     ...(extension === '.csv' ? { csvHeader: csvHeaderOf(bytes) } : {}),
   })
@@ -199,7 +191,7 @@ const readJotform = (input: ImportInput): SourceRead =>
       )
 
 const readN8nFiles = (input: ImportInput): SourceRead => {
-  const documents = [...input.raw.values()].map(parseJson)
+  const documents = [...input.raw.values()].map((bytes) => parseJsonText(bytes))
   if (documents.some((document) => document === undefined)) {
     return refuse(`Error: "${input.display}" cannot be read as an n8n export: it is not JSON.`)
   }
@@ -211,7 +203,7 @@ const readN8nFiles = (input: ImportInput): SourceRead => {
 const readMake = (input: ImportInput): SourceRead => {
   const documents = [...input.raw.entries()].map(([path, bytes]) => ({
     path,
-    json: parseJson(bytes),
+    json: parseJsonText(bytes),
   }))
   if (documents.some((document) => document.json === undefined)) {
     return refuse(`Error: "${input.display}" cannot be read as a Make blueprint: it is not JSON.`)
@@ -225,7 +217,7 @@ const readMake = (input: ImportInput): SourceRead => {
 /** A Retool workflow "Export to JSON" file; the Retool API never returns a workflow's blocks. */
 const readRetoolWorkflow = (input: ImportInput): SourceRead => {
   const raw = firstRaw(input)
-  const read = adaptRetoolWorkflow(raw === undefined ? undefined : parseJson(raw.bytes))
+  const read = adaptRetoolWorkflow(raw === undefined ? undefined : parseJsonText(raw.bytes))
   return read === undefined
     ? refuse(
         `Error: "${input.display}" is not a Retool workflow export.\n\n` +
@@ -238,7 +230,7 @@ const readRetoolWorkflow = (input: ImportInput): SourceRead => {
 const parsedRaw = (input: ImportInput): ReadonlyMap<string, unknown> =>
   new Map(
     [...input.raw.entries()].map(([path, bytes]) => {
-      const parsed = parseJson(bytes)
+      const parsed = parseJsonText(bytes)
       return parsed === undefined
         ? refuse(`Error: "${input.display}/${path}" is not the JSON the fetch wrote.`)
         : ([path, parsed] as const)

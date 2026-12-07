@@ -27,6 +27,7 @@ import {
   type OutgoingSms,
   type SmsConnection,
 } from '@/application/ports/services/sms-sender'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { guardedFetch, guardedText } from '@/infrastructure/egress/guarded-fetch'
 
 /** One provider call, headers included. */
@@ -70,16 +71,9 @@ export const twilioAnswer = (
       readonly reason: 'budget-exhausted' | 'failed'
       readonly message: string
     } => {
-  const parsed = ((): Readonly<Record<string, unknown>> => {
-    try {
-      const value: unknown = JSON.parse(text)
-      return typeof value === 'object' && value !== null
-        ? (value as Readonly<Record<string, unknown>>)
-        : {}
-    } catch {
-      return {}
-    }
-  })()
+  const value = parseJsonText(text)
+  const parsed: Readonly<Record<string, unknown>> =
+    typeof value === 'object' && value !== null ? (value as Readonly<Record<string, unknown>>) : {}
   if (status >= 200 && status < 300) {
     return { ok: true, id: typeof parsed['sid'] === 'string' ? parsed['sid'] : '' }
   }

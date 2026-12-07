@@ -29,6 +29,10 @@
 
 import { currentRealtimeHub } from './current-realtime-hub'
 import type { ChannelRegistry } from './channel-manager'
+import type {
+  PresenceAddress,
+  PresenceMembership,
+} from '@/application/ports/services/realtime-channels'
 import type { RealtimePresenceEntry } from '@/domain/models/api/realtime/realtime'
 
 /**
@@ -46,23 +50,6 @@ interface TrackedEntry {
   readonly entry: RealtimePresenceEntry
   /** Epoch ms of the entry's join / last heartbeat — drives stale cleanup. */
   lastSeen: number
-}
-
-/** Which entry of which page: what one joined connection is known by. */
-export interface PresenceAddress {
-  readonly appId: string
-  readonly connectionId: string
-  readonly pagePath: string
-}
-
-/** One joined connection: what it sees on joining, and how it stays and goes. */
-export interface PresenceMembership {
-  /** The page's entries AFTER the join, the joining connection's own included. */
-  readonly snapshot: readonly RealtimePresenceEntry[]
-  /** Refresh the entry's `lastSeen`, so a connection still there is not reaped. */
-  readonly touch: () => void
-  /** Deregister the entry and broadcast its `leave`. Leaving twice does nothing. */
-  readonly leave: () => void
 }
 
 /** One hub's presence entries. */

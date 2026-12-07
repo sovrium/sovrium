@@ -60,6 +60,7 @@ None of these stops the server:
 - **`TRUSTED_PROXY_HOPS` set on a loopback server with no public `BASE_URL`**: it still behaves as local. Set `BASE_URL`.
 - **An `https` `BASE_URL` without `TRUSTED_PROXY_HOPS`**: every visitor shares the proxy's address for rate limits. Set `TRUSTED_PROXY_HOPS`.
 - **Password sign-in with no mail transport on a public origin**: `Email sending disabled`, since resets cannot be delivered.
+- **A multi-language app with no `BASE_URL`**: pages without an absolute `canonical` publish no `hreflang` alternates. Set `BASE_URL`. A `sovrium dev` session leaves this row out.
 
 A loopback server with neither variable set answers only names pointing at the machine (`localhost`, `127.0.0.1`, `[::1]`, its bind address, `*.localhost`) and `404` to others. The first request under another name, or over `https`, logs a warning naming both variables.
 
@@ -105,6 +106,16 @@ Widen the guard, or use `respondImmediately`, for a slow-by-design `GET`, such a
 ## A memory limit
 
 On Linux, the heap is sized against the container or unit limit (`MemoryMax=`), which covers the whole process. On a small limit, lower `ECO_PAGE_CACHE_MAX_MB` and set `BUN_JSC_forceRAMSize` to about three quarters of the limit in bytes (`402653184` under 512 MiB). Code steps share the limit. See **Database Infrastructure**, "Running in a small container".
+
+## Housekeeping lines
+
+A sweep logs a line only when it deleted something, or when it failed. At boot, one line names the minute of the hour your app's hourly jobs run at, and which of them it has:
+
+```text
+[scheduler] hourly maintenance runs at minute 17 of each hour (form drafts, account purge)
+```
+
+Form drafts appear when a form saves drafts, the failure roll-up when the app has automations, the account purge when it has `auth`. An app with none of them prints no such line.
 
 ## JSON logs
 

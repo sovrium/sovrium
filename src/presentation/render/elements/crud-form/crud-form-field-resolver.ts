@@ -41,11 +41,11 @@ import type { FieldType } from '@/domain/models/app/tables/fields'
  * field is omitted from the write.
  */
 function declaredDefaultOf(
-  tableField: { readonly type: string },
+  tableField: Readonly<Record<string, unknown>> & { readonly type: string },
   fieldType: string
 ): string | number | boolean | undefined {
   if (!showsDeclaredDefault(fieldType)) return undefined
-  const value = (tableField as Record<string, unknown>)['default']
+  const value = tableField['default']
   if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
     return value
   }
@@ -78,8 +78,7 @@ type FieldTypePassthrough = {
   readonly format?: string
 }
 
-function extractFieldTypePassthrough(tableField: unknown): FieldTypePassthrough {
-  const f = tableField as Record<string, unknown>
+function extractFieldTypePassthrough(f: Readonly<Record<string, unknown>>): FieldTypePassthrough {
   return {
     // Not a display concern: `format` is what tells the submit pipeline that
     // this column carries a CHECK an untouched '' would fail.
@@ -271,7 +270,7 @@ export function resolveFieldDef(
   // is harmless because the field renderer reads it conditionally.
   const richTextBucket = tableField.type === 'rich-text' ? imageBucket : undefined
   // maxFileSize, allowedFileTypes and bucket are defined on the table column.
-  const tf = tableField as Record<string, unknown>
+  const tf = tableField
   const maxFileSize = resolveMaxFileSize(tf)
   const allowedFileTypes = resolveAllowedFileTypes(tf)
   const attachmentBucket = resolveAttachmentBucket(tableField.type, tf)

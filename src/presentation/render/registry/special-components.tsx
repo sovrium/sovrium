@@ -219,7 +219,7 @@ function extractListProps(elementProps: Record<string, unknown>): {
   // every marker, not just those. A list bound to a data source also carries
   // `_record`, `_readOnly` and the `_list*` / `_search*` families, and naming
   // five keys here left the rest of them on the `<ul>`.
-  const domProps = omitInternalMarkers(elementProps) as Record<string, unknown>
+  const domProps = omitInternalMarkers(elementProps)
   return {
     domProps,
     dataSourceBound: _dataSourceBound as boolean | undefined,

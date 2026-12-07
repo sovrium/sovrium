@@ -6,6 +6,7 @@
  */
 
 import { sql } from 'drizzle-orm'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { executeRawTypedOn } from '@/infrastructure/database/sql/dialect-execute'
 import { type RawSqlRunner } from './dialect-execute'
 import type { Dialect } from '../drizzle/layer'
@@ -70,12 +71,8 @@ export const isMissingUserAccessTable = (error: unknown): boolean =>
 export const toRecordIdList = (value: unknown): readonly string[] => {
   if (Array.isArray(value)) return value as readonly string[]
   if (typeof value !== 'string') return []
-  try {
-    const parsed: unknown = JSON.parse(value)
-    return Array.isArray(parsed) ? (parsed as readonly string[]) : []
-  } catch {
-    return []
-  }
+  const parsed = parseJsonText(value)
+  return Array.isArray(parsed) ? (parsed as readonly string[]) : []
 }
 
 /** One `user_access` row, as the batched reads select it. */

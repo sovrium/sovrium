@@ -23,6 +23,7 @@ import { Cause, Effect } from 'effect'
 import { reportCommittedRows } from '@/application/ports/services/record-change-feed'
 import { emitAuditEvent } from '@/application/use-cases/admin/audit-log-emit'
 import { announceRecordWrites } from '@/application/use-cases/tables/record-change-announcement'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { AUDIT_ACTIONS } from '@/domain/models/api/admin/audit-log/action-catalog'
 import { journalText } from './run-write-journal'
 import type { AuditLogRepository } from '@/application/ports/repositories/admin/audit-log-repository'
@@ -113,13 +114,7 @@ const translationMemoryOf = (value: unknown): RunWriteTranslationMemory | undefi
 
 /** The journalled values of an entry, or `undefined` when they cannot be read. */
 const valuesOf = (entry: RunWriteEntry): JournalledValues | undefined => {
-  const parsed: unknown = (() => {
-    try {
-      return JSON.parse(entry.previous)
-    } catch {
-      return undefined
-    }
-  })()
+  const parsed = parseJsonText(entry.previous)
   if (!isRow(parsed)) return undefined
   const { before, after, children } = parsed
   if (!isRow(before) || !isRow(after)) return undefined

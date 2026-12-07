@@ -27,6 +27,7 @@
  */
 
 import { Context, Effect } from 'effect'
+import { ProcessEnv } from '@/application/ports/services/process-env'
 import { ServerEnv } from '@/application/ports/services/server-env'
 import {
   addressSuggestionsProgram,
@@ -170,7 +171,7 @@ export const handleAddressSuggestions = (c: HonoContext, app: App): Promise<Resp
   return runFormProgram(
     c,
     Effect.gen(function* () {
-      const endpoint = geocoderUrlOf(process.env)
+      const endpoint = geocoderUrlOf(yield* ProcessEnv)
       const form =
         endpoint === undefined
           ? undefined

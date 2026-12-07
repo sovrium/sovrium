@@ -13,6 +13,8 @@
 
 import { Effect } from 'effect'
 import { UserDirectoryRepository } from '@/application/ports/repositories/auth/user-directory-repository'
+import { CommentRepository } from '@/application/ports/repositories/comment-repository'
+import { NotFoundError } from '@/domain/errors'
 import { NO_GRANT_ROLE } from '@/domain/models/app/auth/permission-evaluation'
 import { hasReadPermissionForRoles } from '@/domain/models/app/auth/permission-evaluator-service'
 import { assignableRoleNames } from '@/domain/models/app/auth/roles/role'
@@ -110,3 +112,22 @@ export const listMentionableUsersProgram = (
     Effect.map((readers) => readers.slice(0, MENTIONABLE_LIMIT)),
     Effect.withSpan('tables.list-mentionable-users')
   )
+
+/**
+ * The mention picker's answer for one record: `NotFoundError` unless the
+ * caller can read the record (its row-level rule included), then the people
+ * {@link listMentionableUsersProgram} offers.
+ */
+export const listMentionableUsersOfRecord = Effect.fn('tables.list-mentionable-users-of-record')(
+  function* (scope: MentionAudienceScope & { readonly term: string | undefined }) {
+    const comments = yield* CommentRepository
+    const readable = yield* comments.checkRecordExists({
+      session: scope.session,
+      tableName: scope.table.name,
+      recordId: scope.recordId,
+    })
+    if (!readable) return yield* Effect.fail(new NotFoundError('Record not found'))
+    const users = yield* listMentionableUsersProgram(scope)
+    return { users }
+  }
+)

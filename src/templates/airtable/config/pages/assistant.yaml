@@ -1,7 +1,6 @@
 # An assistant that answers questions about the records: the open pipeline,
 # the tasks due this week, which company a contact works for. It reads the
-# tables as the person asking, through config/agents/records-assistant.yaml
-# and each table's `aiAccess`.
+# tables as the person asking, through config/agents/records-assistant.yaml.
 #
 # It needs an AI provider at runtime: set AI_PROVIDER (`ollama` for a model
 # running on your own machine) and, if the provider needs one, AI_MODEL.

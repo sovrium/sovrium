@@ -6,8 +6,11 @@
  */
 
 import { Effect } from 'effect'
+import { parseUrl } from '@/domain/kernel/url/parse-url'
 import { withoutQuery } from '@/domain/models/app/analytics/analytics-profile-service'
+import { parseSovriumTimezone } from '@/domain/models/process-env/timezone'
 import { AnalyticsRepository } from '../../ports/repositories/analytics/analytics-repository'
+import { ProcessEnv } from '../../ports/services/process-env'
 import { parseUserAgent } from './ua-parser'
 import { visitorIdentifiers } from './visitor-hash'
 import type { AnalyticsDatabaseError } from '../../ports/repositories/analytics/analytics-repository'
@@ -31,8 +34,6 @@ export interface CollectPageViewInput {
   readonly screenHeight?: number
   readonly ip: string
   readonly userAgent: string
-  /** IANA zone whose calendar day rotates the visitor identifier (the operator timezone). */
-  readonly timeZone: string
   readonly acceptLanguage?: string
   /** Which fields the row keeps: `audience-only` drops everything the visitor's browser sent beyond the page. */
   readonly profile: AnalyticsProfile
@@ -57,13 +58,8 @@ const extractLanguage = (header: string | undefined): string | undefined => {
  */
 const extractReferrerDomain = (referrerUrl: string | undefined): string | undefined => {
   if (!referrerUrl) return undefined
-  try {
-    const url = new URL(referrerUrl)
-    // Strip 'www.' prefix for cleaner domain names
-    return url.hostname.replace(/^www\./, '')
-  } catch {
-    return undefined
-  }
+  // Strip 'www.' prefix for cleaner domain names
+  return parseUrl(referrerUrl)?.hostname.replace(/^www\./, '')
 }
 
 /**
@@ -83,7 +79,8 @@ export const collectPageView = (
     const { visitorHash, sessionHash } = yield* visitorIdentifiers({
       address: input.ip,
       userAgent: input.userAgent,
-      timeZone: input.timeZone,
+      // The operator timezone (`SOVRIUM_TIMEZONE`, else UTC): its calendar day rotates the visitor identifier.
+      timeZone: parseSovriumTimezone(yield* ProcessEnv).zoneId,
       profile: input.profile,
     })
 

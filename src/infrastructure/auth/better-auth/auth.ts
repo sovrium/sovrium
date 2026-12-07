@@ -7,15 +7,9 @@
 
 import { betterAuth } from 'better-auth'
 import { openAPI } from 'better-auth/plugins'
-import { hasStrategy } from '@/domain/models/app/auth'
 import { CLIENT_ADDRESS_HEADER } from '@/domain/models/app/auth/network-access-service'
-import { resolvePasswordPolicy } from '@/domain/models/app/auth/password-policy'
 import { AUTH_COOKIE_PREFIX } from '@/domain/models/app/auth/session-cookie'
 import { sessionLimitsOf } from '@/domain/models/app/auth/session-limits-service'
-import {
-  isSignUpOpen,
-  resolveRequireEmailVerification,
-} from '@/domain/models/app/auth/sign-up-service'
 import { knownMailDisplayNameOf } from '@/domain/models/app/display-name-service'
 import { parsePlatformSso } from '@/domain/models/process-env/platform-sso'
 import { parseServerEnv } from '@/domain/models/process-env/server'
@@ -29,16 +23,18 @@ import { buildDeleteUserConfig, erasureScopeOf } from './account-deletion-hooks'
 import { ACCOUNT_PREFERENCE_FIELDS } from './account-preferences'
 import { runAuthTaskInBackground } from './auth-background-tasks'
 import { buildDatabaseHooks } from './auth-database-hooks'
-import { buildAuthEventPlugin, passwordResetDispatcher } from './auth-event-hooks'
+import { buildAuthEventPlugin } from './auth-event-hooks'
 import { buildAuthHooks } from './auth-request-hooks'
 import { changeEmailMailers } from './change-email-email-handler'
-import { lateApiKeyRevoker, revokingApiKeysOnReset } from './credential-lifecycle-hooks'
+import { lateApiKeyRevoker } from './credential-lifecycle-hooks'
+import { buildEmailAndPasswordConfig, emailVerificationConfig } from './email-and-password-config'
 import { createEmailHandlers } from './email-handlers'
 import { makeGuestUpgrades, withGuestUpgrades } from './guest-accounts'
 import { buildGuestAddressAnswersPlugin } from './guest-address-answers'
 import { makeHeldSignUps } from './held-sign-ups'
 import { withInviteeMailGate } from './invitee-sign-in-gate'
 import { buildInviteeVerifyGuardPlugin } from './invitee-verify-road-guard'
+import { buildMailedAuthorizeRequestPlugin } from './mailed-authorize-request'
 import { buildAdminPlugin } from './plugins/admin'
 import { buildAnonymousPlugin } from './plugins/anonymous'
 import { buildApiKeyPlugin } from './plugins/api-key'
@@ -101,7 +97,7 @@ export const buildAuthPlugins = (
   ...buildDeviceAuthorizationPlugin(authConfig, extras.mintDeviceKey ?? NO_KEY_MINTER),
   ...buildMagicLinkPlugin(handlers.magicLink, authConfig),
   ...buildEmailOtpPlugin(handlers.emailOtp, authConfig),
-  ...buildOauthServerPlugin(authConfig),
+  ...buildOauthServerPlugin(authConfig, extras.hookContext),
   ...buildOrganizationPlugin(authConfig),
   ...buildTwoFactorPlugin(
     authConfig,
@@ -109,6 +105,7 @@ export const buildAuthPlugins = (
     handlers.twoFactorLockout,
     extras.hookContext
   ),
+  ...buildMailedAuthorizeRequestPlugin(authConfig),
   // An off social provider's callback answers 404, as its sign-in start does.
   ...buildSocialProviderOffPlugin(authConfig),
   ...ssoPlugin.buildSsoPlugin(authConfig, ssoContext, extras.hookContext?.policies.writeUserRole),
@@ -147,35 +144,6 @@ export function buildRateLimitConfig() {
     enabled: false, // Disabled in favor of custom Hono middleware
     window: 60,
     max: 100,
-  }
-}
-
-/**
- * Build email and password configuration from auth config
- */
-export function buildEmailAndPasswordConfig(
-  authConfig: Auth | undefined,
-  handlers: Readonly<ReturnType<typeof createEmailHandlers>>,
-  hookContext?: AuthHookContext,
-  apiKeys: { readonly revoke?: (userId: string) => Promise<unknown> } = {}
-) {
-  // On by default beside a federated provider, which links accounts by address.
-  const requireEmailVerification = resolveRequireEmailVerification(authConfig)
-  const policy = resolvePasswordPolicy(authConfig)
-
-  return {
-    enabled: hasStrategy(authConfig, 'emailAndPassword'),
-    requireEmailVerification,
-    sendResetPassword: handlers.passwordReset,
-    // A reset ends every session the account held, so one opened with a
-    // leaked password does not outlive the reset meant to shut it out.
-    revokeSessionsOnPasswordReset: true,
-    minPasswordLength: policy.minLength,
-    maxPasswordLength: policy.maxLength,
-    disableSignUp: !isSignUpOpen(authConfig),
-    // Revokes the account's API keys, then fires the `passwordReset`
-    // automations, once a reset has stood.
-    onPasswordReset: revokingApiKeysOnReset(apiKeys.revoke, passwordResetDispatcher(hookContext)),
   }
 }
 
@@ -286,16 +254,6 @@ const authAdapterOf = (
     hookContext.guestUpgrades ?? makeGuestUpgrades()
   )
 
-/** Better Auth's `emailVerification` block: when a link is mailed, and through what. */
-const emailVerificationConfig = (
-  { requireEmailVerification }: ReturnType<typeof buildEmailAndPasswordConfig>,
-  { verification }: ReturnType<typeof changeEmailMailers>
-) => ({
-  sendOnSignUp: requireEmailVerification,
-  autoSignInAfterVerification: true,
-  sendVerificationEmail: verification,
-})
-
 /** The instance's mailers; none reaches an account an invitation still holds open. */
 const mailersOf = (authConfig: Auth | undefined, { appMeta, database }: AuthInstanceWiring) =>
   withInviteeMailGate(
@@ -312,6 +270,17 @@ const mailersOf = (authConfig: Auth | undefined, { appMeta, database }: AuthInst
  * organization so the native team endpoints (`/api/auth/organization/*`)
  * resolve against an active organization.
  */
+/**
+ * How the library answers a request beyond its routes: its rate limits, and
+ * where it sends a browser on an error. Every such error lands on the engine's
+ * own failure page, by a path on the origin the browser is already on, never
+ * an address built from the server's start URL (`oauth-failure-doors.ts`).
+ */
+const requestAnswerOptions = () => ({
+  rateLimit: buildRateLimitConfig(),
+  onAPIError: { errorURL: '/api/auth/error' },
+})
+
 export function createAuthInstance(authConfig: Auth | undefined, wiring: AuthInstanceWiring) {
   const { policies, appMeta } = wiring
   const hookContext = authHookContextOf(wiring)
@@ -372,7 +341,7 @@ export function createAuthInstance(authConfig: Auth | undefined, wiring: AuthIns
       hookContext,
       declaredBaseUrl,
     }),
-    rateLimit: buildRateLimitConfig(),
+    ...requestAnswerOptions(),
     // The server-built policies are the guards' reads, rail and records; the
     // app supplies a preference's languages and the sign-out automations.
     hooks: buildAuthHooks(handlers, authConfig, policies, { hookContext }),

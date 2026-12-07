@@ -32,6 +32,8 @@
  * discover it when a message is due. Pure: the environment is a parameter.
  */
 
+import { parseUrl } from '@/domain/kernel/url/parse-url'
+
 type Env = Readonly<Record<string, string | undefined>>
 
 /** The variable naming the gateway's endpoint. */
@@ -71,12 +73,12 @@ const refuse = (message: string): never => {
 }
 
 const isHttpUrl = (raw: string): boolean => {
-  try {
-    const url = new URL(raw)
-    return (url.protocol === 'https:' || url.protocol === 'http:') && url.hostname !== ''
-  } catch {
-    return false
-  }
+  const url = parseUrl(raw)
+  return (
+    url !== undefined &&
+    (url.protocol === 'https:' || url.protocol === 'http:') &&
+    url.hostname !== ''
+  )
 }
 
 /** A loopback host: `localhost`, `127.0.0.0/8` or `::1`. */

@@ -36,11 +36,20 @@
  * rather than adding a hand-rolled database predicate of its own.
  */
 
+import {
+  mcpMountPathOf,
+  mcpResourceIdentifierOf,
+  mcpTokenIssuerOf,
+} from '@/domain/models/process-env/mcp-mount-path'
 import { preBindOrigin } from '@/domain/models/process-env/server'
 import { deriveSubkey } from '@/infrastructure/crypto/root-secret'
 
-/** Fixed path the MCP endpoint is mounted at, as a resource identifier suffix. */
-const MCP_RESOURCE_PATH = '/mcp'
+/**
+ * The path the MCP endpoint is mounted at (`MCP_MOUNT_PATH`, default `/mcp`):
+ * {@link mcpMountPathOf} over this process's environment, the one reading the
+ * mount, the resource identifier and the console's instance read all share.
+ */
+export const mcpResourcePath = (): string => mcpMountPathOf(process.env)
 
 /**
  * The server's own origin, resolved exactly the way `createAuthInstance`
@@ -51,20 +60,39 @@ export const resolveAuthOrigin = (): string => preBindOrigin(process.env)
 
 /**
  * Canonical RFC 8707 / RFC 9728 protected-resource identifier for this
- * instance's MCP endpoint.
+ * instance's MCP endpoint: the origin plus the mount path. With the default
+ * mount it is `<origin>/mcp`, byte for byte what it has always been, so a
+ * token already issued for it keeps working.
  *
  * `mcp()` needs it at plugin-construction time, so it cannot be derived from a
  * request. It is the value bound into every issued token's `aud`, so the
  * resource server must expect exactly this string and nothing request-derived.
  */
-export const mcpResourceIdentifier = (): string => `${resolveAuthOrigin()}${MCP_RESOURCE_PATH}`
+export const mcpResourceIdentifier = (): string => mcpResourceIdentifierOf(process.env)
+
+/**
+ * The MCP protected resource as the OAuth provider is configured with it. The
+ * boot seeds the same entry before it links the resource server's client to
+ * it, so both writers of the row agree on every value.
+ */
+export const mcpProtectedResource = (): {
+  readonly identifier: string
+  readonly name: string
+  readonly accessTokenTtl: number
+} => ({
+  identifier: mcpResourceIdentifier(),
+  name: 'Sovrium MCP server',
+  // Short on purpose: a `client_credentials` token has no session to check,
+  // so expiry is the only control over it.
+  accessTokenTtl: 900, // 15 minutes
+})
 
 /**
  * The issuer every access token carries. Better Auth mounts under its
  * `basePath`, so its resolved `baseURL` — and therefore the `iss` claim — is the
  * origin plus `/api/auth`, not the bare origin.
  */
-export const mcpTokenIssuer = (): string => `${resolveAuthOrigin()}/api/auth`
+export const mcpTokenIssuer = (): string => mcpTokenIssuerOf(process.env)
 
 /**
  * Credentials for the resource server's own confidential OAuth client.

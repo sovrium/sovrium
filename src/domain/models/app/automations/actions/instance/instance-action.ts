@@ -31,8 +31,9 @@ import { InstanceUsageActionSchema } from './usage'
  * sit behind an operator gate: every handler refuses unless
  * `SOVRIUM_HOST_ACTIONS` is `1` or `true`, an app declaring one boots only with
  * it set, an app that can run `code/runTypescript` never boots with it set, and
- * none of them is ever reachable by an AI client: never an agent tool, and
- * never in an action template or a manual automation offered with `aiAccess`.
+ * an agent never calls one as a tool. A manual automation holding one is
+ * started, by a person or by an AI client connected as that person, only by
+ * the accounts its trigger admits.
  * The slug is the only caller-supplied value that reaches a command line.
  */
 export const InstanceActionSchema = Schema.Union([

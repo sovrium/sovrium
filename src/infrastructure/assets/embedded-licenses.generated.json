@@ -337,6 +337,16 @@
       "textId": "9f5cbba2b7258993"
     },
     {
+      "name": "@better-auth/cimd",
+      "version": "1.7.28",
+      "spdx": "MIT",
+      "declared": "MIT",
+      "copyright": [
+        "Copyright (c) 2024 - present, Bereket Engida"
+      ],
+      "textId": "9f5cbba2b7258993"
+    },
+    {
       "name": "@better-auth/core",
       "version": "1.7.28",
       "spdx": "MIT",

@@ -26,13 +26,13 @@
 import { Effect } from 'effect'
 import { BUCKETS_READ_OPERATIONS } from '@/application/use-cases/admin/admin-read-registry'
 import { resolveUploadBucket } from '@/application/use-cases/buckets/resolve-bucket'
+import { buildUploadStorageKey } from '@/application/use-cases/buckets/upload-key'
 import { judgeBucketUpload } from '@/application/use-cases/buckets/upload-policy'
 import { isAnsweredRollback } from '@/domain/errors/answered-before-commit-error'
 import { AUDIT_ACTIONS } from '@/domain/models/api/admin/audit-log/action-catalog'
 import { bucketFileUploadResponseSchema } from '@/domain/models/api/admin/buckets/upload'
 import { bucketIdForName, declaredBucketNames } from '@/domain/models/app/buckets/bucket-identity'
 import { logError } from '@/infrastructure/logging/logger'
-import { buildUploadStorageKey } from '@/infrastructure/storage/upload-key'
 import { emitAuditEventAs } from '@/presentation/api/admin/audit-events'
 import { storeConsoleUpload } from '@/presentation/api/admin/console-upload-store'
 import { chainAdminReadRoutes } from '@/presentation/api/admin/read-operation-routes'
@@ -40,6 +40,7 @@ import { acceptsUploadBody } from '@/presentation/api/middleware/request-body-li
 import { notFound, payloadTooLarge } from '@/presentation/api/runtime/auth-helpers'
 import { requestLogAttributes } from '@/presentation/api/runtime/context-helpers'
 import { readMultipartFile } from '@/presentation/api/runtime/multipart-file'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import {
   answerFailures,
   respondWith,
@@ -104,7 +105,8 @@ async function handleUploadBucketFile(c: Context, app: App): Promise<Response> {
   }
   const rules = resolveUploadBucket(app, bucket) ?? { name: bucket }
   const bytes = new Uint8Array(await posted.arrayBuffer())
-  const judged = judgeBucketUpload(rules, { name: posted.name, bytes, declaredType: posted.type })
+  const declared = { name: posted.name, bytes, declaredType: posted.type }
+  const judged = judgeBucketUpload(rules, declared, requestEnv(c))
   if ('reason' in judged) return rejectUpload(c, judged, adminErrorBody)
   const file = new File([bytes], posted.name, { type: judged.type })
   if (rules.maxFileSize === undefined && file.size > ADMIN_UPLOAD_MAX_SIZE) {
@@ -130,19 +132,20 @@ async function persistAdminUpload(c: Context, file: File, bucket: string): Promi
   const arrayBuffer = await file.arrayBuffer()
   const content = new Uint8Array(arrayBuffer)
   const mimeType = file.type || 'application/octet-stream'
-  const key = buildUploadStorageKey(file.name)
 
   // Upload, then read back the catalog metadata so the response carries the
   // canonical size/createdAt from `system.file_storage_metadata` (the same
   // source the list endpoint reads) rather than echoing request-side values.
   // A request answered in its handler's place keeps no file (`console-upload-store.ts`).
-  const program = storeConsoleUpload({
-    key,
-    content,
-    mimeType,
-    bucket,
-    uploadedById: session.userId,
-  })
+  const program = Effect.flatMap(buildUploadStorageKey(file.name), (key) =>
+    storeConsoleUpload({
+      key,
+      content,
+      mimeType,
+      bucket,
+      uploadedById: session.userId,
+    })
+  )
 
   return runHandlerEffect(c, answerFailures(c, answerAdminUpload(c, program, { file, bucket })))
 }

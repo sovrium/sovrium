@@ -14,7 +14,9 @@
  * already in flight: a browser holding a cached copy of the old script keeps
  * sending the old shape for as long as its cache lives.
  *
- * SAME FIVE STEPS, deliberately — excluded-path → DNT/GPC → fire-and-forget → 204.
+ * SAME STEPS, deliberately — excluded-path → DNT/GPC → beacon budget →
+ * fire-and-forget → 204. The budget is the click endpoint's own: clicks never
+ * spend the page views' budget (`beacon-limits.ts`).
  * The privacy gating is identical to every other event, and the exclusion is
  * applied to the PAGE the click happened on rather than the destination: an
  * operator excluding a page means "do not measure activity here", and a click is
@@ -35,10 +37,10 @@ import { collectOutboundClick } from '@/application/use-cases/analytics/collect-
 import { isPathExcludedFromAnalytics } from '@/domain/models/app/analytics/excluded-paths-service'
 import { requestDeclinesTracking } from '@/domain/models/app/analytics/privacy-signals-service'
 import { provideDomain } from '@/infrastructure/logging/request-effect'
-import { resolveOperatorTimezone } from '@/infrastructure/process/operator-timezone'
 import { getRequestClientIp } from '@/presentation/api/middleware/client-ip'
 import type { AnalyticsClickPayload } from '@/domain/models/api/analytics/analytics'
 import type { AnalyticsProfile } from '@/domain/models/app/analytics/analytics-profile-service'
+import type { BeaconLimits } from '@/presentation/api/analytics/beacon-limits'
 import type { ValidatedContext } from '@/presentation/api/runtime/effect-validator'
 
 /** The slice of the analytics route config this handler reads. */
@@ -53,7 +55,8 @@ export interface ClickHandlerConfig {
 /** Record one outbound click, or decline to, and answer 204 either way. */
 export function handleClick(
   c: ValidatedContext<'json', AnalyticsClickPayload>,
-  config: ClickHandlerConfig
+  config: ClickHandlerConfig,
+  limits: BeaconLimits
 ): Response {
   const body = c.req.valid('json')
 
@@ -63,6 +66,8 @@ export function handleClick(
     return noContent()
   }
   if (requestDeclinesTracking((name) => c.req.header(name))) return noContent()
+  // Past this address's click budget: answered alike, nothing stored.
+  if (!limits.admits('click', c)) return noContent()
 
   void Effect.runPromise(
     provideDomain(
@@ -74,7 +79,6 @@ export function handleClick(
         pagePath: body.pagePath,
         ip: getRequestClientIp(c),
         userAgent: c.req.header('user-agent') ?? '',
-        timeZone: resolveOperatorTimezone(process.env),
         profile: config.profile,
       })
     ).pipe(

@@ -97,6 +97,17 @@ export const getUserAccessRoles = (
   }).pipe(Effect.withSpan('tables.get-user-access-roles'))
 
 /**
+ * The two lookups a caller's permission identity beyond her role is read with,
+ * as the records route reads them: her groups and her assignment roles. Every
+ * surface that judges a person by the records API's rules (the MCP tools, the
+ * OAuth consent screen) looks her up through these.
+ */
+export const callerIdentityLookups = {
+  groupsOf: getUserGroups,
+  accessRolesOf: getUserAccessRoles,
+} as const
+
+/**
  * Build the set of effective roles for a user: their global role plus a
  * `group:<name>` entry for every group they belong to.
  *

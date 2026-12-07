@@ -12,13 +12,14 @@ import {
   resolveTranslationTokensDeep,
 } from '@/domain/models/app/languages/translation-resolver'
 import { resolveLucideIconNode } from '@/presentation/render/elements/lucide-resolver'
+import { keyOf } from '@/presentation/render/resolve/component-rewrite'
 import { openerProp } from '@/presentation/render/resolve/overlay-triggers'
 import { splitSlots } from '../elements/slot-children'
 import { withConfirmActionWords } from './confirm-action-words'
 import { menuPanelPartClasses } from './menu-panel-parts'
 import { typedConfirmPrompt } from './typed-confirm-prompt'
 import type { Languages } from '@/domain/models/app/languages'
-import type { Component } from '@/domain/models/app/pages/components'
+import type { Component, ComponentOfType } from '@/domain/models/app/pages/components'
 import type { ComponentDesignResolution } from '@/presentation/design/resolve-component-classes'
 import type { ReactElement } from 'react'
 
@@ -33,8 +34,8 @@ export const overlayCloseLabel = (context: {
 }): string => resolveInterpreterString('dialog.close', context.currentLang, context.languages)
 
 /** What a dialog's props are built from beyond its own: its component, and its page's language. */
-type DialogSource = Parameters<typeof overlayCloseLabel>[0] & {
-  readonly component?: Component | undefined
+type DialogSource<C extends Component = Component> = Parameters<typeof overlayCloseLabel>[0] & {
+  readonly component?: C | undefined
   readonly routeParams?: Readonly<Record<string, string | undefined>>
 }
 
@@ -51,21 +52,25 @@ const dialogButtonWords = (page: DialogSource) => ({
  * inside `props` depending on the authoring path.
  */
 export function pickAlertField(
-  comp: Record<string, unknown>,
+  comp: Partial<ComponentOfType<'alert-dialog'>>,
   rawProps: Record<string, unknown> | undefined,
-  key: string,
+  key: 'cancelLabel' | 'confirmLabel' | 'confirmText',
   fallback?: unknown
 ): unknown {
   return comp[key] ?? rawProps?.[key] ?? fallback
 }
 
-/** Reads a component-level field first, falling back to `rawProps`. */
+/**
+ * Reads a component-level field first, falling back to `rawProps`. Read by
+ * name: the same key may be declared on the component's own type or spelled
+ * only inside `props`, so the caller passes whichever branch it holds.
+ */
 export function pickCompField<T>(
-  comp: Record<string, unknown> | undefined,
+  comp: object | undefined,
   rawProps: Record<string, unknown> | undefined,
   key: string
 ): T | undefined {
-  return (comp?.[key] as T | undefined) ?? (rawProps?.[key] as T | undefined)
+  return (keyOf(comp, key) as T | undefined) ?? (rawProps?.[key] as T | undefined)
 }
 
 /**
@@ -115,7 +120,7 @@ export function withResolvedMenuItemIcons(menuItems: unknown): unknown {
     if (typeof icon !== 'string' || icon.length === 0) return item
     const iconNode = resolveLucideIconNode(icon)
     if (iconNode === undefined) return item
-    return { ...(item as Record<string, unknown>), iconNode }
+    return { ...item, iconNode }
   })
 }
 
@@ -130,14 +135,14 @@ const alertIconProps = (size: unknown, icon: unknown) => {
 export function buildAlertDialogProps(
   rawProps: Record<string, unknown> | undefined,
   elementProps: Record<string, unknown>,
-  source: DialogSource
+  source: DialogSource<ComponentOfType<'alert-dialog'>>
 ) {
   const { component, routeParams } = source
-  const comp = (component ?? {}) as Record<string, unknown>
+  const comp: Partial<ComponentOfType<'alert-dialog'>> = component ?? {}
   const words = dialogButtonWords(source)
   // Prefer top-level `content` (matches authoring convention in specs) and
   // fall back to props.description for the supporting text below the title.
-  const contentText = typeof comp['content'] === 'string' ? (comp['content'] as string) : undefined
+  const contentText = typeof comp.content === 'string' ? comp.content : undefined
   // The confirm button's configured automation `action`: a top-level
   // field on the alert-dialog component (sibling of `confirmLabel`), falling
   // back to `rawProps.action`. Passed to the island so confirming DISPATCHES
@@ -151,12 +156,12 @@ export function buildAlertDialogProps(
     // The island ignores an `undefined` action (confirm just closes), so always
     // include the key rather than a conditional spread — keeps complexity low.
     action: withConfirmActionWords(
-      withBoundRecordId(comp['action'] ?? rawProps?.['action'], rawProps, routeParams),
+      withBoundRecordId(comp.action ?? rawProps?.['action'], rawProps, routeParams),
       source
     ),
     // Already substituted (`$record.name`, `$session.email`) by the page pass; its label beside it.
     ...typedConfirmPrompt(source, pickAlertField(comp, rawProps, 'confirmText')),
-    ...alertIconProps(comp['size'], comp['icon']),
+    ...alertIconProps(comp.size, comp.icon),
     className: elementProps['className'],
     id: elementProps['id'],
     'data-testid': elementProps['data-testid'],
@@ -212,12 +217,10 @@ export function buildDialogProps(
 export function buildTooltipProps(
   rawProps: Record<string, unknown> | undefined,
   elementProps: Record<string, unknown>,
-  component: Component | undefined,
+  comp: ComponentOfType<'tooltip'> | undefined,
   renderedChildren: readonly ReactElement[]
 ) {
-  const comp = component as Record<string, unknown> | undefined
-  const compChildren = comp?.['children'] as
-    readonly { props?: Record<string, unknown> }[] | undefined
+  const compChildren = comp?.children as readonly { props?: Record<string, unknown> }[] | undefined
   const triggerProps = compChildren?.[0]?.props
   const childrenHtml = renderedChildren.map((c) => renderToStaticMarkup(c)).join('')
   return {
@@ -241,11 +244,10 @@ export function buildTooltipProps(
 export function buildHoverCardProps(
   rawProps: Record<string, unknown> | undefined,
   elementProps: Record<string, unknown>,
-  component: Component | undefined,
+  comp: ComponentOfType<'hover-card'> | undefined,
   renderedChildren: readonly ReactElement[]
 ) {
-  const comp = component as Record<string, unknown> | undefined
-  const compChildren = comp?.['children'] as
+  const compChildren = comp?.children as
     readonly { props?: Record<string, unknown>; content?: unknown }[] | undefined
   const triggerDef = compChildren?.[0]
   const triggerProps = triggerDef?.props
@@ -282,7 +284,7 @@ export function buildHoverCardProps(
 export function buildDropdownMenuProps(
   rawProps: Record<string, unknown> | undefined,
   elementProps: Record<string, unknown>,
-  component: Component | undefined,
+  comp: ComponentOfType<'dropdown-menu'> | undefined,
   ctx: {
     readonly currentLang?: string
     readonly languages?: Languages
@@ -298,7 +300,6 @@ export function buildDropdownMenuProps(
   }
 ) {
   const renderedChildren = ctx.renderedChildren ?? []
-  const comp = (component ?? {}) as Record<string, unknown>
   const triggerLabelRaw = pickCompField<string>(comp, rawProps, 'triggerLabel')
   const translatedLabel = resolveTranslationTokensDeep(
     typeof triggerLabelRaw === 'string' ? triggerLabelRaw : 'Menu',
@@ -326,8 +327,6 @@ export function buildDropdownMenuProps(
   )
   return {
     menuItems,
-    floatingSide: pickCompField<string>(comp, rawProps, 'floatingSide'),
-    floatingAlign: pickCompField<string>(comp, rawProps, 'floatingAlign'),
     triggerLabel,
     triggerLabelTemplate: bound ? translatedLabel : undefined,
     triggerChildrenHtml,
@@ -356,19 +355,18 @@ const sheetMarkup = (component: Component | undefined, rendered: readonly ReactE
 }
 
 /** The footer and the close-button switch, each only when declared. */
-const sheetChrome = (comp: Record<string, unknown> | undefined, footerHtml: string) => ({
+const sheetChrome = (comp: ComponentOfType<'sheet'> | undefined, footerHtml: string) => ({
   ...(footerHtml === '' ? {} : { footerHtml }),
-  ...(comp?.['showCloseButton'] === false ? { showCloseButton: false } : {}),
+  ...(comp?.showCloseButton === false ? { showCloseButton: false } : {}),
 })
 
 export function buildDrawerProps(
   rawProps: Record<string, unknown> | undefined,
   elementProps: Record<string, unknown>,
-  component: Component | undefined,
+  comp: ComponentOfType<'sheet'> | undefined,
   renderedChildren: readonly ReactElement[]
 ) {
-  const comp = component as Record<string, unknown> | undefined
-  const { childrenHtml, footerHtml } = sheetMarkup(component, renderedChildren)
+  const { childrenHtml, footerHtml } = sheetMarkup(comp, renderedChildren)
   // PG-04: a drawer `resolveOpenDrawerDispatches` tagged stays closed until the
   // data-table dispatches a `sovrium:open-drawer` CustomEvent.
   const dispatchedById = rawProps?.['_openDrawerDispatchedById']
@@ -379,7 +377,7 @@ export function buildDrawerProps(
   // island can match `sovrium:open-drawer` CustomEvent dispatches against
   // it. Falls back to `elementProps.id` for the legacy `props.id` authoring
   // form preserved by `ComponentPropsSchema`.
-  const topLevelId = typeof comp?.['id'] === 'string' ? (comp['id'] as string) : undefined
+  const topLevelId = typeof comp?.id === 'string' ? comp.id : undefined
   const resolvedId = topLevelId ?? (elementProps['id'] as string | undefined)
   return {
     title: rawProps?.['title'],
@@ -389,7 +387,7 @@ export function buildDrawerProps(
     childrenHtml,
     ...sheetChrome(comp, footerHtml),
     ...(defaultOpen !== undefined ? { defaultOpen } : {}),
-    ...openerProp(component), // named by an `openSheet` in the page config: waits closed
+    ...openerProp(comp), // named by an `openSheet` in the page config: waits closed
     className: elementProps['className'],
     id: resolvedId,
     'data-testid': elementProps['data-testid'],

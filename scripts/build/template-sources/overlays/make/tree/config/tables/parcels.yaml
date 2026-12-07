@@ -93,9 +93,6 @@ views:
     sorts:
       - { field: reported_at, direction: asc }
 
-# The support assistant may read this table (config/agents/support-assistant.yaml).
-aiAccess: true
-
 # The team and the depot dispatcher read every parcel. Agents correct a
 # parcel; the dispatcher changes its status only, from the depot; only an
 # admin deletes one. The carrier's feed is the only writer of Carrier

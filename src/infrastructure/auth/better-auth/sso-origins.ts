@@ -12,6 +12,7 @@
  * identity library.
  */
 
+import { parseUrl } from '@/domain/kernel/url/parse-url'
 import { buildEnvLookup, resolveEnvInString } from '@/domain/models/app/env-reference-service'
 import type { Auth } from '@/domain/models/app/auth'
 
@@ -34,11 +35,7 @@ export const buildSsoContext = (
 /** The origin of a URL, or `undefined` when it does not parse. */
 const originOf = (url: string | undefined): string | undefined => {
   if (url === undefined || url === '') return undefined
-  try {
-    return new URL(url).origin
-  } catch {
-    return undefined
-  }
+  return parseUrl(url)?.origin
 }
 
 /**
@@ -62,3 +59,25 @@ export const ssoTrustedOrigins = (
       )
     )
     .filter((origin): origin is string => origin !== undefined)
+
+/** Where a SAML provider posts its answer: the auth library's assertion consumer address. */
+export const SAML_ANSWER_PATH_PREFIX = '/api/auth/sso/saml2/sp/acs/'
+
+/**
+ * Each SAML provider's answer address, with the one origin that posts to it:
+ * the provider's sign-on URL. Its answer is a cross-site form post (and an
+ * IdP-initiated sign-in posts to the same address), so this is the only place
+ * a provider's site is trusted by the cross-site guard. An OIDC provider
+ * answers by redirect, a `GET`, and is trusted nowhere.
+ */
+export const samlAnswerOrigins = (
+  authConfig: Auth | undefined,
+  envLookup: SsoPluginContext['envLookup']
+): ReadonlyArray<readonly [string, string]> =>
+  (authConfig?.sso ?? []).flatMap((provider) => {
+    if (provider.type !== 'saml') return []
+    const origin = originOf(resolveEnvInString(provider.saml?.entryPoint ?? '', envLookup))
+    return origin === undefined
+      ? []
+      : [[`${SAML_ANSWER_PATH_PREFIX}${encodeURIComponent(provider.id)}`, origin] as const]
+  })

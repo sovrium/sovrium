@@ -17,5 +17,10 @@ export class LocalAiProbe extends Context.Service<
   LocalAiProbe,
   {
     readonly isReachable: (baseUrl: string | undefined) => Effect.Effect<boolean>
+    /**
+     * The same answer, remembered for a short while per base URL: a page or a
+     * panel read on every request asks this one, so a burst shares one probe.
+     */
+    readonly isReachableRecently: (baseUrl: string | undefined) => Effect.Effect<boolean>
   }
 >()('LocalAiProbe') {}

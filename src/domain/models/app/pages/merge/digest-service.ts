@@ -6,6 +6,7 @@
  */
 
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 
 /**
  * Comparing what a locked node draws INSIDE — a template placement, an island
@@ -155,16 +156,6 @@ const mappingChanges = (
     ? collect(Object.keys(before).map((key) => stringChanges(before[key], after[key], samples)))
     : undefined
 
-/** The JSON a digest holds, or `undefined` when it is no JSON at all. */
-const parsed = (digest: string): unknown => {
-  try {
-    return JSON.parse(digest) as unknown
-  } catch {
-    // A digest a tool did not write as JSON is compared whole, never read.
-    return undefined
-  }
-}
-
 /**
  * The strings two digests of one locked node differ by, or `undefined` when
  * the drawing changed more than strings.
@@ -177,8 +168,9 @@ export const digestChanges = (digests: {
 }): readonly StringChange[] | undefined => {
   if (digests.baseline === digests.drawn) return []
   if (digests.baseline === undefined || digests.drawn === undefined) return undefined
-  const before = parsed(digests.baseline)
-  const after = parsed(digests.drawn)
+  // A digest a tool did not write as JSON is compared whole, never read.
+  const before = parseJsonText(digests.baseline)
+  const after = parseJsonText(digests.drawn)
   if (before === undefined || after === undefined) return undefined
   const additive = isRecord(before) && before['additive'] === true
   return additive

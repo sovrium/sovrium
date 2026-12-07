@@ -74,9 +74,6 @@ retention:
   field: failed_at
   days: 365
 
-# The assistant may read this table (config/agents/orders-assistant.yaml).
-aiAccess: true
-
 # The workflow writes a failure; members read it and mark it resolved (its
 # status is the one field they change); an admin deletes it. A viewer, who only reads the orders, does not see them.
 permissions:

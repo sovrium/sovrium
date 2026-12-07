@@ -13,6 +13,7 @@
  * fill the declared-but-unregistered census.
  */
 
+import { findEmailAddresses } from '@/domain/kernel/sanitize/email-redaction'
 import { stripHtmlToText } from '@/domain/kernel/sanitize/html-sanitization'
 import { findPatternMatches } from '@/domain/models/app/automations/comparison-operators'
 import { toNumber } from './helper-coercion'
@@ -252,14 +253,13 @@ export const parityOf = (value: unknown, wanted: 0 | 1): boolean => {
 
 // ─── extraction ──────────────────────────────────────────────────────────
 
-const EMAIL_RE_G = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g
 const URL_RE_G = /https?:\/\/[^\s<>"']+/g
 const NUMBER_RE_G = /-?\d+(?:\.\d+)?/g
 
 /** All matches of a fixed pattern — the plural of the `extract*` singulars. */
 export const extractAll = (input: string, kind: 'email' | 'url' | 'number'): readonly string[] => {
-  const pattern = kind === 'email' ? EMAIL_RE_G : kind === 'url' ? URL_RE_G : NUMBER_RE_G
-  return input.match(pattern) ?? []
+  if (kind === 'email') return findEmailAddresses(input)
+  return input.match(kind === 'url' ? URL_RE_G : NUMBER_RE_G) ?? []
 }
 
 /**

@@ -31,6 +31,7 @@
 
 import { Effect } from 'effect'
 import { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
+import { ProcessEnv } from '@/application/ports/services/process-env'
 import { uploadInlineAttachmentContent } from '@/application/use-cases/buckets/upload-inline-attachments'
 import {
   validateAttachmentReferences,
@@ -98,7 +99,7 @@ export const attachmentRefusal = (input: {
 > =>
   Effect.gen(function* () {
     const writer = yield* writerFor(input.app, input.actorId, input.written)
-    const publicAccess = resolveStoragePublicAccess(process.env)
+    const publicAccess = resolveStoragePublicAccess(yield* ProcessEnv)
     const checks = input.requests.flatMap((request) => {
       const fields = valuesOf(request)
       // A step writing as nobody reads nothing: it keeps to its own run's files, no key is held.

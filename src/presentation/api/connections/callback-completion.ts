@@ -31,6 +31,7 @@ import { persistConnectionToken } from '@/application/use-cases/connections/conn
 import { consumeOAuthState, readOAuthState } from '@/application/use-cases/connections/oauth-state'
 import { logError } from '@/infrastructure/logging/logger'
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import { holdsAppScopePower, isAppScopedOAuth2 } from './app-scope-gate'
 import { parseCallbackInputs, type CallbackInputs } from './callback-inputs'
 import { presentsLinkBinding, type LinkState } from './credential-link-binding'
@@ -80,7 +81,7 @@ export const authCodeConnection = (
   // Resolve `$env.VAR` placeholders before the /token exchange so the
   // clientId/clientSecret/tokenUrl/redirectUri sent to the provider are the
   // real values, not literal `$env.…` strings.
-  const resolvedProps = resolveOAuth2PropsEnv(conn.props, app)
+  const resolvedProps = resolveOAuth2PropsEnv(conn.props, app, requestEnv(c))
   // REC-3: schema marks the auth-code fields optional (clientCredentials
   // grant only needs tokenUrl). Validate them at the callback boundary so
   // exchangeCodeForToken can rely on them being defined.
@@ -239,6 +240,7 @@ export const completeAuthorization = Effect.fn('connections.complete-authorizati
     try: () => exchangeCodeForToken(ctx.conn.props, ctx.code, ctx.codeVerifier),
     catch: (cause) => new TokenExchangeError({ cause }),
   })
+  // A failure the exchange could not name carries no detail (see exchangeCodeForToken).
   if (!exchange.ok) {
     return {
       response: connectionError(c, 502, 'token_exchange_failed', { detail: exchange.error }),

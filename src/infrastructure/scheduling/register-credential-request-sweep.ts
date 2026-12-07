@@ -19,7 +19,7 @@ import { Cause, Effect } from 'effect'
 import { CronScheduler } from '@/application/ports/services/cron-scheduler'
 import { sweepExpiredCredentialRequests } from '@/application/use-cases/connections/credential-requests'
 import { describeSweepFailure } from '@/infrastructure/database/read-write-sweep'
-import { logDebug, logError, logInfo } from '@/infrastructure/logging/logger'
+import { logError, logInfo } from '@/infrastructure/logging/logger'
 import { armHourlySweep } from './arm-sweep-schedule'
 import type { App } from '@/domain/models/app'
 
@@ -34,14 +34,20 @@ const hasAppScopedOAuth2 = (app: App): boolean =>
     return conn.type === 'oauth2' && props?.['scope'] !== 'user'
   })
 
-/** One sweep; its failure logged with its cause and absorbed, the next hour retries. */
+/**
+ * One sweep: a line when it deleted something, nothing when it deleted nothing;
+ * its failure logged with its cause and absorbed, the next hour retries.
+ */
 const sweepOnce = (when: 'boot' | 'scheduled') =>
   Effect.suspend(() => sweepExpiredCredentialRequests({ now: new Date() })).pipe(
     Effect.tap((removed) =>
-      Effect.sync(() => {
-        const message = `[connections] ${when} sweep deleted ${String(removed)} expired credential request(s)`
-        return removed === 0 ? logDebug(message) : logInfo(message)
-      })
+      removed === 0
+        ? Effect.void
+        : Effect.sync(() =>
+            logInfo(
+              `[connections] ${when} sweep deleted ${String(removed)} expired credential request(s)`
+            )
+          )
     ),
     Effect.tapCause((cause) =>
       Effect.sync(() =>

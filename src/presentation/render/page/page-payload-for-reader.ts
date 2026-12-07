@@ -34,6 +34,7 @@
  * label, its option values — which such an app hands its islands as declared.
  */
 
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { callerReaderFromSession } from '@/domain/models/app/tables/caller-record-gate-service'
 import { isFieldReadableUnderFieldRules } from '@/domain/models/app/tables/field-read-filter-service'
 import { writeOnlyFieldNames } from '@/domain/models/app/tables/write-only-field-service'
@@ -183,24 +184,15 @@ export function scrubIslandPayloads(html: string, model: ReaderFieldModel): stri
     document.replace(
       ISLAND_PROPS_ATTRIBUTE,
       (attribute, host: string | undefined, island: string | undefined, encoded: string) => {
-        const parsed = parseJson(decodeAttribute(encoded))
+        const parsed = parseJsonText(decodeAttribute(encoded))
         if (parsed === undefined) return attribute
-        const filtered = islandPropsForReader(parsed.value, model, scrub, island)
-        return filtered === parsed.value
+        const filtered = islandPropsForReader(parsed, model, scrub, island)
+        return filtered === parsed
           ? attribute
           : `${host ?? ''}data-island-props="${encodeAttribute(JSON.stringify(filtered))}"`
       }
     )
   return scrub(html)
-}
-
-/** The parsed JSON, or `undefined` for an attribute that is not JSON. */
-function parseJson(text: string): { readonly value: unknown } | undefined {
-  try {
-    return { value: JSON.parse(text) as unknown }
-  } catch {
-    return undefined
-  }
 }
 
 /**

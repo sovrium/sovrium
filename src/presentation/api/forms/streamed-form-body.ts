@@ -8,7 +8,7 @@
 /**
  * A form's multipart post, read as it arrives.
  *
- * Each file part is written to a spool of its own (`upload-spool.ts`) slice by
+ * Each file part is written to a spool of its own (the `UploadSpools` port) slice by
  * slice and counted against its field's cap as the bytes arrive, so a file
  * past the cap is refused while it is still arriving and memory holds a slice,
  * the content judge's sample and the text fields, whatever the files weigh. A
@@ -28,8 +28,6 @@ import {
 } from '@/application/use-cases/buckets/bucket-file-programs'
 import { appendToSample, emptySample, sampleOf } from '@/domain/kernel/identity/byte-sample'
 import { uploadSpoolDirOf } from '@/domain/models/process-env/upload-spool'
-import { processUploadLedger } from '@/infrastructure/storage/upload-ledger-live'
-import { openUploadSpool, type UploadSpool } from '@/infrastructure/storage/upload-spool'
 import {
   getRequestClientIp,
   getRequestTrustedClientIp,
@@ -40,8 +38,11 @@ import {
   multipartBoundaryOf,
   type MultipartEvent,
 } from '@/presentation/api/runtime/multipart-stream'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import { readUploadBody } from '@/presentation/api/runtime/upload-body'
 import type { UploadHolding, UploadOpenRefusal } from '@/application/ports/services/upload-ledger'
+import type { UploadSpool } from '@/application/ports/services/upload-spools'
+import type { UploadReceivers } from '@/application/use-cases/buckets/upload-receiving'
 import type { ByteSample } from '@/domain/kernel/identity/attachment-content-type'
 import type { StreamingSample } from '@/domain/kernel/identity/byte-sample'
 import type { Context } from 'hono'
@@ -164,9 +165,10 @@ const withValue = (
 /** A file part that starts: a spool of its own, removed once the route answered. */
 const arrivingFile = async (
   c: Context,
-  part: Extract<MultipartEvent, { kind: 'file-start' }>
+  part: Extract<MultipartEvent, { kind: 'file-start' }>,
+  spools: UploadReceivers['spools']
 ): Promise<ArrivingFile> => {
-  const spool = await openUploadSpool(uploadSpoolDirOf(process.env))
+  const spool = await spools.open(uploadSpoolDirOf(requestEnv(c)))
   rememberSpool(c, spool)
   return {
     field: part.name,
@@ -214,6 +216,8 @@ interface TakerLimits {
   readonly maxTextBytes: number
   readonly room: StorageRoom | undefined
   readonly holding: () => UploadHolding | UploadOpenRefusal
+  /** Where each file part's bytes wait while they arrive. */
+  readonly spools: UploadReceivers['spools']
 }
 
 /** What takes the events of one body: the fields so far, and the file arriving. */
@@ -252,7 +256,7 @@ const createFormEventTaker = (c: Context, limits: TakerLimits) => {
         state.fields = withValue(state.fields, event.name, event.value)
         return undefined
       case 'file-start':
-        state.file = await arrivingFile(c, event)
+        state.file = await arrivingFile(c, event, limits.spools)
         return undefined
       case 'file-data':
         return takeData(event.bytes)
@@ -266,11 +270,14 @@ const createFormEventTaker = (c: Context, limits: TakerLimits) => {
 
 /**
  * Read a form's multipart post as it arrives. `capOf` names the largest file
- * a field takes: a file past it stops the read there.
+ * a field takes: a file past it stops the read there. `receivers` are the
+ * ledger of uploads in progress and the spools, resolved by the caller
+ * (`uploadReceivers`).
  */
 export const readMultipartFormBody = async (
   c: Context,
   capOf: (field: string) => number | undefined,
+  receivers: UploadReceivers,
   room?: StorageRoom
 ): Promise<FormBodyRead> => {
   const boundary = multipartBoundaryOf(c.req.header('content-type'))
@@ -280,15 +287,21 @@ export const readMultipartFormBody = async (
   const holding = (): UploadHolding | UploadOpenRefusal => {
     const held = requestHoldings.get(c.req.raw)
     if (held !== undefined) return held
-    const opened = processUploadLedger.open({
+    const opened = receivers.ledger.open({
       address: getRequestTrustedClientIp(c) ?? getRequestClientIp(c),
     })
     if (typeof opened !== 'string') requestHoldings.set(c.req.raw, opened)
     return opened
   }
-  const maxTextBytes = apiBodyLimitBytes()
+  const maxTextBytes = apiBodyLimitBytes(requestEnv(c))
   const parser = createMultipartParser(boundary, maxTextBytes)
-  const taker = createFormEventTaker(c, { capOf, maxTextBytes, room, holding })
+  const taker = createFormEventTaker(c, {
+    capOf,
+    maxTextBytes,
+    room,
+    holding,
+    spools: receivers.spools,
+  })
   const end = await readUploadBody<Stop>(c, async (slice) => {
     const events = parser.feed(slice)
     if ('kind' in events) {

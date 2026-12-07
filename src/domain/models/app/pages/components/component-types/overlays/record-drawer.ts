@@ -128,7 +128,9 @@ export const RecordDrawerFieldSchema = Schema.Struct({
    *
    * A value the map leaves out prints as stored. On an option field the label
    * is drawn in the option's chip and keeps its colour, and an unmapped value
-   * keeps the option's own label — the grid's rule. An editable control keeps
+   * keeps the option's own label — the grid's rule. On a `renderAs: key-value`
+   * entry it names the plain values the block prints, at any depth and each
+   * item of a list, never its keys (`keyLabels` names those). An editable control keeps
    * the stored value it edits: the map changes what a reader reads, never what
    * a save sends, and the record and every API answer are untouched.
    *
@@ -148,7 +150,7 @@ export const RecordDrawerFieldSchema = Schema.Struct({
     ValueLabelsSchema.annotate({
       title: 'Value Labels',
       description:
-        "Map of stored value -> the words this entry prints for it, the grid column's valueLabels on a record sheet. A value left out prints as stored; on an option field the label keeps the option's chip and colour. Read-only display only: an editable control, a save and the API keep the stored value.",
+        "Map of stored value -> the words this entry prints for it, the grid column's valueLabels on a record sheet. On a `renderAs: key-value` entry it names the values the block prints, list items included, never its keys. A value left out prints as stored; on an option field the label keeps the option's chip and colour. Read-only display only: an editable control, a save and the API keep the stored value.",
       examples: [{ done: 'processed', processing: 'in progress' }],
     })
   ),

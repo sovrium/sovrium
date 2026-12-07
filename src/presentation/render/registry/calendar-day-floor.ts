@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { RESPONSIVE_BREAKPOINTS } from '@/presentation/design/responsive-classes'
 import type { CSSProperties } from 'react'
 
@@ -19,8 +20,8 @@ import type { CSSProperties } from 'react'
 export const calendarDayFloorAttributes = (
   dayMinHeight: unknown
 ): { readonly 'data-day-min-height'?: ''; readonly style?: CSSProperties } => {
-  if (dayMinHeight === null || typeof dayMinHeight !== 'object') return {}
-  const declared = dayMinHeight as Readonly<Record<string, unknown>>
+  if (!isRecord(dayMinHeight)) return {}
+  const declared = dayMinHeight
   const entries = RESPONSIVE_BREAKPOINTS.reduce<readonly (readonly [string, string])[]>(
     (filled, breakpoint) => {
       const value = declared[breakpoint]

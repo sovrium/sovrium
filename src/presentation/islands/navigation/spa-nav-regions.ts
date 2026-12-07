@@ -33,8 +33,10 @@
  */
 
 import { redrawAnswerDrawn } from '@/presentation/islands/runtime/apply-write-answer-drawn'
+import { keepFocus } from './spa-nav-focus'
 import { runFullNavigation } from './spa-nav-leave'
-import { DEFERRED, held, keepFocus, refreshPage, replace, type KeptPages } from './spa-nav-refresh'
+import { DEFERRED, held, refreshPage, replace, type KeptPages } from './spa-nav-refresh'
+import { refreshTurn, stillOn, type RefreshTurn } from './spa-nav-refresh-turn'
 import { MARK_STAMP } from './spa-nav-session-mark'
 import type { SwapContext } from './spa-nav-swap'
 
@@ -131,17 +133,27 @@ const tellsOfWrite = (request: PageRequest): boolean =>
   request.wrote !== undefined || request.receipt !== undefined || request.table !== undefined
 
 /**
- * Whether the page's own record, drawn in its main region, is of a table
- * `wrote` changed, or may be: a write that names no table and could not name
- * every one it changed (a person's account, shown on any table holding a
- * person) concerns every record.
+ * Whether the page's own record, drawn in its main region, is one `wrote`
+ * changed, or may be: a write to its table that names the records it changed
+ * concerns the page only when its record is among them (the server stamps that
+ * record's id as `data-record`); one that names none concerns every record of
+ * the table, and a write that names no table and could not name every one it
+ * changed (a person's account, shown on any table holding a person) concerns
+ * every record.
  */
-function ownRecordWritten(wrote: Wrote): boolean {
-  const drawn = document.getElementById('main-content')?.getAttribute('data-reads')
+export function ownRecordWritten(
+  wrote: Wrote,
+  main = document.getElementById('main-content')
+): boolean {
+  const drawn = main?.getAttribute('data-reads')
   if (!drawn || wrote.deleted === true) return false
   if (wrote.tables.length === 0) return wrote.incomplete === true
   const reads = new Set(drawn.toLowerCase().split(','))
-  return wrote.tables.some(({ table }) => reads.has(table.toLowerCase()))
+  const record = main?.getAttribute('data-record') ?? ''
+  return wrote.tables.some(
+    ({ table, ids }) =>
+      reads.has(table.toLowerCase()) && (ids === undefined || record === '' || ids.includes(record))
+  )
 }
 
 /** The parts waiting to be drawn: the element that waits, the one read last for it, and the call that stops waiting. */
@@ -259,34 +271,56 @@ function answered(response: Response | undefined, kept: KeptPages): Answered {
   return response.status === 204 ? 'nothing' : 'parts'
 }
 
+/** Ask the page at `here` for its parts reading `tables`; `undefined` when the request failed. */
+const askRegions = (here: string, tables: readonly string[]): Promise<Response | undefined> =>
+  fetch(here, {
+    credentials: 'include',
+    cache: 'no-store',
+    headers: { 'X-Sovrium-Partial': 'regions', 'X-Sovrium-Tables': tables.join(',') },
+  }).catch(() => undefined)
+
+/**
+ * Put the parts an answer holds in place: `false` when the page must be drawn
+ * again whole instead. Nothing is placed once the reader moved on.
+ */
+async function placeAnswer(
+  response: Response | undefined,
+  taken: Answered,
+  { at, turn }: { readonly at: RefreshTurn; readonly turn: number },
+  context: SwapContext
+): Promise<boolean> {
+  if (taken === 'nothing') return true
+  if (taken !== 'parts') return false
+  const html = (await response?.text()) ?? ''
+  return !stillOn(at) || place(html, turn, context)
+}
+
 /** Ask this page for its parts reading `tables`, and draw them. */
 async function refreshRegions(
   tables: readonly string[],
   context: SwapContext,
   kept: KeptPages
 ): Promise<void> {
-  const here = window.location.href
+  // A navigation under way reads the page it moves to.
+  const at = refreshTurn()
+  if (at === undefined) return
+  const { here } = at
   if (kept.stale()) return runFullNavigation(here, here)
   // Every page kept was read before the write.
   kept.store.clear()
   turns += 1
   const turn = turns
-  const response = await fetch(here, {
-    credentials: 'include',
-    cache: 'no-store',
-    headers: { 'X-Sovrium-Partial': 'regions', 'X-Sovrium-Tables': tables.join(',') },
-  }).catch(() => undefined)
+  const response = await askRegions(here, tables)
   // The reader moved on while the page was asked: the answer is of a page no longer shown.
-  if (window.location.href !== here) return
+  if (!stillOn(at)) return
   const taken = answered(response, kept)
   if (taken === 'foreign') {
     kept.forgetEverything()
     return runFullNavigation(here, here)
   }
-  const placed =
-    taken === 'nothing' ||
-    (taken === 'parts' && place((await response?.text()) ?? '', turn, context))
-  if (!placed) await refreshPage(context, true, kept)
+  if (!(await placeAnswer(response, taken, { at, turn }, context))) {
+    await refreshPage(context, true, kept)
+  }
 }
 
 /**

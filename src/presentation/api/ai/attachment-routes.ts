@@ -11,6 +11,7 @@ import {
   storeChatAttachment,
   type ChatAttachmentRefused,
 } from '@/application/use-cases/ai/chat-attachments'
+import { chargePersonAiCall } from '@/application/use-cases/ai/person-ai-rate-limit'
 import { resolveUploadBucket } from '@/application/use-cases/buckets/resolve-bucket'
 import { decodeSafe } from '@/domain/kernel/config-parsing/decode'
 import { servedDisposition } from '@/domain/kernel/identity/mime-types'
@@ -26,7 +27,6 @@ import {
   UNSUPPORTED_TYPE_MESSAGE,
   type ChatAttachmentPolicy,
 } from '@/domain/models/app/pages/components/component-types/ai/ai-chat-attachments-validation'
-import { checkPersonAiRateLimit } from '@/infrastructure/ai/agents/chat-rate-limit'
 import { logError } from '@/infrastructure/logging/logger'
 import { acceptsFormBody } from '@/presentation/api/middleware/json-body'
 import { acceptsUploadBody } from '@/presentation/api/middleware/request-body-limit'
@@ -125,18 +125,20 @@ interface UploadTarget {
  * The gates an upload passes before its body is read, in order: a session, a
  * chat that takes uploads, the rate limit, a declared size that could fit.
  */
-const gateUpload = (c: Context, app: App): UploadTarget | Response => {
-  const userId = getSessionContext(c)?.userId
-  if (userId === undefined) return notFound(c)
-  const target = resolveTarget(c, app)
-  if (target === undefined) return notFound(c)
-  const rate = checkPersonAiRateLimit('attachments', userId)
-  if (rate.limited) return rateLimitedResponse(c, rate.retryAfter)
-  if (declaresOversizedBody(c, target.policy)) {
-    return refusal(c, 413, tooLargeMessage(target.policy.maxSizeMb))
-  }
-  return { userId, ...target }
-}
+const gateUpload = (c: Context, app: App) =>
+  Effect.gen(function* () {
+    const userId = getSessionContext(c)?.userId
+    if (userId === undefined) return notFound(c)
+    const target = resolveTarget(c, app)
+    if (target === undefined) return notFound(c)
+    const rate = yield* chargePersonAiCall('attachments', userId)
+    if (rate.limited) return rateLimitedResponse(c, rate.retryAfter)
+    if (declaresOversizedBody(c, target.policy)) {
+      return refusal(c, 413, tooLargeMessage(target.policy.maxSizeMb))
+    }
+    const admitted: UploadTarget = { userId, ...target }
+    return admitted
+  })
 
 /** Store an admitted file and answer its 201, or the refusal. */
 const storeUpload = (c: Context, target: UploadTarget, file: File) =>
@@ -167,7 +169,7 @@ const handleUpload = (c: Context, app: App) =>
     answerFailures(
       c,
       Effect.gen(function* () {
-        const target = gateUpload(c, app)
+        const target = yield* gateUpload(c, app)
         if (target instanceof Response) return target
         // effect-promise: total -- a body that does not parse reads as no file.
         const file = yield* Effect.promise(() => readMultipartFile(c, 'file'))

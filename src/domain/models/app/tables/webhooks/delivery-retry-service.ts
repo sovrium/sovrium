@@ -6,6 +6,7 @@
  */
 
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+import { parseJsonRecord } from '@/domain/kernel/format/json-text'
 import { withoutFieldsReadByNoOne } from '@/domain/models/app/tables/field-read-filter-service'
 import type { App } from '@/domain/models/app'
 
@@ -25,12 +26,7 @@ export interface RetryEnvelope {
 const storedEnvelopeOf = (stored: unknown): Readonly<Record<string, unknown>> => {
   if (isRecord(stored)) return stored
   if (typeof stored !== 'string') return {}
-  try {
-    const parsed: unknown = JSON.parse(stored)
-    return isRecord(parsed) ? parsed : {}
-  } catch {
-    return {}
-  }
+  return parseJsonRecord(stored) ?? {}
 }
 
 /**

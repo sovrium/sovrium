@@ -17,6 +17,7 @@
 
 import { Effect } from 'effect'
 import { sendNotificationsProgram } from '@/application/use-cases/automations/notification-programs'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { logError } from '@/infrastructure/logging/logger'
 import { typedOwnProp } from './document/run'
 import { actionAttributes, stringProp } from './shared'
@@ -27,13 +28,9 @@ const recipientIdsOf = (raw: unknown): readonly string[] => {
   if (Array.isArray(raw)) return raw.flatMap((entry) => recipientIdsOf(entry))
   if (typeof raw !== 'string') return raw === undefined || raw === null ? [] : [String(raw)]
   const text = raw.trim()
-  if (text.startsWith('[')) {
-    try {
-      return recipientIdsOf(JSON.parse(text) as unknown)
-    } catch {
-      // Not a JSON list: read it as comma-separated text below.
-    }
-  }
+  // Not a JSON list: read it as comma-separated text below.
+  const list = text.startsWith('[') ? parseJsonText(text) : undefined
+  if (list !== undefined) return recipientIdsOf(list)
   return text
     .split(',')
     .map((id) => id.trim())

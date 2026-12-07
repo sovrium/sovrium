@@ -22,6 +22,7 @@
  */
 
 import { componentSlotsOf } from '@/domain/models/app/pages/components/component-types/component-type-union'
+import { componentFields } from './component-rewrite'
 
 /**
  * Recursively collect values from a component tree.
@@ -77,7 +78,7 @@ export function collectFromComponentTree<T>(
 function slotEntriesOf(node: object): readonly unknown[] {
   const { type } = node as { readonly type?: unknown }
   if (typeof type !== 'string') return []
-  const fields = node as Readonly<Record<string, unknown>>
+  const fields = componentFields(node)
   return componentSlotsOf(type).flatMap((slot) =>
     fields[slot] === undefined ? [] : [fields[slot]]
   )
@@ -96,7 +97,7 @@ function responsiveChildValues<T>(
   }
 ): readonly T[] {
   if (typeof responsive !== 'object' || responsive === null) return []
-  return Object.values(responsive as Record<string, unknown>).flatMap((override) => {
+  return Object.values(componentFields(responsive)).flatMap((override) => {
     if (typeof override !== 'object' || override === null) return []
     const { children } = override as { readonly children?: unknown }
     return Array.isArray(children) ? collectFromComponentTree(children, options) : []

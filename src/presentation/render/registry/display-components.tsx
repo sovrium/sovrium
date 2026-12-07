@@ -46,7 +46,7 @@ import { resolveLucideIcon } from '../elements/lucide-resolver'
 import { avatarComponent } from './avatar-component'
 import { descriptionListComponent } from './description-list-component'
 import { mergePrestyle } from './interactive-prestyle-builders'
-import type { ComponentRenderer, DispatchableComponentType } from './component-dispatch-config'
+import type { ComponentRegistry } from './component-dispatch-config'
 import type { ReactElement } from 'react'
 
 /**
@@ -56,12 +56,11 @@ import type { ReactElement } from 'react'
  */
 /** The empty's icon, framed in a tile (`emptyMedia: icon`, the default) or bare. */
 function renderEmptyMedia(component: unknown): ReactElement | undefined {
-  const source = (component ?? {}) as Readonly<Record<string, unknown>>
-  const Icon = resolveLucideIcon(
-    typeof source['emptyIcon'] === 'string' ? source['emptyIcon'] : undefined
-  )
+  const empty = component as
+    { readonly emptyIcon?: unknown; readonly emptyMedia?: unknown } | undefined
+  const Icon = resolveLucideIcon(typeof empty?.emptyIcon === 'string' ? empty.emptyIcon : undefined)
   if (Icon === undefined) return undefined
-  const variant = source['emptyMedia'] === 'default' ? 'default' : 'icon'
+  const variant = empty?.emptyMedia === 'default' ? 'default' : 'icon'
   return (
     <div
       data-slot="empty-icon"
@@ -74,7 +73,7 @@ function renderEmptyMedia(component: unknown): ReactElement | undefined {
   )
 }
 
-export const displayComponents: Partial<Record<DispatchableComponentType, ComponentRenderer>> = {
+export const displayComponents: ComponentRegistry = {
   // `avatar` — a person or a record as a picture, initials, or an overlapping
   // stack of them. Its own module: the fallback chain, the group arithmetic and
   // the presence dot are three decisions, and folding them in here would put

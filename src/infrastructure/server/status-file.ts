@@ -56,6 +56,7 @@
 import { readFileSync, rmSync } from 'node:fs'
 import { rename, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import { parseJsonRecord } from '@/domain/kernel/format/json-text'
 import { ensurePrivateDirectory } from '@/infrastructure/filesystem/private-modes'
 import { logWarning } from '@/infrastructure/logging/logger'
 import { notifyDevError } from '@/infrastructure/realtime/dev-reload-channel'
@@ -223,10 +224,8 @@ export const publishServerStatus = async (patch: ServerStatusPatch): Promise<voi
  */
 export const readStatusDocument = async (): Promise<ServerStatusDocument | undefined> => {
   try {
-    const parsed: unknown = JSON.parse(await Bun.file(getStatusFilePath()).text())
-    return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
-      ? (parsed as ServerStatusDocument)
-      : undefined
+    const text = await Bun.file(getStatusFilePath()).text()
+    return parseJsonRecord(text) as ServerStatusDocument | undefined
   } catch {
     return undefined
   }
@@ -262,8 +261,7 @@ const discardTempFile = (path: string): void => {
 export const removeStatusFileSync = (): void => {
   try {
     const path = getStatusFilePath()
-    const data = JSON.parse(readFileSync(path, 'utf-8')) as { readonly pid?: number }
-    if (data.pid === process.pid) {
+    if (parseJsonRecord(readFileSync(path, 'utf-8'))?.['pid'] === process.pid) {
       rmSync(path, { force: true })
     }
   } catch {

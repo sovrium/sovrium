@@ -6,6 +6,7 @@
  */
 
 import * as LucideIcons from 'lucide-react'
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import type { LucideIconNode } from '../../design/lucide-icon-node'
 import type { ComponentType } from 'react'
 
@@ -51,7 +52,8 @@ export const resolveLucideIcon = (
   iconName: string | undefined
 ): ComponentType<Record<string, unknown>> | undefined => {
   if (!iconName) return undefined
-  const component = (LucideIcons as Record<string, unknown>)[kebabToPascalCase(iconName)]
+  const icons: Readonly<Record<string, unknown>> = LucideIcons
+  const component = icons[kebabToPascalCase(iconName)]
   if (typeof component === 'function') return component as ComponentType<Record<string, unknown>>
   if (typeof component === 'object' && component !== null)
     return component as ComponentType<Record<string, unknown>>
@@ -71,8 +73,8 @@ interface ForwardRefLike {
  * on {@link resolveLucideIconNode}).
  */
 const readIconDataNode = (iconData: unknown): LucideIconNode | undefined => {
-  if (typeof iconData !== 'object' || iconData === null) return undefined
-  const { node } = iconData as Record<string, unknown>
+  if (!isRecord(iconData)) return undefined
+  const { node } = iconData
   return Array.isArray(node) ? (node as LucideIconNode) : undefined
 }
 

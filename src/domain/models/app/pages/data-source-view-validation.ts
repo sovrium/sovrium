@@ -31,7 +31,7 @@
  *  - a page's own `mode: single` binding whose `param` names a field the view
  *    leaves out — no address could ever name a record through it. On a
  *    component the same binding is only warned about
- *    ({@link collectViewParamWarnings}), and refused from 0.49.0.
+ *    ({@link collectViewParamWarnings}), and refused from 0.50.0.
  *
  * A binding whose TABLE does not resolve is left to the table-name rule, which
  * already names it; a `$param.<name>` table is resolved per request and cannot
@@ -243,7 +243,7 @@ export interface ViewParamWarning {
 /**
  * Warn for every component (not a page's own binding, which is refused) whose
  * `mode: single` binding addresses its record by a field its view leaves out.
- * It still loads, and finds no record; it is refused from 0.49.0.
+ * It still loads, and finds no record; it is refused from 0.50.0.
  */
 export function collectViewParamWarnings(config: unknown): readonly ViewParamWarning[] {
   const declared = collectDeclaredTables(config)
@@ -252,6 +252,6 @@ export function collectViewParamWarnings(config: unknown): readonly ViewParamWar
     const sentence = paramLeftOutSentence(binding, declared)
     return sentence === undefined
       ? []
-      : [{ message: `${sentence} This combination will be refused from 0.49.0.` }]
+      : [{ message: `${sentence} This combination will be refused from 0.50.0.` }]
   })
 }

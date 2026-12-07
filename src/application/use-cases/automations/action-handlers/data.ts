@@ -267,13 +267,13 @@ const mergeOptionsOf = (
 }
 
 export const handleDataMerge: ActionHandler = (action, _app, _automation, runContext) =>
-  Effect.succeed(
+  Effect.map(runEnvOf(runContext), (env) =>
     withRunContext(runContext, (props, resolve) => {
       const left = toArray(resolve(props['left']))
       const right = toArray(resolve(props['right']))
       const options = mergeOptionsOf(props, resolve)
       if (options === 'concatenate') return ok({ result: [...left, ...right] })
-      const maxOutputBytes = resolveAutomationMaxStepOutputBytes(runEnvOf(runContext))
+      const maxOutputBytes = resolveAutomationMaxStepOutputBytes(env)
       const merged =
         'refused' in options
           ? { ok: false as const, reason: options.refused }

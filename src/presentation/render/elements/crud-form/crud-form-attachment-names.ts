@@ -5,13 +5,15 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { stripStorageKeyUuidPrefix } from '@/domain/kernel/identity/storage-key'
 
 /** Resolve the display name for one attachment entry (key string or metadata object). */
 function attachmentNameFromEntry(entry: unknown): string | undefined {
   if (typeof entry === 'string') return stripStorageKeyUuidPrefix(entry)
-  if (typeof entry === 'object' && entry !== null) {
-    const { name } = entry as Record<string, unknown>
+  if (isRecord(entry)) {
+    const { name } = entry
     return typeof name === 'string' ? name : undefined
   }
   return undefined
@@ -40,12 +42,9 @@ export function attachmentFilenames(rawValue: unknown): readonly string[] {
   if (typeof rawValue !== 'string') return []
   const trimmed = rawValue.trim()
   if (!trimmed) return []
-  try {
-    const parsed = JSON.parse(trimmed) as unknown
-    const list = Array.isArray(parsed) ? parsed : [parsed]
-    return list.map(attachmentNameFromEntry).filter((n): n is string => n !== undefined)
-  } catch {
-    // Not JSON — treat as a bare storage key string.
-    return [stripStorageKeyUuidPrefix(trimmed)]
-  }
+  const parsed = parseJsonText(trimmed)
+  // Not JSON — treat as a bare storage key string.
+  if (parsed === undefined) return [stripStorageKeyUuidPrefix(trimmed)]
+  const list = Array.isArray(parsed) ? parsed : [parsed]
+  return list.map(attachmentNameFromEntry).filter((n): n is string => n !== undefined)
 }

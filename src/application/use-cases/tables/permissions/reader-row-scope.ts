@@ -10,8 +10,7 @@
  * the records read gate for her (`callerReadScope`), whose row-level read rule
  * is ANDed onto the read in SQL — over the live rows only ({@link readScopeOf})
  * — and only over the rows the records list admits her (`admittedRowsOf`, the
- * list's own answer, `readerRowsOf`). For an agent answering a person, the rows
- * both row rules admit.
+ * list's own answer, `readerRowsOf`).
  *
  * One scope, read three ways: as a `readScope` a read carries
  * ({@link readScopeOf}), narrowed to a list of ids ({@link narrowToIds}), and
@@ -59,10 +58,6 @@ export interface RowScopeReader {
   readonly groups: readonly string[]
   /** The signed-in user the records gate judges rows for; absent for no one. */
   readonly userId?: string | undefined
-  /** True for a declared agent, which reads under its declared role. */
-  readonly agent?: boolean | undefined
-  /** The person a declared agent answers: the scope is what BOTH may read. */
-  readonly answering?: RowScopeReader | undefined
 }
 
 /**
@@ -80,8 +75,9 @@ export type AdmittedRowsOf = (
 export type ReaderRowScopeRequirements = AuthRepository | DataSourceRepository | TableRepository
 
 /**
- * The rows of `tableName` `reader` may be answered with (see above): for an
- * agent answering a person, the rows both row rules admit.
+ * The rows of `tableName` `reader` may be answered with (see above): those her
+ * row-level rule admits, narrowed to those the records list admits her
+ * (`admittedRowsOf`).
  */
 export const readerRowScope = (
   app: App | undefined,
@@ -90,15 +86,13 @@ export const readerRowScope = (
   admittedRowsOf: AdmittedRowsOf
 ): Effect.Effect<ReaderRowScope, never, ReaderRowScopeRequirements> =>
   Effect.gen(function* () {
-    const own = yield* ownRowScope(app, tableName, reader, admittedRowsOf)
-    if (reader.answering === undefined || own.kind === 'refused' || own.kind === 'nothing') {
-      return own
-    }
-    const theirs = yield* readerRowScope(app, reader.answering, tableName, admittedRowsOf)
-    return intersectRowScopes(own, theirs)
+    const ruled = yield* ruledRowScope(app, tableName, reader)
+    if (ruled.kind === 'refused' || ruled.kind === 'nothing') return ruled
+    const rows = yield* admittedRowsOf(app, tableName, reader)
+    return rows === undefined ? ruled : intersectRowScopes(ruled, admittedRowScope(rows.admission))
   }).pipe(Effect.withSpan('tables.reader-row-scope', { attributes: { 'table.name': tableName } }))
 
-/** The rows two readers may BOTH read: a refusal or an empty side wins, clauses AND. */
+/** The rows two scopes BOTH admit: a refusal or an empty side wins, clauses AND. */
 const intersectRowScopes = (left: ReaderRowScope, right: ReaderRowScope): ReaderRowScope => {
   if (left.kind === 'refused' || right.kind === 'refused') return { kind: 'refused' }
   if (left.kind === 'nothing' || right.kind === 'nothing') return { kind: 'nothing' }
@@ -106,23 +100,6 @@ const intersectRowScopes = (left: ReaderRowScope, right: ReaderRowScope): Reader
   if (right.kind === 'all') return left
   return { kind: 'scoped', clause: { and: [left.clause, right.clause] } }
 }
-
-/**
- * The rows of `tableName` `reader` alone may read: those her row-level rule
- * admits, narrowed to those the records list admits her (`admittedRowsOf`).
- */
-const ownRowScope = (
-  app: App | undefined,
-  tableName: string,
-  reader: RowScopeReader,
-  admittedRowsOf: AdmittedRowsOf
-): Effect.Effect<ReaderRowScope, never, ReaderRowScopeRequirements> =>
-  Effect.gen(function* () {
-    const ruled = yield* ruledRowScope(app, tableName, reader)
-    if (ruled.kind === 'refused' || ruled.kind === 'nothing') return ruled
-    const rows = yield* admittedRowsOf(app, tableName, reader)
-    return rows === undefined ? ruled : intersectRowScopes(ruled, admittedRowScope(rows.admission))
-  })
 
 /** The rows the records list admits, as a row scope: admitting none refuses the table. */
 const admittedRowScope = (admission: RowReadAdmission): ReaderRowScope => {
@@ -163,10 +140,9 @@ const ruledRowScope = (
       : { kind: 'scoped', clause: scope.clause }
   })
 
-/** A reader with no user whom no rule narrows: a declared agent, or any on a table with none. */
+/** A reader with no user on a table whose row-level read rule names no condition. */
 const unruledFor = (table: Table, reader: RowScopeReader): boolean =>
-  reader.userId === undefined &&
-  (reader.agent === true || table.rowLevelPermissions?.read?.when === undefined)
+  reader.userId === undefined && table.rowLevelPermissions?.read?.when === undefined
 
 /**
  * A live row: not in the trash. The records API reads no row whose

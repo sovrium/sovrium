@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { parseJsonOr } from '@/domain/kernel/format/json-text'
 import { fitsParamType } from '@/domain/models/app/connections'
 import {
   fillBodyPlaceholders,
@@ -96,7 +97,7 @@ type Coerced =
 
 /** The items of an array parameter, each coerced to the declared item type. */
 const coerceArray = (name: string, param: OperationParam, raw: unknown): Coerced => {
-  const items: unknown = typeof raw === 'string' ? safeJsonArray(raw) : raw
+  const items: unknown = typeof raw === 'string' ? parseJsonOr(raw, raw) : raw
   if (!Array.isArray(items)) return { ok: false, error: `parameter '${name}' expects array` }
   const itemType = param.items?.type
   if (itemType === undefined) return { ok: true, value: items }
@@ -114,14 +115,6 @@ const coerceParam = (name: string, param: OperationParam, raw: unknown): Coerced
   return fitsParamType(value, param.type, 'runtime')
     ? { ok: true, value }
     : { ok: false, error: `parameter '${name}' expects ${param.type}` }
-}
-
-const safeJsonArray = (raw: string): unknown => {
-  try {
-    return JSON.parse(raw) as unknown
-  } catch {
-    return raw
-  }
 }
 
 /** A scalar as it travels in a URL or a header. */

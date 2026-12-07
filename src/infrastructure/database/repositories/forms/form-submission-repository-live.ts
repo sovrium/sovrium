@@ -102,7 +102,7 @@ const reserveSlot = (
   dialect: Dialect,
   input: ReserveInput
 ): Effect.Effect<typeof formSubmissions.$inferSelect | undefined, FormSubmissionDatabaseError> => {
-  if (dialect.kind === 'sqlite') {
+  if (dialect.sql.singleWriter) {
     // `drizzle-orm/sqlite-core` exposes run/all/get/values and has NO
     // `.execute()`; calling it here threw a TypeError that the forms route
     // reported as a 422 validation rejection. `executeRawTyped` is the
@@ -220,7 +220,7 @@ const members: MembersOverDatabase<typeof FormSubmissionRepository> = {
   lockForm:
     (db, dialect) =>
     ({ formName }) =>
-      dialect.kind === 'sqlite'
+      dialect.sql.singleWriter
         ? Effect.void
         : wrap(() => getPgDb({ client: db, dialect }).execute(formLockSql(formName))).pipe(
             Effect.asVoid

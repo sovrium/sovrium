@@ -23,18 +23,15 @@
  */
 
 import { Effect } from 'effect'
-import { AnalyticsRepository } from '@/application/ports/repositories/analytics/analytics-repository'
 import { parseUserAgent } from '@/application/use-cases/analytics/ua-parser'
-import { visitorIdentifiers } from '@/application/use-cases/analytics/visitor-hash'
+import { countLinkClicks, recordLinkClickEvent } from '@/application/use-cases/links'
 import {
-  SHARED_IDENTIFIERS,
   profiledProperties,
   resolveAnalyticsProfile,
 } from '@/domain/models/app/analytics/analytics-profile-service'
 import { requestDeclinesTracking } from '@/domain/models/app/analytics/privacy-signals-service'
 import { PROXY_COUNTRY_HEADERS, parseAcceptLanguage } from '@/domain/models/app/links/link-resolver'
 import { provideDomain } from '@/infrastructure/logging/request-effect'
-import { resolveOperatorTimezone } from '@/infrastructure/process/operator-timezone'
 import { getRequestClientIp } from '@/presentation/api/middleware/client-ip'
 import type { App } from '@/domain/models/app'
 import type { ResolvableLink, VisitorContext } from '@/domain/models/app/links/link-resolver'
@@ -45,41 +42,13 @@ const analyticsEnabled = (app: App): boolean =>
   app.analytics !== undefined && app.analytics !== false
 
 /**
- * How many clicks this link has already been credited with.
- *
- * Counted over `system.analytics_events` because that is the ONE place a click is
- * written. Two consequences are accepted and documented in the user
- * story rather than worked around here: the count is bounded by the analytics
- * retention window, and counting-then-deciding is not atomic, so a burst may
- * overshoot a cap by a small number.
- *
- * Returns 0 when analytics is disabled — a cap cannot be enforced against a
- * store nothing is being written to, and refusing to serve would be worse than
- * not capping.
- */
-const countClicks = (appName: string, slug: string) =>
-  Effect.gen(function* () {
-    const repository = yield* AnalyticsRepository
-    const result = yield* repository.listEvents({
-      appName,
-      eventType: 'link_click',
-      eventName: slug,
-      limit: 1,
-    })
-    return result.pagination.total
-  }).pipe(
-    // effect-swallow: 0 is the documented answer for "the store cannot say" — see the doc comment above, which decides that a cap unenforceable against an unreadable analytics store must not stop the redirect. It DOES mean an exhausted link keeps resolving while analytics is down; that trade is the stated one.
-    Effect.orElseSucceed(() => 0)
-  )
-
-/**
  * The click count the resolver needs — counted only when a cap exists.
  *
  * A link with no `maxClicks` can never be exhausted, so querying the analytics
  * store for it would be a per-redirect round trip bought for nothing.
  */
 export const creditedClicks = (appName: string, link: ResolvableLink, slug: string) =>
-  link.lifecycle?.maxClicks === undefined ? Effect.succeed(0) : countClicks(appName, slug)
+  link.lifecycle?.maxClicks === undefined ? Effect.succeed(0) : countLinkClicks(appName, slug)
 
 /**
  * The campaign attribution to record, read off the RESOLVED DESTINATION.
@@ -162,38 +131,18 @@ export const recordClick = (
   if (requestDeclinesTracking((name) => c.req.header(name))) return
 
   const userAgent = c.req.header('user-agent') ?? ''
-  const timeZone = resolveOperatorTimezone(process.env)
   const profile = resolveAnalyticsProfile(app.analytics)
 
-  const program = Effect.gen(function* () {
-    const repository = yield* AnalyticsRepository
-    // Under `audience-only` every click shares one visitor and session
-    // identifier, so none can be tied back to the visitor who made it; the
-    // count `maxClicks` reads is kept.
-    const { visitorHash, sessionHash } =
-      profile === 'full'
-        ? yield* visitorIdentifiers({
-            address: getRequestClientIp(c),
-            userAgent,
-            timeZone,
-            profile: 'full',
-          })
-        : SHARED_IDENTIFIERS
-    const eventType = input.isScan ? 'qr_scan' : 'link_click'
-    const referrer = c.req.header('referer') ?? c.req.header('referrer')
-
-    yield* repository.recordEvent({
-      appName: app.name,
-      eventType,
-      eventName: input.slug,
-      visitorHash,
-      sessionHash,
-      properties: profiledProperties(
-        profile,
-        eventType,
-        clickProperties(input, userAgent, referrer)
-      ),
-    })
+  const eventType = input.isScan ? 'qr_scan' : 'link_click'
+  const referrer = c.req.header('referer') ?? c.req.header('referrer')
+  const program = recordLinkClickEvent({
+    appName: app.name,
+    eventType,
+    slug: input.slug,
+    profile,
+    address: () => getRequestClientIp(c),
+    userAgent,
+    properties: profiledProperties(profile, eventType, clickProperties(input, userAgent, referrer)),
   })
 
   // effect-swallow: fire-and-forget by design — the redirect has already been decided, and a click row that cannot be written must not turn a working link into an error.

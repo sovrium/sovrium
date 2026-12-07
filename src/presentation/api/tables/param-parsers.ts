@@ -10,6 +10,7 @@ import {
   parseRequestedLabels,
   type RequestedLabel,
 } from '@/application/use-cases/tables/relationship-display-fields'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import {
   AGGREGATE_PERCENTILES,
   isAggregatePercentile,
@@ -124,13 +125,7 @@ export function parseAggregateParam(
 
   // Try JSON first (legacy). JSON objects begin with `{`.
   const trimmed = aggregateParam.trim()
-  if (trimmed.startsWith('{')) {
-    try {
-      return JSON.parse(trimmed) as AggregateParams
-    } catch {
-      return undefined
-    }
-  }
+  if (trimmed.startsWith('{')) return parseJsonText(trimmed) as AggregateParams | undefined
 
   return parseAggregateShortcut(trimmed)
 }

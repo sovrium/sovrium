@@ -41,11 +41,11 @@ import {
 } from '@/domain/models/app/tables/row-level-write-decision-service'
 import { runOnDomain, type DomainContext } from '@/infrastructure/logging/request-effect'
 import { authorizationCallerOf } from './caller-row-context'
-import type { CallerAuthority } from './caller-authority'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { LinkReader } from '@/application/use-cases/tables/linked-row-visibility'
 import type { App, Table } from '@/domain/models/app'
 import type { CurrentUserContext } from '@/domain/models/app/tables/row-level-evaluator-service'
+import type { CallerAuthority } from '@/presentation/api/runtime/table-tool-authority'
 
 /**
  * Whether the proposed row satisfies the table's `create.when` rule: the

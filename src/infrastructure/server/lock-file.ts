@@ -7,6 +7,7 @@
 
 import { readFile, writeFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { defaultLockDir } from '@/domain/models/process-env/data-dir'
 import { ensurePrivateDirectory } from '@/infrastructure/filesystem/private-modes'
 
@@ -29,6 +30,11 @@ export interface LockFileData {
   readonly port?: number | undefined
   /** The Unix socket the instance serves on (`SOVRIUM_LISTEN_UNIX`), in place of `port`. */
   readonly socketPath?: string
+  /**
+   * The host the TCP listener bound (`SOVRIUM_BIND_HOST`), so a liveness probe
+   * checks the address the server holds. Absent in a lock an older server wrote.
+   */
+  readonly host?: string | undefined
   readonly configHash: string
   readonly configPath: string
 }
@@ -80,7 +86,7 @@ export const writeLockFile = async (data: LockFileData): Promise<void> => {
 export const readLockFile = async (): Promise<LockFileData | undefined> => {
   try {
     const content = await readFile(getLockFilePath(), 'utf-8')
-    return JSON.parse(content) as LockFileData
+    return parseJsonText(content) as LockFileData | undefined
   } catch {
     return undefined
   }

@@ -28,6 +28,7 @@ import { usePlannedQuery } from '../runtime/planned-query'
 import { nullable } from '../runtime/query-client'
 import { readDisplayText } from '../runtime/record-display-label'
 import { buildSortParam } from '../runtime/records-api'
+import { createRecordsClient } from '../runtime/rpc-client'
 import { ReadOnlyValue } from './record-drawer-read-only-value'
 import { RelatedCreateForm } from './record-drawer-related-create'
 import type { RecordDrawerField } from './record-drawer-field'
@@ -82,14 +83,18 @@ function idValue(recordId: string): string | number {
   return /^\d+$/.test(recordId) ? Number(recordId) : recordId
 }
 
-/** The records URL of one section: filtered to the opened record, sorted, capped. */
-function sectionUrl(section: RelatedSection, recordId: string): string {
-  const params = new URLSearchParams({ limit: String(section.limit) })
+/** The records routes, asked as this page's reader. */
+const records = createRecordsClient(typeof window === 'undefined' ? '' : window.location.origin)
+
+/** The records query of one section: filtered to the opened record, sorted, capped. */
+function sectionQuery(section: RelatedSection, recordId: string): Readonly<Record<string, string>> {
   const sort = buildSortParam(section.sort)
-  if (sort !== undefined) params.set('sort', sort)
   const condition = { field: section.field, operator: 'equals', value: idValue(recordId) }
-  params.set('filter', JSON.stringify({ and: [condition] }))
-  return `/api/tables/${encodeURIComponent(section.table)}/records?${params.toString()}`
+  return {
+    limit: String(section.limit),
+    ...(sort === undefined ? {} : { sort }),
+    filter: JSON.stringify({ and: [condition] }),
+  }
 }
 
 /**
@@ -98,8 +103,14 @@ function sectionUrl(section: RelatedSection, recordId: string): string {
  * caller may not read, so a refusal here is a race with a permission change,
  * and the section then draws nothing rather than an error banner.
  */
-async function fetchSectionRows(url: string): Promise<readonly Row[] | undefined> {
-  const response = await fetch(url)
+async function fetchSectionRows(
+  table: string,
+  query: Readonly<Record<string, string>>
+): Promise<readonly Row[] | undefined> {
+  const response = await records.api.tables[':tableId'].records.$get({
+    param: { tableId: encodeURIComponent(table) },
+    query,
+  })
   if (!response.ok) return undefined
   const body = (await response.json()) as {
     readonly records?: readonly (Row & { readonly fields?: Row })[]
@@ -246,14 +257,14 @@ function RelatedCreate({
 
 /** Read one section's rows while the drawer is open, keyed on the opened record. */
 function useSectionRows(section: RelatedSection, recordId: string, open: boolean) {
-  const url = sectionUrl(section, recordId)
+  const query = sectionQuery(section, recordId)
   return usePlannedQuery({
-    queryKey: ['record-drawer', 'related', url],
+    queryKey: ['record-drawer', 'related', section.table, query],
     // The related table's rows linking to the record: read again after its writes.
     meta: { reads: [section.table], class: 'derived' },
     // `nullable`: TanStack rejects an `undefined` result, which would turn a
     // refused read into an error state that still draws the section.
-    queryFn: nullable(() => fetchSectionRows(url)),
+    queryFn: nullable(() => fetchSectionRows(section.table, query)),
     enabled: open,
     // Zero, not the island client's 60 s default: a later open must re-read,
     // or a row added or edited meanwhile would not show until a minute passed.

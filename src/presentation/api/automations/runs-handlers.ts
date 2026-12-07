@@ -28,6 +28,10 @@ import {
   resolveAutomationApproval,
   type ResolveApprovalError,
 } from '@/application/use-cases/automations/resolve-automation-approval'
+import {
+  CANCELLABLE_RUN_STATUSES,
+  closeCancelledRun,
+} from '@/application/use-cases/automations/run/run-cancellation'
 import { startedByHandBy, type ReadableRun } from '@/application/use-cases/automations/run-access'
 import { getUserRole } from '@/application/use-cases/tables/user-role'
 import {
@@ -51,7 +55,6 @@ import {
   toErrorResponse,
 } from '@/presentation/api/runtime/run-effect'
 import { resolveApprovalCaller } from './approvals-handlers'
-import { CANCELLABLE_RUN_STATUSES, closeCancelledRun } from './run-cancellation'
 import { gateReadableRun, type Gated } from './run-read-handlers'
 import type { App } from '@/domain/models/app'
 import type { Context, Hono } from 'hono'

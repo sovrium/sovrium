@@ -22,9 +22,7 @@ export const DEFAULT_BUCKET_UPLOAD_TIMEOUT_MS = 600_000
  * number above zero; capped at what a timer can hold, past which the runtime
  * would fire it at once.
  */
-export const bucketUploadTimeoutMs = (
-  env: Readonly<Record<string, string | undefined>> = process.env
-): number =>
+export const bucketUploadTimeoutMs = (env: Readonly<Record<string, string | undefined>>): number =>
   Math.min(
     parsePositiveIntEnv(env['BUCKET_UPLOAD_TIMEOUT_MS']) ?? DEFAULT_BUCKET_UPLOAD_TIMEOUT_MS,
     MAX_TIMER_MS

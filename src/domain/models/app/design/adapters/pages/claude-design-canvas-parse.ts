@@ -8,6 +8,7 @@
 import { Chunk } from 'effect'
 import { decodeSafe } from '@/domain/kernel/config-parsing/decode'
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import {
   parseHtmlElementTree,
   type HtmlElementNode,
@@ -19,10 +20,7 @@ import {
   type PageDesignTreeNode,
   type PageExportStamp,
 } from '@/domain/models/api/admin/design-system/page-design-tree'
-import {
-  parseJson,
-  type ImportSource,
-} from '@/domain/models/app/design/adapters/import/canonical-tokens-service'
+import { type ImportSource } from '@/domain/models/app/design/adapters/import/canonical-tokens-service'
 import { type SpacingScale } from '@/domain/models/app/pages/page-layout-service'
 import { drawnAsOf } from './claude-design-canvas-added'
 import { PROTOTYPE_BOARD_ATTRIBUTE } from './claude-design-canvas-app'
@@ -127,7 +125,7 @@ const isBoardText = (text: string): boolean => text.includes('<x-dc')
 export const isClaudeDesignCanvas = (source: ImportSource): boolean =>
   source.files.some(
     (file) =>
-      (baseName(file.path) === INDEX_NAME && isCanvasIndex(parseJson(file.text))) ||
+      (baseName(file.path) === INDEX_NAME && isCanvasIndex(parseJsonText(file.text))) ||
       (source.entry !== undefined &&
         file.path === source.entry &&
         file.path.endsWith(BOARD_SUFFIX) &&
@@ -546,7 +544,9 @@ const stampDocumentOf = (document: unknown): BoardStamp | undefined => {
 
 /** The stamp a board's root carries, decoded; `undefined` when it is missing or broken. */
 const stampOf = (root: HtmlElementNode | undefined): BoardStamp | undefined =>
-  stampDocumentOf(parseJson(root === undefined ? '' : (attribute(root, CANVAS_STAMP.stamp) ?? '')))
+  stampDocumentOf(
+    parseJsonText(root === undefined ? '' : (attribute(root, CANVAS_STAMP.stamp) ?? ''))
+  )
 
 /**
  * Each board's stamp, by board file, from the canvas's stamp file beside its
@@ -554,7 +554,7 @@ const stampOf = (root: HtmlElementNode | undefined): BoardStamp | undefined =>
  */
 const stampFileOf = (source: ImportSource, folder: string): ReadonlyMap<string, BoardStamp> => {
   const path = folder === '' ? CANVAS_STAMP_FILE : `${folder}/${CANVAS_STAMP_FILE}`
-  const document = parseJson(source.files.find((file) => file.path === path)?.text ?? '')
+  const document = parseJsonText(source.files.find((file) => file.path === path)?.text ?? '')
   const boards = isRecord(document) && isRecord(document['boards']) ? document['boards'] : {}
   return new Map(
     Object.entries(boards).flatMap(([board, entry]) => {
@@ -729,7 +729,7 @@ const boardsOf = (
   readonly stamp?: BoardStamp | undefined
 }[] => {
   const indexes = source.files.filter(
-    (file) => baseName(file.path) === INDEX_NAME && isCanvasIndex(parseJson(file.text))
+    (file) => baseName(file.path) === INDEX_NAME && isCanvasIndex(parseJsonText(file.text))
   )
   if (indexes.length === 0) {
     return source.entry !== undefined && source.entry.endsWith(BOARD_SUFFIX)
@@ -737,7 +737,7 @@ const boardsOf = (
       : []
   }
   return indexes.flatMap((file) => {
-    const index = parseJson(file.text) as {
+    const index = parseJsonText(file.text) as {
       readonly boards: Record<string, unknown>
       readonly order?: unknown
     }

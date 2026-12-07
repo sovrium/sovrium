@@ -47,7 +47,7 @@ import {
 } from '@/domain/models/app/admin/admin-mcp-read-tools'
 import { logError } from '@/infrastructure/logging/logger'
 import { runOnDomain } from '@/infrastructure/logging/request-effect'
-import { isAdminTierCaller } from '@/presentation/api/mcp/auth'
+import { isAdminTierCaller } from '@/presentation/api/mcp/caller-tier'
 import { toolFailure, toolSuccess, type McpToolResult } from './tool-call-helpers'
 import type { AdminReadHostFactory } from '@/application/ports/services/admin-read-host'
 import type {

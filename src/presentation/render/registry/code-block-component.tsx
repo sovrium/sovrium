@@ -85,8 +85,10 @@ import { omitInternalMarkers } from '../props/internal-marker-props'
 import { copyParts, renderFramedBlock, resolveCodeFrame } from './code-block-frame'
 import { renderLineGutter } from './code-block-gutter'
 import { readLineOptions, readLook, wrapOf } from './code-block-options'
+import type { CodePreElement } from './code-block-frame'
 import type { ComponentRenderer } from './component-dispatch-config'
 import type { Languages } from '@/domain/models/app/languages'
+import type { ComponentOfType } from '@/domain/models/app/pages/components'
 import type { ReactElement, ReactNode } from 'react'
 
 /**
@@ -163,7 +165,7 @@ interface CodePreInput {
  * also the one an author's class must land on — the only hook a config has to
  * size or hide a code block without wrapping it in a container.
  */
-function renderHighlightedPre(input: CodePreInput, highlight: CodeHighlight): ReactElement {
+function renderHighlightedPre(input: CodePreInput, highlight: CodeHighlight): CodePreElement {
   const { rest, dataTestId, gutter, lines } = input
   const wrapping = wrapOf(lines)
   const className = resolveClasses(highlight.preClass, input.authorClassName, wrapping.classes)
@@ -225,7 +227,7 @@ function renderHighlightedPre(input: CodePreInput, highlight: CodeHighlight): Re
  * retained post-render splice can still highlight it if the pre-pass produced
  * nothing.
  */
-function renderPlainPre(input: CodePreInput): ReactElement {
+function renderPlainPre(input: CodePreInput): CodePreElement {
   const { rest, dataTestId, preClass, language, gutter, content } = input
   const wrapping = wrapOf(input.lines)
   const payload =
@@ -266,7 +268,7 @@ function renderPlainPre(input: CodePreInput): ReactElement {
 }
 
 /** The command `<pre>` — the element a reader copies — in whichever branch applies. */
-function renderCodePre(input: CodePreInput): ReactElement {
+function renderCodePre(input: CodePreInput): CodePreElement {
   const { highlight } = input
   return highlight === undefined ? renderPlainPre(input) : renderHighlightedPre(input, highlight)
 }
@@ -304,7 +306,7 @@ function renderBareScope(
  * a `<figure>` frame with a filename / terminal header and an optional output
  * block.
  */
-export const codeBlockComponent: ComponentRenderer = ({
+export const codeBlockComponent: ComponentRenderer<'code'> = ({
   elementProps,
   content,
   renderedChildren,
@@ -313,13 +315,13 @@ export const codeBlockComponent: ComponentRenderer = ({
   languages,
   designStyles,
 }) => {
-  const c = (component ?? {}) as Record<string, unknown>
+  const c: Partial<ComponentOfType<'code'>> = component ?? {}
   const language = elementProps['language'] as string | undefined
   // `component.lineNumbers`, NEVER `elementProps.lineNumbers`: the open
   // `props` bag validates any key, which is how this option was once read,
   // rendered as an attribute and styled by nothing (see `code-element.ts`).
   const lines = readLineOptions(c, language)
-  const gutter = c['lineNumbers'] === true ? codeLineNumbers(content, lines.startLine) : []
+  const gutter = c.lineNumbers === true ? codeLineNumbers(content, lines.startLine) : []
   const { frame, filename, terminalLabel } = resolveCodeFrame({
     component: c,
     filename: topLevelString(c, 'filename', currentLang, languages),
@@ -340,7 +342,7 @@ export const codeBlockComponent: ComponentRenderer = ({
     copiedLabel: _copiedLabel,
     className,
     ...rest
-  } = omitInternalMarkers(elementProps) as Record<string, unknown>
+  } = omitInternalMarkers(elementProps)
   const authorClassName = className as string | undefined
 
   const codePre = renderCodePre({
@@ -360,7 +362,7 @@ export const codeBlockComponent: ComponentRenderer = ({
     renderedChildren,
     lines,
   })
-  const copy = copyParts(c['copy'] !== false, copyLabel, copiedLabel, designStyles?.parts)
+  const copy = copyParts(c.copy !== false, copyLabel, copiedLabel, designStyles?.parts)
   if (frame === 'none') return renderBareScope(codePre, copy.copyButton, copy.copyStatus)
   return renderFramedBlock({
     frame,

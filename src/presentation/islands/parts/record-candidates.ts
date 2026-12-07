@@ -22,6 +22,7 @@
  * permission-filtered read of the related table.
  */
 
+import { readAddress } from '../runtime/island-read'
 import { buildSortParam, toApiConditions } from '../runtime/records-api'
 import { writeThrough } from '../runtime/write-through'
 import type { ListboxCandidate } from './option-listbox'
@@ -172,10 +173,7 @@ export async function fetchCandidatePage(args: {
     page,
     ...(scope && { scope }),
   })
-  const res = await fetch(url, {
-    signal,
-    credentials: 'include',
-  })
+  const res = await readAddress(url, { signal })
   // A link she may not write offers her nothing: the same answer as no record.
   if (res.status === 404 && scope?.offered !== undefined)
     return { candidates: [], hasMore: false, total: 0 }
@@ -220,9 +218,8 @@ export async function fetchLinkedLabels(args: {
     ids.map(async (id): Promise<ListboxCandidate> => {
       const fallback: ListboxCandidate = { value: id, label: id }
       try {
-        const res = await fetch(
-          `/api/tables/${encodeURIComponent(relatedTable)}/records/${encodeURIComponent(id)}`,
-          { credentials: 'include' }
+        const res = await readAddress(
+          `/api/tables/${encodeURIComponent(relatedTable)}/records/${encodeURIComponent(id)}`
         )
         if (!res.ok) return fallback
         return rowToCandidate((await res.json()) as RecordRow, displayField)

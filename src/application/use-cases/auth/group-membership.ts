@@ -27,6 +27,7 @@
  */
 
 import { Effect } from 'effect'
+import { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import {
   OrganizationTeamRepository,
   type OrganizationTeamDatabaseError,
@@ -35,6 +36,7 @@ import {
   recordGroupsChange,
   type UserActAuthor,
 } from '@/application/use-cases/auth/record-user-acts'
+import { getUserRole } from '@/application/use-cases/tables/user-role'
 import {
   firstUndeclaredGroup,
   groupMemberCap,
@@ -43,8 +45,9 @@ import {
   type GroupMembershipDiff,
   type GroupMembershipPlan,
 } from '@/domain/models/app/auth/groups/group-membership-service'
+import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
 import type { AuditLogRepository } from '@/application/ports/repositories/admin/audit-log-repository'
-import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
+import type { App } from '@/domain/models/app'
 
 /** What a change of membership came to. */
 export type GroupMembershipOutcome =
@@ -118,3 +121,17 @@ export const changeUserGroups = (input: {
     }
     return { _tag: 'Changed', ...diff } as const
   }).pipe(Effect.withSpan('auth.change-user-groups'))
+
+/**
+ * Whether the caller may set this account's groups: an admin-equivalent caller,
+ * and an account that exists. The route answers either "no" with the same 404.
+ */
+export const mayChangeUserGroups = Effect.fn('auth.may-change-user-groups')(function* (
+  callerId: string,
+  userId: string,
+  app: App
+) {
+  const role = yield* getUserRole(callerId, app)
+  if (!isAdminEquivalent(role, app)) return false
+  return yield* (yield* AuthRepository).userExists(userId)
+})

@@ -92,6 +92,8 @@ GET /api/analytics/events?event_type=track&limit=50&offset=0&from=2026-01-01&to=
 
 The collect endpoint is public, so its fields are capped. A path or referrer over 2048 characters, a title over 512 or a UTM value over 256 refuses the whole page view with `400`. Values at the limit are kept whole.
 
+One address can record 120 page views and 120 outbound clicks a minute. Past that, the beacon still answers `204` and nothing is stored, so the visitor's page shows no error.
+
 :::
 
 ## What is stored
@@ -102,7 +104,7 @@ The collect endpoint is public, so its fields are capped. A path or referrer ove
 - **Identifiers** are computed by the server and rotate daily. A restart starts new ones, so a visitor seen across it counts twice that day.
 - **Do Not Track and Global Privacy Control** (`DNT: 1`, `Sec-GPC: 1`) are always honoured: nothing from that browser is stored, though a form submission is still saved. They do not stop an automation's `track` events.
 - **Erasing an account** under `full` also deletes the form-submission events of that person's submissions.
-- **All data is local**, and data older than `retentionDays` is purged.
+- **All data is local.** Events older than `retentionDays` are deleted once a day, at 03:20 in `SOVRIUM_TIMEZONE` (UTC when unset), so an event can stay up to a day past its window.
 
 Setting no cookie does not settle consent: European rules also cover a script that makes the browser send visit information. Whether your deployment needs consent first is yours to assess, against the list above. To hold the tracker until a visitor accepts, declare a purpose with the id `analytics` under `consent`; see **Visitor consent**.
 

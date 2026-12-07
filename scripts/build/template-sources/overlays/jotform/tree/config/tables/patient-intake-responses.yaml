@@ -14,12 +14,6 @@ labelPlural: Intakes
 # unread to everyone, and opening it beside the list marks it read for her
 # alone, like a shared inbox.
 readTracking: true
-# What an AI client connected to the app over MCP may do with the intakes:
-# read and list them, as the signed-in person it acts for, field rules
-# included. It never writes one.
-aiAccess:
-  description: The clinic's patient intakes. Use this when asked who sent an intake, why they come, or what still waits for review.
-  operations: [read, list]
 fields:
   - id: 1
     name: full_name

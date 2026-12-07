@@ -6,7 +6,8 @@
  */
 
 import { hostComponentType } from './island-host-attributes'
-import type { ComponentRenderer } from './component-dispatch-config'
+import type { ComponentRegistry, ComponentRenderer } from './component-dispatch-config'
+import type { ComponentOfType } from '@/domain/models/app/pages/components'
 
 /** The keys the day grid island reads, copied from the component as written. */
 const ISLAND_KEYS = [
@@ -28,13 +29,13 @@ const ISLAND_KEYS = [
  *
  * Source: src/domain/models/app/pages/components/component-types/form-controls/day-calendar.ts
  */
-const dayCalendarComponent: ComponentRenderer = ({
+const dayCalendarComponent: ComponentRenderer<'calendar'> = ({
   elementProps,
   component,
   currentLang,
   languages,
 }) => {
-  const source = (component ?? {}) as Readonly<Record<string, unknown>>
+  const source: Partial<ComponentOfType<'calendar'>> = component ?? {}
   const language = languages?.supported.find((entry) => entry.code === currentLang)
   const props = {
     ...Object.fromEntries(
@@ -62,4 +63,4 @@ const dayCalendarComponent: ComponentRenderer = ({
 /** The day grid renderer, keyed by type. */
 export const dayCalendarComponents = {
   calendar: dayCalendarComponent,
-} as const satisfies Readonly<Record<string, ComponentRenderer>>
+} as const satisfies ComponentRegistry

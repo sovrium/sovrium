@@ -109,6 +109,12 @@ export const ImageTransformServiceLive = Layer.succeed(
      * `contentType` describes the bytes actually produced, whether that came
      * from an explicit format, the conversion default, or the source.
      */
+    readFormat: (input: Uint8Array) =>
+      Effect.tryPromise({
+        try: async () => (await readSourceImageMetadata(input)).format,
+        catch: (error: unknown) => new ImageTransformError({ cause: error }),
+      }),
+
     negotiateTransform: (input, params, acceptHeader) =>
       // effect-promise: total -- applyImageTransform catches every pipeline error and reports it as an { ok: false } outcome; it resolves or is interrupted, and never rejects
       Effect.promise(() => applyImageTransform(input, params, acceptHeader)).pipe(

@@ -32,6 +32,7 @@ import { objectAlreadyStored } from '@/presentation/api/buckets/file-writes'
 import { fileExists } from '@/presentation/api/buckets/signed-download'
 import { notFound, storageErrorBody } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import type { App } from '@/domain/models/app'
 import type { Bucket } from '@/domain/models/app/buckets'
 import type { Context } from 'hono'
@@ -78,10 +79,8 @@ export const boundConstraints = (
     readonly body: SignRequestBody
   }
 ) => {
-  const asked = constraintsForSign(link.operation, link.body, {
-    bucket: link.bucket,
-    uploadedBy: getSessionContext(c)?.userId,
-  })
+  const signer = { bucket: link.bucket, uploadedBy: getSessionContext(c)?.userId }
+  const asked = constraintsForSign(link.operation, link.body, signer, requestEnv(c))
   if (asked === 'invalid' || asked === 'type-not-allowed') {
     return c.json(storageErrorBody(constraintRefusalMessage(asked), 'BAD_REQUEST'), 400)
   }

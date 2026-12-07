@@ -19,10 +19,12 @@ import { filterReadableFields } from '@/domain/models/app/tables/field-read-filt
 import { sheetFieldSetOf } from '@/domain/models/app/tables/fields/field-types/advanced/sheet-document-service'
 import { transformRecord } from '@/domain/models/app/tables/record-transformer-service'
 import { enrichRecordWithAttachmentUrls } from './attachment-url-enricher'
-import { mergeManyToManyFields } from './record-link-enrichment'
+import { writeEchoReaderOf } from './hidden-lookup-omission'
+import { relatedReaderOf, type LinkReader } from './linked-row-visibility'
+import { enrichRecordsWithRelatedLabels, mergeManyToManyFields } from './record-link-enrichment'
 import { toWriteEchoResponse } from './record-read-response'
 import { readWrittenLinkLists } from './to-many-link-reads'
-import type { LinkReader } from './linked-row-visibility'
+import type { RecordDisplayLabels } from './relationship-display-fields'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { ProcessEnvShape } from '@/application/ports/services/process-env'
 import type { App } from '@/domain/models/app'
@@ -88,7 +90,43 @@ export const echoedRecord = Effect.fn('tables.write-echo')(function* (
   const root = readableEchoRecord(echo.record, echo.readable) ?? echo.transformed
   const fields = mergeManyToManyFields(root.fields, echo.transformed.id, links)
   const sheets = sheetFieldSetOf(app?.tables, tableName)
-  return toWriteEchoResponse(root, fields as TransformedRecord['fields'], sheets)
+  const reader = writeEchoReaderOf(session, { ...echo.readable, linkReader: echo.linkReader })
+  // The written fields only: the row she edited names what she chose, with no read.
+  const display = yield* recordLabelsFor(app, tableName, reader, {
+    id: root.id,
+    fields: Object.fromEntries(
+      Object.entries(fields).filter(([name]) => Object.hasOwn(echo.written, name))
+    ) as TransformedRecord['fields'],
+  })
+  return toWriteEchoResponse(root, fields as TransformedRecord['fields'], sheets, display)
+})
+
+/**
+ * The labels of the related records and accounts `record`'s fields name, as
+ * `reader` may read them: the `_display` block a read would hand her for those
+ * fields. A related table, field or row she may not read gives no label.
+ * Nothing when no reader is named: a label is never resolved for nobody, and
+ * never for one reader on behalf of another.
+ *
+ * Shared by a write's answer (its writer) and the row events an app
+ * connection carries (each reader of the page, for her own frame).
+ */
+export const recordLabelsFor = Effect.fn('tables.record-labels-for')(function* (
+  app: App | undefined,
+  tableName: string,
+  reader: LinkReader | undefined,
+  record: Pick<TransformedRecord, 'id' | 'fields'>
+) {
+  if (app === undefined || reader === undefined || Object.keys(record.fields).length === 0) {
+    return undefined
+  }
+  const [labelled] = yield* enrichRecordsWithRelatedLabels(
+    app,
+    tableName,
+    [{ ...record, createdAt: null, updatedAt: null }],
+    { reader: relatedReaderOf(reader), linkReader: reader }
+  )
+  return (labelled as { readonly _display?: RecordDisplayLabels } | undefined)?._display
 })
 
 /** A write echo's attachment fields, given the download URLs a read hands out. */

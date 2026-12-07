@@ -30,7 +30,7 @@
 import { hostComponentType } from '@/presentation/render/registry/island-host-attributes'
 import { computeSkeletonClasses, type SkeletonVariant } from '../../design/feedback-default-classes'
 import type { ComponentRenderer } from './component-dispatch-config'
-import type { Component } from '@/domain/models/app/pages/components'
+import type { ComponentOfType } from '@/domain/models/app/pages/components'
 import type { ReactElement } from 'react'
 
 const SKELETON_VARIANTS = new Set<SkeletonVariant>(['text', 'circular', 'rectangular'])
@@ -51,16 +51,15 @@ interface SkeletonFields {
 
 /** Resolve the skeleton fields from the component definition + raw props. */
 function resolveSkeletonFields(
-  component: Component | undefined,
+  component: ComponentOfType<'skeleton'> | undefined,
   rawProps: Record<string, unknown> | undefined
 ): SkeletonFields {
-  const c = (component ?? {}) as Record<string, unknown>
   const props = rawProps ?? {}
   return {
-    variant: resolveSkeletonVariant(c.skeletonVariant),
-    width: typeof c.skeletonWidth === 'string' ? c.skeletonWidth : '100%',
-    height: typeof c.skeletonHeight === 'string' ? c.skeletonHeight : '1rem',
-    animate: c.animate !== false,
+    variant: resolveSkeletonVariant(component?.skeletonVariant),
+    width: typeof component?.skeletonWidth === 'string' ? component.skeletonWidth : '100%',
+    height: typeof component?.skeletonHeight === 'string' ? component.skeletonHeight : '1rem',
+    animate: component?.animate !== false,
     id: typeof props.id === 'string' ? props.id : undefined,
   }
 }
@@ -68,7 +67,11 @@ function resolveSkeletonFields(
 /**
  * Skeleton component renderer.
  */
-export const skeletonComponent: ComponentRenderer = ({ component, rawProps, elementProps }) => {
+export const skeletonComponent: ComponentRenderer<'skeleton'> = ({
+  component,
+  rawProps,
+  elementProps,
+}) => {
   const f = resolveSkeletonFields(component, rawProps)
   const className = computeSkeletonClasses({ variant: f.variant, animate: f.animate })
   const skeleton: ReactElement = (

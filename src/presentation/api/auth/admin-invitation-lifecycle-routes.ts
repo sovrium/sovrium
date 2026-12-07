@@ -196,7 +196,11 @@ const createRevokeInvitationHandler =
           if (authorized instanceof Response) return authorized
 
           const result = yield* Effect.provideService(
-            revokeInvitation(c.req.param('id') ?? '', { auth: app?.auth }),
+            revokeInvitation(
+              c.req.param('id') ?? '',
+              { auth: app?.auth },
+              authorized.session.user.id
+            ),
             Invitations,
             invitations
           )

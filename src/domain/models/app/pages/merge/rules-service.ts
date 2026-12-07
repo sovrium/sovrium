@@ -22,6 +22,7 @@
  */
 
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { isResolvableColumnName } from '@/domain/models/app/tables/system-fields'
 import type { DrawnRules } from '../page-drawing'
 import type { PageImportReport } from '@/domain/models/api/admin/design-system/page-import-report'
@@ -63,16 +64,6 @@ type Outcome =
 
 const NONE: Outcome = { kind: 'none' }
 
-/** The JSON a rule holds, or `undefined` when it holds none. */
-const parsedJson = (text: string): unknown => {
-  try {
-    return JSON.parse(text) as unknown
-  } catch {
-    // Reported as a rule not read.
-    return undefined
-  }
-}
-
 /** What one edited rule says: its node, the drawn and unedited text, the property it is written to. */
 interface RuleEdit {
   readonly node: string
@@ -94,7 +85,8 @@ const written = (edit: RuleEdit, apply: (node: Node) => Node): Outcome => ({
 
 /** A JSON rule, written as its property when it parses and names what the config declares. */
 const jsonRule = (edit: RuleEdit, undeclared: (value: Node) => string | undefined): Outcome => {
-  const value = parsedJson(edit.after)
+  // A rule that holds no JSON is reported as a rule not read.
+  const value = parseJsonText(edit.after)
   if (!isRecord(value)) {
     return {
       kind: 'unread',

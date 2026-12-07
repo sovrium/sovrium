@@ -6,7 +6,7 @@
  */
 
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
-import { parseJson } from '@/domain/models/app/design/adapters/import/canonical-tokens-service'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { MIGRATION_PAGE_FACTS } from './migrated-page-mapping'
 import {
   readToolScript,
@@ -144,7 +144,7 @@ const filesUnder = (entries: readonly RetoolExportEntry[], root: string): AppFil
 /** The metadata gate: a `toolscriptVersion` a pinned export writes. */
 const checkVersion = (app: AppFiles): Failed | undefined => {
   const bytes = app.files.get('metadata.json')
-  const metadata = bytes === undefined ? undefined : parseJson(textOf(bytes))
+  const metadata = bytes === undefined ? undefined : parseJsonText(textOf(bytes))
   const version = isRecord(metadata) ? metadata['toolscriptVersion'] : undefined
   const known = TOOLSCRIPT_VERSIONS.join(', ')
   if (typeof version !== 'string') {
@@ -270,7 +270,7 @@ const finiteOr = (value: unknown, fallback: number): number =>
 /** A `.positions` file read into positions by component id; anything unreadable is no position. */
 const positionsOf = (app: AppFiles, file: string): RetoolPositions => {
   const bytes = app.files.get(file)
-  const parsed = bytes === undefined ? undefined : parseJson(textOf(bytes))
+  const parsed = bytes === undefined ? undefined : parseJsonText(textOf(bytes))
   if (!isRecord(parsed)) return new Map()
   return new Map(
     Object.entries(parsed).flatMap(([id, entry]) =>

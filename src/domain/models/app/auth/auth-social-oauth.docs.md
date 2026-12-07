@@ -13,6 +13,8 @@ auth:
 
 Each sign-in button names its provider as the provider writes it: "Sign in with GitHub", "Sign in with X".
 
+On a sign-in page an application's sign-in request opened, a provider sign-in continues that request (see **OAuth Server**). Someone who cancels at the provider comes back to that page with the request still in it.
+
 ## Credentials
 
 Each provider reads a client id and secret from the environment, named after the provider in capitals. Never write a secret in the config: it is committed and reviewed.

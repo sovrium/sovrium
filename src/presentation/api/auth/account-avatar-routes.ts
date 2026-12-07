@@ -7,6 +7,8 @@
 
 import { Data, Effect } from 'effect'
 import { StorageService } from '@/application/ports/services/storage-service'
+import { readImageFormat } from '@/application/use-cases/buckets/image-format'
+import { forgetImageVariants } from '@/application/use-cases/buckets/image-variants'
 import { accountAvatarResponseSchema } from '@/domain/models/api/auth/account'
 import { successResponseSchema } from '@/domain/models/api/common'
 import {
@@ -16,8 +18,6 @@ import {
   resolveAvatarBucket,
 } from '@/domain/models/app/auth/avatar-url'
 import { logError } from '@/infrastructure/logging/logger'
-import { readSourceImageMetadata } from '@/infrastructure/storage/bun-image'
-import { evictTransformCacheForKey } from '@/infrastructure/storage/transform-cache'
 import { acceptsUploadBody } from '@/presentation/api/middleware/request-body-limit'
 import { storageErrorBody, unauthorized } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
@@ -146,7 +146,7 @@ const removeAvatarObject = (storedImage: string | null) =>
       // effect-swallow: logged above; the caller has already decided the avatar is going away.
       Effect.orElseSucceed(() => undefined)
     )
-    evictTransformCacheForKey(key)
+    yield* forgetImageVariants(key)
   })
 
 /**
@@ -161,11 +161,11 @@ const removeAvatarObject = (storedImage: string | null) =>
  * itself `image/png` fails here rather than being stored and later served from
  * this instance's own origin.
  */
-async function decodeAvatarExtension(bytes: Uint8Array): Promise<string | undefined> {
-  const metadata = await readSourceImageMetadata(bytes).catch(() => undefined)
-  if (metadata === undefined) return undefined
-  return AVATAR_EXTENSION_BY_FORMAT[metadata.format.toLowerCase()]
-}
+const decodeAvatarExtension = (bytes: Uint8Array) =>
+  // effect-swallow: bytes the pipeline cannot read are the uploader's own input, refused with a 400; nothing of the server failed.
+  Effect.map(Effect.result(readImageFormat(bytes)), (format) =>
+    format._tag === 'Success' ? AVATAR_EXTENSION_BY_FORMAT[format.success.toLowerCase()] : undefined
+  )
 
 /** Effective byte ceiling: the bucket's own limit when declared, else the default. */
 const resolveAvatarMaxBytes = (maxFileSize: number | undefined): number =>
@@ -254,15 +254,14 @@ function createHandleUploadAvatar(app: App, store: AvatarProfileStore) {
     const read = await readAvatarUpload(c, resolveAvatarMaxBytes(bucket.maxFileSize))
     if ('response' in read) return read.response
 
-    const extension = await decodeAvatarExtension(read.bytes)
-    if (extension === undefined) {
-      return badRequest(c, 'File is not a decodable PNG, JPEG or WebP image')
-    }
-
-    return runHandlerEffect(
-      c,
-      answerFailures(c, persistAvatar(c, store, session.userId, { bytes: read.bytes, extension }))
-    )
+    const program = Effect.gen(function* () {
+      const extension = yield* decodeAvatarExtension(read.bytes)
+      if (extension === undefined) {
+        return badRequest(c, 'File is not a decodable PNG, JPEG or WebP image')
+      }
+      return yield* persistAvatar(c, store, session.userId, { bytes: read.bytes, extension })
+    })
+    return runHandlerEffect(c, answerFailures(c, program))
   }
 }
 

@@ -20,6 +20,7 @@
  * other field (`updateFieldDefsForReader`).
  */
 
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { resolveInterpreterString } from '@/domain/models/app/languages/translation-resolver'
 import type { ResolvedFieldDef } from './crud-form-types'
 import type { Languages } from '@/domain/models/app/languages'
@@ -65,7 +66,8 @@ export function withWriteOnlyControls(
 ): readonly ResolvedFieldDef[] {
   const names = writeOnlyNamesOf(input.table)
   if (names.size === 0) return defs
-  const flags = (input.record['_writeOnly'] ?? {}) as Readonly<Record<string, unknown>>
+  const writeOnly = input.record['_writeOnly']
+  const flags = isRecord(writeOnly) ? writeOnly : {}
   const words = presenceWords(input.context)
   return defs.map((def) => {
     if (!names.has(def.name)) return def

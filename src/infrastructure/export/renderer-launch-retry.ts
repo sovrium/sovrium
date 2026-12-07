@@ -5,10 +5,13 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { ChromeStillExiting } from './webview-lifecycle'
+
 /**
  * A bounded retry around ONE sandboxed render, for a headless Chrome that dies
  * while it starts ("Chrome process closed the pipe") — seen under load and in
- * the instant after a previous session closed. Without it every such death
+ * the instant after a previous session closed — or that Bun will not start yet
+ * because the previous one is still exiting ({@link ChromeStillExiting}). Without it every such death
  * failed the render at once, and the only workaround was a step-level `retry`
  * that retries deterministic failures too.
  *
@@ -65,14 +68,18 @@ export class BackendUnreachable extends Error {
  * Whether a render failure is a Chrome that died while starting, and so worth
  * one more launch.
  *
- * True only for an `Error` whose message says the pipe closed and names none
- * of the sandbox's moving parts. The deadline, an oversized capture, a missing
- * selector and every other failure are deterministic and are not retried.
+ * True for an `Error` whose message says the pipe closed and names none of the
+ * sandbox's moving parts, and for a {@link ChromeStillExiting}: Bun refusing a
+ * new Chrome while the one closed a moment ago is not yet collected. The same
+ * refusal with no recent close (no Chrome installed) is not one, and fails at
+ * once. The deadline, an oversized capture, a missing selector and every other
+ * failure are deterministic and are not retried.
  *
  * @param error - the raw failure of one attempt
  * @returns whether a retry may succeed where this attempt failed
  */
 export const isTransientLaunchFailure = (error: unknown): boolean => {
+  if (error instanceof ChromeStillExiting) return true
   if (!(error instanceof Error) || error instanceof BackendUnreachable) return false
   const message = error.message.toLowerCase()
   return (
@@ -88,8 +95,8 @@ export interface LaunchRetryOptions {
   readonly maxAttempts?: number | undefined
   /** The pause before a retry. Defaults to the Chrome settle time, 100 ms. */
   readonly backoffMs?: number | undefined
-  /** Called between a transient failure and the retry — to forget a dead endpoint. */
-  readonly beforeRetry?: (() => void) | undefined
+  /** Called with the transient failure before the retry — to log it and forget a dead endpoint. */
+  readonly beforeRetry?: ((error: unknown) => void) | undefined
   readonly now?: (() => number) | undefined
   readonly sleep?: ((ms: number) => Promise<void>) | undefined
 }
@@ -124,7 +131,7 @@ export const withLaunchRetry = async <T>(
         isTransientLaunchFailure(error) &&
         remainingAfterPause >= MIN_RETRY_BUDGET_MS
       if (!mayRetry) throw error
-      options.beforeRetry?.()
+      options.beforeRetry?.(error)
       await sleep(pauseMs)
       return attempt(index + 1, deadline - now())
     }

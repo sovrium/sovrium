@@ -5,6 +5,8 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { Context } from 'effect'
+
 /**
  * The ledger of uploads in progress: one per process, read by every road that
  * spools an upload while it arrives (the bucket routes, a hosted form's files).
@@ -40,7 +42,7 @@ export interface UploadHolding {
 }
 
 /** The ledger of the process. */
-export interface UploadLedger {
+export interface UploadLedgerShape {
   /**
    * Open the holding of a new upload from `address`, or refuse it: the
    * per-address bound first (`429`), then the spool cap (`503`).
@@ -53,3 +55,12 @@ export interface UploadLedger {
   /** The bytes every upload in progress has reserved. */
   readonly reserved: () => number
 }
+
+/**
+ * The ledger of the process, as a service: the upload routes and a hosted
+ * form's files open their holding through it, so a route never reaches the
+ * ledger's implementation.
+ */
+export class UploadLedger extends Context.Service<UploadLedger, UploadLedgerShape>()(
+  'UploadLedger'
+) {}

@@ -25,7 +25,7 @@
  */
 
 import { Effect } from 'effect'
-import { AnalyticsRepository } from '@/application/ports/repositories/analytics/analytics-repository'
+import { queryTargets } from '@/application/use-cases/analytics/query-events'
 import { getUserRole } from '@/application/use-cases/tables/user-role'
 import { analyticsTargetsResponseSchema } from '@/domain/models/api/analytics/analytics'
 import { analyticsRangeEnd } from '@/domain/models/app/analytics/analytics-range-service'
@@ -85,6 +85,20 @@ const reportedSplit = <E extends { readonly count: number; readonly percentage: 
     ? roundedShares(targets)
     : { entries: targets, total: targets.reduce((sum, row) => sum + row.count, 0) }
 
+/** The split's query, read off the request: link clicks over all time, by default. */
+const targetsQueryOf = (c: Context, appName: string) => {
+  const eventName = c.req.query('event_name')
+  const fromStr = c.req.query('from')
+  return {
+    appName,
+    eventType: c.req.query('event_type') ?? 'link_click',
+    ...(eventName === undefined ? {} : { eventName }),
+    from: fromStr === undefined ? new Date(0) : new Date(fromStr),
+    to: rangeEndOf(c.req.query('to')),
+    granularity: 'day' as const,
+  }
+}
+
 /**
  * Answer the per-target split.
  *
@@ -104,20 +118,7 @@ export function handleTargets(c: Context, config: TargetsHandlerConfig): Promise
         if (!isAdminEquivalent(role, config.app ?? {})) return yield* answerNotFound(c)
 
         const eventName = c.req.query('event_name')
-        const fromStr = c.req.query('from')
-        const toStr = c.req.query('to')
-
-        const result = yield* Effect.gen(function* () {
-          const repo = yield* AnalyticsRepository
-          return yield* repo.getTargets({
-            appName: config.appName,
-            eventType: c.req.query('event_type') ?? 'link_click',
-            ...(eventName === undefined ? {} : { eventName }),
-            from: fromStr === undefined ? new Date(0) : new Date(fromStr),
-            to: rangeEndOf(toStr),
-            granularity: 'day',
-          })
-        }).pipe(Effect.result)
+        const result = yield* queryTargets(targetsQueryOf(c, config.appName)).pipe(Effect.result)
 
         if (result._tag === 'Failure') {
           return c.json(

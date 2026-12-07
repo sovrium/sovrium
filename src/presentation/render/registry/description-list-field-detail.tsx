@@ -30,6 +30,7 @@ import { listValuesOf } from '@/domain/models/app/tables/record-text-service'
 import { optionColor, optionLabel, optionValue } from '@/domain/models/app/tables/select-option'
 import { parseSovriumTimezone } from '@/domain/models/process-env/timezone'
 import { resolveOptionChipPaint } from '@/presentation/design/option-chip-paint'
+import { renderEnv } from '@/presentation/render/page/render-env'
 import { formatRecordValue } from '@/presentation/render/props/record-value-format'
 import { ATTACHMENT_FIELD_TYPES, renderAttachmentLinks } from './record-attachment-links'
 import type { Languages } from '@/domain/models/app/languages'
@@ -67,7 +68,7 @@ function formatDate(value: unknown, lang: string, withTime: boolean): string {
     month: 'short',
     year: 'numeric',
     ...(withTime
-      ? { hour: '2-digit', minute: '2-digit', timeZone: parseSovriumTimezone(process.env).zoneId }
+      ? { hour: '2-digit', minute: '2-digit', timeZone: parseSovriumTimezone(renderEnv()).zoneId }
       : { timeZone: 'UTC' }),
   }).format(instant)
 }

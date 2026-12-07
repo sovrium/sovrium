@@ -9,6 +9,7 @@ import { Effect } from 'effect'
 import { EmailDeliverabilityRepository } from '@/application/ports/repositories/automations/email-deliverability-repository'
 import { EmailLinkTokens } from '@/application/ports/services/email-link-tokens'
 import { ServerOrigin } from '@/application/ports/services/server-origin'
+import { isBareMailbox } from '@/domain/kernel/sanitize/email-validation'
 import {
   EMAIL_MAX_EXTRA_HEADERS,
   emailHeaderNameRefusal,
@@ -64,9 +65,6 @@ export const bulkIntentOf = (props: Readonly<Record<string, unknown>>): BulkInte
   }
 }
 
-/** One bare address, the only shape a suppression row or an unsubscribe link names. */
-const BARE_ADDRESS = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/
-
 /**
  * The one address a bulk send goes to, lower-cased — `ann@example.com` or
  * `Ann <ann@example.com>` — or `undefined` when `to` is not exactly one
@@ -78,7 +76,7 @@ export const listRecipientOf = (to: string): string | undefined => {
   const trimmed = to.trim()
   const bracketed = /^[^<>,;]*<([^<>]+)>$/.exec(trimmed)?.[1]
   const address = (bracketed ?? trimmed).trim()
-  return BARE_ADDRESS.test(address) ? address.toLowerCase() : undefined
+  return isBareMailbox(address) ? address.toLowerCase() : undefined
 }
 
 const hasRecipients = (value: unknown): boolean =>

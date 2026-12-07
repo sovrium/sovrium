@@ -316,8 +316,8 @@ export const oauthClients = authSchema.table(
     public: boolean('public'),
     type: text('type'),
     requirePKCE: boolean('require_pkce'),
-    // OpenID Connect / OAuth 2.1 client metadata.
-    clientDiscoveryId: text('client_discovery_id'),
+    clientDiscoveryId: text('client_discovery_id'), // OIDC / OAuth 2.1 client metadata
+    registeredAnonymously: boolean('registered_anonymously'), // engine-owned, never client-sent
     clientCredentialsScopes: text('client_credentials_scopes').array(),
     backchannelLogoutUri: text('backchannel_logout_uri'),
     backchannelLogoutSessionRequired: boolean('backchannel_logout_session_required'),
@@ -405,8 +405,8 @@ export const oauthConsents = authSchema.table(
     clientId: text('client_id').notNull(),
     referenceId: text('reference_id'),
     scopes: text('scopes').array().notNull(),
-    // What the user consented to, beyond plain scopes.
-    resources: text('resources').array(),
+    resources: text('resources').array(), // what she consented to, beyond plain scopes
+    access: text('access'), // engine-owned: 'read' or 'full'; none recorded reads 'full'
     requestedUserInfoClaims: text('requested_user_info_claims').array(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true })

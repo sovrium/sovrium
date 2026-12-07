@@ -6,6 +6,7 @@
  */
 
 import { Effect } from 'effect'
+import { chargePersonAiCall } from '@/application/use-cases/ai/person-ai-rate-limit'
 import { transcribeRecording } from '@/application/use-cases/ai/transcribe-recording'
 import { decodeSafe } from '@/domain/kernel/config-parsing/decode'
 import { canonicalMimeType, inferMimeFromKey } from '@/domain/kernel/identity/mime-types'
@@ -14,7 +15,6 @@ import {
   transcriptionResponseSchema,
 } from '@/domain/models/api/ai/transcriptions'
 import { ApiErrorCode } from '@/domain/models/api/error'
-import { checkPersonAiRateLimit } from '@/infrastructure/ai/agents/chat-rate-limit'
 import { logError } from '@/infrastructure/logging/logger'
 import {
   createAiAnonRateLimit,
@@ -194,21 +194,18 @@ const parseTranscriptionRequest = async (c: Context): Promise<ParsedRequest> => 
  * The anonymous and rate-limit gates, or `undefined` when the caller may go on.
  * Decided before the body is read, so a refused caller costs no upload.
  */
-const gateCaller = (
-  c: Context,
-  app: App | undefined,
-  anonLimit: AiAnonRateLimit
-): Response | undefined => {
-  const session = getSessionContext(c)
-  if (app?.auth !== undefined && session === undefined) {
-    return notFound(c, 'Not Found')
-  }
-  const anonymous = anonLimit(c, app, 'transcriptions')
-  if (anonymous !== undefined) return anonymous
-  const principal = session?.userId ?? `ip:${getRequestRateLimitKey(c)}`
-  const rate = checkPersonAiRateLimit('transcriptions', principal)
-  return rate.limited ? rateLimitedResponse(c, rate.retryAfter) : undefined
-}
+const gateCaller = (c: Context, app: App | undefined, anonLimit: AiAnonRateLimit) =>
+  Effect.gen(function* () {
+    const session = getSessionContext(c)
+    if (app?.auth !== undefined && session === undefined) {
+      return notFound(c, 'Not Found')
+    }
+    const anonymous = anonLimit(c, app, 'transcriptions')
+    if (anonymous !== undefined) return anonymous
+    const principal = session?.userId ?? `ip:${getRequestRateLimitKey(c)}`
+    const rate = yield* chargePersonAiCall('transcriptions', principal)
+    return rate.limited ? rateLimitedResponse(c, rate.retryAfter) : undefined
+  })
 
 /** Transcribe an accepted recording and shape the 200, or map the failure. */
 const transcribeAccepted = (
@@ -236,7 +233,7 @@ const handleTranscription = (c: Context, app: App | undefined, anonLimit: AiAnon
     answerFailures(
       c,
       Effect.gen(function* () {
-        const refused = gateCaller(c, app, anonLimit)
+        const refused = yield* gateCaller(c, app, anonLimit)
         if (refused !== undefined) return refused
         // After the anonymous gate, so an oversized anonymous request is still a 404.
         if (declaresOversizedBody(c)) return badRequest(c, OVERSIZED_REFUSAL)

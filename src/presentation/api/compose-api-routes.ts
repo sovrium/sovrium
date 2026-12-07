@@ -81,12 +81,31 @@ import { applyApiAuthGuards } from './middleware/api-auth-guards'
 import { refuseNonJsonAiBodies } from './middleware/json-body'
 import { handleHealthCheck } from './server/health-routes'
 import { handleMetricsScrape } from './server/metrics-routes'
+import type { ProcessEnvShape } from '@/application/ports/services/process-env'
 import type { App } from '@/domain/models/app'
 // Type-only: the value arrives as the `auth` parameter of `createApiRoutes`.
 import type { createAuthInstance } from '@/infrastructure/auth/better-auth/auth'
+import type { AuthRuntime } from '@/infrastructure/auth/better-auth/server-runtime'
 import type { Hono } from 'hono'
 
 type AuthInstance = Readonly<ReturnType<typeof createAuthInstance>>
+
+/**
+ * What `createHonoApp` hands the API routes beside the auth instance.
+ *
+ * `getSession` is the router's own session reader, so the page searches filter
+ * by the same `checkPageAccess` input a visit is judged on. `runAsServerWrite`
+ * comes from the auth runtime loaded at boot (type-only here): SCIM creates an
+ * account as the server's own write through it. `env` is the environment the
+ * runtime's services hold (`ProcessEnv`), read by the families that decide at
+ * mount time whether they serve at all, and by the request guards for their
+ * deadlines and limits.
+ */
+export interface ApiRouteOptions {
+  readonly getSession?: PageReaderResolver | undefined
+  readonly runAsServerWrite?: AuthRuntime['runAsServerWrite'] | undefined
+  readonly env: ProcessEnvShape
+}
 
 /**
  * One row of the sequence: registers its routes or middleware on the app.
@@ -153,7 +172,7 @@ const guardRagRoutes = (hono: Hono, auth: AuthInstance | undefined): void => {
 const apiRouteSteps = (
   app: App,
   auth: AuthInstance | undefined,
-  getSession: PageReaderResolver | undefined
+  { getSession, runAsServerWrite, env }: ApiRouteOptions
 ): readonly RouteStep[] => {
   const analytics = analyticsRouteConfig(app)
   return [
@@ -161,7 +180,7 @@ const apiRouteSteps = (
     (hono) => hono.get('/api/health', async (c) => handleHealthCheck(c, app, auth)),
     // Transport guards, rate limits, session extraction and every per-path
     // authorisation gate, as one block, ahead of every family below.
-    (hono) => applyApiAuthGuards(hono, app, auth),
+    (hono) => applyApiAuthGuards(hono, app, auth, env),
     // The Prometheus scrape: behind the per-address ceiling and the request
     // guards, and no session guard covers its path, so its token is the only key.
     (hono) => hono.get(METRICS_ROUTE_PATH, handleMetricsScrape),
@@ -189,10 +208,15 @@ const apiRouteSteps = (
     // presentation route file cannot import the React renderer under the layer
     // rules; the caller's table answer narrows a form page as an embedded form.
     (hono) =>
-      chainFormRoutes(hono, app, {
-        ...FormRenderers,
-        readTableAsCaller: (c) => callerTableReaders(c, app).readTableAsCaller,
-      }),
+      chainFormRoutes(
+        hono,
+        app,
+        {
+          ...FormRenderers,
+          readTableAsCaller: (c) => callerTableReaders(c, app).readTableAsCaller,
+        },
+        env
+      ),
     // A shared password typed at a page's prompt (`pages[].access.password`).
     (hono) => chainPagePasswordDoors(hono, app),
     // Every `/api/admin/*` read. See `admin/routes.ts`.
@@ -201,7 +225,7 @@ const apiRouteSteps = (
     // agent's question, then editing a question / regenerating an answer.
     (hono) => chainAiChatRoutes(hono, app),
     // An agent embedded on another website: its launcher, widget page and turns.
-    (hono) => chainAgentEmbedRoutes(hono, app),
+    (hono) => chainAgentEmbedRoutes(hono, app, env),
     (hono) => chainAiTranscriptionRoutes(hono, app),
     (hono) => chainAiChatAttachmentRoutes(hono, app),
     chainAiChatElicitationRoutes,
@@ -247,7 +271,7 @@ const apiRouteSteps = (
     (hono) => chainPageSearchRoutes(hono, app, getSession),
     (hono) => chainRealtimeRoutes(hono, app, getSession),
     // SCIM provisioning, registered only when `auth.scim` is declared.
-    (hono) => chainScimRoutes(hono, app, auth),
+    (hono) => chainScimRoutes(hono, app, auth, { runAsServerWrite, env }),
     // Role-manipulation prevention.
     (hono) => chainAuthRoutes(hono, app, auth),
   ]
@@ -260,18 +284,18 @@ const apiRouteSteps = (
  * @param honoApp - Hono instance to register the routes on
  * @param auth - Built once in `createHonoApp` and passed in, so Better Auth is
  *   not loaded on a boot without `app.auth`. `undefined` exactly then.
- * @param getSession - The router's own session reader, so the page searches
- *   filter by the same `checkPageAccess` input a visit is judged on.
+ * @param options - The router's session reader, the server-write runner and
+ *   the environment ({@link ApiRouteOptions}).
  * @returns `honoApp`, with every API route registered
  */
 export const createApiRoutes = (
   app: App,
   honoApp: Hono,
-  auth?: AuthInstance,
-  getSession?: PageReaderResolver
+  auth: AuthInstance | undefined,
+  options: ApiRouteOptions
 ): Hono => {
   // Reset every in-process singleton that must not outlive this boot.
   resetBootState()
-  apiRouteSteps(app, auth, getSession).forEach((step) => step(honoApp))
+  apiRouteSteps(app, auth, options).forEach((step) => step(honoApp))
   return honoApp
 }

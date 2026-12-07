@@ -5,7 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 
 interface InfiniteSentinelOptions {
   /** More rows exist past the ones held. */
@@ -48,7 +48,10 @@ export function useInfiniteSentinel({
   loadedKey,
 }: InfiniteSentinelOptions): (node: HTMLElement | null) => void {
   const latest = useRef({ hasMore, isLoading, onLoadMore })
-  useEffect(() => {
+  // Kept current at commit, before the browser paints: an observer report
+  // delivered between the paint and a passive effect would otherwise read the
+  // previous render's values and continue a page already carried.
+  useLayoutEffect(() => {
     latest.current = { hasMore, isLoading, onLoadMore }
   }, [hasMore, isLoading, onLoadMore])
   const observer = useRef<IntersectionObserver | undefined>(undefined)

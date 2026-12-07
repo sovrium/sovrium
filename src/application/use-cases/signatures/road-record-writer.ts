@@ -27,5 +27,4 @@ export const roadRecordWriter = (write: FlowRecordWrite) =>
     ...{ session: buildSystemSession(), app: write.app, tableName: write.tableName },
     ...{ recordId: write.recordId, fields: write.fields },
     replacedAttachments: 'keep',
-    forgetDerivedVariants: () => undefined,
   }).pipe(Effect.withSpan('signatures.write-record-as-engine'))

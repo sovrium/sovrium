@@ -14,7 +14,11 @@ import {
   type OpenOverlayContent,
   type OpenOverlayKind,
 } from '@/presentation/render/resolve/open-specimen-markup'
-import type { ComponentDispatchConfig, ComponentRenderer } from './component-dispatch-config'
+import type {
+  ComponentDispatchConfig,
+  ComponentRenderer,
+  DispatchableComponentType,
+} from './component-dispatch-config'
 import type { ReactElement } from 'react'
 
 /**
@@ -68,6 +72,9 @@ const openOverlayHost = (kind: OpenOverlayKind, context: ComponentDispatchConfig
 
 /** An overlay renderer that draws its open specimen when asked for one. */
 export const withOpenSpecimen =
-  (kind: OpenOverlayKind, renderer: ComponentRenderer): ComponentRenderer =>
+  <K extends DispatchableComponentType>(
+    kind: OpenOverlayKind,
+    renderer: ComponentRenderer<K>
+  ): ComponentRenderer<K> =>
   (context) =>
     isOpenSpecimen(context.rawProps) ? openOverlayHost(kind, context) : renderer(context)

@@ -21,7 +21,6 @@ import { runOnDomain, type DomainContext } from '@/infrastructure/logging/reques
 import { sanitizeError, type SanitizedError } from '@/presentation/api/runtime/error-sanitizer'
 import { RECORD_EVENT_DEPTH_LIMIT_CODE } from './loop-refusal-status'
 import type { AiService } from '@/application/ports/services/ai-service'
-import type { Table } from '@/domain/models/app'
 import type { TableServices } from '@/infrastructure/layers/table-layer'
 
 /**
@@ -48,9 +47,26 @@ export interface RunProgramInput<A> {
   readonly program: Effect.Effect<A, unknown, TableServices | AiService>
   /** The server runtime's services, built once at boot, that discharge `program`. */
   readonly domainContext: DomainContext
+  /**
+   * Shapes the program's value for the caller. Answering `undefined` means the
+   * caller may not see it: the call is refused exactly as for an id no row holds.
+   */
   readonly formatSuccess?: (value: A) => unknown
-  readonly notFoundResult?: unknown
 }
+
+/**
+ * The records API's answer to anything out of the caller's reach, and to an id
+ * no row holds: the two read the same, so neither tells a row exists.
+ */
+export const RESOURCE_NOT_FOUND = 'Resource not found'
+
+/**
+ * The answer to a call naming a tool the server does not have, and to every
+ * tool the caller is not offered: one sentence, so a refusal never tells a
+ * real name from a made-up one.
+ */
+export const toolNotFound = (toolName: string): never =>
+  toolFailure(-32_601, `Tool not found: ${toolName}`)
 
 /**
  * Run an Effect program on the server runtime's services and convert the outcome
@@ -69,9 +85,7 @@ export async function runProgramAsToolResult<A>(input: RunProgramInput<A>): Prom
   if (outcome._tag === 'Failure') return sanitizedToolFailure(outcome.failure)
 
   const formatted = input.formatSuccess ? input.formatSuccess(outcome.success) : outcome.success
-  if (formatted === undefined) {
-    return toolSuccess(input.notFoundResult ?? { error: 'Record not in scope' })
-  }
+  if (formatted === undefined) return toolFailure(-32_603, RESOURCE_NOT_FOUND)
   return toolSuccess(formatted)
 }
 
@@ -140,95 +154,4 @@ export function toolSuccess(data: unknown): McpToolResult {
  */
 export function toolFailure(code: number, message: string, data?: unknown): never {
   throw new ProtocolError(code, message, data)
-}
-
-// ---------------------------------------------------------------------------
-// Read-side field-exposure filter (M-10)
-// ---------------------------------------------------------------------------
-
-/**
- * System fields that surface in record envelopes and must be preserved
- * regardless of `aiAccess.fieldExposure` mode. They identify and timestamp
- * the record itself; stripping them would break id-based follow-up calls
- * (e.g. `tools/call read` after `tools/call list`).
- */
-const ENVELOPE_SYSTEM_FIELDS: ReadonlySet<string> = new Set([
-  'id',
-  'fields',
-  'createdAt',
-  'updatedAt',
-  'createdBy',
-  'updatedBy',
-  'deletedBy',
-])
-
-/**
- * The one piece of system metadata a whitelisted `fields` object keeps:
- * `deleted_at` / `deleted_by`, present only on a trashed record, so the
- * assistant can tell a trashed record from a live one.
- *
- * The creation and update stamps are deliberately NOT here. They already reach
- * the record's top level as `createdAt` / `updatedAt`, and a table that
- * declares its own `created-at` / `updated-at` fields also carried them inside
- * `fields` under their column names — so a whitelist of `title` and `status`
- * answered four keys where it named two.
- */
-const FIELDS_SYSTEM_KEYS: ReadonlySet<string> = new Set(['deleted_at', 'deleted_by'])
-
-/**
- * Apply `aiAccess.fieldExposure` to a single record envelope on the read
- * side (list / read tools). The cross-validator already ensured that
- * `'whitelist'` mode is paired with a non-empty `whitelistFields` array
- * at decode time, so when this branch runs the allowlist is guaranteed
- * to be authoritative. RBAC field-level filtering already ran upstream
- * in `filterReadableFields`; this stage layers the *additional*
- * schema-author whitelist on top — the two intersect.
- *
- * Modes:
- * - `'whitelist'`: strip every non-whitelisted user field from both the
- *   nested `fields` object AND the root flat-spread aliases. System
- *   fields (id / timestamps / authorship) are always preserved.
- * - `'all'` and `'permissioned'` (and undefined): pass-through. RBAC has
- *   already filtered fields the caller's role cannot read; this stage
- *   does not narrow further.
- */
-export function applyMcpFieldExposureToRecord(
-  record: Readonly<Record<string, unknown>>,
-  table: Readonly<Table>
-): Readonly<Record<string, unknown>> {
-  const access = table.aiAccess
-  if (typeof access !== 'object') return { ...record }
-  if (access.fieldExposure !== 'whitelist') return { ...record }
-  const allowed = new Set(access.whitelistFields ?? [])
-
-  // Filter nested `fields` object — user-authored fields outside the
-  // whitelist drop; system metadata (deleted_at etc.) survives.
-  const { fields } = record
-  const filteredFields =
-    typeof fields === 'object' && fields !== null && !Array.isArray(fields)
-      ? Object.fromEntries(
-          Object.entries(fields as Record<string, unknown>).filter(
-            ([key]) => allowed.has(key) || FIELDS_SYSTEM_KEYS.has(key)
-          )
-        )
-      : fields
-
-  // Filter root-level flat aliases (read program spreads field values at
-  // root) but always preserve the envelope system fields above.
-  const filteredRoot = Object.fromEntries(
-    Object.entries(record).filter(([key]) => ENVELOPE_SYSTEM_FIELDS.has(key) || allowed.has(key))
-  )
-
-  return { ...filteredRoot, fields: filteredFields }
-}
-
-/**
- * Vector form: applies `applyMcpFieldExposureToRecord` to every record in
- * a list response. Returns a new array; never mutates the input.
- */
-export function applyMcpFieldExposureToRecords(
-  records: ReadonlyArray<Readonly<Record<string, unknown>>>,
-  table: Readonly<Table>
-): ReadonlyArray<Record<string, unknown>> {
-  return records.map((record) => applyMcpFieldExposureToRecord(record, table))
 }

@@ -28,6 +28,8 @@ Your project's own `.sovrium/` is never read or written.
 ## What it prints
 
 ```text
+09:41:07 [server] listening on http://localhost:3000
+
 crm v1.0.0 (Sovrium v0.47.1)
 
 ✓ Mode: development
@@ -57,7 +59,7 @@ crm v1.0.0 (Sovrium v0.47.1)
 | `Status`  | The status file the server rewrites after every reload                                                                                                                                      |
 | `Next`    | How to know an edit was applied                                                                                                                                                             |
 
-Each value sits on its own labelled row, so an agent can read it. Warnings (`⚠`) appear between the header and the checks.
+Each value sits on its own labelled row, so an agent can read it. Warnings (`⚠`) appear between the header and the checks. The `listening on` line is the only log line above the block.
 
 ## The account
 
@@ -107,7 +109,7 @@ A second `sovrium dev` prints the running session and exits 0, keeping its data:
 ⚠ Data kept — stop it (Ctrl-C, or SOVRIUM_DATA_DIR=.sovrium/dev sovrium stop) and run sovrium dev again for a fresh state
 ```
 
-An agent can run it whenever it needs the address. A session left by a crash is replaced. Beside a `sovrium start` of the same project, the dev session uses another port and an `Also serving` row names the other.
+An agent can run it whenever it needs the address. A session left by a crash, or one that no longer answers (a closed terminal that never let it exit), is replaced: the run starts a fresh session. Beside a `sovrium start` of the same project, the dev session uses another port and an `Also serving` row names the other.
 
 ## Port and browser
 

@@ -11,6 +11,7 @@ import {
   readViewStateProgram,
   storeViewStateProgram,
 } from '@/application/use-cases/tables/view-state-programs'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import {
   VIEW_STATE_MAX_BYTES,
   VIEW_STATE_MAX_KEY_LENGTH,
@@ -132,16 +133,6 @@ const readBody = (c: Context) =>
     readAtMost(c.req.raw.body, VIEW_STATE_MAX_BYTES).catch(() => new Uint8Array(0))
   ).pipe(Effect.map((bytes) => (bytes === undefined ? undefined : new TextDecoder().decode(bytes))))
 
-/** The body as JSON, `undefined` when it does not parse. */
-const parsedJson = (text: string): unknown => {
-  try {
-    return JSON.parse(text) as unknown
-  } catch {
-    // A body that is not JSON is refused as one outside the kept shape.
-    return undefined
-  }
-}
-
 const handleStore = (c: Context, app: App, readSession: ViewStateSessionReader | undefined) =>
   runHandlerEffect(
     c,
@@ -153,7 +144,8 @@ const handleStore = (c: Context, app: App, readSession: ViewStateSessionReader |
         if (declaresOversizedBody(c)) return payloadTooLarge(c, 'The arrangement is too large')
         const text = yield* readBody(c)
         if (text === undefined) return payloadTooLarge(c, 'The arrangement is too large')
-        const decoded = decodePutBody(parsedJson(text))
+        // A body that is not JSON is refused as one outside the kept shape.
+        const decoded = decodePutBody(parseJsonText(text))
         if (Exit.isFailure(decoded)) return badRequest(c, 'Invalid arrangement')
         const request: ViewStatePutRequest = decoded.value
         const session =

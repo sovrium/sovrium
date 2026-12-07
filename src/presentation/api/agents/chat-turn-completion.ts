@@ -29,7 +29,7 @@ import {
 } from '@/application/use-cases/agents/chat-turn/durable-memory'
 import { chatResponseSchema, type ChatAction, type ChatResponse } from '@/domain/models/api/ai/chat'
 import { type ContextPageScope } from '@/domain/models/app/agents/ai-chat-context'
-import { type AgentTurnBinding } from '@/presentation/api/agents/agent-chat'
+import { agentAttribution, type AgentTurnBinding } from '@/presentation/api/agents/agent-chat'
 import {
   recordActivityLogRow,
   recordChatActivity,
@@ -115,7 +115,9 @@ const turnToPersist = (
   read: ReadonlyArray<{ readonly type: string; readonly table?: string | undefined }> = []
 ): ChatTurnToPersist => {
   const assistantToolCalls = readLines(read)
+  const agentName = agentAttribution(input.agent)
   return {
+    ...(agentName !== undefined && { agentName }),
     userId: input.actorName,
     sessionId: input.sessionId,
     userMessage: input.message,
@@ -147,6 +149,15 @@ const readLines = (
  * response envelope.
  */
 export const finishChatTurn = (c: Context, input: ChatTurnInput, aiReply: string) =>
+  input.agent === undefined
+    ? finishGenericChatTurn(c, input, aiReply)
+    : finishWriteTurn(c, input, aiReply)
+
+/**
+ * A generic turn's prose: a record query, an automation trigger, a record
+ * write, or the model's answer.
+ */
+const finishGenericChatTurn = (c: Context, input: ChatTurnInput, aiReply: string) =>
   Effect.gen(function* () {
     // Read-query path. Evaluated before the mutation path because a query verb
     // ("show", "how many") and a mutation verb ("create", "update", "delete")
@@ -178,7 +189,17 @@ export const finishChatTurn = (c: Context, input: ChatTurnInput, aiReply: string
       rateLimitRemaining: input.rateLimitRemaining,
     })
     if (triggerResponse !== undefined) return triggerResponse
+    return yield* finishWriteTurn(c, input, aiReply)
+  })
 
+/**
+ * The record write the person's message commands, or the model's answer when
+ * it commands none — a generic turn's last step, and the whole completion of
+ * a declared agent's turn that called no tool on a write she commands: in a
+ * chat the agent acts as her, so the write is the one she may make.
+ */
+const finishWriteTurn = (c: Context, input: ChatTurnInput, aiReply: string) =>
+  Effect.gen(function* () {
     // The mutation parser owns intent extraction (the E2E mock AI never returns
     // structured actions for these prompts), so the AI provider is used purely
     // for the conversational reply.

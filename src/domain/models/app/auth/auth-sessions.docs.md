@@ -41,8 +41,8 @@ An ended session is answered as no session. A page sends the reader to sign in, 
 
 :::details What else ends every session of an account
 
-- **A password reset** ends every session on every device, and revokes the account's API keys.
-- **Turning on two-step verification** ends every other session, and revokes the account's API keys.
+- **A password reset** ends every session on every device, revokes the account's API keys, and disconnects every connected client.
+- **Turning on two-step verification** ends every other session, revokes the account's API keys, and disconnects every connected client.
 - **A ban** makes the account read as signed out from its next request, even a ban written directly in the database. When a dated ban ends, the same session works again.
 - **Changing the signing secret** signs every user out: rotating `AUTH_SECRET`, setting it for the first time, or changing the root key it derives from.
 

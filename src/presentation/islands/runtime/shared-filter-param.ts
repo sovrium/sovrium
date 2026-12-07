@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import {
   conditionsInBag,
   type ApiCondition,
@@ -35,21 +36,12 @@ export interface SharedRecordsParams {
   readonly extraParams: Readonly<Record<string, string>>
 }
 
-/** `value` parsed as JSON, or `undefined` when it is not JSON. */
-const parseJson = (value: string): unknown => {
-  try {
-    return JSON.parse(value) as unknown
-  } catch {
-    return undefined
-  }
-}
-
 /**
  * `value` as a filter tree: parsed JSON, or the `field:value` shorthand read as
  * the one equality the records endpoint reads it as (`parseFilterParameter`).
  */
 const toFilterTree = (value: string): unknown => {
-  const parsed = parseJson(value)
+  const parsed = parseJsonText(value)
   if (parsed !== undefined) return parsed
   const colon = value.indexOf(':')
   if (colon <= 0) return undefined

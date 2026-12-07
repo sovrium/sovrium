@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { translatableFieldNamesOf } from '@/domain/models/app/tables/translatable-write-service'
 import {
   componentFields,
@@ -67,7 +68,8 @@ export const withGridRecordLanguage = (
     if (table === undefined || translatableFieldNamesOf(hostApp, table).length === 0) {
       return walked
     }
-    const dataSource = node['dataSource'] as Readonly<Record<string, unknown>>
+    // A named table means an object binding: the guard only says so to the compiler.
+    const dataSource = isRecord(node['dataSource']) ? node['dataSource'] : {}
     return rewriteComponent(walked, { dataSource: { ...dataSource, lang } })
   }
   return items.map(stamp)

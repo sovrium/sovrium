@@ -6,6 +6,7 @@
  */
 
 import { Schema } from 'effect'
+import { isValidEmail } from '@/domain/kernel/sanitize/email-validation'
 
 /**
  * String schemas that both VALIDATE a format at runtime and declare it in the
@@ -35,12 +36,10 @@ import { Schema } from 'effect'
  * order that works, and makes the wrong order unwriteable.
  */
 const formatted =
-  (format: string, pattern: Readonly<RegExp>, expected: string) =>
+  (format: string, test: (value: string) => boolean, expected: string) =>
   (annotations: Readonly<Record<string, string>> = {}) =>
     Schema.String.annotate({ format, ...annotations }).pipe(
-      Schema.check(
-        Schema.makeFilter((value: string) => (pattern.test(value) ? undefined : expected))
-      )
+      Schema.check(Schema.makeFilter((value: string) => (test(value) ? undefined : expected)))
     )
 
 /**
@@ -49,7 +48,7 @@ const formatted =
  */
 export const isoDateTime = formatted(
   'date-time',
-  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}(?:Z|[+-]\d{2}:\d{2})$/,
+  (value) => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}(?:Z|[+-]\d{2}:\d{2})$/.test(value),
   'an ISO 8601 date-time with an offset and millisecond precision'
 )
 
@@ -59,7 +58,7 @@ export const isoDateTime = formatted(
  */
 export const looseIsoDateTime = formatted(
   'date-time',
-  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?$/,
+  (value) => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?$/.test(value),
   'an ISO 8601 date-time'
 )
 
@@ -79,7 +78,8 @@ export const looseIsoDateTime = formatted(
  */
 export const looseIsoDateOrDateTime = formatted(
   'date-or-date-time',
-  /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?)?$/,
+  (value) =>
+    /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?)?$/.test(value),
   'a calendar day (YYYY-MM-DD) or an ISO 8601 date-time'
 )
 
@@ -90,12 +90,16 @@ export const looseIsoDateOrDateTime = formatted(
  */
 export const uuid = formatted(
   'uuid',
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+  (value) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value),
   'a UUID'
 )
 
 /** Absolute URL, matching what Zod's `.url()` accepted. */
-export const uri = formatted('uri', /^[a-z][a-z0-9+.-]*:\/\/[^\s]+$/i, 'an absolute URL')
+export const uri = formatted(
+  'uri',
+  (value) => /^[a-z][a-z0-9+.-]*:\/\/[^\s]+$/i.test(value),
+  'an absolute URL'
+)
 
-/** Email address, at the same permissiveness Zod's `.email()` applied. */
-export const email = formatted('email', /^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'an email address')
+/** Email address: the engine's one email check, at most 254 characters. */
+export const email = formatted('email', isValidEmail, 'an email address')

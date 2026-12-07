@@ -160,8 +160,10 @@ const renderOnView = <T>(
     readonly sandbox: Sandbox
     readonly capture: (view: Bun.WebView) => Promise<T>
   }
-): Effect.Effect<T, DocumentRenderError> =>
-  Effect.tryPromise({
+): Effect.Effect<T, DocumentRenderError> => {
+  // Mutable on purpose: the launch failures the retry absorbed, logged at the end.
+  const retried: { errors: readonly unknown[] } = { errors: [] }
+  return Effect.tryPromise({
     try: async () => {
       const html = await stripRemoteReferences(
         input.html,
@@ -192,12 +194,28 @@ const renderOnView = <T>(
         {
           timeoutMs: engine.config.timeoutMs,
           exceeded: () => new RenderDeadlineExceeded(engine.config.timeoutMs),
-          beforeRetry: () => engine.backend.invalidate(),
+          beforeRetry: (error) => {
+            retried.errors = [...retried.errors, error]
+            engine.backend.invalidate()
+          },
         }
       )
     },
     catch: (error): DocumentRenderError => renderErrorOf(engine, error),
-  }).pipe(engine.permits.withPermits(1))
+  }).pipe(
+    Effect.ensuring(Effect.suspend(() => logRelaunches(retried.errors))),
+    engine.permits.withPermits(1)
+  )
+}
+
+/** Each launch failure the retry absorbed, logged with its cause (E6). */
+const logRelaunches = (errors: readonly unknown[]): Effect.Effect<void> =>
+  Effect.forEach(
+    errors,
+    (error) =>
+      Effect.logWarning('[renderer] Chrome did not start; the render launched it again', error),
+    { discard: true }
+  )
 
 /**
  * A failed render as the port's error. Any failure other than the deadline or

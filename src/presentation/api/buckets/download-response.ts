@@ -23,12 +23,14 @@
 
 import { Effect } from 'effect'
 import { produceTransformedFile } from '@/application/use-cases/buckets/bucket-file-programs'
+import { keepImageVariant, readImageVariant } from '@/application/use-cases/buckets/image-variants'
 import { inferMimeFromKey, isImageKey } from '@/domain/kernel/identity/mime-types'
 import { isChatAttachmentKey } from '@/domain/kernel/identity/storage-key'
 import { buildContentDisposition } from '@/domain/kernel/url/content-disposition'
 import {
   buildTransformCacheKey,
   buildTransformETag,
+  resolveTransformOutputFormat,
 } from '@/domain/models/app/buckets/image-transform-cache-key'
 import {
   downloadTransformParams,
@@ -39,16 +41,15 @@ import {
   resolvePresetTransform,
 } from '@/domain/models/app/buckets/image-transform-presets'
 import { logError } from '@/infrastructure/logging/logger'
-import { resolveTransformOutputFormat } from '@/infrastructure/storage/apply-image-transform'
-import { getCachedTransform, setCachedTransform } from '@/infrastructure/storage/transform-cache'
 import { rangedFileResponse } from '@/presentation/api/buckets/ranged-response'
 import { storageErrorBody, notFound } from '@/presentation/api/runtime/auth-helpers'
 import { requestLogAttributes } from '@/presentation/api/runtime/context-helpers'
 import { isNotFoundError } from '@/presentation/api/runtime/error-sanitizer'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import { UNTRUSTED_FILE_CSP } from '@/presentation/api/runtime/untrusted-file-headers'
+import type { NegotiatedTransformFailure } from '@/application/ports/services/image-transform-service'
 import type { StorageError } from '@/application/ports/services/storage-service'
 import type { TransformParams } from '@/domain/models/app/buckets/image-transform-params'
-import type { ImageTransformFailure } from '@/infrastructure/storage/apply-image-transform'
 import type { Context } from 'hono'
 
 /** Long-lived cache lifetime of a file anyone may download: one year, by any cache. */
@@ -138,7 +139,7 @@ export const tooLargeImageMessage = (size: {
  */
 export function transformFailureResponse(
   c: Context,
-  failure: Readonly<ImageTransformFailure>
+  failure: Readonly<NegotiatedTransformFailure>
 ): Response {
   if (failure.reason === 'failed') {
     logError('[buckets] image transform failed', failure.message, requestLogAttributes(c))
@@ -179,8 +180,9 @@ export function storageFailureResponse(c: Context, failure: StorageError, label:
 
 /**
  * What a download answers once it may be served: the response itself when
- * nothing has to be read (a chat attachment, a refused transform, a matching
- * `If-None-Match`, a cache hit), or the program that produces the bytes.
+ * nothing has to be read (a chat attachment, a refused transform), or the
+ * program that answers from the variant cache (a matching `If-None-Match`, a
+ * cache hit) or produces the bytes.
  */
 export const planDownload = (c: Context, key: string, bucket: string, scope: DownloadCacheScope) =>
   // A chat attachment is served by the chat's route alone: here it is absent.
@@ -219,7 +221,7 @@ function serveTransformedDownload(c: Context, key: string, target: DownloadTarge
     return serveFileDownload(c, key, params, { ...target, rangeHeader })
   }
 
-  const presets = parsePresetEnv(process.env['STORAGE_TRANSFORM_PRESETS'])
+  const presets = parsePresetEnv(requestEnv(c)['STORAGE_TRANSFORM_PRESETS'])
   // A preset-env parse error is an operator misconfiguration — the server
   // startup path rejects it, so by the time a
   // request runs the env is known-valid. Defensive 400 keeps types total.
@@ -247,7 +249,8 @@ function serveTransformedDownload(c: Context, key: string, target: DownloadTarge
  *
  * A matching `If-None-Match` short-circuits to 304 before storage is touched,
  * and a cache hit serves the previously transformed bytes directly; only a miss
- * reaches the application program.
+ * reads the stored original. The variant cache is read and filled through the
+ * `ImageVariantCache` port.
  */
 function serveFileDownload(
   c: Context,
@@ -261,29 +264,32 @@ function serveFileDownload(
   const cacheKey = buildTransformCacheKey(key, transform, resolvedFormat, bucket)
   const etag = buildTransformETag(cacheKey, (input) => Bun.hash(input).toString(16))
 
-  const hit = getCachedTransform(cacheKey)
-  if (c.req.header('If-None-Match') === etag) {
-    // The 304 carries the type its 200 sent (the cached one, else the key's),
-    // so the compression step names `Accept-Encoding` in its `Vary` as in the
-    // 200's, then drops it. Storage stays untouched.
-    return c.body(null, 304, {
-      'Content-Type': hit?.contentType ?? inferMimeFromKey(key),
-      'Cache-Control': cacheControlFor(scope),
-      ETag: etag,
+  return Effect.flatMap(readImageVariant(cacheKey), (hit) => {
+    if (c.req.header('If-None-Match') === etag) {
+      // The 304 carries the type its 200 sent (the cached one, else the key's),
+      // so the compression step names `Accept-Encoding` in its `Vary` as in the
+      // 200's, then drops it. Storage stays untouched.
+      return Effect.succeed(
+        c.body(null, 304, {
+          'Content-Type': hit?.contentType ?? inferMimeFromKey(key),
+          'Cache-Control': cacheControlFor(scope),
+          ETag: etag,
+        })
+      )
+    }
+
+    if (hit !== undefined) {
+      return Effect.succeed(buildTransformResponse(key, hit, { scope, rangeHeader }))
+    }
+
+    return produceTransformResponse(c, key, transform, {
+      cacheKey,
+      etag,
+      acceptHeader,
+      bucket,
+      scope,
+      rangeHeader,
     })
-  }
-
-  if (hit !== undefined) {
-    return buildTransformResponse(key, hit, { scope, rangeHeader })
-  }
-
-  return produceTransformResponse(c, key, transform, {
-    cacheKey,
-    etag,
-    acceptHeader,
-    bucket,
-    scope,
-    rangeHeader,
   })
 }
 
@@ -304,7 +310,7 @@ function produceTransformResponse(
     readonly rangeHeader: string | undefined
   }
 ) {
-  return Effect.match(
+  return Effect.matchEffect(
     produceTransformedFile({
       key,
       bucket: ctx.bucket,
@@ -313,18 +319,20 @@ function produceTransformResponse(
     }),
     {
       onFailure: (failure) =>
-        failure._tag === 'ImageTransformRejected'
-          ? transformFailureResponse(c, failure.failure)
-          : storageFailureResponse(c, failure, '[buckets] download (transform path) failed'),
+        Effect.succeed(
+          failure._tag === 'ImageTransformRejected'
+            ? transformFailureResponse(c, failure.failure)
+            : storageFailureResponse(c, failure, '[buckets] download (transform path) failed')
+        ),
       onSuccess: (produced) => {
         const cached = { ...produced, etag: ctx.etag }
         // Populate the cache so identical subsequent requests skip the transform.
-        setCachedTransform(ctx.cacheKey, cached)
-
-        return buildTransformResponse(key, cached, {
-          scope: ctx.scope,
-          rangeHeader: ctx.rangeHeader,
-        })
+        return Effect.map(keepImageVariant(ctx.cacheKey, cached), () =>
+          buildTransformResponse(key, cached, {
+            scope: ctx.scope,
+            rangeHeader: ctx.rangeHeader,
+          })
+        )
       },
     }
   )

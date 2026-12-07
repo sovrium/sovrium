@@ -6,11 +6,11 @@
  */
 
 import { Effect } from 'effect'
+import { forgettingImageVariants } from '@/application/use-cases/buckets/image-variants'
 import { recordWriteRequester } from '@/application/use-cases/tables/record-create-orchestration'
 import { updateRecordWithSideEffects } from '@/application/use-cases/tables/record-write-roads'
 import { StaleWriteError } from '@/domain/errors'
 import { updateRecordResponseSchema } from '@/domain/models/api/tables/tables'
-import { evictTransformCacheForKey } from '@/infrastructure/storage/transform-cache'
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getTableContext } from '@/presentation/api/runtime/context-helpers'
 import { resolveRequestBaseUrl } from '@/presentation/api/runtime/request-origin'
@@ -86,7 +86,7 @@ export function updateResponse(config: {
 }) {
   const { session, tableName, recordId, allowedData, app, userRole, clientUpdatedAt, c } = config
   return Effect.match(
-    updateRecordWithSideEffects({
+    forgettingImageVariants(updateRecordWithSideEffects)({
       session,
       app,
       tableName,
@@ -99,7 +99,6 @@ export function updateResponse(config: {
       ...(clientUpdatedAt === undefined ? {} : { expectedUpdatedAt: clientUpdatedAt }),
       ...(config.linkLists === undefined ? {} : { linkLists: config.linkLists }),
       ...(config.auditContext === undefined ? {} : { auditContext: config.auditContext }),
-      forgetDerivedVariants: evictTransformCacheForKey,
       origin: resolveRequestBaseUrl(c),
       acceptsProposals: config.acceptsProposals,
     }).pipe(withWebhookReceipt(c)),

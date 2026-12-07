@@ -7,26 +7,17 @@
 
 import { Effect, Layer } from 'effect'
 import { ServerCreationError } from '@/domain/errors/server-creation-error'
-import { AgentApprovalStoreLive } from '@/infrastructure/ai/agents/agent-approval-store-live'
 import { AgentGuardLive } from '@/infrastructure/ai/agents/agent-guard-live'
-import { KnowledgeIndexLive } from '@/infrastructure/ai/knowledge-index-live'
 import { AiLive } from '@/infrastructure/ai/layer'
-import { LocalAiProbeLive } from '@/infrastructure/ai/local-ai-probe-live'
 import { SpeechServiceLive } from '@/infrastructure/ai/speech/speech-service-live'
-import { DesignKitAssetsLive } from '@/infrastructure/assets/design-kit-assets-live'
-import { EmbeddedManualLive } from '@/infrastructure/assets/embedded-manual-live'
 import { accountProvisionerFor } from '@/infrastructure/auth/better-auth/account-provisioner-live'
 import { NoAuthLayer } from '@/infrastructure/auth/better-auth/auth-service'
 import { invitationIssuerFor } from '@/infrastructure/auth/better-auth/invitation-issuer-live'
-import { BreachedPasswordListLive } from '@/infrastructure/auth/breached-password-list-live'
-import { FailureAlertHoldBackLive } from '@/infrastructure/automations/failure-alert-hold-back-live'
 import { TypeScriptValidatorLive } from '@/infrastructure/automations/typescript-validator'
 import { OAuthStateStoreLive } from '@/infrastructure/connections/oauth-state-store-live'
 import { CSSCompilerLive } from '@/infrastructure/css/css-compiler-live'
-import { DatabaseMigratorLive } from '@/infrastructure/database/drizzle/database-migrator-live'
 import { Database } from '@/infrastructure/database/drizzle/layer'
 import { AdminDigestSnapshotRepositoryLive } from '@/infrastructure/database/repositories/admin/admin-digest-snapshot-repository-live'
-import { AuditLogRepositoryLive } from '@/infrastructure/database/repositories/admin/audit-log-repository-live'
 import { BootLedgerRepositoryLive } from '@/infrastructure/database/repositories/admin/boot-ledger-repository-live'
 import { AdminAgentConversationsRepositoryLive } from '@/infrastructure/database/repositories/agents/admin-agent-conversations-repository-live'
 import { ActivityLogRepositoryLive } from '@/infrastructure/database/repositories/analytics/activity-log-repository-live'
@@ -35,6 +26,8 @@ import { AccountRepositoryLive } from '@/infrastructure/database/repositories/au
 import { AuthRepositoryLive } from '@/infrastructure/database/repositories/auth/auth-repository-live'
 import { BootstrapTokenRepositoryLive } from '@/infrastructure/database/repositories/auth/bootstrap-token-repository-live'
 import { InvitationTokenRepositoryLive } from '@/infrastructure/database/repositories/auth/invitation-token-repository-live'
+import { OAuthClientStandingRepositoryLive } from '@/infrastructure/database/repositories/auth/oauth-client-standing-repository-live'
+import { OAuthConnectionRepositoryLive } from '@/infrastructure/database/repositories/auth/oauth-connection-repository-live'
 import { OAuthServerRepositoryLive } from '@/infrastructure/database/repositories/auth/oauth-server-repository-live'
 import { OrganizationTeamRepositoryLive } from '@/infrastructure/database/repositories/auth/organization-team-repository-live'
 import { AdminAutomationsRepositoryLive } from '@/infrastructure/database/repositories/automations/admin-automations-repository-live'
@@ -42,9 +35,6 @@ import { AutomationChainWritesRepositoryLive } from '@/infrastructure/database/r
 import { AutomationPauseRepositoryLive } from '@/infrastructure/database/repositories/automations/automation-pause-repository-live'
 import { AutomationRunOutcomeRepositoryLive } from '@/infrastructure/database/repositories/automations/automation-run-outcome-repository-live'
 import { AutomationRunRepositoryLive } from '@/infrastructure/database/repositories/automations/automation-run-repository-live'
-import { AutomationUnkeptRunRepositoryLive } from '@/infrastructure/database/repositories/automations/automation-unkept-run-repository-live'
-import { ReadModelFailureRepositoryLive } from '@/infrastructure/database/repositories/automations/read-model-failure-repository-live'
-import { SubmissionRunsRepositoryLive } from '@/infrastructure/database/repositories/automations/submission-runs-repository-live'
 import { AdminBucketFilesRepositoryLive } from '@/infrastructure/database/repositories/buckets/admin-bucket-files-repository-live'
 import { CommandSearchRepositoryLive } from '@/infrastructure/database/repositories/command-search-repository-live'
 import { ConnectionCredentialRequestRepositoryLive } from '@/infrastructure/database/repositories/connections/connection-credential-request-repository-live'
@@ -63,20 +53,16 @@ import { UserEntityListRepositoryLive } from '@/infrastructure/database/reposito
 import { UsersDirectoryRepositoryLive } from '@/infrastructure/database/repositories/tables/users-directory-repository-live'
 import { UsersOverviewRepositoryLive } from '@/infrastructure/database/repositories/tables/users-overview-repository-live'
 import { ViewStateRepositoryLive } from '@/infrastructure/database/repositories/tables/view-state-repository-live'
-import { RetentionSweepsLive } from '@/infrastructure/database/retention-sweeps-live'
 import { DevToolsLayerOptional } from '@/infrastructure/devtools'
-import { EmailSenderLive } from '@/infrastructure/email/email-sender-live'
-import { SubmissionRateLimiterLive } from '@/infrastructure/forms/submission-rate-limiter-live'
 import { PageRendererLive } from '@/infrastructure/layers/page-renderer-layer'
+import { PortAdapters } from '@/infrastructure/layers/port-adapters-layer'
 import { LoggerLive, logError } from '@/infrastructure/logging/logger'
 import { ContentDirReaderLive } from '@/infrastructure/markdown/content-dir-reader-live'
-import { InstanceHealthProbeLive } from '@/infrastructure/process/instance-health-probe-live'
 import { CronSchedulerLive } from '@/infrastructure/scheduling/cron-scheduler-live'
 import { PageCacheLive } from '@/infrastructure/server/cache/page-cache-live'
 import { StaticSiteGeneratorLive } from '@/infrastructure/server/static-site-generator-live'
 import { StorageLive } from '@/infrastructure/storage/layer'
 import { SecurityEventPublisher } from '@/infrastructure/telemetry/security-events/security-event-stream'
-import { TemplateEngineLive } from '@/infrastructure/templates/template-engine-live'
 import type { Auth as AuthConfig } from '@/domain/models/app/auth'
 import type { Auth } from '@/infrastructure/auth/better-auth/auth-service'
 
@@ -170,52 +156,6 @@ const DatabaseBackedRepositories = Layer.mergeAll(
   AutomationChainWritesRepositoryLive
 )
 
-// The application-layer ports that took over a direct infrastructure import, one
-// line each. All of them are `Layer.succeed`, so naming them costs the boot nothing.
-//
-//   - `AuditLogRepository` — the one audit funnel (`EmitAuditEvent`), reached by
-//     the account-act recorder on Better Auth hooks and by every admin route.
-//   - `EmailSender` — operator notices and the weekly digest; reads the SMTP
-//     transport lazily, so a mail-less deployment pays nothing.
-//   - `DatabaseMigrator` — the schema migration that precedes every boot.
-//   - `LocalAiProbe` — the local-model reachability check behind
-//     `ECO_AI_PROVIDER_PRECEDENCE=local-only`.
-//   - `BreachedPasswordList` — the operator's breach list, probed at boot and
-//     read by the password roads outside the auth engine.
-//   - `SubmissionRateLimiter` — the public form-submission windows.
-//   - `TemplateEngine` — the console's read-only template preview.
-//   - `DesignKitAssets` — the fonts the portable design-system bundle copies.
-//   - `EmbeddedManual` — the manual an agent's `manual.search` / `manual.read` read;
-//     the registry and the bodies are imported on first read, off the boot path.
-//   - `AgentApprovalStore` — the agent runtime's paused turns, process state
-//     every agent surface shares.
-//   - `FailureAlertHoldBack` — the failure-alert hold-back kept in memory for
-//     failures the run history did not record; read by the internal stuck-run
-//     sweep and roll-up routes.
-//   - `SubmissionRunsRepository` — the automation runs a form submission started.
-//   - `InstanceHealthProbe` — the bounded probes behind the console's Instance card.
-//   - `RetentionSweeps` / `KnowledgeIndex` — the retention and erasure sweeps and
-//     the knowledge re-embed, for the routes that run them on demand.
-const PortAdapters = Layer.mergeAll(
-  RetentionSweepsLive,
-  KnowledgeIndexLive,
-  SubmissionRunsRepositoryLive,
-  InstanceHealthProbeLive,
-  DesignKitAssetsLive,
-  EmbeddedManualLive,
-  FailureAlertHoldBackLive,
-  AgentApprovalStoreLive,
-  AuditLogRepositoryLive,
-  EmailSenderLive,
-  DatabaseMigratorLive,
-  LocalAiProbeLive,
-  BreachedPasswordListLive,
-  SubmissionRateLimiterLive,
-  TemplateEngineLive,
-  AutomationUnkeptRunRepositoryLive, // the runs the admin catalog and overview count without a row
-  ReadModelFailureRepositoryLive // a code read model's failures, kept once per kind and hour
-)
-
 // The ports built over the app's ONE auth engine: `AccountProvisioner` (the
 // first-admin bootstrap and `sovrium admin create`) and `InvitationIssuer` (the
 // pending invitations a seed run issues).
@@ -257,7 +197,7 @@ const appLayerWithAuth = (authLayer: Layer.Layer<Auth, never, Database>) =>
     // body reads `STT_*` once and does no I/O, so naming it twice costs nothing.
     SpeechServiceLive,
     // One port set per route folder whose handlers run through `provideDomain`.
-    AccountRepositoryLive,
+    Layer.merge(AccountRepositoryLive, OAuthConnectionRepositoryLive), // a person's OAuth connections
     CommandSearchRepositoryLive,
     AdminAgentConversationsRepositoryLive,
     AdminBucketFilesRepositoryLive,
@@ -291,8 +231,9 @@ const appLayerWithAuth = (authLayer: Layer.Layer<Auth, never, Database>) =>
     // `OAuthServerRepository` — the RFC 7662 introspection path for PUBLIC
     // clients (`auth-routes.ts`) and the branded consent screen
     // (`oauth-consent-routes.ts`). Read-only; every write to those tables
-    // belongs to `@better-auth/oauth-provider`.
-    OAuthServerRepositoryLive,
+    // belongs to `@better-auth/oauth-provider`. With it, whether people
+    // connected a metadata-document client (`metadata-client-budgets.ts`).
+    Layer.merge(OAuthServerRepositoryLive, OAuthClientStandingRepositoryLive),
     // `OrganizationTeamRepository` — the group-management reads layered on top
     // of Better Auth's `organization` plugin, scoped to this instance's single
     // organization BY CONTRACT so no caller can be written with the wrong

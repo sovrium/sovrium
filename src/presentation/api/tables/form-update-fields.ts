@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { sameIdSet } from '@/domain/kernel/matching/same-id-set'
 import type { Table } from '@/domain/models/app'
 
@@ -51,12 +52,8 @@ const holdsList = (field: TableField): boolean =>
 
 const parseLinkList = (value: string): unknown => {
   if (!value.startsWith('[')) return [value]
-  try {
-    const parsed: unknown = JSON.parse(value)
-    return Array.isArray(parsed) ? parsed : [value]
-  } catch {
-    return [value]
-  }
+  const parsed = parseJsonText(value)
+  return Array.isArray(parsed) ? parsed : [value]
 }
 
 /**

@@ -55,6 +55,7 @@ import {
   resolveTableCommentsConfig,
 } from '@/presentation/render/registry/social-components-helpers'
 import { writeGateRoles } from '@/presentation/render/resolve/write-permission-gates'
+import { boundTableOf } from '../elements/auth-form-fields'
 import {
   applyDrawerFieldAccess,
   type DrawerFieldAccess,
@@ -308,9 +309,12 @@ function linkedFromOf(table: Table, input: GenericSheetInput): readonly LinkedFr
 
 /** The table a generic sheet is bound to: table-bound, declaring no `recordFields` nor `related`. */
 function genericSheetTable(input: GenericSheetInput): Table | undefined {
-  const comp = (input.component ?? {}) as Readonly<Record<string, unknown>>
-  const tableName = (comp['dataSource'] as { readonly table?: unknown } | undefined)?.table
-  const derives = comp['recordFields'] === undefined && comp['related'] === undefined
+  const { component } = input
+  const tableName = boundTableOf(component)
+  const recordFields =
+    component !== undefined && 'recordFields' in component ? component.recordFields : undefined
+  const related = component !== undefined && 'related' in component ? component.related : undefined
+  const derives = recordFields === undefined && related === undefined
   return typeof tableName === 'string' && derives
     ? input.tables?.find((candidate) => candidate.name === tableName)
     : undefined

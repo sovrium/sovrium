@@ -6,3 +6,4 @@
  */
 
 export * from './tools'
+export * from './connected-clients'

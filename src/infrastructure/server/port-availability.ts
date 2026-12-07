@@ -27,7 +27,7 @@ export const isAddressInUse = (error: unknown): boolean =>
  * — no IPv6 on the host (`EADDRNOTAVAIL`), or no such address family
  * (`EAFNOSUPPORT`). Such an address is skipped, never reported busy.
  */
-const isUnbindableAddress = (error: unknown): boolean =>
+export const isUnbindableAddress = (error: unknown): boolean =>
   typeof error === 'object' &&
   error !== null &&
   'code' in error &&

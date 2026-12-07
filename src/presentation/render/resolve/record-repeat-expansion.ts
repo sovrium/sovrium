@@ -74,6 +74,7 @@
  * content as children — and a token mixed with any other text stays literal.
  */
 
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import {
   RECORD_NAMESPACE,
   printableRecordFields,
@@ -213,6 +214,12 @@ function loneTokenJson(content: unknown, scope: RecordScope): string | undefined
     : undefined
 }
 
+/** The scope's printable record, or the record itself when the scope holds none. */
+const printableOf = (
+  scoped: unknown,
+  record: Record<string, unknown>
+): Readonly<Record<string, unknown>> => (isRecord(scoped) ? scoped : record)
+
 /**
  * What the page binding pass reads off its scope for one component: the fields
  * `$record.` may print, and the JSON a lone-token `code` node prints instead.
@@ -225,7 +232,7 @@ export function pageScopeReads(
 ): { readonly printable: Record<string, unknown>; readonly json: string | undefined } {
   if (scope === undefined) return { printable: record, json: undefined }
   return {
-    printable: (scope.printable[RECORD_NAMESPACE] ?? record) as Record<string, unknown>,
+    printable: printableOf(scope.printable[RECORD_NAMESPACE], record),
     json: component.type === 'code' ? loneTokenJson(component.content, scope) : undefined,
   }
 }

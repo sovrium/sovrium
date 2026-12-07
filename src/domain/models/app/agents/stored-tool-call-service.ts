@@ -6,6 +6,7 @@
  */
 
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 
 /**
  * What a chat turn keeps of the tool calls it ran.
@@ -47,22 +48,14 @@ export interface ToolCallResultSource {
   readonly table?: string | undefined
 }
 
-/** The result text as JSON, or `undefined` when it is prose (a refusal, an error). */
-const parsedResult = (content: string): unknown => {
-  try {
-    return JSON.parse(content) as unknown
-  } catch {
-    return undefined
-  }
-}
-
 /**
  * How many rows a call's result answered: the length of a list it answered
  * (`records`, or the result itself), one for a single `record`, and
  * `undefined` for a result that holds no rows — a count, a write's id, prose.
  */
 export const rowCountOf = (content: string): number | undefined => {
-  const result = parsedResult(content)
+  // The result text as JSON, or `undefined` when it is prose (a refusal, an error).
+  const result = parseJsonText(content)
   if (Array.isArray(result)) return result.length
   if (!isRecord(result)) return undefined
   const { records, record } = result

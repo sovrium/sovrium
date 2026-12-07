@@ -256,7 +256,9 @@ const answerHop = async (
   // every redirect, origin and credential decision below is made against.
   const routed = { ...init, redirect: 'manual' as const, ...egressProxyOption(url) }
   const sent = pinnedRequest(url, routed, verdict)
-  return withFetchTimeout(sent.target, sent.init, hopTimeoutMs(options), options.abortSignal)
+  return withFetchTimeout(sent.target, sent.init, hopTimeoutMs(options), {
+    abortSignal: options.abortSignal,
+  })
 }
 
 /** The next hop's URL, judged by the guard unless it is the app's own origin. */

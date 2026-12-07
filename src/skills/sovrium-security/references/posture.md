@@ -32,7 +32,7 @@ Sovrium classifies the deployment from the host it resolves, public origin first
 - A reachable bind with `BASE_URL` unset or loopback prints one `⚠` line naming `BASE_URL` and the bind. Read the banner on the deploy target, not only locally.
 - `TRUSTED_PROXY_HOPS` is the number of proxies actually in front of the server, `0` by default. It decides which forwarded client address the rate limits count, and whether `X-Forwarded-Host` and `X-Forwarded-Proto` are believed. A value above the real count lets a client forge its own address.
 - `SOVRIUM_CONSOLE_ALLOWED_NETWORKS` lists the only networks the operator console answers, as comma-separated addresses and CIDR ranges: from any other address every console request, its sign-in page and its API included, answers `404` before any session is read. The client address is read through `TRUSTED_PROXY_HOPS`, so set that first behind a proxy. Recommend it whenever the console should stay on an office network or a VPN; the app's own `auth.networkAccess` rules apply beside it, and only the environment loosens it.
-- Trusted origins are the `BASE_URL` origin plus each declared `auth.sso` provider's origin, never a wildcard. Declare only providers whose issuer you control the choice of.
+- Trusted origins are the `BASE_URL` origin plus the origins listed in `SOVRIUM_CORS_ORIGINS`, never a wildcard. A single sign-on provider is not trusted for the app's writes: a SAML provider's `entryPoint` origin is trusted only for its answer to its own ACS URL, and an OIDC issuer for nothing. Any other signed-in request from a provider's site answers `403`. A site that must send signed-in requests belongs in `SOVRIUM_CORS_ORIGINS`, which also opens credentialed CORS to it and relaxes the session cookie to `SameSite=None`.
 
 ## What every response already carries
 
@@ -40,7 +40,7 @@ Do not report these as missing, and do not ask the author to add them at a proxy
 
 - `Strict-Transport-Security` for a year, including subdomains (sent even over plain HTTP, where browsers ignore it).
 - An **enforced, structural** `Content-Security-Policy`: `frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'`. It deliberately has no `script-src` or `style-src`, because server rendering emits inline elements. That is a known platform posture, not an app finding.
-- `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, same-origin opener and resource policies, a `Permissions-Policy` denying camera, microphone, geolocation, payment and USB (a page with a recorder grants its own microphone), and no `X-Powered-By`.
+- `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` (`no-referrer` on a form page opened from a resume or edit link, so the link never leaks to the next site), same-origin opener and resource policies, a `Permissions-Policy` denying camera, microphone, geolocation, payment and USB (a page with a recorder grants its own microphone), and no `X-Powered-By`.
 - JSON routes refuse a body not labelled `application/json` with `415`, which closes the preflight-free CSRF shapes.
 - Every value reaches the database bound, never spliced; record data reaching HTML is escaped or sanitised.
 

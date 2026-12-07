@@ -15,6 +15,8 @@
  */
 
 import { Data, Effect } from 'effect'
+import { ProcessEnv } from '@/application/ports/services/process-env'
+import { probeLocalAi } from '@/application/use-cases/ai/local-ai-reachability'
 import { decodeOrThrow } from '@/domain/kernel/config-parsing/decode'
 import {
   buildAiHealthStatusWithEcoRouting,
@@ -24,7 +26,6 @@ import {
 } from '@/domain/models/api/server/health'
 import { buildSpeechHealthStatus } from '@/domain/models/api/server/speech-health'
 import { resolveOllamaBaseUrl } from '@/domain/models/process-env/ai/ai-eco-routing'
-import { probeOllamaReachable } from '@/infrastructure/ai/ollama-reachability'
 import {
   DATABASE_READINESS_BUDGET_MS,
   databaseReadiness,
@@ -140,18 +141,16 @@ const detailedHealthProgram = (app: App) =>
     // Probe the local Ollama endpoint (if any) so the eco resolver can
     // surface `resolvedProvider` / `ollamaReachable` per ECO_AI_PROVIDER_PRECEDENCE.
     // Only the detailed body pays for it.
-    // effect-promise: total -- `probeOllamaReachable` wraps its whole `fetch` in a try/catch returning `false`, and returns `false` early for an unset base URL; it reports unreachability as a value rather than a rejection.
-    const ollamaReachable = yield* Effect.promise(() =>
-      probeOllamaReachable(resolveOllamaBaseUrl(process.env))
-    )
+    const env = yield* ProcessEnv
+    const ollamaReachable = yield* probeLocalAi(resolveOllamaBaseUrl(env))
 
     const response: HealthResponse = {
       status: 'ok',
       ...appVersionField(app),
       timestamp: new Date().toISOString(),
       app: { name: app.name },
-      ai: buildAiHealthStatusWithEcoRouting(process.env, ollamaReachable, app.agents ?? []),
-      speech: buildSpeechHealthStatus(process.env),
+      ai: buildAiHealthStatusWithEcoRouting(env, ollamaReachable, app.agents ?? []),
+      speech: buildSpeechHealthStatus(env),
     }
 
     return yield* validateHealthBody(decodeOrThrow(healthResponseSchema), response)
@@ -190,14 +189,11 @@ export const handleHealthCheck = async (c: Context, app: App, auth?: SessionRead
   if (probe === 'db') return handleReadinessProbe(c, app)
   if (probe !== undefined) return badRequest(c, 'Unknown probe; the only probe is "db".')
   const detailed = await disclosesDetail(c, app, auth)
-  const program: Effect.Effect<
-    HealthResponse | HealthMinimalResponse,
-    HealthResponseValidationError
-  > = detailed ? detailedHealthProgram(app) : minimalHealthProgram(app)
-
   try {
-    // Run Effect program and return result
-    const data = await Effect.runPromise(program)
+    // The detailed body asks the local model probe, a domain service; the minimal one asks nothing.
+    const data: HealthResponse | HealthMinimalResponse = detailed
+      ? await runDomainPromise(c, detailedHealthProgram(app))
+      : await Effect.runPromise(minimalHealthProgram(app))
     return shapedJson(c, data, detailed ? healthResponseSchema : healthMinimalResponseSchema)
   } catch (error) {
     logError('[Health] Health response could not be built', error)

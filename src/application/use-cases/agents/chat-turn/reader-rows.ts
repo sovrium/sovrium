@@ -28,21 +28,17 @@ export interface AdmissionReader {
   readonly groups: readonly string[]
   /** The signed-in user; absent for no one. */
   readonly userId?: string | undefined
-  /** True for a declared agent, which reads under its declared role. */
-  readonly agent?: boolean | undefined
-  /** The person a declared agent answers, whose list narrows what it names. */
-  readonly answering?: AdmissionReader | undefined
 }
 
-/** True for a visitor signed in to nothing: no role, no identity, not an agent. */
+/** True for a visitor signed in to nothing: no role, no identity. */
 export const isSignedOut = (reader: AdmissionReader): boolean =>
-  reader.role === '' && reader.agent !== true && reader.userId === undefined
+  reader.role === '' && reader.userId === undefined
 
 /**
  * The rows of `tableName` the records list admits `reader`, and the grants
- * behind them, asked for a person, signed in or not. A declared agent reads
- * with the reach its config gives it, so `undefined`, as for a reader with no
- * identity at all. Uncached: a turn keeps one answer per reader and table.
+ * behind them, asked for a person, signed in or not; `undefined` for a reader
+ * with a role but no identity. Uncached: a turn keeps one answer per reader
+ * and table.
  */
 export const admitChatReaderRows = Effect.fn('agents.chat.admit-reader-rows')(function* (input: {
   readonly app: App | undefined
@@ -50,7 +46,7 @@ export const admitChatReaderRows = Effect.fn('agents.chat.admit-reader-rows')(fu
   readonly reader: AdmissionReader
 }): Effect.fn.Return<ReaderRows | undefined, never, DataSourceRepository> {
   const { app, tableName, reader } = input
-  if (app === undefined || reader.agent === true) return undefined
+  if (app === undefined) return undefined
   const signedOut = isSignedOut(reader)
   if (reader.userId === undefined && !signedOut) return undefined
   const session =

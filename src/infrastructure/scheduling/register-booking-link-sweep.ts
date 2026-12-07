@@ -25,13 +25,20 @@ const BOOT_SWEEP_JOB_ID = 'booking-link-sweep-boot'
 const booksSlots = (app: App): boolean =>
   (app.forms ?? []).some((form) => form.fields.some((field) => field.kind === 'appointment'))
 
-/** One sweep, its count logged; a failure logged and swallowed, so the next day retries. */
+/**
+ * One sweep: a line when it deleted something, nothing when it deleted nothing;
+ * a failure logged and swallowed, so the next day retries.
+ */
 const sweepOnce = (when: 'boot' | 'scheduled') =>
   sweepStartedBookingLinks().pipe(
     Effect.tap((removed) =>
-      Effect.sync(() =>
-        logInfo(`[booking-links] ${when} sweep deleted ${String(removed)} started booking link(s)`)
-      )
+      removed === 0
+        ? Effect.void
+        : Effect.sync(() =>
+            logInfo(
+              `[booking-links] ${when} sweep deleted ${String(removed)} started booking link(s)`
+            )
+          )
     ),
     Effect.tapCause((cause) =>
       Effect.sync(() =>

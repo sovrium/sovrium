@@ -5,7 +5,8 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { Effect } from 'effect'
+import { Effect, Result } from 'effect'
+import { ProcessEnv } from '@/application/ports/services/process-env'
 import { chatRequestSchema } from '@/domain/models/api/ai/chat'
 import { ApiErrorCode } from '@/domain/models/api/error'
 import { isSystemAgentName } from '@/domain/models/app/agents/agent-identity'
@@ -43,14 +44,16 @@ import {
 import { errorBody } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import { decodeJsonBody } from '@/presentation/api/runtime/request-body'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import {
   answerFailures,
   runHandlerEffect,
   runHandlerStream,
+  runOnRequest,
   type HandlerAnswer,
 } from '@/presentation/api/runtime/run-effect'
+import type { PersonAiRateDecision } from '@/application/ports/services/person-ai-rate-limiter'
 import type { App } from '@/domain/models/app'
-import type { ChatRateLimitDecision } from '@/infrastructure/ai/agents/chat-rate-limit'
 import type { Hono, Context } from 'hono'
 
 /**
@@ -77,7 +80,7 @@ const parseRequestBody = async (
   if (!parsed.success) return { error: parsed.error.message }
   // The operator-tunable `AI_CHAT_MAX_MESSAGE_LENGTH` cap. Unset → no limit; an
   // over-length message answers a 400 whose message mentions "length".
-  const { maxMessageLength } = resolveChatErrorConfig()
+  const { maxMessageLength } = resolveChatErrorConfig(requestEnv(c))
   if (maxMessageLength !== undefined && parsed.data.message.length > maxMessageLength) {
     return {
       error: `Message exceeds the maximum length of ${String(maxMessageLength)} characters.`,
@@ -158,7 +161,7 @@ const resolveAgentTurnScope = (c: Context, app: App, agentName: string) =>
         const readable = yield* toToolCallTables(app, principal.reader)
         const scope: AgentTurnScope = {
           ...principal,
-          binding: resolveSystemAgentTurnBinding(app, readable),
+          binding: resolveSystemAgentTurnBinding(app, readable, yield* ProcessEnv),
         }
         return scope
       })
@@ -193,7 +196,7 @@ export const agentBoundChatTurn = (c: Context, app: App, req: AgentBoundRequest)
 const genericChatTurn = (
   c: Context,
   base: TurnBase,
-  turn: { readonly parsed: ChatRequestPayload; readonly rateLimit: ChatRateLimitDecision }
+  turn: { readonly parsed: ChatRequestPayload; readonly rateLimit: PersonAiRateDecision }
 ) =>
   Effect.gen(function* () {
     const { parsed, rateLimit } = turn
@@ -227,7 +230,7 @@ const openChatRequest = async (
   anonLimit: AiAnonRateLimit
 ): Promise<
   | { readonly refusal: Response }
-  | { readonly parsed: ChatRequestPayload; readonly rateLimit: ChatRateLimitDecision }
+  | { readonly parsed: ChatRequestPayload; readonly rateLimit: PersonAiRateDecision }
 > => {
   const refusal = aiDisabledResponse(c) ?? anonLimit(c, app, 'chat')
   if (refusal !== undefined) return { refusal }
@@ -238,7 +241,7 @@ const openChatRequest = async (
     }
   }
   // The buffered chat's per-user limit, one counter for both transports.
-  const gate = applyChatRateLimit(c)
+  const gate = Result.merge(await runOnRequest(c, applyChatRateLimit(c)))
   return 'rejected' in gate ? { refusal: gate.rejected } : { parsed, rateLimit: gate.decision }
 }
 

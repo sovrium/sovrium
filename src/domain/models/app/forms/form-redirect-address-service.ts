@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { parseUrl } from '@/domain/kernel/url/parse-url'
 import { resolveRedirectAgainst } from '@/domain/kernel/url/redirect-resolution'
 
 /** An address written in full: `http://` or `https://`, then its host. */
@@ -19,11 +20,7 @@ const WRITTEN_SITE = /^(https?:\/\/[^/?#]*)/i
 export const writtenSiteOf = (written: string): string | undefined => {
   const site = WRITTEN_SITE.exec(written)?.[1]
   if (site === undefined || site.includes('$')) return undefined
-  try {
-    return new URL(site).origin
-  } catch {
-    return undefined
-  }
+  return parseUrl(site)?.origin
 }
 
 /** Whether an absolute address quotes an answer before the first slash after its host. */
@@ -54,13 +51,10 @@ export const successRedirectAddress = (
   if (WRITTEN_SITE.test(written)) {
     const site = writtenSiteOf(written)
     if (site === undefined) return '/'
-    try {
-      const to = new URL(filled)
-      const clean = to.username === '' && to.password === ''
-      return to.origin === site && clean ? to.href : '/'
-    } catch {
-      return '/'
-    }
+    const to = parseUrl(filled)
+    if (to === undefined) return '/'
+    const clean = to.username === '' && to.password === ''
+    return to.origin === site && clean ? to.href : '/'
   }
   return resolveRedirectAgainst(filled, page) ?? '/'
 }

@@ -31,6 +31,7 @@ import {
 } from '@/domain/models/app/tables/record-text-service'
 import { parseSovriumTimezone } from '@/domain/models/process-env/timezone'
 import { renderNow } from '@/presentation/render/page/render-clock'
+import { renderEnv } from '@/presentation/render/page/render-env'
 import { optionLabelsOf } from '@/presentation/render/props/option-labels'
 import { READER_ZONE_KEY, readerZoneMomentsOf } from './reader-zone-moments'
 import { resolveValueCurrency } from './resolve-chart-field-context'
@@ -107,7 +108,7 @@ const serverTextContext = (
   tables: Tables | undefined
 ): FieldTextContext => ({
   tables,
-  operatorZone: parseSovriumTimezone(process.env).zoneId,
+  operatorZone: parseSovriumTimezone(renderEnv()).zoneId,
   now: renderNow(),
   locale,
   languages,

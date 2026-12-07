@@ -50,6 +50,10 @@
  * derives them from how the app reads the table, and only uniqueness stays
  * declared, under the table's `unique`.
  *
+ * `aiAccess` opened a table to AI clients over MCP. An AI client connected
+ * to an account now does what that account can do, so every table it may use
+ * is a tool, under the table's `permissions` and field rules.
+ *
  * A single-select field's removed keys keep their own module
  * (`fields/field-types/selection/removed-keys.ts`), asked before this one.
  */
@@ -68,6 +72,10 @@ const REMOVED_IN_TABLES: readonly RemovedOnNode[] = [
   [
     TABLE_PATH,
     new Map([
+      [
+        'aiAccess',
+        "`aiAccess` has been removed from tables: an AI client connected over MCP now does exactly what its signed-in user can do, so every table that user may read or change is a tool, under the table's `permissions` and field rules. Delete the key. To keep a table from someone's AI client, keep it from their role in `permissions`.",
+      ],
       [
         'allowForceDelete',
         '`allowForceDelete` has been removed from a table: nothing ever read it. Delete the key. A record is erased for good with `DELETE` and `?permanent=true`, which only an admin may send, on every table.',

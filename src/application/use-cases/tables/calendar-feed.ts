@@ -218,7 +218,7 @@ const titleLinkOf = (app: App, table: Table): TitleLink | undefined => {
 type ListedRecord = {
   readonly id: unknown
   readonly fields: unknown
-  readonly updatedAt: string
+  readonly updatedAt: string | null
   readonly _display?: Readonly<Record<string, unknown>> | undefined
 }
 

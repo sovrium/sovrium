@@ -45,7 +45,7 @@ Every response, error pages included, carries these headers:
 | `Content-Security-Policy`           | **Enforced**, structural directives only: `frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'`. |
 | `X-Frame-Options`                   | `DENY`, the legacy twin of `frame-ancestors 'none'`.                                                                        |
 | `X-Content-Type-Options`            | `nosniff`, disabling MIME sniffing.                                                                                         |
-| `Referrer-Policy`                   | `strict-origin-when-cross-origin`.                                                                                          |
+| `Referrer-Policy`                   | `strict-origin-when-cross-origin`; `no-referrer` on a form page opened from a resume or edit link.                          |
 | `Cross-Origin-Opener-Policy`        | `same-origin`.                                                                                                              |
 | `Cross-Origin-Resource-Policy`      | `same-origin`.                                                                                                              |
 | `Permissions-Policy`                | Denies camera, microphone, geolocation, payment, USB, accelerometer, gyroscope and magnetometer.                            |
@@ -84,6 +84,7 @@ The check is on unless the server is local. Set `BASE_URL` to the public `https:
 :::details When the check is off
 
 - The check is off, and cookies lose `Secure`, when `SOVRIUM_ALLOW_INSECURE` is `1` or `true`, or when the host is loopback (`localhost`, `127.0.0.0/8`, `::1`). Any other value of `SOVRIUM_ALLOW_INSECURE`, `0` and `false` included, stops the start.
+- With sign-in (an `auth` block), `SOVRIUM_ALLOW_INSECURE` does not allow a plain-`http` `BASE_URL` on a host that is not loopback. The server refuses to start, and the message names `BASE_URL`. Use the public `https` address.
 - The host is taken from `BASE_URL`, then `SOVRIUM_BIND_HOST`, then `localhost`. A proxy that binds `127.0.0.1` with an `https` `BASE_URL` keeps the check on.
 - `0.0.0.0` and `::` are not loopback: `SOVRIUM_BIND_HOST=0.0.0.0` keeps the check on.
 - `NODE_ENV` changes none of this.
@@ -125,7 +126,7 @@ Each listed origin can call `/api/tables/*`, `/api/buckets/*` and `/api/auth/*` 
 - `Access-Control-Allow-Origin` with its own origin, never `*`, plus `Access-Control-Allow-Credentials: true` and `Vary: Origin`.
 - Preflights for `GET`, `POST`, `PUT`, `PATCH` and `DELETE` with the `Content-Type` and `X-Api-Key` headers, cached ten minutes.
 - The session mark (**Sessions**) takes `SameSite=None` too. With no list it is `SameSite=Strict`, and the session cookie `SameSite=Lax`.
-- The trusted origins are `BASE_URL`, each `auth.sso` provider's `issuer` or `entryPoint`, and this list. Never a wildcard. Declare only providers whose issuer you control.
+- The trusted origins are BASE_URL and this list. Never a wildcard. A SAML provider's entryPoint origin is trusted only for its answer to its own ACS URL.
 
 :::
 

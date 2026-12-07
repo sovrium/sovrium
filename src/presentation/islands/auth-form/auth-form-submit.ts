@@ -13,6 +13,7 @@ import { authClient } from '../runtime/auth-client'
 import { executeAuthMethod, FAILED, type ToastConfig } from './auth-form-methods'
 import { type AuthFormField } from './auth-form-validation'
 import { successMoveAddress } from './auth-success-move'
+import { resumingAuthorize, returnHere } from './authorize-request'
 import { signInDestination } from './sign-in-destination'
 
 // Re-exported so existing importers of `auth-form-submit` keep working.
@@ -85,7 +86,9 @@ function handleAuthSuccess(ctx: SubmitContext): void {
   // A relative address resolved against this page; the toast follows a move away.
   const target = toSafeRedirectPath(
     successMoveAddress(
-      ctx.method === 'login' ? signInDestination(ctx.redirectUrl) : ctx.redirectUrl,
+      ctx.method === 'login'
+        ? signInDestination(ctx.redirectUrl, ctx.twoFactorPath)
+        : ctx.redirectUrl,
       ctx.successToast
     )
   )
@@ -189,9 +192,15 @@ export async function startSocialSignIn(input: {
   readonly callbackURL: string | undefined
 }): Promise<string | undefined> {
   const callbackURL = toSafeRedirectPath(signInDestination(input.callbackURL))
-  const result = await authClient.signIn.social({
-    provider: input.provider,
-    ...(callbackURL !== undefined && { callbackURL }),
-  })
+  // A page an application's request opened sends it: the server keeps it beside the provider leg,
+  // and a refusal at the provider comes back here with it.
+  const result = await resumingAuthorize((extra) =>
+    authClient.signIn.social({
+      provider: input.provider,
+      callbackURL,
+      errorCallbackURL: extra.oauth_query && toSafeRedirectPath(returnHere(extra.oauth_query)),
+      ...extra,
+    })
+  )
   return result.error ? (result.error.message ?? 'Sign in failed') : undefined
 }

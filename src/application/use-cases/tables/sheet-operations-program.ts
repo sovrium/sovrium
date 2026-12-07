@@ -192,8 +192,6 @@ export interface SheetOperationsInput {
   readonly request: SheetOperationsRequest
   readonly linkReader?: LinkReader | undefined
   readonly origin?: string | undefined
-  /** Forgets derived variants of a stored file a write replaced (none for a sheet). */
-  readonly forgetDerivedVariants: (key: string) => void
 }
 
 /** The summary keys of `field`: its id, and the ids of every sheet field of the table. */
@@ -228,7 +226,6 @@ const recordStore = (input: SheetOperationsInput) => ({
       ...{ session, app, tableName, recordId, userRole, userGroups },
       fields: { [input.field]: document },
       requester: recordWriteRequester(session.userId, userRole),
-      forgetDerivedVariants: input.forgetDerivedVariants,
       ...(input.linkReader === undefined ? {} : { linkReader: input.linkReader }),
       ...(input.origin === undefined ? {} : { origin: input.origin }),
     }).pipe(

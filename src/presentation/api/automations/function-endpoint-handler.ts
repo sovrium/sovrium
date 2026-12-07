@@ -6,11 +6,11 @@
  */
 
 import { Effect, Fiber, Option } from 'effect'
-import { AutomationRunRepository } from '@/application/ports/repositories/automations/automation-run-repository'
 import { AutomationFiberBridge } from '@/application/ports/services/automation-fiber-bridge'
-import { AutomationScheduler } from '@/application/ports/services/automation-scheduler'
+import { ProcessEnv } from '@/application/ports/services/process-env'
 import { loadPausedAutomationNames } from '@/application/use-cases/automations/paused-automation-names'
 import { buildEnvLookup } from '@/application/use-cases/automations/resolve-env-vars'
+import { cancelOverdueRun } from '@/application/use-cases/automations/run/run-cancellation'
 import { ApiErrorCode } from '@/domain/models/api/error'
 import { isAutomationOperationallyEnabled } from '@/domain/models/app/automations/automation-operational-state'
 import { FUNCTION_ENDPOINT_PREFIX } from '@/domain/models/app/automations/trigger/webhook-function-validation'
@@ -20,7 +20,6 @@ import { FUNCTION_RUN_DEADLINE_MS } from '@/presentation/api/middleware/route-de
 import { errorBody } from '@/presentation/api/runtime/auth-helpers'
 import { answerFailures, runHandlerEffect } from '@/presentation/api/runtime/run-effect'
 import { corsHeadersFor, preflightHeadersFor, withFunctionHeaders } from './function-endpoint-cors'
-import { CANCELLABLE_RUN_STATUSES, closeCancelledRun } from './run-cancellation'
 import {
   functionCallCeiling,
   functionEndpointBusy,
@@ -115,7 +114,7 @@ const admitCaller = (c: Context, app: App, trigger: WebhookTrigger) =>
     if (sessionWebhookRefuses(trigger, app, caller)) return reject(webhookNotFound(c))
     const requested = c.req.method.toUpperCase()
     const raw = yield* readRawBody(c, isMethod(requested) ? requested : 'POST')
-    const envLookup = buildEnvLookup(app.env, process.env)
+    const envLookup = buildEnvLookup(app.env, yield* ProcessEnv)
     if (!runWebhookAuth(c, trigger, raw.text, envLookup).ok) return reject(webhookUnauthorized(c))
     const allowed = allowedMethodsFor(trigger)
     if (!isMethod(requested) || !allowed.includes(requested)) {
@@ -145,28 +144,6 @@ const runFunctionGates = (c: Context, app: App, endpoint: FunctionEndpoint) =>
     const ctx: GateContext = { name, trigger, method, body, envLookup, queryRecord, caller }
     return { status: 'pass', ctx } satisfies GateResult
   })
-
-/**
- * Cancel the run `runId` that outlived its deadline, through the cancel
- * request's own road. A cancel that fails is logged with its cause and the
- * caller still gets its `504`: the deadline has passed either way.
- */
-const cancelOverdueRun = (app: App, runId: string) =>
-  Effect.gen(function* () {
-    // Stop the step in flight at once, before the run is read: a step whose own
-    // timeout falls at the same moment must not finish the run first.
-    yield* (yield* AutomationScheduler).signalCancellation(runId)
-    const repo = yield* AutomationRunRepository
-    const run = yield* repo.findById(runId)
-    if (run === undefined || !CANCELLABLE_RUN_STATUSES.has(run.status)) return
-    yield* closeCancelledRun(app, runId, run)
-  }).pipe(
-    Effect.tapCause((cause) =>
-      Effect.logError('a function run past its deadline could not be cancelled', cause)
-    ),
-    // Swallowed on purpose: the answer is the 504 whether or not the cancel landed.
-    Effect.ignoreCause
-  )
 
 /** Run the function and wait for its answer, up to the deadline. */
 const answerWithinDeadline = (
@@ -218,7 +195,10 @@ const functionResponse = (c: Context, app: App) =>
     const { ctx } = gate
     return yield* Effect.scoped(
       Effect.gen(function* () {
-        const held = yield* holdFunctionCall(c.req.path, functionCallCeiling(app, ctx.name))
+        const held = yield* holdFunctionCall(
+          c.req.path,
+          functionCallCeiling(app, ctx.name, yield* ProcessEnv)
+        )
         if (!held) return withFunctionHeaders(functionEndpointBusy(c), cors)
         const answer = yield* answerWithinDeadline(c, app, {
           name: ctx.name,

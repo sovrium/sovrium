@@ -41,6 +41,7 @@
  * the answer from a `value` that is no longer a reference.
  */
 
+import { componentFields } from './component-rewrite'
 import type { Page } from '@/domain/models/app/pages'
 
 /** The two keys, as they appear on a node before this pass spends them. */
@@ -67,11 +68,7 @@ function applyMarker(node: object): object {
   const { activeWhen, activeProps, props } = node as ActiveMarkerNode
   if (activeWhen === undefined && activeProps === undefined) return node
 
-  const {
-    activeWhen: _spentWhen,
-    activeProps: _spentProps,
-    ...rest
-  } = node as Record<string, unknown>
+  const { activeWhen: _spentWhen, activeProps: _spentProps, ...rest } = componentFields(node)
   if (activeWhen === undefined || activeProps === undefined) return rest
   if (activeWhen.value !== activeWhen.equals) return rest
 
@@ -112,7 +109,7 @@ function mapBranches(marked: object): object {
   if (mappedChildren === children && mappedWrapped === wrapped) return marked
 
   return {
-    ...(marked as Record<string, unknown>),
+    ...marked,
     ...(mappedChildren !== children ? { children: mappedChildren } : {}),
     ...(mappedWrapped !== wrapped ? { component: mappedWrapped } : {}),
   }

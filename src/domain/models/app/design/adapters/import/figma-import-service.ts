@@ -15,13 +15,13 @@
  */
 
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import {
   adapterError,
   adapterOk,
   baseName,
   flattenTree,
   namesDark,
-  parseJson,
   resolveAliases,
   treeHasKey,
   unresolvedAlias,
@@ -41,7 +41,7 @@ interface ModeFile {
 }
 
 const readModeFile = (file: SourceFile): ModeFile | undefined => {
-  const document = parseJson(file.text)
+  const document = parseJsonText(file.text)
   return isRecord(document) ? { file, tokens: flattenTree(document, 'dtcg') } : undefined
 }
 

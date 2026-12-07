@@ -51,16 +51,11 @@ import {
   type RowReadRule,
 } from '@/domain/models/app/tables/realtime-row-scope-service'
 import { relationshipFieldNames } from '@/domain/models/app/tables/record-id-service'
-import { addChannelListener } from '@/infrastructure/realtime/channel-manager'
-import {
-  registerConnection,
-  type ConnectionHooks,
-} from '@/infrastructure/realtime/connection-counter'
-import { tableChannel } from '@/infrastructure/realtime/record-change-publisher'
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getTableContext } from '@/presentation/api/runtime/context-helpers'
 import { runEffectSse } from '@/presentation/api/runtime/effect-sse'
 import { tooManyRequestsResponse } from '@/presentation/api/runtime/rate-limit-response'
+import { requestRealtime, type RequestRealtime } from '@/presentation/api/runtime/request-realtime'
 import { SSE_RESPONSE_HEADERS, enqueueSseMessage } from '@/presentation/api/runtime/sse-stream'
 import { orderedDelivery } from './ordered-delivery'
 import { parseSubscriptionFilter, changeEventMatchesFilter } from './subscription-filter'
@@ -81,6 +76,7 @@ import {
 import { isWebSocketUpgrade, handleWebSocketUpgrade } from './subscription-websocket'
 import type { SubscriptionGrant } from './subscription-grant'
 import type { UserSession } from '@/application/ports/contracts/user-session'
+import type { ConnectionHooks } from '@/application/ports/services/live-connections'
 import type { App } from '@/domain/models/app'
 import type { Table } from '@/domain/models/app/tables/table'
 import type { Context } from 'hono'
@@ -139,6 +135,7 @@ const buildHandshakeStream = (tableName: string): ReadableStream<Uint8Array> =>
  */
 const buildLiveResponse = (params: {
   readonly c: Context
+  readonly channels: RequestRealtime['channels']
   readonly appId: string
   readonly tableName: string
   readonly scope: SubscriptionScope
@@ -154,7 +151,7 @@ const buildLiveResponse = (params: {
   /** Whether the account still stands, judged at each change; absent when nothing is judged. */
   readonly standing?: (() => Promise<boolean>) | undefined
 }): Response => {
-  const { c, appId, tableName, scope, release, bind } = params
+  const { c, channels, appId, tableName, scope, release, bind } = params
 
   // REGISTRATION HAPPENS HERE, not inside the stream — that placement is the
   // whole point of this function's shape. `runEffectSse` sequences preamble →
@@ -184,7 +181,7 @@ const buildLiveResponse = (params: {
     standing: params.standing,
   })
 
-  const unsubscribe = addChannelListener(tableChannel(appId, tableName), (event) => {
+  const unsubscribe = channels.listen({ kind: 'table', appId, table: tableName }, (event) => {
     // Row scope first, on the unfiltered row: the rule may read a column the
     // subscriber's field whitelist later strips.
     const scoped = scopeChangeToReader(event, scope.reads)
@@ -203,8 +200,6 @@ const buildLiveResponse = (params: {
     return deliver(withOwnMutationId(message, event, scope.sessionId))
   })
 
-  const source = Stream.fromQueue(queue)
-
   // A grant change, or the end of the stream's session, ends the stream:
   // ending the queue completes the drain, the bridge tears the connection down
   // through `onTerminate`, and `EventSource` reconnects on its own — to a
@@ -219,7 +214,7 @@ const buildLiveResponse = (params: {
     },
   })
 
-  return runEffectSse(c, source, (event) => ({ kind: 'data', payload: event }), {
+  return runEffectSse(c, Stream.fromQueue(queue), (event) => ({ kind: 'data', payload: event }), {
     preamble: [
       { type: 'subscribed', table: tableName },
       { type: 'heartbeat', timestamp: new Date().toISOString() },
@@ -313,7 +308,8 @@ const openLiveTransport = (input: LiveTransportInput): Promise<Response> => {
   const tableName = table.name
   const reads = readRuleOf(table, grant)
   const links = relationshipFieldNames(table)
-  const registration = registerConnection(session.userId, session.id)
+  const { channels, connections } = requestRealtime(c)
+  const registration = connections.register(session.userId, session.id)
   if (!registration.accepted) {
     return Promise.resolve(tooManyConnectionsResponse(c, registration.current, registration.limit))
   }
@@ -323,6 +319,7 @@ const openLiveTransport = (input: LiveTransportInput): Promise<Response> => {
   if (isWebSocketUpgrade(c)) {
     return handleWebSocketUpgrade({
       c,
+      channels,
       appId: app.name,
       tableName,
       columns,
@@ -346,6 +343,7 @@ const openLiveTransport = (input: LiveTransportInput): Promise<Response> => {
   return Promise.resolve(
     buildLiveResponse({
       c,
+      channels,
       appId: app.name,
       tableName,
       scope: { columns, fields: requested, filter, reads, links, sessionId: session.id },

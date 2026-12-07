@@ -14,6 +14,7 @@ import {
   signedInReaderOf,
   tracksRecordReading,
 } from '@/domain/models/app/tables/read-state-service'
+import { boundTableOf } from '../elements/auth-form-fields'
 import { callerTableOf, fieldEntriesForReader } from './caller-table-inputs'
 import { resolveRecordDrawerFields, type DerivedRecordField } from './resolve-record-drawer-fields'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
@@ -56,6 +57,11 @@ function normalizeRowExpand(rowExpand: DataTableRowExpand | undefined):
   return rowExpand === true ? {} : rowExpand
 }
 
+/** The grid's declared `rowExpand`, on the component types that carry one. */
+function rowExpandOf(component: Component | undefined): DataTableRowExpand | undefined {
+  return component !== undefined && 'rowExpand' in component ? component.rowExpand : undefined
+}
+
 /**
  * The id the synthesized drawer answers `sovrium:open-drawer` on.
  *
@@ -66,9 +72,8 @@ function normalizeRowExpand(rowExpand: DataTableRowExpand | undefined):
  * them, which is the same answer the hand-wired form needs for the same reason.
  */
 function rowExpandDrawerId(component: Component | undefined): string {
-  const comp = (component ?? {}) as Record<string, unknown>
-  const dataSource = comp['dataSource'] as { readonly table?: string } | undefined
-  const base = (comp['id'] as string | undefined) ?? dataSource?.table ?? 'table'
+  const id = component !== undefined && 'id' in component ? component.id : undefined
+  const base = id ?? boundTableOf(component) ?? 'table'
   return `${base}-row-expand`
 }
 
@@ -136,11 +141,10 @@ function resolveRowExpandDrawerProps(params: {
   readonly session?: SessionInfo
 }): Record<string, unknown> | undefined {
   const { component, tables, languages, currentLang } = params
-  const comp = (component ?? {}) as Record<string, unknown>
-  const expand = normalizeRowExpand(comp['rowExpand'] as DataTableRowExpand | undefined)
+  const expand = normalizeRowExpand(rowExpandOf(component))
   if (!expand) return undefined
-  const dataSource = comp['dataSource'] as { readonly table?: string } | undefined
-  const table = tables?.find((candidate) => candidate.name === dataSource?.table)
+  const boundTable = boundTableOf(component)
+  const table = tables?.find((candidate) => candidate.name === boundTable)
   const synthesized = resolveRecordDrawerFields(component, tables)
   if (!synthesized || !table) return undefined
   // The grid's reader is the drawer's: an entry she may not read is not named,
@@ -156,11 +160,12 @@ function resolveRowExpandDrawerProps(params: {
       expand.title ?? resolveInterpreterString('recordDrawer.title', currentLang, languages)
     ),
     role: 'dialog',
-    table: dataSource?.table,
+    table: boundTable,
     recordFields: translate(
-      withColumnLabels(narrowFields(derived, expand.fields), comp['columns']).map(
-        withStructuredRendering
-      )
+      withColumnLabels(
+        narrowFields(derived, expand.fields),
+        component !== undefined && 'columns' in component ? component.columns : undefined
+      ).map(withStructuredRendering)
     ),
     canEdit: expand.canEdit !== false,
     saveLabel: resolveInterpreterString('recordDrawer.save', currentLang, languages),
@@ -189,10 +194,7 @@ export const panelMarksRead = (
 
 /** Whether the grid draws its expanded record under the row rather than in a drawer. */
 function expandsInline(component: Component | undefined): boolean {
-  const comp = (component ?? {}) as Record<string, unknown>
-  return (
-    normalizeRowExpand(comp['rowExpand'] as DataTableRowExpand | undefined)?.placement === 'inline'
-  )
+  return normalizeRowExpand(rowExpandOf(component))?.placement === 'inline'
 }
 
 /**
@@ -225,8 +227,7 @@ export function resolveRowExpandInlineProps(params: {
   if (!expandsInline(params.component)) return undefined
   const panel = resolveRowExpandDrawerProps(params)
   if (panel === undefined) return undefined
-  const comp = (params.component ?? {}) as Record<string, unknown>
-  const expand = normalizeRowExpand(comp['rowExpand'] as DataTableRowExpand | undefined)
+  const expand = normalizeRowExpand(rowExpandOf(params.component))
   return {
     title: panel['title'],
     recordFields: panel['recordFields'],
@@ -255,8 +256,7 @@ export function resolveRowExpandInlineProps(params: {
 export function resolveRowExpandRowClick(
   component: Component | undefined
 ): { readonly action: 'openSheet'; readonly component: string } | undefined {
-  const comp = (component ?? {}) as Record<string, unknown>
-  if (!normalizeRowExpand(comp['rowExpand'] as DataTableRowExpand | undefined)) return undefined
+  if (!normalizeRowExpand(rowExpandOf(component))) return undefined
   // An inline expand opens from its row's own toggle: the row keeps no click.
   if (expandsInline(component)) return undefined
   return { action: 'openSheet', component: rowExpandDrawerId(component) }

@@ -144,7 +144,7 @@ const conditionsOf = (ask: ExportAsk): FilterStructure => {
     isGuestSession(reader.session.userId)
   )
   return mergeViewFilter(
-    viewFiltersForReader(view.filters, facts, requestDateClock(), table.fields),
+    viewFiltersForReader(view.filters, facts, requestDateClock(ask.c), table.fields),
     own as { readonly and: readonly never[] } | undefined
   ) as FilterStructure
 }

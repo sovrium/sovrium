@@ -62,6 +62,7 @@
 
 import { readFile, readdir, rename, rm } from 'node:fs/promises'
 import { dirname, join, relative, resolve } from 'node:path'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { resolveHistoryLimit } from '@/domain/models/process-env/config-history'
 import { parseDataDir } from '@/domain/models/process-env/data-dir'
 import { ensurePrivateDirectory } from '@/infrastructure/filesystem/private-modes'
@@ -143,11 +144,8 @@ const newestBeforeRestore = async (
   const sources = await Promise.all(
     names.map(async (name) => {
       const text = await readFile(recordFileOf(dir, name), 'utf-8').catch(() => undefined)
-      try {
-        return text === undefined ? undefined : parseVersionRecord(JSON.parse(text))?.source
-      } catch {
-        return undefined
-      }
+      const parsed = text === undefined ? undefined : parseJsonText(text)
+      return parsed === undefined ? undefined : parseVersionRecord(parsed)?.source
     })
   )
   return names.filter((_, index) => sources[index] === 'before-restore').at(-1)

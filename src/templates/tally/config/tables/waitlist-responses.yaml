@@ -11,11 +11,6 @@ id: 1
 name: waitlist_responses
 label: Signup
 labelPlural: Signups
-# An AI assistant connected over MCP (MCP_ENABLED=true) may read and list
-# the signups, as the account it connects with may; it is offered no write.
-aiAccess:
-  description: The Lumen Labs waitlist signups. Use this when asked who signed up, from where, or who to invite next.
-  operations: [read, list]
 fields:
   - id: 1
     name: full_name

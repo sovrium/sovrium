@@ -10,7 +10,7 @@ import { islandFormComponents } from './island-form-components'
 import { islandKitComponents } from './island-kit-components'
 import { islandOverlayComponents } from './island-overlay-components'
 import { notificationBellComponent } from './notification-bell-component'
-import type { ComponentRenderer, DispatchableComponentType } from './component-dispatch-config'
+import type { ComponentRegistry } from './component-dispatch-config'
 
 /**
  * Island components — SSR placeholders for client-side React islands.
@@ -27,7 +27,7 @@ import type { ComponentRenderer, DispatchableComponentType } from './component-d
  * - island-form-components: select, checkbox, radio-group, switch, slider, toggle, toggle-group, accordion, tabs, menubar, navigation-menu, scroll-area
  * - island-kit-components: rich-text-editor, code-editor, date-range-picker, filter-bar
  */
-export const islandComponents: Partial<Record<DispatchableComponentType, ComponentRenderer>> = {
+export const islandComponents: ComponentRegistry = {
   ...islandDataComponents,
   ...islandOverlayComponents,
   ...islandFormComponents,

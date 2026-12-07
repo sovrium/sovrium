@@ -141,19 +141,6 @@ const bindTcp = (
   })
 
 /**
- * Warn once at boot when a multi-language app has no public origin: search
- * engines reject relative `hreflang` alternates, so a page with no absolute
- * `canonical` omits them entirely when `BASE_URL` is unset.
- */
-const warnWhenHreflangHasNoOrigin = (config: ServerConfig, baseUrl: string | undefined): void => {
-  const multiLanguage = (config.app.languages?.supported.length ?? 0) > 1
-  if (!multiLanguage || config.silent || config.reload || baseUrl !== undefined) return
-  logWarning(
-    '[seo] BASE_URL is not set, so pages without an absolute canonical publish no hreflang alternates. Set BASE_URL to the public origin of this multi-language app.'
-  )
-}
-
-/**
  * Warn once at boot when a printed QR code would have no address: no
  * `BASE_URL`, and a server listening on every address. Forms and short links
  * then draw no code (`qrCodeOrigin`), since nobody reaches `0.0.0.0`.
@@ -261,7 +248,6 @@ const startServer = (
     // bound: a malformed value refuses the boot. Shared with the render path so
     // the two agree on which levers are checked (`validate-operator-env.ts`).
     yield* validateOperatorEnv.pipe(
-      Effect.tap(() => Effect.sync(() => warnWhenHreflangHasNoOrigin(config, baseUrl))),
       Effect.tap(() => Effect.sync(() => warnOffSsoProviders(config, env))),
       Effect.tap(() => Effect.sync(() => warnOffSocialProviders(config, env))),
       Effect.andThen(validateAppOperatorEnv(config.app))
@@ -332,7 +318,7 @@ const startServer = (
       ? undefined
       : yield* Effect.gen(function* () {
           yield* writeSidecarFiles(
-            { port: server.port, socketPath },
+            { port: server.port, socketPath, host: hostname },
             configHash,
             configPath,
             config.reload === true

@@ -8,8 +8,8 @@
 import { isGuestSession } from '@/domain/models/app/auth/guest-session'
 import { resolveTranslationTokensDeep } from '@/domain/models/app/languages/translation-resolver'
 import { hostComponentType } from '@/presentation/render/registry/island-host-attributes'
-import { asRecord } from './island-form-props'
 import type { ComponentRenderer } from './component-dispatch-config'
+import type { ComponentOfType } from '@/domain/models/app/pages/components'
 
 /**
  * The SSR host of a `notification-bell`: the island marker with the bell's
@@ -19,7 +19,7 @@ import type { ComponentRenderer } from './component-dispatch-config'
  * notifications, so her page carries no bell — not an empty one — and nothing
  * on it asks the notifications API anything.
  */
-export const notificationBellComponent: ComponentRenderer = ({
+export const notificationBellComponent: ComponentRenderer<'notification-bell'> = ({
   component,
   elementProps,
   session,
@@ -27,20 +27,20 @@ export const notificationBellComponent: ComponentRenderer = ({
   languages,
 }) => {
   if (session === undefined || isGuestSession(session.userId)) return null
-  const c = asRecord(component)
+  const c: Partial<ComponentOfType<'notification-bell'>> = component ?? {}
   const words = resolveTranslationTokensDeep(
     {
-      label: c['label'] ?? 'Notifications',
-      emptyLabel: c['emptyLabel'] ?? 'No notifications',
-      markAllLabel: c['markAllLabel'] ?? 'Mark all read',
+      label: c.label ?? 'Notifications',
+      emptyLabel: c.emptyLabel ?? 'No notifications',
+      markAllLabel: c.markAllLabel ?? 'Mark all read',
     },
     currentLang,
     languages
   ) as { readonly label: string; readonly emptyLabel: string; readonly markAllLabel: string }
   const props = {
     ...words,
-    limit: c['limit'] ?? 20,
-    ...(c['sourceHrefs'] === undefined ? {} : { sourceHrefs: c['sourceHrefs'] }),
+    limit: c.limit ?? 20,
+    ...(c.sourceHrefs === undefined ? {} : { sourceHrefs: c.sourceHrefs }),
   }
   return (
     <div

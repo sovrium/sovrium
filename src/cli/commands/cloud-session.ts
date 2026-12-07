@@ -33,6 +33,7 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { Console, Data, Effect, Option, Schema } from 'effect'
 import { CliRefusal } from '@/cli/runtime/run-command'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { busyRetryDelayMs, isBusyStatus } from '@/domain/kernel/time/busy-retry-delay'
 import { isPrivateOutboundHost } from '@/domain/kernel/url/outbound-host-class'
 import { validateOutboundUrl } from '@/infrastructure/egress/validate-outbound-url'
@@ -245,14 +246,6 @@ export interface CloudAnswer {
   readonly retryAfter?: string | undefined
 }
 
-const parseJson = (text: string): unknown => {
-  try {
-    return JSON.parse(text) as unknown
-  } catch {
-    return undefined
-  }
-}
-
 /**
  * One request to the cloud, never retried and never redirected. The deadline
  * is an inactivity one (`withFetchStallTimeout`): an upload on a slow link may
@@ -267,7 +260,7 @@ export const callCloud = (
     try: () =>
       withFetchStallTimeout(url, { ...init, redirect: 'manual' }, stallMs, async (response) => ({
         status: response.status,
-        body: parseJson(await response.text()),
+        body: parseJsonText(await response.text()),
         retryAfter: response.headers.get('retry-after') ?? undefined,
       })),
     catch: (cause) => new CloudUnreachable({ host: url.host, cause }),

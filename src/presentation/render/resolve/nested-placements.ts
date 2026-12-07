@@ -14,6 +14,7 @@
  * component written among `children`.
  */
 
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { componentField, keyOf, rewriteComponent } from './component-rewrite'
 import { rewriteSlotListsAsync, type ComponentListEntry } from './component-slot-walk'
 import {
@@ -49,13 +50,12 @@ async function resolveResponsive(
   const entries: readonly (readonly [string, unknown])[] = Object.entries(responsive)
   const variants = await Promise.all(
     entries.map(async ([, variant]) => {
-      const { children } = (variant ?? {}) as { readonly children?: unknown }
+      if (!isRecord(variant)) return variant
+      const { children } = variant
       if (!Array.isArray(children) || children.length === 0) return variant
       const resolved = await resolveList(children as readonly ComponentListEntry[])
       if (isSentinel(resolved)) return resolved
-      return resolved === children
-        ? variant
-        : { ...(variant as Record<string, unknown>), children: resolved }
+      return resolved === children ? variant : { ...variant, children: resolved }
     })
   )
   const sentinel = variants.find(isSentinel)

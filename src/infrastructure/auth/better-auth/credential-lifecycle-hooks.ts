@@ -12,7 +12,8 @@ import {
   credentialAddedNotifierFor,
   type CredentialAddedNotifier,
 } from './credential-added-email-handler'
-import { endpointSucceeded, type AuthMiddlewareCtx } from './hook-context'
+import { endpointSucceeded, returnedBody, stringOf, type AuthMiddlewareCtx } from './hook-context'
+import type { AuthHookPolicies } from '@/application/ports/contracts/auth-hook-policies'
 import type { Auth } from '@/domain/models/app/auth'
 import type { Languages } from '@/domain/models/app/languages'
 import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
@@ -25,9 +26,6 @@ interface ApiKeyRowWriter {
     readonly where: Array<{ field: string; value: string }>
   }) => Promise<unknown>
 }
-
-const stringOf = (value: unknown): string | undefined =>
-  typeof value === 'string' && value !== '' ? value : undefined
 
 /**
  * Delete every API key the account owns. A key is a credential that outlives
@@ -90,20 +88,6 @@ export const revokingApiKeysOnReset =
     await next(event)
   }
 
-/** The answer an endpoint gave, as an object, whether called over HTTP or not. */
-const returnedBody = async (returned: unknown): Promise<Readonly<Record<string, unknown>>> => {
-  if (returned instanceof Response) {
-    const body: unknown = await returned
-      .clone()
-      .json()
-      .catch(() => undefined)
-    return typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {}
-  }
-  return typeof returned === 'object' && returned !== null
-    ? (returned as Record<string, unknown>)
-    : {}
-}
-
 /** The paths that turn two-step verification on: the email-code method, and a confirmed authenticator. */
 const TWO_FACTOR_ON_PATHS: ReadonlySet<string> = new Set([
   '/two-factor/enable',
@@ -130,14 +114,18 @@ const turnedTwoFactorOn = (ctx: AuthMiddlewareCtx): string | undefined => {
 }
 
 /**
- * Once two-step verification is on, end every OTHER session of the account and
- * revoke its API keys: whoever held the account before it was protected keeps
- * nothing. The session that turned it on (the one Better Auth just issued)
- * stays signed in.
+ * Once two-step verification is on, end every OTHER session of the account,
+ * revoke its API keys and end every connection it gave an OAuth client:
+ * whoever held the account before it was protected keeps nothing. The session
+ * that turned it on (the one Better Auth just issued) stays signed in.
  */
 const revokeAfterTwoFactorOn = async (
   ctx: AuthMiddlewareCtx,
-  { apiKeys, database }: Pick<CredentialLifecycle, 'apiKeys' | 'database'>
+  {
+    apiKeys,
+    database,
+    endOAuthConnections,
+  }: Pick<CredentialLifecycle, 'apiKeys' | 'database' | 'endOAuthConnections'>
 ) => {
   const userId = turnedTwoFactorOn(ctx)
   if (userId === undefined) return
@@ -146,6 +134,9 @@ const revokeAfterTwoFactorOn = async (
   const others = sessions.map((session) => session.token).filter((token) => token !== kept)
   if (others.length > 0) await ctx.context.internalAdapter.deleteSessions(others)
   if (apiKeys) await revokeAccountApiKeys(ctx.context.adapter, userId, database)
+  if (endOAuthConnections !== undefined) {
+    await endOAuthConnections({ userId, cause: 'two_factor_enabled', actorId: userId })
+  }
 }
 
 /** Mail the owner of a key or a passkey that was just added. */
@@ -179,28 +170,43 @@ export interface CredentialLifecycle {
   readonly apiKeys: boolean
   /** Where a revoked key's trace is written; absent, none is. */
   readonly database?: DatabaseService
+  /** Ends every connection the account gave an OAuth client; absent, none is ended. */
+  readonly endOAuthConnections?: AuthHookPolicies['endOAuthConnections']
 }
 
 /**
- * The credential rules of an app: its notice in its own name and languages, and
- * the database a revoked key's trace is written to.
+ * The credential rules of an app: its notice in its own name and languages,
+ * the database a revoked key's trace is written to, and how the account's
+ * OAuth client connections are ended.
  */
 export const credentialLifecycleOf = (
   authConfig: Auth | undefined,
-  appMeta:
-    | { readonly name?: string; readonly displayName?: string; readonly languages?: Languages }
+  instance:
+    | {
+        readonly appMeta?: {
+          readonly name?: string
+          readonly displayName?: string
+          readonly languages?: Languages
+        }
+        readonly database?: DatabaseService
+      }
     | undefined,
-  database?: DatabaseService
-): CredentialLifecycle => ({
-  notify: credentialAddedNotifierFor(knownMailDisplayNameOf(appMeta), appMeta?.languages),
-  apiKeys: Boolean(authConfig?.apiKeys),
-  ...(database === undefined ? {} : { database }),
-})
+  policies?: Pick<CredentialLifecycle, 'endOAuthConnections'>
+): CredentialLifecycle => {
+  const { appMeta, database } = instance ?? {}
+  const endOAuthConnections = policies?.endOAuthConnections
+  return {
+    notify: credentialAddedNotifierFor(knownMailDisplayNameOf(appMeta), appMeta?.languages),
+    apiKeys: Boolean(authConfig?.apiKeys),
+    ...(database === undefined ? {} : { database }),
+    ...(endOAuthConnections === undefined ? {} : { endOAuthConnections }),
+  }
+}
 
 /**
  * The after half of the credential rules: a key or a passkey added is mailed
  * to its owner, and turning two-step verification on revokes every other
- * session and every API key of the account.
+ * session, every API key and every OAuth client connection of the account.
  */
 export async function applyCredentialLifecycleAfterHooks(
   ctx: AuthMiddlewareCtx,

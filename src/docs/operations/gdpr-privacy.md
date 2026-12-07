@@ -98,7 +98,7 @@ Erasure covers every table that references a user, not only the sign-in tables. 
 
 - Identity, sessions, credentials, second factors, API keys and OAuth tokens; organization, team and invitation rows.
 - Authored records, and the records the config cascades from them (`onDelete: 'cascade'`); form submissions, with their analytics events under `analytics.profile: full`.
-- Comments and read state; grants the user holds; favourites and recent items; the address's mailing-list suppressions; connection tokens.
+- Comments and read state, including comments left as a guest under the user's address in any letter case; grants the user holds; favourites and recent items; the address's mailing-list suppressions; connection tokens.
 - AI conversations, facts, allowance spending, tool calls and activity.
 - Every file the user uploaded, on every storage provider.
 - The activity feed, the operator search index, and webhook deliveries about the user or their records.

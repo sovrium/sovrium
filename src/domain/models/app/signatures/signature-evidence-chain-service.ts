@@ -29,6 +29,7 @@
 
 import { createHash } from 'node:crypto'
 import { canonicalJsonBytes, type CanonicalJsonValue } from '@/domain/kernel/format/canonical-json'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { durationToMs } from '@/domain/kernel/time/parse-duration'
 import type { SIGNATURE_EVENT_TYPES } from '@/domain/models/api/signatures/evidence'
 
@@ -126,13 +127,7 @@ const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
 export const parseCanonicalEvent = (
   canonicalBytes: Uint8Array
 ): (SignatureEventBody & { readonly prevHash: string }) | undefined => {
-  const parsed = ((): unknown => {
-    try {
-      return JSON.parse(new TextDecoder().decode(canonicalBytes)) as unknown
-    } catch {
-      return undefined
-    }
-  })()
+  const parsed = parseJsonText(canonicalBytes)
   if (!isRecord(parsed)) return undefined
   const { seq, type, at, signer, data, prevHash } = parsed
   const valid =

@@ -33,6 +33,7 @@
  */
 
 import { hostname } from 'node:os'
+import { withFetchTimeout, type FetchLike } from '@/infrastructure/egress/with-fetch-timeout'
 import { boundedTriggerLine } from '@/infrastructure/logging/declared-trigger-log'
 import { createSlidingWindowLimiter } from '@/infrastructure/process/sliding-window-limiter'
 import { emitLog } from './observability-runtime'
@@ -269,13 +270,6 @@ const emitEnvelope = (
   return sendEnvelope(dsn.envelopeUrl, body, auth)
 }
 
-/**
- * The one capability the send path needs from `fetch`, declared structurally
- * rather than as `typeof fetch`: the global type carries runtime-specific extras
- * (Bun adds `preconnect`) that a test stub has no business implementing.
- */
-export type FetchLike = (input: string, init?: Readonly<RequestInit>) => Promise<Response>
-
 /** Injectable seams so delivery-failure reporting is testable without a network. */
 export interface EnvelopeSendDeps {
   readonly fetchImpl: FetchLike
@@ -315,15 +309,19 @@ export const sendEnvelope = async (
   deps: EnvelopeSendDeps = defaultSendDeps
 ): Promise<void> => {
   try {
-    const response = await deps.fetchImpl(url, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/x-sentry-envelope',
-        'x-sentry-auth': authHeader,
+    const response = await withFetchTimeout(
+      url,
+      {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/x-sentry-envelope',
+          'x-sentry-auth': authHeader,
+        },
+        body,
       },
-      body,
-      signal: AbortSignal.timeout(POST_TIMEOUT_MS),
-    })
+      POST_TIMEOUT_MS,
+      { fetchImpl: deps.fetchImpl }
+    )
     if (response.status === 429) {
       const retryAfter = Number(response.headers.get('retry-after')) || 60
       muteState.set('until', deps.now() + retryAfter * 1000)

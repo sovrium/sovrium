@@ -6,6 +6,10 @@
  */
 
 import { createAuthMiddleware } from 'better-auth/api'
+import {
+  takeMailedRequest,
+  withAuthorizeRequestSpread,
+} from '@/domain/models/app/auth/authorize-resume-service'
 import { loginPageOf } from '@/domain/models/app/auth/login-page-service'
 import type { AuthMiddlewareCtx } from './hook-context'
 import type { Auth } from '@/domain/models/app/auth'
@@ -59,13 +63,21 @@ export const owesSecondStep = (returned: unknown): boolean =>
  * link was headed to is kept beside the waiting sign-in
  * (`two-factor-destination.ts`). A link opened without a destination answered
  * JSON and is left as the plugin answered it.
+ *
+ * A link asked for from a page an application's authorize request opened
+ * carries that signed request in its way back; it goes into the sign-in page's
+ * address, as the authorize endpoint puts it there, so the code form sends it
+ * back and Better Auth checks it again before continuing.
  */
 const redirectToSecondStep = (loginPage: string) =>
   createAuthMiddleware(async (ctx: AuthMiddlewareCtx) => {
     if (!owesSecondStep(ctx.context.returned)) return
     const headers = (ctx.context as { readonly responseHeaders?: Headers }).responseHeaders
-    if (headers?.has('location') !== true) return
-    ctx.setHeader('location', new URL(loginPage, ctx.context.baseURL).toString())
+    const location = headers?.get('location')
+    if (location === null || location === undefined) return
+    const { request } = takeMailedRequest(location, ctx.context.baseURL)
+    const page = request === undefined ? loginPage : withAuthorizeRequestSpread(loginPage, request)
+    ctx.setHeader('location', new URL(page, ctx.context.baseURL).toString())
   })
 
 /**

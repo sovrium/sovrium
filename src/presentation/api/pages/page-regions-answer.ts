@@ -33,7 +33,8 @@ import {
   REGIONS_VALUE,
   type RegionsAnswer,
 } from '@/presentation/api/runtime/region-partial'
-import { readerKeyOf, type PageReader } from './page-partial'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
+import { readerKeyOf, readerSecretOf, type PageReader } from './page-partial'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 import type { Context, Hono } from 'hono'
 
@@ -42,7 +43,7 @@ const PRIVATE = 'private, no-store'
 
 /** The reader a regions answer is drawn for, and the session mark it is drawn under. */
 export const regionsReaderOf = (c: Context, session: SessionInfo | undefined): PageReader => ({
-  reader: readerKeyOf(session),
+  reader: readerKeyOf(session, readerSecretOf(requestEnv(c))),
   mark: notePageSessionMark(c, session !== undefined),
 })
 

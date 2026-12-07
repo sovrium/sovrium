@@ -61,20 +61,26 @@ const capabilityContext = (agent: Agent): readonly string[] =>
     : [
         '',
         'Your capabilities are restricted to the following allowlist:',
-        `- Tables you may access: ${agent.tools.tables.join(', ')}`,
+        `- Tables you may access: ${(agent.tools.tables ?? []).join(', ')}`,
         `- Actions you may perform: ${agent.tools.actions.join(', ')}`,
       ]
 
 /**
- * The agent's system prompt: its own prompt, its behavioural `instructions` as
- * a numbered list, then its capability block.
+ * The agent's system prompt with nobody asking (an automation step, a
+ * schedule, a structured execute): its own prompt, its behavioural
+ * `instructions` as a numbered list, then its capability block.
+ *
+ * `{{userRole}}` resolves to the agent's own role, the identity such a run
+ * acts as, and `{{appName}}` to `appName` when the surface knows it; any other
+ * `{{...}}` token is left intact so a typo surfaces to the prompt author.
  */
-export const buildAgentSystemPrompt = (agent: Agent): string => {
+export const buildAgentSystemPrompt = (agent: Agent, appName?: string): string => {
   const instructions = (agent.instructions ?? []).map(
     (rule, index) => `${String(index + 1)}. ${rule}`
   )
+  const prompt = agent.systemPrompt.replaceAll('{{userRole}}', agent.role)
   return [
-    agent.systemPrompt,
+    appName === undefined ? prompt : prompt.replaceAll('{{appName}}', appName),
     ...(instructions.length > 0 ? ['', ...instructions] : []),
     ...capabilityContext(agent),
   ].join('\n')

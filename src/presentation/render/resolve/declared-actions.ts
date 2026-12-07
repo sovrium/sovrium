@@ -79,5 +79,5 @@ export function gateDeclaredActions(node: object, hostApp: App): object {
     const { declares, ...rest } = entry
     return isCapabilityMet(hostApp, declares, scope) ? [rest] : []
   })
-  return { ...(node as Record<string, unknown>), actions: kept }
+  return { ...node, actions: kept }
 }

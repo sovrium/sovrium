@@ -34,6 +34,7 @@ import {
 } from '@/application/use-cases/server/bundle-manifest'
 import { verifyBundle } from '@/application/use-cases/server/bundle-verification'
 import { BUNDLE_MAX_STORED_BYTES, gunzipBounded } from '@/domain/kernel/format/bounded-gunzip'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { readTarEntries, type TarEntry } from '@/domain/kernel/format/tar-entries'
 import {
   bundleEntryRefusal,
@@ -78,14 +79,6 @@ const RULE_TEXT: Readonly<Record<BundleEntryRefusal['rule'], string>> = {
   executable: 'an executable (an execute bit, a native program header or an interpreter line)',
 }
 
-const parseJson = (bytes: Uint8Array): unknown => {
-  try {
-    return JSON.parse(new TextDecoder().decode(bytes)) as unknown
-  } catch {
-    return undefined
-  }
-}
-
 /** Inflate and read every header. */
 const readEntries = (bytes: Uint8Array): Step<readonly TarEntry[]> => {
   const inflated = gunzipBounded(bytes, BUNDLE_MAX_STORED_BYTES)
@@ -120,7 +113,7 @@ const entryRefusals = (entries: readonly TarEntry[]): Step<true> => {
 const readManifest = (
   bytes: Uint8Array
 ): Step<{ readonly manifest: BundleManifest; readonly raw: Readonly<Record<string, unknown>> }> => {
-  const raw = parseJson(bytes)
+  const raw = parseJsonText(bytes)
   if (typeof raw === 'object' && raw !== null && 'signature' in raw) {
     return refuse(
       `${BUNDLE_MANIFEST_ENTRY} carries an embedded signature field; a publisher signs with ${BUNDLE_SIGNATURE_ENTRY}.`
@@ -160,7 +153,7 @@ const findingLine = (finding: ConfigFinding): string =>
 
 /** Decode `project/app.json` as `validate` does, printing findings without the rejected values. */
 const decodeConfig = async (bytes: Uint8Array | undefined): Promise<Step<unknown>> => {
-  const config = bytes === undefined ? undefined : parseJson(bytes)
+  const config = bytes === undefined ? undefined : parseJsonText(bytes)
   if (config === undefined) return refuse(`${BUNDLE_CONFIG_ENTRY} is not JSON.`)
   const { decodeAppConfigObject } = await import('@/application/use-cases/config/decode-app-config')
   const result = decodeAppConfigObject(config)

@@ -6,6 +6,7 @@
  */
 
 import { Cause, Data, Effect } from 'effect'
+import { ProcessEnv, type ProcessEnvShape } from '@/application/ports/services/process-env'
 import { checkStorageQuota } from '@/application/use-cases/buckets/bucket-file-programs'
 import { resolveUploadBucket } from '@/application/use-cases/buckets/resolve-bucket'
 import {
@@ -149,23 +150,23 @@ type BucketOf = (field: string) => string
  * file is counted against it as it arrives.
  */
 export const fileCapOf =
-  (app: Readonly<App>, form: Readonly<Form>, bucketOf: BucketOf) =>
+  (app: Readonly<App>, form: Readonly<Form>, bucketOf: BucketOf, env: ProcessEnvShape) =>
   (field: string): number | undefined => {
     const bucket = resolveUploadBucket(app, bucketOf(field))
     const caps = [
       fieldLimits(app, form, field).maxFileSize,
-      bucket === undefined ? undefined : resolveMaxFileSize(bucket)?.limit,
+      bucket === undefined ? undefined : resolveMaxFileSize(bucket, env)?.limit,
     ].filter((cap): cap is number => cap !== undefined)
     return caps.length === 0 ? undefined : Math.min(...caps)
   }
 
 /** The refusal of a file of `size` bytes on `field`, worded as the admission words it. */
 export const fileTooLargeRefusal =
-  (app: Readonly<App>, form: Readonly<Form>, bucketOf: BucketOf) =>
+  (app: Readonly<App>, form: Readonly<Form>, bucketOf: BucketOf, env: ProcessEnvShape) =>
   (field: string, size: number): FormUploadRefusedError => {
     const { maxFileSize } = fieldLimits(app, form, field)
     const bucket = resolveUploadBucket(app, bucketOf(field))
-    const rejection = bucket === undefined ? undefined : checkUploadSize(bucket, size)
+    const rejection = bucket === undefined ? undefined : checkUploadSize(bucket, size, env)
     const message =
       maxFileSize !== undefined && size > maxFileSize
         ? `is larger than the ${maxFileSize} bytes this field accepts`
@@ -175,7 +176,8 @@ export const fileTooLargeRefusal =
 
 /**
  * Admit one read file, or refuse it naming its field. `bucketName` is the
- * bucket the field uploads into, resolved by the caller.
+ * bucket the field uploads into, resolved by the caller; the bucket's caps are
+ * read from the program's environment (`ProcessEnv`).
  */
 export const admitReadFormFile = (
   app: Readonly<App>,
@@ -198,24 +200,26 @@ export const admitReadFormFile = (
     )
   }
   const bucket = resolveUploadBucket(app, bucketName)
-  const rejection =
-    bucket === undefined
-      ? undefined
-      : checkUploadFile(bucket, {
-          name: read.file.name,
-          size: read.bytes.length,
-          type: verdict.mimeType,
+  return Effect.flatMap(Effect.service(ProcessEnv), (env) => {
+    const rejection =
+      bucket === undefined
+        ? undefined
+        : checkUploadFile(
+            bucket,
+            { name: read.file.name, size: read.bytes.length, type: verdict.mimeType },
+            env
+          )
+    if (rejection !== undefined) {
+      return Effect.fail(
+        new FormUploadRefusedError({
+          fieldName: read.field,
+          reason: rejection.reason === 'file-too-large' ? 'size' : 'type',
+          message: rejection.message,
         })
-  if (rejection !== undefined) {
-    return Effect.fail(
-      new FormUploadRefusedError({
-        fieldName: read.field,
-        reason: rejection.reason === 'file-too-large' ? 'size' : 'type',
-        message: rejection.message,
-      })
-    )
-  }
-  return Effect.succeed({ ...read, mimeType: verdict.mimeType, bucketName })
+      )
+    }
+    return Effect.succeed({ ...read, mimeType: verdict.mimeType, bucketName })
+  })
 }
 
 /** A file of the submission the server could not read or store. */

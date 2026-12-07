@@ -59,9 +59,6 @@ views:
     sorts:
       - { field: name, direction: asc }
 
-# The support assistant may read this table (config/agents/support-assistant.yaml).
-aiAccess: true
-
 # The workflows keep the counts, the last request and its route; agents
 # correct a name or a plan; an admin deletes a customer. The depot
 # dispatcher reads no customer.

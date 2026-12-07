@@ -38,6 +38,10 @@ import type {
   InvitationTokenDatabaseError,
   InvitationTokenRepository,
 } from '@/application/ports/repositories/auth/invitation-token-repository'
+import type {
+  OAuthConnectionError,
+  OAuthConnectionRepository,
+} from '@/application/ports/repositories/auth/oauth-connection-repository'
 import type { OrganizationTeamRepository } from '@/application/ports/repositories/auth/organization-team-repository'
 import type {
   UserAccessDatabaseError,
@@ -108,6 +112,7 @@ import type {
 } from '@/application/ports/services/design-kit-assets'
 import type { EmailCssInliner } from '@/application/ports/services/email-css-inliner'
 import type { InstanceHealthProbe } from '@/application/ports/services/instance-health-probe'
+import type { LocalAiProbe } from '@/application/ports/services/local-ai-probe'
 import type { PageRenderer } from '@/application/ports/services/page-renderer'
 import type { StorageService } from '@/application/ports/services/storage-service'
 import type { TemplateEngine } from '@/application/ports/services/template-engine'
@@ -138,6 +143,7 @@ export type AdminReadError =
   | DesignSystemShareDatabaseError
   | AccountDatabaseError
   | UserAccessDatabaseError
+  | OAuthConnectionError
   | CSSCompilationError
   | DesignKitAssetReadError
   | DatabaseError
@@ -166,6 +172,7 @@ export type AdminReadServices =
   | AdminBucketFilesRepository
   | StorageService
   | StorageFootprintRepository
+  | LocalAiProbe
   | TemplateEngine
   | EmailCssInliner
   | Logger
@@ -178,6 +185,7 @@ export type AdminReadServices =
   | DesignSystemShareRepository
   | AccountRepository
   | UserAccessRepository
+  | OAuthConnectionRepository
   | TableRepository
   | DataSourceRepository
   | PageRenderer

@@ -8,7 +8,8 @@
 import { defineFlags, flag } from '@/cli/runtime/flag-schema'
 import { refuseCommand, stopCommand, withFlagsAsync } from '@/cli/runtime/run-command'
 import { printLine } from '@/infrastructure/logging/cli-output'
-import { isProcessRunning, readLockFile } from '@/infrastructure/server/lock-file'
+import { isProcessRunning, readLockFile, removeLockFile } from '@/infrastructure/server/lock-file'
+import { listenPhrase, lockLiveness } from '@/infrastructure/server/lock-liveness'
 import { writeReloadNote } from '@/infrastructure/server/reload-note'
 import { readStatusDocument } from '@/infrastructure/server/status-file'
 import { normaliseReloadMessage } from './config-history-versions'
@@ -118,6 +119,16 @@ export const handleReloadCommand = async (message?: string): Promise<void> => {
 
   if (!isProcessRunning(lockData.pid)) {
     return stopCommand(1, 'Error: Server is not running')
+  }
+
+  // A pid that serves nothing is not the server the lock describes: after a
+  // reboot it can be any program, and SIGUSR1 would end it. Never signal it.
+  if ((await lockLiveness(lockData, isProcessRunning)) === 'silent') {
+    await removeLockFile()
+    return stopCommand(
+      1,
+      `Error: No server was serving — PID ${String(lockData.pid)} is alive but nothing answers on ${listenPhrase(lockData)}; removed the stale lock and left that process alone. Nothing was reloaded.`
+    )
   }
 
   if (!lockData.configPath) {

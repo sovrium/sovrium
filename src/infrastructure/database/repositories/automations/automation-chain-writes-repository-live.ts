@@ -13,6 +13,7 @@ import {
 import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
 import {
   layerOverDatabase,
+  type Dialect,
   type MembersOverDatabase,
 } from '@/infrastructure/database/drizzle/layer'
 import { automationRuns as runsPg } from '@/infrastructure/database/drizzle/schema/automation'
@@ -48,16 +49,17 @@ const keysOf = (value: unknown): readonly string[] => {
  * serialises writers on the row, so two runs of one chain appending at once
  * both land. Past `bound` keys the row is left as it is.
  */
-const appendStatement = (dialect: 'postgres' | 'sqlite', keys: string, bound: number) =>
-  dialect === 'postgres'
-    ? {
-        value: sql`COALESCE(${runsPg.chainWrites}, '[]'::jsonb) || ${keys}::text::jsonb`,
-        within: sql`COALESCE(jsonb_array_length(${runsPg.chainWrites}), 0) <= ${bound}`,
-      }
-    : {
-        value: sql`(SELECT json_group_array(json(value)) FROM (SELECT value FROM json_each(COALESCE(${runsSqlite.chainWrites}, '[]')) UNION ALL SELECT value FROM json_each(${keys})))`,
-        within: sql`json_array_length(COALESCE(${runsSqlite.chainWrites}, '[]')) <= ${bound}`,
-      }
+const appendStatement = (dialect: Dialect, keys: string, bound: number) =>
+  dialect.sql.byEngine({
+    postgres: () => ({
+      value: sql`COALESCE(${runsPg.chainWrites}, '[]'::jsonb) || ${dialect.sql.bindJsonText(keys)}`,
+      within: sql`COALESCE(jsonb_array_length(${runsPg.chainWrites}), 0) <= ${bound}`,
+    }),
+    sqlite: () => ({
+      value: sql`(SELECT json_group_array(json(value)) FROM (SELECT value FROM json_each(COALESCE(${runsSqlite.chainWrites}, '[]')) UNION ALL SELECT value FROM json_each(${keys})))`,
+      within: sql`json_array_length(COALESCE(${runsSqlite.chainWrites}, '[]')) <= ${bound}`,
+    }),
+  })()
 
 const members: MembersOverDatabase<typeof AutomationChainWritesRepository> = {
   append:
@@ -65,7 +67,7 @@ const members: MembersOverDatabase<typeof AutomationChainWritesRepository> = {
     ({ rootRunId, keys, bound }) =>
       wrap(async () => {
         if (keys.length === 0) return
-        const statement = appendStatement(dialect.kind, JSON.stringify(keys.map(storedPair)), bound)
+        const statement = appendStatement(dialect, JSON.stringify(keys.map(storedPair)), bound)
         await db
           .update(runs)
           .set({ chainWrites: statement.value as never })

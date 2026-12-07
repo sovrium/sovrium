@@ -64,11 +64,3 @@ permissions:
   create: [admin]
   update: [admin]
   delete: [admin]
-
-aiAccess:
-  description: >-
-    The people who borrow kit. Use this when the user names a person or a
-    team, or asks who has borrowed what.
-  operations:
-    - read
-    - list

@@ -46,7 +46,7 @@ import {
   type ConfigToolsProvider,
   type ConfigValidatePayload,
 } from '@/application/use-cases/config/config-mcp-tool-call'
-import { isAdminTierCaller } from '@/presentation/api/mcp/auth'
+import { isAdminTierCaller } from '@/presentation/api/mcp/caller-tier'
 import { toolFailure, toolSuccess, type McpToolResult } from './tool-call-helpers'
 import type { App } from '@/domain/models/app'
 import type { McpCaller } from '@/presentation/api/mcp/auth'

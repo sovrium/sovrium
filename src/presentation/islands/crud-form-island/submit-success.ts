@@ -95,6 +95,7 @@ function handleDefaultSuccess(ctx: SubmitContext): void {
  * the page has moved (a form outside the swapped region stays on screen).
  */
 function moveOn(ctx: SubmitContext, target: string): void {
+  markSaved(ctx.origin)
   if (askNavigation({ url: target })) {
     document.addEventListener('sovrium:navigated', () => ctx.setState({ isPending: false }), {
       once: true,
@@ -103,6 +104,18 @@ function moveOn(ctx: SubmitContext, target: string): void {
   }
   holdUntilLeft(ctx)
   followAddress(target)
+}
+
+/**
+ * What the form holds was saved: the page drawn again for the move on (this
+ * very page, named again) does not wait for it as for something unsaved
+ * (`navigation/spa-nav-refresh.ts`), until the reader types in it again.
+ */
+function markSaved(origin: Element | undefined): void {
+  const form = origin?.closest('form')
+  if (!form) return
+  form.setAttribute('data-saved', '')
+  form.addEventListener('input', () => form.removeAttribute('data-saved'), { once: true })
 }
 
 /** Give a submit held pending for a move back when the page is shown again from the cache. */

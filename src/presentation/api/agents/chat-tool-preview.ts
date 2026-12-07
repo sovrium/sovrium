@@ -27,8 +27,9 @@
  */
 
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { CHAT_TOOL_PREVIEW_MAX_CHARS } from '@/domain/models/api/ai/chat'
-import { toolSafeTableName } from '@/domain/models/app/auth/ai-access'
+import { toolSafeTableName } from '@/domain/models/app/auth/mcp-tool-name-service'
 import { projectAppTables, readableColumnsForTable } from './chat-table-projection'
 import type { AgentToolContext } from '@/application/use-cases/agents/agent-tool-call'
 import type { ReadPrincipal } from '@/domain/models/app/tables/read-access-plan-service'
@@ -199,21 +200,12 @@ export const toolInputPreview = (
   readerColumns: ReaderColumns
 ): ToolPreview => toolPreview(JSON.stringify(readerArguments(name, args, readerColumns), null, 2))
 
-/** `content` parsed as JSON, or `undefined` when it is not JSON. */
-const parsedJson = (content: string): unknown => {
-  try {
-    return JSON.parse(content) as unknown
-  } catch {
-    return undefined
-  }
-}
-
 /**
  * The `output` preview of a result: what the model was handed, as indented
  * JSON when it is JSON and as the text itself otherwise.
  */
 export const toolOutputPreview = (content: string): ToolPreview => {
-  const parsed = parsedJson(content)
+  const parsed = parseJsonText(content)
   return toolPreview(
     parsed === undefined || typeof parsed !== 'object' || parsed === null
       ? content

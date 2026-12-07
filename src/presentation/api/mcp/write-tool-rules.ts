@@ -188,20 +188,3 @@ export const applyUpdateRules = (
     )
   )
 }
-
-/**
- * When `aiAccess.fieldExposure: 'whitelist'` is set, reject any payload that
- * references a field outside `aiAccess.whitelistFields`. Returns the first
- * non-whitelisted field name, or `undefined` when the table has no whitelist
- * declared (other exposure modes pass through unchanged).
- */
-export function findFirstWhitelistViolation(
-  table: Table,
-  fields: Readonly<Record<string, unknown>>
-): string | undefined {
-  const access = table.aiAccess
-  if (typeof access !== 'object') return undefined
-  if (access.fieldExposure !== 'whitelist') return undefined
-  const allowed = new Set(access.whitelistFields ?? [])
-  return Object.keys(fields).find((fieldName) => !allowed.has(fieldName))
-}

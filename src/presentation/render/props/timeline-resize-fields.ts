@@ -20,7 +20,7 @@ import type { Component } from '@/domain/models/app/pages/components'
  * model) both dates. `undefined` when it offers none.
  */
 export function timelineResizeFields(component: Component): readonly string[] | undefined {
-  const props = (component.props ?? {}) as Readonly<Record<string, unknown>>
+  const props = component.props ?? {}
   const binding = componentField(component, 'dataSource') as
     { readonly table?: unknown } | undefined
   if (props['resizable'] !== true || typeof binding?.table !== 'string') return undefined

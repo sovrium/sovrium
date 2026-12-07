@@ -32,6 +32,7 @@
  */
 
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+import { isValidEmail } from '@/domain/kernel/sanitize/email-validation'
 import { escapeHtmlAttribute } from '@/domain/kernel/sanitize/html-escaping'
 import type { CanonicalValue } from '../canonical-base'
 import type { SnapshotAsset } from '../snapshot-manifest'
@@ -50,8 +51,6 @@ type Json = Readonly<Record<string, unknown>>
 type Item = Exclude<CanonicalValue, readonly unknown[]>
 
 const listOf = (value: unknown): readonly unknown[] => (Array.isArray(value) ? value : [value])
-
-const EMAIL = /^[^\s@]+@[^\s@]+$/
 
 /** The text a structured value stands for, when it is not one of the canonical shapes. */
 const textOf = (value: Json): string | undefined => {
@@ -80,7 +79,7 @@ const plain = (value: unknown): CanonicalValue | undefined => {
 
 const userRef = (value: unknown): Item | undefined => {
   const email = isRecord(value) ? value['email'] : undefined
-  return typeof email === 'string' && EMAIL.test(email) ? { kind: 'user', email } : undefined
+  return typeof email === 'string' && isValidEmail(email) ? { kind: 'user', email } : undefined
 }
 
 const users = (value: unknown, many: boolean): CanonicalValue | undefined => {

@@ -18,6 +18,7 @@
  * Pure: nothing here writes.
  */
 
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { findColumnFormatViolations } from './column-formats-validation'
 import { optionValue, type SelectOptionLike } from './select-option'
 
@@ -41,12 +42,8 @@ const NUMBER_TYPES: ReadonlySet<string> = new Set(['decimal', 'currency', 'perce
 export const draftsArrayOf = (answer: string): readonly unknown[] | undefined => {
   const fenced = /```(?:json)?\s*([\s\S]*?)```/.exec(answer)
   const candidate = (fenced?.[1] ?? answer).trim()
-  try {
-    const parsed: unknown = JSON.parse(candidate)
-    return Array.isArray(parsed) ? parsed : undefined
-  } catch {
-    return undefined
-  }
+  const parsed = parseJsonText(candidate)
+  return Array.isArray(parsed) ? parsed : undefined
 }
 
 const isIsoDate = (value: string): boolean =>

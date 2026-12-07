@@ -71,8 +71,8 @@ whatsInside: |
     sign-in at `/account`.
   - **A typed client**: `sovrium client app.yaml --audience member` writes one TypeScript file
     your front-end imports, with nothing to install.
-  - **MCP**: with `MCP_ENABLED=true`, an assistant given a key lists and reads that person's
-    notes.
+  - **MCP**: with `MCP_ENABLED=true`, an assistant given a key works on that person's notes,
+    as that person may.
   - **PostgreSQL**: `app.postgres.yaml` adds a database function (`count_team_notes`) called
     over HTTP, a trigger that tidies titles, a `uuid` and a `citext` column, and survey sites
     read in place from another database.

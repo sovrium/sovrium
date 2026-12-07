@@ -31,6 +31,7 @@ import { buildContentDisposition } from '@/domain/kernel/url/content-disposition
 import { rangedFileResponse } from '@/presentation/api/buckets/ranged-response'
 import { storageErrorBody, notFound } from '@/presentation/api/runtime/auth-helpers'
 import { isNotFoundError } from '@/presentation/api/runtime/error-sanitizer'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
 import { runHandlerEffect } from '@/presentation/api/runtime/run-effect'
 import { UNTRUSTED_FILE_CSP } from '@/presentation/api/runtime/untrusted-file-headers'
 import type { App } from '@/domain/models/app'
@@ -170,7 +171,8 @@ export function createHandleSignedServe(app: App) {
     }
 
     const display = signedLinkDisplay(query)
-    const binding = verifiedDownloadBinding(query, { bucket: bucketName, path, expires }, token)
+    const claims = { bucket: bucketName, path, expires }
+    const binding = verifiedDownloadBinding(query, claims, token, requestEnv(c))
     if (binding === undefined) {
       return c.json(storageErrorBody('Invalid signature', 'FORBIDDEN'), 403)
     }

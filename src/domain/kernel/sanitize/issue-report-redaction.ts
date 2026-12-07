@@ -6,7 +6,7 @@
  */
 
 import { redactBoundQueryValues } from '@/domain/kernel/sanitize/bound-value-redaction'
-import { redactEmail } from '@/domain/kernel/sanitize/email-redaction'
+import { redactEmailAddresses } from '@/domain/kernel/sanitize/email-redaction'
 import { isSecretHeaderName } from '@/domain/kernel/sanitize/http-header-redaction'
 import { redactConnectionUrl } from '@/domain/kernel/sanitize/redact-connection-url'
 
@@ -46,9 +46,6 @@ const KEY_VALUE = /([A-Za-z0-9_.-]+)(["']?[ \t]*[:=][ \t]*["']?)([^\s"',;&]+)/g
 const SECRET_KEY_SEGMENT =
   /(?:^|[-_.])(?:key|auth(?:orization|entication|[-_]?token)?|passwd|pwd|credentials?|private[-_]?key|dsn|database[-_]?url)(?:$|[-_.])/i
 
-/** A plain email address. */
-const EMAIL_IN_TEXT = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g
-
 /**
  * A config's `$env.NAME` reference: it names a variable, not its value, so it
  * stays readable at a credential key (`token: $env.PAYMENTS_TOKEN`).
@@ -73,9 +70,14 @@ export const isSecretKeyName = (name: string): boolean =>
  * Applied to every value a report link carries, because the link lands in a
  * PUBLIC issue: once submitted, a token in it is no longer the operator's to
  * revoke quietly.
+ *
+ * Email addresses are masked FIRST, by the kernel's one address scan: the
+ * connection-URL pass after it writes `***` where a password stood, and `*` is
+ * a character a mailbox may hold, so a later address pass would rewrite that
+ * marker too.
  */
 export const redactIssueReportText = (text: string): string =>
-  redactBoundQueryValues(text)
+  redactBoundQueryValues(redactEmailAddresses(text))
     .replace(URL_IN_TEXT, (url) => redactConnectionUrl(url))
     .replace(SCHEME_CREDENTIAL, (_match, scheme: string) => `${scheme} ${REDACTED_REPORT_VALUE}`)
     .replace(COOKIE_LINE, (_match, head: string) => `${head}${REDACTED_REPORT_VALUE}`)
@@ -84,7 +86,6 @@ export const redactIssueReportText = (text: string): string =>
         ? `${key}${separator}${REDACTED_REPORT_VALUE}`
         : match
     )
-    .replace(EMAIL_IN_TEXT, (email) => redactEmail(email))
 
 /**
  * A secret removed only where it stands as a word of its own (not preceded or

@@ -31,9 +31,16 @@
  * ways of saying "show this on some records and not others" cannot drift apart.
  */
 
+import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { COMPONENT_LENGTH_RULES } from '@/domain/models/app/pages/components/component-types/component-xor-rules'
 import { satisfiesFieldCondition } from '@/domain/models/app/tables/condition-operators'
-import { componentField, entryAsComponent, rewriteComponent } from './component-rewrite'
+import {
+  componentField,
+  componentFields,
+  entryAsComponent,
+  keyOf,
+  rewriteComponent,
+} from './component-rewrite'
 import { walkComponentSlots, type ComponentListEntry } from './component-slot-walk'
 import type { Component } from '@/domain/models/app/pages/components'
 import type { FieldCondition } from '@/domain/models/app/tables/condition-operators'
@@ -110,7 +117,7 @@ export function labelsFollowingChildren<T>(
   children: readonly T[],
   isKept: (child: T) => boolean
 ): Readonly<Record<string, unknown>> {
-  const fields = node as Readonly<Record<string, unknown>>
+  const fields = componentFields(node)
   return Object.fromEntries(
     COMPONENT_LENGTH_RULES.filter(
       (rule) => rule.type === fields['type'] && rule.keys[1] === 'children'
@@ -193,10 +200,7 @@ export const labelsFollowingElement = (
 
 /** True when a node may render in the copy drawn from `element`. */
 function isVisibleForElement(node: object | string, element: unknown): boolean {
-  const fields =
-    typeof element === 'object' && element !== null && !Array.isArray(element)
-      ? (element as Readonly<Record<string, unknown>>)
-      : {}
+  const fields = isRecord(element) ? element : {}
   return (
     typeof node === 'string' || satisfiesFieldCondition(readRecordCondition(node, 'item'), fields)
   )
@@ -250,7 +254,7 @@ const stampRegion = (component: Component, path: string): Component => {
   const { children } = component
   if (children === undefined || componentField(component, 'dataSource') !== undefined)
     return component
-  const props = (componentField(component, 'props') ?? {}) as Readonly<Record<string, unknown>>
+  const props = componentField(component, 'props') ?? {}
   return rewriteComponent(component, {
     children: stampRegions(children, path),
     ...(children.every(hasNoRecordGate)
@@ -266,7 +270,7 @@ const regionIdsOf = (value: unknown): readonly string[] => {
   const { props, children } = value as { readonly props?: unknown; readonly children?: unknown }
   const own =
     typeof props === 'object' && props !== null && RECORD_GATED_REGION_ATTRIBUTE in props
-      ? [String((props as Readonly<Record<string, unknown>>)['id'])]
+      ? [String(keyOf(props, 'id'))]
       : []
   return [...own, ...regionIdsOf(children)]
 }

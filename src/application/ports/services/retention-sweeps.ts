@@ -57,6 +57,15 @@ export class RetentionSweeps extends Context.Service<
     readonly purgeReadNotifications: (
       app: Pick<App, 'notifications'>
     ) => Effect.Effect<number, RetentionSweepError>
+    /**
+     * Delete the analytics events of `appName` (and of the default name rows
+     * written without one carry) older than `retentionDays`, 365 when unset;
+     * answers how many.
+     */
+    readonly purgeExpiredAnalyticsEvents: (
+      appName: string,
+      retentionDays: number | undefined
+    ) => Effect.Effect<number, RetentionSweepError>
     /** Delete the activity-log rows past the retention window; answers how many. */
     readonly purgeExpiredActivityLogs: Effect.Effect<number, RetentionSweepError>
     /**
@@ -72,11 +81,18 @@ export class RetentionSweeps extends Context.Service<
     ) => Effect.Effect<number, RetentionSweepError>
     /**
      * Delete the device codes and verification rows (passkey challenges,
-     * emailed codes, link tokens) whose expiry has passed; answers how many
-     * went from each table.
+     * emailed codes, link tokens) whose expiry has passed, and the OAuth
+     * clients a metadata document named that nobody connected within an hour,
+     * and those registered without a session nobody connected within a day;
+     * answers how many went from each.
      */
     readonly purgeExpiredAuthRows: Effect.Effect<
-      { readonly deviceCodes: number; readonly verifications: number },
+      {
+        readonly deviceCodes: number
+        readonly verifications: number
+        readonly metadataDocumentClients: number
+        readonly registeredClients: number
+      },
       RetentionSweepError
     >
   }

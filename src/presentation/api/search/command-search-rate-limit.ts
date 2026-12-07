@@ -45,6 +45,8 @@ import { parsePositiveIntEnv } from '@/domain/models/process-env/positive-int-en
 import { createSlidingWindowLimiter } from '@/infrastructure/process/sliding-window-limiter'
 import { getRequestRateLimitKey } from '@/presentation/api/middleware/client-ip'
 import { rateLimitedResponse } from '@/presentation/api/runtime/rate-limit-response'
+import { requestEnv } from '@/presentation/api/runtime/request-env'
+import type { ProcessEnvShape } from '@/application/ports/services/process-env'
 import type { MiddlewareHandler } from 'hono'
 
 const limiter = createSlidingWindowLimiter()
@@ -62,14 +64,14 @@ interface CommandSearchRateLimitConfig {
 }
 
 /**
- * Resolve the command-search rate-limit config from the environment. Read fresh
- * on every call so a test that sets the env vars per server boot is honoured.
+ * Resolve the command-search rate-limit config from `env`. Read fresh on every
+ * call so a test that sets the env vars per server boot is honoured.
  */
-export const resolveCommandSearchRateLimitConfig = (): CommandSearchRateLimitConfig => ({
-  windowMs:
-    parsePositiveIntEnv(process.env.COMMAND_SEARCH_RATE_LIMIT_WINDOW_MS) ?? DEFAULT_WINDOW_MS,
-  maxRequests:
-    parsePositiveIntEnv(process.env.COMMAND_SEARCH_RATE_LIMIT_MAX) ?? DEFAULT_MAX_REQUESTS,
+export const resolveCommandSearchRateLimitConfig = (
+  env: ProcessEnvShape
+): CommandSearchRateLimitConfig => ({
+  windowMs: parsePositiveIntEnv(env['COMMAND_SEARCH_RATE_LIMIT_WINDOW_MS']) ?? DEFAULT_WINDOW_MS,
+  maxRequests: parsePositiveIntEnv(env['COMMAND_SEARCH_RATE_LIMIT_MAX']) ?? DEFAULT_MAX_REQUESTS,
 })
 
 export interface CommandSearchRateLimitDecision {
@@ -87,8 +89,11 @@ export interface CommandSearchRateLimitDecision {
  * keep extending under sustained load) and `retryAfter` carries the number of
  * whole seconds until the oldest in-window timestamp falls out.
  */
-export const checkCommandSearchRateLimit = (clientIp: string): CommandSearchRateLimitDecision => {
-  const { windowMs, maxRequests } = resolveCommandSearchRateLimitConfig()
+export const checkCommandSearchRateLimit = (
+  clientIp: string,
+  env: ProcessEnvShape
+): CommandSearchRateLimitDecision => {
+  const { windowMs, maxRequests } = resolveCommandSearchRateLimitConfig(env)
   const { limited, retryAfter } = limiter.consume(clientIp, { windowMs, maxRequests })
   return { limited, retryAfter }
 }
@@ -102,7 +107,7 @@ export const checkCommandSearchRateLimit = (clientIp: string): CommandSearchRate
  * reaches the per-table fan-out it is there to bound.
  */
 export const commandSearchRateLimitMiddleware: MiddlewareHandler = async (c, next) => {
-  const decision = checkCommandSearchRateLimit(getRequestRateLimitKey(c))
+  const decision = checkCommandSearchRateLimit(getRequestRateLimitKey(c), requestEnv(c))
   if (decision.limited) {
     return rateLimitedResponse(c, decision.retryAfter)
   }

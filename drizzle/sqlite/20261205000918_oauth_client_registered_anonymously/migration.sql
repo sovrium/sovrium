@@ -1,0 +1,1 @@
+ALTER TABLE `auth_oauth_client` ADD `registered_anonymously` integer;

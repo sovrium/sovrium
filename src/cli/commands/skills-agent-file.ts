@@ -8,6 +8,7 @@
 import { createHash } from 'node:crypto'
 import { lstat, readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { printStderr } from '@/infrastructure/logging/cli-output'
 
 /**
@@ -329,13 +330,7 @@ const ownedEntries = (list: unknown, owned: RegExp): ReadonlyMap<string, string>
  */
 export const parseManifest = (dir: string, text: string | undefined): Manifest | undefined => {
   if (text === undefined) return undefined
-  const parsed = ((): unknown => {
-    try {
-      return JSON.parse(text)
-    } catch {
-      return undefined
-    }
-  })()
+  const parsed = parseJsonText(text)
   const record = typeof parsed === 'object' && parsed !== null ? parsed : {}
   const files = 'files' in record && Array.isArray(record.files) ? record.files : undefined
   if (!('format' in record) || record.format !== 'sovrium-skills' || files === undefined) {

@@ -9,6 +9,9 @@ import { isAdminEquivalent } from '@/domain/models/app/auth/roles/role'
 import { resolveTranslationPattern } from '@/domain/models/app/languages/translation-resolver'
 import { formAnswerColumns } from '@/domain/models/app/pages/components/component-types/data/table/form-answer-columns-service'
 import { normalizeRouteParamRef } from '@/domain/models/app/pages/route-param-ref'
+import { isFormBodyCaptureAllowed } from '@/domain/models/process-env/form-body-capture'
+import { renderEnv } from '@/presentation/render/page/render-env'
+import { componentFields } from './component-rewrite'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 import type { Page } from '@/domain/models/app/pages'
@@ -55,7 +58,7 @@ export const canReadFormAnswers = (
   session: SessionInfo | undefined,
   capabilities?: readonly CallerCapability[]
 ): boolean =>
-  process.env['ADMIN_DETAIL_CAPTURE_BODIES_ALLOWED'] === 'true' &&
+  isFormBodyCaptureAllowed(renderEnv()) &&
   (session === undefined
     ? capabilities?.includes('administer-accounts') === true
     : isAdminEquivalent(session.role, app))
@@ -130,7 +133,7 @@ function hasFormColumns(nodes: readonly unknown[]): boolean {
     (node) =>
       (typeof node === 'object' &&
         node !== null &&
-        formSourceOf(node as Record<string, unknown>) !== undefined) ||
+        formSourceOf(componentFields(node)) !== undefined) ||
       hasFormColumns(childrenOf(node))
   )
 }
@@ -142,7 +145,7 @@ function collectFormNames(
 ): readonly string[] {
   return nodes.flatMap((node) => {
     if (typeof node !== 'object' || node === null) return []
-    const source = formSourceOf(node as Record<string, unknown>)
+    const source = formSourceOf(componentFields(node))
     const own = source === undefined ? [] : [formNameOf(source, routeParams)]
     return [...own, ...collectFormNames(childrenOf(node), routeParams)]
   })
@@ -152,7 +155,7 @@ function collectFormNames(
 function mapNodes(nodes: readonly unknown[], ctx: FormResolutionContext): readonly unknown[] {
   return nodes.map((node) => {
     if (typeof node !== 'object' || node === null) return node
-    const resolved = resolveFormColumns(node as Record<string, unknown>, ctx)
+    const resolved = resolveFormColumns(componentFields(node), ctx)
     const children = childrenOf(resolved)
     return children.length === 0 ? resolved : { ...resolved, children: mapNodes(children, ctx) }
   })

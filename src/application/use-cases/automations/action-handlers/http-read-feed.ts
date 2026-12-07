@@ -142,7 +142,7 @@ export const handleHttpReadFeed = decodedHandler(
       return answeredFeed(action.name, sent.success.response, {
         maxBytes,
         maxItems: props.maxItems ?? DEFAULT_FEED_MAX_ITEMS,
-        maxOutputBytes: resolveAutomationMaxStepOutputBytes(runEnvOf(runContext)),
+        maxOutputBytes: resolveAutomationMaxStepOutputBytes(yield* runEnvOf(runContext)),
       })
     }).pipe(
       Effect.withSpan('automations.handle-http-read-feed', { attributes: actionAttributes(action) })

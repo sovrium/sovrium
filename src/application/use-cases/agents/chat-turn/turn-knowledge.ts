@@ -14,6 +14,7 @@
  */
 
 import { Effect } from 'effect'
+import { ProcessEnv, type ProcessEnvShape } from '@/application/ports/services/process-env'
 import { retrieveAgentKnowledge } from '@/application/use-cases/agents/agent-knowledge-passages'
 import {
   numberPassages,
@@ -50,8 +51,8 @@ const declaredAgentOf = (
  * automation runs. Without it, the agent declared sources and nothing more: the
  * model is handed the closest passages and cites what it uses.
  */
-const retrievalLimits = (agent: Agent) => {
-  const rag = resolveRagConfig(process.env, '')
+const retrievalLimits = (agent: Agent, env: ProcessEnvShape) => {
+  const rag = resolveRagConfig(env, '')
   return {
     maxResults: rag.maxResults,
     minSimilarity: agent.memory?.knowledge?.enabled === true ? rag.similarity : 0,
@@ -81,7 +82,7 @@ export const gatherTurnKnowledge = <E, R>(input: {
       const hits = yield* retrieveAgentKnowledge({
         agent,
         question,
-        limits: retrievalLimits(agent),
+        limits: retrievalLimits(agent, yield* ProcessEnv),
       })
       const readable = yield* input.keepReadable(app, hits)
       return numberPassages(readable, agent.knowledge?.documents ?? [])

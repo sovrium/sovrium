@@ -5,13 +5,28 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { cimd } from '@better-auth/cimd'
 import { mcp } from '@better-auth/mcp'
 import { jwt } from 'better-auth/plugins'
 import { loginPageOf } from '@/domain/models/app/auth/login-page-service'
+import {
+  ACCEPTED_OAUTH_SCOPES,
+  ADVERTISED_OAUTH_SCOPES,
+} from '@/domain/models/app/auth/mcp-oauth-scope-service'
 import { isAdminTier } from '@/domain/models/app/auth/roles'
 import { roleSegments } from '@/domain/models/app/auth/roles/role-write-validation'
+import { parseOAuthServerBaseUrl } from '@/domain/models/process-env/mcp'
+import { mcpHttpToolsMountedIn } from '@/domain/models/process-env/mcp-http-tools'
 import { isAnonymousClientRegistrationEnabled } from '@/domain/models/process-env/oauth'
-import { mcpResourceIdentifier } from '../mcp-resource-identity'
+import { resolveRateLimitWindowSeconds } from '@/domain/models/process-env/rate-limit-window'
+import { mcpProtectedResource, mcpResourceIdentifier } from '../mcp-resource-identity'
+import { fetchClientMetadataResource } from './client-metadata-fetch'
+import { buildOauthAnonymousRegistrationPlugin } from './oauth-anonymous-registration'
+import { buildOauthClientMetadataBoundsPlugin } from './oauth-client-metadata-bounds'
+import { buildOauthConsoleScopePlugin } from './oauth-console-scope'
+import { buildOauthGrantStandingPlugin } from './oauth-grant-standing'
+import { buildOauthUnservedMcpResourcePlugin } from './oauth-unserved-mcp-resource'
+import type { AuthHookPolicies } from '@/application/ports/contracts/auth-hook-policies'
 import type { Auth } from '@/domain/models/app/auth'
 
 /**
@@ -70,8 +85,49 @@ const mayActOnClient = (authConfig: Auth, action: string, role: unknown): boolea
   return roleSegments(role).some((segment) => isAdminTier(segment, { auth: authConfig }))
 }
 
-export const buildOauthServerPlugin = (authConfig?: Auth) => {
+/**
+ * Client ID Metadata Documents, composed after `mcp()` only while the AI tools
+ * are served over HTTP (MCP on, over `streamable-http`): the question the MCP
+ * mount asks. On the stdio transport no client reaches the tools over HTTP, so
+ * it is answered as MCP off.
+ *
+ * A client such as Claude names an `https` URL as its `client_id`; the server
+ * fetches the JSON document at that URL and treats it as the client's
+ * registration, so nothing is registered beforehand. One client row is kept
+ * per document URL and reused by every person who connects it. Otherwise
+ * nothing is composed: the metadata advertises neither
+ * `client_id_metadata_document_supported` nor the `none` auth method, and a
+ * URL client id is an unknown client.
+ *
+ * The fetch is anonymous-triggered, so it goes through the strictest outbound
+ * transport (`client-metadata-fetch.ts`). The MCP metadata profile
+ * requires `client_name` and `redirect_uris`, and accepts a document listing
+ * a grant the server does not offer (Claude's lists `jwt-bearer`).
+ * When a stored client's document cannot be fetched again for a transient
+ * reason (no connection, a timeout, a `5xx`), the stored client stands in for
+ * up to 24 hours after its document was last read, the library's maximum.
+ */
+const clientMetadataDocumentPlugins = (toolsServed: boolean) =>
+  toolsServed
+    ? [
+        cimd({
+          metadataProfile: 'mcp-2026-07-28',
+          fetchClientMetadataResource,
+          metadataStaleIfError: '24h',
+        }),
+      ]
+    : []
+
+export const buildOauthServerPlugin = (
+  authConfig?: Auth,
+  hookContext?: { readonly policies: Pick<AuthHookPolicies, 'recordOAuthRefreshRefused'> }
+) => {
   if (!authConfig) return []
+  // Refuse a plain-http public origin in Sovrium's own words, naming BASE_URL,
+  // before `mcp()` refuses it in words that never do. `mcp()` is built for
+  // every app with sign-in, so this runs with MCP off too.
+  parseOAuthServerBaseUrl(process.env)
+  const toolsServed = mcpHttpToolsMountedIn(process.env)
 
   return [
     // The JWT plugin is a peer dependency of oauth-provider when
@@ -104,15 +160,23 @@ export const buildOauthServerPlugin = (authConfig?: Auth) => {
       // `accessTokenTtl` is deliberately short. A user's token has a `sid` to
       // check; a `client_credentials` token has none, and expiry is the only
       // control left over it.
+      //
+      // While the AI tools are not served over HTTP, a request for this
+      // resource is refused (`buildOauthUnservedMcpResourcePlugin` below).
       // ────────────────────────────────────────────────────────────────────
       resource: mcpResourceIdentifier(),
-      resources: [
-        {
-          identifier: mcpResourceIdentifier(),
-          name: 'Sovrium MCP server',
-          accessTokenTtl: 900, // 15 minutes
-        },
-      ],
+      resources: [mcpProtectedResource()],
+      // `console` is accepted from any client but advertised nowhere: the
+      // protected-resource document lists the advertised scopes, so a client
+      // asks for it only when an administrator tells it to. It changes which
+      // MCP tools are listed, never what the account may do.
+      //
+      // A client is stored with the identity scopes alone, so a request that
+      // names no scope is granted those, never `console`; the console-scope
+      // plugin below lets any client name it when it authorises.
+      scopes: [...ACCEPTED_OAUTH_SCOPES],
+      clientRegistrationDefaultScopes: [...ADVERTISED_OAUTH_SCOPES],
+      advertisedMetadata: { scopes_supported: [...ADVERTISED_OAUTH_SCOPES] },
       // ──────────────────────────────────────────────────────────────────────
       // Dynamic Client Registration (RFC 7591)
       //
@@ -197,5 +261,23 @@ export const buildOauthServerPlugin = (authConfig?: Auth) => {
       // own metadata endpoint serve the document at the correct path, which
       // the OAuth specs assert.
     }),
+    ...clientMetadataDocumentPlugins(toolsServed),
+    // Not served: a client asking for a token for the MCP resource is sent
+    // back `invalid_target`, never to the consent screen.
+    ...(toolsServed ? [] : [buildOauthUnservedMcpResourcePlugin(mcpResourceIdentifier())]),
+    // `console` is granted only when an authorisation request names it.
+    buildOauthConsoleScopePlugin(),
+    // What a client says about itself is bounded wherever it registers.
+    buildOauthClientMetadataBoundsPlugin(),
+    // Open registration: one budget for the whole server, and a mark the sweep deletes by.
+    ...(isAnonymousClientRegistrationEnabled(process.env)
+      ? [
+          buildOauthAnonymousRegistrationPlugin(
+            () => resolveRateLimitWindowSeconds(process.env) * 1000
+          ),
+        ]
+      : []),
+    // The token endpoint refuses a code or refresh token whose connection has ended.
+    buildOauthGrantStandingPlugin(hookContext?.policies.recordOAuthRefreshRefused),
   ]
 }

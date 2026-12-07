@@ -32,7 +32,7 @@ import { logError } from '@/infrastructure/logging/logger'
 export type RecordEvidenceRequirements = SignatureEvidenceRepository | StorageService
 
 /** Remove one mark a record capture stored; a mark already gone is not a failure. */
-const removeMark = (key: string, forgetDerivedVariants: (key: string) => void) =>
+const removeMark = (key: string, forgetDerivedVariants?: (key: string) => void) =>
   Effect.gen(function* () {
     const storage = yield* StorageService
     // Never a flow's evidence: those keys go with their request's retention only.
@@ -46,14 +46,14 @@ const removeMark = (key: string, forgetDerivedVariants: (key: string) => void) =
     ),
     // effect-swallow: logged above; the record and its evidence rows are gone, and a mark left behind names nobody's request.
     Effect.ignoreCause,
-    Effect.andThen(Effect.sync(() => forgetDerivedVariants(key)))
+    Effect.andThen(Effect.sync(() => forgetDerivedVariants?.(key)))
   )
 
 /** Delete the evidence of the signatures captured on record `recordId` of `tableName`. */
 export const forgetRecordSignatures = (input: {
   readonly tableName: string
   readonly recordId: string
-  readonly forgetDerivedVariants: (key: string) => void
+  readonly forgetDerivedVariants?: ((key: string) => void) | undefined
 }) =>
   Effect.gen(function* () {
     const repo = yield* SignatureEvidenceRepository

@@ -7,7 +7,6 @@
 
 import mcpConfigWriteBody from '@/cli/commands/mcp-write.docs.md' with { type: 'file' }
 import mcpConfigBody from '@/cli/commands/mcp.docs.md' with { type: 'file' }
-import { AiAccessConfigSchema, ToolAnnotationsSchema } from '@/domain/models/app/auth/ai-access'
 import mcpClientModeBody from '@/presentation/api/mcp/mcp-client-mode.docs.md' with { type: 'file' }
 import mcpClientsBody from '@/presentation/api/mcp/mcp-clients.docs.md' with { type: 'file' }
 import mcpIntegrationBody from '@/presentation/api/mcp/mcp-integration.docs.md' with { type: 'file' }
@@ -53,20 +52,20 @@ export const mcp = defineSection({
       slug: 'mcp-server',
       title: 'Server Mode',
       description:
-        'What becomes a tool once the server is running, how an entity declares itself eligible with aiAccess, and the risk hints a client reads before running a call.',
+        'What becomes a tool once the server is running, who is offered each tool, and the risk hints a client reads before deciding whether to ask its user first.',
       keywords: [
         'sovrium',
-        'aiAccess',
         'MCP tools',
-        'fieldExposure',
-        'whitelistFields',
+        'tools/list',
+        'permissions',
+        'manual automations',
         'tool annotations',
-        'requireConfirmation',
+        'destructiveHint',
       ],
       order: 6410,
       sidebarLabel: 'Server Mode',
       body: mcpServerBody,
-      documents: [AiAccessConfigSchema, ToolAnnotationsSchema],
+      documents: [],
       stories: [
         'US-AI-MCP-SERVER-ACTIONS',
         'US-AI-MCP-SERVER-ADMIN-READS',
@@ -146,7 +145,7 @@ export const mcp = defineSection({
       slug: 'mcp-security',
       title: 'Auth, RBAC and Rate Limiting',
       description:
-        'An MCP connection is an authenticated actor calling your data: the two credentials, the five layers a call passes through, and what auditing and limits catch.',
+        'An MCP connection is an authenticated actor calling your data: the two credentials, the four layers a call passes through, and what auditing and limits catch.',
       keywords: [
         'sovrium',
         'MCP auth',
