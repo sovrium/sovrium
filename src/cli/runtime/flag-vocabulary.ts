@@ -132,6 +132,7 @@ export const FLAG_VALUE_OPTIONS = [
   // `sovrium reload --message <text>`: without it here the note is read as the
   // positional config path.
   '--message',
+  '--memory-limit',
 ] as const
 
 /** Commands that use two-level noun-verb dispatch (verb in 2nd positional slot). */
@@ -365,6 +366,7 @@ const KNOWN_VALUE_FLAGS: ReadonlySet<string> = new Set([
   // `sovrium preview --branch <name>`, `sovrium init --ci-workflow github|[internal ref]|gitlab`.
   '--branch',
   '--ci-workflow',
+  '--memory-limit',
 ])
 
 /** Strip `=value` from `--flag=value` so the bare flag name can be matched. */

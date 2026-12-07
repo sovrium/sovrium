@@ -9,6 +9,7 @@ import licensesBody from '@/cli/commands/licenses.docs.md' with { type: 'file' }
 import databaseInfrastructureBody from '@/docs/operations/database-infrastructure.md' with { type: 'file' }
 import ecoconceptionBody from '@/docs/operations/ecoconception.md' with { type: 'file' }
 import gdprPrivacyBody from '@/docs/operations/gdpr-privacy.md' with { type: 'file' }
+import heapSnapshotsBody from '@/docs/operations/heap-snapshots.md' with { type: 'file' }
 import logsAndPersonalDataBody from '@/docs/operations/logs-and-personal-data.md' with { type: 'file' }
 import metricsScrapingBody from '@/docs/operations/metrics-scraping.md' with { type: 'file' }
 import migrationsBody from '@/docs/operations/migrations.md' with { type: 'file' }
@@ -291,6 +292,18 @@ export const section = defineSection({
       body: metricsScrapingBody,
       documents: [],
       stories: ['US-INFRASTRUCTURE-OBSERVABILITY-METRICS-SCRAPE'],
+    }),
+    defineArticle({
+      slug: 'heap-snapshots',
+      title: 'Heap Snapshots',
+      description:
+        "Take a snapshot of a running server's memory to find a leak, without stopping it or opening a port.",
+      keywords: ['heap snapshot', 'memory leak', 'sovrium heap-snapshot', 'SIGUSR2', 'MemoryMax'],
+      order: 1638,
+      sidebarLabel: 'Heap Snapshots',
+      body: heapSnapshotsBody,
+      documents: [],
+      stories: [],
     }),
     defineArticle({
       slug: 'ecoconception',

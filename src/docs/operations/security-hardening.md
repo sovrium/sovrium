@@ -214,6 +214,8 @@ The database files and the data directory are readable by the service account on
 
 A `sovrium backup` archive, though, holds every row and usually the `encryption-key` file: whoever has it can decrypt stored credentials and, without a separate `AUTH_SECRET`, sign in as anyone. Encrypt archives before they leave the machine, restrict who reads them, and test a restore. See **Back Up and Restore**.
 
+**Heap snapshots.** `sovrium heap-snapshot` and `SIGUSR2` write a copy of the server's memory into `heap-snapshots/` in the data directory, mode `0600`. It holds records, sessions and secrets. Nothing opens a debug port or serves a snapshot over HTTP. Keep the data directory private, and delete each snapshot after analysis. See **Heap Snapshots**.
+
 ## Updates and reporting
 
 Only the latest release gets security fixes. `sovrium update` installs it and refuses when the checksum is wrong or cannot be read. `--insecure-skip-checksum` skips the check and prints `Checksum not verified`.

@@ -10,7 +10,6 @@ import { Duration, Effect, Schedule } from 'effect'
 import { logError } from '@/infrastructure/logging/logger'
 import { reasonOf } from './foreign-writes-postgres'
 import {
-  OWN_WORD_WITHIN_MS,
   PRESENCE_EVERY_MS,
   RESUBSCRIBE_AFTER_MS,
   SERVERS_CHANNEL,
@@ -19,15 +18,14 @@ import {
   WORD_GIVEN_UP_AFTER_MS,
   newRun,
   newSpell,
-  quietLongEnough,
-  within,
   type PresenceRun,
   type ServerPresence,
   type ServerPresenceHandles,
   type Word,
 } from './server-presence-state'
-import { presenceOf } from './server-presence-writes'
-import { bumpWholeDatabase, watchWriteBumps } from './write-generations'
+import { heard, tellWhenAloneAgain, wordOut } from './server-presence-words'
+import { presenceOf, wakeWaiters } from './server-presence-writes'
+import { watchWriteBumps } from './write-generations'
 import { WriteNoticeError } from './write-notice'
 import type {
   ForeignWritesShape,
@@ -113,84 +111,6 @@ const failed =
       state.failing = true
     })
 
-/** Whether `word` belongs to the spell in progress. */
-const ofThisSpell = (run: PresenceRun, word: Word): boolean => {
-  const { first } = run.state.spell
-  return first !== undefined && word.began.mono >= first.began.mono
-}
-
-/** `word` is known to have gone out: the latest such word is what a write is judged on. */
-const proved = (run: PresenceRun, word: Word): void => {
-  const { state } = run
-  if (state.proven === undefined || word.began.mono >= state.proven.mono) state.proven = word.began
-  if (word.back && ofThisSpell(run, word)) state.spell.returned = true
-}
-
-/** This server's own word came back: its listener heard it, and so its heartbeat. */
-const ownWordBack = (run: PresenceRun, word: Word): void => {
-  word.back = true
-  if (word.number !== undefined) run.handles.heartbeat?.returned(word.number)
-  proved(run, word)
-}
-
-/**
- * The statement of `word` answered: it is out. A word that went out too long
- * after the one before it began starts another spell, since another server may
- * have stopped hearing this one in between.
- */
-const wordOut = (run: PresenceRun, word: Word): void => {
-  const { state } = run
-  word.out = run.moment()
-  state.failing = false
-  state.failingSince = undefined
-  state.lastFailure = undefined
-  const last = state.lastOut
-  const followed = last !== undefined && within(last.began, word.out, OWN_WORD_WITHIN_MS)
-  if (!followed && state.spell.first !== undefined) state.spell = newSpell()
-  state.spell.first ??= word
-  state.lastOut = word
-  // With no listener nothing comes back: the answer is all there is to know.
-  if (word.back || run.handles.listener === undefined) proved(run, word)
-}
-
-/** Another server spoke: nothing kept before it is trusted after it, and the wait starts over. */
-const otherServerHeard = (run: PresenceRun): void => {
-  const { state } = run
-  bumpWholeDatabase()
-  state.quietSince = run.moment()
-  if (state.hearing) return
-  state.hearing = true
-  run.tell(
-    '[server-presence] another server of this database is heard: every answer is read from the database while it is there'
-  )
-}
-
-/** One word heard on the channel: this server's own coming back, or another server's. */
-const heard =
-  (run: PresenceRun) =>
-  (raw: string): void => {
-    const cut = raw.indexOf(':')
-    const value = cut === -1 ? undefined : raw.slice(cut + 1)
-    const own =
-      cut !== -1 && raw.slice(0, cut) === run.id && value !== undefined
-        ? run.state.words.get(value)
-        : undefined
-    if (own === undefined || value === undefined) {
-      otherServerHeard(run)
-      return
-    }
-    run.state.words.delete(value)
-    ownWordBack(run, own)
-  }
-
-/** Say, once, that this server is alone again after it heard another. */
-const tellWhenAloneAgain = (run: PresenceRun): void => {
-  const { state } = run
-  if (!state.hearing || !quietLongEnough(state.quietSince, run.moment())) return
-  state.hearing = false
-  run.tell('[server-presence] no other server of this database is heard: answers are kept again')
-}
-
 /**
  * Listen for the other servers, when this one has a listener and is not
  * listening yet. Never fails: a subscription that cannot be made is told once
@@ -206,10 +126,28 @@ const subscribe = (run: PresenceRun): Effect.Effect<void> =>
     const listening = (): void => {
       state.quietSince = run.moment()
     }
+    const attempt: { listening?: ReturnType<typeof listener.listen> } = {}
     const subscription = yield* Effect.tryPromise({
-      try: () => listener.listen(SERVERS_CHANNEL, heard(run), listening),
+      try: () => (attempt.listening = listener.listen(SERVERS_CHANNEL, heard(run), listening)),
       catch: (cause) => new WriteNoticeError({ cause }),
-    }).pipe(Effect.timeout(STATEMENT_TIMEOUT))
+    }).pipe(
+      Effect.timeout(STATEMENT_TIMEOUT),
+      // A subscription given up on may still be made later: it is undone then, or
+      // this server would hear its own words twice, the second time as another's.
+      Effect.tapError(() =>
+        Effect.sync(() => {
+          void attempt.listening
+            ?.then(
+              (late) => late.unlisten(),
+              () => undefined
+            )
+            .catch((cause: unknown) => {
+              const complain = run.handles.complain ?? logError
+              complain('[server-presence] a late subscription could not be undone', cause)
+            })
+        })
+      )
+    )
     run.unlisteners.list = [...run.unlisteners.list, () => subscription.unlisten()]
     state.quietSince = run.moment()
     state.subscribed = true
@@ -260,16 +198,21 @@ const send = (run: PresenceRun, value: string, word: Word): Effect.Effect<void, 
   })
 
 /**
- * Say this server is there: one word at a time, carrying its listener's
- * heartbeat when it has one. Never fails: a word that could not be sent is
- * told once per streak.
+ * Say this server is there, through `inBackground`: one word at a time,
+ * carrying its listener's heartbeat when it has one. The word is claimed at
+ * once, before it is handed on, so however many callers ask in the same
+ * instant (every waiting write, woken together) one word is said. Never
+ * fails: a word that could not be sent is told once per streak.
  */
-const say = (run: PresenceRun): Effect.Effect<void> =>
+const say = (
+  run: PresenceRun,
+  inBackground: (word: Effect.Effect<void>) => Effect.Effect<void>
+): Effect.Effect<void> =>
   Effect.suspend(() => {
     const { state, handles } = run
     if (state.saying || state.stopped) return Effect.void
     state.saying = true
-    return Effect.gen(function* () {
+    const word = Effect.gen(function* () {
       const number = handles.heartbeat === undefined ? undefined : yield* handles.heartbeat.next
       const value = randomBytes(8).toString('hex')
       // Taken before the statement: the word goes out no earlier than this.
@@ -283,6 +226,7 @@ const say = (run: PresenceRun): Effect.Effect<void> =>
           Effect.sync(() => {
             state.failingSince ??= run.mono()
             state.lastFailure = reasonOf(cause)
+            wakeWaiters(run)
           }),
           failed(run, 'this server could not say it is there')(cause)
         )
@@ -294,6 +238,7 @@ const say = (run: PresenceRun): Effect.Effect<void> =>
         })
       )
     )
+    return inBackground(word)
   })
 
 /** Whether nobody has asked this server anything for long enough to stop speaking. */
@@ -317,6 +262,8 @@ const turn = (run: PresenceRun, speak: Effect.Effect<void>): Effect.Effect<void>
   Effect.suspend(() => {
     const { state } = run
     tellWhenAloneAgain(run)
+    // What no word tells (time alone, a retired pool, a deadline) is looked at once a turn.
+    wakeWaiters(run)
     if (nobodyCalls(run)) {
       const wasSpeaking = !state.silent
       state.silent = true
@@ -340,7 +287,7 @@ export const makeServerPresence = (
     const run = newRun(handles)
     const scope = yield* Effect.scope
     // Said beside whoever asks for it, in the server's own scope: nobody waits on a slow word.
-    const speak = Effect.asVoid(Effect.forkIn(say(run), scope))
+    const speak = say(run, (word) => Effect.asVoid(Effect.forkIn(word, scope)))
     const presence = presenceOf(run, speak)
     yield* Effect.addFinalizer(() =>
       // effect-promise: total -- each unlisten's rejection is caught.
@@ -362,6 +309,7 @@ export const makeServerPresence = (
     yield* Effect.addFinalizer(() =>
       Effect.suspend(() => {
         run.state.stopped = true
+        wakeWaiters(run)
         return rest(run)
       })
     )

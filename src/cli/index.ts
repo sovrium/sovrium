@@ -84,6 +84,7 @@ const HELP_TEXT = [
   '  sovrium stop                  Stop the running server',
   '  sovrium restart [config]      Restart the running server',
   '  sovrium reload                Apply the edited config to the running server',
+  '  sovrium heap-snapshot         Write a heap snapshot of the running server, without stopping it',
   '  sovrium history [config]      List, compare (diff) or restore the configs a server applied',
   '  sovrium build [config]        Build static site files',
   '',
@@ -253,6 +254,10 @@ const exitCommands: Readonly<Record<string, CommandHandler>> = {
   reload: lazyProgram(
     () => import('@/cli/commands/reload'),
     (module, args) => module.reloadCommand(args)
+  ),
+  'heap-snapshot': lazyProgram(
+    () => import('@/cli/commands/heap-snapshot'),
+    (module, args) => module.heapSnapshotCommand(args)
   ),
   init: lazyProgram(
     () => import('@/cli/commands/init'),

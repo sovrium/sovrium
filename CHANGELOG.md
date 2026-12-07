@@ -1,3 +1,15 @@
+## [0.50.0](https://github.com/sovrium/sovrium/compare/v0.49.0...v0.50.0) (2026-12-07)
+
+### Features
+
+- **cli**: write a heap snapshot of a running server without stopping it
+- **server**: report memory, garbage-collector CPU and event-loop delay in the server metrics
+
+### Bug Fixes
+
+- **automations**: cap log-ingest runs waiting for a slot
+- **server**: stop writes spinning the processor when the server falls behind
+
 ## [0.49.0](https://github.com/sovrium/sovrium/compare/v0.48.2...v0.49.0) (2026-12-07)
 
 ### BREAKING CHANGES

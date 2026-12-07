@@ -4,7 +4,7 @@
 
 > Generated from the Sovrium schema by scripts/build/generate-skill-references.ts — do not edit. It carries no version on purpose: when it and the binary you run disagree, the binary is right.
 
-Every verb the `sovrium` binary dispatches (45), with its usage line and what it is for. `sovrium <verb> --help` prints the full options of one verb; `sovrium docs cli-api` is the manual section about them.
+Every verb the `sovrium` binary dispatches (46), with its usage line and what it is for. `sovrium <verb> --help` prints the full options of one verb; `sovrium docs cli-api` is the manual section about them.
 
 ## Verbs
 
@@ -23,6 +23,7 @@ Every verb the `sovrium` binary dispatches (45), with its usage line and what it
 | `dev` | `sovrium dev [config] [options]` | Boot on fresh seed data with a dev account, reload on save |
 | `docs` | `sovrium docs [address] [options]`<br>`sovrium docs <subcommand> <argument> [options]` | Read the platform manual out of this binary |
 | `env` | `sovrium env push <file> [config] [options]`<br>`sovrium env list [config] [--json]`<br>`sovrium env unset <NAME>… [config] [--yes]` | Set, list or remove the variables of a hosted app |
+| `heap-snapshot` | `sovrium heap-snapshot [--force] [--memory-limit <size>]` | Write a heap snapshot of the running server, without stopping it |
 | `help` | `sovrium help` | Show this help message |
 | `history` | `sovrium history [config] [--json]`<br>`sovrium history diff <from> [<to>] [--json]`<br>`sovrium history restore <version> [config] [--dry-run]` | List, compare (diff) or restore the configs a server applied |
 | `import` | `sovrium import fetch <source-uri> [options]`<br>`sovrium import <snapshot\|file> [options]` | Migrate tables, records and automations from another tool; --write # Migrate a CSV export into app.yaml |

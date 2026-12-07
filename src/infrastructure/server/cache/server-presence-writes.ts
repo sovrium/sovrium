@@ -5,7 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { Duration, Effect } from 'effect'
+import { Effect } from 'effect'
 import { logError } from '@/infrastructure/logging/logger'
 import {
   ALONE_AFTER_MS,
@@ -13,7 +13,6 @@ import {
   PRESENCE_EVERY_MS,
   WRITE_WAIT_CEILING_MS,
   WRITE_WAIT_LONGEST_MS,
-  WRITE_WAIT_STEP_MS,
   apart,
   quietLongEnough,
   within,
@@ -128,7 +127,50 @@ const taken = (run: PresenceRun): Effect.Effect<boolean> =>
     return true
   })
 
-/** A write's wait for this server's word, looked at every {@link WRITE_WAIT_STEP_MS}. */
+/**
+ * Wake every write waiting on this server: something it judges by happened (a
+ * word went out, came back or failed, a turn of its clock, its stop). The
+ * waiters are swapped out BEFORE they are woken: each is resumed inline, looks
+ * again at once and, when it must wait on, waits for the NEXT news, never for
+ * the news that woke it.
+ */
+export const wakeWaiters = (run: PresenceRun): void => {
+  const { state } = run
+  const woken = state.wakers
+  if (woken.size === 0) return
+  state.wakers = new Set()
+  woken.forEach((wake) => wake())
+}
+
+/**
+ * Wait for this server's next news. Nothing is polled and no timer is armed:
+ * the server's own words and turns wake the wait ({@link wakeWaiters}), so
+ * what a waiting write costs grows with what the server says, not with how
+ * long it waits. A write given up (its request gone) leaves nothing behind. A
+ * stopped server has no more news: its last wake may be behind a wait that
+ * registers late, so that wait looks again at once.
+ */
+const nextNews = (run: PresenceRun): Effect.Effect<void> =>
+  Effect.callback<void>((resume) => {
+    if (run.state.stopped) {
+      resume(Effect.void)
+      return
+    }
+    const wake = (): void => resume(Effect.void)
+    run.state.wakers.add(wake)
+    return Effect.sync(() => {
+      run.state.wakers.delete(wake)
+    })
+  })
+
+/**
+ * A write's wait for this server's word. It is looked at again each time the
+ * server has news, inline in the callback that brought it: a word proven just
+ * now lets the write go at that very instant, however late the loop would
+ * have come back to it. A turn wakes it too, so a change no word reports (time
+ * alone, a retired pool, a deadline) is seen: every {@link PRESENCE_EVERY_MS},
+ * or up to a second later while a subscription in progress holds the turn.
+ */
 export const admitWriteOf = (run: PresenceRun, say: Effect.Effect<void>): Effect.Effect<boolean> =>
   Effect.suspend(() => {
     const { state } = run
@@ -146,10 +188,7 @@ export const admitWriteOf = (run: PresenceRun, say: Effect.Effect<void>): Effect
       if (state.stopped || cannotSpeak(run) || run.mono() >= until) return refused(run, since)
       // A server that had stopped speaking, or whose last word is too old, says one now.
       const spoken = owesAWord(run) ? say : Effect.void
-      return Effect.andThen(
-        spoken,
-        Effect.andThen(Effect.sleep(Duration.millis(WRITE_WAIT_STEP_MS)), wait)
-      )
+      return Effect.andThen(spoken, Effect.andThen(nextNews(run), wait))
     })
     return Effect.ensuring(
       wait,

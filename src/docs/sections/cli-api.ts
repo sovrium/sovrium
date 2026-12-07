@@ -14,6 +14,7 @@ import cliSeedBody from '@/cli/commands/cli-seed.docs.md' with { type: 'file' }
 import cliBody from '@/cli/commands/cli.docs.md' with { type: 'file' }
 import configSnapshotHistoryBody from '@/cli/commands/config-snapshot-history.docs.md' with { type: 'file' }
 import devBody from '@/cli/commands/dev.docs.md' with { type: 'file' }
+import heapSnapshotBody from '@/cli/commands/heap-snapshot.docs.md' with { type: 'file' }
 import refreshBody from '@/cli/commands/refresh.docs.md' with { type: 'file' }
 import { operateCliArticles } from './cli-api-operate'
 import { defineArticle, defineSection } from './define'
@@ -94,6 +95,25 @@ export const section = defineSection({
         'US-CLI-STARTING-SERVER-RUNTIME-MODES',
         'US-CLI-STARTING-SERVER-STATUS-FILE',
       ],
+    }),
+    defineArticle({
+      slug: 'cli-heap-snapshot',
+      title: 'Heap Snapshot',
+      description:
+        "Write a snapshot of the running server's heap into its data directory with sovrium heap-snapshot, without stopping it, to find what holds its memory.",
+      keywords: [
+        'sovrium heap-snapshot',
+        'heap snapshot',
+        'memory leak',
+        'SIGUSR2',
+        '--force',
+        '--memory-limit',
+      ],
+      order: 1411,
+      sidebarLabel: 'Heap Snapshot',
+      body: heapSnapshotBody,
+      documents: [],
+      stories: [],
     }),
     defineArticle({
       slug: 'cli-project',

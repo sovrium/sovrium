@@ -148,6 +148,8 @@ File bytes are deleted after the database commits. A delete the store refuses st
 
 Erasure physically removes rows, and nothing restores them. Ordinary deletes elsewhere are recoverable. The only other hard delete is `DELETE /api/tables/:tableId/records/:recordId?permanent=true`, reserved to admins on every table; a non-admin gets `404`.
 
+**Heap snapshots are outside erasure.** A heap snapshot holds whatever personal data was in memory when it was taken. Erasing a person removes their data from the database and storage, not from a snapshot already written. Delete snapshots once analysed, and include `heap-snapshots/` in your retention policy.
+
 ## Privacy by default
 
 The analytics tracker sets no cookie, stores nothing in the browser, and respects Do Not Track and Global Privacy Control. The default `analytics.profile: audience-only` records paths without query strings, the referring host, device, browser, system, language and a visitor id rotated daily.

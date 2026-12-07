@@ -5,10 +5,11 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { Data, Effect } from 'effect'
+import { Cause, Data, Effect } from 'effect'
 import { depthsOf, selfDispatchMark } from '@/application/ports/services/app-self-dispatch'
 import { loadPausedAutomationNames } from '@/application/use-cases/automations/paused-automation-names'
 import { runWebhookAutomation } from '@/application/use-cases/automations/run-automation'
+import { startInTrackedBackground } from '@/application/use-cases/automations/tracked-background'
 import { parseJsonText } from '@/domain/kernel/format/json-text'
 import {
   decodeOtlpLogsRequest,
@@ -46,6 +47,7 @@ import {
   readIngestBody,
   type IngestBodyRefusal,
 } from './telemetry-ingest-body'
+import { refuseFullQueues } from './webhook-admission'
 import { isKeyKnown, projectMatchesPath, resolveWebhookProject } from './webhook-project-key'
 import { isIngestRateLimited, recordRefusal, refusalBudgetSpent } from './webhook-rate-limit'
 import {
@@ -87,12 +89,12 @@ import type { Context } from 'hono'
  *      never counted nor refused by that budget;
  *   3. the paused automations, read only once a key is accepted (every
  *      accepted receiver paused: 404);
- *   4. the sender's own budget, counted once per request (429 + Retry-After);
+ *   4. the sender's budget (429), then any receiver's full queue (503), + Retry-After;
  *   5. the body: its encoding (415), its size on the wire (counted as it
  *      arrives) and decoded against `API_BODY_LIMIT_BYTES` (413), then ONE
  *      parse (400) — see `telemetry-ingest-body.ts`;
- *   6. one run per receiver and item (Sentry) or per receiver (OTLP), handed
- *      to the dispatcher, and `200 {}` WITHOUT waiting for them.
+ *   6. one tracked run per receiver and item (Sentry) or per receiver (OTLP),
+ *      and `200 {}` WITHOUT waiting for them.
  *
  * Nothing about the request is recorded on the run beyond the decoded payload
  * and the sender's id: no header, no query parameter, so the key never enters
@@ -286,7 +288,8 @@ const readBody = (c: Context) =>
 
 /**
  * Start one run, after the answer and outside the ingest scope: it is an
- * ordinary run, and its failure is reported like any run's.
+ * ordinary run, its failure reported like any run's, tracked so a stopping
+ * server waits for it or closes it as stopped.
  */
 const dispatchRun = (c: Context, app: App, receiver: AcceptedReceiver, body: unknown): void => {
   const triggerData: TriggerData = { body, project: receiver.project }
@@ -294,15 +297,17 @@ const dispatchRun = (c: Context, app: App, receiver: AcceptedReceiver, body: unk
   const mark = selfDispatchMark(c.env)
   const fed = mark?.fedReads === undefined ? {} : { fedReads: mark.fedReads }
   const selfCall = mark === undefined ? undefined : { ...depthsOf(mark), ...fed }
-  const program = runWebhookAutomation({ name: receiver.automation, app, triggerData, selfCall })
+  const run = runWebhookAutomation({ name: receiver.automation, app, triggerData, selfCall }).pipe(
+    Effect.tapCause((cause) =>
+      Cause.hasInterruptsOnly(cause)
+        ? Effect.void
+        : Effect.sync(() => logError('[automation] telemetry ingest run failed', cause))
+    ),
+    Effect.ignoreCause
+  )
   outsideIngestScope(() => {
-    Effect.runPromise(Effect.result(provideDomain(c, program))).then(
-      (result) => {
-        if (result._tag === 'Failure') {
-          logError('[automation] telemetry ingest run failed', result.failure)
-        }
-      },
-      (error) => logError('[automation] telemetry ingest run rejected', error)
+    Effect.runPromise(provideDomain(c, startInTrackedBackground(run))).catch((error: unknown) =>
+      logError('[automation] telemetry ingest run could not start', error)
     )
   })
 }
@@ -324,7 +329,9 @@ const runIngestGates = (
     if ('response' in keyed) return keyed
     const accepted = yield* unpausedGate(c, keyed.pass)
     if ('response' in accepted) return accepted
-    const limited = budgetGate(c, app, input.protocol, accepted.pass)
+    const names = accepted.pass.map(({ automation }) => automation)
+    const limited =
+      budgetGate(c, app, input.protocol, accepted.pass) ?? (yield* refuseFullQueues(c, names))
     if (limited !== undefined) return { response: limited }
     const body = yield* readBody(c)
     if ('response' in body) return body

@@ -12,6 +12,7 @@ import { CLIENT_HELP_TEXT } from './client-help'
 import { CLOUD_COMMAND_HELP } from './cloud-help'
 import { DESIGN_SYSTEM_HELP_TEXT } from './design-system-help'
 import { DEV_HELP_TEXT } from './dev-help'
+import { HEAP_SNAPSHOT_HELP_TEXT } from './heap-snapshot-help'
 import { IMPORT_HELP_TEXT } from './import-help'
 import { ADMIN_HELP_TEXT, INIT_HELP_TEXT, getAdminHelp } from './init-admin-help'
 import { REFERENCE_HELP } from './reference-help'
@@ -377,6 +378,7 @@ const COMMAND_HELP: Readonly<Record<string, string>> = {
   stop: STOP_HELP_TEXT,
   restart: RESTART_HELP_TEXT,
   reload: RELOAD_HELP_TEXT,
+  'heap-snapshot': HEAP_SNAPSHOT_HELP_TEXT,
   backup: BACKUP_HELP_TEXT,
   usage: USAGE_HELP_TEXT,
   refresh: REFRESH_HELP_TEXT,

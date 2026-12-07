@@ -386,6 +386,7 @@ A config path is optional wherever it is shown in brackets: Sovrium finds `app.y
 | `sovrium restore <file>`               | Put a backup back (never over a running server)                                                | `--data-dir`, `--force`                              |
 | `sovrium usage [config]`               | Print how many bytes the database and the stored files hold                                    | `--json`, `--report <file>`                          |
 | `sovrium storage <verb>`               | List or forget the file deletes owed per store, or move the files to the store the server uses |                                                      |
+| `sovrium heap-snapshot`                | Write a snapshot of the running server's heap without stopping it                              | `--force`, `--memory-limit <size>`                   |
 | `sovrium update`                       | Update to the latest version                                                                   |                                                      |
 | `sovrium login`                        | Sign the CLI in to a Sovrium Cloud                                                             | `--host`, `--api-key`, `--status`                    |
 | `sovrium deploy [config]`              | Ship the app to your Sovrium Cloud and follow it until live                                    | `--app`, `--from-preview <id>`, `--no-wait`, `--yes` |

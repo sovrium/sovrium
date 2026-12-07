@@ -39,14 +39,15 @@ An accepted request is answered `200` with `{}` as soon as it is decoded; the ru
 
 `table` holds one row per sender and `keyField` each sender's key. With `sentry`, the `<project>` segment of the path must equal the row's `id`, or the field named by `projectField`. A key change takes effect within 30 seconds.
 
-| Request                                                                               | Answer                                       |
-| ------------------------------------------------------------------------------------- | -------------------------------------------- |
-| No key, a key no row holds, or a key whose row does not match the `<project>` segment | `401`, the same answer for all three, no run |
-| A malformed envelope or malformed OTLP JSON                                           | `400`, no run                                |
-| A body larger than `API_BODY_LIMIT_BYTES` when it is set, else 25 MiB                 | `413`, no run                                |
-| A `Content-Encoding` other than `gzip`, `deflate` or `identity`                       | `415`, no run                                |
-| More requests than the budget allows                                                  | `429` with `Retry-After`, no run             |
-| Keyless requests past 60 a minute from one address                                    | `429` with `Retry-After`, no run             |
+| Request                                                                               | Answer                                            |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| No key, a key no row holds, or a key whose row does not match the `<project>` segment | `401`, the same answer for all three, no run      |
+| A malformed envelope or malformed OTLP JSON                                           | `400`, no run                                     |
+| A body larger than `API_BODY_LIMIT_BYTES` when it is set, else 25 MiB                 | `413`, no run                                     |
+| A `Content-Encoding` other than `gzip`, `deflate` or `identity`                       | `415`, no run                                     |
+| More requests than the budget allows                                                  | `429` with `Retry-After`, no run                  |
+| Keyless requests past 60 a minute from one address                                    | `429` with `Retry-After`, no run                  |
+| A receiving automation that already has 100 runs waiting for a concurrency slot       | `503` with `Retry-After`, no run for any receiver |
 
 `trigger.project` holds the row's `id` (and `projectField`). The key, headers and query are never recorded. Read the rest of the row with a `record/read` step on `{{trigger.project.id}}`.
 

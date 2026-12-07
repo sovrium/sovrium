@@ -50,6 +50,17 @@ export const refuseFullQueue = (c: Context, automationName: string) =>
     (waiting) => (waiting >= MAX_WAITING_RUNS ? webhookQueueFull(c) : undefined)
   )
 
+/**
+ * The `503` a request starting runs of several automations answers while the
+ * queue of any of them is full, else `undefined`: such a request (a telemetry
+ * ingest) starts all of its runs or none, so a retry delivers nothing twice.
+ */
+export const refuseFullQueues = (c: Context, automationNames: readonly string[]) =>
+  Effect.map(
+    Effect.forEach(automationNames, (name) => refuseFullQueue(c, name)),
+    (answers) => answers.find((answer) => answer !== undefined)
+  )
+
 /** The seconds a function endpoint's refused caller is asked to wait: a call lasts at most 30. */
 const FUNCTION_RETRY_AFTER_SECONDS = 5
 

@@ -7,10 +7,11 @@
 
 import { readFileSync, rmSync } from 'node:fs'
 import { parseJsonRecord } from '@/domain/kernel/format/json-text'
+import { takeHeapSnapshotOnSignal } from '@/infrastructure/server/heap-snapshot'
 import { getLockFilePath } from '@/infrastructure/server/lock-file'
 import { removeStatusFileSync } from '@/infrastructure/server/status-file'
 
-type CleanupSignal = 'SIGTERM' | 'SIGINT' | 'SIGUSR1'
+type CleanupSignal = 'SIGTERM' | 'SIGINT' | 'SIGUSR1' | 'SIGUSR2'
 
 /**
  * The one process capability this module needs.
@@ -68,7 +69,7 @@ export const cleanupLockFileSync = (): void => {
 
 /** A controller owning one process' lock-file and reload signal handlers. */
 export interface LockFileCleanupController {
-  /** Install the SIGTERM, SIGINT and SIGUSR1 handlers — once, however often it is called. */
+  /** Install the SIGTERM, SIGINT, SIGUSR1 and SIGUSR2 handlers — once, however often it is called. */
   readonly register: () => void
   /** Name what SIGUSR1 runs; a later call replaces the earlier one. */
   readonly onReloadRequest: (request: () => void) => void
@@ -92,12 +93,15 @@ export interface LockFileCleanupController {
  *    so the three always name the configuration that is running. A process
  *    that holds no reload path (no config file) ignores the signal.
  * 3. **SIGTERM/SIGINT share one function reference.**
+ * 4. **SIGUSR2 writes a heap snapshot** (`heap-snapshot.ts`, or the injected
+ *    `heapSnapshot`), without stopping the server.
  *
  * @internal Exported for `lock-file-cleanup.test.ts`; use
  * {@link registerLockFileCleanup} and {@link onReloadRequest}.
  */
 export const createLockFileCleanupController = (
-  host: CleanupProcess = nodeProcess
+  host: CleanupProcess = nodeProcess,
+  heapSnapshot: () => Promise<void> = takeHeapSnapshotOnSignal
 ): LockFileCleanupController => {
   // Single-key Maps rather than a mutable record: the repo's idiom for
   // per-process state that has to survive between calls without a `let` or a
@@ -121,6 +125,8 @@ export const createLockFileCleanupController = (
       host.on('SIGTERM', cleanupLockFileSync)
       host.on('SIGINT', cleanupLockFileSync)
       host.on('SIGUSR1', onReloadSignal)
+      // The snapshot logs its own failures; a signal handler must never reject.
+      host.on('SIGUSR2', () => void heapSnapshot().catch(() => undefined))
     },
     onReloadRequest: (request) => {
       requests.set('reload', request)

@@ -47,9 +47,6 @@ export const WRITE_WAIT_LONGEST_MS = 30_000
 /** How long a word may stay unanswered before what it went through is given back and another is said. */
 export const WORD_GIVEN_UP_AFTER_MS = 10_000
 
-/** How often a waiting write looks again. */
-export const WRITE_WAIT_STEP_MS = 5
-
 /** How long after a failed subscription the next one is tried. */
 export const RESUBSCRIBE_AFTER_MS = 30_000
 
@@ -164,6 +161,11 @@ export interface PresenceState {
   waiting: number
   /** Whether the server is stopping: nothing is said or told from then on. */
   stopped: boolean
+  /**
+   * The writes waiting for this server's next news (a word out, back or
+   * failed, a turn, the stop): each is woken once, inline, and looks again.
+   */
+  wakers: Set<() => void>
 }
 
 /** Whether `later` is at least `ms` after `earlier`, on both clocks. */
@@ -239,6 +241,7 @@ export const newRun = (handles: ServerPresenceHandles): PresenceRun => {
       retirementTold: false,
       waiting: 0,
       stopped: false,
+      wakers: new Set(),
     },
     mono,
     moment: () => ({ mono: mono(), wall: wall() }),

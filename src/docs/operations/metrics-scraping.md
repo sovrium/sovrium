@@ -48,15 +48,38 @@ Only a `GET` with `Authorization: Bearer <token>`. Every other request, includin
 
 HTTP requests, database queries, automation runs and AI calls, the same instruments the OTLP push carries. Names follow Prometheus conventions: `http_server_request_count_total`, `http_server_request_duration_bucket`, `db_query_duration_count`. The answer is `text/plain; version=0.0.4` and never cached.
 
-Labels are bounded: `method`, `route`, `status`, `operation`, `table`, `automation`, `provider`, `model`, `type`, and `le` on a bucket. `route` is the template (`/api/tables/:tableId/records/:recordId`), never the address. No user, record, query string or secret appears.
+The server's own health is there too, in bytes and seconds:
+
+| Series                              | What it is                                                                                                       |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `process_memory_rss`                | Resident memory, what a memory limit counts                                                                      |
+| `runtime_heap_size`                 | The JavaScript heap kept after the last collection                                                               |
+| `runtime_heap_capacity`             | The heap the runtime has reserved                                                                                |
+| `process_cpu_time_total{state}`     | CPU seconds, `user` and `system`                                                                                 |
+| `runtime_gc_cpu_time_total`         | CPU seconds of the garbage collector (Linux only)                                                                |
+| `runtime_eventloop_delay{quantile}` | How late the server got back to waiting work over the last minute, at `0.5`, `0.9`, `0.99` and `1` (the longest) |
+
+Labels are bounded: `method`, `route`, `status`, `operation`, `table`, `automation`, `provider`, `model`, `type`, `state`, `quantile`, and `le` on a bucket. `route` is the template (`/api/tables/:tableId/records/:recordId`), never the address. No user, record, query string or secret appears.
 
 :::details Reading the counters
 
 - A non-standard request method is recorded as `_OTHER`. So is a `model` other than the one the instance is configured with.
 - HTTP request counters run only while the endpoint or the OTLP metrics push is on, so they start from zero when you turn the endpoint on. Database, automation and AI counters always run.
 - Requests to the endpoint itself are not counted.
+- The memory, CPU and event-loop figures are read at each scrape, and every few seconds for the OTLP push. With both off, nothing samples them.
 
 :::
+
+## Spotting a leak
+
+A leak shows as `runtime_heap_size` climbing across days at a steady load, with `process_memory_rss` following it toward the limit. A saturated server shows `runtime_eventloop_delay{quantile="0.99"}` rising above a few hundred milliseconds. On Linux, `rate(runtime_gc_cpu_time_total[5m])` also takes a growing share of `rate(process_cpu_time_total[5m])`.
+
+```promql
+deriv(runtime_heap_size[6h]) > 0                    # the heap keeps growing
+runtime_eventloop_delay{quantile="0.99"} > 0.5      # requests are waiting
+```
+
+When the heap climbs, take a heap snapshot before restarting, so the cause can be found: see **Heap Snapshots**.
 
 ## One page's timing in the browser
 
