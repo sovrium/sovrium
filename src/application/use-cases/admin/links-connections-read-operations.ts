@@ -54,7 +54,9 @@ import {
   adminLinksListQuerySchema,
   adminLinksListResponseSchema,
 } from '@/domain/models/api/admin/links'
+import { SEARCH_TERM_MAX_LENGTH } from '@/domain/models/api/search-term'
 import { serverNow } from '@/domain/models/process-env/dev-clock'
+import { withTextBounds } from './admin-read-bounds'
 import type { AdminReadOperation } from '@/application/use-cases/admin/admin-read-operation'
 
 /**
@@ -81,7 +83,11 @@ const isTrueFlag = (value: unknown): boolean => value === true || value === 'tru
  * coercion would turn an explicit opt-OUT into an opt-in and quietly surface
  * deleted links.
  */
-const decodeLinksQuery = (raw: Readonly<Record<string, unknown>>) =>
+/** The search and the tag a links list narrows by: the 200 characters every console search takes. */
+const LINKS_QUERY_BOUNDS = { q: SEARCH_TERM_MAX_LENGTH, tag: SEARCH_TERM_MAX_LENGTH } as const
+
+/** The catalog query, once its bounds are checked. */
+const decodeBoundedLinksQuery = (raw: Readonly<Record<string, unknown>>) =>
   Option.match(Schema.decodeOption(adminLinksListQuerySchema)(raw), {
     onNone: () =>
       ({
@@ -165,7 +171,7 @@ const linksList = defineAdminRead<LinkCatalogQuery>({
   },
   subject: 'links catalog',
   http: { conditional: {} },
-  decode: decodeLinksQuery,
+  decode: withTextBounds(LINKS_QUERY_BOUNDS, decodeBoundedLinksQuery),
   // No admin audit event: the links catalog route has never written one.
   read: (app, query) =>
     Effect.gen(function* () {

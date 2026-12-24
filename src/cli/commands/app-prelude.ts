@@ -121,6 +121,8 @@ export const applyDatabaseMigrations = async (
   options: {
     readonly allowDestructive?: boolean
     readonly authoredTableIds?: AuthoredTableIds
+    /** Called with the keys of the files a destructive drop owed a delete. */
+    readonly onDroppedFiles?: (keys: readonly string[]) => void
   } = {}
 ): Promise<void> => {
   const { parseDatabaseDialectConfig } =
@@ -192,7 +194,8 @@ const describePlanCause = (cause: unknown): string =>
 
 export const planDatabaseRefusals = async (
   app: App,
-  authoredTableIds: AuthoredTableIds
+  authoredTableIds: AuthoredTableIds,
+  env: Readonly<Record<string, string | undefined>> = process.env
 ): Promise<DatabasePlanOutcome> => {
   const { parseDatabaseDialectConfig } =
     await import('@/domain/models/process-env/database/database-dialect')
@@ -205,7 +208,7 @@ export const planDatabaseRefusals = async (
   // than only summarised into a sentence (standing rule E6).
   // Awaited by the reload pre-flight, which is no command: the run stays here.
   return Effect.runPromise(
-    planConfigTableChanges(app, parseDatabaseDialectConfig(process.env), { authoredTableIds }).pipe(
+    planConfigTableChanges(app, parseDatabaseDialectConfig(env), { authoredTableIds }).pipe(
       Effect.map((changes): DatabasePlanOutcome => ({
         kind: 'planned',
         refusals: changes.flatMap((change) => change.refusals),

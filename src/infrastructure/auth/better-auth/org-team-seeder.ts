@@ -27,7 +27,7 @@
  * idempotent membership upsert.
  */
 
-import { and, eq } from 'drizzle-orm'
+import { and, eq, ne } from 'drizzle-orm'
 import {
   authMembersTable,
   authOrganizationsTable,
@@ -199,6 +199,28 @@ export const ensureOwnerMembership = async (db: PortableDb, userId: string): Pro
     .set({ role: 'owner' })
     .where(and(eq(members.userId, userId), eq(members.organizationId, SOVRIUM_ORGANIZATION_ID)))
   logDebug(`[org-team-seeder] Membership raised to owner for ${userId}`)
+}
+
+/**
+ * Make an account that no longer administers the app a plain `member` of the
+ * organization, the counterpart of {@link ensureOwnerMembership}: a demoted
+ * administrator keeps no `owner` row, so the organisation no longer names her
+ * as one. A no-op when she holds no row or is already a member.
+ */
+export const ensurePlainMembership = async (db: PortableDb, userId: string): Promise<void> => {
+  const members = authMembersTable()
+  const lowered = await db
+    .update(members)
+    .set({ role: 'member' })
+    .where(
+      and(
+        eq(members.userId, userId),
+        eq(members.organizationId, SOVRIUM_ORGANIZATION_ID),
+        ne(members.role, 'member')
+      )
+    )
+    .returning({ id: members.id })
+  if (lowered.length > 0) logDebug(`[org-team-seeder] Membership lowered to member for ${userId}`)
 }
 
 /**

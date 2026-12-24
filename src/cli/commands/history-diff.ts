@@ -32,6 +32,7 @@ import { printLine } from '@/infrastructure/logging/cli-output'
 import { readRegularFile } from './config-history-copy'
 import { formatRecordedAt, jsonOut } from './config-history-versions'
 import { historyRefusal, keptVersions, pickVersion, say } from './history'
+import { livePathOf, versionListedFolders } from './history-shared-files'
 import { isTypeScriptRoot, textDiffLines } from './history-text-diff'
 import { outsideRefs } from './history-version-refs'
 import type { KeptVersion } from './config-history-store'
@@ -87,15 +88,12 @@ const comparisonLines = (
  * read here (regular files only), and a path the version holds no plain file at
  * reads as empty, so the loader never opens anything itself.
  */
-const versionOverlay = async (version: KeptVersion) => {
+const versionOverlay = async (version: KeptVersion, placed: Placement) => {
   const texts = new Map(
     await Promise.all(
       version.files.map(async (file) => {
         const bytes = await readRegularFile(join(version.directory, file))
-        return [
-          resolve(version.directory, file),
-          Buffer.from(bytes ?? []).toString('utf-8'),
-        ] as const
+        return [placed.pathOf(file), Buffer.from(bytes ?? []).toString('utf-8')] as const
       })
     )
   )
@@ -105,10 +103,39 @@ const versionOverlay = async (version: KeptVersion) => {
   return (absolutePath: string): string => texts.get(absolutePath) ?? ''
 }
 
+/** Where a version's files stand while it is read, and its root among them. */
+interface Placement {
+  readonly rootFile: string
+  readonly pathOf: (file: string) => string
+}
+
+/**
+ * A version is read from its own folder. One whose root lists shared folders
+ * is read at the project's paths instead, each shared copy standing at its
+ * folder's place, since the listed folders are judged where they live.
+ */
+const versionPlacement = async (version: KeptVersion, root: string): Promise<Placement> => {
+  const folders = await versionListedFolders(version.directory, root)
+  const { project } = version
+  if (folders.length === 0 || project === undefined) {
+    return {
+      rootFile: join(version.directory, root),
+      pathOf: (file) => resolve(version.directory, file),
+    }
+  }
+  return { rootFile: join(project, root), pathOf: (file) => livePathOf(folders, project, file) }
+}
+
 /** A version diff refuses: one whose `$ref` leaves it. */
 const requireInsideRefs = (version: KeptVersion, ref: string): Effect.Effect<void, CliStop> =>
   Effect.flatMap(
-    fromAsyncValue(() => outsideRefs(version.directory, version.files)),
+    fromAsyncValue(async () =>
+      outsideRefs(
+        version.directory,
+        version.files,
+        await versionListedFolders(version.directory, version.root)
+      )
+    ),
     (outside) =>
       outside[0] === undefined
         ? Effect.void
@@ -125,8 +152,9 @@ const readVersion = (version: KeptVersion, ref: string): Effect.Effect<Snapshot,
     try: async () => {
       if (version.root === undefined) throw new Error('it holds no root config file')
       const { loadSchemaGraphFromFile } = await lazyImportSchema()
-      const loaded = await loadSchemaGraphFromFile(join(version.directory, version.root), {
-        readFile: await versionOverlay(version),
+      const placed = await versionPlacement(version, version.root)
+      const loaded = await loadSchemaGraphFromFile(placed.rootFile, {
+        readFile: await versionOverlay(version, placed),
       })
       return loaded.config as Snapshot
     },

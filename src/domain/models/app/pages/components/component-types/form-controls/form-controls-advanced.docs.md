@@ -1,147 +1,71 @@
 # Date, Range & Record Controls
 
-> The four remaining form controls: slider, date-picker, date-range-picker and record-picker.
+> `slider`, `date-picker` and `date-range-picker` take a number, a date or a period; any control narrows the page's data with `publishes`.
 
-These controls take values a text box handles badly: a number on a scale, a date, a period, a linked record, a rating and a signature. Any of them can also narrow the data on the page.
+Use when the person asks: "a slider to filter deals by amount", "pick the period for the dashboard", "add a this-quarter shortcut", "a date field for the closing date".
+
+## Operation
+
+No operation ships for this yet: edit the config below.
+
+## Config
 
 ```yaml
-components:
-  - { type: slider, min: 0, max: 100, step: 5, showValue: true, props: { name: score } } # defaultValue: a number, or a pair
-  - { type: date-picker, datePickerMode: range, props: { name: stay } } # datePickerMode, not mode
+tables:
+  - name: deals
+    fields:
+      - { id: 1, name: title, type: single-line-text }
+      - { id: 2, name: amount, type: currency, currency: EUR }
+      - { id: 3, name: closing, type: date }
+pages:
+  - name: pipeline
+    path: /pipeline
+    components:
+      - type: slider
+        min: 0
+        max: 100000
+        showValue: true
+        publishes: { bindTo: deals, field: amount, operator: lte } # sent on release
+      - type: date-range-picker
+        label: Period
+        name: period # submits 2026-09-01/2026-09-30
+        months: 2 # one or two calendars
+        presets: [today, this-month, this-quarter] # omit for none
+        publishes: { bindTo: deals, field: closing } # both ends included
+      - { type: date-picker, datePickerMode: single, props: { name: due } } # datePickerMode, not mode
+      - type: table
+        dataSource: { table: deals, bindTo: deals, sharedFilter: {} }
+        columns: [{ field: title, label: Title }]
 ```
-
-Reference: shadcn/ui Slider. Reference: shadcn/ui Date Picker.
 
 <!-- sovrium:options type:slider -->
 
 <!-- sovrium:options type:date-picker -->
 
-## `date-range-picker`
-
-A period, with two calendars and presets resolved against today's date. Reach for `date-picker` with `datePickerMode: range` when you want one calendar and no presets.
-
-```yaml
-components:
-  - type: date-range-picker
-    label: Period
-    name: period # submits one value: 2026-09-01/2026-09-30
-    value: 2026-09-01/2026-09-30
-    months: 2 # one or two calendars
-    presets: [today, last-7-days, this-month, last-month] # omit for no preset column
-```
-
-The presets are `today`, `yesterday`, `last-7-days`, `last-30-days`, `this-month`, `last-month`, `this-quarter`, `last-quarter`, `this-year` and `last-year`. Each resolves when the panel opens, so a bookmarked dashboard shows the current quarter.
-
-:::details When a period value is refused
-
-A preset name in `value` is refused: `value` takes dates (`2026-09-01/2026-09-30`), and presets go in `presets`.
-
-:::
-
 <!-- sovrium:options type:date-range-picker -->
 
-## `record-picker`
+## Constraints on `slider`
 
-Search another table and link the row you find, by the column that names it. Reach for `record-picker` when no `relationship` column draws one for you: in a filter bar, a panel, a step writing elsewhere.
+- It is drawn at its value on the server, so it does not jump when its script loads. A `defaultValue` past `min` or `max` starts at that end.
+- A pair `defaultValue: [20, 80]` draws two thumbs that never cross. Named, it submits both ends under its name, low first. `publishes: { bindTo, field }` keeps the records from the low end to the high end, both included.
+- Refused: a pair written backwards, such as `[80, 20]` (swap the ends); a pair with `operator` in `publishes` (drop `operator`); a range publisher on a one-thumb slider (give `defaultValue` a pair, or add `operator`).
+- Reference: shadcn/ui Slider.
 
-```yaml
-tables:
-  - name: companies
-    fields:
-      - { name: name, type: single-line-text }
-      - { name: city, type: single-line-text }
-pages:
-  - name: Company picker
-    path: /companies/pick
-    components:
-      - type: record-picker
-        dataSource:
-          table: companies
-          displayField: name # searched and shown; without it, the picker searches by id
-          filter: [{ field: city, operator: eq, value: Lyon }] # applied on the server
-          pageSize: 20 # the default; at most 100
-        allowCreate: true # absent for a reader who cannot insert
-```
+## Constraints on dates
 
-`multiple` links several records as chips, capped by `maxLinked`. `readOnly` shows the link with no search box.
+- A `date-picker` button shows the date, else its `placeholder`, else "Pick a date" in the page language. Its `label` is for screen readers only. Reference: shadcn/ui Date Picker.
+- `date-picker` with `datePickerMode: range` gives one calendar, no presets; `date-range-picker` gives presets resolved against today.
+- The presets are `today`, `yesterday`, `last-7-days`, `last-30-days`, `this-month`, `last-month`, `this-quarter`, `last-quarter`, `this-year` and `last-year`. Each resolves when the panel opens, so a bookmarked dashboard shows the current quarter.
+- Refused: a preset name in `value`. `value` takes dates (`2026-09-01/2026-09-30`); presets go in `presets`.
+- A calendar starts its week where the page language does; `weekStartsOn: 1` starts it on Monday, as on `calendar`.
 
-<!-- sovrium:options type:record-picker depth=3 -->
+## Constraints on `publishes`
 
-## `rating`
+- It sends a control's value to the data components on the same channel (`dataSource.bindTo` with `sharedFilter: {}`). `{ bindTo, param }` sends a param (`url: true` keeps it in the address); `{ bindTo, field, operator }` adds a condition, ANDed with the others.
+- A select publishes its value, or values comma-joined; a multiple `toggle-group` with `operator: in` keeps any of the pressed values. A `switch` or `toggle` adds its condition while on (comparing `value`, default `true`). A `date-range-picker` can also send `params: { from, to }`. Clearing a control withdraws its value.
+- `sovrium validate` warns on a channel listened to and never published on, or the reverse (check `bindTo`), and on an export button, named by its label, reading a channel nothing on its page publishes on.
+- Search boxes and rows: **Filter Controls on a Page**. Links: **Record Picker**. Stars: **Rating and Signature Controls**.
 
-A row of stars that reads a `rating` field, and inside a form writes it as a whole number. Stars come from `max`, else the field's `max`, else five. `allowHalf` rounds a read-only average to half stars.
+## Prove it live
 
-```yaml
-- { type: rating, field: satisfaction, max: 5 }
-```
-
-<!-- sovrium:options type:rating -->
-
-## `signature-pad`
-
-The control that writes a `signature` field. The signer reads `statement`, draws or types their name (`allowTyped`, on by default), and presses Sign. Reference: shadcn/ui Button, Item.
-
-```yaml
-- type: signature-pad
-  field: acceptance
-  statement: I accept the quote of $record.total.
-```
-
-The server stores the image, the signer, the time and the statement as read, so a later config edit cannot change what was signed. A signed field shows "Signed by … on …".
-
-On a signing flow's page, the pad signs as the person the link was sent to, with the statement frozen when the request was sent. She may decline, with a reason, and the flow may ask for a six-digit code first.
-
-:::details When a signature is refused
-
-- The signer must be signed in and allowed to write the field.
-- A statement that no longer matches what was read is refused.
-- A field is signed once; afterwards the pad shows no well.
-
-:::
-
-<!-- sovrium:options type:signature-pad -->
-
-## Narrowing data from a control
-
-`publishes` sends a control's value to the data components on the same channel (`dataSource.bindTo` with `sharedFilter: {}`, see **Data Binding**). `{ bindTo, param }` sends a request param; `{ bindTo, field, operator }` adds a condition, ANDed with the others.
-
-```yaml
-name: my-app
-tables:
-  - id: 1
-    name: deals
-    fields:
-      - { id: 1, name: title, type: single-line-text }
-      - { id: 2, name: stage, type: single-select, options: [lead, won, lost] }
-      - { id: 3, name: amount, type: currency, currency: EUR }
-      - { id: 4, name: closing, type: date }
-pages:
-  - name: Pipeline
-    path: /pipeline
-    components:
-      - type: search-input
-        placeholder: Search deals
-        publishes: { bindTo: deals, param: q, url: true } # url keeps it in the address
-      - type: toggle-group
-        toggleType: multiple
-        options: [{ value: lead, label: Lead }, { value: won, label: Won }]
-        publishes: { bindTo: deals, field: stage, operator: in } # any of the pressed values
-      - type: slider
-        min: 0
-        max: 100000
-        publishes: { bindTo: deals, field: amount, operator: lte } # sent on release
-      - type: date-range-picker
-        publishes: { bindTo: deals, field: closing } # both ends included
-      - type: table
-        dataSource: { table: deals, bindTo: deals, sharedFilter: {} }
-        columns: [{ field: title, label: Title }, { field: stage, label: Stage }]
-```
-
-A select publishes its value, or values comma-joined. A `switch` or `toggle` adds its condition while on (comparing `value`, default `true`). A `date-range-picker` can also send `params: { from, to }`. Clearing a control withdraws its value.
-
-:::details When `sovrium validate` warns about a channel
-
-- A channel a data component listens to and no control publishes on, or the reverse. Check the spelling of `bindTo`.
-- An export button reading a channel nothing on its page publishes on, named by its label.
-
-:::
+Open `/pipeline` and drag the slider to 50,000: on release, the table keeps only deals up to that amount, without a reload.

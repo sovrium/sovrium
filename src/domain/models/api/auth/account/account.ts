@@ -20,6 +20,7 @@ import {
   accountExportAiMemberUsageSchema,
   accountExportApprovalAnswersField,
   accountExportConnectedAppsField,
+  accountExportEngineSectionFields,
   accountExportFormClockSchema,
   accountExportHeldElsewhereField,
   accountExportNotificationPreferenceSchema,
@@ -637,6 +638,8 @@ export const accountExportResponseSchema = Schema.Struct({
   heldElsewhere: accountExportHeldElsewhereField,
   recordShares: accountExportRecordSharesField,
   connectedApps: accountExportConnectedAppsField,
+  // Her organisation, groups, invitations, OAuth clients, changes, comments, files and grants.
+  ...accountExportEngineSectionFields,
 }).annotate({ identifier: 'AccountExportResponse' })
 
 // ============================================================================

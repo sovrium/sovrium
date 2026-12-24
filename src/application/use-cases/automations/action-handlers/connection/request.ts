@@ -324,14 +324,14 @@ export const buildOperationRequest = (input: {
   }
 }
 
-/** Read a dot path (`meta.next_page`) out of a decoded body. */
+/** Read a dot path (`meta.next_page`) out of a decoded body: the fields it holds itself. */
 export const readDotPath = (value: unknown, path: string): unknown =>
   path
     .split('.')
     .filter((segment) => segment !== '')
     .reduce<unknown>(
       (current, segment) =>
-        current !== null && typeof current === 'object'
+        current !== null && typeof current === 'object' && Object.hasOwn(current, segment)
           ? (current as Record<string, unknown>)[segment]
           : undefined,
       value

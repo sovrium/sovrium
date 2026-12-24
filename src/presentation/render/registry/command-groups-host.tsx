@@ -8,6 +8,7 @@
 import { serializeJsonForScript } from '@/domain/kernel/sanitize/json-script-serialization'
 import { resolveTranslationPattern } from '@/domain/models/app/languages/translation-resolver'
 import { resolveLucideIconNode } from '../elements/lucide-resolver'
+import { commandPaletteClasses } from './command-palette-classes'
 import type { ComponentDispatchConfig } from './component-dispatch-config'
 import type { ReactElement } from 'react'
 
@@ -53,13 +54,14 @@ const authoredGroupsPayload = (
  */
 function renderGroupsPalette(
   groups: ReturnType<typeof authoredGroupsPayload>,
-  hints: Readonly<Record<string, string>>
+  hints: Readonly<Record<string, string>>,
+  classes: ReturnType<typeof commandPaletteClasses>
 ): ReactElement {
   return (
     <div
       data-island-deferred="command"
       data-component-type="command"
-      data-island-props={serializeJsonForScript({ groups, hints })}
+      data-island-props={serializeJsonForScript({ groups, hints, classes })}
       className="hidden"
     >
       <span className="sr-only" />
@@ -82,5 +84,7 @@ export const renderAuthoredGroups = (
   hints: Readonly<Record<string, string>>
 ): ReactElement | undefined => {
   const groups = authoredGroupsOf(config)
-  return groups === undefined ? undefined : renderGroupsPalette(groups, hints)
+  return groups === undefined
+    ? undefined
+    : renderGroupsPalette(groups, hints, commandPaletteClasses(config))
 }

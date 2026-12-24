@@ -197,7 +197,7 @@ export const INLINE_TOAST_POLICY_RUNTIME = `
     installToastEscapeDismiss();
   }
 
-  function showToast(message, variant, duration) {
+  function showToast(message, variant, duration, title) {
     if (!message) return;
     var container = ensureToastContainer();
     var toast = document.createElement('div');
@@ -220,13 +220,23 @@ export const INLINE_TOAST_POLICY_RUNTIME = `
       toast.setAttribute('role', 'status');
       toast.setAttribute('aria-live', 'polite');
     }
-    // The message keeps a node of its own on every renderer, so a caller can
-    // address it without knowing which one built the toast, and so a dismiss
-    // control beside it does not join the toast's own textContent.
-    var messageSpan = document.createElement('span');
-    messageSpan.setAttribute('data-toast-message', '');
-    messageSpan.textContent = message;
-    toast.appendChild(messageSpan);
+    // The tone's icon (painted by the stylesheet, hidden from assistive
+    // technology), the title, then the message, each with its part's classes
+    // from design.components.toast. The message keeps a node of its own on
+    // every renderer, so a caller can address it without knowing which one
+    // built the toast, and so a dismiss control beside it does not join the
+    // toast's own textContent.
+    function part(name, text) {
+      var span = document.createElement('span');
+      span.setAttribute('data-slot', 'toast-' + name);
+      var classes = root.getAttribute('data-toast-class-' + name);
+      if (classes) span.setAttribute('class', classes);
+      span.textContent = text || '';
+      return toast.appendChild(span);
+    }
+    part('icon').setAttribute('aria-hidden', 'true');
+    if (title) part('title', title);
+    part('description', message).setAttribute('data-toast-message', '');
 
     var dismissAfter = resolveToastDismissal(duration, variant);
     // A toast that never expires carries the way out, and only that one: a

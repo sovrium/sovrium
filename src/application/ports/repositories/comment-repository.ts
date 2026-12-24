@@ -6,6 +6,7 @@
  */
 
 import { Context } from 'effect'
+import type { NewCommentAttachment } from './comment-attachment-repository'
 import type { UserMetadataWithOptionalImage } from '@/application/ports/contracts/user-metadata'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { DatabaseError } from '@/domain/errors'
@@ -28,6 +29,8 @@ export interface CommentWithUser {
   readonly guestEmail: string | null
   /** Stored moderation status — the truth every read reports. */
   readonly status: 'approved' | 'pending' | 'rejected'
+  /** The app itself wrote it (`actor: 'system'`): drawn under the app's name. */
+  readonly postedByApp: boolean
 }
 
 /**
@@ -66,6 +69,8 @@ export interface ListedComment {
   readonly guestEmail?: string | null
   /** Stored moderation status (an admin's list carries every status). */
   readonly status: 'approved' | 'pending' | 'rejected'
+  /** The app itself wrote it (`actor: 'system'`): drawn under the app's name. */
+  readonly postedByApp?: boolean
 }
 
 /**
@@ -111,6 +116,8 @@ export class CommentRepository extends Context.Service<
        * author account and no guest identity (an automation's comment).
        */
       readonly actor?: 'session' | 'system'
+      /** The files stored for it, written with it in one transaction, or neither is. */
+      readonly attachments?: readonly NewCommentAttachment[]
     }) => Effect.Effect<
       {
         readonly id: string
@@ -123,6 +130,7 @@ export class CommentRepository extends Context.Service<
         readonly createdAt: Date
         readonly guestName: string | null
         readonly guestEmail: string | null
+        readonly postedByApp: boolean
       },
       DatabaseError
     >
@@ -277,6 +285,17 @@ export class CommentRepository extends Context.Service<
        */
       readonly includeAllStatuses?: boolean
       readonly ownPending?: boolean
+    }) => Effect.Effect<number, DatabaseError>
+
+    /**
+     * A record's PUBLISHED comments: approved and not deleted, under every key
+     * of its table. The same number for every reader, whatever she wrote or
+     * moderates — unlike `getCount`, which mirrors one reader's list. Read by
+     * the same summary read the page draws a comment count with.
+     */
+    readonly countPublished: (config: {
+      readonly tableKeys: readonly string[]
+      readonly recordId: string
     }) => Effect.Effect<number, DatabaseError>
 
     /**

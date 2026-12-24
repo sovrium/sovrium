@@ -19,28 +19,29 @@ import type { Table } from '@/domain/models/app/tables'
  * relative date (`$today`, `$now-1h`) read against the server's clock, through
  * the one resolution a view's filters take, and a value that claims to be one
  * and is not matching no related record. A day token on a moment field of the
- * RELATED table (`relatedFields`, required so a door cannot forget them) is
- * the instant its day begins in the instance zone. The read view computes the
+ * RELATED table (`relatedTable`, required so a door cannot forget it) is the
+ * instant its day begins in the instance zone, and a condition on its
+ * many-to-many field reads the links as stored. The read view computes the
  * same filter against the database's clock; the request-time narrowing that
  * recounts and re-reads for one reader goes through here, so both agree.
  */
 export const relationalFilterAsOfRead = (
   filters: unknown,
-  relatedFields: Table['fields']
+  relatedTable: Pick<Table, 'name' | 'fields'>
 ): Effect.Effect<QueryFilterNode, never, never> =>
   Effect.gen(function* () {
     const env = yield* ProcessEnv
     const clock = relativeDateClockAt(serverNow(env), instanceZoneId(env))
-    return viewFiltersForReader(filters, undefined, clock, relatedFields) as QueryFilterNode
+    return viewFiltersForReader(filters, undefined, clock, relatedTable) as QueryFilterNode
   }).pipe(Effect.withSpan('tables.relational-filter-as-of-read'))
 
 /** {@link relationalFilterAsOfRead} for a link that may declare no `filters`: none then. */
 export const linkFiltersAsOfRead = (link: {
   readonly filters?: unknown
-  readonly relatedTable: Pick<Table, 'fields'>
+  readonly relatedTable: Pick<Table, 'name' | 'fields'>
 }): Effect.Effect<QueryFilterNode | undefined, never, never> =>
   Effect.gen(function* () {
     return link.filters === undefined
       ? undefined
-      : yield* relationalFilterAsOfRead(link.filters, link.relatedTable.fields)
+      : yield* relationalFilterAsOfRead(link.filters, link.relatedTable)
   }).pipe(Effect.withSpan('tables.link-filters-as-of-read'))

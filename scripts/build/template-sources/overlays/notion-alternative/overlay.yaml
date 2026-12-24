@@ -1,0 +1,21 @@
+# The self-hosted alternative to an all-in-one team workspace: a wiki of nested pages,
+# and linked tables for projects, tasks and meeting notes, each with a table, a
+# board, a timeline, a calendar or a gallery, and a drawer that opens a record
+# with its body text and the records that link to it. It has its own tree: no
+# archetype, the shell and the sign-in written out here.
+archetype: none
+name: 'Notion alternative'
+description: 'Larkspur Labs: a wiki, projects, tasks and meeting notes in one app.'
+category: workspace
+topics: ['sovrium', 'template', 'self-hosted', 'workspace', 'wiki', 'projects', 'mcp']
+importFrom: [notion]
+replaces: [docs-site, knowledge-base, intranet, mcp-server, projects]
+formerly: [notion]
+jobs:
+  need: plan
+  en:
+    name: 'Projects and notes'
+    does: 'Keep projects, tasks, meeting notes and a wiki together.'
+  fr:
+    name: 'Projets et notes'
+    does: 'Garde au même endroit projets, tâches, comptes rendus et wiki.'

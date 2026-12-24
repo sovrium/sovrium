@@ -279,7 +279,15 @@ function HoverOverlay({
             />
           )
         }
-        return undefined
+        return (
+          <GalleryBodyChild
+            key={`overlay-${String(index)}`}
+            child={child}
+            record={record}
+            index={index}
+            classes={CARD_CHILD_CLASSES}
+          />
+        )
       })}
     </div>
   )

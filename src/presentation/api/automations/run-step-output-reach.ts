@@ -53,7 +53,7 @@ import { isAdminEquivalent } from '@/domain/models/app/auth/roles/role'
 import { flattenActions, type StepAction } from '@/domain/models/app/automations/step-read-service'
 import { templateFeed } from '@/domain/models/app/automations/template-feed-service'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
-import { runErrorWithClientError, stepsWithClientErrors } from './run-client-error'
+import { attemptsOfSteps, runErrorWithClientError, stepsWithClientErrors } from './run-client-error'
 import { nestedWithClientErrors, publishedNestedSteps, withheldStep } from './run-nested-steps'
 import type { PersistedRun } from '@/application/ports/repositories/automations/automation-run-repository'
 import type { Reader } from '@/application/use-cases/automations/run-record-reach'
@@ -254,6 +254,8 @@ export const runDetailAsSeenByCaller = <
     return {
       ...withRunErrorPainted(runErrorWithClientError(detail, judged.steps), lines),
       steps,
+      // The attempt history is the shown steps' own: painted, or gone with a withheld step.
+      ...('attempts' in detail ? { attempts: attemptsOfSteps(steps) } : {}),
       triggerData: triggerDataFor(app, { caller, verdict, judged }, detail.triggerData),
       ...(isWhole(verdict) ? {} : { error: null }),
     }

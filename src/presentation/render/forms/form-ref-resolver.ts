@@ -108,6 +108,8 @@ function asFormRefComponent(component: Component): FormRefComponent | undefined 
  */
 export interface FormRefExpansionContext {
   readonly parentRecord?: Readonly<Record<string, unknown>>
+  /** The table `parentRecord` was read from (`hostRecordTableOf`), when known. */
+  readonly parentTable?: string
   /**
    * The current request session, used to drop embedded `formRef`s that a
    * `when`/`roles` visibility gate hides from this session. When omitted, no

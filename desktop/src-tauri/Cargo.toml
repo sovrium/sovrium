@@ -1,6 +1,6 @@
 [package]
 name = "sovrium-desktop"
-version = "0.50.0"
+version = "0.51.0"
 description = "The Sovrium desktop shell — a native window and tray supervising the Sovrium binary as a sidecar."
 authors = ["ESSENTIAL SERVICES"]
 edition = "2021"
@@ -18,8 +18,17 @@ publish = false
 name = "sovrium_desktop_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+[features]
+# The `@desktop-bundle` test tier's scripted-UI driver (`src/scripted_ui.rs`,
+# ADR-015 A1). OFF by default and never enabled by a release or pull-request
+# build: a step file that drives the UI is a remote-control surface, so it is
+# compiled out of every shipped app. `desktop/tauri-cli.ts` refuses it in a
+# signed build and gives it its own bundle identifier.
+default = []
+scripted-ui = []
+
 [build-dependencies]
-tauri-build = { version = "2.7.4", features = [] }
+tauri-build = { version = "2.8.1", features = [] }
 
 [dependencies]
 # `tray-icon` gates the whole `tauri::tray` module. The shell's window closes to
@@ -30,7 +39,11 @@ tauri-build = { version = "2.7.4", features = [] }
 # menu-bar template. Without it the constructor does not exist at all — the
 # method is `#[cfg(any(feature = "image-ico", feature = "image-png"))]` — so
 # dropping the feature is a compile error rather than a silent fallback.
-tauri = { version = "2.12.5", features = ["tray-icon", "image-png"] }
+#
+# `unstable` gates `Window::add_child`: a window holding two webviews, the
+# panel (the shell's own page) and the app pane beside it (ADR-092, DEC-1922).
+# It adds no crate, only the multi-webview API of the runtime already here.
+tauri = { version = "2.13.1", features = ["tray-icon", "image-png", "unstable"] }
 serde = { version = "1.0.229", features = ["derive"] }
 # `preserve_order` because the shell rewrites a file it does not own: Claude
 # Desktop's MCP configuration (`claude_desktop.rs`, ADR-036 A2). Without it a
@@ -42,6 +55,10 @@ serde_json = { version = "1.0.157", features = ["preserve_order"] }
 # would make the shell's own logging break on a plugin bump it has no other
 # reason to care about.
 log = "0.4.34"
+# The app pane's website data store identifier is 16 bytes of SHA-256 over a
+# fixed tag and the app's whole id (`app_pane.rs`). Already in the tree through
+# Tauri; this pins the 0.11 line Tauri and wry use.
+sha2 = "0.11.3"
 
 # The plugin set the shell needs, registered in lib.rs. Each is paired with a
 # JS package in ../package.json at the same version — the two halves of one
@@ -52,12 +69,90 @@ log = "0.4.34"
 # process is killed before it can hand the URL to the first. See lib.rs for why
 # it must also be registered first.
 tauri-plugin-deep-link = "2.6.3"
-tauri-plugin-dialog = "2.8.4"
-tauri-plugin-log = "2.10.1"
-tauri-plugin-opener = "2.7.2"
+tauri-plugin-dialog = "2.9.0"
+tauri-plugin-log = "2.10.2"
+tauri-plugin-opener = "2.7.3"
 tauri-plugin-shell = "2.6.0"
-tauri-plugin-store = "2.5.0"
+tauri-plugin-store = "2.5.1"
 tauri-plugin-updater = "2.14.1"
+
+# The per-spawn key of the engine channel (ADR-115 D4): 32 bytes from the OS's
+# random source. Already in the tree through Tauri; named because this crate
+# calls it directly.
+getrandom = "0.3.4"
+
+# Sovrium's own model runtime (`own_runtime*.rs`, ADR-166): the bounded HTTPS
+# download of a catalogue row, the check of the runtime's Ed25519 signature, and
+# the unpacking of its archive. Every crate here is already in the tree through
+# `tauri-plugin-updater`, which downloads, verifies and unpacks the shell's own
+# updates the same way; no crate enters the lock file. `rustls` is named only to
+# install its `ring` provider, as the updater does: `reqwest` is built with
+# `rustls-no-provider` by Tauri, and a client with no provider cannot connect.
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider"] }
+rustls = { version = "0.23.46", default-features = false, features = ["ring", "std"] }
+minisign-verify = "0.3.0"
+flate2 = "1.1.11"
+tar = { version = "0.4.46", default-features = false }
+zip = { version = "9.8.2", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+# Overwrites the person's AI key in memory when it is dropped (`keys.rs`,
+# `ApiKey`) and the stdin frame that carried it (`builder.rs`). Already built
+# into the shell on every OS through rustls, zip and keyring; named because
+# this crate calls it directly.
+zeroize = "1.9.2"
+
+# The notifications of the engine's `notify` (ADR-115 D3, `notifications.rs`):
+# permission, delivery with the sending app's name as the subtitle, and the
+# click, all through UserNotifications. `tauri-plugin-notification` was dropped
+# for it: no subtitle on desktop, a permission API that answers "granted"
+# without asking, and delivery through the deprecated NSUserNotificationCenter
+# (ADR-115 M8, M10, M13). All four crates are in the tree through Tauri's macOS
+# stack; the features are the smallest set `notifications.rs` calls.
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6.2"
+objc2 = "0.6.5"
+# `NSProcessInfo`: the app pane reads the OS version from the same source wry
+# reads it from when it picks a website data store (`app_pane.rs`).
+# `NSLocale` and `NSArray`: the interface language follows the system's
+# preferred languages when the person chose none (`builders::locale`); an app
+# opened from the Finder or the Dock has no `LANG` to read. No crate is added
+# (`bitflags`, which `NSArray` needs, is already in this crate's lock entry).
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSBundle", "NSError", "NSLocale", "NSProcessInfo", "NSString"] }
+objc2-user-notifications = { version = "0.3.2", default-features = false, features = ["std", "block2", "UNNotification", "UNNotificationContent", "UNNotificationRequest", "UNNotificationResponse", "UNNotificationSettings", "UNNotificationTrigger", "UNUserNotificationCenter"] }
+# The clipboard write of the engine's `clipboard` (ADR-115 W5, `clipboard.rs`):
+# `NSPasteboard`'s `clearContents` and `setString:forType:`, nothing that reads.
+# A write-only route, chosen over `tauri-plugin-clipboard-manager` (and the
+# `arboard` crate under it), which carries reading as well; reading the
+# clipboard is deferred by the founder (ADR-115 D10). Already in the tree
+# through Tauri's macOS stack; only the feature is new.
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSPasteboard"] }
+
+# The person's own AI key, in the operating system's keychain and nowhere else
+# (DEC-1921 point 3, ADR-092 A3): never in a settings file, an app's folder,
+# an environment variable or a log. One feature per OS, the native store of
+# each: Keychain Services on macOS, the Credential Manager on Windows, the
+# Secret Service on Linux (its D-Bus client is already in the tree).
+[target.'cfg(target_os = "macos")'.dependencies.keyring]
+version = "3.6.3"
+default-features = false
+features = ["apple-native"]
+
+[target.'cfg(windows)'.dependencies.keyring]
+version = "3.6.3"
+default-features = false
+features = ["windows-native"]
+
+# The app pane's frame policy on Windows: WebView2's `FrameNavigationStarting`,
+# reached through `Webview::with_webview` (`app_pane.rs`). The versions wry
+# 0.58 already builds with; no new crate enters the lock file.
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows-core = "0.62"
+
+[target.'cfg(target_os = "linux")'.dependencies.keyring]
+version = "3.6.3"
+default-features = false
+features = ["sync-secret-service", "crypto-rust"]
 
 [target.'cfg(unix)'.dependencies]
 # For `kill(pid, SIGTERM)` and nothing else. The shell plugin's `CommandChild`
@@ -67,10 +162,29 @@ tauri-plugin-updater = "2.14.1"
 libc = "0.2.191"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+# The person's global shortcut for one of the open app's manual automations
+# (ADR-115 W5, `quick_actions_host.rs`). Registered and handled from Rust only:
+# no JS package and no capability, so no page and no shell window can register
+# or read a shortcut. Desktop-only upstream, hence this table.
+tauri-plugin-global-shortcut = "2.4.1"
 # Desktop-only by upstream's own gating; naming the target here keeps a future
 # mobile target compiling rather than failing on a plugin that has no mobile
 # implementation.
 tauri-plugin-single-instance = { version = "2.5.5", features = ["deep-link"] }
+
+[dev-dependencies]
+# The own runtime's tests sign a fake runtime archive with a throwaway Ed25519
+# key, so the real signature check runs in CI with no real key and no real
+# runtime. Already in the tree through rustls; test-only.
+ring = "0.17.14"
+base64 = "0.23.1"
+
+# Tauri's mock runtime: windows and webviews in memory, so the tests of
+# `windows_tests.rs` hold a window with an app pane beside its panel and no
+# screen. Not on Windows: that runtime pulls Tauri's menu code into the test
+# executable, whose common-controls import then stops it from starting there.
+[target.'cfg(not(windows))'.dev-dependencies]
+tauri = { version = "2.13.1", features = ["test"] }
 
 [profile.release]
 # A desktop installer is downloaded once and run for months, so size and startup

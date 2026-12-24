@@ -14,10 +14,9 @@ import { inlineStepsOf, stepReferenceOf } from './reachable-steps-service'
  * Action templates that reach themselves through `$ref`s.
  *
  * A chain of `$ref`s returning to a template it left ends, at decode and at
- * run: the repeated step is left as it is and fails when it runs. It never
- * does what its author meant, so it is warned about now, naming the templates
- * of the cycle, and refused from {@link CYCLE_REFUSED_IN}. A cycle in a branch
- * never taken runs today, which is why it is not refused at once.
+ * run: the repeated step is left as it is and would fail when it ran. It never
+ * does what its author meant, so the config is refused when it is read, naming
+ * the templates of the cycle, a cycle in a branch never taken included.
  *
  * Each group of templates reaching each other is named once, from its first
  * template in declaration order, along the shortest way back to it; the
@@ -26,9 +25,6 @@ import { inlineStepsOf, stepReferenceOf } from './reachable-steps-service'
  */
 
 type RawRecord = Readonly<Record<string, unknown>>
-
-/** The release that refuses a template cycle. */
-export const CYCLE_REFUSED_IN = '0.50.0'
 
 const nameOf = (entry: RawRecord): string => String(entry['name'] ?? '(unnamed)')
 
@@ -84,13 +80,11 @@ const cycleThrough = (
 }
 
 /**
- * One warning per cycle of action templates in a RAW config, read before it is
- * decoded: `sovrium validate` and `sovrium start` print it, and the app still
- * starts.
+ * One refusal per cycle of action templates, read on the config as written by
+ * the decode's cross-field checks: `sovrium validate`, a start and a build
+ * refuse it alike.
  */
-export const collectTemplateCycleWarnings = (
-  config: unknown
-): ReadonlyArray<{ readonly message: string }> => {
+export const collectTemplateCycleRefusals = (config: unknown): readonly string[] => {
   if (!isRecord(config)) return []
   const references = referencesOf(config)
   const declared = [...references.keys()]
@@ -108,7 +102,8 @@ export const collectTemplateCycleWarnings = (
     })
     .toSorted((a, b) => (position.get(a.first) ?? 0) - (position.get(b.first) ?? 0))
     .map((entry) => entry.cycle)
-  return cycles.map((cycle) => ({
-    message: `Action templates ${cycle.map((name) => `'${name}'`).join(' -> ')} reach each other through $ref: the repeated step fails when it runs. Remove one of these $ref steps; from ${CYCLE_REFUSED_IN} the app is refused.`,
-  }))
+  return cycles.map(
+    (cycle) =>
+      `Action templates ${cycle.map((name) => `'${name}'`).join(' -> ')} reach each other through $ref, so the repeated step would fail when it ran. Remove one of these $ref steps.`
+  )
 }

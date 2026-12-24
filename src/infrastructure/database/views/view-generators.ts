@@ -97,7 +97,7 @@ export const generateViewSQL = (
   // Column names are quoted the way the table's own columns were (a field may
   // be named `values` or `window`, key words a bare column cannot be).
   const fields = viewProjection(table, view)
-  const scope = { dialect, fields: table.fields, allTables, zone }
+  const scope = { dialect, name: table.name, fields: table.fields, allTables, zone }
   const whereClause = generateWhereClause(view.filters, scope)
   const orderByClause = generateOrderByClause(view, scope)
 

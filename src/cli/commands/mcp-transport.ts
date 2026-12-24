@@ -15,6 +15,12 @@ import {
 } from '@modelcontextprotocol/server'
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio'
 import {
+  fitOperationResult,
+  unservedToolRefusal,
+  type ToolCandidate,
+  type UnservedToolContext,
+} from '@/application/use-cases/config/config-mcp-operation-answers'
+import {
   handleConfigToolCall,
   type ConfigToolsProvider,
 } from '@/application/use-cases/config/config-mcp-tool-call'
@@ -22,8 +28,11 @@ import {
   asServedConfigTools,
   compileConfigTools,
   configToolNamedAs,
+  editOperationNamedAs,
 } from '@/application/use-cases/config/config-mcp-tools'
 import { registerSkillPrompts } from '@/cli/commands/mcp-prompts'
+import { ReadPartsLedger } from '@/cli/commands/mcp-read-parts'
+import { compactJson } from '@/domain/kernel/format/answer-window'
 import type {
   JSONRPCMessage,
   MessageExtraInfo,
@@ -167,7 +176,13 @@ export const buildStdioServer = (
   // Listed under the names every MCP transport serves (an app named
   // `@acme/crm` lists `acme_crm_config_read`); a call is mapped back below.
   const tools = asServedConfigTools(compileConfigTools(provider.appName, { writeEnabled }))
+  const unserved = unservedContext(provider.appName, writeEnabled)
+  // Every answer of this transport fits one answer's ceiling (the HTTP mount keeps its own).
+  const fitted: ConfigToolsProvider = { ...provider, answerCeiling: true }
   const queue = new ToolCallQueue()
+  // What this session served of each file it read in parts: a write of one read
+  // only in part is refused rather than truncating it.
+  const ledger = new ReadPartsLedger()
 
   server.setRequestHandler('tools/list', async () => ({ tools }) as never)
 
@@ -182,7 +197,9 @@ export const buildStdioServer = (
       !Array.isArray(params.arguments)
         ? (params.arguments as Record<string, unknown>)
         : {}
-    return queue.run(async () => dispatchToolCall(provider, toolName, args)) as never
+    return queue.run(async () =>
+      dispatchToolCall({ provider: fitted, unserved, ledger }, toolName, args)
+    ) as never
   })
 
   return server
@@ -210,7 +227,7 @@ export const buildStdioServer = (
  * classes precisely so a small piece of protocol bookkeeping can be written
  * plainly.
  */
-class ToolCallQueue {
+export class ToolCallQueue {
   private tail: Promise<unknown> = Promise.resolve()
 
   async run<T>(work: () => Promise<T>): Promise<T> {
@@ -223,30 +240,79 @@ class ToolCallQueue {
   }
 }
 
-/** JSON-RPC `Method not found` — what an unknown TOOL earns, as the SDK does for a method. */
-const METHOD_NOT_FOUND = -32_601
-
-interface StdioToolResult {
+export interface StdioToolResult {
   readonly content: ReadonlyArray<{ readonly type: 'text'; readonly text: string }>
+  /** An edit operation's refusal: a result the model reads, not a protocol error. */
+  readonly isError?: true
 }
 
+/** Served tools by their served name and the part after the app's prefix. */
+const candidatesOf = (appName: string, writeEnabled: boolean): ReadonlyArray<ToolCandidate> =>
+  compileConfigTools(appName, { writeEnabled }).map((tool) => ({
+    name: asServedConfigTools([tool])[0]?.name ?? tool.name,
+    suffix: tool.name.slice(appName.length + 1),
+  }))
+
+/** What a call to a tool this server does not serve is answered against. */
+const unservedContext = (appName: string, writeEnabled: boolean): UnservedToolContext => {
+  const served = candidatesOf(appName, writeEnabled)
+  const all = writeEnabled ? served : candidatesOf(appName, true)
+  return {
+    served,
+    withheld: all.filter((tool) => !served.some((listed) => listed.name === tool.name)),
+  }
+}
+
+/** A tool result: compact JSON, marked as an error when it is a refusal. */
+export const toolResult = (payload: unknown, isError = false): StdioToolResult =>
+  isError
+    ? { content: [{ type: 'text', text: compactJson(payload) }], isError: true }
+    : { content: [{ type: 'text', text: compactJson(payload) }] }
+
+/** A call to a tool this server does not serve: a tool error the model reads, never a protocol error. */
+export const unservedToolResult = (
+  toolName: string,
+  context: UnservedToolContext
+): StdioToolResult => toolResult(unservedToolRefusal(toolName, context), true)
+
+/** What one session dispatches a call against. */
+interface StdioSession {
+  readonly provider: ConfigToolsProvider
+  readonly unserved: UnservedToolContext
+  readonly ledger: ReadPartsLedger
+}
+
+/** A refusal as the JSON-RPC error a config tool answers. */
+const asProtocolError = (outcome: {
+  readonly code: number
+  readonly message: string
+  readonly data?: unknown
+}) => new ProtocolError(outcome.code, outcome.message, outcome.data)
+
 const dispatchToolCall = async (
-  provider: ConfigToolsProvider,
+  { provider, unserved, ledger }: StdioSession,
   toolName: string,
   args: Readonly<Record<string, unknown>>
 ): Promise<StdioToolResult> => {
+  const operation = editOperationNamedAs(provider.appName, toolName)
+  if (operation !== undefined && provider.operations !== undefined) {
+    const result = await provider.operations.run(operation, args)
+    return toolResult(fitOperationResult(result), result.status === 'refused')
+  }
   const fullName = configToolNamedAs(provider.appName, toolName, {
     writeEnabled: provider.write !== undefined,
   })
-  if (fullName === undefined) {
-    throw new ProtocolError(METHOD_NOT_FOUND, `Unknown tool: ${toolName}`)
+  if (fullName === undefined) return unservedToolResult(toolName, unserved)
+  const configTool = `${provider.appName}_config_`
+  if (fullName === `${configTool}write_file`) {
+    const refusal = await ledger.refusalFor(provider.write, args)
+    if (refusal?.kind === 'refused') throw asProtocolError(refusal)
   }
   const outcome = await handleConfigToolCall(provider, fullName, args)
-  if (outcome.kind === 'refused') {
-    // `data` rides along when there is any — bound 3's findings reach the client
-    // in `sovrium validate --json`'s vocabulary rather than as prose it would
-    // have to parse back apart.
-    throw new ProtocolError(outcome.code, outcome.message, outcome.data)
-  }
-  return { content: [{ type: 'text', text: JSON.stringify(outcome.payload, undefined, 2) }] }
+  if (fullName === `${configTool}read_file`) ledger.note(outcome, args)
+  // `data` rides along when there is any — bound 3's findings reach the client
+  // in `sovrium validate --json`'s vocabulary rather than as prose it would
+  // have to parse back apart.
+  if (outcome.kind === 'refused') throw asProtocolError(outcome)
+  return toolResult(outcome.payload)
 }

@@ -24,22 +24,40 @@
  */
 
 import { Effect, Fiber } from 'effect'
+import { outsideStatementScope } from '@/infrastructure/database/sql/statement-abandonment'
+import { recordBackgroundWork } from '@/infrastructure/telemetry/automation-work-metrics'
+import { withFreshDbCostBox } from '@/infrastructure/telemetry/db-query-counter'
+import type { BackgroundWorkKind } from '@/application/ports/services/automation-fiber-bridge'
 
 const inFlight: Set<Fiber.Fiber<unknown, unknown>> = new Set()
 
 /**
  * Run `program` as a tracked background run: its fiber is held from start to
- * exit, so a shutdown can wait for it or interrupt it.
+ * exit, so a shutdown can wait for it or interrupt it. It runs outside the
+ * statement scope of the request that started it: neither that request's
+ * reader leaving nor its deadline stops a statement of the run. Its statements
+ * count in a box of its own, recorded under `kind` when it ends, its automation
+ * runs' own statements left out (`background.work.*`). A run its request waits
+ * for (`awaited`) counts in the request's box too, so its answer counts it.
  */
 export const trackBackgroundRun = <A, E, R>(
-  program: Effect.Effect<A, E, R>
+  kind: BackgroundWorkKind,
+  program: Effect.Effect<A, E, R>,
+  awaited?: 'awaited-by-request'
 ): Effect.Effect<A, E, R> =>
   Effect.withFiber((fiber) =>
     Effect.acquireUseRelease(
       Effect.sync(() => {
         inFlight.add(fiber)
       }),
-      () => program,
+      () =>
+        outsideStatementScope(
+          withFreshDbCostBox(
+            program,
+            (cost) => recordBackgroundWork(kind, cost),
+            awaited === 'awaited-by-request'
+          )
+        ),
       () =>
         Effect.sync(() => {
           inFlight.delete(fiber)

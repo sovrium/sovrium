@@ -152,7 +152,7 @@ Every option that decides how a Sovrium app is found — page metadata, sitemaps
 | Option | Kind | What it does |
 | --- | --- | --- |
 | `sovrium docs config pages[].contentDir` | object | Collection configuration that generates one route per markdown file in a directory |
-| `sovrium docs config pages[].contentDir.directory` | string | Directory containing markdown content files |
+| `sovrium docs config pages[].contentDir.directory` | string | Directory holding the markdown files, such as 'content/docs'. Relative to the folder that holds the config, and inside it: no leading '/', no '..' segment. |
 | `sovrium docs config pages[].contentDir.slugFrom` | enum | Derive URL slug from filename (blog-post.md → blog-post) or filepath |
 | `sovrium docs config pages[].contentDir.index` | string | Slug of the index article served at the collection base path (page path minus its trailing dynamic segment). The slugged URL 301-redirects to the base path. E.g. "introduction". |
 | `sovrium docs config pages[].contentDir.include` | string | Glob pattern to filter files (e.g., *.md) |

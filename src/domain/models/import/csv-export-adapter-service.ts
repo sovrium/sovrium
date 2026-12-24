@@ -132,12 +132,12 @@ export const adaptZapierTablesCsv = (name: string, grid: Grid): TableAdapterResu
     notes: [
       note(
         `${name} (Zapier Tables download)`,
-        'A Zapier Tables download holds no field types: each column was typed from its values.',
+        'Each column of a Zapier Tables download was typed from its values.',
         'inferred types'
       ),
       note(
         `${name} linked records`,
-        'Zapier Tables writes a linked record as its display text, and the download holds one table: a linked-record column is kept as that text, not as a link.',
+        'A linked-record column is kept as the text the download holds, not as a link; the download holds one table.',
         'display text'
       ),
       note(
@@ -167,7 +167,7 @@ export const adaptWebflowCollectionCsv = (name: string, grid: Grid): TableAdapte
     notes: [
       note(
         `${name} (Webflow collection CSV)`,
-        'A Webflow collection CSV holds no field types: each column was typed from its values. Fetch the site with `sovrium import fetch webflow:<siteId>` for the typed fields.',
+        'Each column of a Webflow collection CSV was typed from its values. Fetch the site with `sovrium import fetch webflow:<siteId>` for the typed fields.',
         'inferred types'
       ),
       note(

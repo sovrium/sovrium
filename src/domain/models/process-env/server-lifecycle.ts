@@ -6,7 +6,9 @@
  */
 
 import { Schema } from 'effect'
+import { isLoopbackHostname } from '@/domain/kernel/url/loopback-host'
 import { parseUrl } from '@/domain/kernel/url/parse-url'
+import { isDesktopEnv } from './browser'
 
 /**
  * How a server binds and lives under a supervisor.
@@ -17,9 +19,11 @@ import { parseUrl } from '@/domain/kernel/url/parse-url'
  * - `SOVRIUM_STRICT_PORT` — a busy port refuses the boot instead of falling
  *   back to an OS-assigned one. Implied by a non-empty `PORT` and by systemd's
  *   `INVOCATION_ID`, so a unit file is strict without saying so.
- * - `SOVRIUM_BIND_HOST` — the interface to bind. It replaces `HOSTNAME`, a name
- *   bash sets for every interactive shell and Docker exports as the container
- *   id, which moved servers onto addresses nobody chose.
+ * - `SOVRIUM_BIND_HOST` — the interface to bind, `localhost` when unset. It
+ *   replaced `HOSTNAME`, a name bash sets for every interactive shell and
+ *   Docker exports as the container id, which moved servers onto addresses
+ *   nobody chose; `HOSTNAME` is no longer read. Under the desktop app's marker
+ *   only a loopback value is accepted.
  * - `SOVRIUM_LISTEN_UNIX` — serve HTTP on a Unix socket instead of a TCP port,
  *   for a socket-activation proxy in front. There is one listener, so it
  *   refuses to share the boot with a `PORT`.
@@ -85,7 +89,7 @@ export const ServerLifecycleEnvSchema = Schema.Struct({
     Schema.String.pipe(
       Schema.annotate({
         description:
-          'Network interface to bind (SOVRIUM_BIND_HOST): localhost or an IP literal such as 127.0.0.1, 0.0.0.0 or ::',
+          'Network interface to bind (SOVRIUM_BIND_HOST), localhost when unset: localhost or an IP literal such as 127.0.0.1, 0.0.0.0 or ::; loopback only under the desktop app',
         examples: ['0.0.0.0'],
       })
     )
@@ -195,49 +199,90 @@ const isIpv6Literal = (value: string): boolean => {
 export const isAcceptedBindHost = (value: string): boolean =>
   value.toLowerCase() === DEFAULT_BIND_HOST || isIpv4Literal(value) || isIpv6Literal(value)
 
+/** Remove the brackets an IPv6 literal may carry. */
+const unbracketed = (value: string): string => value.replace(/^\[(.*)\]$/, '$1')
+
+/**
+ * Whether a bind host is one the desktop app's engine accepts: `localhost`, an
+ * address of `127.0.0.0/8` or `::1`. The engine the desktop app starts is
+ * reached by that app alone, on this machine, so it listens on loopback only.
+ */
+const isLoopbackBindHost = (value: string): boolean =>
+  isAcceptedBindHost(value) && isLoopbackHostname(value)
+
 /**
  * Resolve `SOVRIUM_BIND_HOST` for the boot gate: unset or empty is `undefined`,
- * `localhost` or an IP literal is that value, brackets removed.
+ * `localhost` or an IP literal is that value, brackets removed. Under the
+ * desktop app's marker (`SOVRIUM_INSTALL_METHOD=desktop`) only a loopback value
+ * is accepted.
  *
  * @throws Error naming the variable and the value for anything else — a machine
  *   name pasted from `hostname` above all, which binds wherever that name
- *   happens to resolve, if it resolves at all.
+ *   happens to resolve, if it resolves at all — and, under the desktop app's
+ *   marker, for any value outside loopback.
  */
 export const parseSovriumBindHost = (env: EnvRecord): string | undefined => {
   const raw = clean(env[SOVRIUM_BIND_HOST_VAR])
   if (raw === undefined) return undefined
-  if (isAcceptedBindHost(raw)) return raw.replace(/^\[(.*)\]$/, '$1')
+  if (isDesktopEnv(env)) {
+    if (isLoopbackBindHost(raw)) return unbracketed(raw)
+    // eslint-disable-next-line functional/no-throw-statements -- a boot-time refusal: the caller turns it into a startup failure before the port binds.
+    throw new Error(
+      `${SOVRIUM_BIND_HOST_VAR} must be a loopback address under the desktop app (localhost, 127.0.0.0/8 or ::1): its engine listens on loopback only; "${raw}" is not one.`
+    )
+  }
+  if (isAcceptedBindHost(raw)) return unbracketed(raw)
   // eslint-disable-next-line functional/no-throw-statements -- a boot-time refusal: the caller turns it into a startup failure before the port binds.
   throw new Error(
     `${SOVRIUM_BIND_HOST_VAR} must be localhost or an IP address such as 127.0.0.1, 0.0.0.0 or ::; "${raw}" is not one.`
   )
 }
 
-/** The interface a server binds, and whether it came from the deprecated `HOSTNAME`. */
+/** The interface a server binds, and the `HOSTNAME` address the boot names once, if any. */
 export interface BindHost {
   readonly host: string
-  readonly fromDeprecatedHostname: boolean
+  /**
+   * The IP literal `HOSTNAME` holds while `SOVRIUM_BIND_HOST` is unset, outside
+   * the desktop app: a value written as a bind address before `HOSTNAME` was
+   * retired, which the boot names once as the `SOVRIUM_BIND_HOST` to set.
+   * `undefined` for anything else, a machine name above all: a line naming it
+   * would recommend a value the boot refuses.
+   */
+  readonly retiredHostname: string | undefined
 }
 
 /**
- * The interface to bind: `SOVRIUM_BIND_HOST`, else `HOSTNAME` — honoured for
- * the deployments that already set it, and flagged so the boot can say once
- * that it is deprecated — else `localhost`. Never throws: an invalid
- * `SOVRIUM_BIND_HOST` was already refused at boot.
+ * The IP literal in `HOSTNAME` that the boot names once, or `undefined`. Never
+ * under the desktop app, whose engine refuses every such value outside
+ * loopback, and never `localhost`, which is the default already.
+ */
+const retiredHostnameAddress = (env: EnvRecord): string | undefined => {
+  const legacy = clean(env['HOSTNAME'])
+  if (legacy === undefined || isDesktopEnv(env)) return undefined
+  if (legacy.toLowerCase() === DEFAULT_BIND_HOST || !isAcceptedBindHost(legacy)) return undefined
+  return unbracketed(legacy)
+}
+
+/**
+ * The interface to bind: `SOVRIUM_BIND_HOST`, else `localhost`. `HOSTNAME` is
+ * never read as the bind address — bash, login profiles and container runtimes
+ * all write it — and only an IP literal in it is reported, for the one boot line.
+ * Under the desktop app's marker the result is always loopback. Never throws:
+ * an invalid `SOVRIUM_BIND_HOST` was already refused at boot, and one that
+ * reaches here anyway under the desktop marker reads as `localhost`.
  */
 export const resolveBindHost = (env: EnvRecord): BindHost => {
   const declared = clean(env[SOVRIUM_BIND_HOST_VAR])
-  if (declared !== undefined) {
-    return { host: declared.replace(/^\[(.*)\]$/, '$1'), fromDeprecatedHostname: false }
+  const retiredHostname = declared === undefined ? retiredHostnameAddress(env) : undefined
+  if (declared === undefined || (isDesktopEnv(env) && !isLoopbackBindHost(declared))) {
+    return { host: DEFAULT_BIND_HOST, retiredHostname }
   }
-  const legacy = clean(env['HOSTNAME'])
-  if (legacy !== undefined) return { host: legacy, fromDeprecatedHostname: true }
-  return { host: DEFAULT_BIND_HOST, fromDeprecatedHostname: false }
+  return { host: unbracketed(declared), retiredHostname: undefined }
 }
 
-/** The one line a boot prints when it binds from `HOSTNAME`. */
-export const deprecatedHostnameNotice = (host: string): string =>
-  `[server] HOSTNAME is deprecated as the bind address; set ${SOVRIUM_BIND_HOST_VAR}=${host} instead. HOSTNAME is read only while ${SOVRIUM_BIND_HOST_VAR} is unset.`
+/** The one line a boot prints when `HOSTNAME` holds an address it no longer binds. */
+export const retiredHostnameNotice = (address: string): string =>
+  `[server] HOSTNAME is no longer read as the bind address, so the server binds ${DEFAULT_BIND_HOST}; set ${SOVRIUM_BIND_HOST_VAR}=${address} to bind ${address}.`
 
 /**
  * Resolve `SOVRIUM_LISTEN_UNIX` for the boot gate: unset or empty is

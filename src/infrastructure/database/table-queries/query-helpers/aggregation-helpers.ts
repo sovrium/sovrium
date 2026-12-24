@@ -235,12 +235,12 @@ export interface FilterLeaf {
 export type FilterNode =
   FilterLeaf | { readonly and: readonly FilterNode[] } | { readonly or: readonly FilterNode[] }
 
-const isLeaf = (node: FilterNode): node is FilterLeaf => 'field' in node && 'operator' in node
+export const isLeaf = (n: FilterNode): n is FilterLeaf => 'field' in n && 'operator' in n
 
-const isAndGroup = (node: FilterNode): node is { readonly and: readonly FilterNode[] } =>
+export const isAndGroup = (node: FilterNode): node is { readonly and: readonly FilterNode[] } =>
   'and' in node && Array.isArray((node as { readonly and?: unknown }).and)
 
-const isOrGroup = (node: FilterNode): node is { readonly or: readonly FilterNode[] } =>
+export const isOrGroup = (node: FilterNode): node is { readonly or: readonly FilterNode[] } =>
   'or' in node && Array.isArray((node as { readonly or?: unknown }).or)
 
 /**

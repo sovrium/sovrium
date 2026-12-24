@@ -1,93 +1,34 @@
 # Troubleshooting: the Sovrium App
 
-> The warnings an operating system shows on a fresh download, a window that opens on nothing, and the two places to look when a change does not appear.
+> A window that opens on nothing, a project that never starts, a change that does not appear, and an app whose two halves disagree about the version.
 
-Problems with the app's window. For the engine's own errors, see **Troubleshooting: Startup & Config**.
+Use when the person asks: "the app window is blank", "my project never starts", "I changed something and nothing happened", "the app says the versions differ".
 
-## Your operating system warns about the download
+Problems with the app's window. The operating system's warnings on a fresh download are in **Troubleshooting: the App's Download Warnings**; the engine's own errors are in **Troubleshooting: Startup & Config**.
 
-The installers are not yet signed by Apple's or Microsoft's publisher programmes, so both systems warn. Check the file's signature before you get past the warning.
+## Operation
 
-### Check the signature first
-
-Download the installer's `.sig` from the [release page](https://github.com/sovrium/sovrium/releases) into the same folder, then run, with your file's name:
+No operation ships for this yet: the fixes are settings of the app, listed below. When a change seems missing, the engine's check of the project folder is:
 
 ```bash
-printf '%s\n' '-----BEGIN PUBLIC KEY-----' 'MCowBQYDK2VwAyEAuzZiNLZgfcvphKt/migBwIh4zENL2YNZE0FWTeJaLFY=' '-----END PUBLIC KEY-----' > sovrium-release.pem
-openssl base64 -d -A -in Sovrium-mac-arm64.dmg.sig -out Sovrium-mac-arm64.dmg.sig.bin
-openssl pkeyutl -verify -pubin -inkey sovrium-release.pem -rawin -in Sovrium-mac-arm64.dmg -sigfile Sovrium-mac-arm64.dmg.sig.bin
+sovrium validate app.yaml
 ```
 
-A genuine file prints `Signature Verified Successfully`. With the GitHub CLI, `gh attestation verify <file> -R sovrium/sovrium` is a second check that the project's release workflow built it.
+## Config
 
-**If the signature does not verify, or your file has no `.sig`, do not open it.** Delete it, download it again, and report it to security@sovrium.com.
-
-:::details `openssl` cannot verify the signature
-
-The check needs OpenSSL 3. The `openssl` built into macOS is LibreSSL, which cannot verify Ed25519: run `brew install openssl@3` and use `/opt/homebrew/opt/openssl@3/bin/openssl`. On Windows, OpenSSL 3 comes with Git for Windows.
-
-:::
-
-### macOS: "cannot be opened because the developer cannot be verified"
-
-Once the signature has verified, open the app once from the context menu:
-
-1. Open the `.dmg` and drag Sovrium to your Applications folder.
-2. In Applications, **right-click** Sovrium and choose **Open**.
-3. Confirm at the prompt.
-
-After that Sovrium opens normally. If you were already refused, **Open Anyway** in System Settings → Privacy & Security does the same.
-
-### Windows: "Windows protected your PC"
-
-Once the signature has verified, click **More info**, then **Run anyway**. The installer is per-user, so it asks for no administrator password.
-
-### Linux: the AppImage does not start
-
-Linux shows no warning, so verify the `.sig` before you run the file. A downloaded AppImage is usually not executable yet:
-
-```bash
-chmod +x Sovrium-linux-x64.AppImage
-./Sovrium-linux-x64.AppImage
-```
-
-If it still does not start, FUSE 2 is missing. Install `libfuse2` (`libfuse2t64` on recent Debian and Ubuntu), or run it without mounting:
-
-```bash
-./Sovrium-linux-x64.AppImage --appimage-extract
-./squashfs-root/AppRun
-```
-
-On Debian or Ubuntu, the `.deb` avoids both problems.
-
-## The window is blank
-
-On Linux, some driver and desktop combinations leave the window blank while the app runs fine. Turn on **Open in your browser instead of this window** in settings. The app opens in your default browser and shows the port it is on. Your project and data are unaffected.
-
-## The app opens but your project never starts
-
-Open **What Sovrium said** in settings. It holds everything the engine has written, including why it refused a configuration. The app retries the engine three times before giving up.
-
-:::details The engine runs but a script cannot reach it
-
-On macOS the engine listens on `[::1]`, not `127.0.0.1`. A browser or script pointed at the IPv4 address gets a refused connection. Use the address the app shows you.
-
-:::
-
-## A change you made did not appear
-
-Check, in this order:
+A change that did not appear: check, in this order.
 
 1. **Did the save load?** Sovrium refuses a configuration it cannot read and keeps serving the previous version. The app says so; **Check the configuration** in settings checks on demand.
 2. **Does the change need a restart?** Changes to the database schema, background jobs, credentials or connected services restart the engine, which takes a moment longer. **CLI Overview** lists those keys.
 3. **Is it the change you think?** Undo goes back one accepted version. See **Undo and Reset**.
 
-## The window and the engine disagree about the version
+## Constraints
 
-An update reached one half only. Settings shows both numbers when they differ. Reinstall the app to bring them back in step; your project folder is not touched. The same mismatch makes **Connect your AI** report that the engine does not answer the command.
+- The window is blank: on Linux, some driver and desktop combinations leave the window blank while the app runs fine. Turn on **Open in your browser instead of this window** in settings. The app opens in the default browser and shows the port it is on. The project and its data are unaffected.
+- The app opens but the project never starts: open **What Sovrium said** in settings. It holds everything the engine has written, including why it refused a configuration. The app retries the engine three times before giving up.
+- On macOS the engine listens on `[::1]`, not `127.0.0.1`. A browser or script pointed at the IPv4 address gets a refused connection. Use the address the app shows.
+- The window and the engine disagree about the version: an update reached one half only. Settings shows both numbers when they differ. Reinstall the app to bring them back in step; the project folder is not touched. The same mismatch makes **Connect your AI** report that the engine does not answer the command.
 
-## Next steps
+## Prove it live
 
-- **The Sovrium App**: what the app is, and where your project lives.
-- **Troubleshooting: Startup & Config**: the engine's own refusals.
-- **Undo and Reset**: going back a version.
+After the fix, the window shows the project, and the change you made is on the page. Going back a version: **Undo and Reset**; what the app is and where the project lives: **The Sovrium App**.

@@ -123,7 +123,8 @@ function useConversationList(
 
   const listQuery = useQuery({
     queryKey: listKey,
-    queryFn: () => loadAllConversations(namesKey ? namesKey.split(' ') : [], '', shared),
+    queryFn: ({ signal }) =>
+      loadAllConversations(namesKey ? namesKey.split(' ') : [], '', shared, signal),
     enabled: ready,
     ...READ_ONCE_QUERY_OPTIONS,
   })
@@ -179,7 +180,7 @@ function useSelectedThread(
   const threadQuery = useQuery({
     queryKey: threadKey,
     // Guarded by `enabled`; the non-null assertions are unreachable when it is false.
-    queryFn: () => loadConversation(selectedAgent ?? '', selectedId ?? ''),
+    queryFn: ({ signal }) => loadConversation(selectedAgent ?? '', selectedId ?? '', signal),
     enabled,
     ...READ_ONCE_QUERY_OPTIONS,
   })

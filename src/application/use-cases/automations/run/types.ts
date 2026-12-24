@@ -22,6 +22,7 @@ import type { RunRequirements } from './step-requirements'
 import type { StepWindowField } from './step-window'
 import type { RunCalledActions } from './unkept-runs'
 import type { WriteOnlyInheritance } from './write-only-values'
+import type { RunEndForget } from '@/application/ports/repositories/automations/run-write-journal-methods'
 import type { TemplateRenderer } from '@/application/ports/services/template-engine'
 import type { App } from '@/domain/models/app'
 import type { MailOrigin } from '@/domain/models/app/automations/mail-origin-service'
@@ -117,6 +118,8 @@ export interface RunAccumulator extends RunClientErrorField {
   readonly park?: Pick<RunPark, 'resumeAt' | 'frames' | 'awaits'> // its approval's, or a clock's
   /** Set when a `flow/stop` with `status: error` ended the run (`runStatus` is then `'failure'`). */
   readonly stopped?: boolean
+  /** Its writes stay: its journal is deleted in the transaction writing its end. */
+  readonly forgetsWrites?: RunEndForget
 }
 
 /** Per-step context passed to the run loop: the inputs constant across steps, bundled. */
@@ -271,14 +274,14 @@ export interface ExecuteAutomationRunInput {
   readonly handlers: ReadonlyMap<ActionKey, ActionHandler>
   readonly userId: string | undefined
   /**
-   * A person started this run by hand (a manual trigger, a table or page button, a
-   * `session` webhook, an MCP tool): its record actions write AS `userId` under the
-   * table's rules. With `startedAsGuest`, a visitor who is not signed in pressed a page
-   * button: `userId` is omitted and she acts as the records API lets a visitor. Omitted
-   * for a run nobody started (cron, other webhooks, events, forms): the system's.
+   * A person started this run by hand (manual trigger, table or page button, `session` webhook,
+   * MCP tool): its record actions write AS `userId` under the table's rules. `startedAsGuest`: a
+   * visitor who is not signed in pressed a page button, `userId` is omitted and she acts as the
+   * records API lets a visitor. Omitted for a run nobody started (cron, events, forms): the system's.
    */
   readonly startedByHand?: boolean
   readonly startedAsGuest?: boolean
+  readonly shownToPresser?: true // a press the system runs (an app with no sign-in): who reads its answer
   /** Call-stack depth: omitted (0) for a top-level trigger, `callerDepth + 1` for a call. */
   readonly callDepth?: number
   /** See `StepContext.recordEventDepth`; omitted means 0. */
@@ -318,6 +321,8 @@ export interface ExecuteAutomationRunInput {
   readonly queuedOpening?: { readonly queuedAt: Date }
   /** Told the run id when its `'queued'` row lands, so a caller can answer 202 before the run ends. */
   readonly onPersisted?: (runId: string) => void
+  /** Told instead of `onPersisted` when no row was recorded: the run then never starts. */
+  readonly onUnrecorded?: () => void
   /** Told the run id once it holds one of its automation's slots and its row turns `'running'`. */
   readonly onAdmitted?: (runId: string) => void
   /** A called run's inheritance about write-only values (`automation-call-invoker.ts`). */
@@ -335,7 +340,13 @@ export interface ExecuteAutomationRunInput {
   readonly fedReads?: RunReads // what the run that fed it had read by then (in memory only)
   /** A top-level webhook run whose answer goes back to its caller: it may be counted, not kept (`unkept-runs.ts`). */
   readonly answersWebhookCaller?: true
+  /** Asked before such a run drops its row: `false` once its caller was answered `202`, so kept. */
+  readonly callerStillWaits?: () => boolean
 }
+
+/** What a run tells the caller waiting for it, and asks it before it drops its row. */
+export type RunCallerSignals = Pick<ExecuteAutomationRunInput, CallerSignal>
+type CallerSignal = 'onAdmitted' | 'onUnrecorded' | 'callerStillWaits'
 
 /**
  * The `automation:call` runtime callback threaded into every step's run

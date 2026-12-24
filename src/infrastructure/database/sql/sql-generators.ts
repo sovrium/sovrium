@@ -63,8 +63,8 @@ export {
   isBtreeUniqueField,
   isLiveUniqueField,
   LIVE_ROWS_PREDICATE,
-  liveUniqueIndexName,
 } from './sql-key-constraints'
+export { liveUniqueIndexNameOf } from './sql-shared-unique-names'
 
 // Re-export from sql-junction-tables
 export {

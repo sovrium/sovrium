@@ -34,7 +34,7 @@ import { enrichRecordsWithAttachmentUrls } from './attachment-url-enricher'
 import { expandRelatedRecords, withExpandedBlocks } from './expand-related-records'
 import { omitHiddenRecordLookups } from './hidden-lookup-omission'
 import { listFilterForReader } from './list-filter-for-reader'
-import { processRecordsInChunks, buildPaginationMeta } from './list-helpers'
+import { processRecordsInChunks, buildPaginationMeta, type PaginationMeta } from './list-helpers'
 import {
   computeListRecordsAggregations,
   linkReadOptions,
@@ -44,6 +44,7 @@ import {
   type ListRecordsConfig,
 } from './list-records-query'
 import { displayZoneOf } from './record-display-fields'
+import { labelRecordGroups } from './record-group-labels'
 import {
   enrichRecordsWithManyToMany,
   enrichRecordsWithRelatedLabels,
@@ -86,6 +87,15 @@ const labelAudience = (config: ListRecordsConfig) => ({
   language: config.language,
 })
 
+/** What a list's read says of its page: its total, and a day window's own page. */
+interface ReadPage {
+  readonly total: number
+  readonly preSliced: boolean
+  readonly first: Statuses
+  /** The page a day window's answer is, which its `pagination` says (`dayWindowPage`). */
+  readonly answered?: PaginationMeta | undefined
+}
+
 /**
  * Build the response page of records from the RAW rows: each read as its reader
  * reads it (`rowsAsReaderReads`: lookups judged before a field rule or
@@ -100,7 +110,7 @@ const labelAudience = (config: ListRecordsConfig) => ({
 const buildRecordPage = (
   config: ListRecordsConfig,
   records: readonly Readonly<Record<string, unknown>>[],
-  page: { readonly total: number; readonly preSliced: boolean; readonly first: Statuses }
+  page: ReadPage
 ) =>
   Effect.gen(function* () {
     const env = yield* ProcessEnv
@@ -120,7 +130,7 @@ const buildRecordPage = (
       ...{ app: config.app, tableName: config.tableName, origin: config.origin ?? '' },
       env,
     })
-    const pagination = buildPaginationMeta(page.total, config.limit, config.offset)
+    const pagination = page.answered ?? buildPaginationMeta(page.total, config.limit, config.offset)
     const window = page.preSliced
       ? enriched
       : enriched.slice(pagination.offset, pagination.offset + pagination.limit)
@@ -155,6 +165,21 @@ const buildRecordPage = (
     return { records: withExpandedBlocks(withAiCompute, expanded), pagination }
   })
 
+/** The groups of a grouped listing, each over a relationship or a user field titled as its records print the value. */
+const titledGroups = (
+  config: ListRecordsConfig,
+  levels: readonly string[],
+  lookupMasks: Parameters<typeof listGroups>[2]
+) =>
+  listGroups(config, levels, lookupMasks).pipe(
+    Effect.flatMap((grouped) =>
+      labelRecordGroups({
+        ...{ app: config.app, tableName: config.tableName, levels, groups: grouped.groups },
+        audience: labelAudience(config),
+      }).pipe(Effect.map((groups) => ({ ...grouped, groups })))
+    )
+  )
+
 export function createListRecordsProgram(
   input: ListRecordsConfig
 ): Effect.Effect<
@@ -179,6 +204,7 @@ export function createListRecordsProgram(
       total,
       preSliced,
       first,
+      answered: read.page,
     })
 
     const aggregationsBlock = aggregate
@@ -196,14 +222,14 @@ export function createListRecordsProgram(
         }
       : {}
     const levels = parseGroupByLevels(groupBy)
-    const groupsBlock =
-      levels.length > 0 ? { groups: yield* listGroups(config, levels, lookupMasks) } : {}
+    const groupsBlock = levels.length > 0 ? yield* titledGroups(config, levels, lookupMasks) : {}
 
     return {
       records: [...pageRecords] as TransformedRecord[],
       pagination,
       ...aggregationsBlock,
       ...groupsBlock,
+      ...(read.days === undefined ? {} : { days: read.days }),
     } as ListRecordsResponse
   }).pipe(Effect.withSpan('tables.create-list-records-program'))
 }

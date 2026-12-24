@@ -1,0 +1,23 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "panel",
+  "description": "What only an app window's panel may call: its builder's commands (`builder_*`), the layout, \"Show me\" and \"Try again\" of the app pane beside it (`app_pane_*`), and its app's \"Passwords and keys\" (`app_secret*`). Granted to the panel webviews (`main` and every `app-*`) and to nothing else: not `settings`, never a `pane-*` app pane, and no `remote` origin. Every other command of the shell is in `default.json`.",
+  "webviews": ["main", "app-*"],
+  "permissions": [
+    "allow-builder-send",
+    "allow-builder-stop",
+    "allow-builder-finish",
+    "allow-builder-consent",
+    "allow-builder-decline",
+    "allow-builder-undo",
+    "allow-builder-restore",
+    "allow-builder-read",
+    "allow-builder-rename",
+    "allow-app-pane-show",
+    "allow-app-pane-layout",
+    "allow-app-pane-sign-in-retry",
+    "allow-app-secrets-list",
+    "allow-app-secret-write",
+    "allow-app-secret-remove"
+  ]
+}

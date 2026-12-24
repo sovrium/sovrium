@@ -25,12 +25,14 @@
  *  2b. judge the table's business rules on the stored row and the change —
  *     after every permission was judged by the door, so a caller who cannot
  *     reach the row was answered 404 before any rule speaks
- *  3. stamp `published_at` on first publication, merge the SQLite AI baseline
+ *  3. stamp `published_at` on first publication
  *  4. write — the rules judged again INSIDE its transaction, on the row as it
- *     stands there, and the lock token compared — recording its deliveries
- *  5. dispatch the armed automations, with the previous row for `watchFields`
+ *     stands there, the SQLite AI drafts merged on that row, and the lock token
+ *     compared — recording its deliveries
+ *  5. dispatch the armed automations, with the previous row for `watchFields` as the write saw it
  *  6. deliver the webhook deliveries the write recorded
- *  7. signal the AI-compute write phase, detached — it outlives the request
+ *  7. signal the AI-compute write phase, detached, judged on the row the write's
+ *     transaction read (`record-update-judged-row.ts`)
  *  8. delete the stored files the write replaced
  *
  * Steps 6–8 run only when the write touched a row.
@@ -43,12 +45,13 @@ import { signalAiComputeWritePhase } from '@/application/use-cases/ai/enqueue-re
 import { acceptedProposalsOf } from '@/application/use-cases/ai/proposal-acceptance'
 import { loadPausedAutomationNames } from '@/application/use-cases/automations/paused-automation-names'
 import { startInTrackedBackground } from '@/application/use-cases/automations/tracked-background'
-import { applyAiComputeBaseline } from '@/domain/models/app/tables/ai-compute-apply-baseline'
 import { cleanStoredRichTextRow } from '@/domain/models/app/tables/record-transformer-service'
 import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
+import { previousRowAsWritten } from '@/domain/models/app/tables/update-previous-row-service'
 import { hasArmedUpdateTrigger } from './armed-update-trigger'
 import { judgedRowsOf, prepareRuleJudge, refuseUnderRules } from './permissions/business-rule-gate'
 import { storedRowOf } from './record-stored-row'
+import { aiDraftsOn, rowAsTheWriteRead } from './record-update-judged-row'
 import {
   collectReplacedAttachments,
   deleteStoredFiles,
@@ -61,7 +64,10 @@ import { checkedWriteValues, writerMaskedChange } from './record-write-values'
 import { updateRecordProgram } from './write-record-programs'
 import type { LinkReader } from './linked-row-visibility'
 import type { UserSession } from '@/application/ports/contracts/user-session'
-import type { InTransactionRuleJudge } from '@/application/ports/repositories/tables/in-transaction-rule-judge'
+import type {
+  InTransactionDrafts,
+  InTransactionRuleJudge,
+} from '@/application/ports/repositories/tables/in-transaction-rule-judge'
 import type { AutomationFiberBridge } from '@/application/ports/services/automation-fiber-bridge'
 import type {
   DeliveryMode,
@@ -147,10 +153,11 @@ export interface RecordUpdateSteps<E, R, RD = never, RA = never> {
   ) => Effect.Effect<InTransactionRuleJudge | undefined, E, R>
   /** The row as it stood, with the many-to-many links the change names as they stood. */
   readonly readPreviousLinks: (previous: StoredRow) => Effect.Effect<StoredRow, never, R>
-  /** Write the change, `judge` judging it on the row inside the write's transaction. */
+  /** Write the change, `judge` and `draftsOn` reading the row inside the write's transaction. */
   readonly write: (
     fields: StoredRow,
-    judge: InTransactionRuleJudge | undefined
+    judge: InTransactionRuleJudge | undefined,
+    draftsOn?: InTransactionDrafts
   ) => Effect.Effect<OutboxedWrite<UpdatedRecord>, E, R | RD>
   readonly dispatchAutomations: (input: TriggerRecordEventInput) => Effect.Effect<void, never, RA>
   readonly deliverWebhooks: (deliveryIds: readonly string[]) => Effect.Effect<void, never, RD>
@@ -188,25 +195,6 @@ export function applyPublishedAtConvention(
   if (fields['status'] !== 'published' || 'published_at' in fields) return fields
   if (previous?.['status'] === 'published') return fields
   return { ...fields, published_at: nowIso }
-}
-
-/**
- * SQLite has no procedural language, so the AI-compute baseline PostgreSQL
- * computes in a BEFORE trigger is merged into the write here, landing in the
- * same UPDATE. No-op on PostgreSQL and for tables without AI-compute fields.
- */
-export function mergeAiBaseline(
-  scope: UpdateScope,
-  fields: StoredRow,
-  previous: StoredRow | undefined,
-  isSqlite: boolean
-): StoredRow {
-  const table = tableOf(scope)
-  if (!table || !isSqlite) return fields
-  return {
-    ...fields,
-    ...applyAiComputeBaseline({ table, op: 'update', incoming: fields, old: previous }),
-  }
 }
 
 /**
@@ -249,33 +237,36 @@ export function orchestrateRecordUpdate<E, R, RD = never, RA = never>(
     const previous = yield* steps.readRow
     const sent = yield* writerMaskedChange(input, previous) // a masked text: kept as sent back, refused edited
     const judge = yield* steps.authorizeRules(previous, sent)
-    const published = applyPublishedAtConvention(input, previous, sent, input.nowIso)
-    const fields = mergeAiBaseline(input, published, previous, input.isSqlite)
+    const fields = applyPublishedAtConvention(input, previous, sent, input.nowIso)
+    const draftsOn = aiDraftsOn(input, fields, input.isSqlite)
     // A run reads the links as they stood, so they are read before the write.
     const before =
       armed && previous !== undefined ? yield* steps.readPreviousLinks(previous) : previous
-    const written = yield* steps.write(fields, judge)
+    const written = yield* steps.write(fields, judge, draftsOn)
     const updated = written.value
     // Started once the write committed: at once, or after the enclosing unit's commit.
     yield* afterCommit(
       Effect.gen(function* () {
         if (armed) {
+          const record = isWritten(updated) ? storedRowOf(updated) : {}
+          const seen = previousRowAsWritten({ tableName, before, record, changes: written.changes })
           yield* steps.dispatchAutomations({
-            app,
-            tableName,
-            event: 'update',
-            record: isWritten(updated) ? storedRowOf(updated) : {},
-            ...(before === undefined
+            ...{ app, tableName, event: 'update', record },
+            ...(seen === undefined
               ? {}
-              : { previousRecord: { ...cleanStoredRichTextRow(before, { app, tableName }) } }),
+              : { previousRecord: { ...cleanStoredRichTextRow(seen, { app, tableName }) } }),
             userId: input.userId,
             ...(input.requester === undefined ? {} : { requester: input.requester }),
           })
         }
         if (!isWritten(updated)) return
         yield* steps.deliverWebhooks(written.deliveryIds)
-        // The incoming map for override detection is the caller's own, pre-baseline.
-        yield* steps.signalAiCompute(flattenUpdatedRecord(updated), previous)
+        // The incoming map for override detection is the caller's own, pre-baseline,
+        // judged against the row as the write's own transaction read it.
+        const record = flattenUpdatedRecord(updated)
+        const { changes } = written
+        const judged = rowAsTheWriteRead({ tableName, before: previous, record, changes })
+        yield* steps.signalAiCompute(record, judged)
         if (previous !== undefined) {
           yield* steps.deleteAttachments(collectReplacedAttachments(input, previous, fields))
         }
@@ -319,7 +310,10 @@ const updateRulesStep =
       },
       (rows) => {
         const existing = rows.get(input.recordId)
-        return existing === undefined ? [] : [{ op: 'update', existing, change: fields }]
+        const replacesLinks = input.linkLists === 'replace'
+        return existing === undefined
+          ? []
+          : [{ op: 'update', existing, change: fields, replacesLinks }]
       }
     ).pipe(
       Effect.tap((judge) => refuseUnderRules(judge, judgedRowsOf(input.recordId, previous))),
@@ -365,9 +359,9 @@ function updateAcceptingRecord<RA>(
       readRow: readReplacedRow(input),
       readPreviousLinks: readPreviousLinkLists(input),
       authorizeRules: updateRulesStep(input),
-      write: (fields, judge) =>
+      write: (fields, judge, draftsOn) =>
         updateRecordProgram(session, tableName, recordId, {
-          ...{ fields, app, judge },
+          ...{ fields, app, judge, draftsOn },
           ...(input.userRole === undefined ? {} : { userRole: input.userRole }),
           ...(input.userGroups === undefined ? {} : { userGroups: input.userGroups }),
           ...(input.linkReader === undefined ? {} : { linkReader: input.linkReader }),
@@ -381,11 +375,11 @@ function updateAcceptingRecord<RA>(
         }).pipe(asRecordWrite(app, tableName, requesterId, { incoming: input.fields, accepted })),
       dispatchAutomations,
       deliverWebhooks: (deliveryIds) => deliverRecordWebhooks(app, deliveryIds, input.deliveryMode),
-      // In the tracked background: the enqueue and its status writes outlive
-      // the request, drain with the server, and read the same `AiService` this
-      // program was provided.
+      // In the tracked background: the enqueue and its status writes outlive the request,
+      // drain with the server, and read the same `AiService` this program was provided.
       signalAiCompute: (record, old) =>
         startInTrackedBackground(
+          'ai-compute',
           signalAiComputeWritePhase({
             ...{ app, tableName, op: 'update', recordId, incoming: input.fields },
             ...{ old, record, requesterId, accepted },

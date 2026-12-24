@@ -32,10 +32,11 @@ const COUNT_PLACEHOLDERS: readonly string[] = ['count', 'min', 'max']
 const SAME_AS_ENGLISH_EVERYWHERE: ReadonlySet<string> = new Set(['form.durationValue'])
 const SAME_AS_ENGLISH: Readonly<Record<string, readonly string[]>> = {
   // « Format » is the word itself in each of these languages, and so is
-  // « Region » in the Germanic ones, « Latitude » and « Longitude » in Portuguese.
+  // « Region » in the Germanic ones, « Optional » in German, « Latitude » and
+  // « Longitude » in Portuguese.
   ca: ['form.maskFormat'],
   da: ['form.maskFormat', 'form.addressRegion'],
-  de: ['form.maskFormat', 'form.addressRegion'],
+  de: ['form.maskFormat', 'form.addressRegion', 'form.optional'],
   id: ['form.maskFormat'],
   ms: ['form.maskFormat'],
   nb: ['form.maskFormat', 'form.addressRegion'],

@@ -169,7 +169,7 @@ export const THIRD_PARTY_NOTICES: readonly ThirdPartyNotice[] = [
     license: 'OFL-1.1',
     source:
       'Inter 4.001 (https://github.com/rsms/inter), variable, latin subset, self-hosted by the ' +
-      'typeform template as public/fonts/inter-latin.woff2 with its OFL text beside it, ' +
+      'typeform-alternative template as public/fonts/inter-latin.woff2 with its OFL text beside it, ' +
       'embedded with the template files; Inter declares no Reserved Font Name',
     embeddedIn: ['src/infrastructure/assets/embedded-static-assets.generated.ts'],
   },
@@ -184,6 +184,42 @@ export const THIRD_PARTY_NOTICES: readonly ThirdPartyNotice[] = [
     // The snapshot is listed through its README, which names this file. Each
     // component adapted from the registry joins this list in its own port.
     embeddedIn: ['scripts/baselines/shadcn-registry/README.md'],
+  },
+  {
+    kind: 'asset',
+    file: 'MIT-stripe-openapi.txt',
+    name: 'Stripe OpenAPI specification (library operation set)',
+    license: 'MIT',
+    source:
+      'https://github.com/stripe/openapi (LICENSE, verified 2026-12-18): spec3.json at 06c88694, from which src/library/generated/stripe.json.gz is derived',
+    embeddedIn: ['src/library/manifest/operations.ts'],
+  },
+  {
+    kind: 'asset',
+    file: 'MIT-brevo-api.txt',
+    name: 'Brevo API description (library operation set)',
+    license: 'MIT',
+    source:
+      'https://api.brevo.com/v3/swagger_definition_v3.yml, whose info.license states MIT (verified 2026-12-18), from which src/library/generated/brevo.json.gz is derived',
+    embeddedIn: ['src/library/manifest/operations.ts'],
+  },
+  {
+    kind: 'asset',
+    file: 'Apache-2.0-lucca-api.txt',
+    name: 'Lucca API reference (library operation set)',
+    license: 'Apache-2.0',
+    source:
+      'https://developers.luccasoftware.com/openapi-specs/lucca-api@2024-11-01.json, whose info.license states Apache 2.0 (verified 2026-12-18), from which src/library/generated/lucca.json.gz is derived',
+    embeddedIn: ['src/library/manifest/operations.ts'],
+  },
+  {
+    kind: 'asset',
+    file: 'MIT-facebook-openapi.txt',
+    name: 'WhatsApp Business Messaging API description (library operation set)',
+    license: 'MIT',
+    source:
+      "https://github.com/facebook/openapi (LICENSE, verified 2026-12-18; the file's own info.license names the Meta Platform Terms, an unresolved conflict): business-messaging-api_v23.0.yaml at e96a1c9d, from which src/library/generated/whatsapp.json.gz is derived",
+    embeddedIn: ['src/library/manifest/operations.ts'],
   },
 ]
 

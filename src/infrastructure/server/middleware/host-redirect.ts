@@ -32,8 +32,9 @@ import type { MiddlewareHandler } from 'hono'
  *
  * Env-var contract (both must be set to activate — otherwise a complete no-op):
  * - `SOVRIUM_REDIRECT_HOST` — the retired hostname to match, compared
- *   case-insensitively against the incoming `X-Forwarded-Host` when a proxy
- *   is declared (`TRUSTED_PROXY_HOPS` >= 1), and against `Host` otherwise, with
+ *   case-insensitively against the `X-Forwarded-Host` entry the declared hops
+ *   point at, counted from the right, when a proxy is declared
+ *   (`TRUSTED_PROXY_HOPS` >= 1), and against `Host` otherwise, with
  *   any `:port` suffix stripped before comparing.
  * - `SOVRIUM_REDIRECT_HOST_TARGET` — the path prefix to redirect matched
  *   requests under (e.g. `/en/docs`; no trailing slash).
@@ -52,9 +53,9 @@ const REDIRECT_HOST_ENV = 'SOVRIUM_REDIRECT_HOST'
 const REDIRECT_HOST_TARGET_ENV = 'SOVRIUM_REDIRECT_HOST_TARGET'
 
 /**
- * Normalize a `Host` / `X-Forwarded-Host` header value for comparison:
- * take the first entry (`X-Forwarded-Host` may be comma-joined by chained
- * proxies), strip any `:port` suffix, trim, and lowercase.
+ * Normalize a host for comparison: take the first entry of a comma-joined
+ * value, strip any `:port` suffix, trim, and lowercase. The middleware hands
+ * it one host already, chosen by the declared hops ({@link trustedForwarding}).
  *
  * Returns `undefined` for an absent/empty header so a missing host never
  * matches a configured host.
@@ -153,7 +154,7 @@ export const hostRedirect: MiddlewareHandler = async (c, next) => {
   // `X-Forwarded-Host: <retired host>` and be bounced to the canonical app.
   // Both hosts are confined to a host before use: the matched one is printed
   // into the 301 `Location` when `BASE_URL` is unset, and a chained proxy's
-  // comma-joined `X-Forwarded-Host` must not carry its tail into that header.
+  // comma-joined `X-Forwarded-Host` is read by the declared hops, never whole.
   const forwarded = trustedForwarding(
     (name) => c.req.header(name),
     resolveTrustedProxyHops(process.env)

@@ -117,6 +117,8 @@ export interface FormBodyShared {
   readonly stepNav?: StepNavLabels
   /** The legend explaining the asterisk, in the page language (`form.requiredLegend`). */
   readonly requiredLegend?: string
+  /** The word after each optional field's label (`form.optional`), when the form marks those. */
+  readonly optionalWord?: string
   /** A one-question form's summary heading, in the page language (`form.reviewAnswers`). */
   readonly reviewAnswersLabel?: string
 }

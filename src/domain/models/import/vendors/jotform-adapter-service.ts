@@ -175,7 +175,7 @@ const OTHER_REASON =
   'Jotform conditions are reported, not converted: this one (an email, a link or a message) has no Sovrium form equivalent.'
 
 const WIDGET_REASON =
-  'A Jotform widget is reported: the API exposes none of its settings, so its answers are kept as text. Recreate the field by hand.'
+  'A Jotform widget is reported: the import reads none of its settings, so its answers are kept as text. Recreate the field by hand.'
 
 /** Every condition and widget, as reported rules. */
 const rulesOf = (

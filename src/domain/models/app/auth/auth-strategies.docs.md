@@ -1,93 +1,45 @@
 # Strategies Overview
 
-> The auth.strategies array: the sign-in types, how to pick between them, guest sign-in, and the rules validation enforces.
+> The auth.strategies array: the sign-in types, how to pick between them, and the rules validation enforces.
 
-`strategies` lists how users sign in. Every declared strategy is offered, and one user may hold several. All of them land in the same accounts, roles and sessions.
+Use when the person asks: "let people log in with Google", "no passwords, just an email link", "which login should I use?", "add another way to sign in".
+
+## Operation
+
+No operation ships for this yet: edit the config below. (`set_access` and `add_page` with `signed-in` write `emailAndPassword` alone when the app has no `auth`.)
+
+## Config
 
 ```yaml
 auth:
   strategies:
-    - type: emailAndPassword
-    - type: oauth
-      providers: [google, github]
+    - { type: emailAndPassword } # a password form
+    - { type: oauth, providers: [google, github] } # a "continue with…" button
 ```
 
-| `type`             | Sign-in feels like                                  |
-| ------------------ | --------------------------------------------------- |
-| `emailAndPassword` | A password form                                     |
-| `magicLink`        | A one-time link in the inbox                        |
-| `oauth`            | A "continue with…" button                           |
-| `anonymous`        | Starting at once as a guest                         |
-| `phone`            | A code texted to a phone number                     |
-| `wallet`           | Signing a message with an Ethereum or Solana wallet |
-
-The last two are on **Phone & Wallet Sign-in**.
+Every declared strategy is offered, and one user may hold several. All of them land in the same accounts, roles and sessions.
 
 ## Choosing
 
-Pick by what your users already have.
+- `emailAndPassword`: a password form. The only one two-factor authentication sits on (**Email & Password**).
+- `magicLink`: a one-time link in the inbox, for a customer portal with occasional logins (**Magic Link & Email OTP**).
+- `oauth`: a "continue with…" button, for staff who already have work accounts: no password to leak or reset (**Social & OAuth Providers**).
+- `anonymous`: start at once as a guest (**Guest Sign-in**).
+- `phone`: a code texted to a phone number; `wallet`: signing a message with an Ethereum or Solana wallet (**Phone & Wallet Sign-in**).
+- A mixed audience, some federated and some not: `emailAndPassword` and `oauth`.
 
-| Situation                                               | Declare                                       |
-| ------------------------------------------------------- | --------------------------------------------- |
-| An internal tool whose staff already have work accounts | `oauth` alone: no password to leak or reset   |
-| A customer portal with occasional logins                | `magicLink` alone: nothing to forget          |
-| You need two-factor authentication                      | `emailAndPassword`: TOTP enrols on a password |
-| A mixed audience, some federated and some not           | `emailAndPassword` and `oauth`                |
-
-:::details When `strategies` is refused or a sign-in never arrives
+## Constraints
 
 - An empty array is refused. Omit `auth` entirely for an app with no sign-in.
 - Two entries with the same `type` are refused. Declare each strategy once.
 - `twoFactor` without an `emailAndPassword` strategy is refused.
+- `type: emailOtp` is refused: email codes turn on with the `emailOtp` email template.
 - Magic links and codes need SMTP. Without it the app boots, logs a warning, and the mail never leaves.
 
-:::
+## Prove it live
 
-## Guest sign-in
-
-The `anonymous` strategy lets a visitor start at once as a guest and keep her work when she signs up. A guest account has no address, the name "Guest" and the strategy's `role`.
-
-```yaml
-auth:
-  allowSignUp: true # an upgrade is a sign-up
-  strategies:
-    - type: emailAndPassword
-    - type: anonymous
-      role: guest
-      deleteAfter: 30d
-  roles:
-    - name: guest
-      level: 5
-```
-
-The client signs in with `POST /api/auth/sign-in/anonymous` and no body. Signing up from a guest session keeps the same account and what it made, now with `defaultRole`. Every sign-up rule applies first; the account stays a guest when one refuses.
-
-A guest account unused for `deleteAfter` is deleted with everything an account deletion erases. A guest who signs out or clears her browser cannot come back to it.
-
-:::details When the guest role or guest strategy is refused
-
-- `role` must be a role the app declares. It cannot be an administrator role, `defaultRole`, a role an access request or invite link may grant, or a role a compulsory second factor covers.
-- Nothing else may grant that role. An administrator, an invitation, an invite link, an access request, SCIM, an automation and `sovrium seed` get `400`. An `auth.sso` `roleMapping` or an agent naming it stops the server at start.
-- `anonymous` as the only way in (no other strategy, no `auth.sso` provider) stops the server at start, since a guest could never sign up.
-- A guest sign-in sent with a session already open answers `400`.
-
-:::
-
-:::details What a guest cannot do
-
-- Sign in by phone, add a phone number, create an API key, turn on two-step verification, register a passkey, make an access request or create an invite link. She signs up first.
-- Reach any `/api/auth` endpoint other than the session read, sign-out, her own sessions, her name and image, and sign-up or sign-in. The rest answer `404`, as do all administrator routes.
-- Upload a picture. She can export and delete her data (`/api/account/export`, `/api/account/delete`).
-- Be impersonated: `POST /api/auth/admin/impersonate-user` answers `400 CANNOT_IMPERSONATE_GUEST`.
-- Join the app's organization before she signs up.
-- A guest account's address reads as empty everywhere: `null` in answers, nothing in `$user.email` or `{{trigger.data.user.email}}`. A user search finds it by name only.
-- Signing in to an existing account, or accepting an invitation, from a guest session moves nothing into that account.
-- At most 30 guest sign-ins an hour come from one client address. A public app open to guests should put its own challenge in front of the page.
-
-:::
+`sovrium validate app.yaml` accepts the config; writing the same `type` twice makes it fail.
 
 ## Configuration
 
 <!-- sovrium:options AuthStrategySchema -->
-
-<!-- sovrium:options AnonymousStrategySchema -->

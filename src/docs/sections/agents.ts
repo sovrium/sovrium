@@ -11,8 +11,6 @@ import {
   AgentCapabilitiesSchema,
   AgentDefinitionSchema,
   AgentKnowledgeSchema,
-  AgentLimitsSchema,
-  AgentPermissionsSchema,
   AgentScheduleSchema,
 } from '@/domain/models/app/agents'
 import agentApprovalsBody from '@/domain/models/app/agents/agent-approvals.docs.md' with { type: 'file' }
@@ -28,6 +26,8 @@ import aiOverviewBody from '@/domain/models/app/agents/ai-overview.docs.md' with
 import aiProvidersBody from '@/domain/models/app/agents/ai-providers.docs.md' with { type: 'file' }
 import aiRagBody from '@/domain/models/app/agents/ai-rag.docs.md' with { type: 'file' }
 import { AgentMemorySchema } from '@/domain/models/app/agents/memory'
+import { agentComputerToolsArticles } from './agents-computer-tools'
+import { agentsDetailArticles, aiDetailArticles } from './agents-detail'
 import { defineArticle, defineSection } from './define'
 
 export const ai = defineSection({
@@ -99,12 +99,7 @@ export const ai = defineSection({
       sidebarLabel: 'AI Providers',
       body: aiProvidersBody,
       documents: [],
-      stories: [
-        'US-AI-CONFIGURATION-003',
-        'US-AI-CONFIGURATION-004',
-        'US-AI-CONFIGURATION-006',
-        'US-AI-SPEECH-TO-TEXT',
-      ],
+      stories: ['US-AI-CONFIGURATION-003', 'US-AI-CONFIGURATION-004', 'US-AI-CONFIGURATION-006'],
     }),
     defineArticle({
       slug: 'ai-eco-routing',
@@ -139,7 +134,7 @@ export const ai = defineSection({
       slug: 'ai-chat',
       title: 'AI Chat',
       description:
-        'A conversational interface over your data: query records, create, update and delete with confirmation, and start automations, all bounded by RBAC and logged.',
+        'A conversational interface over your data: the ai-chat component, its starter prompts and speaker names, and what chat may and may not do.',
       keywords: [
         'sovrium',
         'ai chat',
@@ -161,8 +156,6 @@ export const ai = defineSection({
       stories: [
         'US-AI-CHAT-CONTEXT',
         'US-AI-CHAT-CROSS-001',
-        'US-AI-CHAT-ERROR-HANDLING',
-        'US-AI-CHAT-RATE-LIMITING',
         'US-AI-CHAT-RECORD-MUTATIONS',
         'US-AI-CHAT-RECORD-QUERIES',
         'US-AI-CHAT-TOOL-CALLING',
@@ -173,7 +166,7 @@ export const ai = defineSection({
       slug: 'ai-chat-streaming',
       title: 'AI Chat Streaming and Approvals',
       description:
-        'Stream a chat answer as server-sent events, stop a turn, approve an agent call from the chat, and answer the questions an agent asks.',
+        'Stream a chat answer as server-sent events while the model writes it, what each event carries, and stopping a turn.',
       keywords: [
         'sovrium',
         'ai chat',
@@ -189,13 +182,13 @@ export const ai = defineSection({
       sidebarLabel: 'Chat Streaming',
       body: aiChatStreamingBody,
       documents: [],
-      stories: ['US-AI-CHAT-ASK-USER', 'US-AI-CHAT-STREAMING'],
+      stories: ['US-AI-CHAT-STREAMING'],
     }),
     defineArticle({
       slug: 'ai-chat-files',
       title: 'AI Chat Files and Dictation',
       description:
-        'Send files and pictures in a chat message, cap how much of each file the model reads, read an upload back, and transcribe a recording.',
+        'Send files and pictures in a chat message, cap how much of each file the model reads, and read an upload back.',
       keywords: [
         'sovrium',
         'ai chat',
@@ -213,6 +206,7 @@ export const ai = defineSection({
       documents: [],
       stories: [],
     }),
+    ...aiDetailArticles,
   ],
 })
 
@@ -226,7 +220,7 @@ export const agents = defineSection({
       slug: 'ai-agents',
       title: 'Agents Overview',
       description:
-        'An agent is a virtual user bound to an auth role: its identity, skills, how callers narrow its reach, embedding on another site, and the System Agent.',
+        'An agent is a virtual user bound to an auth role: its identity, instructions, the blocks that compose onto it, and the built-in System Agent.',
       keywords: [
         'sovrium',
         'ai agents',
@@ -246,14 +240,13 @@ export const agents = defineSection({
         'US-AI-AGENTS-CROSS-CUTTING',
         'US-AI-AGENTS-DEFINITION-001',
         'US-AI-AGENTS-DEFINITION-002',
-        'US-AI-AGENTS-PERMISSIONS',
       ],
     }),
     defineArticle({
       slug: 'agent-tools',
       title: 'Agent Tools',
       description:
-        'The tables and actions an agent may touch: the full action vocabulary, and the double check that lets an allowlist narrow a role but never widen it.',
+        'What an agent may use when it runs on its own: the full action vocabulary, and the double check that lets an allowlist narrow a role but never widen it.',
       keywords: [
         'sovrium',
         'agent tools',
@@ -273,11 +266,12 @@ export const agents = defineSection({
       documents: [AgentCapabilitiesSchema],
       stories: ['US-AI-AGENTS-TOOLS'],
     }),
+    ...agentComputerToolsArticles,
     defineArticle({
       slug: 'agent-approvals',
       title: 'Agent Permissions & Approval',
       description:
-        'Who may invoke an agent, and which of its actions stop for a human first: approval modes, expiry timeouts, and escalation to another role.',
+        "Which of an agent's actions stop and wait for a person once it is running: approval modes, expiry timeouts, and escalation to another role.",
       keywords: [
         'sovrium',
         'agent approval',
@@ -295,14 +289,14 @@ export const agents = defineSection({
       order: 6210,
       sidebarLabel: 'Permissions & Approval',
       body: agentApprovalsBody,
-      documents: [AgentPermissionsSchema, AgentApprovalSchema, AgentApprovalEscalationSchema],
+      documents: [AgentApprovalSchema, AgentApprovalEscalationSchema],
       stories: ['US-AI-AGENTS-APPROVAL'],
     }),
     defineArticle({
       slug: 'agent-schedule-limits',
       title: 'Agent Scheduling & Limits',
       description:
-        'Run an agent on a cron, and cap what it may consume: actions per minute, tokens per day, concurrent tasks and a token allowance per member.',
+        "Run an agent on a cron in the business's timezone, run its task by hand, and size a schedule before it costs too much.",
       keywords: [
         'sovrium',
         'agent schedule',
@@ -319,14 +313,14 @@ export const agents = defineSection({
       order: 6215,
       sidebarLabel: 'Scheduling & Limits',
       body: agentScheduleLimitsBody,
-      documents: [AgentScheduleSchema, AgentLimitsSchema],
-      stories: ['US-AI-AGENTS-LIMITS', 'US-AI-AGENTS-SCHEDULE'],
+      documents: [AgentScheduleSchema],
+      stories: ['US-AI-AGENTS-SCHEDULE'],
     }),
     defineArticle({
       slug: 'ai-rag',
       title: 'AI RAG',
       description:
-        'Retrieval-augmented generation: ground agents and chat in your tables and documents with embeddings, semantic search and per-agent scope, on pgvector or SQLite.',
+        'Ground agents in your tables and documents: what gets embedded, where the vectors live on PostgreSQL or SQLite, and how retrieval is tuned.',
       keywords: [
         'sovrium',
         'rag',
@@ -359,7 +353,7 @@ export const agents = defineSection({
       slug: 'ai-memory',
       title: 'AI Memory',
       description:
-        'Agent memory in two tiers, knowledge retrieval and learned facts, plus the conversation history every signed-in user keeps, edits and branches.',
+        "Agent memory in two tiers, knowledge retrieval and learned facts, both off by default, each agent's facts kept apart.",
       keywords: [
         'sovrium',
         'ai memory',
@@ -377,11 +371,11 @@ export const agents = defineSection({
       body: aiMemoryBody,
       documents: [AgentMemorySchema],
       stories: [
-        'US-AI-MEMORY-CONVERSATION-HISTORY',
         'US-AI-MEMORY-CROSS-001',
         'US-AI-MEMORY-FACTS-MEMORY',
         'US-AI-RAG-PER-AGENT-KNOWLEDGE',
       ],
     }),
+    ...agentsDetailArticles,
   ],
 })

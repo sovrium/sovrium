@@ -8,6 +8,42 @@
 import { QueryClient } from '@tanstack/react-query'
 
 /**
+ * The wait the query client's own retry gives a read answered busy (`503`
+ * with `Retry-After`, carried on its error's `cause`): seconds, or the time
+ * to an HTTP date (a proxy's form), at most an hour, else `0`. A `503`
+ * without the header, or one asking for no wait, is a fault. The same
+ * reading as `retry-after.ts`, whose widgets decide to retry on it: written
+ * again in a few bytes, since every page loads this module and not that one.
+ */
+const busyWait = (error: unknown): number => {
+  const cause = (error as { readonly cause?: { status?: unknown; retryAfter?: unknown } })?.cause
+  const after = (cause?.status === 503 ? cause.retryAfter : 0) as string
+  const seconds = +after || (Date.parse(after) - Date.now()) / 1000
+  return seconds > 0 ? Math.min(3600, seconds) : 0
+}
+
+/**
+ * The read retry of the query layer: a read is asked again only when the
+ * instance answered it busy, once, and never before the wait it named (plus a
+ * jitter of at most a quarter, so the readers it refused do not all come back
+ * at once). A fault, a refusal or a deadline is never asked again on its own:
+ * a retry doubles the work when the server is busiest. The widget offers its
+ * own Retry.
+ */
+export const retryBusyOnce = (failureCount: number, error: unknown): boolean =>
+  !failureCount && busyWait(error) > 0
+
+/**
+ * The wait before a read is asked again: a busy answer's `Retry-After` plus
+ * up to a quarter; for a query that retries faults itself, a doubling
+ * backoff from one second (TanStack's own for its first five tries). The
+ * wait is already capped ({@link busyWait}), so a huge `Retry-After` from a
+ * proxy cannot overflow the browser's timer and ask again at once.
+ */
+const busyRetryDelay = (failureCount: number, error: unknown): number =>
+  busyWait(error) * (4 + Math.random()) * 250 || 1000 << failureCount
+
+/**
  * Creates a fresh QueryClient.
  *
  * In the browser, islands do NOT call this directly: they share the page's
@@ -21,8 +57,9 @@ export function createIslandQueryClient(): QueryClient {
     defaultOptions: {
       queries: {
         staleTime: 60_000,
-        retry: 2,
-        refetchOnWindowFocus: true,
+        retry: retryBusyOnce,
+        retryDelay: busyRetryDelay,
+        // A focused tab reads again (TanStack's own default, `refetchOnWindowFocus`).
       },
     },
   })
@@ -81,38 +118,19 @@ export function staleInactivePageQueries(): void {
  * Options that make a `useQuery` behave like the hand-rolled
  * `useEffect` + `fetch` + `useState` reads it replaced.
  *
- * The page QueryClient's defaults are `retry: 2` and
+ * The page QueryClient's defaults are {@link retryBusyOnce} and
  * `refetchOnWindowFocus: true` — deliberately, for the data surfaces that were
  * written against them. A read that used to be a bare effect had NEITHER: it
  * fired once, and a failure was final. Migrating such a read without pinning
- * these two would silently change two observable behaviours — a failure state
- * would appear three requests late, and returning to the tab would re-issue a
+ * these two would silently change two observable behaviours — a busy answer
+ * would be asked again after its wait, and returning to the tab would re-issue a
  * request the surface never used to make.
  *
  * `staleTime: Infinity` completes the shape: the effect ran on mount and never
  * again, so nothing may re-fetch it on a remount either.
  */
 export const READ_ONCE_QUERY_OPTIONS = {
-  staleTime: Number.POSITIVE_INFINITY,
+  staleTime: Infinity,
   retry: false,
   refetchOnWindowFocus: false,
 } as const
-
-/**
- * Adapt a reader that reports "nothing / could not ask" as `undefined` into one
- * a query can hold.
- *
- * TanStack REJECTS an `undefined` query result outright ("Query data cannot be
- * undefined"), because it cannot tell that value apart from a query function
- * that forgot to return. Several island readers use `undefined` as a legitimate
- * resolved value — no signed-in operator, no version to show, a search the
- * server refused — and for those it is data, not a failure: the surface renders
- * its absent state and asks again for nothing.
- *
- * Mapping to `null` at the query boundary keeps that meaning without the
- * rejection, and callers map straight back with `?? undefined`.
- */
-export const nullable =
-  <T>(read: () => Promise<T | undefined>) =>
-  async (): Promise<T | null> =>
-    (await read()) ?? null

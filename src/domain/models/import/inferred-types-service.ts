@@ -25,6 +25,9 @@
  */
 
 import { isValidEmail } from '@/domain/kernel/sanitize/email-validation'
+import { isoDayOf } from '@/domain/models/app/tables/date-text-service'
+import { instantOfDatetimeText } from '@/domain/models/app/tables/datetime-text-service'
+import { clockTimeOfText } from '@/domain/models/app/tables/time-text-service'
 import { INFERRED_KINDS } from './field-type-mappings'
 
 /** One inferred column kind. */
@@ -38,9 +41,9 @@ const INTEGER = /^-?(?:0|[1-9]\d*)$/
 const DECIMAL = /^-?(?:0|[1-9]\d*)\.\d+$/
 const PERCENT = /^-?\d+(?:\.\d+)?%$/
 const CURRENCY = /^[$€£]\s?-?\d{1,3}(?:,?\d{3})*(?:\.\d+)?$/
-const DATE = /^\d{4}-\d{2}-\d{2}$/
-const DATETIME = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?$/
-const TIME = /^\d{2}:\d{2}(?::\d{2})?$/
+const DATE = /^(\d{4})-(\d{2})-(\d{2})$/
+/** A day followed by a clock: a date and time, never a day alone. */
+const DAY_AND_CLOCK = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:/i
 const URL_VALUE = /^https?:\/\/\S+$/i
 
 /** The characters a spreadsheet guards with a leading apostrophe. */
@@ -50,13 +53,21 @@ const GUARDED = /^'[=+\-@\t\r]/
 export const stripFormulaGuard = (value: string): string =>
   GUARDED.test(value) ? value.slice(1) : value
 
-/** A calendar date that exists: February 30th is not one. */
-const isRealDate = (value: string): boolean => {
-  const [year, month, day] = value.slice(0, 10).split('-').map(Number)
-  if (year === undefined || month === undefined || day === undefined) return false
-  const date = new Date(Date.UTC(year, month - 1, day))
-  return date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+/**
+ * A `YYYY-MM-DD` day the date rule keeps: February 30th is not one, nor is a
+ * day of the year zero (read through the write rule's own reader, never
+ * `Date.UTC`, which takes a year below 100 as 1900 plus it).
+ */
+const isKeptDay = (text: string): boolean => {
+  const match = DATE.exec(text.trim())
+  if (match === null) return false
+  const [, year = '', month = '', day = ''] = match
+  return isoDayOf(Number(year), Number(month), Number(day)) !== undefined
 }
+
+/** A date and time the write rule keeps, with a clock: a day alone is a date. */
+const isKeptMoment = (text: string): boolean =>
+  DAY_AND_CLOCK.test(text.trim()) && instantOfDatetimeText(text) !== undefined
 
 /** How a text value fits each kind; the validation kinds come from a sheet's rules, never values. */
 const TEXT_FITS: Readonly<Record<InferredKind, (text: string) => boolean>> = {
@@ -65,9 +76,11 @@ const TEXT_FITS: Readonly<Record<InferredKind, (text: string) => boolean>> = {
   decimal: (text) => DECIMAL.test(text) || INTEGER.test(text),
   percent: (text) => PERCENT.test(text),
   currency: (text) => CURRENCY.test(text),
-  date: (text) => DATE.test(text) && isRealDate(text),
-  datetime: (text) => DATETIME.test(text) && isRealDate(text),
-  time: (text) => TIME.test(text),
+  // A day, a moment or a time of day the write rule would refuse (the year zero,
+  // `25:00`, `10:61`) keeps its column text, so no value moves.
+  date: isKeptDay,
+  datetime: isKeptMoment,
+  time: (text) => clockTimeOfText(text) !== undefined,
   email: isValidEmail,
   url: (text) => URL_VALUE.test(text),
   'list-validation': () => false,
@@ -109,6 +122,48 @@ export const inferColumnKind = (values: readonly RawCell[]): InferredKind => {
   }
   const order = INFERRED_KINDS.filter((kind) => kind !== 'multiline-text')
   return order.find((kind) => present.every((value) => fits(kind, value))) ?? 'text'
+}
+
+/** The kinds whose values a reader judges beyond their shape. */
+export type CalendarKind = 'date' | 'datetime' | 'time'
+
+const ZONE = String.raw`(?:\s*(?:z|[+-]\d{2}(?::?\d{2})?))?`
+const CLOCK = String.raw`\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?`
+
+/** How each kind's values are spelled, whether or not they name a real one. */
+const CALENDAR_SHAPES: Readonly<Record<CalendarKind, RegExp>> = {
+  date: /^\d{4}-\d{2}-\d{2}$/,
+  datetime: new RegExp(String.raw`^\d{4}-\d{2}-\d{2}[t ]${CLOCK}${ZONE}$`, 'i'),
+  time: new RegExp(String.raw`^${CLOCK}${ZONE}$`, 'i'),
+}
+
+/** The first value of a column its field would refuse, and where it is. */
+export interface RefusedCalendarValue {
+  readonly kind: CalendarKind
+  /** The value's position in the column, counted from 0. */
+  readonly index: number
+  readonly value: string
+}
+
+/**
+ * Why a column is text when every value is spelled as days, dates and times
+ * or clock times: the kind it would have had, and its first value that kind's
+ * field refuses (the year zero, `25:00`). `undefined` for a column of
+ * ordinary text, or one whose values are not all spelled as one kind.
+ */
+export const refusedCalendarValueOf = (
+  values: readonly RawCell[]
+): RefusedCalendarValue | undefined => {
+  const present = values.flatMap((value, index) =>
+    isEmptyCell(value) ? [] : [{ value: String(value).trim(), index, text: typeof value }]
+  )
+  if (present.length === 0 || present.some((cell) => cell.text !== 'string')) return undefined
+  const kind = (['date', 'datetime', 'time'] as const).find((candidate) =>
+    present.every((cell) => CALENDAR_SHAPES[candidate].test(cell.value))
+  )
+  if (kind === undefined) return undefined
+  const refused = present.find((cell) => !TEXT_FITS[kind](cell.value))
+  return refused === undefined ? undefined : { kind, index: refused.index, value: refused.value }
 }
 
 const toNumber = (value: string): number => Number(value.replace(/[$€£,%\s]/g, ''))

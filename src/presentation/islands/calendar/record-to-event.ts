@@ -49,33 +49,15 @@ export interface CalendarEvent {
 }
 
 /**
- * Fallback palette for a `colorField` whose options declare no colour — the
- * platform chart series, so a calendar and a chart of the same data categorise
- * it in the same hues instead of two unrelated sets.
- *
- * A distinct value gets a distinct hue so users can visually group events by
- * category/status. The value is HASHED onto it (see `resolveRecordColor`), so
- * the mapping is stable across renders and independent of which other records
- * happen to be in view.
- *
- * These are LITERAL hexes rather than `var(--chart-N)`, and that is forced
- * rather than chosen: every entry is fed to `deriveOptionChipColors`, which
- * computes a WCAG-AA foreground and a border by parsing the value as
- * `#RRGGBB`. It returns `undefined` for anything it cannot parse, so a `var()`
- * here would not fall back to the token — it would silently drop the colour
- * from every event. Keep these in step with `--chart-1..5`.
+ * Nothing to fall back on: the server hands every option of the `colorField`
+ * its colour (`resolveRecordViewOptionColors`), the declared one or the
+ * design's chart colour of its place in the option list.
  */
-const COLOR_PALETTE: readonly string[] = [
-  '#d4d4d4', // chart-1
-  '#737373', // chart-2
-  '#525252', // chart-3
-  '#404040', // chart-4
-  '#262626', // chart-5
-] as const
+const NO_FALLBACK: readonly string[] = []
 
 /**
- * The colour overlay for one record's `colorField` value: the author's declared
- * option colour when the field declares one, otherwise the hashed fallback.
+ * The colour overlay for one record's `colorField` value: the colour the server
+ * resolved for that option, declared or from the design's chart series.
  *
  * `contrastColor` is DERIVED against the fill rather than assumed ([internal ref] A7
  * ruling 3) — an author may declare a fill anywhere in sRGB, and FullCalendar's
@@ -86,7 +68,7 @@ function colorOverlayFor(
   optionColors: Readonly<Record<string, string>> | undefined
 ): Partial<CalendarEvent> {
   if (!value) return {}
-  const colors = resolveRecordColor(value, optionColors, COLOR_PALETTE)
+  const colors = resolveRecordColor(value, optionColors, NO_FALLBACK)
   if (!colors) return {}
   return { color: colors.fill, contrastColor: colors.foreground, display: 'block' }
 }

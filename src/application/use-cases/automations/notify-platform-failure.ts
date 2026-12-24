@@ -21,13 +21,15 @@
  *     `SOVRIUM_NOTIFY_TO`, which is the whole audience of an app with no `auth:`
  *     block. `SOVRIUM_NOTIFY_AUTOMATIONS=off` silences it for the instance.
  *   - Subject: `[<app> v<ver> (Sovrium v<engine>)] Automation failed: <name>`
- *     (`Automation timed out: <name>` for a timed-out run), so the automation
+ *     (`Automation timed out: <name>` for a timed-out run, `Automation could
+ *     not start: <name>` for a run whose row could not be written), so the automation
  *     name is searchable and the app is named before the email is opened.
  *   - Body: the automation, the error (escaped in the HTML part — an error
  *     message is data an upstream may have echoed), when it happened, and an
  *     ABSOLUTE link to the console's automations page built from `BASE_URL`.
  *     Without `BASE_URL` there is no address a mail client could open, so the
- *     run id is printed instead of a link that cannot work.
+ *     run id is printed instead of a link that cannot work (none for a run
+ *     that was never recorded).
  *   - The footer links to the profile page, where each operator switches the
  *     email off for themselves.
  *   - Grouped: a final failure is emailed
@@ -66,9 +68,11 @@ import type { App } from '@/domain/models/app'
 /**
  * How the run ended. A timed-out run is told as such, not as a generic failure.
  * `exhausted` is a failure after a retry policy spent every attempt it allowed,
- * and is the only kind whose alert mentions retries.
+ * and is the only kind whose alert mentions retries. `not-recorded` is a run
+ * that never started because its row could not be written to the run history:
+ * no row, so no run id to print (`unrecorded-start-alert.ts`).
  */
-export type PlatformFailureKind = 'failed' | 'exhausted' | 'timed-out'
+export type PlatformFailureKind = 'failed' | 'exhausted' | 'timed-out' | 'not-recorded'
 
 interface NotifyPlatformFailureInput {
   readonly app: App
@@ -84,6 +88,13 @@ export const describeFailure = (
   input: Pick<NotifyPlatformFailureInput, 'automationName' | 'kind'>
 ): { readonly title: string; readonly intro: string; readonly at: string } => {
   const name = input.automationName
+  if (input.kind === 'not-recorded') {
+    return {
+      title: `Automation could not start: ${name}`,
+      intro: `The automation "${name}" did not start: its run could not be recorded, because the run history could not be written.`,
+      at: 'Refused at',
+    }
+  }
   if (input.kind === 'timed-out') {
     return {
       title: `Automation timed out: ${name}`,
@@ -117,8 +128,8 @@ const failureNotice = (input: NotifyPlatformFailureInput): AutomationNoticeConte
       },
     ],
     // Without BASE_URL no link can be built, so the run id is what an operator
-    // searches the console's run history for.
-    fallbackLines: [`Run: ${input.runId}`],
+    // searches the console's run history for: a run never recorded has none.
+    ...(input.kind === 'not-recorded' ? {} : { fallbackLines: [`Run: ${input.runId}`] }),
   }
 }
 
@@ -178,7 +189,14 @@ export const notifyPlatformFailure = (
 > =>
   Effect.gen(function* () {
     const threshold = failureEmailThreshold(input.app.automations, input.automationName)
-    if (threshold > 1 && (yield* notifyFailureStreak(input, threshold)) === 'handled') return
+    // A run never recorded is in no streak the history could count: it is alerted
+    // as without a threshold, as any failure the history did not record is.
+    const counted = input.kind === 'not-recorded' ? undefined : { ...input, kind: input.kind }
+    const streak =
+      threshold > 1 && counted !== undefined
+        ? yield* notifyFailureStreak(counted, threshold)
+        : 'unknown'
+    if (streak === 'handled') return
     if (!(yield* isImmediate(input))) return
     yield* deliverAutomationNotice({ app: input.app, content: failureNotice(input) })
   }).pipe(Effect.withSpan('automations.notify-platform-failure'))

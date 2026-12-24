@@ -35,12 +35,14 @@ export const MenuItemClassProvider = MenuItemClassContext.Provider
 
 /**
  * A row's class list: the menu row recipe, then the `item` part's classes, merged
- * so an author's utility replaces the recipe's own rather than racing it.
+ * so an author's utility replaces the recipe's own rather than racing it, then
+ * the row's own (`MenuItem.className`).
  */
 export const useMenuItemClasses = (
-  options: Parameters<typeof computeMenuItemClasses>[0]
+  options: Parameters<typeof computeMenuItemClasses>[0],
+  own?: string
 ): string => {
   const item = useContext(MenuItemClassContext)
   const recipe = computeMenuItemClasses(options)
-  return item === undefined ? recipe : cn(recipe, item)
+  return item === undefined && own === undefined ? recipe : cn(recipe, item, own)
 }

@@ -82,3 +82,24 @@ export const findMissingRequiredFieldNames = (
     )
     .map((field) => field.name)
 }
+
+/** The missing required fields as a writer is told of them. */
+export interface MissingRequiredFieldsAsTold {
+  /** Those she may read, named in declaration order. */
+  readonly named: readonly string[]
+  /** True when a missing one she may not read refuses the write too: it is never named. */
+  readonly anyUnnamed: boolean
+}
+
+/**
+ * The missing required fields a writer is told of: only those she may read
+ * are named. A field she may not read still refuses the write, but the answer
+ * never names it — naming it would tell her the hidden field exists.
+ */
+export const missingRequiredFieldsAsTold = (
+  missing: readonly string[],
+  mayRead: (name: string) => boolean
+): MissingRequiredFieldsAsTold => {
+  const named = missing.filter(mayRead)
+  return { named, anyUnnamed: named.length < missing.length }
+}

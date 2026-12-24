@@ -10,6 +10,7 @@ import {
   findDeclaredLanguage,
   servedPageLanguage,
 } from '@/domain/models/app/languages/language-detection'
+import { pageLocaleOf } from '@/presentation/render/i18n/page-locale'
 import type { Languages } from '@/domain/models/app/languages'
 import type { Page } from '@/domain/models/app/pages'
 
@@ -130,4 +131,21 @@ export function resolvePageLanguage(
   `
 
   return { lang, direction, directionStyles }
+}
+
+/**
+ * The page's BCP 47 locale (`en-GB`, `fr-FR`), by {@link resolvePageLanguage}'s
+ * precedence: what a server-drawn list or number is formatted in.
+ */
+export function resolvePageLocale(
+  page: Page,
+  input: {
+    readonly app: { readonly languages?: Languages | undefined }
+    readonly detectedLanguage?: string | undefined
+    readonly urlLanguage?: string | undefined
+  }
+): string | undefined {
+  const { languages } = input.app
+  const { lang } = resolvePageLanguage(page, languages, input.detectedLanguage, input.urlLanguage)
+  return pageLocaleOf(lang, languages)
 }

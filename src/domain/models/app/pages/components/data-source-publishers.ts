@@ -185,11 +185,11 @@ export const SharedFilterPublisherSchema = Schema.Union([
 })
 
 /**
- * The publisher a PERIOD control takes — a `date-range-picker`, whose value has
- * two ends.
+ * The publisher a RANGE control takes — a `date-range-picker`'s period or a
+ * two-thumb `slider`'s band, whose value has two ends.
  *
  * Either form of the one-value publisher would lose an end, so a range has its
- * own pair: `{ bindTo, field }` contributes two conditions on one date field —
+ * own pair: `{ bindTo, field }` contributes two conditions on one field —
  * `field gte <from>` and `field lte <to>`, both ends included — and
  * `{ bindTo, params: { from, to } }` publishes the two ends as two request
  * params, the shape a period-aware endpoint already reads. Clearing the period
@@ -201,50 +201,50 @@ export const SharedFilterRangePublisherSchema = Schema.Union([
     field: Schema.String.pipe(
       Schema.annotate({
         description:
-          'Date field of the subscribers’ table the period narrows: kept are the records from the first day to the last, both included',
-        examples: ['due_date', 'created_at'],
+          'Field of the subscribers’ table the range narrows: kept are the records from the low end to the high end (the first day to the last, for a period), both included',
+        examples: ['due_date', 'price'],
       }),
       Schema.check(Schema.isMinLength(1))
     ),
     url: publisherUrl,
   }).annotate({
     identifier: 'SharedFilterRangeConditionPublisher',
-    title: 'Period Condition Publisher',
+    title: 'Range Condition Publisher',
     description:
-      'Publishes the period as two conditions on one date field (from the first day, up to the last), combined with AND with the channel’s other conditions.',
+      'Publishes the range as two conditions on one field (from the low end, up to the high end), combined with AND with the channel’s other conditions.',
   }),
   Schema.Struct({
     bindTo: publisherChannel,
     params: Schema.Struct({
       from: Schema.String.pipe(
         Schema.annotate({
-          description: 'Request-param key the first day is published under',
+          description: 'Request-param key the low end (a period’s first day) is published under',
           examples: ['from'],
         }),
         Schema.check(Schema.isMinLength(1))
       ),
       to: Schema.String.pipe(
         Schema.annotate({
-          description: 'Request-param key the last day is published under',
+          description: 'Request-param key the high end (a period’s last day) is published under',
           examples: ['to'],
         }),
         Schema.check(Schema.isMinLength(1))
       ),
     }).annotate({
-      description: 'The two request-param keys the period’s ends are published under',
+      description: 'The two request-param keys the range’s ends are published under',
     }),
     url: publisherUrl,
   }).annotate({
     identifier: 'SharedFilterRangeParamsPublisher',
-    title: 'Period Params Publisher',
+    title: 'Range Params Publisher',
     description:
-      'Publishes the period’s first and last day as two request params, for a subscriber that reads its own period params.',
+      'Publishes the range’s two ends as two request params, for a subscriber that reads its own range params.',
   }),
 ]).annotate({
   identifier: 'SharedFilterRangePublisher',
-  title: 'Period Publisher',
+  title: 'Range Publisher',
   description:
-    'Marks a period control as a shared-filter publisher: as two conditions on one date field, or as two request params.',
+    'Marks a range control (a period, a two-thumb slider) as a shared-filter publisher: as two conditions on one field, or as two request params.',
 })
 
 /** @public */

@@ -46,6 +46,8 @@ export interface SeriesChartArgs {
   readonly legend: ChartLegendConfig | undefined
   readonly tooltip: ChartTooltipConfig | undefined
   readonly accessibleName: string | undefined
+  /** `dataLabels: true`: a bar chart writes each bar's value. */
+  readonly dataLabels?: boolean | undefined
 }
 
 /** The mark a series chart draws: bars, areas, unjoined points, else lines. */
@@ -202,6 +204,7 @@ export function SeriesChart(args: SeriesChartArgs): ReactElement {
       legend={legendConfig}
       accessibleName={args.accessibleName ?? DEFAULT_NAMES[mark]}
       timeScale={isTimeScale(xAxis)}
+      dataLabels={args.dataLabels}
     />
   )
 }

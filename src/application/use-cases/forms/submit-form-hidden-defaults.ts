@@ -37,9 +37,9 @@ import { findTableByName } from '@/domain/models/app/tables/table-lookup-service
 import {
   embeddingsOf,
   holdsOnlyRenderedValues,
-  loadSubmitter,
   type HiddenPinRequirements,
 } from './submit-form-hidden-pins'
+import { loadSubmitter } from './submit-form-submitter'
 import type { FormOptionVisitor } from './resolve-form-option-sources'
 import type { TableReadError } from '@/application/ports/repositories/tables/table-repository'
 import type { App } from '@/domain/models/app'

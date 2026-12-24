@@ -14,7 +14,7 @@
  *   operation that registers it with the vendor. The connection is installed
  *   with that operation declared, and the TODO says what the vendor sends and
  *   checks.
- * - **The vendor cannot push it** (MeisterTask, new Google Sheets rows): a
+ * - **No push event in the library** (MeisterTask, new Google Sheets rows): a
  *   `cron` trigger whose row says how to poll: the list call, where the list
  *   sits in the answer and the field identifying an item. A push trigger is
  *   never approximated by a poll it did not have, nor the reverse.
@@ -43,9 +43,9 @@ const FACEBOOK_TODO =
 const LINKEDIN_TODO =
   "LinkedIn sent Zapier each new response to a sponsored lead form; subscribe to lead notifications for the ad account (leadType SPONSORED), pointing at this automation's webhook, with the linkedin connection's create-lead-notification operation. The LinkedIn app needs the Lead Sync API product, granted on application, and the r_marketing_leadgen_automation permission; LinkedIn pushes only to a webhook that answers its HMAC-SHA256 challenge, and a notification names the lead: read its answers from leadFormResponses"
 
-const MEISTERTASK_TODO = `MeisterTask's public API has no webhooks, so Zapier polled it for new tasks; the automation lists the tasks with the meistertask connection's list-tasks, keeps the ones it has not seen and runs the steps once per new task. Narrow the list to the project or section the Zap watched; ${POLL_EVERY}`
+const MEISTERTASK_TODO = `Zapier polled MeisterTask for new tasks; the automation lists the tasks with the meistertask connection's list-tasks, keeps the ones it has not seen and runs the steps once per new task. Narrow the list to the project or section the Zap watched; ${POLL_EVERY}`
 
-const SHEETS_TODO = `Zapier watched the sheet for new rows, and Google pushes no row event (a Drive notification only signals a change, and expires within a day), so the automation reads the sheet's values with the google-sheets connection's get-sheet-values and runs the steps once per row. Set the spreadsheet and the range, and since a row carries no id, keep only the rows past the last one seen (a state step remembering the row count) before switching it on, or every row runs on every tick; ${POLL_EVERY}`
+const SHEETS_TODO = `Zapier watched the sheet for new rows, and the google-sheets connection has no new-row event, so the automation reads the sheet's values with the google-sheets connection's get-sheet-values and runs the steps once per row. Set the spreadsheet and the range, and since a row carries no id, keep only the rows past the last one seen (a state step remembering the row count) before switching it on, or every row runs on every tick; ${POLL_EVERY}`
 
 const GOOGLE_SHEETS_POLL = {
   connection: 'google-sheets',

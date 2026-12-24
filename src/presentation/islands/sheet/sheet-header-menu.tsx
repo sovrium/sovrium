@@ -14,6 +14,7 @@
  */
 
 import {
+  useContext,
   useEffect,
   useId,
   useLayoutEffect,
@@ -24,7 +25,8 @@ import {
   type ReactElement,
   type RefObject,
 } from 'react'
-import { SHEET_MENU, SHEET_MENU_ITEM, SHEET_MENU_ITEM_DESTRUCTIVE } from './sheet-classes'
+import { SHEET_MENU } from '@/presentation/design/spreadsheet-default-classes'
+import { SHEET_MENU_ITEM, SHEET_MENU_ITEM_DESTRUCTIVE, SheetDrawnClasses } from './sheet-classes'
 import { sheetMenuPlacement } from './sheet-menus'
 import { menuItemAfter, type SheetSelection } from './sheet-navigation'
 
@@ -183,7 +185,7 @@ export function SheetHeaderMenu({
       aria-describedby={menu.note === undefined ? undefined : noteId}
       data-slot="context-menu-content"
       data-open=""
-      className={SHEET_MENU}
+      className={useContext(SheetDrawnClasses)?.['menu'] ?? SHEET_MENU}
       style={placement}
       onKeyDown={onKeyDown}
     >

@@ -8,6 +8,7 @@
 import { Effect } from 'effect'
 import { ProcessEnv } from '@/application/ports/services/process-env'
 import { TemplateEngine } from '@/application/ports/services/template-engine'
+import { withoutMutationId } from '@/application/ports/services/write-context'
 import { relativeDateClockAt } from '@/domain/models/app/pages/components/relative-date-filter'
 import { serializeDriverRow } from '@/domain/models/app/tables/driver-value-service'
 import {
@@ -21,7 +22,7 @@ import { serverNow } from '@/domain/models/process-env/dev-clock'
 import { instanceZoneId } from '@/domain/models/process-env/timezone'
 import { logError, logWarning } from '@/infrastructure/logging/logger'
 import { dispatchAutomationOnce } from './dispatch-automation-trigger'
-import { loadPausedAutomationNames } from './paused-automation-names'
+import { loadPausedAutomationNames, type SharedPauseReading } from './paused-automation-names'
 import { withoutAdminOnlyTriggerFields } from './record-trigger-data-permissions'
 import {
   anyRecordEntryMayMatch,
@@ -32,7 +33,7 @@ import { buildRecordTriggerData } from './record-trigger-hydration'
 import { identifyRequesterIfAny } from './requester-identity'
 import { withRunSheetSummaries } from './run-sheet-summaries'
 import type { TriggerData, TriggerRequester } from './resolve-trigger-data'
-import type { ExecuteAutomationRunRequirements } from './run-automation'
+import type { ExecuteAutomationRunRequirements, RunAutomationResult } from './run-automation'
 import type { AutomationPauseRepository } from '@/application/ports/repositories/automations/automation-pause-repository'
 import type { CommentRepository } from '@/application/ports/repositories/comment-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
@@ -73,7 +74,97 @@ export interface TriggerRecordEventInput {
   readonly depth?: number
   /** The mail mark of the run whose write emitted the event: the runs it starts carry it. */
   readonly mailOrigin?: MailOrigin
+  /**
+   * The operational pauses, read on demand; a batch shares one reading for all
+   * its events, dropped after a run that ended in a final failure. Absent, the
+   * event reads them itself, once.
+   */
+  readonly pauses?: SharedPauseReading
+  /**
+   * The turn of one automation's runs inside the write this event belongs to:
+   * a batch's events are worked on together, and its runs of one automation
+   * go one at a time, each judged against the pauses again when its turn
+   * comes. Absent, the event's runs take no other turn.
+   */
+  readonly inStage?: (automationName: string) => InStage
 }
+
+/** `effect`, run in its automation's turn inside one write (`TriggerRecordEventInput.inStage`). */
+export type InStage = <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
+
+/**
+ * The line one record's events wait in, so its writes start their automations
+ * in the order they were made: its table and its id; none for a row with no id.
+ */
+export const recordLineOf = (
+  input: Pick<TriggerRecordEventInput, 'tableName' | 'record'>
+): string | undefined => {
+  const { id } = input.record
+  return typeof id === 'string' || typeof id === 'number'
+    ? `record-event:${input.tableName}:${String(id)}`
+    : undefined
+}
+
+/**
+ * Whether a run ended in a final failure: the only end that can pause its
+ * automation automatically (`dispatchPostRunFailureEffects`, awaited before the
+ * run's dispatch returns). A run held in the queue (`held`) has not ended yet,
+ * and a step's retries happen inside its run, so its status is already final.
+ */
+export const endedInFinalFailure = (result: RunAutomationResult | undefined): boolean =>
+  result?.status === 'failure' || result?.status === 'exhausted' || result?.status === 'timed-out'
+
+/**
+ * After a run: a final failure's path, awaited inside the dispatch, may have
+ * paused the automation, so the batch's next event reads the pauses again.
+ */
+const staleAfterFinalFailure =
+  (pauses: SharedPauseReading | undefined) =>
+  (result: RunAutomationResult | undefined): Effect.Effect<void> =>
+    pauses !== undefined && endedInFinalFailure(result) ? pauses.stale : Effect.void
+
+/**
+ * `dispatch`, unless the automation was paused since the event was judged: a
+ * run of the same write before this one may have ended in the final failure
+ * that paused it (its reading is then stale, and read again here).
+ */
+const unlessPausedMeanwhile = (
+  pauses: SharedPauseReading | undefined,
+  automationName: string,
+  dispatch: Effect.Effect<void, never, ExecuteAutomationRunRequirements>
+) =>
+  pauses === undefined
+    ? dispatch
+    : Effect.flatMap(pauses.read, (paused) => (paused.has(automationName) ? Effect.void : dispatch))
+
+/**
+ * One matching automation's run for the event, in its automation's turn when
+ * the event belongs to a write worked on together (`inStage`).
+ */
+const dispatchMatch = (
+  input: TriggerRecordEventInput,
+  match: {
+    readonly automation: NonNullable<App['automations']>[number]
+    readonly trigger: Parameters<typeof dispatchAutomationOnce>[0]['trigger']
+    readonly triggerData: TriggerData
+  }
+) => {
+  const dispatch = dispatchAutomationOnce({
+    ...match,
+    app: input.app,
+    userId: input.userId,
+    recordEventDepth: input.depth ?? 0,
+    ...(input.mailOrigin === undefined ? {} : { mailOrigin: input.mailOrigin }),
+  }).pipe(Effect.flatMap(staleAfterFinalFailure(input.pauses)))
+  return input.inStage === undefined
+    ? dispatch
+    : input.inStage(match.automation.name)(
+        unlessPausedMeanwhile(input.pauses, match.automation.name, dispatch)
+      )
+}
+
+/** No automation paused: the set the match is first judged against. */
+const NO_PAUSES: ReadonlySet<string> = new Set<string>()
 
 /**
  * The record and the pre-update row as an action reads them. Both carry the id
@@ -145,6 +236,28 @@ const writeContext = Effect.gen(function* () {
 })
 
 /**
+ * What the event is judged against, or `undefined` when no automation may match
+ * it. Table, event and watchFields first, before any read: a pause only ever
+ * narrows a match, so an event nothing could match unpaused reads no pause and
+ * costs no expansion. Only then are the pauses read (the batch's shared
+ * reading, or one of its own).
+ */
+const mayMatchInput = (
+  input: TriggerRecordEventInput,
+  record: Readonly<Record<string, unknown>>,
+  previousRecord: Readonly<Record<string, unknown>> | undefined
+) =>
+  Effect.gen(function* () {
+    const { app, tableName, event } = input
+    const context = yield* writeContext
+    const unpaused = { app, tableName, event, record, previousRecord, ...context }
+    if (!anyRecordEntryMayMatch({ ...unpaused, pausedNames: NO_PAUSES })) return undefined
+    const pausedNames = yield* input.pauses?.read ?? loadPausedAutomationNames
+    const matchInput = { ...unpaused, pausedNames }
+    return anyRecordEntryMayMatch(matchInput) ? matchInput : undefined
+  })
+
+/**
  * Fire every record-triggered automation matching the event: the (table, event)
  * tuple, then `watchFields` on an update, then the optional `condition` group
  * against the expanded post-mutation record (and the pre-mutation one on an
@@ -163,15 +276,11 @@ export const triggerRecordEventAutomations = (
   | AutomationPauseRepository
 > =>
   Effect.gen(function* () {
-    const { app, tableName, event, userId } = input
+    const { app, tableName } = input
     const { record, previousRecord } = readableRecords(input)
-    // Entry point: one read of the operational pauses per record event.
-    const pausedNames = yield* loadPausedAutomationNames
+    const matchInput = yield* mayMatchInput(input, record, previousRecord)
+    if (matchInput === undefined) return
     const templates = yield* TemplateEngine
-    const context = yield* writeContext
-    const matchInput = { app, tableName, event, record, previousRecord, pausedNames, ...context }
-    // Table, event and watchFields first: a table nothing watches costs no expansion.
-    if (!anyRecordEntryMayMatch(matchInput)) return
 
     // The condition reads the expanded rows a step reads, before the
     // admin-only fields are removed: it is never stored.
@@ -187,21 +296,16 @@ export const triggerRecordEventAutomations = (
     const rows = withoutAdminOnlyTriggerFields(app, tableName, hydrated)
     const triggerData = yield* withRequester(input, rows)
 
+    // One after another, in declaration order: a later run reads what an earlier one wrote.
     yield* Effect.forEach(
       matching,
       ({ automation, trigger }) =>
-        dispatchAutomationOnce({
-          automation,
-          trigger,
-          app,
-          triggerData: triggerData as TriggerData,
-          userId,
-          recordEventDepth: input.depth ?? 0,
-          ...(input.mailOrigin === undefined ? {} : { mailOrigin: input.mailOrigin }),
-        }),
+        dispatchMatch(input, { automation, trigger, triggerData: triggerData as TriggerData }),
       { concurrency: 1, discard: true }
     )
   }).pipe(
+    // A run a record trigger starts is not the writer's: its writes are anyone else's change.
+    withoutMutationId,
     Effect.catchCause((cause) =>
       Effect.sync(() => {
         logError('[automation:record-event] dispatch failure', cause)

@@ -22,6 +22,7 @@ import {
   type ViewStateResponse,
 } from '@/domain/models/api/tables/view-state'
 import { isGuestSession } from '@/domain/models/app/auth/guest-session'
+import { requestSessionMark } from '@/presentation/api/middleware/session-mark'
 import {
   badRequest,
   notFound,
@@ -47,9 +48,18 @@ import type { Context, Hono } from 'hono'
  * needs a session (401 without one) and reads or writes only the caller's own
  * row: the key carries no user, so another reader's arrangement cannot be
  * named, and a key she keeps nothing under answers 404. A `PUT` stores only
- * under a key naming a grid of the app on a page she may open (404 otherwise),
- * refuses a body over 16 KiB with 413 before reading it, and one outside the
- * kept shape with 400. Every answer is `Cache-Control: private, no-store`.
+ * under a key naming a grid or a filter bar of the app on a page she may open
+ * (404 otherwise), refuses a body over 16 KiB with 413 before reading it, and
+ * one outside the kept shape with 400, a grid member under a bar's key or a
+ * `filter` under a grid's included. Every answer is `Cache-Control: private, no-store`.
+ *
+ * A page keeps a reader's view state only for the account it was drawn for: its
+ * `PUT` and `DELETE` name the session mark the page was drawn under in
+ * {@link DRAWN_FOR_HEADER}, and a mark that is not the caller's session's stores
+ * or forgets nothing and answers 404, as for a key she keeps nothing under. A
+ * page left open from a previous reader thus writes nothing into the next
+ * reader's account. A request naming no mark is the caller's own, made outside
+ * any page, and is judged on its session alone.
  *
  * `authMiddleware` is applied to `/api/view-state/*` in
  * `middleware/api-auth-guards.ts` when `app.auth` is configured, so
@@ -63,6 +73,19 @@ export type ViewStateSessionReader = (headers: Headers) => Promise<SessionInfo |
 class ViewStateSessionReadError extends Data.TaggedError('ViewStateSessionReadError')<{
   readonly cause: unknown
 }> {}
+
+/**
+ * The header a page's `PUT` and `DELETE` name the session mark it was drawn
+ * under with (`session-mark.ts`); spelled again in the browser's
+ * `islands/runtime/drawn-session-mark.ts`.
+ */
+export const DRAWN_FOR_HEADER = 'X-Sovrium-Drawn-For'
+
+/** Whether the request names a page drawn for another session than the caller's. */
+const drawnForAnother = (c: Context): boolean => {
+  const drawnFor = c.req.header(DRAWN_FOR_HEADER)
+  return drawnFor !== undefined && drawnFor !== requestSessionMark(c)
+}
 
 /** Decode a `PUT` body strictly: any other member, type or bound is refused. */
 const decodePutBody = Schema.decodeUnknownExit(viewStatePutRequestSchema, {
@@ -141,6 +164,7 @@ const handleStore = (c: Context, app: App, readSession: ViewStateSessionReader |
       Effect.gen(function* () {
         const caller = callerAndKey(c)
         if (caller instanceof Response) return caller
+        if (drawnForAnother(c)) return notFound(c)
         if (declaresOversizedBody(c)) return payloadTooLarge(c, 'The arrangement is too large')
         const text = yield* readBody(c)
         if (text === undefined) return payloadTooLarge(c, 'The arrangement is too large')
@@ -148,20 +172,20 @@ const handleStore = (c: Context, app: App, readSession: ViewStateSessionReader |
         const decoded = decodePutBody(parseJsonText(text))
         if (Exit.isFailure(decoded)) return badRequest(c, 'Invalid arrangement')
         const request: ViewStatePutRequest = decoded.value
-        const session =
-          readSession === undefined
-            ? undefined
-            : yield* Effect.tryPromise({
-                try: () => readSession(c.req.raw.headers),
-                catch: (cause) => new ViewStateSessionReadError({ cause }),
-              })
         const kept = yield* storeViewStateProgram({
           ...caller,
           app,
-          session,
+          readSession:
+            readSession === undefined
+              ? Effect.undefined
+              : Effect.tryPromise({
+                  try: () => readSession(c.req.raw.headers),
+                  catch: (cause) => new ViewStateSessionReadError({ cause }),
+                }),
           state: request.state,
         })
-        return kept === undefined ? notFound(c) : answerOf(c, kept)
+        if (kept === 'not-found') return notFound(c)
+        return kept === 'refused' ? badRequest(c, 'Invalid arrangement') : answerOf(c, kept)
       })
     )
   )
@@ -174,6 +198,7 @@ const handleForget = (c: Context) =>
       Effect.gen(function* () {
         const caller = callerAndKey(c)
         if (caller instanceof Response) return caller
+        if (drawnForAnother(c)) return notFound(c)
         const forgotten = yield* forgetViewStateProgram(caller)
         return forgotten ? c.body(null, 204) : notFound(c)
       })

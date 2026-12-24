@@ -60,6 +60,18 @@ export function fetchSessionUser(): Promise<SessionUser | undefined> {
 }
 
 /**
+ * The session read as one query asks it: the query stops waiting when its
+ * `signal` aborts, while the read itself goes on, since the page's other
+ * surfaces share it ({@link fetchSessionUser}). `null` for an anonymous
+ * caller: a query cannot hold `undefined`.
+ */
+export const sessionUserFor = (signal: AbortSignal): Promise<SessionUser | null> =>
+  new Promise((resolve, reject) => {
+    signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+    void fetchSessionUser().then((user) => resolve(user ?? null))
+  })
+
+/**
  * Where the page's NEWEST session read is kept, so a surface mounting later
  * can reuse it instead of asking again.
  *

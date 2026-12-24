@@ -307,7 +307,7 @@ const resourceNote = (flowName: string, block: Block): ImportReport['unmapped'][
   domain: 'automations',
   source: `${flowName} › ${block.name}`,
   kind: 'step',
-  reason: `The block runs against the Retool resource "${block.resourceName}", which a Retool export never includes; its query is quoted in the TODO list. Connect the same data to Sovrium, then rebuild the step.`,
+  reason: `The block runs against the Retool resource "${block.resourceName}", which Retool's workflow export does not include; its query is quoted in the TODO list. Connect the same data to Sovrium, then rebuild the step.`,
 })
 
 /** A Retool workflow "Export to JSON" file as a flow, or `undefined` when it is not one. */

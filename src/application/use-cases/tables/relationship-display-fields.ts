@@ -25,6 +25,7 @@ import {
   ALL_LANGUAGES,
   localizeStoredValue,
 } from '@/domain/models/app/languages/localized-value-service'
+import { unmaskedFieldReader } from '@/domain/models/app/tables/field-read-filter-service'
 import { isUserReferenceFieldType } from '@/domain/models/app/tables/field-type-classifier-service'
 import { recordTitleFields } from '@/domain/models/app/tables/record-title-service'
 import { mayReadRelatedField } from '@/domain/models/app/tables/related-field-read-service'
@@ -146,11 +147,19 @@ const mergeSpecs = (
 
 /**
  * May `reader` see the label a spec would resolve? The shared related-value
- * rule — the related TABLE must admit the reader and the named FIELD of it
- * must be readable by them — the one a lookup answers to as well.
+ * rule (the related TABLE must admit the reader and the named FIELD of it must
+ * be readable by them), the one a lookup answers to as well; and she must read
+ * that field WHOLE. A label names the linked record, so a field the related
+ * table's `mask` rules answer her masked gives no label and the cell keeps its
+ * stored key. Every label passes here: declared, requested, and the record
+ * title a link to many records falls back to.
  */
 const readerMaySee = (app: App, reader: LabelReader, spec: RelationshipDisplaySpec): boolean =>
-  mayReadRelatedField(app, reader, spec.relatedTable, spec.displayField)
+  mayReadRelatedField(app, reader, spec.relatedTable, spec.displayField) &&
+  unmaskedFieldReader(app, spec.relatedTable, {
+    role: reader.role,
+    groups: reader.groups ?? [],
+  })(spec.displayField)
 
 /**
  * The relationship columns on `tableName` whose target `reader` may see

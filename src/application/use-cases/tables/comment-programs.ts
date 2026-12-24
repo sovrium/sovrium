@@ -178,6 +178,7 @@ interface UpdateCommentStatusConfig {
   readonly session: Readonly<UserSession>
   readonly commentId: string
   readonly tableName: string
+  readonly address: CommentAddress
   readonly status: 'approved' | 'rejected' | 'pending'
 }
 
@@ -201,15 +202,21 @@ export interface ModeratedCommentResult {
  * Flip a comment's moderation status (PG-02 moderation queue).
  *
  * Authorization is handled at the route layer (admin role required).
- * Returns `undefined` when the comment doesn't exist so the route
- * can fall back to the synthesize path for literal-fixture IDs.
+ * Returns `undefined`, and changes nothing, when the comment does not exist,
+ * was written on another record than `address`, or its record is in the trash
+ * or gone: the comment answers a moderator exactly where it answers a reader.
  */
 export function updateCommentStatusProgram(
   config: UpdateCommentStatusConfig
 ): Effect.Effect<ModeratedCommentResult | undefined, DatabaseError, CommentRepository> {
   return Effect.gen(function* () {
     const comments = yield* CommentRepository
-    const { session, commentId, status } = config
+    const { session, commentId, tableName, address, status } = config
+    const comment = yield* comments.getForAuth({ session, commentId })
+    if (!comment || !belongsToAddress(comment, address)) return undefined
+    const { recordId } = address
+    const there = yield* comments.checkRecordExists({ session, tableName, recordId, isAdmin: true })
+    if (!there) return undefined
 
     const updated = yield* comments.updateStatus({ session, commentId, status })
     if (!updated) return undefined

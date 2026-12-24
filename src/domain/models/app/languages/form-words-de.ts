@@ -20,6 +20,7 @@ export const FORM_WORDS_DE: Readonly<Record<string, string>> = {
   'form.invalidUrlNamed': '{label} muss eine gültige URL sein',
   'form.takenNamed': '{label} wird bereits verwendet',
   'form.requiredLegend': 'Mit * markierte Felder sind Pflichtfelder',
+  'form.optional': 'Optional',
   'form.npsMinLabel': 'Überhaupt nicht wahrscheinlich',
   'form.npsMaxLabel': 'Äußerst wahrscheinlich',
   'form.moveUp': '{label} nach oben verschieben',
@@ -49,6 +50,7 @@ export const FORM_WORDS_DE: Readonly<Record<string, string>> = {
   'form.belowMinNamed': '{label} muss mindestens {min} sein',
   'form.aboveMaxNamed': '{label} darf höchstens {max} sein',
   'form.tooLongNamed': '{label} darf höchstens {max} Zeichen lang sein',
+  'form.tooShortNamed': '{label} muss mindestens {min} Zeichen lang sein',
   'form.invalidNumberNamed': '{label} muss eine Zahl sein',
   'form.wholeNumberNamed': '{label} muss eine ganze Zahl sein',
   'form.invalidPhoneNamed': '{label} muss eine gültige Telefonnummer sein',
@@ -260,6 +262,7 @@ export const FORM_WORDS_DE: Readonly<Record<string, string>> = {
   'forms.limitReached': 'Dieses Formular hat die maximale Anzahl an Antworten erreicht',
   'forms.closed': 'Dieses Formular nimmt keine Antworten mehr an',
   'forms.rateLimited': 'Zu viele Einsendungen. Versuchen Sie es gleich noch einmal.',
+  'forms.busy': 'Diese App ist gerade ausgelastet. Versuchen Sie es in {seconds} s erneut.',
   'forms.rejected': 'Diese Einsendung wurde abgelehnt',
   'form.rankingUnset':
     'Bringen Sie diese in Ihre Reihenfolge oder kreuzen Sie „Diese Reihenfolge beibehalten“ an.',

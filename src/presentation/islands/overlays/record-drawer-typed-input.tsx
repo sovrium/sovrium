@@ -29,6 +29,7 @@
  */
 
 import { cn } from '@/presentation/design/class-merge'
+import { computeDrawerInputClasses } from '@/presentation/design/drawer-input-default-classes'
 import {
   inputComponentTypeOf,
   nativeInputTypeOf,
@@ -36,17 +37,17 @@ import {
   toDateInputValue,
 } from '@/presentation/design/field-control-attributes'
 import { fieldWidgetOf } from '@/presentation/design/field-type-behavior'
-import { computeInputDefaultClasses } from '@/presentation/design/input-default-classes'
 import { RequiredMark } from '../parts/crud-form/field-label'
 import { readsAsTrue } from '../runtime/cell-value-semantics'
 import { AmountField } from './record-drawer-amount-input'
 import { AttachmentField } from './record-drawer-attachment-input'
-import { isFormControlEntry, isPeopleField } from './record-drawer-choices'
+import { isFormControlEntry } from './record-drawer-choices'
 import { useControlStateAttributes } from './record-drawer-control-state'
 import { DateTextField } from './record-drawer-date-input'
 import { FormControl } from './record-drawer-form-control'
-import { PeopleField } from './record-drawer-people-input'
+import { EntryHeading } from './record-drawer-form-parts'
 import { RefusalLine } from './record-drawer-refusal-line'
+import { PersonField } from './record-drawer-user-input'
 import type { DrawerDropZoneWords } from './record-drawer-field'
 import type { CurrencyDisplayOptions } from '@/domain/kernel/format/currency-format'
 import type { LinkSelectionMeta } from '@/domain/models/app/tables/fields/field-types/relational/relationship-selection-service'
@@ -75,6 +76,8 @@ export interface DrawerTypedEntry {
   readonly displayField?: string
   readonly selection?: LinkSelectionMeta
   readonly allowMultiple?: boolean
+  /** A box input's classes with the form's `input` part, resolved by the server. */
+  readonly inputClass?: string
 }
 
 /** What the drawer hands a typed entry's control. */
@@ -88,11 +91,13 @@ export interface TypedFieldProps {
   readonly error?: string | undefined
   /** Every value of the record as edited so far: what a link's `selection` reads. */
   readonly values?: Readonly<Record<string, string>>
+  /** The value as the records API answered it: an attachment's addresses ride on it. */
+  readonly stored?: unknown
   readonly children?: ReactNode
 }
 
 /** The input component's surface: 36 px high, dimmed while the record loads. */
-const CONTROL_CLASS = `${computeInputDefaultClasses()} disabled:cursor-not-allowed disabled:opacity-60`
+const CONTROL_CLASS = computeDrawerInputClasses()
 
 /** A text area starts one input high and grows with its text, never below it. */
 const TEXTAREA_CLASS = cn(CONTROL_CLASS, 'h-auto min-h-20')
@@ -115,10 +120,10 @@ function BoxField(props: TypedFieldProps) {
   const state = useControlStateAttributes(props)
   return (
     <label className="flex flex-col gap-1 text-sm">
-      <span className="text-muted-foreground">
+      <EntryHeading>
         {label}
         <RequiredMark marked={field.requiredMark} />
-      </span>
+      </EntryHeading>
       <input
         type={input.type}
         data-component-type={inputComponentTypeOf(input.type)}
@@ -127,7 +132,7 @@ function BoxField(props: TypedFieldProps) {
         value={input.value}
         disabled={disabled}
         onChange={(event) => onChange(field.name, event.target.value)}
-        className={input.type === 'color' ? cn(CONTROL_CLASS, 'w-16 p-1') : CONTROL_CLASS}
+        className={cn(field.inputClass ?? CONTROL_CLASS, input.type === 'color' && 'w-16 p-1')}
         {...(input.type === 'number' ? numericInputAttributes({ type: field.type }) : {})}
         {...state}
       />
@@ -147,10 +152,10 @@ function TextAreaField(props: TypedFieldProps) {
   const state = useControlStateAttributes(props)
   return (
     <label className="flex flex-col gap-1 text-sm">
-      <span className="text-muted-foreground">
+      <EntryHeading>
         {label}
         <RequiredMark marked={field.requiredMark} />
-      </span>
+      </EntryHeading>
       <textarea
         data-component-type="textarea"
         aria-label={label}
@@ -158,7 +163,7 @@ function TextAreaField(props: TypedFieldProps) {
         value={value}
         disabled={disabled}
         onChange={(event) => onChange(field.name, event.target.value)}
-        className={json ? cn(TEXTAREA_CLASS, 'font-mono') : TEXTAREA_CLASS}
+        className={cn(field.inputClass ?? TEXTAREA_CLASS, json && 'font-mono')}
         {...(json ? { spellCheck: false } : {})}
         {...state}
       />
@@ -188,10 +193,10 @@ function CheckboxField(props: TypedFieldProps) {
           className="accent-primary h-4 w-4 disabled:cursor-not-allowed"
           {...state}
         />
-        <span className="text-muted-foreground">
+        <EntryHeading>
           {label}
           <RequiredMark marked={field.requiredMark} />
-        </span>
+        </EntryHeading>
       </label>
       {children}
     </div>
@@ -200,7 +205,7 @@ function CheckboxField(props: TypedFieldProps) {
 
 /** The editable drawer's control for a typed field — see the module note. */
 export function TypedField(props: TypedFieldProps): ReactElement {
-  if (isPeopleField(props.field)) return <PeopleField {...props} />
+  if (props.field.type === 'user') return <PersonField {...props} />
   if (isFormControlEntry(props.field)) return <FormControl {...props} />
   const widget = fieldWidgetOf(props.field.type)
   if (widget === 'textarea' || props.field.type === 'json') return <TextAreaField {...props} />

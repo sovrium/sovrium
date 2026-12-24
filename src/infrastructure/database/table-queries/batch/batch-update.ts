@@ -16,7 +16,6 @@ import { signatureKeptRefusal } from '@/domain/models/app/tables/fields/field-ty
 import { isLanguageMerge } from '@/domain/models/app/tables/translatable-write-service'
 import { sealWrittenValue } from '@/infrastructure/crypto/field-encrypt'
 import { DatabaseError, type ValidationError, type PortableTx } from '@/infrastructure/database'
-import { turnedAcceptances } from '@/infrastructure/database/ai-compute-status-sql'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { languageMergeSql } from '@/infrastructure/database/sql/sql-translatable-writes'
 import { withOutboxTransaction } from '@/infrastructure/webhooks/webhook-outbox-queries'
@@ -24,9 +23,10 @@ import { confirmBatchAccounts } from '../mutation-helpers/account-confirmation'
 import { injectUpdateAuthorship } from '../mutation-helpers/authorship-helpers'
 import { encodeColumnValue } from '../mutation-helpers/column-value-encoding'
 import { fetchRecordsByIds } from '../mutation-helpers/record-fetch-helpers'
-import { judgeInTransaction } from '../mutation-helpers/rule-judgement'
+import { judgeInTransaction, lockRecords } from '../mutation-helpers/rule-judgement'
 import { columnsAreEmpty } from '../mutation-helpers/update-helpers'
-import { logCommittedRowChanges } from '../query-helpers/activity-log-helpers'
+import { activityEntriesWriter } from '../query-helpers/activity-log-helpers'
+import { entriesBeforeCommit } from '../query-helpers/row-change-entries'
 import {
   wrapDatabaseErrorWithValidation,
   wrapWriteStatementError,
@@ -303,29 +303,29 @@ const writeBatch = (
 /**
  * The table's business rules, judged on every row of the batch as this
  * transaction reads it (`rule-judgement.ts`) — after the accounts, before any
- * row is written. A refusal fails the whole batch.
+ * row is written. A refusal fails the whole batch. Without rules it still takes
+ * each record's lock, as a single update does: no AI write-back commits between
+ * the `previous` it reads next and its UPDATE (an automation would start twice).
  */
 const judgedBatch = (
   on: TransactionOn,
   tableName: string,
   updates: readonly BatchUpdate[],
   judge: InTransactionRuleJudge | undefined
-): Effect.Effect<void, BusinessRuleViolationError | DatabaseError> =>
-  judge === undefined
-    ? Effect.void
-    : Effect.tryPromise({
-        try: () =>
-          judgeInTransaction(
-            on,
-            tableName,
-            updates.map((update) => update.id),
-            judge
-          ),
-        catch: (error) =>
-          error instanceof BusinessRuleViolationError
-            ? error
-            : new DatabaseError(`Failed to read the records of a batch in ${tableName}`, error),
-      })
+): Effect.Effect<void, BusinessRuleViolationError | DatabaseError> => {
+  const ids = updates.map((update) => update.id)
+  return Effect.tryPromise({
+    try: async () => {
+      await (judge === undefined
+        ? lockRecords(on, tableName, ids)
+        : judgeInTransaction(on, tableName, ids, judge))
+    },
+    catch: (error: unknown) =>
+      error instanceof BusinessRuleViolationError
+        ? error
+        : new DatabaseError(`Failed to lock or read the records of a batch in ${tableName}`, error),
+  })
+}
 
 /** What a batch update is given beside its rows; `links` is each record's many-to-many changes. */
 interface BatchUpdateWritten {
@@ -368,7 +368,16 @@ export const batchUpdateRecords =
       const linked =
         merged.length === 0 && Object.keys(links ?? {}).length === 0
           ? NO_BATCH
-          : yield* withOutboxTransaction({ client: db, dialect }, announcedOf)(
+          : yield* withOutboxTransaction(
+              { client: db, dialect },
+              announcedOf,
+              entriesBeforeCommit(
+                yield* activityEntriesWriter,
+                session,
+                (batch) => batch.written,
+                written.acceptedProposals
+              )
+            )(
               (tx) =>
                 Effect.andThen(confirmBatchAccounts(tx, dialect, accounts), () =>
                   Effect.andThen(judgedBatch({ tx, dialect }, tableName, updates, judge), () =>
@@ -386,14 +395,6 @@ export const batchUpdateRecords =
             )
       // Reported first, once committed: its tables move before anything else runs.
       yield* reportCommittedRows(linked.announced)
-      // Each record names as accepted only the proposals that still waited at commit.
-      const accepted = yield* Effect.forEach(linked.written, (change) =>
-        Effect.map(
-          turnedAcceptances(change.recordId, written.acceptedProposals?.[change.recordId]),
-          (fields) => [change.recordId, fields] as const
-        )
-      )
-      yield* logCommittedRowChanges(db, session, linked.written, Object.fromEntries(accepted))
       return linked.answered
     })
   }

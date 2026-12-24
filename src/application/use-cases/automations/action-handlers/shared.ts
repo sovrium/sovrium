@@ -120,6 +120,7 @@ export interface AutomationContext {
   /** A person started the run by hand: `userId`, or a visitor (`ExecuteAutomationRunInput`). */
   readonly startedByHand?: true
   readonly startedAsGuest?: true
+  readonly shownToPresser?: true // the system's run, its answer read by who pressed (`starter-answer.ts`)
   readonly writeOnly?: WriteOnlyInheritance // inherited down `automation/call` (`run/write-only-values`)
   readonly writtenFiles?: RunWrittenFiles // files this run stored (`run-written-files.ts`)
   readonly readFiles?: RunWrittenFiles // and read from its starter's records
@@ -375,5 +376,6 @@ export {
   recordProp,
   runEnvOf,
   stringProp,
+  tableProp,
   type ActionKey,
 } from './action-props'

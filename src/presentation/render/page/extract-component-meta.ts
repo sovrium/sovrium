@@ -6,6 +6,7 @@
  */
 
 import { toSafeAssetUrl } from '@/domain/kernel/url/asset-url-safety'
+import { interpolateTemplateVariables } from '@/domain/models/app/pages/template-variable-service'
 import {
   expandedReferenceOf,
   isComponentReferenceNode,
@@ -20,23 +21,17 @@ import type { Component } from '@/domain/models/app/pages/components'
 import type { OpenGraph } from '@/domain/models/app/pages/meta'
 
 /**
- * Substitutes variables in a string value
- *
- * @param value - String value with potential $variable placeholders
- * @param vars - Variables map
- * @returns String with variables substituted
+ * A template's Open Graph value with its placement variables filled, by the
+ * same token rule as the template's body ({@link interpolateTemplateVariables}):
+ * whole names only (`$image` never fills the start of `$imageAlt`), and each
+ * value inserted exactly as written.
  */
 function substituteMetaVariables(
   value: string | undefined,
   vars: Record<string, string | number | boolean> | undefined
 ): string | undefined {
   if (!value || !vars) return value
-
-  // Use reduce for functional approach instead of loop with mutation
-  return Object.entries(vars).reduce(
-    (result, [key, varValue]) => result.replace(new RegExp(`\\$${key}`, 'g'), String(varValue)),
-    value
-  )
+  return interpolateTemplateVariables(value, vars)
 }
 
 /**

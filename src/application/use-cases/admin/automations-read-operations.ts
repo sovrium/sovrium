@@ -43,7 +43,12 @@ import {
   automationsRunsListResponseSchema,
 } from '@/domain/models/api/admin/automations'
 import { runStatusSchema } from '@/domain/models/api/automations/automations'
+import {
+  CURSOR_MAX_LENGTH,
+  EXACT_MATCH_MAX_LENGTH,
+} from '@/domain/models/api/text-parameter-bounds'
 import { parseSovriumTimezone } from '@/domain/models/process-env/timezone'
+import { withTextBounds } from './admin-read-bounds'
 import type { AdminReadOperation } from '@/application/use-cases/admin/admin-read-operation'
 
 const RUNS_LIST_TOOL_PROPERTIES: Readonly<Record<string, unknown>> = {
@@ -124,6 +129,16 @@ interface RunsListRequest {
   readonly submissionId?: string | undefined
 }
 
+/** The ids and names the runs list matches exactly, and its cursor: each read from its text alone. */
+const RUNS_LIST_BOUNDS = {
+  automationName: EXACT_MATCH_MAX_LENGTH,
+  triggerName: EXACT_MATCH_MAX_LENGTH,
+  automationId: EXACT_MATCH_MAX_LENGTH,
+  submissionId: EXACT_MATCH_MAX_LENGTH,
+  status: EXACT_MATCH_MAX_LENGTH,
+  cursor: CURSOR_MAX_LENGTH,
+} as const
+
 const runsList = defineAdminRead<RunsListRequest>({
   id: 'automations.runs.list',
   method: 'get',
@@ -168,14 +183,14 @@ const runsList = defineAdminRead<RunsListRequest>({
     responseDescription: 'One page of runs',
   },
   subject: 'runs list',
-  decode: (raw, _app, env) => {
+  decode: withTextBounds(RUNS_LIST_BOUNDS, (raw, _app, env) => {
     const decoded = decodeAdminRunsListQuery(raw, parseSovriumTimezone(env).zoneId)
     if (decoded._tag === 'InvalidQuery') return { _tag: 'InvalidInput', reason: 'malformed' }
     if (decoded._tag === 'InvertedWindow') {
       return { _tag: 'InvalidInput', reason: 'inverted-window' }
     }
     return { _tag: 'Ok', input: { input: decoded.input, submissionId: decoded.submissionId } }
-  },
+  }),
   // `stepsLabel` is phrased in the operator's console language.
   read: (app, { input, submissionId }, request) =>
     Effect.gen(function* () {

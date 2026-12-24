@@ -23,7 +23,10 @@ import type { StepLogEntry } from './shared'
  * - The step's FUNCTION members cross as messages: an `action` call is
  *   answered by an `action-result` with the same id; `log` entries and
  *   `console` output are one-way.
- * - The step ends with `done`.
+ * - The step ends with `done`. When what ended it is the very error one of its
+ *   calls was answered with, `done` names that call (`failedCall`). The server
+ *   alone knows why the call failed, and reads the id against the calls it
+ *   answered itself, so an id it does not know says nothing.
  */
 
 /** The data half of a code step's `context`, copied into the worker. */
@@ -89,6 +92,13 @@ export type FromWorker =
       readonly ok: boolean
       readonly output?: Readonly<Record<string, unknown>>
       readonly error?: string
+      /** The id of the `action` call whose own error ended the step, uncaught or thrown again. */
+      readonly failedCall?: string
+      /**
+       * The whole of an error the script never handled, one text per entry,
+       * for the server's log alone: the run keeps `error`.
+       */
+      readonly unhandled?: readonly string[]
     }
 
 const LOG_LEVELS: ReadonlySet<string> = new Set(['debug', 'info', 'warn', 'error'])
@@ -119,12 +129,16 @@ const decodeAction = (message: Readonly<Record<string, unknown>>): FromWorker | 
 
 const decodeDone = (message: Readonly<Record<string, unknown>>): FromWorker | undefined => {
   if (typeof message['ok'] !== 'boolean') return undefined
-  const { output, error } = message
+  const { output, error, failedCall, unhandled } = message
   return {
     type: 'done',
     ok: message['ok'],
     ...(isRecord(output) ? { output } : {}),
     ...(typeof error === 'string' ? { error } : {}),
+    ...(typeof failedCall === 'string' ? { failedCall } : {}),
+    ...(Array.isArray(unhandled)
+      ? { unhandled: unhandled.filter((text) => typeof text === 'string') }
+      : {}),
   }
 }
 

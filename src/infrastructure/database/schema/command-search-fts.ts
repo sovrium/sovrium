@@ -38,10 +38,8 @@ import { SQL } from 'bun'
 import { Data, Effect } from 'effect'
 import { escapeLikeMetacharacters } from '@/domain/kernel/sql/sql-formatting'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
-import {
-  searchableTextColumns,
-  tableHasIdColumn,
-} from '@/domain/models/app/tables/searchable-text-columns'
+import { tableHasIdColumn } from '@/domain/models/app/tables/id-column-service'
+import { searchableTextColumns } from '@/domain/models/app/tables/searchable-text-columns'
 import { declaresTranslatable } from '@/domain/models/app/tables/translatable-field-service'
 import { postgresClientOptions } from '@/infrastructure/database/sql/postgres-client-options'
 import { logDebug, logWarning } from '@/infrastructure/logging/logger'
@@ -62,6 +60,7 @@ import {
   SQLITE_FTS_RECORD_ID_COLUMN,
 } from './command-search-fts-ddl'
 import { textCastsAreImmutable } from './command-search-fts-immutability'
+import { isIndexBeingBuilt } from './index-build-in-progress'
 import type { Table } from '@/domain/models/app/tables'
 import type { DatabaseDialectConfig } from '@/domain/models/process-env/database/database-dialect'
 
@@ -222,12 +221,17 @@ const pgObsoleteIndexNames = async (
     target.castColumns
   )
   const rows = (await tx.unsafe(
-    `SELECT indexname FROM pg_indexes
-     WHERE tablename = $1
-       AND indexname LIKE $2 ESCAPE '\\'`,
+    `SELECT c.relname AS indexname, i.indisvalid AS valid
+     FROM pg_index i
+     JOIN pg_class c ON c.oid = i.indexrelid
+     JOIN pg_class t ON t.oid = i.indrelid
+     WHERE t.relname = $1 AND c.relname LIKE $2 ESCAPE '\\'`,
     [target.physicalTable, `${prefix}%`]
-  )) as readonly { readonly indexname?: unknown }[]
-  return rows.map((row) => String(row.indexname)).filter((name) => name !== keep)
+  )) as readonly { readonly indexname?: unknown; readonly valid?: unknown }[]
+  // The wanted name is kept only usable: an unusable one is a build a stop cut off.
+  return rows
+    .filter((row) => String(row.indexname) !== keep || (row.valid !== true && row.valid !== 't'))
+    .map((row) => String(row.indexname))
 }
 
 /**
@@ -239,6 +243,8 @@ const pgObsoleteIndexNames = async (
  * would be a real cost on a large table, and the digest is what avoids it.
  */
 const reconcilePostgresTarget = async (tx: TransactionLike, target: FtsTarget): Promise<void> => {
+  // A table another session is building an index on is left to it (`index-build-in-progress.ts`).
+  if (await isIndexBeingBuilt((sql, params) => tx.unsafe(sql, params), target.physicalTable)) return
   for (const name of await pgObsoleteIndexNames(tx, target)) {
     await exec(tx, `DROP INDEX IF EXISTS "${name}"`)
   }

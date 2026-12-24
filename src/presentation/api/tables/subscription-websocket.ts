@@ -10,7 +10,7 @@
  * sends, and the per-connection state that re-checks the read grant.
  */
 
-import { upgradeWebSocket } from 'hono/bun'
+import { upgradeWebSocket } from '@hono/bun'
 import { REALTIME_TRANSPORT_CONFIG } from '@/domain/models/api/realtime/realtime'
 import {
   scopeChangeToReader,

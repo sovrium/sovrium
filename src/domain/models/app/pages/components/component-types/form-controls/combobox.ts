@@ -38,7 +38,23 @@ export const comboboxFields = {
   optionsFrom: selectFields.optionsFrom,
   publishes: selectFields.publishes,
   emptyOption: selectFields.emptyOption,
-  defaultValue: selectFields.defaultValue,
+  /**
+   * Redeclared rather than picked: a combobox holding several values starts
+   * from a LIST, which the `select` copy does not take. A list without
+   * `multiple: true` is refused at config load, naming `multiple`.
+   */
+  defaultValue: Schema.optional(
+    Schema.Union([
+      Schema.String,
+      Schema.Finite,
+      Schema.Boolean,
+      Schema.Array(Schema.String),
+    ]).annotate({
+      description:
+        'The value chosen when the page opens. With `multiple: true`, a list of option values, drawn and submitted as if the reader had picked each one; a list without `multiple: true` is refused.',
+      examples: ['react', ['billing', 'urgent']],
+    })
+  ),
   multiple: Schema.optional(
     Schema.Boolean.annotate({
       description:

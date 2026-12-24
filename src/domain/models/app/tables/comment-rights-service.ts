@@ -76,19 +76,16 @@ export const refusesSignedOutPost = (table: CommentedTable): boolean =>
 /**
  * One of the table's effective grants (`inherit` and `override` applied) is
  * `all`, the one rung that opens a table to a signed-out visitor. A table whose
- * inheritance does not resolve is closed; `omittedIsOpen` reads a grant the
- * table leaves out as open.
+ * inheritance does not resolve is closed, and so is a grant its rules leave out.
  */
 export const grantOpensToEveryone = (
   table: CommentedTable,
   tables: readonly CommentedTable[],
-  operation: 'read' | 'create' | 'comment',
-  options: { readonly omittedIsOpen?: boolean } = {}
+  operation: 'read' | 'create' | 'comment'
 ): boolean => {
   const resolved = resolveInheritedPermissions(table, tables)
   if (table.permissions !== undefined && resolved === undefined) return false
   const grant = (resolved as Readonly<Record<string, unknown>> | undefined)?.[operation]
-  if (grant === undefined && options.omittedIsOpen === true) return true
   return isOpenToEveryone(toPermissionValue(grant as never))
 }
 
@@ -99,7 +96,7 @@ export const takesGuestComments = (table: CommentedTable): boolean =>
 /**
  * Whether a signed-out visitor in an app with `auth` is let through to the
  * thread at all: guest comments on, and the table's effective `read` open to
- * everyone; to post, its effective `comment` too, or left out.
+ * everyone; to post, its effective `comment` too.
  */
 export const guestThreadOpens = (
   table: CommentedTable,
@@ -108,7 +105,7 @@ export const guestThreadOpens = (
 ): boolean =>
   takesGuestComments(table) &&
   grantOpensToEveryone(table, tables, 'read') &&
-  (method === 'read' || grantOpensToEveryone(table, tables, 'comment', { omittedIsOpen: true }))
+  (method === 'read' || grantOpensToEveryone(table, tables, 'comment'))
 
 /** Who asks: her effective roles on the table, and how she is signed in. */
 export interface CommentCaller {
@@ -164,3 +161,18 @@ export const commentRightsFor = (
   const canReadComments = admitsCommentRead(table, caller.roles, scope.gate)
   return { canReadComments, canComment: canReadComments && mayPostComment(table, scope, caller) }
 }
+
+/**
+ * Whether a page draws the guest form (a name and an email beside the comment):
+ * on a table that takes guest comments, to a reader whose post would be taken.
+ * A signed-in reader is drawn it, filled in with her account, only where
+ * `comment` is open to everyone; elsewhere she writes in the thread's own box.
+ */
+export const drawsGuestForm = (
+  table: CommentedTable,
+  tables: readonly CommentedTable[],
+  reader: { readonly signedIn: boolean; readonly canComment: boolean }
+): boolean =>
+  reader.canComment &&
+  takesGuestComments(table) &&
+  (!reader.signedIn || grantOpensToEveryone(table, tables, 'comment'))

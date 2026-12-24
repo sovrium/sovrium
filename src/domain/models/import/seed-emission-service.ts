@@ -25,6 +25,7 @@
 
 import { DateTime, Option } from 'effect'
 import { parseJsonOr } from '@/domain/kernel/format/json-text'
+import { instantOfDatetimeText } from '@/domain/models/app/tables/datetime-text-service'
 import {
   SEED_IMPORT_LAYER,
   SEED_JSONL_FORMAT,
@@ -194,8 +195,16 @@ const jsonValue = (value: string): unknown => parseJsonOr(value, value)
  * A date-time with an offset, as one UTC instant spelled as the database reads
  * it back (`2026-10-01T09:30:00.000Z`), so a re-run compares equal; a value
  * that names no zone is read as UTC. Anything that is not a date-time is left.
+ *
+ * Read first by the write rule's own reader, so a value the field keeps is
+ * seeded as the instant it names: the year 50 stays the year 50, never 1950
+ * as the lenient parser below reads a year below 100 written with a space.
  */
-const instantValue = (value: string): string => {
+const instantValue = (value: string): string =>
+  instantOfDatetimeText(value) ?? lenientInstantValue(value)
+
+/** The instant a source's own date-time spelling names, read leniently. */
+const lenientInstantValue = (value: string): string => {
   const zoned = /(?:Z|[+-]\d{2}(?::?\d{2})?)$/.test(value) ? value : `${value}Z`
   return Option.match(DateTime.make(zoned), {
     onNone: () => value,

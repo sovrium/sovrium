@@ -18,6 +18,7 @@ import { NOT_FOUND_ERROR, NOT_FOUND_MESSAGE } from '@/domain/models/api/error'
 import { logDebug } from '@/infrastructure/logging/logger'
 import {
   constraintAnswer,
+  statementStoppedOr,
   triggerRefusalAnswer,
   VALUE_REFUSAL_ANSWERS,
   type AnsweredFieldError,
@@ -357,7 +358,7 @@ function classifyError(error: unknown): ClassifiedAnswer {
   // Classify against the database driver BEFORE any message-shaped matching:
   // a constraint rejection gets the status that describes it (identically on
   // both dialects), and any other driver failure stays an alertable 500.
-  const driverFailure = mapDriverFailure(error)
+  const driverFailure = statementStoppedOr(error, mapDriverFailure)
   if (driverFailure) return driverFailure
   // Not-found patterns (access denied included, so existence never leaks).
   // Matched on message text, which may hide a server fault: error-level log.

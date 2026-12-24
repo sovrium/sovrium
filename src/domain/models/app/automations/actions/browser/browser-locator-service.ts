@@ -15,8 +15,10 @@ import { LOCATOR_KINDS } from './step-locator'
  * The model answers with the `browser/run` locator grammar — exactly one of
  * `role` (with an optional `name`), `label`, `text`, `placeholder`, `testId`
  * and `selector`, refined by `exact` and `nth` — so a suggestion is the line a
- * developer would paste into the config. Anything else is refused here, before
- * the driver sees it:
+ * developer would paste into the config. A browser agent names elements as a
+ * person would: `selector` is not one of its ways ({@link checkAgentLocator}),
+ * since a CSS selector can test what a field holds through its attributes.
+ * Anything else is refused here, before the driver sees it:
  *
  * - an unknown key, or a value of the wrong type;
  * - none, or several, of the ways of finding an element;
@@ -48,6 +50,16 @@ export type ModelLocatorResult =
 const TEXT_KEYS = ['role', 'name', 'label', 'text', 'placeholder', 'testId', 'selector'] as const
 const KNOWN_KEYS: ReadonlySet<string> = new Set([...TEXT_KEYS, 'exact', 'nth'])
 
+/** The ways a browser agent names an element: every way but `selector`. */
+const AGENT_KINDS = LOCATOR_KINDS.filter((kind) => kind !== 'selector')
+
+/** `role`, `label` … and `testId`, as a refusal lists them. */
+const kindList = (kinds: readonly string[]): string =>
+  `${kinds
+    .slice(0, -1)
+    .map((kind) => `\`${kind}\``)
+    .join(', ')} and \`${kinds.at(-1) ?? ''}\``
+
 /** Text a model may not put in a locator: a template, or an environment reference. */
 const FILLED_IN = /\{\{|\$env\./
 
@@ -68,10 +80,10 @@ const textRefusal = (record: Readonly<Record<string, unknown>>): string | undefi
 type LocatorRecord = Readonly<Record<string, unknown>>
 
 /** Why the shape (one way of finding, `name` with `role`) is refused, or `undefined`. */
-const shapeRefusal = (record: LocatorRecord): string | undefined => {
+const shapeRefusal = (record: LocatorRecord, offered: readonly string[]): string | undefined => {
   const kinds = LOCATOR_KINDS.filter((kind) => record[kind] !== undefined)
   if (kinds.length !== 1) {
-    return 'a locator takes exactly one of `role`, `label`, `text`, `placeholder`, `testId` and `selector`'
+    return `a locator takes exactly one of ${kindList(offered)}`
   }
   return record['name'] !== undefined && record['role'] === undefined
     ? '`name` requires `role`'
@@ -89,8 +101,8 @@ const refinementRefusal = (record: LocatorRecord): string | undefined => {
     : undefined
 }
 
-/** Check a value a model gave as a locator. */
-export const checkModelLocator = (value: unknown): ModelLocatorResult => {
+/** Check `value` as a locator naming its element by one of the `offered` ways. */
+const checkLocator = (value: unknown, offered: readonly string[]): ModelLocatorResult => {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return refuse('a locator is an object such as { "label": "Email" }')
   }
@@ -99,10 +111,26 @@ export const checkModelLocator = (value: unknown): ModelLocatorResult => {
   const reason =
     (unknown === undefined ? undefined : `\`${unknown}\` is not a locator key`) ??
     textRefusal(record) ??
-    shapeRefusal(record) ??
+    shapeRefusal(record, offered) ??
     refinementRefusal(record)
   return reason === undefined ? { ok: true, locator: record as ModelLocator } : refuse(reason)
 }
+
+/** Check a value a model gave as a locator (a self-healing suggestion: any way, `selector` included). */
+export const checkModelLocator = (value: unknown): ModelLocatorResult =>
+  checkLocator(value, LOCATOR_KINDS)
+
+/**
+ * Check a locator a browser agent's model wrote: as {@link checkModelLocator},
+ * and never a `selector`. The refusal names the ways the agent has and never
+ * quotes what the model wrote, so the call is answered without repeating it.
+ */
+export const checkAgentLocator = (value: unknown): ModelLocatorResult =>
+  typeof value === 'object' && value !== null && !Array.isArray(value) && 'selector' in value
+    ? refuse(
+        `the agent names an element by exactly one of ${kindList(AGENT_KINDS)} (\`role\` with an optional \`name\`); \`selector\` is not one of them`
+      )
+    : checkLocator(value, AGENT_KINDS)
 
 /**
  * The JSON object a model answered with, read from its text: the whole reply,

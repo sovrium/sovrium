@@ -8,7 +8,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { useDebouncedValue } from '../hooks/use-debounced-value'
-import { nullable, READ_ONCE_QUERY_OPTIONS } from '../runtime/query-client'
+import { READ_ONCE_QUERY_OPTIONS } from '../runtime/query-client'
 import { fetchCommandMatches, MIN_QUERY_LENGTH, type CommandMatch } from './command-actions-data'
 import { fetchAdminSearch, type AdminSearchGroup } from './command-search-data'
 
@@ -85,7 +85,7 @@ export function useAdminSearch(query: string, endpoint: string): SearchState {
   // way to report one, and retrying would be a request the old hook never made.
   const { data } = useQuery({
     queryKey: ['admin-search', endpoint, debounced],
-    queryFn: nullable(() => fetchAdminSearch(debounced, endpoint)),
+    queryFn: async ({ signal }) => (await fetchAdminSearch(debounced, endpoint, signal)) ?? null,
     enabled,
     ...READ_ONCE_QUERY_OPTIONS,
   })
@@ -114,7 +114,7 @@ export function useCommandMatches(query: string): readonly CommandMatch[] | unde
   const enabled = debounced.length >= MIN_QUERY_LENGTH
   const { data } = useQuery({
     queryKey: ['command-search', debounced],
-    queryFn: () => fetchCommandMatches(debounced),
+    queryFn: ({ signal }) => fetchCommandMatches(debounced, signal),
     enabled,
     ...READ_ONCE_QUERY_OPTIONS,
   })

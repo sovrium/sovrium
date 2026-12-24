@@ -97,6 +97,7 @@ const HELP_TEXT = [
   "  sovrium skills                Write this version's agent skills into .claude/skills/",
   '  sovrium validate <config>     Validate a config file against AppSchema',
   '  sovrium advise [config]       Review the app for risky, slow or long-to-answer parts',
+  '  sovrium check <config>        Say what one role (--as), or a visitor, may see and change',
   '  sovrium render <asset>        Render a template asset offline, with its sample data or yours',
   '  sovrium design-system         Export the design system as a brief, DTCG JSON, a DESIGN.md or a bundle',
   '  sovrium import <file|dir>     Migrate tables, records and automations from another tool',
@@ -105,6 +106,7 @@ const HELP_TEXT = [
   '  sovrium licenses              Print the third-party license notices this binary carries',
   '  sovrium report                Print a prefilled issue address to report a problem',
   '  sovrium library <verb>        Browse and install ready-made blocks, connections, recipes',
+  '  sovrium add [<resource>]      Install an optional tool for the AI (--list to see them)',
   '  sovrium seed [config]         Load seed/<table>.yaml data into the tables',
   '  sovrium migrate [config]      Bring the database schema forward, without booting',
   '  sovrium refresh [config]      Recompute the materialized views, or one with --view <id>',
@@ -115,11 +117,14 @@ const HELP_TEXT = [
   "  sovrium translations <verb>   Check or lock the app's translations (check, lock)",
   '  sovrium bundle [config]       Package the validated config, public/ and seed/ for deployment',
   '  sovrium mcp [--project <dir>] Serve the config read tools to an AI client over stdio',
+  "  sovrium op <operation>        Change the app by one edit operation (--json '<arguments>'; --list)",
+  "  sovrium assist --apps <list>  The desktop app's builder for one app (--app <id>; started by the app)",
   '',
   'Operate:',
   '  sovrium admin create <email>  Create an admin user',
   '  sovrium secret generate       Print fresh secrets as .env lines',
   '  sovrium secret adopt          Persist $SOVRIUM_ENCRYPTION_KEY to the data dir',
+  '  sovrium secret set <NAME>     Keep a key the app declares, read from stdin (list, remove)',
   '  sovrium signature <verb>      Check a signing evidence export offline (verify)',
   '  sovrium backup [config]       Write database, key, config and uploads to one archive',
   '  sovrium restore <file>        Put a backup back (never over a running server)',
@@ -137,12 +142,13 @@ const HELP_TEXT = [
   '  --watch, -w                   Watch config file and hot reload (start)',
   '  --output <path>               Write to a file (schema, design-system, backup, bundle, client) or dir (types, skills)',
   '  --typescript                  Scaffold a typed app.ts instead of app.yaml (init)',
+  "  --language <code>             Write a blank app's own text in en or fr (init)",
   '  --format <format>             md (default), json, design-md, llms or bundle (design-system, docs, changelog, licenses)',
   '  --full                        Print the whole manual (docs)',
   '  --list-sections               Print the section slugs and exit (docs)',
   '  --lang <code>                 Manual locale — `en` only (docs)',
   '  --section <slug>              Restrict to one section, repeatable (docs)',
-  '  --list                        List every release, newest first (changelog)',
+  '  --list                        List every release, newest first (changelog); every operation (op)',
   '  --since <version>             Every release after <version>, breaking first (changelog)',
   '  --template <name>             Bundled template, or <owner>/<repo>[#ref] from GitHub (init)',
   '  --allow-code                  Create a GitHub template that contains code (init)',
@@ -162,11 +168,13 @@ const HELP_TEXT = [
   '  --allow-destructive           Let migrate drop a table still holding rows',
   '  --encrypt-fields              Encrypt stored values of encrypted fields (migrate)',
   '  --decrypt-fields              Decrypt them back to plain text (migrate)',
-  '  --project <dir>               Directory to read the config from (mcp)',
+  '  --project <dir>               Directory to read the config from (mcp, op)',
   '  --kind <kind>                 block | connection | recipe (library list)',
   '  --set <key=value>             Fill an entry parameter, repeatable (library add)',
   '  --as <name>                   Install an entry under another name (library add)',
   '  --as <email>                  Write every seeded row as this account (seed)',
+  '  --as <role|anyone>            Who to check as: a role the app has, or a visitor (check)',
+  '  --about <name>                One kind of thing or detail, by any name it answers to (check)',
   '  --into <config>               The config to install into (library add)',
   '  --no-wire                     Write the fragment, print the wiring line (library add)',
   '  --tag <group>                 Install one operation group of a provider (library add)',
@@ -216,7 +224,7 @@ const HELP_TEXT = [
   '  sovrium types                                      # Types for a .ts config, zero npm',
   '  sovrium skills --target all                        # Skills for Claude Code and other agents',
   '  sovrium init ./my-app --typescript                 # Scaffold a typed app.ts',
-  '  sovrium init ./my-app --template webflow           # Scaffold from template',
+  '  sovrium init ./my-app --template webflow-alternative  # Scaffold from template',
   '  sovrium init ./my-app --template your-org/your-repo  # Scaffold from a GitHub repo',
   '  sovrium seed app.yaml --mode replace               # Deterministic full refresh',
   '  sovrium import ./contacts.csv --write              # Migrate a CSV export into app.yaml',
@@ -273,9 +281,7 @@ const exitCommands: Readonly<Record<string, CommandHandler>> = {
     () => import('@/cli/commands/signature'),
     (module, args) => module.handleSignatureCommand(args)
   ),
-  secret: lazy(async (args) =>
-    (await import('@/cli/commands/secret')).handleSecretCommand(args.subcommand, args.positionalArg)
-  ),
+  secret: lazy(async (args) => (await import('@/cli/commands/secret')).handleSecretCommand(args)),
   backup: lazyProgram(
     () => import('@/cli/commands/backup'),
     (module, args) =>
@@ -361,6 +367,21 @@ const exitCommands: Readonly<Record<string, CommandHandler>> = {
     () => import('@/cli/commands/mcp'),
     (module, args) => module.mcpCommand(args)
   ),
+  // An EXIT command: it lists the optional resources, or installs one beside the app.
+  add: lazyProgram(
+    () => import('@/cli/commands/add'),
+    (module, args) => module.addCommand(args)
+  ),
+  // The desktop app's builder for one window: keyed JSON lines on stdio, never typed by a person.
+  assist: lazyProgram(
+    () => import('@/cli/commands/assist'),
+    (module, args) => module.assistCommand(args)
+  ),
+  // An EXIT command: one edit operation, one result object on stdout, then it stops.
+  op: lazyProgram(
+    () => import('@/cli/commands/op'),
+    (module, args) => module.opCommand(args)
+  ),
   changelog: lazyProgram(
     () => import('@/cli/commands/changelog'),
     (module, args) => module.changelogCommand(args)
@@ -370,6 +391,11 @@ const exitCommands: Readonly<Record<string, CommandHandler>> = {
   import: lazyProgram(
     () => import('@/cli/commands/import'),
     (module, args) => module.handleImportCommand(args)
+  ),
+  // An EXIT command: it reads the config, says what one person may do, and stops.
+  check: lazyProgram(
+    () => import('@/cli/commands/check'),
+    (module, args) => module.handleCheckCommand(args)
   ),
   // An EXIT command: it renders one template and stops — no server, no database.
   render: lazyProgram(

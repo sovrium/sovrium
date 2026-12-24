@@ -53,7 +53,7 @@ function reportFailure(
   if (response !== undefined && toastWriteRefusal(response, strings)) return
   const own = action.onError?.toast
   if (own?.message) {
-    renderToast(own.message, own.variant)
+    renderToast(own.message, own.variant, own.duration, own)
     return
   }
   toastWriteFailure(strings)
@@ -77,7 +77,7 @@ function settleWritten(action: CrudAction, recordId: string, settle: CrudSettle)
   // A sheet's footer updates or deletes; the split by direction is a toggle's alone.
   const onSuccess = isPlainSuccess(action.onSuccess) ? action.onSuccess : undefined
   const toast = onSuccess?.toast
-  if (toast?.message) renderToast(toast.message, toast.variant)
+  if (toast?.message) renderToast(toast.message, toast.variant, toast.duration, toast)
   const operation = action.operation === 'delete' ? 'delete' : 'update'
   dispatch('sovrium:crud-success', { table: action.table, operation, recordId })
   if (operation === 'delete' || onSuccess?.close === true) settle.onLeave()

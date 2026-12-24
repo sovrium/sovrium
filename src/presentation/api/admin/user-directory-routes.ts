@@ -18,6 +18,9 @@ import { getUserRole } from '@/application/use-cases/tables/user-role'
 import { parseJsonRecord } from '@/domain/kernel/format/json-text'
 import { userDirectoryResponseSchema } from '@/domain/models/api/admin/user-directory'
 import { ApiErrorCode } from '@/domain/models/api/error'
+import { SEARCH_TERM_MAX_LENGTH } from '@/domain/models/api/search-term'
+import { LIST_PARAMETER_MAX_LENGTH } from '@/domain/models/api/tables/list-parameter-bounds'
+import { EXACT_MATCH_MAX_LENGTH } from '@/domain/models/api/text-parameter-bounds'
 import {
   hasCreatePermissionForRoles,
   hasUpdatePermissionForRoles,
@@ -34,6 +37,7 @@ import { logError } from '@/infrastructure/logging/logger'
 import { errorBody, notFound, unauthorized } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext, requestLogAttributes } from '@/presentation/api/runtime/context-helpers'
 import { respondWith, runHandlerEffect } from '@/presentation/api/runtime/run-effect'
+import { queryBoundsRefusal } from '@/presentation/api/runtime/text-parameter-refusal'
 import type { App } from '@/domain/models/app'
 import type { Context, Hono } from 'hono'
 
@@ -284,6 +288,18 @@ function onlineAskedBy(raw: string | undefined): boolean | undefined {
   return leaf === undefined ? undefined : String(leaf.value) === 'true'
 }
 
+/** The longest text each directory parameter takes: a search, a filter, a table and a field name. */
+const DIRECTORY_QUERY_BOUNDS = {
+  q: SEARCH_TERM_MAX_LENGTH,
+  filter: LIST_PARAMETER_MAX_LENGTH,
+  table: EXACT_MATCH_MAX_LENGTH,
+  field: EXACT_MATCH_MAX_LENGTH,
+} as const
+
+/** A reader the directory is not for keeps her 404; the bounds come after it. */
+const directoryRefusal = (c: Context, needed: boolean): Response | undefined =>
+  needed ? queryBoundsRefusal(c, DIRECTORY_QUERY_BOUNDS) : notFound(c)
+
 /**
  * `GET /api/users/directory?q=&limit=&filter=&table=&field=`
  */
@@ -300,7 +316,8 @@ const directoryProgram = (c: Context, app: App, readerId: string) =>
     if (narrowing === 'refused') return notFound(c)
     const shown = yield* isShownPresence(app, readerId)
     const needed = narrowing !== 'none' || shown || (yield* needsDirectory(app, readerId))
-    if (!needed) return notFound(c)
+    const refused = directoryRefusal(c, needed)
+    if (refused) return refused
 
     const term = c.req.query('q')?.trim()
     const limit = resolveLimit(c.req.query('limit'))

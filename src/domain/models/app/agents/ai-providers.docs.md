@@ -1,27 +1,20 @@
 # AI Providers
 
-> The language and embedding backend, selected entirely by environment variable: six providers, their keys, and the defaults each one resolves to.
+> The language and embedding backend, selected entirely by environment variable: six providers, their keys, and the variables each one reads.
 
-You pick the AI provider with environment variables, never in the app schema. `AI_PROVIDER` turns the AI layer on.
+Use when the person asks: "use Claude for the AI", "switch the AI to a local model", "plug in our own AI gateway", "use Mistral instead of OpenAI".
+
+## Operation
+
+No operation ships for this yet: the operator sets the environment variables below, never the app config. `AI_PROVIDER` turns the AI layer on.
+
+## Config
 
 ```bash
 AI_PROVIDER=anthropic
 AI_API_KEY=sk-ant-...
-AI_MODEL=claude-sonnet-4-5
+AI_MODEL=claude-sonnet-4-5 # the one model every agent, AI field and AI step calls
 ```
-
-`AI_MODEL` is the one model every agent, AI field and AI step calls. An agent may set its own temperature and maximum length.
-
-## The six providers
-
-| Provider          | Value                    | Key | Base URL                                     | Notes                                |
-| ----------------- | ------------------------ | --- | -------------------------------------------- | ------------------------------------ |
-| Anthropic         | `anthropic`              | yes | yes (no default yet)                         | Claude models                        |
-| OpenAI            | `openai`                 | yes | yes (no default yet)                         | GPT and o-series models              |
-| Mistral           | `mistral`                | yes | no (defaults to `https://api.mistral.ai/v1`) | Mistral and Codestral                |
-| Google Gemini     | `google`, alias `gemini` | yes | yes (no default yet)                         | Gemini models                        |
-| Ollama            | `ollama`                 | no  | yes                                          | Local and self-hosted; no key needed |
-| OpenAI-compatible | `openai-compatible`      | yes | yes                                          | Any endpoint speaking the OpenAI API |
 
 A local Ollama needs no key:
 
@@ -41,80 +34,35 @@ AI_API_KEY=...
 AI_MODEL=my-deployed-model
 ```
 
+## The six providers
+
+| Provider          | Value                    | Key | Base URL                                     | Models                               |
+| ----------------- | ------------------------ | --- | -------------------------------------------- | ------------------------------------ |
+| Anthropic         | `anthropic`              | yes | yes (no default yet)                         | Claude                               |
+| OpenAI            | `openai`                 | yes | yes (no default yet)                         | GPT and o-series                     |
+| Mistral           | `mistral`                | yes | no (defaults to `https://api.mistral.ai/v1`) | Mistral and Codestral                |
+| Google Gemini     | `google`, alias `gemini` | yes | yes (no default yet)                         | Gemini                               |
+| Ollama            | `ollama`                 | no  | yes                                          | local and self-hosted                |
+| OpenAI-compatible | `openai-compatible`      | yes | yes                                          | any endpoint speaking the OpenAI API |
+
 ## The variables
 
-| Variable                  | Holds                                                                                                                                                          |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `AI_PROVIDER`             | The provider identifier, and the master switch                                                                                                                 |
-| `AI_API_KEY`              | The key for a cloud provider; unused by Ollama                                                                                                                 |
-| `AI_BASE_URL`             | The endpoint; required for Ollama and compatible endpoints, and today for OpenAI, Anthropic and Google; optional for Mistral, whose public API is the default. |
-| `AI_MODEL`                | The default model, falling back to the provider's recommended one                                                                                              |
-| `AI_TEMPERATURE`          | The default sampling temperature, 0 to 1 inclusive                                                                                                             |
-| `AI_MAX_TOKENS`           | The default maximum output length                                                                                                                              |
-| `AI_EMBEDDING_MODEL`      | The embedding model for retrieval, defaulting per provider                                                                                                     |
-| `AI_EMBEDDING_DIMENSIONS` | The vector width, which must match the embedding model's output                                                                                                |
-| `AI_VISION`               | `1` declares the model able to read images; a chat message carrying a picture is refused without it                                                            |
+- `AI_PROVIDER`: the provider identifier, and the master switch.
+- `AI_API_KEY`: the key for a cloud provider; unused by Ollama.
+- `AI_BASE_URL`: the endpoint; required for Ollama, compatible endpoints, and today OpenAI, Anthropic and Google; optional for Mistral.
+- `AI_MODEL`: the default model, falling back to the provider's recommended one.
+- `AI_TEMPERATURE`: the default sampling temperature, 0 to 1 inclusive.
+- `AI_MAX_TOKENS`: the default maximum output length.
+- `AI_EMBEDDING_MODEL`: the embedding model for retrieval, defaulting per provider.
+- `AI_EMBEDDING_DIMENSIONS`: the vector width, which must match the embedding model's output.
+- `AI_VISION`: `1` declares the model able to read images; a chat message carrying a picture is refused without it.
 
-A blank `AI_PROVIDER` counts as unset: the app starts with AI off.
+## Constraints
 
-## Conventional aliases
+- A blank `AI_PROVIDER` counts as unset: the app starts with AI off.
+- An agent may set its own temperature and maximum length, never its own model.
+- Each provider's default model, its conventional key variable and the warning on an unknown model name are on **AI Provider Models and Aliases**. Transcription has its own server: **Speech-to-Text**.
 
-Each cloud provider also reads its usual variable. The `AI_*` value wins when both are set.
+## Prove it live
 
-| Provider      | Key alias           | Base-URL alias    |
-| ------------- | ------------------- | ----------------- |
-| Anthropic     | `ANTHROPIC_API_KEY` | —                 |
-| OpenAI        | `OPENAI_API_KEY`    | —                 |
-| Mistral       | `MISTRAL_API_KEY`   | —                 |
-| Google Gemini | `GOOGLE_API_KEY`    | —                 |
-| Ollama        | no key              | `OLLAMA_BASE_URL` |
-
-## Default models
-
-| Provider          | Default                |
-| ----------------- | ---------------------- |
-| Anthropic         | `claude-sonnet-4-5`    |
-| OpenAI            | `gpt-4o`               |
-| Mistral           | `mistral-large-latest` |
-| Google Gemini     | `gemini-2.0-flash`     |
-| Ollama            | `llama3.1`             |
-| OpenAI-compatible | none: set it yourself  |
-
-:::details When the model name is not recognised
-
-- For Anthropic, OpenAI, Mistral and Google, an unknown `AI_MODEL` prints a startup warning, usually after a typo or a name from another provider. The server still starts. Check the name against the provider's catalogue.
-- Ollama and compatible endpoints are not checked.
-- Prefer `google` to its alias `gemini` in a new configuration.
-
-:::
-
-## Speech-to-text
-
-Transcription uses its own speech server, set apart from the language model. Sovrium ships no speech model. Point it at a server you run, such as Speaches, LocalAI or whisper.cpp's server.
-
-```bash
-STT_PROVIDER=whisper-cpp
-STT_BASE_URL=http://127.0.0.1:8080
-STT_MODEL=large-v3
-STT_MODEL_FAST=large-v3-turbo
-```
-
-| Variable             | Holds                                                                                         |
-| -------------------- | --------------------------------------------------------------------------------------------- |
-| `STT_PROVIDER`       | `openai-compatible`, `whisper-cpp`, `openai` or `mistral`; the master switch                  |
-| `STT_BASE_URL`       | The speech endpoint; requests go to `/audio/transcriptions` (or `/inference` for whisper.cpp) |
-| `STT_API_KEY`        | Required for `openai` and `mistral` (startup refuses without it); local servers need none     |
-| `STT_MODEL`          | The default model, used by any tier not set on its own                                        |
-| `STT_MODEL_FAST`     | The model for the `fast` tier (live dictation)                                                |
-| `STT_MODEL_ACCURATE` | The model for the `accurate` tier (recordings you keep)                                       |
-| `STT_TIMEOUT_MS`     | The upper bound on one transcription request (default 600000)                                 |
-| `STT_MAX_FILE_BYTES` | The largest recording sent (default 104857600)                                                |
-
-Your config names a tier or a model, never a server. `/api/health` shows the speech provider and each tier's model to an admin, or to everyone in an app without authentication.
-
-:::details When transcription fails or is refused
-
-- `STT_PROVIDER` unset: the app starts, and a transcription step fails with "speech-to-text is not configured".
-- Under `ECO_AI_PROVIDER_PRECEDENCE=local-only`, a cloud speech provider is refused at startup.
-
-:::
+Restart with the variables set: the startup banner no longer warns that AI is disabled, and a chat answers.

@@ -8,7 +8,7 @@
 import { Effect } from 'effect'
 import { type Context } from 'hono'
 import { findSessionSignInMethod } from '@/application/use-cases/auth/oauth-caller-standing'
-import { adminPlaneNeedsPasskey } from '@/domain/models/app/auth/passkeys-service'
+import { storedSessionNeedsPasskey } from '@/domain/models/app/auth/passkeys-service'
 import { logError } from '@/infrastructure/logging/logger'
 import { runDomainPromise } from '@/infrastructure/logging/request-effect'
 
@@ -17,8 +17,9 @@ import { runDomainPromise } from '@/infrastructure/logging/request-effect'
  * tools, because the app requires a passkey of its administrators
  * (`auth.passkeys.requireForAdmin`) and the credential does not prove one.
  *
- * The rule is the one every HTTP admin door applies (`adminPlaneNeedsPasskey`),
- * fed with how the credential's session was opened:
+ * The rule is the one for a session read off its stored row
+ * (`storedSessionNeedsPasskey`): only a passkey session proves itself there.
+ * It is fed with how the credential's session was opened:
  *
  *  - an **API key** passes `sessionId: undefined`. A key records nothing about
  *    the session that minted it and outlives that session, so it never proves
@@ -35,7 +36,7 @@ export const isHeldForPasskey = async (
   app: { readonly auth?: object },
   sessionId: string | undefined
 ): Promise<boolean> => {
-  if (!adminPlaneNeedsPasskey(app, undefined)) return false
+  if (!storedSessionNeedsPasskey(app, undefined)) return false
   if (sessionId === undefined) return true
   const lookup = findSessionSignInMethod(sessionId).pipe(
     Effect.tapCause((cause) =>
@@ -46,5 +47,5 @@ export const isHeldForPasskey = async (
     // logged above so the blip stays visible to the operator.
     Effect.orElseSucceed((): string | undefined => undefined)
   )
-  return adminPlaneNeedsPasskey(app, await runDomainPromise(c as Context, lookup))
+  return storedSessionNeedsPasskey(app, await runDomainPromise(c as Context, lookup))
 }

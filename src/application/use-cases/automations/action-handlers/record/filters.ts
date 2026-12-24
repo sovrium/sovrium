@@ -10,12 +10,14 @@ import { TableRepository } from '@/application/ports/repositories/tables/table-r
 import { UncompilableFilterOperatorError, UnknownFilterFieldError } from '@/domain/errors'
 import { isResolvableColumnName } from '@/domain/models/app/tables/system-fields'
 import { buildGuestSession } from '../../build-guest-session'
+import { emptyExclusionRefusal } from './empty-exclusion'
 import {
+  declaredFilterFields,
   extractIdFromFilter,
   toQueryFilter,
   uncompilableFilterOperator,
-  type DeclaredFilterFields,
 } from './filter-shape'
+import { linksReadAsSystem } from './link-conditions'
 import { retryVerdictOf, writeFailureOutcome } from './write-failure'
 import type { ActionOutcome } from '../shared'
 import type {
@@ -23,6 +25,7 @@ import type {
   QueryFilterNode,
 } from '@/application/ports/repositories/tables/table-repository'
 import type { DatabaseError } from '@/domain/errors'
+import type { App } from '@/domain/models/app'
 
 /**
  * Filter compilation shared by every record action that targets rows by
@@ -225,29 +228,33 @@ export const selectionFieldRefusal = (
  * callers MUST treat that as a refusal (see {@link toQueryFilter}).
  *
  * A filter naming a field that resolves to no column fails with an
- * {@link UnknownFilterFieldError} BEFORE any SQL is built. `declaredFields` is
- * a required parameter rather than an optional one on purpose: this is the one
- * chokepoint every record operator's condition lookup passes through, and an
- * optional set would let a call site opt out of the check by saying nothing —
- * which is precisely how the six operators came to disagree about filters
- * before they shared this module. Build it with {@link declaredFieldNames}.
+ * {@link UnknownFilterFieldError} BEFORE any SQL is built, and one with a
+ * condition on a link to many records that cannot be read through its links
+ * fails the same way (`link-conditions.ts`), as does one leaving out nothing
+ * (`empty-exclusion.ts`): every caller changes the records it resolves. The
+ * table's declaration is read
+ * from `app` here, at the one chokepoint every record operator's condition
+ * lookup passes through, so no call site can opt out of either check.
  */
 export const resolveIdsByFilter = (
+  app: App,
   tableName: string,
-  filter: unknown,
-  declared: DeclaredFilterFields
+  filter: unknown
 ): Effect.Effect<readonly string[], DatabaseError | FilterRefusal, TableRepository> =>
   Effect.gen(function* () {
-    const declaredFields = declared.fields
+    const declared = declaredFilterFields(app, tableName)
     const queryFilter = toQueryFilter(filter, declared.table)
     if (queryFilter === undefined) return [] as const
-    const refusal = filterFieldRefusal(tableName, queryFilter, declaredFields)
+    const refusal =
+      filterFieldRefusal(tableName, queryFilter, declared.fields) ??
+      emptyExclusionRefusal(app, tableName, queryFilter)
     if (refusal !== undefined) return yield* Effect.fail(refusal)
+    const linked = yield* linksReadAsSystem(app, tableName, queryFilter, 'changes')
     const repo = yield* TableRepository
     const records = yield* repo.listRecords({
       session: buildGuestSession(),
       tableName,
-      filter: queryFilter,
+      filter: linked,
     })
     return rowIdsOf(records)
   }).pipe(Effect.withSpan('automations.resolve-ids-by-filter'))
@@ -297,11 +304,11 @@ export const rowIdsOf = (rows: readonly Readonly<Record<string, unknown>>[]): re
  * retry, whereas a filter naming a column that does not exist never will.
  */
 export const resolveIdsByFilterLenient = (
+  app: App,
   tableName: string,
-  filter: unknown,
-  declared: DeclaredFilterFields
+  filter: unknown
 ): Effect.Effect<readonly string[], FilterRefusal, TableRepository> =>
-  resolveIdsByFilter(tableName, filter, declared).pipe(
+  resolveIdsByFilter(app, tableName, filter).pipe(
     Effect.catchTag('DatabaseError', () => Effect.succeed([] as const)),
     Effect.withSpan('automations.resolve-ids-by-filter-lenient')
   )
@@ -336,9 +343,9 @@ export type ActionTargets =
 export const resolveActionTargetIds = (input: {
   /** The operator name used in the refusal message, e.g. `record.delete`. */
   readonly operator: string
+  readonly app: App
   readonly tableName: string
   readonly filter: unknown
-  readonly declared: DeclaredFilterFields
   /** An explicit id that pre-empts the filter (only `record/upsert` has one). */
   readonly idFastPath?: string | undefined
 }): Effect.Effect<ActionTargets, never, TableRepository> =>
@@ -349,7 +356,7 @@ export const resolveActionTargetIds = (input: {
     if (fastPath !== undefined) return { resolved: true, ids: [fastPath] } as const
 
     const lookup = yield* Effect.result(
-      resolveIdsByFilterLenient(input.tableName, input.filter, input.declared)
+      resolveIdsByFilterLenient(input.app, input.tableName, input.filter)
     )
     return lookup._tag === 'Failure'
       ? ({

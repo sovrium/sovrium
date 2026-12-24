@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { drawsMediaPlayer } from '@/presentation/render/elements/media-renderers'
 import { isMenuBreadcrumb } from '@/presentation/render/registry/breadcrumb-menu-mode'
 import { pageFoldsDocsNav } from '@/presentation/render/registry/docs-nav-drawer-mode'
 import {
@@ -85,13 +86,13 @@ function hasDataIslandProp(item: Component): boolean {
  *  - a button whose action is `openAiSummary` or `openAiDrafts` → `ai-chat`, in
  *    its summary panel or its drafts panel;
  *  - a form embedded through `formRef` whose markup holds a `form-field` marker;
- *  - a form bound to a custom endpoint that draws a `select` → `form-field`.
+ *  - a form bound to a custom endpoint that draws a `select` → `form-field`;
+ *  - a self-hosted `audio` or `video` with `controls` → `media-player`.
  */
 export function bindsToIsland(item: Component): boolean {
   return (
-    openImportTable(item) !== undefined ||
-    openEmailExportAction(item) !== undefined ||
-    openAiAction(item) !== undefined ||
+    isDrawnMediaPlayer(item) ||
+    opensActionIsland(item) ||
     isListIslandMode(item) ||
     isRecordFieldSystemMode(item) ||
     isSourcedSidebar(item) ||
@@ -100,6 +101,20 @@ export function bindsToIsland(item: Component): boolean {
     embedsIslandMarkup(item) ||
     endpointFormDrawsSelect(item)
   )
+}
+
+/** A button whose action opens an island: an import, an email export, an AI panel. */
+function opensActionIsland(item: Component): boolean {
+  return (
+    openImportTable(item) !== undefined ||
+    openEmailExportAction(item) !== undefined ||
+    openAiAction(item) !== undefined
+  )
+}
+
+/** An `audio` or `video` whose controls Sovrium draws (`media-player-renderer.tsx`). */
+function isDrawnMediaPlayer(item: Component): boolean {
+  return (item.type === 'audio' || item.type === 'video') && drawsMediaPlayer(item.props)
 }
 
 /** A component bound in `search` mode, which mounts the search-list island. */

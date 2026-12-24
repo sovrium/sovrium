@@ -5,13 +5,12 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { stat } from 'node:fs/promises'
-import { isAbsolute, resolve } from 'node:path'
 import { splitFrontmatter } from '@/domain/kernel/markdown/markdown-renderer'
 import { matchesContentDirFilter } from '@/domain/models/app/pages/content-dir-filter'
-import { deriveContentDirSlugFromRouteParams } from '@/domain/models/app/pages/content-dir-slug'
+import { resolveContentDirSlug } from '@/domain/models/app/pages/content-dir-slug'
 import { isMarkdownSourceFile } from '@/domain/models/app/pages/markdown-source-file-service'
 import { logWarningOnce } from '@/infrastructure/logging/logger'
+import { isPageDirectory, readPageFile } from '@/infrastructure/markdown/page-files'
 import { getContentBaseDir } from '@/presentation/render/resolve/content-base-dir'
 import type { Page } from '@/domain/models/app/pages'
 import type { ContentDir } from '@/domain/models/app/pages/content-dir'
@@ -24,37 +23,25 @@ import type { Markdown } from '@/domain/models/app/pages/markdown'
  */
 
 /**
- * Read a markdown source from disk under the project root.
+ * Read a markdown source of the project.
  *
- * Returns `undefined` on any I/O failure — callers gracefully degrade to an
- * empty article (the page must not 500 because a markdown file has gone
- * since the schema was authored). Mirrors `custom-html-resolver.readHtmlFile`.
+ * Returns `undefined` when there is none to read — callers gracefully degrade to
+ * an empty article (the page must not 500 because a markdown file has gone
+ * since the schema was authored).
  */
-const readMarkdownFile = async (path: string): Promise<string | undefined> => {
-  try {
-    const absolutePath = isAbsolute(path) ? path : resolve(getContentBaseDir(), path)
-    const file = Bun.file(absolutePath)
-    if (!(await file.exists())) return undefined
-    return await file.text()
-  } catch {
-    return undefined
-  }
-}
+const readMarkdownFile = (path: string): Promise<string | undefined> =>
+  readPageFile(getContentBaseDir(), path)
 
 /**
- * `true` when the contentDir's backing directory exists on disk. A page whose
+ * `true` when the contentDir's backing directory exists in the project. A page whose
  * directory is missing has no article at any of its addresses, its index
  * included, so each answers the app's 404 rather than an empty article.
  *
  * Resolved against the same content base-dir as `readMarkdownFile` so both
  * observe the `SOVRIUM_CONTENT_DIR` anchor. Returns `false` on any I/O error.
  */
-const contentDirExists = async (directory: string): Promise<boolean> => {
-  const absolutePath = isAbsolute(directory) ? directory : resolve(getContentBaseDir(), directory)
-  return stat(absolutePath)
-    .then((stats) => stats.isDirectory())
-    .catch(() => false)
-}
+const contentDirExists = (directory: string): Promise<boolean> =>
+  isPageDirectory(getContentBaseDir(), directory)
 
 /**
  * Tell a missing `markdown.file` once per process. The page is still served,
@@ -115,8 +102,8 @@ const hasContentDirFilter = (contentDir: ContentDir): boolean =>
  *  - `'no-source'` — the page is not a contentDir page; the resolver falls
  *    through to the `markdown` / `source.file` paths.
  *  - `'not-found'` — the page IS a contentDir page but the requested slug
- *    does not exist (its file is missing, its directory is missing, or it was
- *    filtered out). The route must respond with a real HTTP 404 + a
+ *    does not exist (it names no article, its file is missing, its directory is
+ *    missing, or it was filtered out). The route must respond with a real HTTP 404 + a
  *    not-found page, not a stale empty 200 shell.
  *  - `'excluded'` — the slug could not be derived but the page should still
  *    render an (empty) shell rather than 404 (defensive; legacy leniency).
@@ -141,19 +128,20 @@ export const loadContentDirSource = async (
   const { contentDir } = page
   if (contentDir === undefined) return { kind: 'no-source' }
 
-  const slug = deriveContentDirSlugFromRouteParams(contentDir, routeParams)
+  const resolved = resolveContentDirSlug(contentDir, routeParams)
+  if (resolved.kind === 'no-article') return { kind: 'not-found' }
   const filterActive = hasContentDirFilter(contentDir)
 
   const directory = contentDir.directory.replace(/\/+$/, '')
 
-  if (slug === undefined) {
+  if (resolved.kind === 'index') {
     if (filterActive) return { kind: 'excluded' }
     return (await contentDirExists(directory))
       ? { kind: 'source', body: '' }
       : { kind: 'not-found' }
   }
 
-  const fileContent = await readMarkdownFile(`${directory}/${slug}.md`)
+  const fileContent = await readMarkdownFile(`${directory}/${resolved.slug}.md`)
 
   // A missing file is a genuine not-found, whether the directory holds other
   // articles or does not exist at all.

@@ -5,33 +5,16 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { computeBadgeClasses, type BadgeVariant } from '../../design/feedback-default-classes'
+import { computeBadgeClasses } from '../../design/feedback-default-classes'
 import * as Renderers from '../elements'
+import { badgeToneOf } from '../elements/rendered-variant'
 import { convertBadgeProps } from './component-registry-helpers'
 import { mergePrestyle } from './interactive-prestyle-builders'
 import { bindSessionContent } from './text-components'
 import type { ComponentRenderer } from './component-dispatch-config'
 
-const BADGE_VARIANTS = new Set<BadgeVariant>([
-  'default',
-  'secondary',
-  'destructive',
-  'outline',
-  'ghost',
-  'link',
-  'success',
-  'warning',
-  'info',
-])
-
 /** The two badge options the default mode reads off its decoded config. */
 type BadgeOptions = { readonly badgeVariant?: unknown; readonly href?: unknown }
-
-/** The tone a badge's `badgeVariant` names; base-nova's `default` when unset or unknown. */
-function resolveBadgeVariant(badge: BadgeOptions): BadgeVariant {
-  const rawVariant = badge.badgeVariant
-  return BADGE_VARIANTS.has(rawVariant as BadgeVariant) ? (rawVariant as BadgeVariant) : 'default'
-}
 
 export /**
  * The default `badge`: shadcn/ui's badge, its tone named by `badgeVariant` and
@@ -45,7 +28,7 @@ function defaultBadge(
   const { elementProps, content, renderedChildren, interactions } = context
   // Default mode: shadcn/ui's badge, its tone named by `badgeVariant` and
   // stamped as `data-variant`; the author's className beats the recipe.
-  const badgeVariant = resolveBadgeVariant(c)
+  const badgeVariant = badgeToneOf(c)
   const badgeProps = convertBadgeProps({
     ...elementProps,
     className: mergePrestyle(computeBadgeClasses({ variant: badgeVariant }), authorClassName),

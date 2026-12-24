@@ -6,22 +6,24 @@
  */
 
 /**
- * The project's own brief — a root `PROMPT.md` and/or `CLAUDE.md` — composed
- * into the text of the `project-brief` MCP prompt.
+ * The project's own brief — a root `PROMPT.md`, and `AGENTS.md` or, in a
+ * project without one, `CLAUDE.md` — composed into the text of the
+ * `project-brief` MCP prompt. Beside an `AGENTS.md`, `CLAUDE.md` is the pointer
+ * that imports it, so it is never served as if it were a brief.
  *
  * Pure: the caller reads the bytes, this decides what is served. A file over
  * the cap or not valid UTF-8 is left out WHOLE and reported back, never
  * truncated or decoded with replacement characters — half a brief passed off
  * as the person's text would be worse than none. One file is served verbatim;
  * two are each put under a heading naming them, `PROMPT.md` (what to build)
- * before `CLAUDE.md` (how to work on it).
+ * before the brief (how to work on it).
  */
 
 /** Per-file cap: a file of exactly this many bytes is kept, one byte more is not. */
 export const PROJECT_BRIEF_FILE_CAP_BYTES = 256 * 1024
 
 /** The files that make up the brief, in the order they are served. */
-export const PROJECT_BRIEF_FILES = ['PROMPT.md', 'CLAUDE.md'] as const
+export const PROJECT_BRIEF_FILES = ['PROMPT.md', 'AGENTS.md', 'CLAUDE.md'] as const
 
 export interface ProjectBriefFile {
   readonly name: string
@@ -84,7 +86,9 @@ export const composeProjectBrief = (
     .toSorted((left, right) => orderOf(left.name) - orderOf(right.name))
     .map(decodeFile)
   const skipped = decoded.flatMap((entry) => (entry.kind === 'skipped' ? [entry.skip] : []))
-  const kept = decoded.flatMap((entry) => (entry.kind === 'kept' ? [entry] : []))
+  const all = decoded.flatMap((entry) => (entry.kind === 'kept' ? [entry] : []))
+  const portable = all.some((entry) => entry.name === 'AGENTS.md')
+  const kept = portable ? all.filter((entry) => entry.name !== 'CLAUDE.md') : all
   if (kept.length === 0) return { brief: undefined, skipped }
   const sources = kept.map((entry) => entry.name)
   const text =

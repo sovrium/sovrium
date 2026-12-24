@@ -20,6 +20,15 @@
  */
 
 import {
+  answerListFiles,
+  answerRead,
+  answerReadFile,
+  answerSchema,
+  answerStatus,
+  answerValidate,
+  fitRefusal,
+} from '@/application/use-cases/config/config-mcp-answers'
+import {
   CONFIG_WRITE_TOOL_SUFFIXES,
   type ConfigWriteToolSuffix,
 } from '@/application/use-cases/config/config-mcp-tools'
@@ -29,6 +38,7 @@ import {
 } from '@/domain/kernel/config-parsing/json-schema-path'
 import { generateAppJsonSchema } from '@/domain/models/app/app-json-schema'
 import type { ConfigFinding } from '@/domain/kernel/config-parsing/decode-report-format'
+import type { EditOperationResult } from '@/domain/models/api/config'
 
 // ---------------------------------------------------------------------------
 // The reads each transport supplies
@@ -100,6 +110,24 @@ export interface ConfigToolsProvider {
    * this field — all have to agree before a byte moves.
    */
   readonly write?: ConfigWriteOperations | undefined
+  /**
+   * Keep every answer within one answer's ceiling (4,096 bytes), in windows
+   * and indexes that say so. Set by the stdio verb; the HTTP mount leaves it
+   * unset and answers as it always has.
+   */
+  readonly answerCeiling?: boolean | undefined
+  /**
+   * The edit operations (`{app}_<operation>`), on exactly the transports that
+   * carry `write`: each answers one result, a refusal included, never a throw.
+   */
+  readonly operations?:
+    | {
+        readonly run: (
+          name: string,
+          args: Readonly<Record<string, unknown>>
+        ) => Promise<EditOperationResult>
+      }
+    | undefined
 }
 
 /** One file of the config graph, as `_config_list_files` reports it. */
@@ -108,6 +136,8 @@ export interface ConfigFileEntry {
   readonly path: string
   readonly sha256: string
   readonly bytes: number
+  /** A file from a folder listed under `sharedFolders`: listed, never written. */
+  readonly readOnly?: true
 }
 
 /** What `_config_write_file` was asked to do, once its arguments have been read. */
@@ -186,7 +216,8 @@ const appJsonSchemaDocument = (): JsonSchemaNode => {
 }
 
 /**
- * The whole JSON Schema document, or the sub-schema at a dotted config path.
+ * The sub-schema at a dotted config path, as the HTTP mount answers a path (an
+ * empty path walks to the whole document, which no caller here asks for).
  *
  * An unresolvable segment is refused with the keys that DO resolve, rather
  * than with an empty object a reader would take for "this declares nothing" —
@@ -230,16 +261,52 @@ export const handleConfigToolCall = async (
   args: Readonly<Record<string, unknown>>
 ): Promise<ConfigToolOutcome> => {
   const suffix = toolName.slice(`${provider.appName}_config_`.length)
+  if (provider.answerCeiling === true)
+    return fitRefusal(await answerWithinCeiling(provider, suffix, toolName, args))
   if (suffix === 'read') return { kind: 'result', payload: await provider.readConfig() }
   if (suffix === 'validate') return { kind: 'result', payload: await provider.validateConfig() }
   if (suffix === 'status') return { kind: 'result', payload: await provider.readStatus() }
-  if (suffix === 'schema') return resolveConfigSchemaPath(readPathArgument(args))
+  if (suffix === 'schema') return answerSchemaUnfitted(args)
   if (isWriteSuffix(suffix)) return dispatchWriteCall(provider.write, suffix, args)
-  return {
-    kind: 'refused',
-    code: CONFIG_TOOL_INVALID_PARAMS,
-    message: `Unknown config tool '${toolName}'.`,
-  }
+  return unknownConfigTool(toolName)
+}
+
+/**
+ * `_config_schema` on a transport that keeps no ceiling (the HTTP mount): a
+ * path answers its sub-schema as it always has, but no path answers the index
+ * of the top-level keys there too, never the whole document no model can hold
+ * (`sovrium schema` prints that).
+ */
+const answerSchemaUnfitted = (args: Readonly<Record<string, unknown>>): ConfigToolOutcome => {
+  const path = readPathArgument(args)
+  return path === undefined || path === ''
+    ? answerSchema(appJsonSchemaDocument(), args)
+    : resolveConfigSchemaPath(path)
+}
+
+const unknownConfigTool = (toolName: string): ConfigToolOutcome => ({
+  kind: 'refused',
+  code: CONFIG_TOOL_INVALID_PARAMS,
+  message: `Unknown config tool '${toolName}'.`,
+})
+
+/** The same dispatch, each answer a window or an index within the ceiling. */
+const answerWithinCeiling = async (
+  provider: ConfigToolsProvider,
+  suffix: string,
+  toolName: string,
+  args: Readonly<Record<string, unknown>>
+): Promise<ConfigToolOutcome> => {
+  const result = (payload: unknown): ConfigToolOutcome => ({ kind: 'result', payload })
+  if (suffix === 'read') return answerRead(await provider.readConfig(), args)
+  if (suffix === 'validate') return result(answerValidate(await provider.validateConfig(), args))
+  if (suffix === 'status') return result(answerStatus(await provider.readStatus(), args))
+  if (suffix === 'schema') return answerSchema(appJsonSchemaDocument(), args)
+  if (!isWriteSuffix(suffix)) return unknownConfigTool(toolName)
+  if (suffix === 'list_files' && provider.write !== undefined)
+    return result(answerListFiles(await provider.write.listFiles(), args))
+  const outcome = await dispatchWriteCall(provider.write, suffix, args)
+  return suffix === 'read_file' ? answerReadFile(outcome, args) : outcome
 }
 
 const isWriteSuffix = (suffix: string): suffix is ConfigWriteToolSuffix =>

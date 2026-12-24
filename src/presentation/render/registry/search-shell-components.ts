@@ -18,10 +18,57 @@
  * size ceiling; spread back into it so the dispatch table stays single-source.
  */
 
-import { resolveInterpreterString } from '@/domain/models/app/languages/translation-resolver'
+import {
+  resolveInterpreterString,
+  resolveTranslationPattern,
+} from '@/domain/models/app/languages/translation-resolver'
+import { recordSearchBoxGroups } from '@/domain/models/app/pages/record-search-box-service'
 import * as Renderers from '../elements'
 import { resolvePageSearchWords } from '../elements/search-input-renderers'
 import type { ComponentRegistry } from './component-dispatch-config'
+
+/**
+ * `scope: records`: the page search shell over records, one group per table she
+ * may read, each headed by its label in the page language; the others are never named.
+ */
+/** The tables the resolver stamped as open to this reader, or none when it never judged the box. */
+const judgedTablesOf = (component: unknown): readonly string[] => {
+  const stamped = (component as { readonly _searchTables?: unknown } | undefined)?._searchTables
+  return Array.isArray(stamped) ? stamped.filter((name) => typeof name === 'string') : []
+}
+
+/** The words a records box's read notices say: paused, retry, failed, rate limited. */
+const RECORD_SEARCH_NOTICE_KEYS = [
+  'datatable.updatingPaused',
+  'datatable.retry',
+  'datatable.loadFailed',
+  'rateLimit.message',
+  'rateLimit.retry',
+] as const
+
+const renderRecordSearch = (
+  config: Parameters<NonNullable<ComponentRegistry['search-input']>>[0]
+): ReturnType<NonNullable<ComponentRegistry['search-input']>> => {
+  const { elementProps, component, currentLang, languages, tables } = config
+  const translate = (text: string) =>
+    resolveTranslationPattern(text, currentLang ?? languages?.default ?? 'en', languages)
+  return Renderers.renderPageSearch({
+    props: elementProps,
+    placeholder:
+      component?.placeholder ??
+      resolveInterpreterString('search.placeholder', currentLang, languages),
+    words: resolvePageSearchWords(currentLang, languages),
+    // The tables the resolver judged the search answers this reader (`_searchTables`); none unjudged.
+    groups: recordSearchBoxGroups(tables ?? [], judgedTablesOf(component), translate),
+    // The read notices' words: the engine's own, resolved in the page language.
+    strings: Object.fromEntries(
+      RECORD_SEARCH_NOTICE_KEYS.map((key) => [
+        key,
+        resolveInterpreterString(key, currentLang, languages),
+      ])
+    ),
+  })
+}
 
 export const searchShellComponents: ComponentRegistry = {
   // ONE entry for both search scopes: the registry is keyed by `type`, and
@@ -40,12 +87,16 @@ export const searchShellComponents: ComponentRegistry = {
   // A box declares `scope: page` or `publishes` (one of the two, at load).
   // The fallback is the publishing box rather than a throw: a renderer is not
   // a validation seam, and drawing the lighter of the two loses least.
-  'search-input': ({ elementProps, component, currentLang, languages }) => {
+  'search-input': (config) => {
+    const { elementProps, component, currentLang, languages } = config
     const defaultPlaceholder = resolveInterpreterString(
       'search.placeholder',
       currentLang,
       languages
     )
+    if (component?.scope === 'records') {
+      return renderRecordSearch(config)
+    }
     if (component?.scope === 'page') {
       const placeholder = component.placeholder ?? defaultPlaceholder
       const { maxResults } = component

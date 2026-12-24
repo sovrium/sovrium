@@ -5,20 +5,28 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { Duration, Effect, Fiber, Option, Ref } from 'effect'
+import { Clock, Duration, Effect, Fiber, Option, Ref } from 'effect'
 import {
-  answersUnderCeiling,
-  type PlannedAnswer,
-} from '@/domain/models/app/pages/data-plan/planned-reads-service'
+  entriesOf,
+  partOf,
+  piecesReadyBefore,
+  sendRemainingParts,
+  type Answers,
+  type PagePart,
+  type Piece,
+} from './page-parts-in-order'
 import {
   PAGE_DATA_PLAN_MAX_READS,
   admitPageDataPlan,
   answerAdmittedReads,
+  blockOnlyOf,
+  type BlockOnlyReads,
   type PageDrawError,
   type PlannedReadTally,
 } from './run-page-data-plan'
 import type { BatchedReadDispatch } from '@/application/ports/services/batched-read-dispatch'
 import type { PlannedReadMade } from '@/application/ports/services/page-endpoint-reads'
+import type { PlannedAnswer } from '@/domain/models/app/pages/data-plan/planned-reads-service'
 
 /**
  * The page data plan's runner for a page sent in parts: the page's frame and
@@ -38,13 +46,18 @@ import type { PlannedReadMade } from '@/application/ports/services/page-endpoint
  *   one when it is ready.
  * - **Data blocks.** Each part carries the answers of the planned reads its
  *   HTML names and no earlier part carried. The page's block ceiling counts
- *   every part's answers together, in page order.
+ *   every part's answers together, in page order. A read a part's draw never
+ *   asked for only feeds a data block: the part waits for it as a page drawn
+ *   whole does (`blockOnlyAllowance`), the horizon counted from the start of
+ *   the page's draw, so a part ready late waits the floor alone.
  * - **Budget.** As a page sent whole: the read bound is reserved before
  *   anything is read or drawn, and the units no read used are handed back once
  *   the last part is sent, or the reader has left.
- * - **A section that does not come.** One not drawn by
- *   {@link SECTION_DRAW_DEADLINE} is sent as its own failure. A section's read
- *   gives up by itself before that and draws its error in place.
+ * - **A section that does not come.** One not drawn
+ *   {@link SECTION_DRAW_MARGIN} after its page stopped waiting for its reads
+ *   ({@link SECTION_DRAW_DEADLINE} when the page hands no wait) is sent as its
+ *   own failure. A section's read gives up by itself before that and draws its
+ *   error in place.
  * - **A reader who leaves** (`gone`) ends the run: nothing more is sent, and
  *   the reads still running are interrupted.
  *
@@ -55,17 +68,38 @@ import type { PlannedReadMade } from '@/application/ports/services/page-endpoint
 export const FIRST_PART_WAIT = Duration.millis(50)
 
 /**
- * How long a late section may take to be drawn before its failure is sent in
- * its place: past the 8 s at which a section's own read gives up, and before
- * the listener's idle guard (10 s by default) would cut a connection on which
- * nothing has been written since the previous part.
+ * What a late section keeps, past the moment its page stops waiting for its
+ * reads (`page-read-wait.ts`), to be drawn from what it read, before its
+ * failure is sent in its place: still inside the idle guard's deadline, which
+ * the page's wait stops short of by two seconds.
+ */
+export const SECTION_DRAW_MARGIN = Duration.seconds(1)
+
+/**
+ * How long a late section may take to be drawn when its page hands no wait of
+ * its own: past the 8 s at which a section's own read gives up under the
+ * default guard (10 s), by {@link SECTION_DRAW_MARGIN}.
  */
 export const SECTION_DRAW_DEADLINE = Duration.seconds(9)
 
+/** Completes when a late section is past its time: its page's wait plus the margin, else the fixed deadline. */
+const sectionDeadline = (stopsWaiting: Effect.Effect<void> | undefined): Effect.Effect<void> =>
+  stopsWaiting === undefined
+    ? Effect.sleep(SECTION_DRAW_DEADLINE)
+    : Effect.andThen(stopsWaiting, Effect.sleep(SECTION_DRAW_MARGIN))
+
+/** `section`'s HTML, or `none` once it is past its time ({@link sectionDeadline}); then interrupted. */
+const drawnInTime = (
+  section: Effect.Effect<string>,
+  stopsWaiting: Effect.Effect<void> | undefined
+): Effect.Effect<Option.Option<string>> =>
+  Effect.raceFirst(
+    Effect.asSome(section),
+    Effect.as(sectionDeadline(stopsWaiting), Option.none<string>())
+  )
+
 /** How many parts' planned reads are answered at once, each part at the plan's own width. */
 const PARTS_WIDTH = 4
-
-type Answers = Readonly<Record<string, { readonly status: number; readonly body: unknown }>>
 
 /** A page drawn around its late sections. */
 export interface PageInParts {
@@ -75,14 +109,6 @@ export interface PageInParts {
   readonly sections: ReadonlyArray<Effect.Effect<string>>
   /** What closes the document after the last segment. */
   readonly closing: string
-}
-
-/** One part of a page, as it is sent. */
-export interface PagePart {
-  readonly html: string
-  /** The answers this part's data block carries. */
-  readonly answers: Answers
-  readonly last: boolean
 }
 
 /** How one page is opened, read and sent in parts. */
@@ -114,23 +140,47 @@ export type PagePartsOutcome<W> =
     }
   | { readonly kind: 'sent' }
 
-interface Piece {
-  readonly html: string
-  readonly answers: readonly PlannedAnswer[]
-}
-
-const entriesOf = (answers: Answers): readonly PlannedAnswer[] =>
-  Object.entries(answers).map(([key, { status, body }]) => ({ key, status, body }))
-
-/** The admitted reads a piece of HTML is the first to name, answered. */
-const pieceAnswers = (
-  claim: (html: string) => Effect.Effect<readonly string[]>,
-  html: string
-): Effect.Effect<readonly PlannedAnswer[], never, BatchedReadDispatch> =>
-  claim(html).pipe(
-    Effect.flatMap(answerAdmittedReads),
+/**
+ * `keys` answered, no longer than the page waits for its reads (`stopsWaiting`),
+ * and a read only a data block needs no longer than its piece's allowance.
+ */
+const answersOf = (
+  keys: readonly string[],
+  stopsWaiting: Effect.Effect<void> | undefined,
+  blockOnly: BlockOnlyReads
+) =>
+  answerAdmittedReads(keys, stopsWaiting, blockOnly).pipe(
     Effect.map(({ answers }) => entriesOf(answers))
   )
+
+/** How long ago the page's draw started (`startedAt`, the clock's milliseconds). */
+const sinceDrawStarted = (startedAt: number): Effect.Effect<Duration.Duration> =>
+  Effect.map(Clock.currentTimeMillis, (now) => Duration.millis(Math.max(0, now - startedAt)))
+
+/**
+ * The admitted reads a piece of HTML is the first to name, answered; the
+ * piece's draw ended now, `startedAt` being when its page's draw started.
+ */
+const pieceAnswers = (
+  claim: (html: string) => Effect.Effect<readonly string[]>,
+  html: string,
+  waits: PieceWaits
+): Effect.Effect<readonly PlannedAnswer[], never, BatchedReadDispatch> =>
+  Effect.all([claim(html), sinceDrawStarted(waits.startedAt)]).pipe(
+    Effect.flatMap(([keys, since]) =>
+      answersOf(keys, waits.stopsWaiting, blockOnlyOf(waits.reads, since))
+    )
+  )
+
+/** What bounds the waits of a page's pieces: its own wait, its tally, the start of its draw. */
+interface PieceWaits {
+  readonly stopsWaiting: Effect.Effect<void> | undefined
+  readonly reads: PlannedReadTally | undefined
+  /** When the page's draw started, in the clock's milliseconds. */
+  readonly startedAt: number
+  /** How long the page's frame took to draw. */
+  readonly openedFor: Duration.Duration
+}
 
 /**
  * Which keys each piece of the page is the first to name, among those the
@@ -159,45 +209,35 @@ const keyClaims = (
           })
   })
 
-/** The part made of `pieces`, its block holding what the ceiling still admits after `carried`. */
-const partOf = (pieces: readonly Piece[], carried: readonly PlannedAnswer[], last: boolean) => {
-  const kept = answersUnderCeiling([...carried, ...pieces.flatMap((piece) => piece.answers)])
-  const before = new Set(carried.map((answer) => answer.key))
-  const part: PagePart = {
-    html: pieces.map((piece) => piece.html).join(''),
-    answers: Object.fromEntries(Object.entries(kept).filter(([key]) => !before.has(key))),
-    last,
-  }
-  return { part, carried: entriesOf(kept) }
-}
-
-/** Every section and every planned read of an opened page, started; each piece by its index. */
-const startPieces = <W>(
-  opened: PageInParts,
-  plan: PagePartsPlan<W>,
-  reads: PlannedReadTally | undefined
-) =>
+/**
+ * Every section and every planned read of an opened page, started; each piece
+ * by its index. `stopsWaiting` is the page's own wait for its reads, handed
+ * whether or not any planned read was admitted: it bounds the sections too.
+ * The frame's segments drew in `openedFor`; a section ends its draw later.
+ */
+const startPieces = <W>(opened: PageInParts, plan: PagePartsPlan<W>, waits: PieceWaits) =>
   Effect.gen(function* () {
+    const { reads, stopsWaiting } = waits
     const claim = yield* keyClaims(reads, plan.keysIn)
     const last = opened.segments.length - 1
     // The segments' keys are claimed first, in page order; their reads then start together.
     const segmentKeys = yield* Effect.forEach(opened.segments, (segment, index) =>
       claim(index === last ? `${segment}${opened.closing}` : segment)
     )
+    const framed = blockOnlyOf(reads, waits.openedFor)
     const segmentFibers = yield* Effect.forEach(segmentKeys, (keys) =>
-      Effect.forkChild(
-        answerAdmittedReads(keys).pipe(Effect.map(({ answers }) => entriesOf(answers)))
-      )
+      Effect.forkChild(answersOf(keys, stopsWaiting, framed))
     )
     const sectionFibers = yield* Effect.forEach(opened.sections, (section, index) =>
       Effect.forkChild(
-        section.pipe(
-          Effect.timeoutOption(SECTION_DRAW_DEADLINE),
+        drawnInTime(section, stopsWaiting).pipe(
           Effect.flatMap(
             Option.match({ onNone: () => plan.sectionFailed(index), onSome: Effect.succeed })
           ),
           Effect.flatMap((html) =>
-            pieceAnswers(claim, html).pipe(Effect.map((answers): Piece => ({ html, answers })))
+            pieceAnswers(claim, html, waits).pipe(
+              Effect.map((answers): Piece => ({ html, answers }))
+            )
           )
         )
       )
@@ -224,81 +264,29 @@ const startPieces = <W>(
     return { piece, last }
   })
 
-/** The pieces ready, in order from `index`, before `until` completes. */
-const readyBefore = (
-  piece: (index: number) => Effect.Effect<Piece>,
-  until: Effect.Effect<void>,
-  from: { readonly index: number; readonly last: number; readonly taken: readonly Piece[] }
-): Effect.Effect<readonly Piece[]> =>
-  from.index > from.last
-    ? Effect.succeed(from.taken)
-    : Effect.raceFirst(
-        piece(from.index).pipe(Effect.asSome),
-        until.pipe(Effect.as(Option.none<Piece>()))
-      ).pipe(
-        Effect.flatMap(
-          Option.match({
-            onNone: () => Effect.succeed(from.taken),
-            onSome: (ready) =>
-              readyBefore(piece, until, {
-                ...from,
-                index: from.index + 1,
-                taken: [...from.taken, ready],
-              }),
-          })
-        )
-      )
-
-/** Each remaining piece sent as its own part when it is ready, until the last or the reader leaves. */
-const sendFrom = <W>(
-  plan: PagePartsPlan<W>,
-  piece: (index: number) => Effect.Effect<Piece>,
-  from: {
-    readonly index: number
-    readonly last: number
-    readonly carried: readonly PlannedAnswer[]
-  }
-): Effect.Effect<void> =>
-  from.index > from.last
-    ? Effect.void
-    : Effect.raceFirst(
-        piece(from.index).pipe(Effect.asSome),
-        plan.gone.pipe(Effect.as(Option.none<Piece>()))
-      ).pipe(
-        Effect.flatMap(
-          Option.match({
-            onNone: () => Effect.void,
-            onSome: (ready) => {
-              const { part, carried } = partOf([ready], from.carried, from.index === from.last)
-              return plan
-                .send(part)
-                .pipe(
-                  Effect.andThen(sendFrom(plan, piece, { ...from, index: from.index + 1, carried }))
-                )
-            },
-          })
-        )
-      )
-
 /** An opened page sent in parts, or handed back in one piece when it is ready in time. */
 const sendInParts = <W>(
   opened: PageInParts,
   plan: PagePartsPlan<W>,
-  reads: PlannedReadTally | undefined
+  waits: PieceWaits
 ): Effect.Effect<PagePartsOutcome<W>, never, BatchedReadDispatch> =>
   Effect.gen(function* () {
-    const { piece, last } = yield* startPieces(opened, plan, reads)
+    const { piece, last } = yield* startPieces(opened, plan, waits)
     // The frame's own reads are waited for: they are part of the first byte.
     const frame = yield* piece(0)
     const waited = yield* Effect.forkChild(Effect.sleep(FIRST_PART_WAIT))
-    const ready = yield* readyBefore(piece, Fiber.join(waited), { index: 1, last, taken: [frame] })
+    const ready = yield* piecesReadyBefore(piece, Fiber.join(waited), {
+      index: 1,
+      last,
+      taken: [frame],
+    })
     const first = partOf(ready, [], ready.length > last)
     if (first.part.last) {
       const { html, answers } = first.part
       return { kind: 'assembled', html, closing: opened.closing, answers } as const
     }
     yield* plan.send(first.part)
-    yield* sendFrom(plan, piece, { index: ready.length, last, carried: first.carried })
+    yield* sendRemainingParts(plan, piece, { index: ready.length, last, carried: first.carried })
     return { kind: 'sent' } as const
   })
 
@@ -307,15 +295,24 @@ type Admitted = 'nothing-planned' | 'refused' | 'admitted'
 const drawParts = <W>(plan: PagePartsPlan<W>, reads: PlannedReadTally, admitted: Admitted) =>
   Effect.gen(function* () {
     const tally = admitted === 'admitted' ? reads : undefined
-    const opened = yield* plan.open(tally?.made ?? (() => false))
-    if (!('whole' in opened)) return yield* sendInParts(opened, plan, tally)
+    const startedAt = yield* Clock.currentTimeMillis
+    const [openedFor, opened] = yield* Effect.timed(plan.open(tally?.made ?? (() => false)))
+    if (!('whole' in opened)) {
+      const { stopsWaiting } = reads
+      return yield* sendInParts(opened, plan, { stopsWaiting, reads: tally, startedAt, openedFor })
+    }
     const page = opened.whole
     if (tally === undefined) {
       return admitted === 'refused'
         ? ({ kind: 'whole', page, answers: {} } as const)
         : ({ kind: 'whole', page } as const)
     }
-    const { answers } = yield* answerAdmittedReads(tally.answered(plan.wholeKeysIn(page)))
+    // A page with no late section arrives once drawn, as a page sent whole does.
+    const { answers } = yield* answerAdmittedReads(
+      tally.answered(plan.wholeKeysIn(page)),
+      tally.stopsWaiting,
+      blockOnlyOf(tally, openedFor)
+    )
     return { kind: 'whole', page, answers } as const
   })
 

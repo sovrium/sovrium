@@ -26,6 +26,7 @@ import { expandRefActions, type ActionTemplateLike } from './expand-action-refs'
 import { planConfirmationResume } from './run/resume-plan'
 import { runResumedSegment } from './run/resume-segment'
 import { dropEndedTargetHistory } from './run/run-history-drop'
+import { withHoldWritten } from './run/step-cancellation'
 import type { ApprovalRunTarget } from './approval-run-target'
 import type {
   ResolveApprovalError,
@@ -62,7 +63,12 @@ const resumeApproved = (input: {
 }) =>
   Effect.gen(function* () {
     const runs = yield* AutomationRunRepository
-    const run = yield* runs.updateStatus({ id: input.runId, status: 'running' })
+    // Taken back to `running`, its hold written: its stall clock starts just before.
+    const run = yield* withHoldWritten(
+      input.runId,
+      runs.updateStatus({ id: input.runId, status: 'running' }),
+      (moved) => moved !== undefined
+    )
     if (run === undefined) return
     const now = new Date(yield* Clock.currentTimeMillis)
     const plan = planConfirmationResume({

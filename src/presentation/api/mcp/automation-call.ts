@@ -268,6 +268,7 @@ export const handleAutomationCall = async (
         ...(caller.userId !== undefined ? { userId: caller.userId } : {}),
         onPersisted: progress.persisted,
         onAdmitted: progress.admitted,
+        onUnrecorded: progress.unrecorded,
         ...(input.selfCall === undefined ? {} : { selfCall: input.selfCall }),
       }).pipe(
         // The asking chain's ledger notes every write-only value the run read, revealed ones included.
@@ -287,6 +288,8 @@ export const handleAutomationCall = async (
   // the dispatcher carries the resolved context from the mount instead.
   const run = await runOnDomain(input.domainContext, program)
   if (run._tag === 'Accepted') return toolSuccess(acceptedRunBody(app, run.accepted))
+  // A run that could not be recorded never started, and no id would open it.
+  if (run._tag === 'Unrecorded') return toolFailure(-32_603, 'Automation execution failed')
 
   const { outcome } = run
   if (outcome._tag === 'Failure') {

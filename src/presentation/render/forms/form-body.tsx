@@ -12,37 +12,28 @@
  * and the field-resolution pipeline.
  */
 
-import { type ReactNode } from 'react'
 import { formTimeQuestions } from '@/domain/models/app/forms/form-field-helpers'
-import { computeHostedFormLayoutClasses } from '@/presentation/design/form-layout-classes'
 import { renderInlineMarkdown } from '@/presentation/render/markdown/inline-markdown'
 import { recallOptionsOf } from './form-answer-recall'
 import { buildFormAttributes } from './form-attributes'
+import { LaidOutBody } from './form-body-layout'
 import { chromeLabelsOf } from './form-chrome-labels'
-import { FormOpening } from './form-classification-notice'
 import { formClassificationOf } from './form-classification-view'
 import { withRangeStartingValues } from './form-date-time-field'
 import { resolveDocumentLang } from './form-document-lang'
 import { durationSentenceOf } from './form-duration-sentence'
 import { resolveAllFields, resolveText, stepDescriptionsHtml } from './form-field-resolver'
-import { FlatFormFields } from './form-flat-fields'
-import { DescriptionText } from './form-help-text'
-import { HoneypotInput } from './form-honeypot'
-import { FlatFormActions } from './form-layout-keys'
 import { formLayoutKeys } from './form-layout-keys-words'
 import { bodyLinkOverrides, type FormBodyLink } from './form-link-answers'
 import { runtimeOptionRules } from './form-option-conditions'
+import { OptionalWordContext } from './form-optional-word'
 import { quizControlsOf } from './form-quiz-controls'
-import { FormBodyMultiStep, type FormBodyShared } from './form-renderer-multi-step'
-import { FormBodyOneQuestion } from './form-renderer-one-question'
+import { type FormBodyShared } from './form-renderer-multi-step'
 import { type PrefillValue, type ResolvedFormField } from './form-resolved-field'
 import { formReviewConfig } from './form-review-config'
 import { FormRuntimeMount } from './form-runtime'
-import { SaveForLater } from './form-save-for-later'
 import { firstAnswerBody, type FormServeFacts } from './form-serve-facts'
 import { progressLabelsOf } from './form-step-nav-labels'
-import { stepEndsPathOf } from './form-step-progress'
-import { FormTimeLimit } from './form-time-limit'
 import { formTimeLimitView } from './form-time-limit-view'
 import type { App } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
@@ -262,24 +253,16 @@ export function FormBody({
     ...hostOverrides(omitTitle, cancelLabel),
     embedded,
   }
-  const isMultiStep = form.layout === 'multi-step' && form.steps && form.steps.length > 0
-  const body: ReactNode = isMultiStep ? (
-    <FormBodyMultiStep
-      {...commonProps}
-      steps={form.steps!}
-      endsPath={(stepId) =>
-        stepEndsPathOf(form, stepId, commonProps.prefillMap, formTimeQuestions(form, app.tables))
-      }
-    />
-  ) : form.layout === 'one-question' ? (
-    <FormBodyOneQuestion {...commonProps} />
-  ) : (
-    <FormBodyFlat {...commonProps} />
-  )
 
   return (
     <>
-      {body}
+      <OptionalWordContext.Provider value={commonProps.optionalWord}>
+        <LaidOutBody
+          app={app}
+          form={form}
+          shared={commonProps}
+        />
+      </OptionalWordContext.Provider>
       {/* Mount the inline client runtime when `shouldMountRuntime` is set.
           - Standalone /forms/:name route → mounts (default `!embed`).
           - ?embed=true third-party embed → NOT mounted; the host page owns
@@ -326,67 +309,6 @@ function BodyRuntime({
         submitLabel: shared.submitLabel,
       })}
     />
-  )
-}
-
-function FormBodyFlat({
-  title,
-  descriptionHtml,
-  submitLabel,
-  formAttributes,
-  resolvedFields,
-  fieldGroups,
-  prefillMap,
-  lockPrefill,
-  titleAs: TitleTag = 'h1',
-  embedded = false,
-  cancelLabel,
-  saveForLater,
-  layoutKeys,
-  requiredLegend,
-  formAttributes: { 'data-form-name': formName = '' },
-  timeLimit,
-  duration,
-  quizControls,
-  classification,
-}: FormBodyShared) {
-  // Embedded: no `.form-page` shell, a margin under the title, the submit end-aligned.
-  const descriptionClass = embedded ? 'form-description mt-2' : 'form-description'
-  const submitAlign = embedded ? 'self-end' : 'sm:self-start'
-  return (
-    <>
-      {title !== '' && <TitleTag className="form-title">{title}</TitleTag>}
-      <DescriptionText
-        html={descriptionHtml}
-        className={descriptionClass}
-      />
-      <FormTimeLimit {...{ view: timeLimit, duration }} />
-      <form
-        className={computeHostedFormLayoutClasses(layoutKeys?.labelPlacement)}
-        {...formAttributes}
-      >
-        <HoneypotInput />
-        <FormOpening
-          {...{ embedded, classification, requiredLegend }}
-          fields={resolvedFields}
-        />
-        <FlatFormFields
-          {...{ resolvedFields, fieldGroups, prefillMap, lockPrefill, quizControls }}
-        />
-        <FlatFormActions
-          layoutKeys={layoutKeys}
-          submitLabel={submitLabel}
-          submitAlign={submitAlign}
-          cancelLabel={cancelLabel}
-        />
-        {saveForLater !== undefined && (
-          <SaveForLater
-            formName={formName}
-            labels={saveForLater}
-          />
-        )}
-      </form>
-    </>
   )
 }
 

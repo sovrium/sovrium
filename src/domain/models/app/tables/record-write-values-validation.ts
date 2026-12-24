@@ -9,8 +9,12 @@
  * The value rules EVERY record write obeys, whatever road it came through: a
  * `rich-text` value is stored cleaned by the one canonical sanitizer, an
  * `email` / `url` value is refused when it is not one, a whole-number column
- * (`integer`, `rating`, `progress`) refuses a fraction, and a `duration` takes
- * whole seconds or clock text (`1:30`, `0:45:30`), stored as seconds.
+ * (`integer`, `rating`, `progress`) refuses a fraction, a `duration` takes
+ * whole seconds or clock text (`1:30`, `0:45:30`), stored as seconds, a
+ * `date` takes the day its value names (`date-write-values-validation.ts`),
+ * a `datetime` the moment its value names, as its UTC instant
+ * (`datetime-write-values-validation.ts`), and a `time` the time of day its
+ * value names, as `HH:MM:SS` (`time-write-values-validation.ts`).
  *
  * WHERE THESE RULES RUN, AND WHY THERE. They run in the write orchestrations
  * (`application/use-cases/tables/record-*-orchestration.ts`) — the one program
@@ -40,11 +44,19 @@ import {
   findColumnFormatViolations,
   type FormatConstrainedFieldType,
 } from './column-formats-validation'
+import { findDateValueViolations, normaliseDateDayValues } from './date-write-values-validation'
+import {
+  findDatetimeValueViolations,
+  normaliseDatetimeValues,
+} from './datetime-write-values-validation'
+import { findTimeValueViolations, normaliseTimeValues } from './time-write-values-validation'
 
 /** Minimal structural shape this module needs from a table's field list. */
 type FieldDeclaration = {
   readonly name: string
   readonly type: string
+  /** Its column is a plain 32-bit integer (PostgreSQL's `integer`, no type declared for it). */
+  readonly int32?: boolean
 }
 
 /** A write's values: column name → value. */
@@ -60,6 +72,14 @@ export const WHOLE_NUMBER_FIELD_TYPES: ReadonlySet<string> = new Set([
 /** The sentence refusing a value of a whole-number column that is not one. */
 export const wholeNumberMessage = (field: string): string =>
   `Field '${field}' must be a whole number`
+
+/** The values a 32-bit integer column holds. */
+export const INT32_MIN = -2_147_483_648
+export const INT32_MAX = 2_147_483_647
+
+/** The sentence refusing a value its 32-bit column cannot hold. */
+export const int32RangeMessage = (field: string): string =>
+  `Field '${field}' must be a whole number from ${INT32_MIN.toLocaleString('en-US')} to ${INT32_MAX.toLocaleString('en-US')}`
 
 /** The sentence refusing a duration that is neither whole seconds nor clock text. */
 export const durationMessage = (field: string): string =>
@@ -103,6 +123,7 @@ type JudgedNumber = {
   readonly field: string
   readonly read: number | 'refused' | undefined
   readonly duration: boolean
+  readonly int32: boolean
 }
 
 const judgedNumbers = (
@@ -112,11 +133,12 @@ const judgedNumbers = (
   tableFields.flatMap((field): readonly JudgedNumber[] => {
     if (!Object.hasOwn(values, field.name)) return []
     const value = values[field.name]
+    const int32 = field.int32 === true
     if (field.type === 'duration') {
-      return [{ field: field.name, read: durationSecondsOf(value), duration: true }]
+      return [{ field: field.name, read: durationSecondsOf(value), duration: true, int32 }]
     }
     return WHOLE_NUMBER_FIELD_TYPES.has(field.type)
-      ? [{ field: field.name, read: wholeNumberOf(value), duration: false }]
+      ? [{ field: field.name, read: wholeNumberOf(value), duration: false, int32 }]
       : []
   })
 
@@ -137,20 +159,32 @@ export const normaliseDurationValues = (
   return seconds.length === 0 ? values : { ...values, ...Object.fromEntries(seconds) }
 }
 
+/** Whether a judged number lies outside the 32-bit column it is written in. */
+const pastInt32 = (judged: JudgedNumber): boolean =>
+  judged.int32 &&
+  typeof judged.read === 'number' &&
+  (judged.read < INT32_MIN || judged.read > INT32_MAX)
+
 /**
- * Every whole-number or duration value the write supplies that is not one, in
- * the table's field order, each with its sentence naming the field.
+ * Every whole-number or duration value the write supplies that is not one, or
+ * that its 32-bit column cannot hold, in the table's field order, each with
+ * its sentence naming the field.
  */
 export const findWholeNumberViolations = (
   tableFields: readonly FieldDeclaration[],
   values: WriteValues
 ): readonly FieldFormatViolation[] =>
-  judgedNumbers(tableFields, values)
-    .filter((judged) => judged.read === 'refused')
-    .map((judged) => ({
-      field: judged.field,
-      message: judged.duration ? durationMessage(judged.field) : wholeNumberMessage(judged.field),
-    }))
+  judgedNumbers(tableFields, values).flatMap((judged) => {
+    if (pastInt32(judged))
+      return [{ field: judged.field, message: int32RangeMessage(judged.field) }]
+    if (judged.read !== 'refused') return []
+    return [
+      {
+        field: judged.field,
+        message: judged.duration ? durationMessage(judged.field) : wholeNumberMessage(judged.field),
+      },
+    ]
+  })
 
 /**
  * The developer-facing sentence for each format violation, naming the column.
@@ -211,28 +245,63 @@ export const findFieldFormatViolations = (
     message: FIELD_FORMAT_MESSAGES[violation.type](violation.field),
   }))
 
-/** Every format and every whole number the values break, formats first. */
+/** Every format, whole number, day, moment and time of day the values break, formats first. */
 const findValueViolations = (
   tableFields: readonly FieldDeclaration[],
-  values: WriteValues
+  values: WriteValues,
+  instanceZone: string
 ): readonly FieldFormatViolation[] => [
   ...findFieldFormatViolations(tableFields, values),
   ...findWholeNumberViolations(tableFields, values),
+  ...findDateValueViolations(tableFields, values, instanceZone),
+  ...findDatetimeValueViolations(tableFields, values),
+  ...findTimeValueViolations(tableFields, values),
 ]
 
-/** One write's values: cleaned, durations read as seconds, and judged against their columns. */
+/**
+ * A write's values cleaned, durations read as seconds, dates as their day,
+ * moments as their instant, times of day as `HH:MM:SS`.
+ */
+const cleanedValues = (
+  tableFields: readonly FieldDeclaration[],
+  values: WriteValues,
+  instanceZone: string
+): Readonly<Record<string, unknown>> =>
+  cleanRichTextValues(
+    tableFields,
+    normaliseTimeValues(
+      tableFields,
+      normaliseDatetimeValues(
+        tableFields,
+        normaliseDateDayValues(
+          tableFields,
+          normaliseDurationValues(tableFields, values),
+          instanceZone
+        )
+      )
+    )
+  )
+
+/**
+ * One write's values: cleaned, durations read as seconds, dates as their day in
+ * `instanceZone` (the operator timezone, unless a field names its own), and
+ * judged against their columns.
+ */
 export const checkRecordWriteValues = (
   tableFields: readonly FieldDeclaration[],
-  values: WriteValues
+  values: WriteValues,
+  instanceZone = 'UTC'
 ): CheckedWriteValues => ({
-  values: cleanRichTextValues(tableFields, normaliseDurationValues(tableFields, values)),
-  violations: findValueViolations(tableFields, values),
+  values: cleanedValues(tableFields, values, instanceZone),
+  violations: findValueViolations(tableFields, values, instanceZone),
 })
 
 /**
  * The status a refusal answers with: 400 when every violation is a value its
- * column cannot hold as a number (a fraction, a duration that is not one),
- * the records API's 422 when any is a malformed format.
+ * column cannot hold (a fraction, a duration that is not one, a date that
+ * names no day, a date and time that names no moment, a time that names no
+ * time of day), the records API's 422
+ * when any is a malformed format.
  */
 export const violationStatus = (
   tableFields: readonly FieldDeclaration[],
@@ -240,7 +309,14 @@ export const violationStatus = (
 ): 400 | 422 => {
   const numeric = new Set(
     tableFields
-      .filter((field) => field.type === 'duration' || WHOLE_NUMBER_FIELD_TYPES.has(field.type))
+      .filter(
+        (field) =>
+          field.type === 'duration' ||
+          field.type === 'date' ||
+          field.type === 'datetime' ||
+          field.type === 'time' ||
+          WHOLE_NUMBER_FIELD_TYPES.has(field.type)
+      )
       .map((field) => field.name)
   )
   return violations.every((violation) => numeric.has(violation.field)) ? 400 : 422
@@ -252,15 +328,17 @@ export const violationStatus = (
  */
 export const checkRecordWriteRows = (
   tableFields: readonly FieldDeclaration[],
-  rows: readonly WriteValues[]
+  rows: readonly WriteValues[],
+  instanceZone = 'UTC'
 ): {
   readonly rows: readonly Readonly<Record<string, unknown>>[]
   readonly violations: readonly FieldFormatViolation[]
 } => ({
-  rows: rows.map((row) =>
-    cleanRichTextValues(tableFields, normaliseDurationValues(tableFields, row))
-  ),
+  rows: rows.map((row) => cleanedValues(tableFields, row, instanceZone)),
   violations: rows.flatMap((row, index) =>
-    findValueViolations(tableFields, row).map((violation) => ({ ...violation, index }))
+    findValueViolations(tableFields, row, instanceZone).map((violation) => ({
+      ...violation,
+      index,
+    }))
   ),
 })

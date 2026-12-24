@@ -19,9 +19,11 @@ import { readdir, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { Schema } from 'effect'
 import {
+  SeedCommentsFileSchema,
   SeedFileSchema,
   SeedUsersFileSchema,
   findDuplicateAccountEmails,
+  isSeedCommentsFile,
   isSeedUsersFile,
   resolveSeedTableName,
 } from '@/domain/models/seed'
@@ -30,6 +32,7 @@ import {
   SEED_JSONL_EXTENSION,
   parseSeedJsonl,
 } from '@/domain/models/seed/seed-jsonl'
+import type { LoadedSeedComments } from '@/application/use-cases/seed/seed-comments-plan'
 import type { LoadedSeedFile } from '@/application/use-cases/seed/seed-plan'
 import type { SeedAccount } from '@/domain/models/seed'
 
@@ -52,11 +55,13 @@ export const discoverSeedFiles = async (seedDir: string): Promise<readonly strin
 
 const decodeSeedFile = Schema.decodeUnknownResult(SeedFileSchema)
 const decodeUsersFile = Schema.decodeUnknownResult(SeedUsersFileSchema)
+const decodeCommentsFile = Schema.decodeUnknownResult(SeedCommentsFileSchema)
 
 /** What one file in the seed folder turned out to be. */
 type LoadOutcome =
   | { readonly file: LoadedSeedFile }
   | { readonly accounts: readonly SeedAccount[] }
+  | { readonly comments: LoadedSeedComments }
   | { readonly error: string }
 
 /** Decode an accounts file (`users:` at the top level). */
@@ -69,6 +74,18 @@ const loadAccounts = (fileName: string, parsed: unknown): LoadOutcome => {
           `  Expected: users: [ { email: <address>, name: <name>, role: <role>, password?: <secret> } ].`,
       }
     : { accounts: decoded.success.users }
+}
+
+/** Decode a comment threads file (`comments:` at the top level). */
+const loadComments = (fileName: string, parsed: unknown): LoadOutcome => {
+  const decoded = decodeCommentsFile(parsed)
+  return decoded._tag === 'Failure'
+    ? {
+        error:
+          `${fileName}: not a valid comments file — ${decoded.failure.message}\n` +
+          `  Expected: comments: [ { record: '@<table>.<key>', thread: [ { content: <text>, author?, at?, replies? } ] } ].`,
+      }
+    : { comments: { fileName, threads: decoded.success.comments } }
 }
 
 /** Parse one file's text into a plain object, or the reason it could not be. */
@@ -112,6 +129,7 @@ const loadOne = async (seedDir: string, fileName: string, prefix = ''): Promise<
   const parsed = parseSeedText(fileName, text)
   if (!parsed.ok) return { error: parsed.error }
   if (isSeedUsersFile(parsed.value)) return loadAccounts(fileName, parsed.value)
+  if (isSeedCommentsFile(parsed.value)) return loadComments(`${prefix}${fileName}`, parsed.value)
 
   const decoded = decodeSeedFile(parsed.value)
   if (decoded._tag === 'Failure') {
@@ -141,6 +159,8 @@ type SeedLoad =
       readonly ok: true
       readonly files: readonly LoadedSeedFile[]
       readonly accounts: readonly SeedAccount[]
+      /** The comment threads files, written after every table. */
+      readonly comments: readonly LoadedSeedComments[]
       /** Whether the folder holds an accounts file at all, even one listing nobody. */
       readonly accountsFile: boolean
     }
@@ -163,8 +183,8 @@ const seededTwice = (files: readonly LoadedSeedFile[]): readonly string[] =>
   })
 
 /**
- * Every seed file in `seedDir` — table files and the accounts `users:` files
- * list — or every reason one could not be read. With `layered`, the
+ * Every seed file in `seedDir` — table files, the accounts `users:` files
+ * list and the `comments:` threads — or every reason one could not be read. With `layered`, the
  * `seed/import/` layer beside them is read too, as one set.
  */
 export const loadSeedFiles = async (seedDir: string, layered = false): Promise<SeedLoad> => {
@@ -178,6 +198,7 @@ export const loadSeedFiles = async (seedDir: string, layered = false): Promise<S
   ])
   const files = outcomes.flatMap((outcome) => ('file' in outcome ? [outcome.file] : []))
   const accounts = outcomes.flatMap((outcome) => ('accounts' in outcome ? outcome.accounts : []))
+  const comments = outcomes.flatMap((outcome) => ('comments' in outcome ? [outcome.comments] : []))
   const errors = [
     ...outcomes.flatMap((outcome) => ('error' in outcome ? [outcome.error] : [])),
     ...seededTwice(files),
@@ -191,6 +212,7 @@ export const loadSeedFiles = async (seedDir: string, layered = false): Promise<S
         ok: true,
         files,
         accounts,
+        comments,
         accountsFile: outcomes.some((outcome) => 'accounts' in outcome),
       }
 }

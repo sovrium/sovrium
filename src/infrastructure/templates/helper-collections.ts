@@ -54,6 +54,17 @@ export const includes = (haystack: unknown, needle: unknown): boolean =>
     ? haystack.some((item) => toStr(item) === toStr(needle))
     : toStr(haystack).includes(toStr(needle))
 
+/** `{{unique list}}` — the list without repeated items; anything but a list as it is. */
+export const uniqueOf = (value: unknown): unknown =>
+  Array.isArray(value) ? [...new Set(value)] : value
+
+/** `{{keys obj}}` / `{{values obj}}` — an object's own names and values; nothing for anything else. */
+export const keysOf = (value: unknown): readonly string[] =>
+  value !== null && typeof value === 'object' ? Object.keys(value) : []
+
+export const valuesOf = (value: unknown): readonly unknown[] =>
+  value !== null && typeof value === 'object' ? Object.values(value) : []
+
 /**
  * `{{pick obj "a" "b"}}` / `{{omit obj "a"}}` — object subsetting.
  *
@@ -88,17 +99,22 @@ export const omitKeys = (
  * only way to read a path that is itself computed — which is exactly what an
  * automation mapping a configurable field name needs.
  *
- * Returns "" for any segment that does not resolve, per the package contract.
+ * Reads the fields a value itself holds, as `{{a.b.c}}` does: a segment naming
+ * no field of its own yields "", per the package contract. What it returns is
+ * data, never a function.
  */
-export const getPath = (source: unknown, path: string): unknown => {
-  const segments = path.split('.').filter((segment) => segment !== '')
+export const getPath = (source: unknown, path: unknown): unknown => {
+  const segments = toStr(path)
+    .split('.')
+    .filter((segment) => segment !== '')
   return segments.reduce<unknown>((current, segment) => {
     if (Array.isArray(current)) {
       const index = Number(segment)
       return Number.isInteger(index) ? (current[index] ?? '') : ''
     }
-    if (isRecord(current)) return current[segment] ?? ''
-    return ''
+    if (!isRecord(current) || !Object.hasOwn(current, segment)) return ''
+    const value = current[segment]
+    return typeof value === 'function' ? '' : (value ?? '')
   }, source)
 }
 

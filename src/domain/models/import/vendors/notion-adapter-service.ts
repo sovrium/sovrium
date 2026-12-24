@@ -82,8 +82,7 @@ const plainText = (value: unknown): string =>
 const AUTOMATIONS_NEVER_IMPORTABLE: NotionAdapterResult['automationsNeverImportable'] = [
   {
     what: 'Notion automations',
-    reason:
-      'Notion exposes database automations through no API, MCP server or export, so they cannot be imported.',
+    reason: "Notion's API does not return database automations, so they are not imported.",
   },
 ]
 
@@ -91,12 +90,12 @@ const BASE_NEVER_IMPORTABLE: CanonicalBase['neverImportable'] = [
   {
     what: 'Notion database views',
     reason:
-      "Notion's API serves no view: tables, boards, calendars and their filters are not readable.",
+      'The import does not read Notion database views: tables, boards, calendars and their filters are not imported.',
   },
   {
     what: 'Notion page content',
     reason:
-      "A row's page body is made of blocks, not properties, and the import does not convert Notion pages yet; the rows keep their properties only.",
+      "The import does not convert a row's page body yet; the rows keep their properties only.",
   },
 ]
 
@@ -276,8 +275,7 @@ const buttonsOf = (sources: readonly Source[]): CanonicalBase['neverImportable']
       : [
           {
             what: `Notion buttons in ${source.name}: ${buttons.map((field) => `"${String(field['name'])}"`).join(', ')}`,
-            reason:
-              "Present, but not readable: Notion's API exposes neither a button's actions nor a way to press it.",
+            reason: "Present, not imported: Notion's API does not return a button's actions.",
           },
         ]
   })

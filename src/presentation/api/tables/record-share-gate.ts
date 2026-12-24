@@ -79,7 +79,8 @@ export type ShareNeed =
 
 const RECORD_PATH = /^\/api\/tables\/[^/]+\/records\/([^/]+)$/
 const FORM_UPDATE_PATH = /^\/api\/tables\/[^/]+\/records\/([^/]+)\/update$/
-const COMMENTS_PATH = /^\/api\/tables\/[^/]+\/records\/([^/]+)\/comments(?:\/([^/]+))?$/
+const COMMENTS_PATH =
+  /^\/api\/tables\/[^/]+\/records\/([^/]+)\/comments(?:\/([^/]+)(\/attachments\/[^/]+)?)?$/
 const LIST_PATH = /^\/api\/tables\/[^/]+\/records$/
 const READ_MARK_PATH = /^\/api\/tables\/[^/]+\/records\/([^/]+)\/read$/
 
@@ -94,19 +95,23 @@ export const readMarkNeedOf = (method: string, path: string): ShareNeed | undefi
   return { kind: 'record', recordId, operation: 'read', mark: true }
 }
 
-/** The comment doors a share opens: the thread, one comment, and the read mark; never the mention picker. */
-const commentNeedOf = (c: Context, path: string): ShareNeed | undefined => {
+/**
+ * The comment doors a share opens: the thread, one comment, a comment's file
+ * (read only, where the comment opens), and the read mark; never the mention picker.
+ */
+export const commentNeedOf = (method: string, path: string): ShareNeed | undefined => {
   const matched = COMMENTS_PATH.exec(path)
   if (matched === null) return undefined
-  const [, recordId = '', sub] = matched
+  const [, recordId = '', sub, file] = matched
+  if (file !== undefined && method !== 'GET') return undefined
   if (sub === 'mentionable') return undefined
-  if (sub === 'read' && c.req.method !== 'POST') return undefined
+  if (sub === 'read' && method !== 'POST') return undefined
   return { kind: 'record', recordId, operation: 'comment' }
 }
 
 /** The share operation a request on one record needs, or `undefined`. */
 const recordNeedOf = (c: Context, path: string): ShareNeed | undefined => {
-  const comment = commentNeedOf(c, path)
+  const comment = commentNeedOf(c.req.method, path)
   if (comment !== undefined) return comment
   const form = FORM_UPDATE_PATH.exec(path)?.[1]
   if (form !== undefined && c.req.method === 'POST') {

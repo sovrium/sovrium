@@ -35,6 +35,7 @@ import {
   type ListedSource,
 } from './config-history-versions'
 import { historyDir, listVersionNames } from './config-snapshot-history'
+import { isSharedVersionFile, livePathOf, versionListedFolders } from './history-shared-files'
 
 /** One version the history keeps, as the list shows it. */
 export interface KeptVersion {
@@ -132,7 +133,8 @@ export const readKeptVersions = async (): Promise<readonly KeptVersion[]> => {
 
 /**
  * The version's files whose bytes differ from the project's, relative to the
- * project: what a restore of it would write.
+ * project: what a restore of it would write. A shared file's copy is compared
+ * with that file where it lives; the restore names it and never writes it.
  *
  * @public
  */
@@ -140,16 +142,35 @@ export const differingFiles = async (
   version: Readonly<KeptVersion>,
   projectDir: string
 ): Promise<readonly string[]> => {
+  const folders = await versionListedFolders(version.directory, version.root)
   const verdicts = await Promise.all(
     version.files.map(async (file) => {
       const [stored, live] = await Promise.all([
         readRegularFile(join(version.directory, file)),
-        readRegularFile(join(projectDir, file)),
+        readRegularFile(livePathOf(folders, projectDir, file)),
       ])
       return bytesEqual(stored, live) ? [] : [file]
     })
   )
   return verdicts.flat()
+}
+
+/**
+ * The files a restore writes, and the shared files it names instead, by their
+ * absolute path: a restore never writes into a shared folder.
+ *
+ * @public
+ */
+export const splitDiffering = async (version: Readonly<KeptVersion>, projectDir: string) => {
+  const differing = await differingFiles(version, projectDir)
+  const folders = await versionListedFolders(version.directory, version.root)
+  return {
+    folders,
+    files: differing.filter((file) => !isSharedVersionFile(folders, file)),
+    shared: differing
+      .filter((file) => isSharedVersionFile(folders, file))
+      .map((file) => livePathOf(folders, projectDir, file)),
+  }
 }
 
 /**

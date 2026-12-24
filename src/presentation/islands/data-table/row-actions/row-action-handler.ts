@@ -11,7 +11,7 @@ import { answerOf } from '../../runtime/apply-write-words'
 import { dispatch as dispatchIslandEvent } from '../../runtime/event-bus'
 import { substituteRecord } from '../../runtime/fetch-action-substitution'
 import { followRecordAddress } from '../../runtime/request-address'
-import { renderToast } from '../../runtime/toast'
+import { renderToast, type ActionToast } from '../../runtime/toast'
 import { consoleRequestNote } from '../../runtime/toast-request-id'
 import { runAccountRowAction, type AccountRowAction } from './account-row-actions'
 import { runAutomationRowAction, type AutomationRowAction } from './automation-row-action'
@@ -40,11 +40,11 @@ type CrudAction = {
   readonly operation: 'delete' | 'update' | string
   readonly data?: unknown
   readonly onSuccess?: {
-    readonly toast?: { readonly message?: string; readonly variant?: string }
+    readonly toast?: ActionToast
     readonly close?: boolean
     readonly navigate?: string
   }
-  readonly onError?: { readonly toast?: { readonly message?: string; readonly variant?: string } }
+  readonly onError?: { readonly toast?: ActionToast }
 }
 
 /**
@@ -88,10 +88,8 @@ async function performCrudRequest(
  */
 function renderCrudToast(crudAction: CrudAction, outcome: 'success' | 'error'): void {
   const slot = outcome === 'success' ? crudAction.onSuccess : crudAction.onError
-  const message = slot?.toast?.message
-  if (message) {
-    renderToast(message, slot?.toast?.variant)
-  }
+  const toast = slot?.toast
+  if (toast?.message) renderToast(toast.message, toast.variant, toast.duration, toast)
 }
 
 /**

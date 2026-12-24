@@ -50,6 +50,8 @@ export interface RecordGroupsQuery {
   readonly aggregate?: AggregateConfig
   readonly order: GroupOrder
   readonly maxGroups?: number
+  /** Answer the first level's first groups by value, and how many it holds (`levelTotal`). */
+  readonly firstLevelLimit?: number
 }
 
 /** A `min`/`max` over a date answers as the records API reads the date. */
@@ -181,11 +183,18 @@ const partitionsOf = (
  *
  * With `maxGroups`, `overCap` says some depth holds more groups than that; the
  * groups read are then incomplete and the caller refuses rather than answers.
+ * With `firstLevelLimit`, the first level is its first groups by value, a
+ * deeper group is kept only inside one of them, and `levelTotal` says how
+ * many groups the first level holds.
  */
 export const readRecordGroups = (
   query: RecordGroupsQuery
 ): Effect.Effect<
-  { readonly groups: readonly GroupPartition[]; readonly overCap: boolean },
+  {
+    readonly groups: readonly GroupPartition[]
+    readonly overCap: boolean
+    readonly levelTotal?: number
+  },
   TableReadError,
   TableRepository
 > =>
@@ -200,8 +209,16 @@ export const readRecordGroups = (
       aggregate: query.aggregate ?? {},
       order: query.order,
       ...(query.maxGroups === undefined ? {} : { maxGroups: query.maxGroups }),
+      ...(query.firstLevelLimit === undefined ? {} : { firstLevelLimit: query.firstLevelLimit }),
     })
     const overCap =
       query.maxGroups !== undefined && depths.some((rows) => rows.length > query.maxGroups!)
-    return { groups: depths.flatMap((rows) => partitionsOf(query, rows)), overCap }
+    const groups = depths.flatMap((rows) => partitionsOf(query, rows))
+    if (query.firstLevelLimit === undefined) return { groups, overCap }
+    const kept = new Set(groups.filter((group) => group.path.length === 1).map((g) => g.name))
+    return {
+      groups: groups.filter((group) => kept.has(group.path[0] ?? '')),
+      overCap,
+      levelTotal: depths[0]?.[0]?.levelTotal ?? 0,
+    }
   }).pipe(Effect.withSpan('tables.read-record-groups'))

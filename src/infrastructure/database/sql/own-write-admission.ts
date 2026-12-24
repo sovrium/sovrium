@@ -8,6 +8,7 @@
 import { isDbCostCounted } from '@/infrastructure/telemetry/db-query-counter'
 import { enter, roomOf, type Room } from './own-write-room'
 import { mayChangeKeptRows } from './own-write-statements'
+import { abandonableStatement } from './statement-abandonment'
 import type { SQL } from 'bun'
 
 /**
@@ -124,6 +125,8 @@ export class OwnWriteRefusedError extends Error {
 interface TransactionScope {
   /** Whether a statement of it may change what a server keeps. */
   wrote: boolean
+  /** Whether a statement of it changed a row, the engine's own included: nothing of it is cancelled after. */
+  writing?: boolean
   /** Ends the hold its first such statement took on the server's speaking. */
   release?: (() => void) | undefined
 }
@@ -194,8 +197,10 @@ const afterAdmission = (admission: OwnWriteAdmission, run: () => RunnableQuery, 
  * is part of a transaction (asked before its commit); after the admission
  * otherwise, which answers at once while the server is speaking.
  */
-const sendStatement = (statement: string, run: () => RunnableQuery, gate: Gate): unknown => {
+const sendStatement = (statement: string, build: () => RunnableQuery, gate: Gate): unknown => {
   const { pool, scope } = gate
+  // Under its request's statement scope: a read of a request nobody waits for is stopped.
+  const run = abandonableStatement(statement, build, scope)
   const admission = admissionOf(pool.root)
   if (admission === undefined) return run()
   if (isDbCostCounted()) admission.called()

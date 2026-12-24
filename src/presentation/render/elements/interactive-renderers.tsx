@@ -15,16 +15,12 @@ import { computeFormClasses } from '../../design/forms-default-classes'
 import { omitInternalMarkers } from '../props/internal-marker-props'
 import { toUncontrolledFormProps } from '../props/uncontrolled-form-props'
 import { renderAuthForm } from './auth-form-renderer'
-import {
-  renderAutomationForm,
-  renderCrudUpdateForm,
-  type AutomationFormAction,
-} from './crud-form/crud-form-renderer'
+import { renderAutomationForm, renderCrudUpdateForm } from './crud-form/crud-form-renderer'
 import { renderEndpointForm } from './crud-form/endpoint-form-renderer'
 import { renderStrategyAuthForm } from './enterprise-auth-form-renderer'
 import { withSessionEndedNotice } from './session-ended-notice'
 import type { AuthFormAction } from './auth-form-action'
-import type { CrudFormAction } from './crud-form/crud-form-types'
+import type { AutomationFormAction, CrudFormAction } from './crud-form/crud-form-types'
 import type { ElementProps } from './html-element-renderer'
 import type { Buckets } from '@/domain/models/app/buckets'
 import type { Languages } from '@/domain/models/app/languages'
@@ -100,7 +96,8 @@ function renderCrudFormVariant(config: RenderFormConfig): ReactElement {
   const { props, children, action, tables, buckets, component, lang, languages } = config
   const crudAction = action as CrudFormAction
   if (crudAction.operation !== 'update') return renderBareFormVariant(props, children)
-  return renderCrudUpdateForm(props, crudAction, tables, component, buckets, { lang, languages })
+  const context = { lang, languages, designStyles: config.designStyles }
+  return renderCrudUpdateForm(props, crudAction, tables, component, buckets, context)
 }
 
 function renderAuthFormVariant(config: RenderFormConfig): ReactElement {

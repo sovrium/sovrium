@@ -16,6 +16,8 @@ import { Effect } from 'effect'
 import { recordAiActivity } from '@/application/use-cases/ai/record-ai-activity'
 import { tableEffectiveRoles } from '@/application/use-cases/tables/user-groups'
 import { isValidEmail } from '@/domain/kernel/sanitize/email-validation'
+import { readonlyFieldWriteMessage } from '@/domain/models/app/tables/computed-field-write-validation'
+import { engineKeptWriteName } from '@/domain/models/app/tables/field-name-write-validation'
 import { forbiddenWriteFields } from '@/domain/models/app/tables/field-write-permission-service'
 import { logError } from '@/infrastructure/logging/logger'
 import type { ChatAction } from '@/domain/models/api/ai/chat'
@@ -151,6 +153,22 @@ export const findForbiddenWriteField = (
     { role: input.userRole, groups: input.userGroups },
     data
   )[0]
+
+/**
+ * The records API's readonly sentence when `data` names a date the engine keeps
+ * (`engineKeptWriteName`, judged for the user who asked), or `undefined`. The
+ * user typed the value, so the chat refuses it as the records API does.
+ */
+export const engineKeptChatRefusal = (
+  input: ApplyMutationInput,
+  tableName: string,
+  data: Readonly<Record<string, unknown>>,
+  write: 'create' | 'update'
+): string | undefined => {
+  const writer = { role: input.userRole, groups: input.userGroups }
+  const name = engineKeptWriteName({ app: input.app, tableName, writer }, [data], write)
+  return name === undefined ? undefined : readonlyFieldWriteMessage(name)
+}
 
 // ---------------------------------------------------------------------------
 // Activity logging

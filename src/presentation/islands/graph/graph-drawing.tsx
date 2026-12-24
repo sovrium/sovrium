@@ -110,7 +110,6 @@ function NodeBody({
         y={node.y}
         width={COLUMN_WIDTH}
         height={NODE_HEIGHT}
-        rx={8}
         className={nodeBoxClassOf(selected)}
         strokeWidth={selected ? 2 : 1}
         {...(dash === undefined ? {} : { strokeDasharray: dash })}

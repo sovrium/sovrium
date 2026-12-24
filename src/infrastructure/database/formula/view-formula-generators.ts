@@ -6,7 +6,7 @@
  */
 
 import { quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
-import { rewriteOutsideStringLiterals } from './formula-qualification'
+import { fieldReferencePattern, rewriteOutsideStringLiterals } from './formula-qualification'
 import { translateFormula } from './formula-translation'
 import { castFormulaDivisionOperands, getViewComputedFormulaFields } from './formula-utils'
 import type { NumericCastField } from './formula-numeric-cast'
@@ -27,9 +27,8 @@ const toCastField = (field: Fields[number]): NumericCastField => ({
  * numeric `/` division operands so integer-by-integer division does not
  * truncate.
  *
- * Qualification mirrors `qualifyColumnReferences` (whole-word replacement,
- * dot/quote-aware lookbehind to avoid double-qualifying, string literals left
- * as written) but targets a CTE
+ * Qualification mirrors `qualifyColumnReferences` (the same
+ * `fieldReferencePattern`, string literals left as written) but targets a CTE
  * column rather than a `NEW`/`OLD` record. The numeric CAST is applied as a
  * shared post-pass (`castFormulaDivisionOperands`) scoped to `/` operands so
  * integer-arg functions / EXTRACT keywords are untouched (consistent with the
@@ -47,8 +46,7 @@ const qualifyViewFormula = (
 ): string => {
   const qualified = rewriteOutsideStringLiterals(formula, (code) =>
     allFields.reduce((acc, field) => {
-      const fieldRegex = new RegExp(`(?<![."])\\b${field.name}\\b(?!["'(])`, 'gi')
-      return acc.replace(fieldRegex, `${cteAlias}.${field.name}`)
+      return acc.replace(fieldReferencePattern(field.name), `${cteAlias}.${field.name}`)
     }, code)
   )
   return castFormulaDivisionOperands(dialect, qualified, allFields.map(toCastField), cteAlias)

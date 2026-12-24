@@ -39,6 +39,7 @@ import { loadPausedAutomationNames } from './paused-automation-names'
 import { planResume } from './run/resume-plan'
 import { runResumedSegment } from './run/resume-segment'
 import { dropClosedRunHistory } from './run/run-history-drop'
+import { withHoldWritten } from './run/step-cancellation'
 import type { RunRequirements } from './run/types'
 import type {
   AutomationRunDatabaseError,
@@ -108,7 +109,12 @@ const claimAndResume = (
   Effect.gen(function* () {
     const { app, runId, now } = input
     const repo = yield* AutomationRunRepository
-    const claimed = yield* repo.claimDelayedRun({ id: runId, now })
+    // The claim writes the run's hold: its stall clock starts just before it.
+    const claimed = yield* withHoldWritten(
+      runId,
+      repo.claimDelayedRun({ id: runId, now }),
+      (taken) => taken !== undefined
+    )
     if (claimed === undefined) return undefined
     const automation = app.automations?.find((a) => a.name === claimed.run.automationName)
     const cursor = parseResumeCursor(claimed.cursor)

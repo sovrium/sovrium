@@ -805,6 +805,14 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                       },
                     },
                     {
+                      href: '/glossary',
+                      icon: 'book-open',
+                      label: '$t:admin.crumb.glossary',
+                      props: {
+                        'data-testid': 'data-nav-glossary',
+                      },
+                    },
+                    {
                       href: '/footprint',
                       icon: 'leaf',
                       label: '$t:admin.crumb.footprint',
@@ -1166,6 +1174,12 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                   visibility: {
                     declares: 'decisions',
                   },
+                },
+                {
+                  description: '$t:admin.nav.group.instance',
+                  href: '/glossary',
+                  icon: 'book-open',
+                  label: '$t:admin.crumb.glossary',
                 },
                 {
                   description: '$t:admin.nav.group.instance',
@@ -2944,7 +2958,12 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                       type: 'text',
                     },
                     {
-                      content: ' s3',
+                      content: ' ',
+                      element: 'span',
+                      type: 'text',
+                    },
+                    {
+                      content: '$t:admin.welcome.sub.s3',
                       element: 'span',
                       type: 'text',
                     },
@@ -3117,7 +3136,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                   type: 'text',
                                 },
                                 {
-                                  content: '$t:admin.welcome.sub.fields',
+                                  content: '$record.fieldsNoun',
                                   element: 'span',
                                   type: 'text',
                                 },
@@ -3130,7 +3149,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               type: 'container',
                             },
                             {
-                              content: '$t:admin.common.tables',
+                              content: '$record.tablesNoun',
                               element: 'span',
                               type: 'text',
                             },
@@ -3231,7 +3250,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               type: 'container',
                             },
                             {
-                              content: '$t:admin.common.automations',
+                              content: '$record.automationsNoun',
                               element: 'span',
                               type: 'text',
                             },
@@ -3287,7 +3306,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                         {
                           children: [
                             {
-                              content: '$t:admin.common.forms',
+                              content: '$record.formsNoun',
                               element: 'span',
                               type: 'text',
                             },
@@ -3373,7 +3392,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               type: 'container',
                             },
                             {
-                              content: '$t:admin.common.agents',
+                              content: '$record.agentsNoun',
                               element: 'span',
                               type: 'text',
                             },
@@ -3456,7 +3475,17 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                   type: 'text',
                                 },
                                 {
-                                  content: ' s3 · + ',
+                                  content: ' ',
+                                  element: 'span',
+                                  type: 'text',
+                                },
+                                {
+                                  content: '$t:admin.welcome.sub.s3',
+                                  element: 'span',
+                                  type: 'text',
+                                },
+                                {
+                                  content: ' · + ',
                                   element: 'span',
                                   type: 'text',
                                 },
@@ -3478,13 +3507,12 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               ],
                               element: 'div',
                               props: {
-                                className:
-                                  'order-last basis-full truncate text-sm text-muted-foreground',
+                                className: 'order-last basis-full text-sm text-muted-foreground',
                               },
                               type: 'container',
                             },
                             {
-                              content: '$t:admin.common.buckets',
+                              content: '$record.bucketsNoun',
                               element: 'span',
                               type: 'text',
                             },
@@ -3552,7 +3580,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                   type: 'text',
                                 },
                                 {
-                                  content: '$t:admin.welcome.sub.banned',
+                                  content: '$record.bannedNoun',
                                   element: 'span',
                                   type: 'text',
                                 },
@@ -3627,7 +3655,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                         {
                           children: [
                             {
-                              content: '$t:admin.common.pages',
+                              content: '$record.pagesNoun',
                               element: 'span',
                               type: 'text',
                             },
@@ -3725,7 +3753,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               type: 'container',
                             },
                             {
-                              content: '$t:admin.common.links',
+                              content: '$record.linksNoun',
                               element: 'span',
                               type: 'text',
                             },
@@ -3807,7 +3835,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                                   type: 'text',
                                 },
                                 {
-                                  content: '$t:admin.welcome.sub.teams',
+                                  content: '$record.teamsNoun',
                                   element: 'span',
                                   type: 'text',
                                 },
@@ -3820,7 +3848,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
                               type: 'container',
                             },
                             {
-                              content: '$t:admin.common.roles',
+                              content: '$record.rolesNoun',
                               element: 'span',
                               type: 'text',
                             },
@@ -4812,6 +4840,8 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.count.decisions.other': '{count} decisions',
         'admin.count.files.one': '{count} file',
         'admin.count.files.other': '{count} files',
+        'admin.count.glossary.one': '{count} entry',
+        'admin.count.glossary.other': '{count} entries',
         'admin.count.invitations.one': '{count} invitation',
         'admin.count.invitations.other': '{count} invitations',
         'admin.count.links.one': '{count} link',
@@ -4842,6 +4872,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.crumb.files': 'Files',
         'admin.crumb.footprint': 'Footprint',
         'admin.crumb.gdpr': 'My data',
+        'admin.crumb.glossary': 'Glossary',
         'admin.crumb.links': 'Links',
         'admin.crumb.mcp': 'MCP',
         'admin.crumb.organisation': 'Access',
@@ -5263,6 +5294,22 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
           'A request you make above shows here until it runs or you cancel it.',
         'admin.gdpr.pending.region': 'Requests in progress',
         'admin.gdpr.profileLink': 'Open My profile',
+        'admin.glossary.avoid': 'Not to be called',
+        'admin.glossary.blurb':
+          'The words your app was taught and what each one means. The AI uses them when it changes your app.',
+        'admin.glossary.emptyRegister':
+          'No words yet. Words added to your config file under glossary are listed here.',
+        'admin.glossary.heading': 'Glossary',
+        'admin.glossary.kind': 'Kind',
+        'admin.glossary.kind.rule': 'Rule',
+        'admin.glossary.kind.term': 'Word',
+        'admin.glossary.meaning': 'Meaning',
+        'admin.glossary.noMatch': 'No word matches “{query}”',
+        'admin.glossary.provenance': 'Declared in your config file. Change it there and redeploy.',
+        'admin.glossary.register.region': 'Glossary register',
+        'admin.glossary.search': 'Search words',
+        'admin.glossary.standsFor': 'Stands for',
+        'admin.glossary.word': 'Word',
         'admin.internalError.body':
           'Sovrium hit an internal error while drawing it. Your data is unchanged. Reload the page; if it fails again, report it so it gets fixed.',
         'admin.internalError.heading': 'This page couldn’t load',
@@ -5502,6 +5549,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.meta.forms': '$app.label — Submissions',
         'admin.meta.foundations': '$app.label — Foundations',
         'admin.meta.gdpr': '$app.label — My data',
+        'admin.meta.glossary': '$app.label — Glossary',
         'admin.meta.internalError': '$app.label — This page couldn’t load',
         'admin.meta.invitations': '$app.label — Invitations',
         'admin.meta.links': '$app.label — Links',
@@ -5670,7 +5718,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.organisation.reach.region': 'Access graph as text',
         'admin.organisation.reach.relationships': 'Relationships',
         'admin.organisation.reach.route': 'Route',
-        'admin.organisation.reach.things': 'Things',
+        'admin.organisation.reach.things': 'Items on the map',
         'admin.organisation.reach.to': 'Target',
         'admin.organisation.scope': 'Three structural checks, not a security audit.',
         'admin.organisation.tabs.map': 'Map',
@@ -6124,15 +6172,13 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.welcome.runsChart.failures': 'Failed',
         'admin.welcome.runsChart.region': 'Runs, last 7 days',
         'admin.welcome.runsChart.runs': 'Runs',
-        'admin.welcome.sub.banned': 'banned',
         'admin.welcome.sub.builtIn': 'built-in',
         'admin.welcome.sub.config': 'config',
         'admin.welcome.sub.db': 'db',
         'admin.welcome.sub.disabled': 'disabled',
-        'admin.welcome.sub.fields': 'fields',
         'admin.welcome.sub.local': 'local',
         'admin.welcome.sub.paused': 'paused',
-        'admin.welcome.sub.teams': 'teams',
+        'admin.welcome.sub.s3': 'on S3',
         'admin.welcome.suggest.declares': 'What does this app declare?',
         'admin.welcome.suggest.failed': 'What failed since this instance started?',
         'admin.welcome.suggest.unset': 'Which required variables are unset?',
@@ -6873,6 +6919,8 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.count.decisions.other': '{count} décisions',
         'admin.count.files.one': '{count} fichier',
         'admin.count.files.other': '{count} fichiers',
+        'admin.count.glossary.one': '{count} entrée',
+        'admin.count.glossary.other': '{count} entrées',
         'admin.count.invitations.one': '{count} invitation',
         'admin.count.invitations.other': '{count} invitations',
         'admin.count.links.one': '{count} lien',
@@ -6903,6 +6951,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.crumb.files': 'Fichiers',
         'admin.crumb.footprint': 'Empreinte',
         'admin.crumb.gdpr': 'Mes données',
+        'admin.crumb.glossary': 'Glossaire',
         'admin.crumb.links': 'Liens',
         'admin.crumb.mcp': 'MCP',
         'admin.crumb.organisation': 'Accès',
@@ -7334,6 +7383,23 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
           'Une demande faite ci-dessus s’affiche ici jusqu’à son exécution ou son annulation.',
         'admin.gdpr.pending.region': 'Demandes en cours',
         'admin.gdpr.profileLink': 'Ouvrir Mon profil',
+        'admin.glossary.avoid': 'À ne pas dire',
+        'admin.glossary.blurb':
+          'Les mots appris par ton app et ce que chacun veut dire. L’IA les emploie quand elle modifie ton app.',
+        'admin.glossary.emptyRegister':
+          'Aucun mot pour l’instant. Les mots ajoutés dans ton fichier de config, sous glossary, sont listés ici.',
+        'admin.glossary.heading': 'Glossaire',
+        'admin.glossary.kind': 'Type',
+        'admin.glossary.kind.rule': 'Règle',
+        'admin.glossary.kind.term': 'Mot',
+        'admin.glossary.meaning': 'Sens',
+        'admin.glossary.noMatch': 'Aucun mot ne correspond à « {query} »',
+        'admin.glossary.provenance':
+          'Déclaré dans ton fichier de config. Change-le là-bas, puis redéploie.',
+        'admin.glossary.register.region': 'Registre du glossaire',
+        'admin.glossary.search': 'Chercher des mots',
+        'admin.glossary.standsFor': 'Désigne',
+        'admin.glossary.word': 'Mot',
         'admin.internalError.body':
           'Sovrium a rencontré une erreur interne en la dessinant. Tes données sont intactes. Recharge la page ; si ça échoue encore, signale-le pour qu’il soit corrigé.',
         'admin.internalError.heading': 'Cette page n’a pas pu se charger',
@@ -7575,6 +7641,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.meta.forms': '$app.label — Réponses',
         'admin.meta.foundations': '$app.label — Fondations',
         'admin.meta.gdpr': '$app.label — Mes données',
+        'admin.meta.glossary': '$app.label — Glossaire',
         'admin.meta.internalError': '$app.label — Cette page n’a pas pu se charger',
         'admin.meta.invitations': '$app.label — Invitations',
         'admin.meta.links': '$app.label — Liens',
@@ -7744,7 +7811,7 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.organisation.reach.region': 'Le graphe d’accès en texte',
         'admin.organisation.reach.relationships': 'Relations',
         'admin.organisation.reach.route': 'Voie',
-        'admin.organisation.reach.things': 'Éléments',
+        'admin.organisation.reach.things': 'Éléments sur la carte',
         'admin.organisation.reach.to': 'Cible',
         'admin.organisation.scope': 'Trois vérifications structurelles, pas un audit de sécurité.',
         'admin.organisation.tabs.map': 'Carte',
@@ -8208,15 +8275,13 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
         'admin.welcome.runsChart.failures': 'En échec',
         'admin.welcome.runsChart.region': 'Exécutions, 7 derniers jours',
         'admin.welcome.runsChart.runs': 'Exécutions',
-        'admin.welcome.sub.banned': 'bannis',
         'admin.welcome.sub.builtIn': 'par défaut',
         'admin.welcome.sub.config': 'en config',
         'admin.welcome.sub.db': 'en base',
         'admin.welcome.sub.disabled': 'à l’arrêt',
-        'admin.welcome.sub.fields': 'champs',
         'admin.welcome.sub.local': 'en local',
         'admin.welcome.sub.paused': 'en pause',
-        'admin.welcome.sub.teams': 'équipes',
+        'admin.welcome.sub.s3': 'sur S3',
         'admin.welcome.suggest.declares': 'Que déclare cette app ?',
         'admin.welcome.suggest.failed':
           'Qu’est-ce qui a échoué depuis le démarrage de cette instance ?',
@@ -12056,6 +12121,170 @@ export const EMBEDDED_ADMIN_PRESET: AppEncoded = {
       name: 'dashboard-decision',
       path: '/decisions/:id',
       requires: ['decisions'],
+    },
+    {
+      components: [
+        {
+          children: [
+            {
+              children: [
+                {
+                  content: '$t:admin.glossary.heading',
+                  element: 'h1',
+                  props: {
+                    className: 'text-foreground text-xl md:text-2xl font-semibold tracking-tight',
+                  },
+                  type: 'text',
+                },
+                {
+                  content: '$t:admin.glossary.blurb',
+                  element: 'p',
+                  props: {
+                    className: 'text-muted-foreground max-w-3xl text-sm',
+                  },
+                  type: 'text',
+                },
+              ],
+              element: 'header',
+              key: 'header',
+              props: {
+                className: 'flex flex-col gap-1',
+              },
+              type: 'container',
+            },
+            {
+              children: [
+                {
+                  children: [
+                    {
+                      component: 'console-toolbar-search',
+                      key: 'toolbar-search',
+                      vars: {
+                        ariaLabel: '$t:admin.glossary.search',
+                        placeholder: '$t:admin.glossary.search',
+                        publishes: {
+                          bindTo: 'glossary-filter',
+                          param: 'q',
+                        },
+                      },
+                    },
+                    {
+                      content: '$t:admin.glossary.provenance',
+                      element: 'p',
+                      props: {
+                        className: 'text-foreground-subtle text-sm',
+                      },
+                      type: 'text',
+                    },
+                  ],
+                  element: 'div',
+                  key: 'admin-toolbar-row',
+                  props: {
+                    'aria-label': '$t:admin.common.gridControls',
+                    className: 'flex min-h-10 flex-wrap items-center gap-2',
+                    'data-testid': 'admin-toolbar-row',
+                    role: 'toolbar',
+                  },
+                  type: 'container',
+                },
+                {
+                  component: 'console-grid',
+                  key: 'grid',
+                  vars: {
+                    ariaLabel: '$t:admin.glossary.register.region',
+                    columns: [
+                      {
+                        field: 'text',
+                        label: '$t:admin.glossary.word',
+                      },
+                      {
+                        field: 'meaning',
+                        label: '$t:admin.glossary.meaning',
+                      },
+                      {
+                        field: 'standsFor',
+                        label: '$t:admin.glossary.standsFor',
+                      },
+                      {
+                        field: 'avoid',
+                        label: '$t:admin.glossary.avoid',
+                      },
+                      {
+                        field: 'kind',
+                        label: '$t:admin.glossary.kind',
+                        valueLabels: {
+                          rule: '$t:admin.glossary.kind.rule',
+                          term: '$t:admin.glossary.kind.term',
+                        },
+                        width: 110,
+                      },
+                    ],
+                    countLabel: {
+                      one: '$t:admin.count.glossary.one',
+                      other: '$t:admin.count.glossary.other',
+                    },
+                    dataSource: {
+                      system: {
+                        bindTo: 'glossary-filter',
+                        endpoint: '/api/admin/glossary',
+                        idKey: 'text',
+                        rowsKey: 'entries',
+                        sharedFilter: {},
+                      },
+                    },
+                    emptyMessage: '$t:admin.glossary.emptyRegister',
+                    id: 'admin-glossary-register',
+                    layout: 'fill',
+                    noMatchMessage: '$t:admin.glossary.noMatch',
+                    viewOptions: 'toolbar',
+                  },
+                },
+              ],
+              element: 'div',
+              key: 'admin-surface-content-2-2',
+              props: {
+                className: 'flex min-h-0 min-w-0 flex-1 flex-col [&>[role=toolbar]]:mb-3',
+              },
+              type: 'container',
+            },
+          ],
+          component: 'console-shell',
+          key: 'container-1',
+          slots: {
+            trail: [
+              {
+                derive: 'path',
+                home: {
+                  label: '$app.label',
+                },
+                labels: {
+                  glossary: '$t:admin.crumb.glossary',
+                },
+                props: {
+                  className:
+                    'min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden',
+                  'data-testid': 'breadcrumb',
+                },
+                separator: '›',
+                type: 'breadcrumb',
+              },
+              {
+                component: 'console-header-end',
+                key: 'chrome-end',
+              },
+            ],
+          },
+          vars: {
+            bodyClass: 'flex min-w-0 flex-1 flex-col gap-3 px-4 py-4 lg:px-6 min-h-0',
+          },
+        },
+      ],
+      id: 'dashboard-glossary',
+      meta: {
+        title: '$t:admin.meta.glossary',
+      },
+      name: 'dashboard-glossary',
+      path: '/glossary',
     },
     {
       components: [

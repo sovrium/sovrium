@@ -111,6 +111,7 @@ function resolveCfgOverrides(cfg: FormFieldConfig) {
     // Conditional: an absent form-level default must NOT clobber the
     // table field's schema-declared `default`.
     ...(cfg.defaultValue !== undefined && { defaultValue: cfg.defaultValue }),
+    ...(cfg.minLength !== undefined && { minLength: cfg.minLength }),
     hidden: cfg.hidden,
   }
 }
@@ -306,13 +307,16 @@ export function resolveFieldDef(
 
 /**
  * The author's `control` a table-bound form honours: a text column drawn
- * masked or as a multi-line box. A control the column cannot hold is refused
- * when the config is read (`table-control-validation.ts`).
+ * masked or as a multi-line box, a checkbox column drawn as a switch. A control
+ * the column cannot hold is refused when the config is read
+ * (`table-control-validation.ts`).
  */
 const textControlOf = (
   cfg: FormFieldConfig | undefined
-): { readonly control?: 'password' | 'textarea' } =>
-  cfg?.control === 'password' || cfg?.control === 'textarea' ? { control: cfg.control } : {}
+): { readonly control?: 'password' | 'textarea' | 'switch' } =>
+  cfg?.control === 'password' || cfg?.control === 'textarea' || cfg?.control === 'switch'
+    ? { control: cfg.control }
+    : {}
 
 /**
  * Reads the optional `fields[]` array from a form component definition.

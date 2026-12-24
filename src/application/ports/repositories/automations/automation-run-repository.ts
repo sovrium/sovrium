@@ -9,7 +9,8 @@ import { Context, Data } from 'effect'
 import type { RunOriginColumns, StoredRunOrigin } from './automation-run-origin'
 import type { RunRefsHandOver, RunRefsToIndex } from './automation-run-refs'
 import type { HeldRunMethods } from './held-run-methods'
-import type { RunWriteJournalMethods } from './run-write-journal-methods'
+import type { RunEndForget, RunWriteJournalMethods } from './run-write-journal-methods'
+import type { SoleSlotMethods } from './sole-slot-methods'
 import type { Effect } from 'effect'
 
 export type { HeldRunRow } from './held-run-methods'
@@ -19,13 +20,7 @@ export class AutomationRunDatabaseError extends Data.TaggedError('AutomationRunD
   readonly cause: unknown
 }> {}
 
-/**
- * Persisted run row, matching the shape of `system.automation_runs`.
- *
- * Stored in the same schema as the engine writes, with `status` mapped
- * to the public API enum (`completed`, `failed`, `pending`, etc.) before
- * persistence.
- */
+/** Persisted run row, as `system.automation_runs` stores it, `status` in the public API enum. */
 export interface PersistedRun extends StoredRunOrigin {
   readonly id: string
   readonly automationId: string
@@ -96,7 +91,7 @@ export interface PersistedStep {
   readonly logs: unknown
   /** What the step recorded reading as it ran (`StepRead[]`, raw), or `null`. */
   readonly reads: unknown
-  /** The paths or items a path or loop step ran, with their steps (raw), or `null`. */
+  /** The paths or items a path or loop step ran, or what a retried step's attempts show (raw), or `null`. */
   readonly nested: unknown
   /** The error a reader who does not read every run is shown, when it differs; else `null`. */
   readonly clientError: string | null
@@ -172,7 +167,7 @@ export interface CreateStepInput {
   readonly logs?: unknown
   /** What the step recorded reading as it ran (`StepRead[]`). */
   readonly reads?: unknown
-  /** The paths or items a path or loop step ran, with their steps. */
+  /** The paths or items a path or loop step ran, with their steps, or what a retried step's attempts show. */
   readonly nested?: unknown
   /** The error a reader who does not read every run is shown, when it differs from `error`. */
   readonly clientError?: string
@@ -231,7 +226,8 @@ export interface ListRunsResult {
 export class AutomationRunRepository extends Context.Service<
   AutomationRunRepository,
   HeldRunMethods &
-    RunWriteJournalMethods & {
+    RunWriteJournalMethods &
+    SoleSlotMethods & {
       readonly findById: (
         id: string
       ) => Effect.Effect<PersistedRun | undefined, AutomationRunDatabaseError>
@@ -260,6 +256,7 @@ export class AutomationRunRepository extends Context.Service<
         readonly id: string
         readonly status: string
         readonly startedAt?: Date
+        readonly forgetWrites?: RunEndForget // an end keeping the run's writes
       }) => Effect.Effect<PersistedRun | undefined, AutomationRunDatabaseError>
       /**
        * Replace the recorded `output` of one step of a run, addressed by its
@@ -298,6 +295,8 @@ export class AutomationRunRepository extends Context.Service<
         readonly filesLedger?: unknown
         /** A run pausing: the trigger data its resume reads. Absent, the column is left as it is. */
         readonly triggerData?: unknown
+        /** An end keeping the run's writes: its journal is deleted with it (`RunEndForget`). */
+        readonly forgetWrites?: RunEndForget
       }) => Effect.Effect<PersistedRun | undefined, AutomationRunDatabaseError>
       /** Record on a finalised run the internal error it was abandoned on (titles its bug report). */
       readonly recordDefect: (
@@ -385,6 +384,7 @@ export class AutomationRunRepository extends Context.Service<
       readonly cancelWaitingRun: (input: {
         readonly id: string
         readonly error: string
+        readonly forgetWrites?: RunEndForget // a cancelled run keeps its writes
       }) => Effect.Effect<boolean, AutomationRunDatabaseError>
       /**
        * Rewrite one step row of a run, addressed by its position — the loop or

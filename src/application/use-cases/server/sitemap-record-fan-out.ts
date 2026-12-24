@@ -28,14 +28,8 @@ import {
   resolveSitemapCollectionSource,
   type SitemapCollectionSource,
 } from '@/domain/models/app/pages/sitemap-builder'
-import { readerRowRule } from '@/domain/models/app/tables/reader-row-rule-service'
-import { signedOutContext } from '@/domain/models/app/tables/row-level-evaluator-service'
-import {
-  rowReadClauseOf,
-  type RowReadClause,
-} from '@/domain/models/app/tables/row-level-rule-projection-service'
 import { signedOutRowAdmission } from '@/domain/models/app/tables/row-read-admission-service'
-import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
+import { grantedRowsFilter, signedOutRowFilter, withVisitorsLinks } from './sitemap-visitor-rows'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type { LookupReadMask } from '@/application/ports/repositories/tables/table-repository'
@@ -156,10 +150,6 @@ export const expandCollectionRecords = async (
   // admits her are listed, and a table admitting her none lists no record.
   const admission = signedOutRowAdmission(records.app, found.table)
   if (admission.kind === 'no-row') return []
-  const granted =
-    admission.kind === 'granted-rows'
-      ? [{ field: 'id', operator: 'in' as const, value: [...admission.ids] }]
-      : []
   // Her filter steers on each count and lookup it names as her records list does.
   const own = found.filter ?? []
   const lookupMasks =
@@ -170,7 +160,8 @@ export const expandCollectionRecords = async (
   // for a signed-out visitor; a rule naming the signed-in person admits none.
   const ruled = signedOutRowFilter(records.app, found.table)
   if (ruled === undefined) return []
-  const source = { ...found, filter: [...own, ...granted], lookupMasks, ...ruled }
+  const filter = [...(await withVisitorsLinks(records, own)), ...grantedRowsFilter(admission)]
+  const source = { ...found, filter, lookupMasks, ...ruled }
   const rows = await readRecordPages(records, source, 1)
   if (hasSlugPerLanguage(records.app, source)) {
     return perLanguageRecordPaths(page, records.app, source, rows)
@@ -237,35 +228,7 @@ const perLanguageRecordPaths = (
   })
 }
 
-/** The declared table `name` of `app`. */
-const tableOf = (app: App, name: string) => findTableByName(app.tables, name)
-
 type Row = Readonly<Record<string, unknown>>
-
-/**
- * A table's row-level read rule for a signed-out crawler, as the records API
- * asks it for a signed-out visitor: projected for the database
- * (`rowReadClauseOf`), so the sitemap reads the rows it lists and no other.
- */
-const signedOutRowClause = (app: App, tableName: string): RowReadClause => {
-  const table = tableOf(app, tableName)
-  const rule = readerRowRule(table, undefined)
-  if (rule.kind === 'none') return { kind: 'no-row' }
-  if (rule.kind === 'all') return { kind: 'every-row' }
-  const reader = buildSignedOutReader(app)
-  const context = signedOutContext(reader.session.userId, reader.role)
-  return rowReadClauseOf(table?.rowLevelPermissions, context)
-}
-
-/** {@link signedOutRowClause} as a read's options: `undefined` when it admits no row. */
-const signedOutRowFilter = (
-  app: App,
-  tableName: string
-): { readonly rowRule?: RowLevelFilterNode } | undefined => {
-  const rule = signedOutRowClause(app, tableName)
-  if (rule.kind === 'no-row') return undefined
-  return rule.kind === 'clause' ? { rowRule: rule.node } : {}
-}
 
 /** The memo key of one collection filter's masks. */
 const masksKey = (tableName: string, filter: readonly DataFilter[]): string =>

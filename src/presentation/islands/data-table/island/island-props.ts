@@ -27,6 +27,8 @@ import type { DrawnGridPage } from '@/presentation/design/drawn-grid'
 
 /** The props the data-table island is mounted with, as the SSR host serialises them. */
 export interface DataTableIslandProps {
+  /** The Lucide geometry of the icons the grid's actions name, by name (`action-icons.ts`). */
+  readonly actionIcons?: Readonly<Record<string, unknown>>
   /**
    * Accessible name for the grid.
    * Rendered as `aria-label` on the `role="grid"` table so

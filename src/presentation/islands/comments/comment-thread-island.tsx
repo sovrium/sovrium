@@ -6,13 +6,13 @@
  */
 
 import { useMemo, type ReactElement } from 'react'
-import {
-  computeCommentSortBarClasses,
-  computeCommentTitleClasses,
-} from '@/presentation/design/comments-default-classes'
+import { computeCommentTitleClasses } from '@/presentation/design/comments-default-classes'
 import { CommentMentionSource } from './comment-mention-source'
-import { CommentStringsContext, type CommentStrings } from './comment-strings'
-import { SortDropdown } from './comment-thread-controls'
+import {
+  CommentAppNameContext,
+  CommentStringsContext,
+  type CommentStrings,
+} from './comment-strings'
 import {
   CommentThreadBody,
   CommentThreadComposer,
@@ -24,6 +24,9 @@ import type { CommentThreadIslandProps } from './comment-thread-types'
 /** The provider value of a thread whose host sent no strings: English throughout. */
 const NO_UI_STRINGS: CommentStrings = {}
 
+/** The browser's own scroll anchoring, switched off where the thread keeps the reader's place itself. */
+const NO_SCROLL_ANCHOR = { overflowAnchor: 'none' } as const
+
 /**
  * Comment-thread island.
  *
@@ -32,7 +35,9 @@ const NO_UI_STRINGS: CommentStrings = {}
  * - authenticated comment form (POST /comments)
  * - per-comment edit / delete (PATCH / DELETE) by author or admin
  * - scroll-fetched pages OR numbered pagination (per `paginationStyle`)
- * - sort dropdown (newest first / oldest first)
+ * - no sort control: the configured `sort` is the order every reader reads;
+ *   oldest first opens on the latest comments, older ones loading above as the
+ *   reader reaches the top (`use-upward-window.ts`)
  *
  * Requires `tableName` AND `recordId` at SSR time — the placeholder only
  * emits the `data-island` marker when both are resolvable.
@@ -66,7 +71,8 @@ const NO_UI_STRINGS: CommentStrings = {}
  * naming both left a reader navigating by landmark hearing one name twice
  * with no way to tell which of the two nested regions held the thread —
  * and left a lookup by that name resolving to one element before
- * hydration and to two after it.
+ * hydration and to two after it. The `data-component-type` mark stays on the
+ * host for the same reason: it carries the type's design entry.
  */
 
 export default function CommentThreadIsland(props: CommentThreadIslandProps): ReactElement {
@@ -76,49 +82,46 @@ export default function CommentThreadIsland(props: CommentThreadIslandProps): Re
 
   return (
     <CommentStringsContext.Provider value={props.uiStrings ?? NO_UI_STRINGS}>
-      <CommentMentionSource.Provider value={mentionSource}>
-        <section
-          ref={thread.rootRef}
-          data-component="comments"
-          data-component-type="comments"
-          data-comments-limit={String(limit)}
-          data-comments-sort={thread.sort}
-          data-comments-pagination-style={paginationStyle}
-          data-comments-table={tableName}
-          data-comments-record-id={recordId}
-          data-comments-threading={String(props.threading === true)}
-          data-testid={testId}
-          aria-busy={thread.isFetching}
-          className="comments flex flex-col"
-        >
-          {props.title !== undefined && (
-            <h2
-              id={props.titleId}
-              className={computeCommentTitleClasses()}
-            >
-              {props.title}
-            </h2>
-          )}
-          <div className={computeCommentSortBarClasses()}>
-            <SortDropdown
-              sort={thread.sort}
-              onChange={thread.changeSort}
+      <CommentAppNameContext.Provider value={props.appName ?? ''}>
+        <CommentMentionSource.Provider value={mentionSource}>
+          <section
+            ref={thread.rootRef}
+            data-component="comments"
+            data-comments-limit={String(limit)}
+            data-comments-sort={thread.sort}
+            data-comments-pagination-style={paginationStyle}
+            data-comments-table={tableName}
+            data-comments-record-id={recordId}
+            data-comments-threading={String(props.threading === true)}
+            data-testid={testId}
+            aria-busy={thread.isFetching}
+            // An upward thread keeps the reader's place itself when older comments are drawn above.
+            style={thread.upward ? NO_SCROLL_ANCHOR : undefined}
+            className="comments flex flex-col"
+          >
+            {props.title !== undefined && (
+              <h2
+                id={props.titleId}
+                className={computeCommentTitleClasses()}
+              >
+                {props.title}
+              </h2>
+            )}
+            <CommentThreadBody
+              thread={thread}
+              props={props}
             />
-          </div>
-          <CommentThreadBody
-            thread={thread}
-            props={props}
-          />
-          <CommentThreadPager
-            thread={thread}
-            paginationStyle={paginationStyle}
-          />
-          <CommentThreadComposer
-            thread={thread}
-            props={props}
-          />
-        </section>
-      </CommentMentionSource.Provider>
+            <CommentThreadPager
+              thread={thread}
+              paginationStyle={paginationStyle}
+            />
+            <CommentThreadComposer
+              thread={thread}
+              props={props}
+            />
+          </section>
+        </CommentMentionSource.Provider>
+      </CommentAppNameContext.Provider>
     </CommentStringsContext.Provider>
   )
 }

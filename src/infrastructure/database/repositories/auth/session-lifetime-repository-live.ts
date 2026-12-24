@@ -5,12 +5,13 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { and, eq, gt, isNull } from 'drizzle-orm'
+import { and, eq, gt, isNull, ne, or } from 'drizzle-orm'
 import { Effect, Layer } from 'effect'
 import {
   SessionLifetimeDatabaseError,
   SessionLifetimeRepository,
 } from '@/application/ports/repositories/auth/session-lifetime-repository'
+import { DESKTOP_SIGN_IN_METHOD } from '@/domain/models/app/auth/passkeys-service'
 import { authSessionsTable } from '@/infrastructure/database/drizzle/dialect-schema'
 import { Database } from '@/infrastructure/database/drizzle/layer'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
@@ -19,7 +20,8 @@ const wrap = makeDbWrap((cause) => new SessionLifetimeDatabaseError({ cause }))
 
 /**
  * The one question the one-per-account rule asks of `session`'s account: a
- * session opened after it that is not an impersonation. Read with `LIMIT 1`,
+ * session opened after it that is neither an impersonation nor the desktop
+ * app's own (`outsideOneSessionRule`). Read with `LIMIT 1`,
  * whatever the number of sessions the account holds.
  */
 export const newerOwnSessionCondition = (session: {
@@ -30,7 +32,8 @@ export const newerOwnSessionCondition = (session: {
   return and(
     eq(sessions.userId, session.userId),
     gt(sessions.createdAt, session.createdAt),
-    isNull(sessions.impersonatedBy)
+    isNull(sessions.impersonatedBy),
+    or(isNull(sessions.signInMethod), ne(sessions.signInMethod, DESKTOP_SIGN_IN_METHOD))
   )
 }
 

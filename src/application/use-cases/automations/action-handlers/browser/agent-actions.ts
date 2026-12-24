@@ -27,6 +27,8 @@ import type {
 export interface ActionInput {
   readonly session: BrowserSession
   readonly credentials: Readonly<Record<string, string>>
+  /** The hosts each credential belongs to; unset, every allowed host. */
+  readonly credentialHosts?: Readonly<Record<string, readonly string[]>>
   readonly stepTimeoutMs: number
 }
 
@@ -46,12 +48,51 @@ export interface AgentTraceEntry {
 /** How a send reads in a trace or an approval: its method and address, never its body. */
 export const describeSend = (send: BrowserSend): string => `${send.method} ${send.url}`
 
+/**
+ * A turn played as one gesture that typed a credential: from step `from`,
+ * `played` of its `of` actions were played before the gesture stopped or
+ * ended. The model is told neither how many, nor how each went (the seal).
+ */
+export interface SealedGesture {
+  readonly from: number
+  readonly played: number
+  readonly of: number
+}
+
 /** What the agent has done so far. */
 export interface AgentProgress {
   readonly steps: number
   readonly trace: readonly AgentTraceEntry[]
   readonly url?: string
+  /** The gestures that typed a credential, for what the model is told: never in the step output. */
+  readonly sealed?: readonly SealedGesture[]
 }
+
+/**
+ * The actions a model is counted as having taken: every action of a gesture
+ * that typed a credential counts, played or not, so the count, like the
+ * budget left, says nothing of how the gesture went.
+ */
+export const chargedSteps = (progress: AgentProgress): number =>
+  (progress.sealed ?? []).reduce(
+    (steps, gesture) => steps + gesture.of - gesture.played,
+    progress.steps
+  )
+
+/** What a fill types: a credential's value, sensitive, or the model's own text. */
+const typedOf = (
+  input: ActionInput,
+  fill: { readonly value: string } | { readonly credential: string }
+) =>
+  'credential' in fill
+    ? {
+        text: input.credentials[fill.credential] ?? '',
+        sensitive: true,
+        ...hostsOf(input.credentialHosts?.[fill.credential]),
+      }
+    : { text: fill.value, sensitive: false }
+
+const hostsOf = (hosts: readonly string[] | undefined) => (hosts === undefined ? {} : { hosts })
 
 /** Perform one gesture. Credential values are typed sensitive and never returned. */
 const performAction = (
@@ -64,12 +105,8 @@ const performAction = (
       return session.goto(action.url, ms)
     case 'browser_click':
       return session.click(action.target, ms)
-    case 'browser_fill': {
-      const { fill } = action
-      const secret = 'credential' in fill
-      const text = secret ? (input.credentials[fill.credential] ?? '') : fill.value
-      return session.fill({ target: action.target, text, sensitive: secret, timeoutMs: ms })
-    }
+    case 'browser_fill':
+      return session.fill({ target: action.target, ...typedOf(input, action.fill), timeoutMs: ms })
     case 'browser_select':
       return session.select(action.target, action.option, ms)
     case 'browser_check':
@@ -125,6 +162,23 @@ const traceEntryOf = (
   }
 }
 
+/** `sends` with every secret remembered for the page hidden in their addresses. */
+export const hiddenSends = Effect.fn('automations.browser-hidden-sends')(function* (
+  session: BrowserSession,
+  sends: BrowserSends
+) {
+  return {
+    held: yield* hiddenAddresses(session, sends.held),
+    refused: yield* hiddenAddresses(session, sends.refused),
+    heldBack: yield* hiddenAddresses(session, sends.heldBack),
+  } satisfies BrowserSends
+})
+
+const hiddenAddresses = (session: BrowserSession, list: readonly BrowserSend[]) =>
+  Effect.forEach(list, (send) =>
+    Effect.map(session.hideSecrets(send.url), (url) => ({ ...send, url }))
+  )
+
 /**
  * Perform one action and fold it into the progress; answers the result the
  * model reads, and what the submission gate did with the sends meanwhile.
@@ -135,12 +189,17 @@ export const actAndRecord = Effect.fn('automations.browser-agent-act')(function*
   action: AgentAction
 ) {
   const done = yield* Effect.result(performAction(input, action))
-  const sends: BrowserSends = yield* input.session.takeSends
-  const url = yield* input.session.currentUrl.pipe(
+  const { session } = input
+  const taken: BrowserSends = yield* session.takeSends
+  // The run history hides every secret remembered for the page, as the model's view does.
+  const sends = yield* hiddenSends(session, taken)
+  const url = yield* session.currentUrl.pipe(
+    Effect.flatMap((address) => session.hideSecrets(address)),
     // effect-swallow: a page that cannot say where it is keeps the last address known; the action's own outcome is what is reported.
     Effect.orElseSucceed(() => progress.url)
   )
-  const error = done._tag === 'Failure' ? done.failure.message : undefined
+  const error =
+    done._tag === 'Failure' ? yield* session.hideSecrets(done.failure.message) : undefined
   const entry = traceEntryOf(progress.steps + 1, action, {
     ...(url === undefined ? {} : { url }),
     ...(error === undefined ? {} : { error }),

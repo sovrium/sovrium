@@ -21,6 +21,7 @@ import { isBatchedReadEnv } from '@/application/ports/services/batched-read-disp
 import { isGuestSession } from '@/domain/models/app/auth/guest-session'
 import { MAX_TIMER_MS } from '@/domain/models/process-env/ai/speech'
 import { bucketUploadTimeoutMs } from '@/domain/models/process-env/bucket-upload-timeout'
+import { stopStatementsAtDeadline } from '@/infrastructure/logging/request-effect'
 import {
   getActivityRateLimitRetryAfter,
   isActivityRateLimitExceeded,
@@ -44,6 +45,7 @@ import {
 } from '@/presentation/api/middleware/route-deadlines'
 import { isBucketUploadRoute, uploadDeadline } from '@/presentation/api/middleware/upload-deadline'
 import { redirectRefusedFormPost } from '@/presentation/api/runtime/form-flash'
+import { joinedReadBusy, waitsOnAnotherRead } from '@/presentation/api/runtime/joined-read-busy'
 import { rateLimitedResponse } from '@/presentation/api/runtime/rate-limit-response'
 import { markAnswered } from '@/presentation/api/runtime/request-answered'
 import { requestEnv } from '@/presentation/api/runtime/request-env'
@@ -281,10 +283,17 @@ const gatewayTimeout =
     try {
       const first = await Promise.race([next().then(() => 'answered' as const), due])
       if (first === 'answered') return undefined
+      // Its reads stop in the database: the default statement timeout of a request.
+      stopStatementsAtDeadline()
       // Answered in the handler's place: its writes still to commit roll back.
       if (asksGuard && guardClaimsDeadline(c)) {
         markAnswered(c, 503)
         return c.body(null, 503)
+      }
+      // Still waiting on another reader's computation of the same read: busy, not hers to time out.
+      if (waitsOnAnotherRead(c)) {
+        markAnswered(c, 503)
+        return joinedReadBusy(c)
       }
       markAnswered(c, 504)
       throw new HTTPException(504, { message: 'Gateway Timeout' })

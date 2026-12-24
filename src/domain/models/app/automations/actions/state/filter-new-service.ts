@@ -32,13 +32,13 @@ export interface FilterNewResult {
   readonly cursor: unknown
 }
 
-/** Read a plain field name or a dot path (`meta.id`) off an item. */
+/** Read a plain field name or a dot path (`meta.id`) off an item: the fields it holds itself. */
 export const readItemField = (item: unknown, path: string): unknown =>
   path
     .split('.')
     .reduce<unknown>(
       (value, segment) =>
-        value !== null && typeof value === 'object'
+        value !== null && typeof value === 'object' && Object.hasOwn(value, segment)
           ? (value as Record<string, unknown>)[segment]
           : undefined,
       item

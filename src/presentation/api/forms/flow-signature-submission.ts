@@ -30,7 +30,7 @@ import {
 import { NotFoundError } from '@/domain/errors'
 import { signResponseSchema } from '@/domain/models/api/signatures/sign'
 import { getRequestTrustedClientIp } from '@/presentation/api/middleware/client-ip'
-import { isCrossSite } from '@/presentation/api/middleware/cross-site-request-guard'
+import { isCrossSiteToApp } from '@/presentation/api/middleware/cross-site-request-guard'
 import { signingSessionOf } from '@/presentation/api/middleware/signing-session'
 import { forbidden } from '@/presentation/api/runtime/auth-helpers'
 import { readUploadedBytes } from '@/presentation/api/runtime/multipart-file'
@@ -153,7 +153,7 @@ export const answerFlowBound = (
   body: Readonly<Record<string, unknown>>
 ) =>
   Effect.gen(function* () {
-    if (isCrossSite(c, [])) return forbidden(c, 'Cross-site request refused')
+    if (isCrossSiteToApp(c)) return forbidden(c, 'Cross-site request refused')
     const bound = flowBoundSignatureOf(form)
     const signerId = yield* signingSessionOf(c)
     if (bound === undefined || signerId === undefined) return formNotFound(c)

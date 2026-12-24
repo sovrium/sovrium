@@ -18,6 +18,7 @@ import {
 } from '@/presentation/design/input-group-block-classes'
 import { pendingControlProps } from '@/presentation/design/pending-state'
 import { pressWhilePending } from '@/presentation/islands/runtime/pending-control'
+import { loadFormatting } from './comment-formatting-loader'
 import { CommentMentionListbox } from './comment-mention-listbox'
 import { useCommentString } from './comment-strings'
 import { mentionOptionId, useMentionComposer, type MentionComposer } from './use-mention-composer'
@@ -51,6 +52,8 @@ interface CommentThreadFormProps {
    */
   readonly variant?: 'comment' | 'reply'
   readonly onCancel?: () => void
+  /** What the reader typed into the server-drawn box before the thread mounted. */
+  readonly initialText?: string | undefined
 }
 
 /**
@@ -140,6 +143,7 @@ export function MentionTextarea({
           onChange={composer.onChange}
           onSelect={composer.onSelect}
           onKeyDown={composer.onKeyDown}
+          onFocus={loadFormatting}
           maxLength={10_000}
           data-slot="input-group-control"
           className={computeCommentComposerTextareaClasses()}
@@ -196,8 +200,9 @@ export function CommentThreadForm({
   isSubmitting,
   variant = 'comment',
   onCancel,
+  initialText = '',
 }: CommentThreadFormProps): ReactElement {
-  const composer = useMentionComposer()
+  const composer = useMentionComposer({ text: initialText, picks: [] })
   const [errorMessage, setErrorMessage] = useState<string | undefined>()
 
   const isReply = variant === 'reply'

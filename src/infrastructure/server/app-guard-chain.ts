@@ -13,11 +13,14 @@
  * each placed one link in it on purpose: the domain services lead, then the
  * request id, the security headers and same-origin framing (which only wrap),
  * then `localHostNames` (the first link that can ANSWER), then the preview
- * gate, then the cross-site request guard, then the query-count and catalog
- * boxes. Do not reorder; add a link only with the reason it sits where it does.
+ * gate, then the cross-site request guard, then the listed origins' CORS
+ * answer, then the per-address ceiling and the admission line, then the
+ * query-count and catalog boxes. Do not reorder; add a link only with the
+ * reason it sits where it does.
  *
  * This file may not import presentation — only `compose-hono-app.ts` may — so
- * the two presentation pieces the chain needs (the cross-site guard and the
+ * the five presentation pieces the chain needs (the cross-site guard, the CORS
+ * answer, the per-address ceiling, the MCP endpoint's admission screen and the
  * canonical API 404 body) arrive as parameters from the root.
  */
 
@@ -27,14 +30,30 @@ import { ForeignWrites } from '@/application/ports/services/foreign-writes'
 import { ProcessEnv, type ProcessEnvShape } from '@/application/ports/services/process-env'
 import { ServerEnv } from '@/application/ports/services/server-env'
 import { functionEndpointOrigins } from '@/domain/models/app/automations/trigger/webhook-function-validation'
+import {
+  busyPageSpeakerFor,
+  type BusyPageSpeaker,
+} from '@/domain/models/app/languages/busy-page-words-service'
+import {
+  DESKTOP_FRAME_ORIGIN_LIMIT,
+  desktopFrameSources,
+} from '@/domain/models/app/pages/desktop-frame-sources-service'
 import { selfFramedPaths } from '@/domain/models/app/pages/self-framed-paths-service'
+import {
+  isDesktopSessionArmed,
+  type BoundAddress,
+} from '@/domain/models/process-env/desktop-session'
 import { isDevPublicEnabled, parseDevNoticeEnvConfig } from '@/domain/models/process-env/dev-notice'
 import { parseFrameAncestors } from '@/domain/models/process-env/preview'
+import { storagePublicAddressOf } from '@/domain/models/process-env/storage/storage-public-address'
 import {
   appFormPostCallbackOrigins,
   appTrustedOrigins,
 } from '@/infrastructure/auth/better-auth/trusted-origins'
+import { logWarning } from '@/infrastructure/logging/logger'
+import { admissionPlaceOf } from '@/infrastructure/server/admission-classes'
 import { isApiPath } from '@/infrastructure/server/api-error-envelope'
+import { declareBusyPageSpeaker } from '@/infrastructure/server/busy-page'
 import { domainContextMiddleware } from '@/infrastructure/server/domain-runtime'
 import { catalogRequestCacheMiddleware } from '@/infrastructure/server/middleware/catalog-request-cache'
 import { dbQueryCountMiddleware } from '@/infrastructure/server/middleware/db-query-count-header'
@@ -43,12 +62,20 @@ import { noindexPosture } from '@/infrastructure/server/middleware/noindex-postu
 import { previewGate } from '@/infrastructure/server/middleware/preview-gate'
 import { replicaReadRoutingMiddleware } from '@/infrastructure/server/middleware/replica-read-routing'
 import {
+  requestAdmissionMiddleware,
+  type RequestAdmissionOptions,
+} from '@/infrastructure/server/middleware/request-admission'
+import {
   sameOriginFraming,
   securityHeadersFor,
 } from '@/infrastructure/server/middleware/security-headers'
 import { serverTimingMiddleware } from '@/infrastructure/server/middleware/server-timing-header'
+import { statementAbandonmentMiddleware } from '@/infrastructure/server/middleware/statement-abandonment'
 import { writeAdmissionMiddleware } from '@/infrastructure/server/middleware/write-admission'
+import { streamedBodyRouteOf } from '@/infrastructure/server/request-phase-owners'
+import { ServerState } from '@/infrastructure/server/server-state'
 import type { HonoAppConfig } from '@/application/ports/contracts/hono-app-config'
+import type { ScreenedAdmission } from '@/application/ports/contracts/screened-admission'
 import type { App } from '@/domain/models/app'
 import type { DomainContext } from '@/infrastructure/server/domain-runtime'
 import type { Hono, Context as HonoContext, MiddlewareHandler } from 'hono'
@@ -68,6 +95,19 @@ export interface GuardChainInputs {
     formPostCallbacks: ReadonlyMap<string, string>,
     functionOrigins: ReadonlyMap<string, readonly string[]>
   ) => MiddlewareHandler
+  /** `apiIpCeilingAheadOfAdmission`, the per-address ceiling's link ahead of the line. */
+  readonly addressCeilingFor: (hono: Readonly<Hono>) => MiddlewareHandler
+  /** `dataApiCorsLink`, the listed origins' CORS answer on the data API. */
+  readonly listedOriginCors: MiddlewareHandler
+  /**
+   * The routes the admission line ranks by what their request proves, first
+   * match first: `mcpAdmissionScreenFor` (the MCP endpoint by its token, when
+   * served over HTTP) and `automationAdmissionScreenFor` (a webhook or relay
+   * the app declares).
+   */
+  readonly screenedAdmissionFor: (hono: Readonly<Hono>) => readonly ScreenedAdmission<HonoContext>[]
+  /** Where the server listens, when it says (`ServerConfig.listener`). */
+  readonly listener?: BoundAddress
 }
 
 /** The origins `SOVRIUM_FRAME_ANCESTORS` names; the boot check already refused a bad value. */
@@ -109,6 +149,12 @@ const mountPreviewGate = (
   return previewGate({ token, notFound })
 }
 
+/** Whether `c` reaches a route that streams its body: a bucket upload, a form post carrying files. */
+const streamsItsBodyOn =
+  (honoApp: object) =>
+  (c: HonoContext): boolean =>
+    streamedBodyRouteOf(honoApp)?.(c.req.method, c.req.path, c.req.header('content-type')) === true
+
 /**
  * Mount the guard chain on `honoApp`, in order.
  *
@@ -141,19 +187,62 @@ const mountPreviewGate = (
  * here — the value is constant for the life of the server — but leading the
  * chain means no route can be registered ahead of it. See ./domain-runtime.
  */
+/**
+ * The words of `app`'s busy page, declared on `honoApp` for the listener's
+ * idle guard and handed to the admission line: the reader's language, at the
+ * door and past the guard alike.
+ */
+const busyPageSpeakerOn = (honoApp: Readonly<Hono>, app: App): BusyPageSpeaker => {
+  const speaker = busyPageSpeakerFor(app.languages)
+  declareBusyPageSpeaker(honoApp, speaker)
+  return speaker
+}
+
+/** What `honoApp`'s admission line takes from it: its busy page's words, its streamed bodies. */
+const lineOptionsOn = (honoApp: Readonly<Hono>, app: App): RequestAdmissionOptions => ({
+  speaker: busyPageSpeakerOn(honoApp, app),
+  streamsItsBody: streamsItsBodyOn(honoApp),
+})
+
+/**
+ * What a page may frame inside the desktop app (its `frame-src`): itself, the
+ * players the engine draws, the https sites the app's frames name and the
+ * storage's public origin. Only for a server the desktop app's own sessions
+ * would be served on (the marker and a strictly local origin,
+ * `isDesktopSessionArmed`); `undefined` otherwise: no `frame-src`. An app over
+ * the limit is said once, by count only.
+ */
+export const desktopFrameSourcesOf = (
+  { app, listener }: Pick<GuardChainInputs, 'app' | 'listener'>,
+  env: ProcessEnvShape,
+  warn: (message: string) => void = logWarning
+): readonly string[] | undefined => {
+  if (!isDesktopSessionArmed(env, listener)) return undefined
+  const { sources, overLimit } = desktopFrameSources(app, storagePublicAddressOf(env))
+  if (overLimit !== undefined)
+    warn(
+      `[security] the app's pages frame ${String(overLimit)} sites, over the ${String(DESKTOP_FRAME_ORIGIN_LIMIT)} the desktop app lists; its pages frame only themselves and the video players there`
+    )
+  return sources
+}
+
 export const mountGuardChain = (
   honoApp: Readonly<Hono>,
   inputs: GuardChainInputs
 ): Readonly<Hono> => {
   const { app, domainContext, renderNotFoundPage, notFoundBody, crossSiteGuardFor } = inputs
+  const addressCeiling = inputs.addressCeilingFor(honoApp)
   // This server's environment, as its domain runtime was built with it.
   const env = Context.get(domainContext, ProcessEnv)
   const frameAncestors = framingOriginsOf(env)
+  const state = Context.get(domainContext, ServerState)
+  const screens = inputs.screenedAdmissionFor(honoApp)
+  const admission = requestAdmissionMiddleware(state, env, screens, lineOptionsOn(honoApp, app))
   return (
     honoApp
       .use('*', domainContextMiddleware(domainContext))
       .use('*', requestId())
-      .use('*', securityHeadersFor(frameAncestors))
+      .use('*', securityHeadersFor(frameAncestors, desktopFrameSourcesOf(inputs, env)))
       .use('*', sameOriginFraming(selfFramedPaths(app), frameAncestors))
       // A strictly local server answers only the machine's own names: the first
       // link that can ANSWER, so a request under a rebound name reaches nothing,
@@ -182,6 +271,23 @@ export const mountGuardChain = (
           functionEndpointOrigins(app)
         )
       )
+      // The listed origins' CORS answer, ahead of the ceiling and the line: a
+      // refusal there (429, 503) still reads as one to the listed origin's
+      // script, and its preflight never waits. See
+      // `presentation/api/middleware/data-api-cors.ts`.
+      .use('*', inputs.listedOriginCors)
+      // One address past its budget (`API_IP_RATE_LIMIT`) is answered 429 here,
+      // counted in memory at arrival, so its excess never takes a place in the
+      // line below. What admission lets through at once is not counted here.
+      .use('*', async (c, next) =>
+        admissionPlaceOf(c.req.method, c.req.path, false) === 'exempt'
+          ? next()
+          : addressCeiling(c, next)
+      )
+      // Past the instance's capacity a request waits its turn by its class, or
+      // is answered busy at once: before any session read or statement, so a
+      // refusal costs nothing. See ./middleware/request-admission.
+      .use('*', admission)
       // A starting server's first writes wait until its peers have heard it;
       // reads pass. See ./middleware/write-admission.
       .use('*', writeAdmissionMiddleware(Context.get(domainContext, ForeignWrites)))
@@ -195,5 +301,8 @@ export const mountGuardChain = (
       // Read replicas: which requests may read one, and the read-your-writes
       // marker a successful write is answered with. See ./middleware/replica-read-routing.
       .use('*', replicaReadRoutingMiddleware(env))
+      // A read whose reader left, or which outlived its deadline, stops in the
+      // database; a write already started never does. See ./middleware/statement-abandonment.
+      .use('*', statementAbandonmentMiddleware(env))
   )
 }

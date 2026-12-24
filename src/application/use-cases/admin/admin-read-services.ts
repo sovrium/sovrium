@@ -68,6 +68,7 @@ import type {
   AdminBucketFilesDatabaseError,
   AdminBucketFilesRepository,
 } from '@/application/ports/repositories/buckets/admin-bucket-files-repository'
+import type { CommandSearchRepository } from '@/application/ports/repositories/command-search-repository'
 import type {
   ConnectionDatabaseError,
   ConnectionRepository,
@@ -161,6 +162,7 @@ export type AdminReadServices =
   | BootLedgerRepository
   | TablesOverviewRepository
   | AdminSearchRepository
+  | CommandSearchRepository
   | AdminOverviewServices
   | AdminAttentionServices
   | AdminReadHost

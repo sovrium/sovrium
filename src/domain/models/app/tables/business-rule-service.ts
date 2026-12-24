@@ -32,10 +32,11 @@ import { CHECKBOX_FIELD_TYPES, checkboxLiteralOf, fieldLiteralOf } from './check
 import { isFieldReadableByCaller } from './field-read-filter-service'
 import { isReadonlyComputedFieldType } from './fields/field'
 import { isPredicateGroup, evaluateRecordAgainstPredicate } from './row-level-evaluator-service'
-import { rowAsCreated, rowAsWritten } from './row-level-write-decision-service'
+import { contextOfWrite, rowAsCreated, rowAsWritten } from './row-level-write-decision-service'
 import { isRowRuleChain, lookupLeavesOf, parseRowRuleChain } from './row-rule-chain-service'
+import { withHeldFields } from './row-rule-held-fields-service'
 import { isSystemFieldName } from './system-fields'
-import type { CurrentUserContext } from './row-level-evaluator-service'
+import type { ReaderFacts } from './row-level-evaluator-service'
 import type { RowLevelPredicate, RowLevelWhen } from './row-level-permissions'
 import type { BusinessRule, TableRules } from './rules'
 import type { LockRule } from './rules-lock'
@@ -87,7 +88,9 @@ export interface RuleJudgement {
   readonly existing: Row
   /** The fields the write sends (empty on a delete). */
   readonly change: Row
-  readonly ctx: CurrentUserContext
+  /** Whether the change's many-to-many lists are the whole set to keep, not links to add. */
+  readonly replacesLinks?: boolean
+  readonly ctx: ReaderFacts
 }
 
 /** The `_locks` block of a record read. */
@@ -144,7 +147,7 @@ export const tableDeclaresRules = (app: App, tableName: string): boolean =>
  * nothing a rule could read about her — a rule describes data, so a
  * `$currentUser` value is refused in its config and no account is looked up.
  */
-export const bareRuleContext = (userId: string, role: string | undefined): CurrentUserContext => ({
+export const bareRuleContext = (userId: string, role: string | undefined): ReaderFacts => ({
   userId,
   email: undefined,
   role: role ?? '',
@@ -198,13 +201,13 @@ const whensOfRule = (rule: BusinessRule): readonly RowLevelWhen[] => {
 export const ruleWhensOf = (table: AppTable | undefined): readonly RowLevelWhen[] =>
   rulesOf(table).flatMap(whensOfRule)
 
-/** Whether a rule reads another record (a relationship hop, a membership). */
-const ruleNeedsLookups = (rule: BusinessRule): boolean =>
-  whensOfRule(rule).some((when) => lookupLeavesOf(when).length > 0)
+/** Whether a rule reads another record (a relationship hop, a membership, a many-to-many link). */
+const ruleNeedsLookups = (table: AppTable | undefined, rule: BusinessRule): boolean =>
+  whensOfRule(rule).some((when) => lookupLeavesOf(when, table).length > 0)
 
 /** Whether judging the table's rules reads another record. */
 export const rulesNeedLookups = (table: AppTable | undefined): boolean =>
-  rulesOf(table).some(ruleNeedsLookups)
+  rulesOf(table).some((rule) => ruleNeedsLookups(table, rule))
 
 /** The columns of the ruled row the rules read: their predicates, locked and moved fields. */
 export const ruleColumnsOf = (table: AppTable | undefined): readonly string[] => {
@@ -319,8 +322,8 @@ const locksField = (table: AppTable, rule: LockRule, name: string): boolean =>
 
 const blocksOf = (rule: LockRule) => rule.blocks ?? ['update']
 
-const matches = (table: AppTable, when: RowLevelWhen, row: Row, ctx: CurrentUserContext) =>
-  evaluateRecordAgainstPredicate(comparableRow(table, row), when, ctx)
+const matches = (table: AppTable, when: RowLevelWhen, row: Row, ctx: ReaderFacts) =>
+  evaluateRecordAgainstPredicate(comparableRow(table, row), when, withHeldFields(ctx, table))
 
 const lockViolation = (
   table: AppTable,
@@ -405,8 +408,9 @@ const validateViolation = (
 ): RuleViolation | undefined => {
   if (!validatesOp(rule, j.op)) return undefined
   const row = validatedRow(table, j)
-  if (rule.if !== undefined && !matches(table, rule.if, row, j.ctx)) return undefined
-  if (matches(table, rule.require, row, j.ctx)) return undefined
+  const ctx = contextOfWrite(j.ctx, j.change, j.op === 'create' || j.replacesLinks === true)
+  if (rule.if !== undefined && !matches(table, rule.if, row, ctx)) return undefined
+  if (matches(table, rule.require, row, ctx)) return undefined
   // A restore changes no field: its refusal, like a delete's, concerns the whole record.
   const field = j.op === 'restore' ? undefined : validatedField(rule)
   return {
@@ -455,7 +459,7 @@ export const lockedFieldWriteViolations = (
   j: {
     readonly existing: Row
     readonly fields: readonly string[]
-    readonly ctx: CurrentUserContext
+    readonly ctx: ReaderFacts
   }
 ): readonly RuleViolation[] => {
   const table = tableOf(app, tableName)
@@ -524,7 +528,7 @@ const lockedFieldsAndReasons = (
 
 /** The rules that bind a reader on a read, a list reading only the row's own columns. */
 const bindingRules = (table: AppTable | undefined, role: string | undefined, own: boolean) =>
-  rulesOf(table).filter((rule) => !exempts(rule, role) && !(own && ruleNeedsLookups(rule)))
+  rulesOf(table).filter((rule) => !exempts(rule, role) && !(own && ruleNeedsLookups(table, rule)))
 
 /** What {@link locksOf} judges: one stored record, for one reader. */
 export interface LocksInput {
@@ -532,7 +536,7 @@ export interface LocksInput {
   readonly tableName: string
   readonly reader: Pick<RuleWriter, 'role' | 'groups'>
   readonly existing: Row
-  readonly ctx: CurrentUserContext
+  readonly ctx: ReaderFacts
   /** Judge only the rules that read the record's own columns (a list read). */
   readonly ownColumnsOnly?: boolean
 }

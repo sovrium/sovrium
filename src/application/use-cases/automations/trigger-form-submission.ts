@@ -291,7 +291,7 @@ export const triggerFormSubmissionAutomations = (
     // to itself submitted starts its runs at the asking run's depths.
     const depths = yield* InProcessDepths
     yield* Effect.forkDetach(
-      bridge.trackBackground(runFormAutomationsThenSettle(input, matching, depths))
+      bridge.trackBackground('form', runFormAutomationsThenSettle(input, matching, depths))
     )
   }).pipe(
     Effect.catchCause((cause) =>

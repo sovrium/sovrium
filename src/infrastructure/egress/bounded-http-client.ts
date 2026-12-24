@@ -124,6 +124,12 @@ export interface BoundedHttpClientOptions {
    * no trace header, while the instance's own spans are unchanged.
    */
   readonly traceContext?: boolean
+  /**
+   * `false`: every request goes straight to its address, never through a
+   * proxy, whatever the `*_proxy` variables or `NO_PROXY` say. For a client
+   * whose every address is on this computer. A request's own `proxy` wins.
+   */
+  readonly proxy?: false
 }
 
 /** The policy a request runs under: its own, then the layer's, then the module defaults. */
@@ -147,6 +153,13 @@ const timeoutFailure = (
 }
 
 /**
+ * The `fetch` in place when each request starts. Effect's own default is the
+ * one in place when the process first read it, kept for the whole process.
+ */
+const currentFetch = ((input: RequestInfo | URL, init?: RequestInit) =>
+  globalThis.fetch(input, init)) as typeof globalThis.fetch
+
+/**
  * One request, bounded: the deadline wraps the headers phase, the retry wraps
  * the deadline (each attempt gets the whole deadline), and the redirect policy
  * is handed to `fetch` through `FetchHttpClient.RequestInit`, with the proxy
@@ -160,14 +173,16 @@ const boundRequest =
   ): Effect.Effect<HttpClientResponse.HttpClientResponse, E | HttpClientError.HttpClientError, R> =>
     Effect.flatMap(Effect.service(EgressPolicy), (requested) => {
       const policy = resolveEgressPolicy(requested, defaults)
+      const proxy = requested.proxy ?? defaults.proxy
       const traced =
         defaults.traceContext === false
           ? Effect.provideService(effect, HttpClient.TracerPropagationEnabled, false)
           : effect
       const attempt = traced.pipe(
+        Effect.provideService(FetchHttpClient.Fetch, currentFetch),
         Effect.provideService(FetchHttpClient.RequestInit, {
           redirect: policy.redirect,
-          ...(requested.proxy === undefined ? {} : { proxy: requested.proxy }),
+          ...(proxy === undefined ? {} : { proxy }),
         } as RequestInit),
         Effect.timeoutOrElse({
           duration: Duration.millis(policy.timeoutMs),

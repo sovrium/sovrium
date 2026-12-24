@@ -45,11 +45,14 @@ const storedTableTurnedOutside = (
     })
   })
 
+/** What the drop step takes: the consent, where the dropped files' keys go, the outside tables. */
+export type DropStepOptions = Parameters<typeof dropObsoleteTables>[2] & OutsideTablesOption
+
 /** {@link dropObsoleteTables}, refusing first a stored table that now reads its rows elsewhere. */
 export const dropObsoleteOwnTables = (
   tx: TransactionLike,
   tables: readonly Table[],
-  options: Parameters<typeof dropObsoleteTables>[2] & OutsideTablesOption,
+  options: DropStepOptions,
   previousSchema?: Parameters<typeof dropObsoleteTables>[3]
 ): Effect.Effect<void, SQLExecutionError, never> =>
   Effect.andThen(storedTableTurnedOutside(tx, tables, options?.outsideTables ?? []), () =>

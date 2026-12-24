@@ -17,7 +17,7 @@
  *     stamps the span's `traceId` onto it, giving free log↔trace correlation
  *     (the correlation that was missing in GlitchTip).
  *
- * `route` is the TEMPLATED route pattern (`c.req.routePath` — `/`, `/api/tables/:slug`),
+ * `route` is the TEMPLATED route pattern (`routePath(c)` — `/`, `/api/tables/:slug`),
  * never the concrete URL, matching the metrics story's `route`-label cardinality
  * discipline.
  *
@@ -57,6 +57,7 @@
  */
 
 import { Effect } from 'effect'
+import { routePath } from 'hono/route'
 import {
   TRIGGER_SECRETS_VARIABLE,
   withTriggerSecrets,
@@ -66,6 +67,7 @@ import {
   withWriteContext,
   type WriteContextShape,
 } from '@/application/ports/services/write-context'
+import { currentStatementScope } from '@/infrastructure/database/sql/statement-abandonment'
 import { currentDbQueryCount } from '@/infrastructure/telemetry/db-query-counter'
 import { runRequest } from '@/infrastructure/telemetry/observability-runtime'
 import { currentRequestTrace } from '@/infrastructure/telemetry/request-trace-context'
@@ -110,7 +112,7 @@ export async function runRequestEffect<A, E = never>(
   provided: Effect.Effect<A, E, never>
 ): Promise<A> {
   const { method } = c.req
-  const route = c.req.routePath
+  const route = routePath(c)
   const requestId = (c.get('requestId') as string | undefined) ?? ''
 
   // The in-span request log: emitted while the root span is current, so
@@ -144,7 +146,8 @@ export async function runRequestEffect<A, E = never>(
   const box = currentRequestTrace()
   const rooted = rootOrAdopt(annotated, box?.root, { method, route, requestId })
 
-  return runRequest(applyHeadSampling(rooted, box?.sampled))
+  // A read whose reader left is interrupted: nothing more is computed for nobody.
+  return runRequest(applyHeadSampling(rooted, box?.sampled), currentStatementScope()?.interrupt)
 }
 
 /**

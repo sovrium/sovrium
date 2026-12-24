@@ -27,8 +27,12 @@
  * on the radius each of the three shapes names.
  */
 
-import { hostComponentType } from '@/presentation/render/registry/island-host-attributes'
+import {
+  hostClassName,
+  hostComponentType,
+} from '@/presentation/render/registry/island-host-attributes'
 import { computeSkeletonClasses, type SkeletonVariant } from '../../design/feedback-default-classes'
+import { mergePrestyle } from './interactive-prestyle-builders'
 import type { ComponentRenderer } from './component-dispatch-config'
 import type { ComponentOfType } from '@/domain/models/app/pages/components'
 import type { ReactElement } from 'react'
@@ -84,7 +88,7 @@ export const skeletonComponent: ComponentRenderer<'skeleton'> = ({
       data-skeleton-variant={f.variant}
       data-animate={f.animate ? 'true' : 'false'}
       aria-hidden="true"
-      className={className}
+      className={mergePrestyle(className, hostClassName(elementProps))}
       style={{ width: f.width, height: f.height }}
     />
   )

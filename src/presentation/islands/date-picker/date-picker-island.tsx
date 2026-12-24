@@ -9,6 +9,7 @@ import { DATE_CONTROL_ROOT_CLASSES } from '@/presentation/design/date-trigger-de
 import { computeDateTriggerClasses } from './date-default-classes'
 import { DatePickerPopup } from './date-picker-popup'
 import { useDatePickerState } from './use-date-picker-state'
+import type { WeekDay } from '../parts/day-picker'
 import type { ReactElement } from 'react'
 
 interface DatePickerIslandProps {
@@ -23,6 +24,8 @@ interface DatePickerIslandProps {
   readonly name?: string
   /** The page language's BCP 47 locale, for the calendar's caption, weekdays and day names. */
   readonly locale?: string
+  /** The first day of the week, 0 Sunday to 6 Saturday, worked out on the server. */
+  readonly weekStartsOn?: WeekDay
   /** The picker's words in the page language (`datePicker.*`), where they differ from English. */
   readonly uiStrings?: Readonly<Record<string, string>>
 }
@@ -32,6 +35,8 @@ interface TriggerButtonProps {
   readonly disabled: boolean
   readonly open: boolean
   readonly triggerLabel: string
+  /** The author's `label`: the control's name, read before what the trigger shows. */
+  readonly label: string | undefined
   readonly onClick: () => void
 }
 
@@ -40,6 +45,7 @@ function TriggerButton({
   disabled,
   open,
   triggerLabel,
+  label,
   onClick,
 }: TriggerButtonProps): ReactElement {
   return (
@@ -51,6 +57,7 @@ function TriggerButton({
       disabled={disabled}
       aria-haspopup="dialog"
       aria-expanded={open ? 'true' : 'false'}
+      aria-label={label ? `${label}, ${triggerLabel}` : undefined}
       className={computeDateTriggerClasses({
         state: disabled ? 'disabled' : open ? 'open' : 'default',
       })}
@@ -93,8 +100,8 @@ export default function DatePickerIsland({
   datePickerMode = 'single',
   disabled = false,
   name,
-  locale,
   uiStrings,
+  ...grid
 }: DatePickerIslandProps): ReactElement {
   const state = useDatePickerState({
     minDate,
@@ -102,13 +109,12 @@ export default function DatePickerIsland({
     dateFormat,
     datePickerMode,
     disabled,
-    label: label ?? uiStrings?.['datePicker.pick'],
+    ownWords: uiStrings?.['datePicker.pick'],
     placeholder,
   })
-
   return (
     <span
-      ref={state.containerRef}
+      {...state.surface}
       className={DATE_CONTROL_ROOT_CLASSES}
       data-component="date-picker-island"
     >
@@ -117,6 +123,7 @@ export default function DatePickerIsland({
         disabled={disabled}
         open={state.open}
         triggerLabel={state.triggerLabel}
+        label={label}
         onClick={state.toggleOpen}
       />
       {name !== undefined && (
@@ -137,7 +144,7 @@ export default function DatePickerIsland({
           singleValue={state.singleValue}
           rangeValue={state.rangeValue}
           onDayClick={state.handleDayClick}
-          locale={locale}
+          {...grid}
         />
       )}
     </span>

@@ -8,6 +8,9 @@
 import { computeTableAddRowInputClasses } from '@/presentation/design/table-default-classes'
 import type { ReactElement } from 'react'
 
+/** The longest term a picker sends: the 500 characters a records list accepts for `q`. */
+const PICKER_TERM_MAX_LENGTH = 500
+
 /**
  * The search input both fetching pickers share.
  *
@@ -40,6 +43,7 @@ export function PickerSearchBox({
       aria-label={label}
       placeholder={placeholder}
       value={term}
+      maxLength={PICKER_TERM_MAX_LENGTH}
       onChange={(e) => onTermChange(e.target.value)}
       className={computeTableAddRowInputClasses()}
     />

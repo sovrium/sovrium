@@ -23,6 +23,7 @@ import { Hono } from 'hono'
 import { AssetStore } from '@/application/ports/services/asset-store'
 import { ProcessEnv } from '@/application/ports/services/process-env'
 import { ServerEnv } from '@/application/ports/services/server-env'
+import { withPaintedPalette } from '@/domain/models/app/design/role-color-tokens-service'
 import { displayNameOf } from '@/domain/models/app/display-name-service'
 import { mountedInvitationPages } from '@/domain/models/app/pages/invitation-link-service'
 import { resolvesToDeclaredPage } from '@/domain/models/app/pages/page-path-resolvability'
@@ -38,7 +39,10 @@ import { mountGuardChain } from '@/infrastructure/server/app-guard-chain'
 import { mountRequestMiddleware } from '@/infrastructure/server/app-request-middleware'
 import { makeAuthHookPolicies } from '@/infrastructure/server/auth-hook-policies'
 import { resolveAuthContext } from '@/infrastructure/server/hono-auth-context'
-import { declareRequestPhaseOwner } from '@/infrastructure/server/request-phase-owners'
+import {
+  declareRequestPhaseOwner,
+  declareStreamedBodyRoute,
+} from '@/infrastructure/server/request-phase-owners'
 import { setupStaticAssets } from '@/infrastructure/server/route-setup/static-assets'
 import { readStatusDocument } from '@/infrastructure/server/status-file'
 import { securityEventPublisherOf } from '@/infrastructure/telemetry/security-events/security-event-stream'
@@ -51,20 +55,25 @@ import { setupAuthMiddleware } from '@/presentation/api/auth/auth-middleware'
 import { setupAuthRoutes } from '@/presentation/api/auth/better-auth-routes'
 import { setupOauthConnectedAppsRoutes } from '@/presentation/api/auth/oauth-connected-apps-routes'
 import { setupOauthConsentRoutes } from '@/presentation/api/auth/oauth-consent-routes'
+import { automationAdmissionScreenFor } from '@/presentation/api/automations/admission-screen'
 import { createApiRoutes } from '@/presentation/api/compose-api-routes'
 import { setupFormRuntimeAssetRoutes } from '@/presentation/api/forms/form-runtime-asset-routes'
 import { lockPasswordPagesOn } from '@/presentation/api/forms/page-password-routes'
 import { setupLinkRoutes } from '@/presentation/api/links/routes'
+import { mcpAdmissionScreenFor } from '@/presentation/api/mcp/admission-screen'
 import { aiChangeJudgeOf } from '@/presentation/api/mcp/change-reach'
 import { setupMcpRoutes } from '@/presentation/api/mcp/routes'
 import { accountGateFor } from '@/presentation/api/middleware/account-gate'
+import { apiIpCeilingAheadOfAdmission } from '@/presentation/api/middleware/api-ip-ceiling'
 import { authorizeGetOnly } from '@/presentation/api/middleware/authorize-get-only'
 import { consoleNetworkGateFor } from '@/presentation/api/middleware/console-network-gate'
 import { crossSiteRequestGuard } from '@/presentation/api/middleware/cross-site-request-guard'
+import { dataApiCorsLink } from '@/presentation/api/middleware/data-api-cors'
 import { guestRouteFenceFor } from '@/presentation/api/middleware/guest-route-fence'
 import { mountReadPasswordCacheHeaders } from '@/presentation/api/middleware/read-password-cache-headers'
 import { routeOwnedPhases } from '@/presentation/api/middleware/route-deadlines'
 import { mountSessionMark } from '@/presentation/api/middleware/session-mark'
+import { routeStreamsItsBody } from '@/presentation/api/middleware/streamed-uploads'
 import { setupOpenApiRoutes } from '@/presentation/api/openapi/routes'
 import { setupIconGeometryRoutes } from '@/presentation/api/pages/icon-geometry-routes'
 import { setupInstallRoutes } from '@/presentation/api/pages/install-routes'
@@ -103,6 +112,18 @@ interface HonoAppExtras {
   readonly staticRender?: boolean
   /** The listener of the server this app is built for (`ServerConfig.listener`). */
   readonly listener?: ServerListener
+  /**
+   * Handed the auth instance this app built, once: the real server boot keeps
+   * it to answer the desktop app's session requests (`desktop-session-serving.ts`).
+   * A static build and a `--watch` swap pass none.
+   */
+  readonly onAuthResolved?: (auth: ResolvedAppAuth) => void
+}
+
+/** The auth instance an app built, and the runtime it came from; neither for an app nobody signs in to. */
+export interface ResolvedAppAuth {
+  readonly runtime: Awaited<ReturnType<typeof resolveAuthContext>>['runtime']
+  readonly authInstance: Awaited<ReturnType<typeof resolveAuthContext>>['authInstance']
 }
 
 /**
@@ -250,6 +271,12 @@ const mountApiStack = (
   )
 }
 
+/** What `setupStaticAssets` mounts beside the app's own public folder. */
+const staticMountsOf = (config: AppConfig) => ({
+  privateRealpaths: Context.get(config.domainContext, AssetStore).realpaths,
+  ...(config.sharedPublicDirs === undefined ? {} : { sharedPublicDirs: config.sharedPublicDirs }),
+})
+
 /**
  * The site stack over the API stack: live SEO, static assets, dev reload, short
  * links, the design-system share reader, OAuth consent, redirects, the unmatched
@@ -284,7 +311,7 @@ const mountSiteStack = async (
   config: AppConfig,
   { getSession, endedSession, resolvedSession }: AuthContext
 ): Promise<Readonly<Hono>> => {
-  const { app } = config
+  const app = withPaintedPalette(config.app)
   return setupPageRoutes(
     answerUnmatchedApiPaths(app)(
       setupRedirectRoutes(
@@ -305,7 +332,7 @@ const mountSiteStack = async (
                     setupSeoRoutes(honoWithApi, app, config.fetchSitemapRecords),
                     app,
                     config.publicDir,
-                    Context.get(config.domainContext, AssetStore).realpaths
+                    staticMountsOf(config)
                   ),
                   config.staticRender !== true && isLiveReloadEligible()
                 ),
@@ -336,7 +363,7 @@ const mountSiteStack = async (
     // Whether drafts are served rides the same vector, as decoded once at start.
     {
       ...config,
-      ...{ getSession, endedSession, resolvedSession, adminMounts: adminMountsFor(app) },
+      ...{ app, getSession, endedSession, resolvedSession, adminMounts: adminMountsFor(app) },
       // A render's reads of the app's own API, timed in the page's `Server-Timing`.
       recordEndpointRead: recordServerTimingEndpointRead,
       draftLanguagesServed: Context.get(config.domainContext, ServerEnv).draftLanguagesServed,
@@ -408,12 +435,29 @@ export async function createHonoApp(config: AppConfig): Promise<Readonly<Hono>> 
   // request helper reads the same object off the services the guard chain
   // publishes first (`request-env.ts`).
   const env = Context.get(config.domainContext, ProcessEnv)
+  config.onAuthResolved?.(authContext)
   const guarded = mountGuardChain(new Hono(), {
     app,
     domainContext: config.domainContext,
     renderNotFoundPage,
     notFoundBody,
     crossSiteGuardFor: crossSiteRequestGuard,
+    addressCeilingFor: (hono) => apiIpCeilingAheadOfAdmission(hono, app),
+    listedOriginCors: dataApiCorsLink(),
+    ...(config.listener === undefined ? {} : { listener: config.listener }),
+    // Ranked before the line from memory, no database read: the MCP endpoint by
+    // its token's signature, a webhook or relay by whether the app declares it.
+    screenedAdmissionFor: (hono) =>
+      [
+        mcpAdmissionScreenFor(
+          hono,
+          env,
+          authContext.authInstance === undefined || authContext.runtime === undefined
+            ? undefined
+            : { instance: authContext.authInstance, tokens: authContext.runtime }
+        ),
+        automationAdmissionScreenFor(app),
+      ].filter((screen) => screen !== undefined),
   })
   // An app whose tables declare a `readPassword` marks what an unlock opened and
   // what it can change; any other app mounts nothing here. The session mark
@@ -429,7 +473,7 @@ export async function createHonoApp(config: AppConfig): Promise<Readonly<Hono>> 
   // Bootstrap claim route — mounted unconditionally; handler returns 404
   // when not in bootstrap mode. Mounted FIRST so it intercepts before
   // the auth-routes middleware sees it as an admin path.
-  const honoWithBootstrap = setupBootstrapRoutes(honoWithLogger, app)
+  const honoWithBootstrap = setupBootstrapRoutes(honoWithLogger, app, config.listener)
 
   // The form runtime script every form of a page shares, under its hashed name;
   // a static build writes it only when a page names it (`ssg-adapter.ts`).
@@ -438,9 +482,16 @@ export async function createHonoApp(config: AppConfig): Promise<Readonly<Hono>> 
   )
   const honoWithRoutes = await mountSiteStack(honoWithApi, config, authContext)
 
-  // The routes that bound part of a request themselves, read by the listener's idle guard.
-  return declareRequestPhaseOwner(
-    attachErrorBoundary(honoWithRoutes, { app, renderNotFoundPage, renderErrorPage, notFoundBody }),
-    routeOwnedPhases(env)
+  // The routes that bound part of a request themselves, read by the listener's idle guard,
+  // and those that stream their body, read by the admission line.
+  const bounded = attachErrorBoundary(honoWithRoutes, {
+    app,
+    renderNotFoundPage,
+    renderErrorPage,
+    notFoundBody,
+  })
+  return declareStreamedBodyRoute(
+    declareRequestPhaseOwner(bounded, routeOwnedPhases(env)),
+    routeStreamsItsBody
   )
 }

@@ -38,6 +38,7 @@ import {
   computeChipLineClasses,
   computeLinkedRecordPillClasses,
 } from '../../design/cell-affordances-default-classes'
+import { chipWordsClasses } from './chip-words'
 import { ChipsWrapContext } from './chip-wrap-context'
 import type { ReactNode, RefObject } from 'react'
 
@@ -74,6 +75,26 @@ const fitCount = (
 }
 
 /**
+ * A chip its column cuts names its full value as its title; a chip that fits
+ * carries none, as a cell that fits carries none. Every chip is read before
+ * any is written, so the line lays out once, and a title already right stays.
+ */
+function nameClippedChips(line: HTMLElement): void {
+  const names = Array.from(
+    line.querySelectorAll<HTMLElement>(':scope > [data-chip-text]'),
+    (chip) => ({
+      chip,
+      title: chip.scrollWidth > chip.clientWidth + 1 ? (chip.textContent ?? '') : undefined,
+    })
+  )
+  names.forEach(({ chip, title }) => {
+    if (chip.getAttribute('title') === (title ?? null)) return
+    if (title === undefined) chip.removeAttribute('title')
+    else chip.setAttribute('title', title)
+  })
+}
+
+/**
  * The fit of one line of chips for `key`: the chips' widths are read on the
  * render where `key` is new (no fit yet, so every chip is drawn), then each
  * resize of the line fits them again from those widths.
@@ -94,6 +115,7 @@ function useChipFit(
     const gap = parseFloat(window.getComputedStyle(line).columnGap) || 0
     const natural = Math.ceil(line.scrollWidth)
     const measure = (): void => {
+      nameClippedChips(line)
       const more = line.querySelector<HTMLElement>('[data-chip-more]')
       const moreWidth = more === null ? 32 : more.getBoundingClientRect().width
       const shown = fitCount(widths, line.clientWidth, moreWidth, gap)
@@ -114,6 +136,7 @@ function useChipFit(
   const shownNow = current?.shown
   useLayoutEffect(() => {
     if (shownNow !== undefined && shownNow < total) measureRef.current()
+    if (lineRef.current !== null) nameClippedChips(lineRef.current)
   }, [shownNow, total])
 
   return { lineRef, fit: current }
@@ -205,8 +228,9 @@ export function LinkedRecordChips({ entries }: { readonly entries: readonly stri
       chips={entries.map((entry, i) => (
         <span
           key={`linked-${String(i)}`}
-          className={pill}
+          className={chipWordsClasses(pill)}
           data-linked-record=""
+          data-chip-text=""
         >
           {entry}
         </span>

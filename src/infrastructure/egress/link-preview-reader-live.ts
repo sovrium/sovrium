@@ -22,6 +22,7 @@ export const LinkPreviewReaderLive = Layer.succeed(LinkPreviewReader, {
       : Effect.asVoid(
           Effect.forkDetach(
             trackBackgroundRun(
+              'link-preview',
               // effect-promise: total -- `readLinkPreviews` catches every failure of every read and records it in the cache as a failed read; it never rejects.
               Effect.promise(() => readLinkPreviews(addresses)).pipe(
                 Effect.withSpan('egress.read-link-previews', {

@@ -6,13 +6,10 @@
  */
 
 import { BucketPermissionsSchema, BucketSchema } from '@/domain/models/app/buckets'
-import attachmentStorageBody from '@/domain/models/app/buckets/attachment-storage.docs.md' with { type: 'file' }
+import bucketFileRulesBody from '@/domain/models/app/buckets/bucket-file-rules.docs.md' with { type: 'file' }
 import bucketsBackendsBody from '@/domain/models/app/buckets/buckets-backends.docs.md' with { type: 'file' }
 import bucketsOverviewBody from '@/domain/models/app/buckets/buckets-overview.docs.md' with { type: 'file' }
 import bucketsPermissionsBody from '@/domain/models/app/buckets/buckets-permissions.docs.md' with { type: 'file' }
-import fileLifecycleBody from '@/domain/models/app/buckets/file-lifecycle.docs.md' with { type: 'file' }
-import fileOperationsBody from '@/domain/models/app/buckets/file-operations.docs.md' with { type: 'file' }
-import fileSecurityBody from '@/domain/models/app/buckets/file-security.docs.md' with { type: 'file' }
 import imageFormatsBody from '@/domain/models/app/buckets/image-formats.docs.md' with { type: 'file' }
 import imagePresetsCachingBody from '@/domain/models/app/buckets/image-presets-caching.docs.md' with { type: 'file' }
 import imageTransformsBody from '@/domain/models/app/buckets/image-transforms.docs.md' with { type: 'file' }
@@ -31,7 +28,7 @@ export const buckets = defineSection({
       slug: 'buckets-overview',
       title: 'Buckets Overview',
       description:
-        'Named storage containers for file uploads — the properties each bucket declares, public versus private visibility, and how several buckets coexist in one app.',
+        'A named container for uploaded files: its size limit, accepted types, public or private visibility, and the built-in system bucket.',
       keywords: [
         'sovrium',
         'buckets',
@@ -52,7 +49,7 @@ export const buckets = defineSection({
       slug: 'buckets-backends',
       title: 'Storage Backends',
       description:
-        'The three places Sovrium can put uploaded bytes — local filesystem, S3-compatible object storage, and PostgreSQL bytea — and the rule that picks one at boot.',
+        'Where uploaded bytes live, local disk, an S3-compatible store or PostgreSQL, chosen with environment variables, and what stops the start.',
       keywords: [
         'sovrium',
         'storage backend',
@@ -93,104 +90,22 @@ export const buckets = defineSection({
       documents: [BucketPermissionsSchema],
       stories: ['US-BUCKETS-CORE-OPERATIONS-004'],
     }),
-  ],
-})
-
-export const files = defineSection({
-  slug: 'files',
-  title: 'Files',
-  order: 8200,
-  tab: 'buckets',
-  articles: [
     defineArticle({
-      slug: 'file-operations',
-      title: 'File Operations',
+      slug: 'bucket-file-rules',
+      title: 'Bucket File Rules',
       description:
-        'The three endpoints every bucket exposes — upload a file, download it back, delete it — with the exact status code each outcome produces.',
+        "Narrow a bucket's upload, download or delete permission file by file, with a condition on who uploaded it, its folder, its key or its type.",
       keywords: [
         'sovrium',
-        'file operations',
-        'upload',
-        'download',
-        'delete',
-        'REST API',
-        'multipart',
-        'storage key',
-        '413',
-        '507',
+        'fileRules',
+        'exemptRoles',
+        'uploadedBy',
+        'own files',
+        'bucket permissions',
       ],
-      order: 8200,
-      sidebarLabel: 'File Operations',
-      body: fileOperationsBody,
-      documents: [],
-      stories: [
-        'US-BUCKETS-CORE-OPERATIONS-001',
-        'US-BUCKETS-CORE-OPERATIONS-003',
-        'US-BUCKETS-CORE-OPERATIONS-005',
-      ],
-    }),
-    defineArticle({
-      slug: 'file-lifecycle',
-      title: 'File Lifecycle & Quotas',
-      description:
-        'How long a stored file lives — its fate when the owning record is deleted, the per-file and total-storage caps, and the admin usage endpoint.',
-      keywords: [
-        'sovrium',
-        'file lifecycle',
-        'soft delete',
-        'purge',
-        'STORAGE_MAX_FILE_SIZE',
-        'STORAGE_MAX_TOTAL_SIZE',
-        'BUCKET_UPLOAD_TIMEOUT_MS',
-        'storage quota',
-        'STORAGE_TEMP_CLEANUP_AFTER',
-      ],
-      order: 8210,
-      sidebarLabel: 'Lifecycle & Quotas',
-      body: fileLifecycleBody,
-      documents: [],
-      stories: ['US-BUCKETS-CORE-OPERATIONS-002'],
-    }),
-    defineArticle({
-      slug: 'file-security',
-      title: 'Upload Security',
-      description:
-        'What Sovrium validates server-side before storing a byte — filename rules, MIME allow-lists, size caps — and the headers every served file carries.',
-      keywords: [
-        'sovrium',
-        'upload security',
-        'path traversal',
-        'null byte',
-        'MIME allow-list',
-        'allowedMimeTypes',
-        'nosniff',
-        'content-security-policy',
-        'SVG XSS',
-      ],
-      order: 8220,
-      sidebarLabel: 'Upload Security',
-      body: fileSecurityBody,
-      documents: [],
-      stories: [],
-    }),
-    defineArticle({
-      slug: 'attachment-storage',
-      title: 'Attachment Fields & Storage',
-      description:
-        "How a table's attachment field resolves to a bucket object — which bucket it writes to, what the column stores, and what the record API hands back.",
-      keywords: [
-        'sovrium',
-        'attachment field',
-        'single-attachment',
-        'multiple-attachments',
-        'bucket',
-        'storage key',
-        'signedUrl',
-        'storeMetadata',
-      ],
-      order: 8230,
-      sidebarLabel: 'Attachment Fields & Storage',
-      body: attachmentStorageBody,
+      order: 8025,
+      sidebarLabel: 'File Rules',
+      body: bucketFileRulesBody,
       documents: [],
       stories: [],
     }),
@@ -234,7 +149,7 @@ export const fileAccess = defineSection({
       slug: 'signed-urls-download',
       title: 'Download URLs',
       description:
-        'Mint a time-limited read token for one private file — the request body, the expiry window, and what happens at every failure point.',
+        'Mint a time-limited link to one private file with a session, use it without one, and what each failure answers.',
       keywords: [
         'sovrium',
         'signed download URL',
@@ -284,7 +199,7 @@ export const images = defineSection({
       slug: 'image-transforms',
       title: 'Image Resize & Fit',
       description:
-        'Resize a stored image from its URL — width, height, and the two fit modes that decide how a requested box and the source aspect ratio are reconciled.',
+        'Resize a stored image from its URL with width, height and the two fit modes, and why cropping is refused.',
       keywords: [
         'sovrium',
         'image transform',
@@ -306,7 +221,7 @@ export const images = defineSection({
       slug: 'image-formats',
       title: 'Image Format & Quality',
       description:
-        'Transcode a stored image on the way out — explicit formats, Accept-header negotiation, the origin opt-out, and the compression quality knob.',
+        'Serve a stored image as WebP, JPEG, PNG or its original bytes, what happens when no format is named, and the quality setting.',
       keywords: [
         'sovrium',
         'image format',

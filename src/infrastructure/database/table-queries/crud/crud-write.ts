@@ -17,6 +17,7 @@ import {
   type PortableTx,
   type UniqueConstraintViolationError,
 } from '@/infrastructure/database'
+import { settleCommentFiles } from '@/infrastructure/database/record-comments-memory-sql'
 import { traceDbQuery } from '@/infrastructure/telemetry/db-query-trace'
 import { tryTransactionWithOutbox } from '@/infrastructure/webhooks/webhook-outbox-queries'
 import { confirmAccountsInTransaction } from '../mutation-helpers/account-confirmation'
@@ -37,10 +38,10 @@ import {
 } from '../mutation-helpers/rule-judgement'
 import {
   runUpdateRecordTransaction,
-  committedUpdateChanges,
+  turnedUpdateChanges,
   type UpdateRecordInput,
 } from '../mutation-helpers/update-transaction'
-import { logActivity } from '../query-helpers/activity-log-helpers'
+import { activityEntryWriter, logActivity } from '../query-helpers/activity-log-helpers'
 import { wrapDatabaseError } from '../statement/error-handling'
 import { wrapCreateRecordFailure, wrapUpdateRecordFailure } from './crud-write-failure'
 import type { InTransactionRuleJudge } from '@/application/ports/repositories/tables/in-transaction-rule-judge'
@@ -50,7 +51,6 @@ import type {
   RecordWriteExtras,
   UpdateRecordFailure,
 } from '@/application/ports/repositories/tables/record-write-accounts'
-import type { App } from '@/domain/models/app'
 import type { EncryptedColumns } from '@/domain/models/app/tables/write-only-field-service'
 import type { Session } from '@/infrastructure/auth/better-auth/schema'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
@@ -166,30 +166,6 @@ export const createRecord =
     })
   }
 
-/**
- * Log activity for record update
- */
-function logRecordUpdateActivity(
-  db: PortableDb,
-  config: {
-    readonly session: Readonly<Session>
-    readonly tableName: string
-    readonly recordId: string
-    readonly changes: Record<string, unknown>
-    readonly app?: App
-  }
-): Effect.Effect<void, never> {
-  const { session, tableName, recordId, changes, app } = config
-  return logActivity(db, {
-    session,
-    tableName,
-    action: 'update',
-    recordId,
-    changes,
-    app,
-  })
-}
-
 /** The record an update changed, its row or its links — reported to the change stream and the outbox. */
 const updatedRowChanges = (
   tableName: string,
@@ -236,6 +212,7 @@ export const updateRecord =
   ): Effect.Effect<Record<string, unknown>, UpdateRecordFailure> => {
     const wrap = wrapUpdateRecordFailure(tableName, Object.keys(params.fields))
     return Effect.gen(function* () {
+      const writeEntry = yield* activityEntryWriter
       const outcome = yield* traceDbQuery(
         'update',
         tableName,
@@ -244,6 +221,18 @@ export const updateRecord =
           transaction: (tx) =>
             runUpdateRecordTransaction(tx, dialect, { session, tableName, recordId }, params),
           changesOf: (outcome) => updatedRowChanges(tableName, recordId, outcome),
+          // The entry commits with the row: the row lock orders it before a delete for good.
+          beforeCommit: (tx, written, turned) =>
+            written.rowWritten
+              ? writeEntry(tx, {
+                  session,
+                  tableName,
+                  action: 'update',
+                  recordId,
+                  changes: turnedUpdateChanges(recordId, params, written, turned),
+                  app: params.app,
+                })
+              : Promise.resolve(),
           catch: (error) =>
             error instanceof StaleWriteError ||
             error instanceof ForeignKeyViolationError ||
@@ -253,19 +242,9 @@ export const updateRecord =
               : wrap(error),
         })
       )
-      const { recordBefore, updatedRecord, writtenRow: written = updatedRecord } = outcome
       // Reported whether the row or only its links changed; the activity entry records a row.
       yield* reportCommittedRows(updatedRowChanges(tableName, recordId, outcome))
-      if (!outcome.rowWritten) return updatedRecord
-      yield* logRecordUpdateActivity(db, {
-        session,
-        tableName,
-        recordId,
-        changes: yield* committedUpdateChanges(recordId, params, recordBefore, written),
-        app: params.app,
-      })
-
-      return updatedRecord
+      return outcome.updatedRecord
     })
   }
 
@@ -326,6 +305,7 @@ export const deleteRecord =
           changes: { before: result.recordBeforeData },
         })
       }
+      yield* settleCommentFiles({ client: db, dialect }, result.commentFiles)
 
       return {
         success: result.success,
@@ -346,7 +326,8 @@ export const deleteRecord =
  * @param session - Better Auth session
  * @param tableName - Name of the table
  * @param recordId - Record ID
- * @param options - `judge`, the table's rules judged in the transaction; `appId`, the app's name
+ * @param options - `judge`, the table's rules judged in the transaction; `appId`, the app's name;
+ *   `tables`, the app's, naming the comments that go with the record
  * @returns Effect resolving to success boolean
  */
 export const permanentlyDeleteRecord =
@@ -370,8 +351,8 @@ export const permanentlyDeleteRecord =
             }
             // The record before its deletion, for the activity log; a booking's submission goes with it.
             const recordBeforeData = await fetchRecordById({ tx, dialect }, tableName, recordId)
-            const success = await executeHardDelete({ tx, dialect }, tableName, recordId, scope)
-            return { success, recordBeforeData: success ? recordBeforeData : undefined }
+            const erased = await executeHardDelete({ tx, dialect }, tableName, recordId, scope)
+            return { ...erased, recordBeforeData: erased.success ? recordBeforeData : undefined }
           },
           changesOf: ({ recordBeforeData: previous }) =>
             previous === undefined ? [] : [{ tableName, event: 'delete', recordId, previous }],
@@ -394,6 +375,7 @@ export const permanentlyDeleteRecord =
           changes: { before: result.recordBeforeData },
         })
       }
+      yield* settleCommentFiles({ client: db, dialect }, result.commentFiles)
 
       return result.success
     })

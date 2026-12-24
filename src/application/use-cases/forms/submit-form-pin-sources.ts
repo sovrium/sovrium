@@ -13,8 +13,14 @@
  */
 
 import { isRouteParamRef } from '@/domain/models/app/pages/route-param-ref'
+import { withLinkedRecordsConditions } from '@/domain/models/app/tables/linked-records-filter-service'
+import { relatedReaderFor } from '@/domain/models/app/tables/row-read-admission-service'
+import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
+import { withListMembershipConditions } from '@/domain/models/app/tables/user-list-field-service'
 import { visitorFilterValue } from './resolve-form-option-sources'
 import type { QueryFilterNode } from '@/application/ports/repositories/tables/table-repository'
+import type { App } from '@/domain/models/app'
+import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 import type { Page } from '@/domain/models/app/pages'
 import type { CurrentUserFacts } from '@/domain/models/app/pages/current-user-ref'
 
@@ -150,4 +156,21 @@ export const recordSourceOf = (
   const source = configuredSourceOf(page, reader)
   if (source === undefined || source.clause === 'nothing') return undefined
   return { tableName: source.tableName, pageClause: source.clause }
+}
+
+/**
+ * `source` with its page's clause comparing a field holding several values as
+ * the page compares it: a list column by the values it holds, a many-to-many
+ * field through its links.
+ */
+export const asPageCompares = (
+  app: App,
+  source: PageRecordSource,
+  session: SessionInfo | undefined
+): PageRecordSource => {
+  const { tableName, pageClause } = source
+  const reader = relatedReaderFor(session)
+  const throughLinks = withLinkedRecordsConditions(pageClause, { app, tableName, reader })
+  const { fields } = findTableByName(app.tables, tableName) ?? {}
+  return { tableName, pageClause: withListMembershipConditions(throughLinks, fields) }
 }

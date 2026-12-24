@@ -14,6 +14,7 @@ import {
   runtimeCalculationsConfig,
   type RuntimeCalculationsConfig,
 } from './form-runtime-calculations'
+import type { Form } from '@/domain/models/app/forms'
 import type { VisibleWhenCondition } from '@/domain/models/app/forms/visible-when'
 
 /**
@@ -219,6 +220,7 @@ export const FORM_RUNTIME_CONDITIONS_SCRIPT = `
     if (group) toggleAttr(group, 'aria-required', required)
     // A group's name may be a span (a signature's, a booking's): \`field-<name>-legend\`.
     var label = wrapper.querySelector('label, .form-field-legend, [id^="field-"][id$="-legend"]')
+    if (config.marksOptional) return setOptionalWord(label, required)
     var mark = label && label.querySelector('[data-required-mark]')
     if (required && label && !mark) {
       mark = document.createElement('span')
@@ -229,6 +231,18 @@ export const FORM_RUNTIME_CONDITIONS_SCRIPT = `
       label.appendChild(mark)
     } else if (!required && mark) {
       removeIfPresent(mark)
+    }
+  }
+  // A form marking its optional fields drops the word while a rule requires the
+  // field and puts the same node, its classes with it, back when the rule lets go.
+  function setOptionalWord(label, required) {
+    if (!label) return
+    var word = label.querySelector('[data-form-optional-mark]')
+    if (required && word) {
+      label._optionalWord = word
+      removeIfPresent(word)
+    } else if (!required && !word && label._optionalWord) {
+      label.appendChild(label._optionalWord)
     }
   }
   function toggleAttr(el, name, on) {
@@ -356,18 +370,25 @@ export interface RuntimeConditionsConfig extends RuntimeCalculationsConfig {
   readonly conditions?: ReadonlyArray<FormRuntimeCondition>
   /** The required mark's classes; present only when a `requiredWhen` rule exists. */
   readonly requiredMarkClass?: string
+  /** The form marks its optional fields: a `requiredWhen` rule moves the word, never a `*`. */
+  readonly marksOptional?: true
 }
 
 /**
  * The runtime config slice for a form's live rules: the rules, and — when one
  * can require a field — the classes of the mark drawn beside its label.
  */
-export function runtimeConditionsConfig(form: RuleForm): RuntimeConditionsConfig {
+export function runtimeConditionsConfig(
+  form: RuleForm & Readonly<Pick<Form, 'display'>>
+): RuntimeConditionsConfig {
   const conditions = collectFormRuntimeConditions(form)
   // Calculations are live derived state too: listed here, applied after the rules.
   const calculations = runtimeCalculationsConfig(form)
   if (conditions.length === 0) return calculations
-  return conditions.some((rule) => rule.requiredWhen !== undefined)
-    ? { ...calculations, conditions, requiredMarkClass: computeFormRequiredMarkClasses() }
-    : { ...calculations, conditions }
+  if (!conditions.some((rule) => rule.requiredWhen !== undefined)) {
+    return { ...calculations, conditions }
+  }
+  return form.display?.requiredMark === 'optional'
+    ? { ...calculations, conditions, marksOptional: true }
+    : { ...calculations, conditions, requiredMarkClass: computeFormRequiredMarkClasses() }
 }

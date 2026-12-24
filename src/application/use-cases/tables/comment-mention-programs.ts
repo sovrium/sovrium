@@ -51,6 +51,7 @@ import {
 } from '@/domain/models/app/tables/row-level-evaluator-service'
 import { rowPassesRule } from '@/domain/models/app/tables/row-level-write-decision-service'
 import { emptyRowMayClose } from '@/domain/models/app/tables/row-read-admission-service'
+import { withHeldFields } from '@/domain/models/app/tables/row-rule-held-fields-service'
 import { readStoredValues } from '@/domain/models/app/tables/stored-value-service'
 import { logError } from '@/infrastructure/logging/logger'
 import { loadContextsWithKnownEmails } from './permissions/row-level-enforcement'
@@ -185,10 +186,9 @@ const selectListedReaders = (
   })
 
 /**
- * The people among `readers` the row-level read rule admits to `record`, each
- * judged against their own context. Their emails are read in ONE query, and
- * only when a rule names `$currentUser.email`; their assignments in one query
- * per scope table the rules name.
+ * The people among `readers` the row-level read rule admits to `record`, each judged
+ * against their own context. Their emails are read in ONE query, and only when a rule names
+ * `$currentUser.email`; their assignments in one query per scope table the rules name.
  */
 const selectRowReaders = (
   scope: MentionAudienceScope,
@@ -217,8 +217,9 @@ const selectRowReaders = (
     const row = readStoredValues(scope.table, record)
     return readers.filter((user) => {
       const known = contexts.get(user.id)
-      const context =
+      const person =
         known && values.has(user.id) ? { ...known, attributes: values.get(user.id) } : known
+      const context = person && withHeldFields(person, scope.table)
       // An unrestricted role passes, as it does on the records API.
       return context === undefined || rowPassesRule(rlp, 'read', row, context)
     })

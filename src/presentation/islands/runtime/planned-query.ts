@@ -201,10 +201,26 @@ export function useFieldRefusal(
 // Installed by the first reader that loads, so a page with nothing to refresh
 // never loads it; one listener per event, written with the DOM's own listener
 // so that each reading island carries as little of it as possible.
-;(['sovrium:crud-success', 'sovrium:row-event'] as const).forEach((name) =>
-  globalThis.document?.addEventListener(name, (event) => {
-    void import('./apply-write-remote').then((module) =>
-      module.applyBusEvent(name, (event as CustomEvent<unknown>).detail)
-    )
-  })
-)
+//
+// The events are applied in the order they came: the runtime is loaded ONCE,
+// and every event waits on that one load, whose waiters run first come, first
+// served. An `import()` per event lets the browser settle a later event's load
+// before an earlier one's, and a record's older values, applied after its
+// newer ones, would stand.
+
+/** Hand each event of the bus on `target` to the runtime `load` brings, in the order they came. */
+export const listenWriteBus = (
+  target: Pick<EventTarget, 'addEventListener'> | undefined,
+  load: () => Promise<{ readonly applyBusEvent: (name: string, detail: unknown) => unknown }>
+): void => {
+  let runtime: ReturnType<typeof load> | undefined
+  ;(['sovrium:crud-success', 'sovrium:row-event'] as const).forEach((name) =>
+    target?.addEventListener(name, (event) => {
+      void (runtime ??= load()).then((module) =>
+        module.applyBusEvent(name, (event as CustomEvent<unknown>).detail)
+      )
+    })
+  )
+}
+
+listenWriteBus(globalThis.document, () => import('./apply-write-remote'))

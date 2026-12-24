@@ -30,6 +30,22 @@ const EXTRACT_KEYWORDS = new Set([
 ])
 
 /**
+ * A word that names a SQL type rather than a column: the type of a CAST (every
+ * word after `AS`, so `TIMESTAMP WITH TIME ZONE` is one type) and the type of a
+ * `::` cast. A field may bear a type's name (`text`, `integer`, `numeric`): it
+ * is a column everywhere else in the formula, never in these two places.
+ */
+const NOT_A_TYPE_NAME = '(?<!\\bAS\\s+(?:\\w+\\s+)*)(?<!::\\s*)'
+
+/**
+ * The pattern matching `name` as a column reference of a formula: a whole word,
+ * not already qualified (`t.name`) or quoted, not a function call (`AGE(...)`),
+ * and not the type of a cast (`CAST(x AS text)`, `x::text`).
+ */
+export const fieldReferencePattern = (name: string): RegExp =>
+  new RegExp(`${NOT_A_TYPE_NAME}(?<![."])\\b${name}\\b(?!["'(])`, 'gi')
+
+/**
  * Qualify column references in a formula with a prefix
  * Used by trigger functions to reference columns from subqueries or NEW/OLD records
  *
@@ -78,7 +94,7 @@ const qualifyCode = (
         // This is an EXTRACT keyword, only qualify non-keyword occurrences
         // Match the field name but exclude it when preceded by EXTRACT(
         const fieldRegex = new RegExp(
-          `(?<!EXTRACT\\s{0,10}\\(\\s{0,10})(?<![."])\\b${field.name}\\b(?!["'(]|\\s+FROM)`,
+          `(?<!EXTRACT\\s{0,10}\\(\\s{0,10})${NOT_A_TYPE_NAME}(?<![."])\\b${field.name}\\b(?!["'(]|\\s+FROM)`,
           'gi'
         )
         return acc.replace(fieldRegex, `${prefix}.${field.name}`)
@@ -89,6 +105,5 @@ const qualifyCode = (
     // Use word boundaries (\b) and negative lookbehind for dots (avoid double-qualifying)
     // Use negative lookahead for '(' to avoid qualifying SQL function names that match field names
     // Example: field "age" should not turn AGE(...) into t.AGE(...) which causes "schema t does not exist"
-    const fieldRegex = new RegExp(`(?<![."])\\b${field.name}\\b(?!["'(])`, 'gi')
-    return acc.replace(fieldRegex, `${prefix}.${field.name}`)
+    return acc.replace(fieldReferencePattern(field.name), `${prefix}.${field.name}`)
   }, formula)

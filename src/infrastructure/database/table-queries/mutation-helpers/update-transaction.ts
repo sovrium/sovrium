@@ -6,12 +6,10 @@
  */
 
 import { sql } from 'drizzle-orm'
-import { Effect } from 'effect'
 import { StaleWriteError } from '@/domain/errors'
 import { sheetWriteMarkOf } from '@/domain/models/app/tables/fields/field-types/advanced/sheet-write-validation'
 import { withoutUnchangedEncrypted } from '@/infrastructure/crypto/field-encrypt'
 import { DatabaseError } from '@/infrastructure/database'
-import { turnedAcceptances } from '@/infrastructure/database/ai-compute-status-sql'
 import { confirmAccountsInTransaction } from './account-confirmation'
 import { injectUpdateAuthorship } from './authorship-helpers'
 import { resolveArrayColumnTypes } from './column-value-encoding'
@@ -21,7 +19,7 @@ import {
   type ManyToManyLink,
 } from './many-to-many-helpers'
 import { fetchRecordById } from './record-fetch-helpers'
-import { judgeInTransaction } from './rule-judgement'
+import { judgeInTransaction, lockRecords } from './rule-judgement'
 import {
   buildUpdateSetClauseCRUD,
   sheetSummariesSet,
@@ -30,7 +28,12 @@ import {
   storedRecordCarriesToken,
   validateFieldsNotEmpty,
 } from './update-helpers'
-import type { InTransactionRuleJudge } from '@/application/ports/repositories/tables/in-transaction-rule-judge'
+import { RETURNING_AS_WRITTEN, sqliteUpdateRowAnswer } from './update-returning-answer'
+import type { AiComputeMark } from '@/application/ports/contracts/ai-compute-marks'
+import type {
+  InTransactionDrafts,
+  InTransactionRuleJudge,
+} from '@/application/ports/repositories/tables/in-transaction-rule-judge'
 import type { AccountReference } from '@/application/ports/repositories/tables/record-write-accounts'
 import type { App } from '@/domain/models/app'
 import type { EncryptedColumns } from '@/domain/models/app/tables/write-only-field-service'
@@ -65,6 +68,8 @@ export interface UpdateRecordInput {
   readonly accounts?: readonly AccountReference[]
   /** The table's business rules, judged on the row as this transaction reads it. */
   readonly judge?: InTransactionRuleJudge
+  /** Values added to `fields` once the row is read here, judged on that row (SQLite AI drafts). */
+  readonly draftsOn?: InTransactionDrafts
   /**
    * Columns written only while they are empty (a table's signature columns):
    * the UPDATE of any it carries requires it still `NULL`, and a write that
@@ -75,7 +80,7 @@ export interface UpdateRecordInput {
   readonly encrypted: EncryptedColumns
 }
 
-/** What the update transaction hands back to the logging that follows the commit. */
+/** What the update transaction hands back to the activity entry written before its commit. */
 interface UpdateTransactionOutcome {
   readonly recordBefore: Record<string, unknown> | undefined
   readonly updatedRecord: Record<string, unknown>
@@ -83,11 +88,7 @@ interface UpdateTransactionOutcome {
   readonly rowWritten: boolean
   /** Whether a link of the record was added or removed: the record then changed, its row aside. */
   readonly linksWritten?: boolean
-  /**
-   * The row as its UPDATE wrote it, when `updatedRecord` was read again after
-   * the links changed: what the activity entry records, which holds a row's
-   * own columns.
-   */
+  /** The row as its UPDATE wrote it, when `updatedRecord` was read again after the links changed. */
   readonly writtenRow?: Record<string, unknown>
 }
 
@@ -256,6 +257,32 @@ async function withLinkChanges(
 }
 
 /**
+ * The row the UPDATE returns is the answer unless a SQLite trigger computes one
+ * of its columns (`update-returning-answer.ts`); answered so, the update stamp
+ * is written by the statement too, with the instant its trigger writes.
+ */
+const answeredFromReturning = (
+  dialect: Dialect,
+  { app, tableName }: { readonly app: App | undefined; readonly tableName: string },
+  fields: Readonly<Record<string, unknown>>,
+  setClause: Readonly<ReturnType<typeof sql.join>>
+): {
+  readonly readsRowAgain: boolean
+  readonly setClause: Readonly<ReturnType<typeof sql.join>>
+} => {
+  const answer = dialect.sql.byEngine({
+    postgres: RETURNING_AS_WRITTEN,
+    sqlite: sqliteUpdateRowAnswer(app, tableName, fields),
+  })
+  if (answer.kind === 'read-again') return { readsRowAgain: true, setClause }
+  if (answer.stamps.length === 0) return { readsRowAgain: false, setClause }
+  const stamps = answer.stamps.map(
+    (column) => sql`${sql.identifier(column)} = ${dialect.sql.nowExpr()}`
+  )
+  return { readsRowAgain: false, setClause: sql.join([setClause, ...stamps], sql`, `) }
+}
+
+/**
  * The update transaction: the business rules judged on the row as it stands,
  * the row (its optimistic-lock token checked in the UPDATE itself), then its
  * link changes, on the same `tx` — so a refusal, a refused link or a stale
@@ -274,11 +301,15 @@ export async function runUpdateRecordTransaction(
   // record the other waits for.
   await confirmAccountsInTransaction(tx, dialect, params.accounts)
   const token = await judgedToken({ tx, dialect }, target, params)
+  // A judged write holds the record's lock already; any other takes it here, so
+  // `before` is the row this UPDATE replaces (an AI write-back waits on it too).
+  if (params.judge === undefined) await lockRecords({ tx, dialect }, tableName, [recordId])
   const before = await fetchRecordById({ tx, dialect }, tableName, recordId)
+  const drafted = { ...params.fields, ...params.draftsOn?.(before) }
   const input = {
     ...params,
     ...(token === undefined ? {} : { expectedUpdatedAt: token }),
-    fields: withoutUnchangedEncrypted(params.fields, before, params.encrypted),
+    fields: withoutUnchangedEncrypted(drafted, before, params.encrypted),
   }
   if (Object.keys(input.fields).length === 0)
     return updateLinksOnly({ tx, dialect }, target, input, before)
@@ -303,11 +334,15 @@ export async function runUpdateRecordTransaction(
       input.encrypted
     )
   )
+  const answer = answeredFromReturning(dialect, { app: params.app, tableName }, fields, setClause)
   const updated = await executeRecordUpdateCRUD(
     tx,
     dialect,
-    { tableName, recordId, ...updateConditions(input, before, fields) },
-    setClause
+    {
+      ...{ tableName, recordId, ...updateConditions(input, before, fields) },
+      readsRowAgain: answer.readsRowAgain,
+    },
+    answer.setClause
   )
   return withLinkChanges({ tx, dialect }, target, input, { before, updated })
 }
@@ -343,16 +378,23 @@ function recordedChanges(
 }
 
 /**
- * {@link updateActivityChanges}, once the write committed: a reviewed field
- * named as accepted only where its proposal still waited at commit
- * (`turnedAcceptances`).
+ * {@link updateActivityChanges} of a written update, on its own transaction: a
+ * reviewed field named as accepted only where its proposal still waited
+ * (`turned`, the marks the transaction turned `refined`).
  */
-export const committedUpdateChanges = (
+export const turnedUpdateChanges = (
   recordId: string,
   params: Readonly<UpdateRecordInput>,
-  before: Record<string, unknown> | undefined,
-  after: Record<string, unknown>
-): Effect.Effect<Record<string, unknown>> =>
-  Effect.map(turnedAcceptances(recordId, params.acceptedProposals), (acceptedProposals) =>
-    updateActivityChanges({ ...params, acceptedProposals }, before, after)
+  written: Pick<UpdateTransactionOutcome, 'recordBefore' | 'updatedRecord' | 'writtenRow'>,
+  turned: readonly AiComputeMark[]
+): Record<string, unknown> =>
+  updateActivityChanges(
+    {
+      ...params,
+      acceptedProposals: (params.acceptedProposals ?? []).filter((field) =>
+        turned.some((mark) => mark.recordId === recordId && mark.fieldName === field)
+      ),
+    },
+    written.recordBefore,
+    written.writtenRow ?? written.updatedRecord
   )

@@ -29,9 +29,9 @@
  * only a path the app declares as one is, so a page an app keeps under `/fn`
  * is judged as every other page is.
  * Refused when its `Origin` is neither trusted
- * (the app's own, an SSO provider's, one `SOVRIUM_CORS_ORIGINS` lists) nor the
- * origin the request itself was addressed to — a page on another site cannot
- * make its `Origin` name the host it is attacking — or, with no `Origin`, when
+ * (the app's own, an SSO provider's, one `SOVRIUM_CORS_ORIGINS` lists, each
+ * exactly as written, scheme included) nor the request's own origin (the host
+ * it was addressed to, over its scheme: {@link isOwnOrigin}), or, with no `Origin`, when
  * the browser marks it `Sec-Fetch-Site: cross-site`. A request with neither
  * header comes from a server or a script, not a browser acting for a visitor,
  * and is served — except a `GET` or `HEAD` to a webhook or a declared function
@@ -41,13 +41,16 @@
  * which is stricter, still runs after this one, and the routes Sovrium
  * registers under `/api/auth/*` itself have no other.
  *
- * Armed on a secure posture only (`isTransportRelaxed()` false): a loopback
- * development server, where the cookie is not `Secure` either, is left alone.
+ * Armed on a secure posture (`isTransportRelaxed()` false), and on loopback
+ * under the desktop app's marker, where every app runs on `127.0.0.1` and a
+ * cookie ignores the port (`isCrossOriginGuarded`). A loopback development
+ * server, where the cookie is not `Secure` either, is left alone.
  */
 
-import { confineHost, trustedForwarding } from '@/domain/kernel/url/request-base-url'
+import { parseUrl } from '@/domain/kernel/url/parse-url'
+import { isAddressedOrigin } from '@/domain/kernel/url/request-base-url'
 import { hasSessionCookie } from '@/domain/models/app/auth/session-cookie'
-import { isTransportRelaxed } from '@/infrastructure/process/security-posture'
+import { isCrossOriginGuarded, isTransportRelaxed } from '@/infrastructure/process/security-posture'
 import { forbidden } from '@/presentation/api/runtime/auth-helpers'
 import { readRequestOriginSettings } from '@/presentation/api/runtime/request-origin'
 import type { Context, MiddlewareHandler } from 'hono'
@@ -95,28 +98,41 @@ const isUnmarkedRunningRead = (
   c.req.header('origin') === undefined &&
   c.req.header('sec-fetch-site') === undefined
 
-/** The host (`name[:port]`) the request was addressed to, as a declared proxy forwarded it. */
-const addressedHost = (c: Context): string | undefined => {
-  const header = (name: string) => c.req.header(name)
-  return (
-    trustedForwarding(header, readRequestOriginSettings(c).trustedProxyHops).host ??
-    confineHost(header('host'))
-  )?.toLowerCase()
-}
-
-/** Is `origin` an `http(s)` origin naming the very host the request was addressed to? */
-export const isOwnOrigin = (c: Context, origin: string): boolean => {
-  if (!URL.canParse(origin)) return false
-  const parsed = new URL(origin)
-  const host = addressedHost(c)
-  return (
-    (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
-    host !== undefined &&
-    parsed.host.toLowerCase() === host
+/**
+ * Is `origin` the request's own origin: the host it was addressed to, over the
+ * scheme `BASE_URL` declares, else the one a declared proxy forwarded, else
+ * `https`; on a relaxed posture, that host over either scheme?
+ */
+export const isOwnOrigin = (c: Context, origin: string): boolean =>
+  isAddressedOrigin(
+    origin,
+    (name) => c.req.header(name),
+    readRequestOriginSettings(c),
+    isTransportRelaxed()
   )
+
+/**
+ * The origin `BASE_URL` declares, as a browser writes it in `Origin` (scheme,
+ * host and port), read per request as {@link isOwnOrigin} reads it; none when
+ * `BASE_URL` is unset or not a URL.
+ */
+const declaredOrigins = (c: Context): readonly string[] => {
+  const declared = parseUrl(readRequestOriginSettings(c).baseUrl ?? '')?.origin
+  return declared === undefined || declared === 'null' ? [] : [declared]
 }
 
-/** Did another site send this request? Also judged by the signing routes on every posture. */
+/**
+ * Is `origin` the app's own for a route that judges it on every posture (a
+ * booking's private links, the embedded widget's turn, the signing routes):
+ * the request's own origin, or the one `BASE_URL` declares exactly as written.
+ * Behind a proxy that passes its own name as `Host`, the second is how the
+ * app's public page is recognised. Never the `SOVRIUM_CORS_ORIGINS` or SSO
+ * origins the general guard also trusts.
+ */
+export const isAppOwnOrigin = (c: Context, origin: string): boolean =>
+  declaredOrigins(c).includes(origin) || isOwnOrigin(c, origin)
+
+/** Did another site send this request? The signing routes ask it through {@link isCrossSiteToApp}. */
 export const isCrossSite = (c: Context, trustedOrigins: readonly string[]): boolean => {
   const origin = c.req.header('origin')
   const fetchSite = c.req.header('sec-fetch-site')
@@ -126,6 +142,12 @@ export const isCrossSite = (c: Context, trustedOrigins: readonly string[]): bool
   if (origin === 'null') return fetchSite !== 'same-origin'
   return !trustedOrigins.includes(origin) && !isOwnOrigin(c, origin)
 }
+
+/**
+ * Did another site send this request, judged as {@link isAppOwnOrigin} judges
+ * an origin: the signing routes' test, on every posture.
+ */
+export const isCrossSiteToApp = (c: Context): boolean => isCrossSite(c, declaredOrigins(c))
 
 /**
  * Whether the request is an identity provider's form post to its own
@@ -164,7 +186,7 @@ export const crossSiteRequestGuard = (
   formPostCallbacks: ReadonlyMap<string, string> = new Map(),
   functionOrigins: ReadonlyMap<string, readonly string[]> = new Map()
 ): MiddlewareHandler => {
-  if (isTransportRelaxed()) return async (_c, next) => next()
+  if (!isCrossOriginGuarded()) return async (_c, next) => next()
   return async (c, next) => {
     if (!isJudged(c, functionOrigins) || isProviderFormPost(c, formPostCallbacks)) return next()
     if (isUnmarkedRunningRead(c, functionOrigins)) {

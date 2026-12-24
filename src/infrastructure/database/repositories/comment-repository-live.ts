@@ -28,6 +28,7 @@ import {
   markRecordCommentsRead,
   getUnreadCommentCount,
 } from '@/infrastructure/database/table-queries/query-helpers/comment-read-state-queries'
+import { countPublishedComments } from '@/infrastructure/database/table-queries/query-helpers/comment-summary-queries'
 import {
   checkRecordExists,
   getUserById,
@@ -53,6 +54,7 @@ export const CommentRepositoryLive = layerOverDatabase(CommentRepository, {
   getUserEmailById: (db) => (config) => getUserEmailById(db, config),
   getUserMetadataById: (db) => (config) => getUserMetadataById(db, config),
   getCount: (db, dialect) => (config) => getCommentsCount(db, dialect, config),
+  countPublished: (db) => (config) => countPublishedComments(db, config),
   update: (db) => (config) => updateComment(db, config),
   updateStatus: (db) => (config) => updateCommentStatus(db, config),
   markRead: (db) => (config) => markRecordCommentsRead(db, config),

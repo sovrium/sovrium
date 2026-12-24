@@ -62,6 +62,13 @@
  * (`run-automation.ts`) alongside the `automation.run` child span; see
  * `automation-run-trace.ts`.
  *
+ * Cron scheduler seam (1 instrument):
+ *
+ * 9. `automation.ticks.skipped` — a monotonic COUNTER (OTLP `sum`), unit
+ *    `{tick}`, one increment per scheduled tick a server let pass because it
+ *    could not record its claim, tagged `{ automation }` (the definition
+ *    name). Recorded by the cron scheduler (`register-cron-automations.ts`).
+ *
  * Effect metrics write the process-global `Metric` registry, which the
  * `OtlpMetrics` periodic reader snapshots each poll — so an update run on ANY
  * runtime reaches the exporter regardless of fiber (see observability-runtime).
@@ -281,6 +288,20 @@ export const recordAutomationRun = (
     )
   )
 }
+
+/** Monotonic skipped-tick counter — OTLP `sum`, unit `{tick}`. */
+const automationTicksSkipped = Metric.counter('automation.ticks.skipped', {
+  description: 'Scheduled ticks a server skipped because it could not record its claim.',
+  incremental: true,
+}).pipe(Metric.withAttributes({ unit: '{tick}' }))
+
+/**
+ * Build the effect that counts ONE scheduled tick a server skipped because its
+ * claim could not be recorded, tagged `{ automation }` only (the definition
+ * name: one series per scheduled automation).
+ */
+export const recordAutomationTickSkipped = (automation: string): Effect.Effect<void> =>
+  Metric.update(automationTicksSkipped.pipe(Metric.withAttributes({ automation })), 1)
 
 /** Per-run transaction and catalog-lookup boundaries: a run opens a handful at most. */
 const DB_SMALL_COUNT_BOUNDARIES = [0, 1, 2, 3, 5, 10, 20, 50] as const

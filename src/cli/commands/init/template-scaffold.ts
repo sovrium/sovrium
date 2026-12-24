@@ -16,8 +16,9 @@
  * host's deploy manifest (`scalingo.json`, `.buildpacks`, `Procfile`): a
  * project deploys with `sovrium deploy`, or by running the binary anywhere.
  * Nor does it copy the design records a template commits (`PRODUCT.md`,
- * `DESIGN.md`, anything under `.impeccable/`): `init` writes them afresh, and
- * add-only (`design-records.ts`), so a committed copy must not land first.
+ * `DESIGN.md`, anything under `.impeccable/`): `init` writes its own business
+ * brief, add-only (`product-record.ts`), so a committed copy must not land
+ * first, and writes no design agent's records at all.
  */
 
 import { stopCommand } from '@/cli/runtime/run-command'
@@ -77,7 +78,7 @@ export const readTemplateManifest = async (
 }
 
 /**
- * Write the template's `CLAUDE.md` and `.env.example`, rendered from its
+ * Write the template's `.env.example`, rendered from its
  * `template.yaml`, unless the project already has them (`init` never
  * overwrites a file it did not just create), through the writer the mirror
  * publisher shares (`template-wrappers.ts`). A template tree with no manifest
@@ -87,8 +88,8 @@ export const readTemplateManifest = async (
  * so the facts count what was written. `catalogEntry` is the template's
  * catalogue entry, handed to the facts exactly as the mirror publisher hands
  * it, so a project and the published repository render the same
- * `.env.example`. `demo` is false when the demo was left out, which drops the
- * manifest's demo line from `CLAUDE.md`. Returns the relative paths written.
+ * `.env.example`. `demo` is false when the demo was left out. Returns the
+ * relative paths written.
  */
 export const writeRenderedTemplateWrappers = async (
   slug: string,

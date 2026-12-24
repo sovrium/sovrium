@@ -92,7 +92,7 @@ const fieldOf = (
 
 const OVER_DATE_FIELD = 'is translated only over a date field itself'
 const NOT_ELAPSED =
-  'is translated only between two date fields: between two date-and-time fields Airtable counts elapsed time, where Sovrium counts calendar days'
+  "is translated only between two date fields: between two date-and-time fields Sovrium counts calendar days, which may differ from the source's result"
 
 /** `DATETIME_DIFF({Due}, {Start}, 'days')` → `days_between(due, start)`, weeks divided by 7. */
 const daysBetween: Special = (args, context) => {
@@ -125,7 +125,7 @@ const dateAdd: Special = (args, context) => {
   const perUnit = daysPerUnit('DATEADD()', args[2])
   const day = fieldOf('DATEADD()', args[0], context, {
     allowed: ['date'],
-    otherwise: `${OVER_DATE_FIELD}: added to a date and time, Airtable keeps the time`,
+    otherwise: `${OVER_DATE_FIELD}: added to a date and time, the time would not be kept`,
   })
   const count = integerArgument(
     'DATEADD()',

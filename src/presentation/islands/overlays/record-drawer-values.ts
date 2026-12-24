@@ -107,6 +107,19 @@ const storageKeyOf = (value: unknown): string | undefined => {
 }
 
 /**
+ * The address the records API answered for the file `key` of a stored
+ * attachment value — a private bucket's signed download link, a public one's
+ * `url` — or `undefined` when it answered none (a file just uploaded).
+ */
+export function answeredAddressOf(stored: unknown, key: string): string | undefined {
+  const file = (Array.isArray(stored) ? stored : [stored]).find(
+    (entry) => storageKeyOf(entry) === key
+  ) as { readonly signedUrl?: unknown; readonly url?: unknown } | undefined
+  const address = file?.signedUrl ?? file?.url
+  return typeof address === 'string' ? address : undefined
+}
+
+/**
  * A stored value as plain text. An attachment holds its storage key — what the
  * file picker shows and the records API takes back — and a list of them the
  * JSON list of keys, never `[object Object]`.

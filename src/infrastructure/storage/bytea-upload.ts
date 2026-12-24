@@ -73,8 +73,9 @@ export const byteaUploadIn =
     mimeType: string,
     target: UploadTarget
   ): Promise<void> => {
-    const { bucket, uploadedById, generatedBy } = uploadTargetParts(target)
-    const filename = key.split('/').at(-1) ?? key
+    const parts = uploadTargetParts(target)
+    const { bucket, uploadedById, generatedBy } = parts
+    const filename = parts.filename ?? key.split('/').at(-1) ?? key
     // A view of the bytes, not a copy: the file is held once.
     const buf = Buffer.from(content.buffer, content.byteOffset, content.byteLength)
     const pinned = pinnedCreatedAtSql()

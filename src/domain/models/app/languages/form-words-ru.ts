@@ -21,6 +21,7 @@ export const FORM_WORDS_RU: Readonly<Record<string, string>> = {
   'form.invalidUrlNamed': 'Поле «{label}» должно содержать действительный URL',
   'form.takenNamed': 'Значение поля «{label}» уже используется',
   'form.requiredLegend': 'Поля, отмеченные *, обязательны',
+  'form.optional': 'Необязательно',
   'form.npsMinLabel': 'Совсем маловероятно',
   'form.npsMaxLabel': 'Очень вероятно',
   'form.moveUp': 'Переместить «{label}» вверх',
@@ -50,6 +51,7 @@ export const FORM_WORDS_RU: Readonly<Record<string, string>> = {
   'form.belowMinNamed': 'Значение поля «{label}» должно быть не меньше {min}',
   'form.aboveMaxNamed': 'Значение поля «{label}» должно быть не больше {max}',
   'form.tooLongNamed': 'Максимальное число символов в поле «{label}»: {max}',
+  'form.tooShortNamed': 'Минимальное число символов в поле «{label}»: {min}',
   'form.invalidNumberNamed': 'Поле «{label}» должно содержать число',
   'form.wholeNumberNamed': 'Поле «{label}» должно содержать целое число',
   'form.invalidPhoneNamed': 'Поле «{label}» должно содержать действительный номер телефона',
@@ -254,6 +256,8 @@ export const FORM_WORDS_RU: Readonly<Record<string, string>> = {
   'forms.limitReached': 'Форма достигла максимального числа ответов',
   'forms.closed': 'Форма больше не принимает ответы',
   'forms.rateLimited': 'Слишком много отправок. Попробуйте ещё раз чуть позже.',
+  'forms.busy':
+    'Приложение сейчас перегружено. Попробуйте ещё раз чуть позже (секунд ожидания: {seconds}).',
   'forms.rejected': 'Эта отправка отклонена',
   'form.rankingUnset':
     'Расставьте эти пункты в своём порядке или отметьте «Оставить этот порядок».',

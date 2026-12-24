@@ -15,6 +15,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createModeFields, optionalBodyProps, sheetTitle } from './record-drawer-body-props'
 import { drawerHeaderParts, type SheetHeaderParts } from './record-drawer-navigation-slot'
+import { useOpeningLists } from './record-drawer-opening-list'
 import { EMPTY_RECORD } from './record-drawer-record-read'
 import { useRelatedSlot } from './record-drawer-related-slot'
 import { useRecordSave } from './record-drawer-save'
@@ -184,10 +185,8 @@ export function useRecordSheet(props: RecordDrawerIslandProps, labels: DrawerLab
   const onSave = useSheetSave(props, { drawer, recordFields, handlers, sharedLevel })
   const slotState = { open, recordId, save: labels.save, saving: labels.saving }
   const slot = useRelatedSlot(props, slotState, handlers.onClose)
-  // Only a loaded record can hold an edit: one still loading holds nothing to lose.
-  const leave = useDiscardGuard(
-    drawer.unchanged === false && drawer.loaded !== undefined && !drawer.loading
-  )
+  const leave = useDiscardGuard(drawer.holdsEdit)
+  useOpeningLists()
   const header = creating ? {} : drawerHeaderParts(props, { record, recordId, guard: leave.guard })
   const content: DrawerContentProps = {
     ...{

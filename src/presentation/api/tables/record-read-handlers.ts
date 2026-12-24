@@ -32,9 +32,9 @@ import { resolveRequestBaseUrl } from '@/presentation/api/runtime/request-origin
 import { respondWith, runHandlerEffect } from '@/presentation/api/runtime/run-effect'
 import { withDispatchedRowCounts } from '@/presentation/api/runtime/shared-row-counts'
 import { validateAggregateParam, validateGroupByParam } from './field-permission-validation'
-import { keptRead } from './kept-read'
+import { listBoundsRefusal } from './list-bounds-validation'
 import { parseFilter, requestDateClock } from './list-records-filter'
-import { readSearchTerm } from './list-records-search'
+import { readSearchTerm, withSecondTry } from './list-records-search'
 import { withOfferedParam, type OfferedParam } from './offered-records-param'
 import { validateExpandParam, validatePaginationParams } from './pagination-validation'
 import { parseListRecordsParams, readExpandParam } from './param-parsers'
@@ -55,6 +55,7 @@ import {
   viewFilterStructure,
   type FilterStructure,
 } from './row-level-read-helpers'
+import { keptSharedRead } from './shared-read'
 import { validateSortPermission, withoutMaskedSorts } from './sort-validation'
 import { validateTimezoneParam } from './timezone-validation'
 import type { App, Table } from '@/domain/models/app'
@@ -177,7 +178,7 @@ function resolveView(
   }
   const { session, userRole } = getTableContext(c)
   const reader = viewReader(session?.userId, userRole, caller.anonymous === true)
-  const filters = viewFiltersForReader(foundView.filters, reader, requestDateClock(c), table.fields)
+  const filters = viewFiltersForReader(foundView.filters, reader, requestDateClock(c), table)
   return {
     error: false,
     view: { filter: viewFilterStructure(filters), sort: viewSortParam(foundView.sorts) },
@@ -231,6 +232,7 @@ interface PrepareListInput {
   /** The records a link's selection offers her (`offeredFor`): her filter and search within them. */
   readonly offered: Extract<OfferedParam, { readonly kind: 'list' }>
   readonly ownReads: boolean // when false, she lists only what is shared with her
+  readonly secondTry?: boolean // a search's second try, one typo tolerated per word
 }
 
 /**
@@ -254,7 +256,7 @@ function prepareListRequest(input: PrepareListInput): ListRequestPrep | ListRequ
   const finalFilter = listFilterWithShares(c, {
     ...{ table, guard, viewFilter: viewResult.view?.filter, ownReads },
     filter: mergeFilters(filterResult.value, offered.filter),
-    searching: { c, app, tableName, userRole, userGroups, table },
+    searching: { c, app, tableName, userRole, userGroups, table, secondTry: input.secondTry },
   })
   if (finalFilter === 'empty' || finalFilter === 'reject') {
     return { type: 'response', response: EMPTY_LIST_RESPONSE(c) }
@@ -265,9 +267,9 @@ function prepareListRequest(input: PrepareListInput): ListRequestPrep | ListRequ
   return { type: 'ready', finalFilter, effectiveSort, params }
 }
 
-/** A page's own read of the list is kept until a write touches what it read. */
+/** A page's own read of the list is kept until a write touches it; identical reads share one. */
 export const handleListRecords = (c: Context, app: App) =>
-  keptRead(c, app, 'page', () => listRecords(c, app))
+  keptSharedRead(c, app, () => listRecords(c, app))
 
 async function listRecords(c: Context, app: App) {
   // deleted=true means "list only deleted records" (trash view with deletedBy included).
@@ -292,7 +294,8 @@ function listAfterGuard(
   const { c, app, table, guard } = input
   const { session, tableName, userRole, userGroups } = getTableContext(c)
   const gateError = checkListReadGate({ c, app, table, userRole, userGroups, guard })
-  if (gateError && !sharedListOf(c, tableName)) return Effect.succeed(gateError)
+  const refused = gateError && !sharedListOf(c, tableName) ? gateError : listBoundsRefusal(c)
+  if (refused) return Effect.succeed(refused)
   const ownReads = gateError === undefined
   const prepared = prepareListRequest({ ...input, tableName, userRole, userGroups, ownReads })
   if (prepared.type === 'response') return Effect.succeed(prepared.response)
@@ -307,21 +310,24 @@ function listAfterGuard(
     groupBy: params.groupBy,
   })
   if (validationError) return Effect.succeed(validationError)
-
   // The route's own declaration that IT did the filtering, read by the grid by KEY
   // PRESENCE (`use-island-setup.ts` → `serverFiltered`); the term is already folded
   // into `finalFilter`, and the trash branch, which ignores `?q=`, never says it.
   const appliedQuery = readSearchTerm(c) ?? null
-
-  return respondWith(
-    c,
+  const read = (filter: FilterStructure) =>
     createListRecordsProgram({
       ...{ session, tableName, app, userRole, userGroups },
       withProposals: true,
-      ...{ filter: finalFilter, sharedIds: admittedSharedIds(c) },
+      ...{ filter, sharedIds: admittedSharedIds(c) },
       ...params,
       ...{ sort: effectiveSort, origin: resolveRequestBaseUrl(c) },
-    }).pipe(
+    })
+  const retried = () =>
+    prepareListRequest({ ...input, tableName, userRole, userGroups, ownReads, secondTry: true })
+  const searching = { c, app, tableName, userRole, userGroups, table }
+  return respondWith(
+    c,
+    withSecondTry(read(finalFilter), { searching, read, retried }).pipe(
       Effect.map((response) => ({ ...response, appliedQuery })),
       countsOnList({ c, app, tableName }),
       withDispatchedRowCounts(c)
@@ -362,17 +368,10 @@ function trashAfterGuard(input: {
 }) {
   const { c, app, table, guard } = input
   const { session, tableName, userRole, userGroups } = getTableContext(c)
-  // Parse filter parameter
-  const filter = parseFilter(c, app, tableName, { userRole, userGroups })
-  if (filter.error) {
-    return Effect.succeed(
-      filter.response ??
-        c.json(
-          { success: false, message: 'Invalid filterByFormula syntax', code: 'VALIDATION_ERROR' },
-          400
-        )
-    )
-  }
+  const overBound = listBoundsRefusal(c) // after the read gate, before the filter is parsed
+  if (overBound) return Effect.succeed(overBound)
+  const filter = parseRequestFilter(c, app, tableName, { userRole, userGroups })
+  if (!filter.ok) return Effect.succeed(filter.response)
 
   const scopedFilter = buildListFilter(table, guard, undefined, filter.value)
   if (scopedFilter === 'empty' || scopedFilter === 'reject') {
@@ -409,7 +408,7 @@ function trashAfterGuard(input: {
 const VALID_FORMAT_VALUES = new Set(['display'])
 
 export const handleGetRecord = (c: Context, app: App) =>
-  keptRead(c, app, 'page', () => getRecord(c, app))
+  keptSharedRead(c, app, () => getRecord(c, app))
 
 async function getRecord(c: Context, app: App) {
   const { session, tableName, userRole, userGroups } = getTableContext(c)

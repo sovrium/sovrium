@@ -35,6 +35,8 @@ import { chainAccountAvatarRoutes } from '@/presentation/api/auth/account-avatar
 import { chainAdminUserExportRoutes } from '@/presentation/api/auth/admin-user-export-routes'
 import { chainConnectedAppsRoutes } from '@/presentation/api/auth/connected-apps-routes'
 import { exportPersonData } from '@/presentation/api/auth/person-data-export'
+import { resolvesKeyThroughLibrary } from '@/presentation/api/middleware/request-credential'
+import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import {
   internalSchedulerNotFound,
@@ -192,8 +194,14 @@ function handlePendingErasure(c: Context): Promise<Response> | Response {
  * refused with 409 and the rail's own message, before anything is written or
  * any session revoked — the same rule the immediate deletion door and every
  * demotion apply.
+ *
+ * Deciding to erase an account is its owner's, in a session she signed in to:
+ * a request carrying an API key is answered 404, scheduling and cancelling
+ * alike, and nothing is written. Scheduling revokes the account's keys with
+ * its sessions (`scheduleErasure`).
  */
 async function handleDelete(c: Context, app: App): Promise<Response> {
+  if (resolvesKeyThroughLibrary(c)) return notFound(c)
   const session = getSessionContext(c)
   if (session === undefined) return unauthorized(c)
   const { userId } = session

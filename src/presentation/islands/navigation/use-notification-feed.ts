@@ -33,9 +33,9 @@ const RECONNECT_DELAY_MS = 3000
 const MAX_RECONNECTS = 5
 
 /** Read her notifications; a failed read keeps what the bell last drew. */
-async function readFeed(limit: number): Promise<Feed | undefined> {
+async function readFeed(limit: number, signal: AbortSignal): Promise<Feed | undefined> {
   try {
-    const response = await fetch('/api/notifications', { credentials: 'include' })
+    const response = await fetch('/api/notifications', { credentials: 'include', signal })
     if (!response.ok) return undefined
     const body = (await response.json()) as Feed
     return { notifications: body.notifications.slice(0, limit), unreadCount: body.unreadCount }
@@ -115,8 +115,8 @@ export function useNotificationFeed(limit: number) {
     queryKey: ['notifications', limit],
     // A failed read keeps what the bell last drew: an undefined answer throws,
     // and a query in error keeps its previous data.
-    queryFn: async () => {
-      const next = await readFeed(limit)
+    queryFn: async ({ signal }) => {
+      const next = await readFeed(limit, signal)
       if (next === undefined) throw new Error('notifications')
       return next
     },

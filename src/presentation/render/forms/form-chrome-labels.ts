@@ -13,11 +13,18 @@ import type { Form } from '@/domain/models/app/forms'
 /** The words around a form's fields, in the page language. */
 export interface FormChromeLabels {
   readonly submitLabel: string
-  readonly requiredLegend: string
+  /** The line explaining `*`; absent when the form marks its optional fields instead. */
+  readonly requiredLegend?: string
   readonly reviewAnswersLabel: string
+  /** The word after each optional field's label, when the form marks those (`display.requiredMark`). */
+  readonly optionalWord?: string
 }
 
-/** The submit label, the required-fields legend and the review-answers label, in `lang`. */
+/**
+ * The submit label, the required-fields legend (or, for a form marking its
+ * optional fields, the word it writes after them) and the review-answers label,
+ * in `lang`.
+ */
 export const chromeLabelsOf = (
   form: Form,
   lang: string,
@@ -30,6 +37,8 @@ export const chromeLabelsOf = (
     resolveInterpreterString('form.submit', lang, languages),
     activeLang
   ),
-  requiredLegend: resolveInterpreterString('form.requiredLegend', lang, languages),
+  ...(form.display?.requiredMark === 'optional'
+    ? { optionalWord: resolveInterpreterString('form.optional', lang, languages) }
+    : { requiredLegend: resolveInterpreterString('form.requiredLegend', lang, languages) }),
   reviewAnswersLabel: resolveInterpreterString('form.reviewAnswers', lang, languages),
 })

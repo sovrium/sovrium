@@ -38,14 +38,18 @@
  * row, and the island is not requested; there is no working backend to chat with.
  */
 
+import { resolveInterpreterString } from '@/domain/models/app/languages/translation-resolver'
 import { isAiProviderConfigured } from '@/domain/models/process-env/ai/ai-providers'
 import { computeAiChatPanelClasses } from '@/presentation/design/ai-chat-composition-classes'
 import { renderEnv } from '@/presentation/render/page/render-env'
 import { hostClassName } from '@/presentation/render/registry/island-host-attributes'
 import { resolveChildTranslation } from '../i18n/translation-handler'
+import { type AgentTitles } from './agent-titles-context'
 import { getAiChatLabels, type AiChatLabels } from './ai-chat-labels'
 import { renderSkeletonBody, type AiChatSpecimenStatus } from './ai-chat-skeleton'
-import type { ComponentRenderer } from './component-dispatch-config'
+import { resolveAiChatSpeakers, type AiChatSpeakers } from './ai-chat-speakers'
+import { WithAgentTitles } from './with-agent-titles'
+import type { ComponentDispatchConfig, ComponentRenderer } from './component-dispatch-config'
 import type { Languages } from '@/domain/models/app/languages'
 import type { ReactElement } from 'react'
 
@@ -266,6 +270,8 @@ interface AiChatPropsSource {
   readonly currentLang: string | undefined
   readonly languages: Languages | undefined
   readonly component: unknown
+  /** Who speaks, resolved by the server: the island only places the names. */
+  readonly speakers: AiChatSpeakers
 }
 
 /**
@@ -279,6 +285,7 @@ const resolveAiChatProps = ({
   currentLang,
   languages,
   component,
+  speakers,
 }: AiChatPropsSource): AiChatProps => {
   const props = rawProps ?? {}
   const agent = readChatOption(component, props, 'agent') as string | undefined
@@ -312,6 +319,7 @@ const resolveAiChatProps = ({
       ...(suggestions !== undefined && { suggestions }),
       ...(voiceInput !== undefined && { voiceInput }),
       ...windowFeatures(component, uploads),
+      speakers,
       'data-testid': testId,
       // Every engine-written word but the notice of a chat with no provider,
       // which the island never draws.
@@ -330,19 +338,26 @@ const renderDisabledBody = (labels: AiChatLabels): ReactElement => (
   </div>
 )
 
-export const aiChatComponent: ComponentRenderer = ({
-  elementProps,
-  rawProps,
-  currentLang,
-  languages,
-  component,
-}) => {
+/** The panel, drawn with the names the app's agents are shown by. */
+const drawAiChat = (config: ComponentDispatchConfig, titles: AgentTitles): ReactElement => {
+  const { elementProps, rawProps, currentLang, languages, component, session, designStyles } =
+    config
+  const chat = (component ?? {}) as { readonly showNames?: boolean }
+  const speakers = resolveAiChatSpeakers({
+    agent: readChatOption(component, rawProps ?? {}, 'agent') as string | undefined,
+    session,
+    titles,
+    showNames: chat.showNames === true,
+    namePart: designStyles?.parts['name'],
+    you: resolveInterpreterString('aiChat.you', currentLang, languages),
+  })
   const resolved = resolveAiChatProps({
     rawProps,
     elementProps,
     currentLang,
     languages,
     component,
+    speakers,
   })
   const { agent, chatHeight, allowedTables, testId, islandPropsJson } = resolved
   const specimen = specimenStatusOf(rawProps)
@@ -369,3 +384,7 @@ export const aiChatComponent: ComponentRenderer = ({
     </div>
   )
 }
+
+export const aiChatComponent: ComponentRenderer = (config) => (
+  <WithAgentTitles draw={(titles) => drawAiChat(config, titles)} />
+)

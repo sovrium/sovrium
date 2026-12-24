@@ -5,7 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { useId, useMemo } from 'react'
+import { lazy, useId, useMemo } from 'react'
 import { cn } from '@/presentation/design/class-merge'
 import { SearchLucideGlyph } from '@/presentation/design/control-glyphs'
 import {
@@ -17,6 +17,7 @@ import { computeSearchInputRootClasses } from '@/presentation/design/search-inpu
 import { PageSearchPanels } from './page-search-panels'
 import { ENGLISH_WORDS, optionId, type PageSearchWords } from './page-search-words'
 import { usePageSearch, type PageSearchSource } from './use-page-search'
+import type { RecordSearchBoxGroup } from './record-search-box'
 import type { ReactElement } from 'react'
 
 /**
@@ -54,6 +55,10 @@ interface PageSearchIslandProps {
   readonly index?: 'session'
   /** The collection page whose articles alone a session query searches (the docs sidebar). */
   readonly page?: string
+  /** `scope: records`: the tables the reader may read, in group order, each with its heading. */
+  readonly groups?: readonly RecordSearchBoxGroup[]
+  /** `scope: records`: the read notices' words in the page language. */
+  readonly strings?: Readonly<Record<string, string>>
   readonly id?: string
   readonly className?: string
   readonly 'data-testid'?: string
@@ -90,7 +95,32 @@ function useSearchSource(
   )
 }
 
-export default function PageSearchIsland({
+/**
+ * The records box, its own chunk: a box over pages never loads the records
+ * search nor the query runtime it reads through. While it loads, the box the
+ * server drew stays on screen (the island's own fallback).
+ */
+const RecordSearchBox = lazy(() =>
+  import('./record-search-box').then((module) => ({ default: module.RecordSearchBox }))
+)
+
+/** The box the server drew: over records, grouped by table, or over pages. */
+export default function PageSearchIsland(props: PageSearchIslandProps): ReactElement {
+  if (props.groups === undefined) return <PagesSearch {...props} />
+  return (
+    <RecordSearchBox
+      placeholder={props.placeholder ?? 'Search...'}
+      words={props.words ?? ENGLISH_WORDS}
+      groups={props.groups}
+      strings={props.strings}
+      id={props.id}
+      className={props.className}
+      data-testid={props['data-testid']}
+    />
+  )
+}
+
+function PagesSearch({
   placeholder,
   words = ENGLISH_WORDS,
   maxResults,

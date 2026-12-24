@@ -6,6 +6,7 @@
  */
 
 import { MAX_EXPAND_NAMES } from '@/application/use-cases/tables/expand-related-records'
+import { MAX_AGGREGATE_GROUPS } from '@/domain/models/api/tables/aggregate'
 import { paginationRefusal } from '@/presentation/api/runtime/pagination-refusal'
 import { readExpandParam } from './param-parsers'
 import type { Context } from 'hono'
@@ -71,13 +72,25 @@ import type { Context } from 'hono'
 const invalidParam = (c: Context, message: string) =>
   c.json({ success: false, message, code: 'VALIDATION_ERROR' }, 400)
 
+/** The sentence refusing a `groupLimit` that names no whole number of groups the answer carries. */
+const groupLimitRefusal = (raw: string | undefined): string | undefined => {
+  if (raw === undefined || raw === '') return undefined
+  const limit = Number(raw)
+  return Number.isInteger(limit) && limit >= 1 && limit <= MAX_AGGREGATE_GROUPS
+    ? undefined
+    : `Invalid groupLimit: ${raw}. Must be an integer between 1 and ${MAX_AGGREGATE_GROUPS}.`
+}
+
 /**
  * Return a `400` response when `?limit=` or `?offset=` names a page the
  * response contract cannot describe ({@link paginationRefusal}), or
- * `undefined` when both are acceptable.
+ * `?groupLimit=` a number of groups it cannot carry; `undefined` when all are
+ * acceptable.
  */
 export function validatePaginationParams(c: Context) {
-  const refusal = paginationRefusal(c.req.query('limit'), c.req.query('offset'))
+  const refusal =
+    paginationRefusal(c.req.query('limit'), c.req.query('offset')) ??
+    groupLimitRefusal(c.req.query('groupLimit'))
   return refusal === undefined ? undefined : invalidParam(c, refusal)
 }
 

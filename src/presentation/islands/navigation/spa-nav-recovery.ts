@@ -33,14 +33,33 @@ const OFFLINE_NOTICE_SELECTOR = '[data-spa-offline]'
 const RETRY_SELECTOR = '[data-spa-retry]'
 
 /**
+ * Whether this document has already left for sign-in. One ended session can be
+ * reported by several reads at once (a refused read and the re-read it
+ * triggers), and a second navigation started while the first commits aborts
+ * the page load: the document leaves once. A page restored from the
+ * back-forward cache is a new visit, so it may leave again.
+ */
+let leaving = false
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) leaving = false
+  })
+}
+
+/**
  * Leave for the console's sign-in page, carrying `next` — the console path the
  * reader was on or going to. The address is built here and checked by the
- * canonical redirect rule, never taken from the page.
+ * canonical redirect rule, never taken from the page. Only the first call in a
+ * document navigates; the rest are the same ended session reported again.
  */
 export function leaveForSignIn(next: string): void {
+  if (leaving) return
   const signIn = `${resolveMountBasePath()}/login?next=${encodeURIComponent(next)}`
   const target = toSafeRedirectPath(signIn)
-  if (target !== undefined) window.location.assign(target)
+  if (target === undefined) return
+  leaving = true
+  window.location.assign(target)
 }
 
 /**

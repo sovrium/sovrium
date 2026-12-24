@@ -15,10 +15,12 @@
  * imported automation is disabled anyway ([internal ref] A14, bounds 8 and 13).
  */
 
+import { withSeedComments } from '@/application/use-cases/seed/seed-comments-plan'
 import { buildSeedPlan } from '@/application/use-cases/seed/seed-plan'
 import { applyDatabaseMigrations, refuse, requireApp } from '@/cli/commands/app-prelude'
 import { requireAccountPlan, writeRun } from '@/cli/commands/seed'
 import { rethrowCliStop } from '@/cli/runtime/run-command'
+import { instanceZoneId } from '@/domain/models/process-env/timezone'
 import { loadSeedFiles } from './load'
 import { asWritingCommand } from './writing-command'
 
@@ -56,13 +58,19 @@ export const applyImportedSeed = async (
   await applyDatabaseMigrations(app, { authoredTableIds })
   const loaded = await loadSeedFiles(seedDir)
   if (!loaded.ok) return refuse(`Error: seed files could not be read:\n${indent(loaded.errors)}`)
-  const planned = buildSeedPlan({
-    app,
-    files: loaded.files,
-    mode: 'upsert',
-    requestedTables: [],
-    runAt: new Date(),
-  })
+  const runAt = new Date()
+  const planned = withSeedComments(
+    buildSeedPlan({
+      app,
+      files: loaded.files,
+      mode: 'upsert',
+      requestedTables: [],
+      runAt,
+      zone: instanceZoneId(Bun.env),
+    }),
+    loaded.comments,
+    runAt
+  )
   if (!planned.ok) return refuse(`Error: seed data was refused:\n${indent(planned.errors)}`)
   const accountPlan = await requireAccountPlan(app, loaded, planned.plan, undefined)
   // Tells a server running on the database what it wrote (`writing-command.ts`).

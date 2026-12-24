@@ -27,19 +27,28 @@ import pagesReferencesBody from '@/domain/models/app/pages/pages-references.docs
 import pagesRelativeDatesBody from '@/domain/models/app/pages/pages-relative-dates.docs.md' with { type: 'file' }
 import pagesRoutingBody from '@/domain/models/app/pages/pages-routing.docs.md' with { type: 'file' }
 import pagesSingleRecordBody from '@/domain/models/app/pages/pages-single-record.docs.md' with { type: 'file' }
-import { PageParamPropSchema } from '@/domain/models/app/pages/params'
-import { PageQueryPropSchema } from '@/domain/models/app/pages/query'
 import {
   ExternalScriptSchema,
   FeatureConfigSchema,
   InlineScriptSchema,
   ScriptsSchema,
 } from '@/domain/models/app/pages/scripts'
-import { PageWindowSchema } from '@/domain/models/app/pages/window'
+import approvalInboxBody from '@/domain/models/app/system-sources/approval-inbox.docs.md' with { type: 'file' }
+import systemRowTemplatesBody from '@/domain/models/app/system-sources/system-row-templates.docs.md' with { type: 'file' }
 import { SystemSourceSchema } from '@/domain/models/app/system-sources/system-source'
 import systemSourcesBody from '@/domain/models/app/system-sources/system-sources.docs.md' with { type: 'file' }
 import { defineArticle, defineSection } from './define'
 import { contentArticles } from './pages-content'
+import {
+  accessArticles,
+  actionArticles,
+  bindingArticles,
+  detailArticles,
+  recordArticles,
+  referenceArticles,
+  routeArticles,
+} from './pages-details'
+import { consentArticles } from './site-details'
 
 /**
  * Pages — the section manifest.
@@ -60,7 +69,7 @@ export const section = defineSection({
       slug: 'pages-overview',
       title: 'Pages Overview',
       description:
-        'What a page is — the server-rendered component tree, every page property, the `$app.*` tokens and the `requires` capability gate.',
+        'What a page is: a path plus a tree of components drawn on the server, its properties, and the `$app.*` tokens it can print.',
       keywords: [
         'sovrium',
         'pages',
@@ -77,18 +86,14 @@ export const section = defineSection({
       sidebarLabel: 'Pages Overview',
       body: pagesOverviewBody,
       documents: [PageSchema],
-      stories: [
-        'US-ADMIN-DASHBOARD-PAGE-REQUIRES',
-        'US-PAGES-SITEMAP-001',
-        'US-PAGES-SITEMAP-002',
-        'US-PAGES-SITEMAP-003',
-      ],
+      stories: ['US-PAGES-SITEMAP-001', 'US-PAGES-SITEMAP-002', 'US-PAGES-SITEMAP-003'],
     }),
+    ...detailArticles,
     defineArticle({
       slug: 'pages-routing',
       title: 'Routing & Paths',
       description:
-        'How a page path resolves — static routes, dynamic `:param` segments, record detail routes, wildcards, trailing slashes and the language segment.',
+        'How a page path resolves: static routes, dynamic `:param` segments, wildcards, trailing slashes and the language segment.',
       keywords: [
         'sovrium',
         'routing',
@@ -100,19 +105,19 @@ export const section = defineSection({
         'catch-all',
         'trailing slash',
         'language prefix',
-        'redirectToFirst',
       ],
       order: 3004,
       sidebarLabel: 'Routing & Paths',
       body: pagesRoutingBody,
       documents: [],
-      stories: ['US-PAGES-NAVIGATION-REDIRECT-TO-FIRST'],
+      stories: [],
     }),
+    ...routeArticles,
     defineArticle({
       slug: 'pages-data-binding',
       title: 'Data Binding',
       description:
-        'Bind a page or component to a table with `dataSource`: filters, sorts, modes, pagination, route binding, and the channel a publisher and a subscriber share.',
+        'Bind a page or component to a table with `dataSource`: filters, sorts and pagination, and how many rows a list shows.',
       keywords: [
         'sovrium',
         'dataSource',
@@ -123,9 +128,6 @@ export const section = defineSection({
         'mode',
         'single',
         'search',
-        'bindTo',
-        'publishes',
-        '$param',
       ],
       order: 3008,
       sidebarLabel: 'Data Binding',
@@ -135,34 +137,28 @@ export const section = defineSection({
         'US-PAGES-DATA-COMPONENTS-DATA-BINDING-001',
         'US-PAGES-DATA-COMPONENTS-DATA-BINDING-002',
         'US-PAGES-DATA-COMPONENTS-DATA-BINDING-003',
-        'US-PAGES-DATA-COMPONENTS-DATA-BINDING-008',
-        'US-PAGES-DATA-COMPONENTS-DATA-BINDING-ROUTE-PARAM-BEYOND-ROWS',
         'US-PAGES-DATA-COMPONENTS-DATA-BINDING-TABLE-BOUND-LIST',
-        'US-PAGES-DATA-COMPONENTS-DATA-BINDING-TABLE-ROUTE-PARAM',
-        'US-PAGES-DATA-COMPONENTS-DATA-BINDING-VIEW-OR-TABLE',
       ],
     }),
+    ...bindingArticles,
     defineArticle({
       slug: 'pages-single-record',
       title: 'Single Records, Search & Permissions',
       description:
-        'Bind one record with `mode: single`, search as the visitor types with `mode: search`, show attachment files, and what each visitor sees.',
+        'Bind one record to a page with `mode: single`, edit it in place, list its linked records and show its attachment files.',
       keywords: ['sovrium', 'single', 'record page', 'search', 'attachments', 'permissions'],
       order: 3008.5,
       sidebarLabel: 'Single Records & Search',
       body: pagesSingleRecordBody,
       documents: [],
-      stories: [
-        'US-PAGES-DATA-COMPONENTS-DATA-BINDING-004',
-        'US-PAGES-DATA-COMPONENTS-DATA-BINDING-005',
-        'US-PAGES-DATA-COMPONENTS-DATA-BINDING-006',
-      ],
+      stories: ['US-PAGES-DATA-COMPONENTS-DATA-BINDING-004'],
     }),
+    ...recordArticles,
     defineArticle({
       slug: 'pages-references',
       title: 'Page References',
       description:
-        'The references a page resolves, `$record`, `$vars`, `$currentUser`, `$t:` and the browser-side `$session`, plus the `query`, `params` and `window` inputs.',
+        "The values a page's text can name (`$record`, `$vars`, `$currentUser`, `$t:`, `$session`, `$frontmatter`, `$design.colors`) and how each record value prints.",
       keywords: [
         'sovrium',
         '$record',
@@ -178,14 +174,13 @@ export const section = defineSection({
       order: 3009,
       sidebarLabel: 'Page References',
       body: pagesReferencesBody,
-      documents: [PageQueryPropSchema, PageParamPropSchema, PageWindowSchema],
+      documents: [],
       stories: [
-        'US-PAGES-DATA-COMPONENTS-DATA-BINDING-CURRENT-USER-REFERENCES',
-        'US-PAGES-DATA-COMPONENTS-DATA-BINDING-RELATIVE-WINDOW',
         'US-PAGES-DATA-COMPONENTS-RECORD-NULL-SUBSTITUTION',
         'US-PAGES-DATA-COMPONENTS-RECORD-VALUE-FORMATTING',
       ],
     }),
+    ...referenceArticles,
     defineArticle({
       slug: 'system-sources',
       title: 'System Sources',
@@ -198,8 +193,8 @@ export const section = defineSection({
         'dataSource',
         'read endpoint',
         'cursor feed',
-        'row template',
         'rowsKey',
+        'pollIntervalMs',
       ],
       order: 3010,
       sidebarLabel: 'System Sources',
@@ -214,15 +209,40 @@ export const section = defineSection({
         'US-PAGES-DATA-COMPONENTS-DATA-CHART-SYSTEM-SOURCE',
         'US-PAGES-DATA-COMPONENTS-DATA-KPI-SYSTEM-SOURCE',
         'US-PAGES-DATA-COMPONENTS-DATA-TABLE-SYSTEM-SOURCE',
+      ],
+    }),
+    defineArticle({
+      slug: 'system-row-templates',
+      title: 'System Rows in a Template',
+      description:
+        'Draw any layout once per row of a platform endpoint, such as a card per role, filled in on the server as the reader.',
+      keywords: ['sovrium', 'row template', '$record', 'container', 'session webhook'],
+      order: 3010.1,
+      sidebarLabel: 'System Row Templates',
+      body: systemRowTemplatesBody,
+      documents: [],
+      stories: [
         'US-PAGES-DATA-COMPONENTS-PAGE-SYSTEM-RECORD-SSR',
         'US-PAGES-DATA-COMPONENTS-SYSTEM-ROWS-TEMPLATE',
       ],
     }),
     defineArticle({
+      slug: 'approval-inbox',
+      title: 'An Approval Inbox',
+      description:
+        'A page where each approver sees the automation requests waiting for her, with Approve and Reject on each row.',
+      keywords: ['sovrium', 'approvals', 'approval inbox', 'approve', 'reject'],
+      order: 3010.2,
+      sidebarLabel: 'Approval Inbox',
+      body: approvalInboxBody,
+      documents: [],
+      stories: [],
+    }),
+    defineArticle({
       slug: 'pages-relative-dates',
       title: 'Relative Dates',
       description:
-        'Filter on a day or an instant relative to the request — `$today`, `$startOfMonth`, `$now-1h` — resolved on the server for every request.',
+        'Filter on a day or an instant relative to the request (`$today`, `$startOfMonth`, `$now-1h`), resolved on the server for every request.',
       keywords: [
         'sovrium',
         'relative date',
@@ -243,7 +263,7 @@ export const section = defineSection({
       slug: 'pages-layouts-access',
       title: 'Layouts, Sidebars & Access',
       description:
-        'Wrap a page body in a data-bound sidebar with `layout`, gate who may load the page with `access`, and alternate one component on what the caller may do.',
+        'Decide who may load a page with `access`, protect it with a shared password, and wrap its body in a sidebar listing records with `layout`.',
       keywords: [
         'sovrium',
         'layout',
@@ -254,31 +274,24 @@ export const section = defineSection({
         'roles',
         'groups',
         'redirectTo',
-        'capability',
-        'declares',
-        'runtime',
       ],
       order: 3016,
       sidebarLabel: 'Layouts & Access',
       body: pagesLayoutsAccessBody,
       documents: [PageAccessExtendedSchema, PageLayoutSchema],
       stories: [
-        'US-PAGES-ACCESS-COMPONENT-CAPABILITY-GATE',
-        'US-PAGES-ACCESS-COMPONENT-DATA-GATE',
-        'US-PAGES-ACCESS-COMPONENT-DECLARES-GATE',
-        'US-PAGES-ACCESS-COMPONENT-QUERY-GATE',
-        'US-PAGES-ACCESS-COMPONENT-RUNTIME-GATE',
         'US-PAGES-ACCESS-PAGE-ACCESS-CONTROL',
         'US-PAGES-ACCESS-PAGE-RECORD-VISIBILITY',
         'US-PAGES-ACCESS-PUBLISHING',
         'US-PAGES-ACCESS-SCOPED-SIDEBAR',
       ],
     }),
+    ...accessArticles,
     defineArticle({
       slug: 'interactivity-scripts',
       title: 'Scripts',
       description:
-        'A page’s `scripts` block — external dependencies, inline snippets, client-side feature flags and config data — plus the sandboxed `customHTML` component.',
+        'A page’s `scripts` block (external dependencies, inline snippets, client-side feature flags and config data) plus the sandboxed `customHTML` component.',
       keywords: [
         'sovrium',
         'scripts',
@@ -321,6 +334,7 @@ export const section = defineSection({
       documents: [ConsentSchema],
       stories: ['US-PAGES-INTERACTIVITY-CONSENT-BANNER'],
     }),
+    ...consentArticles,
     defineArticle({
       slug: 'interactions',
       title: 'Interactions & Auto-Save',
@@ -365,16 +379,14 @@ export const section = defineSection({
       slug: 'page-actions',
       title: 'Actions & Responses',
       description:
-        'What a button or form does with `action`, what follows with `onSuccess` and `onError`, and how the page shows and refreshes the result.',
+        'What a button or form does with `action`, what follows with `onSuccess` and `onError`, and what the button shows while it runs.',
       keywords: ['sovrium', 'action', 'onSuccess', 'onError', 'toast', 'refetch', 'reload', 'fill'],
       order: 3635,
       sidebarLabel: 'Actions & Responses',
       body: pageActionsBody,
       documents: [],
-      stories: [
-        'US-PAGES-INTERACTIVITY-INTERACTIVE-PATTERNS-ACTION-EFFECTS',
-        'US-PAGES-INTERACTIVITY-INTERACTIVE-PATTERNS-FILL',
-      ],
+      stories: ['US-PAGES-INTERACTIVITY-INTERACTIVE-PATTERNS-ACTION-EFFECTS'],
     }),
+    ...actionArticles,
   ],
 })

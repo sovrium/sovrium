@@ -20,6 +20,7 @@ import {
   bundleManifestSchema,
   type BundleManifest,
 } from './bundle-manifest'
+import { withSharedPublicEntries, withoutSharedFolders } from './bundle-shared-public'
 import { collectStarterEntries } from './bundle-starter-entries'
 import { collectConfigEntries, toEntryPath } from './config-tree-entries'
 import type { BackupIoError } from '@/application/ports/services/backup-workspace'
@@ -39,6 +40,8 @@ export interface BundleRequest {
   /** The static-file directory to carry as `public/`, absolute; `undefined` carries none. */
   readonly publicDirectory: string | undefined
   readonly engineVersion: string
+  /** The app's own environment, which names its data directory. */
+  readonly env: Readonly<Record<string, string | undefined>>
   readonly now: Readonly<Date>
 }
 
@@ -273,9 +276,8 @@ const pageFilesOf = (request: BundleRequest, taken: ReadonlySet<string>) =>
  * The markdown the pages read from disk — every file a `contentDir` matches,
  * every `markdown.file` and every `.md` `source.file` — as `project/<path>`
  * entries, at their path from the config's directory, where `sovrium start`
- * reads them once unpacked. A file that is not there is carried as nothing, as
- * the server renders it; one whose symbolic links resolve outside the project
- * is refused, as an asset is.
+ * reads them once unpacked. A file the server reads as missing is carried as
+ * nothing; one whose links resolve outside the project is refused, as an asset is.
  */
 const collectPageFileEntries = (request: BundleRequest, taken: ReadonlySet<string>) =>
   Effect.gen(function* () {
@@ -285,8 +287,9 @@ const collectPageFileEntries = (request: BundleRequest, taken: ReadonlySet<strin
     const files = yield* pageFilesOf(request, taken)
     const entries = yield* Effect.forEach(files, (file) =>
       Effect.gen(function* () {
-        const absolute = join(projectDir, file.entry.slice('project/'.length))
-        const real = yield* workspace.realPath(absolute)
+        const path = file.entry.slice('project/'.length)
+        if (!(yield* workspace.isPageContent(projectDir, path, request.env))) return []
+        const real = yield* workspace.realPath(join(projectDir, path))
         if (real === undefined) return []
         if (below(realProject, real) === undefined) {
           return yield* new BundleRefusal({
@@ -310,7 +313,7 @@ const collectPageFileEntries = (request: BundleRequest, taken: ReadonlySet<strin
  */
 const collectBundleEntries = (request: BundleRequest) =>
   Effect.gen(function* () {
-    yield* collectConfigEntries(
+    const graph = yield* collectConfigEntries(
       request.configPath,
       'project/',
       (outside, configDir) =>
@@ -319,16 +322,18 @@ const collectBundleEntries = (request: BundleRequest) =>
           guidance: `Move it under ${configDir} and point the $ref at its new path, then run 'sovrium bundle' again.`,
         })
     )
-    const config = {
-      path: BUNDLE_CONFIG_ENTRY,
-      bytes: new TextEncoder().encode(`${JSON.stringify(request.document, undefined, 2)}\n`),
-    }
+    const document = JSON.stringify(withoutSharedFolders(request.document), undefined, 2)
+    const config = { path: BUNDLE_CONFIG_ENTRY, bytes: new TextEncoder().encode(`${document}\n`) }
     const assetEntries = yield* collectAssetEntries(request)
     const pageEntries = yield* collectPageFileEntries(
       request,
       new Set(assetEntries.map((entry) => entry.path))
     )
-    const publicEntries = yield* collectTree(request.publicDirectory, 'public/')
+    const publicEntries = yield* withSharedPublicEntries(
+      yield* collectTree(request.publicDirectory, 'public/'),
+      graph.sharedFolders,
+      (fields) => new BundleRefusal(fields)
+    )
     // `seed/import/` holds the records a migration carried in — personal data,
     // gitignored for that reason — so it never travels in a bundle.
     const seedEntries = (yield* collectTree(

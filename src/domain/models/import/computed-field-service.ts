@@ -189,7 +189,7 @@ const formulaText = (field: CanonicalField): string => {
 
 /** Why a formula is not even tried, when it is not. */
 const untranslatable = (field: CanonicalField, text: string): string | undefined => {
-  if (text === '') return 'The source does not expose the formula text'
+  if (text === '') return 'The import read no formula text for this field'
   return field.options?.['isValid'] === false
     ? 'The source reports the formula as invalid'
     : undefined

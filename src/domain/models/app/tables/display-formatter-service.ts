@@ -137,14 +137,18 @@ function formatTimePart(hours: number, minutes: number, timeFormat: string): str
 }
 
 /**
- * Format a date or datetime value in the effective zone, with optional time
+ * Format a date or datetime value in the effective zone, with optional time.
+ *
+ * A `date` field stores a calendar DAY (with or without `includeTime`), read
+ * back as `YYYY-MM-DD` or as its UTC midnight: it displays as that day in every
+ * zone, never as the evening before west of UTC.
  */
 function formatDateOrDateTime(
   date: Readonly<Date>,
   field: DateField | MomentField,
   timezone: string
 ): string {
-  const parts = zonedParts(date, timezone)
+  const parts = zonedParts(date, field.type === 'date' ? 'UTC' : timezone)
 
   const dateFormat = field.dateFormat ?? 'US'
   const formattedDate = formatDatePart(parts.year, parts.month, parts.day, dateFormat)
@@ -248,6 +252,9 @@ function formatDateFieldResult(
 
   // Timezone metadata: `timezone` echoes the field's declared zone, and
   // `displayTimezone` names the zone `displayValue` was actually rendered in.
+  // A `date` is a day, which is in no zone: its answer names none, not even
+  // the zone it declares (that zone decides a day only when one is written).
+  if (field.type === 'date') return { displayValue }
   return {
     displayValue,
     ...(field.type !== 'time' && field.timeZone ? { timezone: field.timeZone } : {}),

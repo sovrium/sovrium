@@ -8,11 +8,15 @@
 /**
  * What the listener's idle guard (`request-idle-guard.ts`) answers and says
  * when it cuts a request: its timings against Bun's own timeout, the `503` it
- * writes in the handler's place, the one log line, and the error it reports.
+ * writes in the handler's place (the busy page for a page load), the one log
+ * line, and the error it reports.
  */
 
 import { MAX_SILENT_ANSWER_SECONDS } from '@/domain/models/process-env/server-lifecycle'
+import { isPageLoad } from '@/infrastructure/server/admission-classes'
 import { serviceUnavailableBody } from '@/infrastructure/server/api-error-envelope'
+import { busyPageFor, refusedAddressOf } from '@/infrastructure/server/busy-page'
+import type { BusyPageSpeaker } from '@/domain/models/app/languages/busy-page-words-service'
 
 /**
  * How far past the deadline Bun's own timeout is set. Bun counts timeouts in
@@ -80,16 +84,39 @@ export const idleCutMessage = (cut: {
 export const IDLE_CUT_ANSWER_MESSAGE =
   'The server did not answer this request in time. Try again later.'
 
-/** The `503` the server answers in the handler's place. */
-export const idleCutResponse = (guardSeconds: number): Response =>
-  Response.json(serviceUnavailableBody(IDLE_CUT_ANSWER_MESSAGE), {
+/**
+ * The `503` the server answers in `request`'s handler's place: a page load is
+ * answered the busy page the admission line shows (the same for any address,
+ * in the words `speaker` picks from the address's language segment, the
+ * remembered choice and `Accept-Language`), anything
+ * else the API error envelope.
+ */
+export const idleCutResponse = (
+  guardSeconds: number,
+  request: Request,
+  speaker?: BusyPageSpeaker
+): Response => {
+  const seconds = idleGuardTimings(guardSeconds).retryAfterSeconds
+  // The rest of the body is never read: the socket closes as soon as the answer is written.
+  const closing = { Connection: 'close' }
+  const url = refusedAddressOf(request.url)
+  if (isPageLoad(request.method, url.pathname)) {
+    const words = speaker?.({
+      path: url.pathname,
+      cookie: request.headers.get('cookie'),
+      acceptLanguage: request.headers.get('accept-language'),
+    })
+    const page = busyPageFor(url, request.headers.get('cookie'), seconds, words)
+    return new Response(page.html, {
+      status: 503,
+      headers: { ...page.headers, ...closing, 'Content-Type': 'text/html; charset=UTF-8' },
+    })
+  }
+  return Response.json(serviceUnavailableBody(IDLE_CUT_ANSWER_MESSAGE), {
     status: 503,
-    headers: {
-      'Retry-After': String(idleGuardTimings(guardSeconds).retryAfterSeconds),
-      // The rest of the body is never read: the socket closes as soon as the answer is written.
-      Connection: 'close',
-    },
+    headers: { 'Retry-After': String(seconds), ...closing },
   })
+}
 
 /**
  * The error a cut is reported as: it names the limit that fired (the idle

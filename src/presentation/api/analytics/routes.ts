@@ -361,9 +361,7 @@ function handleEvents(c: Context, config: AnalyticsRouteConfig): Promise<Respons
 
         const params = parseEventsQuery(c)
         if (params._tag === 'invalid') {
-          return validationError(c, [
-            { field: params.param, message: `Invalid ${params.param} parameter` },
-          ])
+          return validationError(c, [{ field: params.param, message: params.message }])
         }
 
         const result = yield* readEvents(config.appName, params, config.profile).pipe(Effect.result)

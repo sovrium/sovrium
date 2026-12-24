@@ -9,6 +9,7 @@ import { Effect, Ref } from 'effect'
 import { AfterCommit, afterCommit } from '@/application/ports/contracts/after-commit'
 import { LinkPreviewReader } from '@/application/ports/services/link-preview-reader'
 import {
+  AnnouncedAsBursts,
   CommittedRowChanges,
   RecordChangeFeed,
   SheetColumns,
@@ -106,7 +107,7 @@ const toAnnounced = (app: App, change: CommittedRowChange): AnnouncedRowChange =
  * The mutation echo a write's events carry: its id and the session that made
  * it, or none for a write that sent no id or was made by a visitor.
  */
-const echoOf = (write: WriteContextShape): MutationEcho | undefined => {
+export const echoOf = (write: WriteContextShape): MutationEcho | undefined => {
   const sessionId = write.writerSessionId()
   return write.mutationId === undefined || sessionId === undefined
     ? undefined
@@ -154,7 +155,8 @@ const scopeGenerationsOf = (app: App | undefined): Effect.Effect<ScopeGeneration
 const announceReported = (
   app: App | undefined,
   reported: readonly CommittedRowChange[],
-  generations: ScopeGenerations
+  generations: ScopeGenerations,
+  burst: boolean
 ): Effect.Effect<void> =>
   app === undefined || reported.length === 0
     ? Effect.void
@@ -167,7 +169,9 @@ const announceReported = (
         // still before the change is published and before the answer leaves.
         yield* generations.bumpReported
         const reached = yield* generations.reached
-        yield* feed.announce({ appId: app.name, changes, echo: echoOf(write) })
+        // An automation run's write is merged with its burst's; the receipt below is at once.
+        const merged = burst ? { burst: true } : {}
+        yield* feed.announce({ appId: app.name, changes, echo: echoOf(write), ...merged })
         yield* write.noteWritten(
           changes.map((change) => ({
             ...change,
@@ -319,6 +323,8 @@ export const announceRecordWrites =
       // from inside the write, and it is read once the write is over.
       const reported = yield* Ref.make<readonly CommittedRowChange[]>([])
       const generations = yield* scopeGenerationsOf(app)
+      // Read as the scope opens: the announcement runs after the commit, on its runner's services.
+      const burst = yield* AnnouncedAsBursts
       const collector: RowChangeCollector = {
         active: true,
         // The rows' tables move FIRST once they are committed: at once (a
@@ -343,7 +349,7 @@ export const announceRecordWrites =
         // Announced once the rows are committed: at once, or after the enclosing unit's commit.
         Effect.onExit(() =>
           Effect.flatMap(Ref.get(reported), (rows) =>
-            afterCommit(announceReported(app, rows, generations))
+            afterCommit(announceReported(app, rows, generations, burst))
           )
         )
       )

@@ -63,6 +63,8 @@ interface GuardedErasureSteps {
 export type ErasedApp = AdminRoleResolvable & {
   readonly name: string
   readonly forms?: ErasedForms
+  /** The administrator removing the account, when one is: the trail names her as the actor. */
+  readonly erasedBy?: string
 }
 
 /**

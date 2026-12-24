@@ -67,6 +67,7 @@ import { developerPages } from './config/pages/developers/developer-pages'
 import env from './config/pages/env'
 import forgotPassword from './config/pages/forgot-password'
 import gdpr from './config/pages/gdpr'
+import { glossaryPage } from './config/pages/glossary'
 import home from './config/pages/home'
 import internalError from './config/pages/internal-error'
 import login from './config/pages/login'
@@ -188,6 +189,8 @@ export default {
     // `page.query` needs a closed `enum` it could never be given — so the
     // document is a path segment. The reasoning is at the top of the module.
     ...decisionPages,
+    // The glossary register: the words the app was taught, read-only.
+    glossaryPage,
     ...developerPages,
     ...dataPages,
     ...designSystemPages,

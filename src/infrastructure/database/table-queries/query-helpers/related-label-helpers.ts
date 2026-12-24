@@ -67,7 +67,12 @@ export type RelatedLabelMap = Record<string, Record<string, string>>
 const relatedLabelKey = (relatedTable: string, displayField: string): string =>
   `${relatedTable}.${displayField}`
 
-/** SELECT the id/label pairs for one related table. */
+/**
+ * SELECT the id/label pairs for one related table, live rows only: a record in
+ * the trash names nobody, whatever the listed table's `includeDeleted`, so its
+ * key keeps its identifier as a key whose record does not exist does. Every
+ * table carries the intrinsic `deleted_at` column.
+ */
 const readLabelRows = (
   { client: db, dialect }: DatabaseService,
   request: RelatedLabelRequest
@@ -80,7 +85,7 @@ const readLabelRows = (
   return executeRawOn(
     dialect.kind,
     db,
-    sql`SELECT id AS related_id, ${sql.identifier(request.displayField)} AS label FROM ${tableIdentifier(request.relatedTable)} WHERE id IN (${idList})`
+    sql`SELECT id AS related_id, ${sql.identifier(request.displayField)} AS label FROM ${tableIdentifier(request.relatedTable)} WHERE id IN (${idList}) AND ${sql.identifier('deleted_at')} IS NULL`
   )
 }
 

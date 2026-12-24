@@ -18,12 +18,14 @@ import { callerFieldReaderOf } from '@/domain/models/app/tables/field-read-filte
 import { logError } from '@/infrastructure/logging/logger'
 import { pageEndpointReadersOf } from '@/presentation/api/runtime/page-endpoint-readers'
 import { watchPageRead } from '@/presentation/api/runtime/page-read-failure'
+import { readRequestQuery } from '@/presentation/api/runtime/request-query'
 import { stampRequestId } from '@/presentation/render/page/render-error-pages'
 import { resolveRequestBaseUrl } from '../runtime/request-origin'
 import type { HonoAppConfig } from '../../../application/ports/contracts/hono-app-config'
 import type { EmbeddedAppMount } from '@/application/ports/contracts/embedded-app-mount'
 import type { BoundRecordOperator } from '@/application/ports/services/bound-record-operator'
 import type { PageRenderResult } from '@/application/ports/services/page-renderer'
+import type { ComponentFrame } from '@/application/use-cases/design/component-frame'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 import type { Context } from 'hono'
@@ -43,6 +45,20 @@ export const mountedPreferredLanguage = (
 ): string | undefined =>
   resolvePreferredLanguage(scopedApp.languages, session?.language) ??
   resolvePreferredLanguage(scopedApp.languages, getCookie(c, LANGUAGE_PREFERENCE_COOKIE))
+
+/**
+ * The options a component's frame is rendered with: the request's own query
+ * under the frame's (the frame's sample values win), on this request's origin,
+ * with sample readers only, so nothing of the instance is read.
+ */
+export const componentFrameRenderOptions = (
+  c: Context,
+  frame: ComponentFrame
+): MountedRenderOptions => ({
+  requestQuery: { ...readRequestQuery(c), ...frame.requestQuery },
+  requestOrigin: resolveRequestBaseUrl(c),
+  specimen: true,
+})
 
 /** Everything a mounted page's render options are derived from. */
 export interface MountedRenderOptionsInput {
@@ -75,7 +91,7 @@ export const mountedRenderOptions = ({
   session,
   preferredLanguage,
 }: MountedRenderOptionsInput): MountedRenderOptions => ({
-  requestQuery: c.req.query(),
+  requestQuery: readRequestQuery(c),
   requestOrigin: resolveRequestBaseUrl(c),
   // The browser's cookies, as unmounted routes pass them (a folded sidebar).
   cookies: getCookie(c),

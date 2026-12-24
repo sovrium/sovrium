@@ -40,6 +40,7 @@ const closeListenerClient = (sql: SQL): Effect.Effect<void> =>
 /** The foreign writes of a process that hears nothing: no kept answer is ever trusted. */
 const HEARS_NOTHING: ForeignWritesShape = {
   catchUp: Effect.succeed<ForeignWritesVerdict>('unknown'),
+  catchUpWithin: () => Effect.succeed<ForeignWritesVerdict>('unknown'),
   admitWrite: Effect.succeed(true),
 }
 
@@ -53,7 +54,7 @@ const presenceOver = (
   handles: Omit<ServerPresenceHandles, 'pool' | 'rest' | 'stopping'>
 ): Effect.Effect<ServerPresence, never, Scope.Scope> =>
   Effect.gen(function* () {
-    const voice = makeServerVoice({ pool, mayKeepOne: requestPoolSize() >= 2 })
+    const voice = makeServerVoice({ pool, connections: requestPoolSize() })
     const generation = dbClientGeneration()
     // Its pool is closed, or another took its place: when the server stops,
     // when a process re-points its client, or when the client is rebuilt.

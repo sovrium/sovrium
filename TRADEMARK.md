@@ -65,6 +65,10 @@ Use of the Sovrium trademark in commercial contexts requires explicit permission
 
 Contact: **license@sovrium.com**
 
+## Third-party trademarks
+
+Product names such as Airtable, Notion or Zapier are trademarks of their respective owners. Sovrium is not affiliated with, endorsed by or sponsored by them; the names are used only to identify the products Sovrium can replace or import data from.
+
 ## Legal Structure
 
 ```

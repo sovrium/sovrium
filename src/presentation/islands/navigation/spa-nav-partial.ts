@@ -75,6 +75,13 @@ export interface PartialAnswer {
    * completes, and resolves with the whole answer. Absent from an answer whole.
    */
   readonly rest?: (onPart: (html: string) => void) => Promise<string>
+  /**
+   * When this partial was asked for (`Date.now()`): a write the page saw
+   * answered after it may be missing from the answers its data block carries,
+   * so the block seeds no island then (`seed-page-data.ts`). Absent from a
+   * static host's document, which no write reaches.
+   */
+  readonly asked?: number
 }
 
 /** A partial, or the URL a full navigation should load instead. */
@@ -142,7 +149,11 @@ const adoptedDocument = async (
     : undefined
 
 /** A partial answer: its body, and what its headers say about the document around it. */
-const partialAnswerOf = async (response: Response, url: string): Promise<PartialAnswer> => ({
+const partialAnswerOf = async (
+  response: Response,
+  url: string,
+  asked: number
+): Promise<PartialAnswer> => ({
   html: await response.text(),
   url,
   title: response.headers.get(TITLE_HEADER) ?? undefined,
@@ -150,6 +161,7 @@ const partialAnswerOf = async (response: Response, url: string): Promise<Partial
   needsClient: response.headers.get(NEEDS_CLIENT_HEADER) === '1',
   reader: response.headers.get(READER_HEADER) ?? '',
   noStore: /no-store/i.test(response.headers.get('Cache-Control') ?? ''),
+  asked,
 })
 
 /**
@@ -168,6 +180,7 @@ export async function fetchPartial(
   signal: AbortSignal | undefined,
   options: FetchPartialOptions = {}
 ): Promise<FetchedPartial> {
+  const asked = Date.now()
   try {
     const response = await fetch(url, { headers: requestHeaders(options), signal })
     // Falls back to the requested URL when the response exposes no `url` (defensive).
@@ -178,7 +191,7 @@ export async function fetchPartial(
     if (!response.ok || !isEchoedPartial(response)) {
       return declinedPartial(response, response.redirected ? finalUrl : url)
     }
-    return { ok: true, answer: await partialAnswerOf(response, finalUrl) }
+    return { ok: true, answer: await partialAnswerOf(response, finalUrl, asked) }
   } catch {
     // A rejected fetch that was not ABORTED never reached the server: the
     // reader is offline (or the server is), which a full navigation would turn

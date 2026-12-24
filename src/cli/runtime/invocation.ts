@@ -16,6 +16,7 @@ import { Effect } from 'effect'
 import { renderLine } from '@/infrastructure/logging/cli-output'
 import { getCommandHelp } from './command-help'
 import { failIfCrashInjected } from './fault-injection'
+import { flagNameOf } from './flag-name'
 import { findUnknownFlag } from './flag-vocabulary'
 import {
   CliRefusal,
@@ -79,7 +80,7 @@ const unknownFlagRefusal = (
   // `import` refuses a token on the command line itself, naming the variable to use.
   if (parsed.command === 'import' && /^--token(?:=|$)/.test(unknownFlag)) return undefined
   return new CliRefusal({
-    headline: `Unknown flag "${unknownFlag}".`,
+    headline: `Unknown flag "${flagNameOf(unknownFlag)}".`,
     guidance: "Run 'sovrium --help' to list the accepted flags.",
   })
 }

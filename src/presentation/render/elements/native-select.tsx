@@ -88,10 +88,18 @@ function renderNativeSelectIcon(): ReactElement {
 }
 
 /** shadcn/ui `NativeSelect`: the wrapper carrying the size, the `<select>`, its chevron. */
-function renderNativeSelectFrame(children: ReactNode, listbox = false): ReactElement {
+function renderNativeSelectFrame(
+  children: ReactNode,
+  listbox = false,
+  rootClassName?: string
+): ReactElement {
   return (
     <div
-      className={computeNativeSelectWrapperClasses()}
+      className={
+        rootClassName === undefined
+          ? computeNativeSelectWrapperClasses()
+          : cn(computeNativeSelectWrapperClasses(), rootClassName)
+      }
       data-slot="native-select-wrapper"
       data-size="default"
     >
@@ -167,7 +175,9 @@ export function renderSsrSelectPlaceholder(props: NativeSelectProps): ReactEleme
         str(props.placeholder),
         computeNativeSelectOptionClasses()
       )}
-    </select>
+    </select>,
+    false,
+    str(props.className)
   )
 }
 

@@ -118,9 +118,10 @@ const seedAddress = (
 const fetchAggregations = async (
   table: string,
   view: string | undefined,
-  query: Readonly<Record<string, string>>
+  query: Readonly<Record<string, string>>,
+  signal: AbortSignal
 ): Promise<AggregateAnswer | undefined> => {
-  const res = await fetchBatchedRead(figureAddress(table, view, query))
+  const res = await fetchBatchedRead(figureAddress(table, view, query), signal)
   // A KPI on a public page read by a signed-out visitor keeps its label with a
   // neutral figure rather than an error region.
   if (res.status === 401 || res.status === 403) return undefined
@@ -187,8 +188,10 @@ export function useKpiAggregate(
     meta: figureReads(dataSource),
     enabled: table !== undefined && shared.ready,
     retry: retryFaultsOnly,
-    queryFn: () =>
-      table === undefined ? Promise.resolve(undefined) : fetchAggregations(table, view, query),
+    queryFn: ({ signal }) =>
+      table === undefined
+        ? Promise.resolve(undefined)
+        : fetchAggregations(table, view, query, signal),
     select: (answer: AggregateAnswer | undefined) => figureOf(answer, aggregate),
     // The page's data block first (the plan answered this figure); else the
     // figure the server drew, when it drew one.

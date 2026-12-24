@@ -32,6 +32,8 @@ export interface StepRoot {
   /** What it is: "automation", "action template". */
   readonly noun: 'automation' | 'action template'
   readonly steps: readonly ReachedStep[]
+  /** The automation or template as written. */
+  readonly written: RawRecord
   /** Why anyone may start it, worded for a refusal, or `undefined` when only the team may. */
   readonly openReason: () => string | undefined
 }
@@ -60,12 +62,14 @@ export const stepRootsOf = (
     label: `automation '${String(automation['name'] ?? '(unnamed)')}'`,
     noun: 'automation',
     steps: walker.fromAutomation(automation),
+    written: automation,
     openReason: () => openTriggerReasonOf(config, automation),
   }))
   const templates = listOf(config, 'actions').map((template): StepRoot => ({
     label: `action template '${String(template['name'] ?? '(unnamed)')}'`,
     noun: 'action template',
     steps: walker.fromTemplate(template),
+    written: template,
     openReason: () => undefined,
   }))
   return [...automations, ...templates].filter((root) =>

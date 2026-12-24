@@ -115,7 +115,7 @@ const nextWindow = (page: Json, status: Json, position: QueryPosition): QuerySte
     return {
       kind: 'stuck',
       reason:
-        'more than 10,000 rows of one data source share a creation time, which Notion cannot page past',
+        "more than 10,000 rows of one data source share a creation time, and Notion's API returns at most 10,000 rows per query, so the import cannot page past them",
     }
   }
   return { kind: 'next', position: { after: last } }

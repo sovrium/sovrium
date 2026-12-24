@@ -120,7 +120,7 @@ const viewConditionsFor = (input: {
   if (input.withFormAuthority !== true && !viewReadAdmits(app, related, view, caller))
     return undefined
   return viewFilterConditions(
-    viewFiltersForReader(view.filters, facts.reader, facts.clock, related.fields)
+    viewFiltersForReader(view.filters, facts.reader, facts.clock, related)
   )
 }
 
@@ -150,7 +150,7 @@ export const offeredConditionsFor = (input: {
       ? undefined
       : withRecordValues(withCurrentUserAsId(selection.filter), record, typeOfIn(app, tableName))
   const own = viewFilterConditions(
-    viewFiltersForReader(ownFilter, facts.reader, facts.clock, related.fields)
+    viewFiltersForReader(ownFilter, facts.reader, facts.clock, { fields: related.fields })
   )
   const viewOwn = viewConditionsFor(input)
   if (viewOwn === undefined) return undefined

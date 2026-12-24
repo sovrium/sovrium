@@ -17,7 +17,11 @@ import {
   lazyImportStartupSummary,
 } from '@/cli/runtime/lazy-modules'
 import { stopCommand } from '@/cli/runtime/run-command'
-import { formatConfigRejection, isConfigRejectedError } from '@/domain/errors/config-rejected'
+import {
+  ConfigRejectedError,
+  formatConfigRejection,
+  isConfigRejectedError,
+} from '@/domain/errors/config-rejected'
 import { isEngineFailureError } from '@/domain/errors/engine-failure-error'
 import { composePublishedOrigin } from '@/domain/kernel/url/published-origin'
 import { printStderr } from '@/infrastructure/logging/cli-output'
@@ -152,6 +156,30 @@ const resolveBuildPublicDir = (
 }
 
 /**
+ * The `public/` folders of the folders the config lists under
+ * `sharedFolders`, copied before the app's own; none when static files are
+ * switched off (`--no-publicDir`, `SOVRIUM_PUBLIC_DIR=none`), as `sovrium
+ * start` serves none of them then.
+ *
+ * @throws ConfigRejectedError when two listed folders serve one path, naming both files
+ */
+const resolveSharedPublicDirs = async (
+  configFile: string | undefined,
+  sharedFolders: ReadonlyArray<string> | undefined,
+  publicDirFlag: string | false | undefined,
+  envPublicDir: string | undefined
+): Promise<readonly string[]> => {
+  if (configFile === undefined || publicDirFlag === false || isPublicDirOptOut(envPublicDir)) {
+    return []
+  }
+  const { sharedPublicLayers } = await import('@/infrastructure/config/shared-folders')
+  const layers = await sharedPublicLayers(configFile, sharedFolders).catch((error: unknown) => {
+    throw new ConfigRejectedError(error instanceof Error ? error.message : String(error))
+  })
+  return layers.map((layer) => layer.directory)
+}
+
+/**
  * Format the `Public directory: <path>` line for the build banner, but ONLY
  * when the resolved dir is a real directory on disk — mirrors
  * `collectPublicDirPhases` in server mode so both banners stay silent on the
@@ -191,6 +219,41 @@ const exitOnBuildFailure = (
 }
 
 /**
+ * The build's options: the output folder, the app's public folder and the
+ * listed shared folders' `public/`.
+ *
+ * `publicDir === false` is the `--no-publicDir` opt-out from dispatch. For
+ * build, that flag does NOT drive the legacy outputDir override (it would be
+ * a footgun); fall back to env / default like an unset flag.
+ */
+const resolveBuildOptions = async (
+  envOptions: GenerateStaticOptions,
+  config: {
+    readonly configFile: string | undefined
+    readonly sharedFolders: ReadonlyArray<string> | undefined
+  },
+  publicDir: string | false | undefined
+) => {
+  const { configFile } = config
+  const defaultOutputDir = configFile ? join(dirname(configFile), 'dist') : './dist'
+  const outputOverride = publicDir === false ? undefined : publicDir
+  const resolvedPublicDir = resolveBuildPublicDir(configFile, publicDir, envOptions.publicDir)
+  const sharedPublicDirs = await resolveSharedPublicDirs(
+    configFile,
+    config.sharedFolders,
+    publicDir,
+    envOptions.publicDir
+  )
+  const options: GenerateStaticOptions = {
+    ...envOptions,
+    outputDir: outputOverride || envOptions.outputDir || defaultOutputDir,
+    ...(resolvedPublicDir && { publicDir: resolvedPublicDir }),
+    ...(sharedPublicDirs.length > 0 && { sharedPublicDirs }),
+  }
+  return { options, resolvedPublicDir }
+}
+
+/**
  * Handle the 'build' command.
  *
  * NOTE: the second arg is named `publicDir` because dispatch threads
@@ -219,17 +282,11 @@ export const handleBuildCommand = async (
   // one does, or `sovrium build` beside an `app.yaml` silently ships no assets.
   // Deprecated keys still decode, so only a walk of the raw config sees them.
   const { app, configFile } = warnDeprecatedKeys(await resolveAppSchema('build', filePath))
-  const defaultOutputDir = configFile ? join(dirname(configFile), 'dist') : './dist'
-  // `publicDir === false` is the `--no-publicDir` opt-out from dispatch. For
-  // build, that flag does NOT drive the legacy outputDir override (it would be
-  // a footgun); fall back to env / default like an unset flag.
-  const outputOverride = publicDir === false ? undefined : publicDir
-  const resolvedPublicDir = resolveBuildPublicDir(configFile, publicDir, envOptions.publicDir)
-  const options = {
-    ...envOptions,
-    outputDir: outputOverride || envOptions.outputDir || defaultOutputDir,
-    ...(resolvedPublicDir && { publicDir: resolvedPublicDir }),
-  }
+  const { options, resolvedPublicDir } = await resolveBuildOptions(
+    envOptions,
+    { configFile, sharedFolders: app.sharedFolders },
+    publicDir
+  ).catch((error: unknown) => exitOnBuildFailure(error, logError))
 
   // Build the static site, timing it for the "Generated N files in Xs" phase.
   const startedAt = Date.now()

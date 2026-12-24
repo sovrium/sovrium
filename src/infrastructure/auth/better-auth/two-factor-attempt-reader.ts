@@ -22,6 +22,7 @@ import { authVerificationsTable } from '@/infrastructure/database/drizzle/dialec
 import { logError } from '@/infrastructure/logging/logger'
 import { isTransportRelaxed } from '@/infrastructure/process/security-posture'
 import { destinationIdentifier, TWO_FACTOR_COOKIE } from './two-factor-attempt-keys'
+import { storedVerificationIdentifier } from './verification-storage'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 
 /** The two-step attempt a request carries, as a code page reads it. */
@@ -92,12 +93,22 @@ export const verifiedAttemptId = async (
   return (await signs(id, signature, secret)) ? id : undefined
 }
 
-/** The rows of attempt `id` and of its kept destination, unexpired ones only. */
+/**
+ * The rows of attempt `id` and of its kept destination, unexpired ones only,
+ * each named by the identifier the library was handed (it stores them hashed,
+ * `verification-storage.ts`).
+ */
 const liveRows = async (
   db: PortableDb,
   id: string
 ): Promise<readonly { readonly identifier: string; readonly value: string }[]> => {
   const verifications = authVerificationsTable()
+  const named = new Map(
+    [id, destinationIdentifier(id)].map((identifier) => [
+      storedVerificationIdentifier(identifier),
+      identifier,
+    ])
+  )
   const rows = await db
     .select({
       identifier: verifications.identifier,
@@ -105,11 +116,11 @@ const liveRows = async (
       expiresAt: verifications.expiresAt,
     })
     .from(verifications)
-    .where(
-      or(eq(verifications.identifier, id), eq(verifications.identifier, destinationIdentifier(id)))
-    )
+    .where(or(...[...named.keys()].map((stored) => eq(verifications.identifier, stored))))
   const now = Date.now()
-  return rows.filter((row) => new Date(row.expiresAt).getTime() > now)
+  return rows
+    .filter((row) => new Date(row.expiresAt).getTime() > now)
+    .map((row) => ({ identifier: named.get(row.identifier) ?? row.identifier, value: row.value }))
 }
 
 /**

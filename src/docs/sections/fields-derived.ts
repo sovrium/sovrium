@@ -18,6 +18,7 @@ import {
   SheetFieldSchema,
 } from '@/domain/models/app/tables/fields/field-types/advanced'
 import buttonFieldsBody from '@/domain/models/app/tables/fields/field-types/advanced/button-fields.docs.md' with { type: 'file' }
+import buttonLinksBody from '@/domain/models/app/tables/fields/field-types/advanced/button-links.docs.md' with { type: 'file' }
 import computedFieldsBody from '@/domain/models/app/tables/fields/field-types/advanced/computed-fields.docs.md' with { type: 'file' }
 import formulaFieldsBody from '@/domain/models/app/tables/fields/field-types/advanced/formula-fields.docs.md' with { type: 'file' }
 import formulaFunctionsBody from '@/domain/models/app/tables/fields/field-types/advanced/formula-functions.docs.md' with { type: 'file' }
@@ -32,6 +33,7 @@ import {
   AiTranslateFieldSchema,
 } from '@/domain/models/app/tables/fields/field-types/ai'
 import aiReviewBody from '@/domain/models/app/tables/fields/field-types/ai/ai-review.docs.md' with { type: 'file' }
+import aiStatusBody from '@/domain/models/app/tables/fields/field-types/ai/ai-status.docs.md' with { type: 'file' }
 import aiFieldsBody from '@/domain/models/app/tables/fields/field-types/ai/ai.docs.md' with { type: 'file' }
 import { defineArticle } from './define'
 import type { DocArticle } from './define'
@@ -50,7 +52,7 @@ export const derivedFieldArticles: readonly DocArticle[] = [
     slug: 'formula-fields',
     title: 'Formula Fields',
     description:
-      'A column computed from an expression over the record’s other fields — and the display properties that decide how the result reads.',
+      "A column computed from an expression over the record's other fields, and the display properties that decide how the result reads.",
     keywords: [
       'sovrium',
       'formula field',
@@ -108,7 +110,7 @@ export const derivedFieldArticles: readonly DocArticle[] = [
     slug: 'computed-fields',
     title: 'Count & Autonumber Fields',
     description:
-      'Two columns the engine fills in — a count of related records, and a sequence the database allocates.',
+      'Two columns the engine fills in: a count of related records, and a sequence the database allocates.',
     keywords: [
       'sovrium',
       'count field',
@@ -127,7 +129,7 @@ export const derivedFieldArticles: readonly DocArticle[] = [
     slug: 'button-fields',
     title: 'Button Fields',
     description:
-      'A column that is a control rather than a value — it opens a URL or runs an automation, and can be shown on some records only.',
+      "A column that is a control rather than a value: it opens a URL, runs an automation or opens the record's call, and can be shown on some records only.",
     keywords: ['sovrium', 'button field', 'action', 'automation', 'visibleWhen', 'record action'],
     order: 2282,
     sidebarLabel: 'Button Fields',
@@ -136,10 +138,22 @@ export const derivedFieldArticles: readonly DocArticle[] = [
     stories: ['US-DESIGN-SYSTEM-FIELD-TYPES-ADVANCED', 'US-TABLES-FIELD-TYPES-ADVANCED-BUTTON'],
   }),
   defineArticle({
+    slug: 'button-links',
+    title: 'Button Links and Calls',
+    description:
+      "A button that opens an address naming its record (a page, a site, an email or a phone call), or the record's video call.",
+    keywords: ['sovrium', 'button', 'url', 'mailto', 'tel', 'call', 'VIDEO_ROOM_URL'],
+    order: 2283,
+    sidebarLabel: 'Button Links',
+    body: buttonLinksBody,
+    documents: [],
+    stories: [],
+  }),
+  defineArticle({
     slug: 'structured-fields',
     title: 'Structured Fields',
     description:
-      'Six field types holding a value with more shape than a string or a number — nested data, lists, spreadsheets, colours, source code and coordinates.',
+      'Six field types holding a value with more shape than a string or a number: nested data, lists, spreadsheets, colours, source code and coordinates.',
     keywords: [
       'sovrium',
       'json field',
@@ -176,7 +190,7 @@ export const derivedFieldArticles: readonly DocArticle[] = [
     slug: 'ai-fields',
     title: 'AI Fields',
     description:
-      'The seven AI field types (ai-generate, ai-summary, ai-categorize, ai-extract, ai-sentiment, ai-tag, ai-translate) that compute a value from other fields.',
+      'The seven AI field types, from ai-generate to ai-translate, that compute a value from other fields with a language model.',
     keywords: [
       'sovrium',
       'ai fields',
@@ -213,6 +227,27 @@ export const derivedFieldArticles: readonly DocArticle[] = [
       'US-TABLES-FIELD-TYPES-AI-AI-TAG',
       'US-TABLES-FIELD-TYPES-AI-AI-TRANSLATE',
     ],
+  }),
+  defineArticle({
+    slug: 'ai-field-status',
+    title: 'AI Field Status and Refinement',
+    description:
+      "How an AI field's value arrives: a local value at once, a model's answer later, and the status that says which one a record holds.",
+    keywords: [
+      'sovrium',
+      'ai fields',
+      '_aiCompute',
+      'refined',
+      'pending',
+      'failed',
+      'skipped',
+      'computeOn',
+    ],
+    order: 2291,
+    sidebarLabel: 'AI Field Status',
+    body: aiStatusBody,
+    documents: [],
+    stories: [],
   }),
   defineArticle({
     slug: 'ai-field-review',

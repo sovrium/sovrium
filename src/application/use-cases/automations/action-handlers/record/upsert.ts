@@ -19,7 +19,13 @@ import {
 } from '@/domain/models/app/tables/authorship-fields'
 import { storedValuesIn } from '@/domain/models/app/tables/user-list-field-service'
 import { buildSyntheticSession } from '../../build-guest-session'
-import { actionAttributes, findOptionViolationMessage, recordProp, stringProp } from '../shared'
+import {
+  actionAttributes,
+  findOptionViolationMessage,
+  recordProp,
+  stringProp,
+  tableProp,
+} from '../shared'
 import { admitAttachments } from './attachment-gate'
 import { callerRefusal, runLinkReader, updatesOf } from './caller-gate'
 import { createAndAnnounce, recordEventLoopRefusal, updateAndAnnounce } from './events'
@@ -115,7 +121,7 @@ const upsertWrites = (
 export const handleRecordUpsert: ActionHandler = (action, app, automation, runContext) =>
   Effect.gen(function* () {
     const props = (action['props'] as Record<string, unknown> | undefined) ?? {}
-    const tableName = stringProp(props, 'table')
+    const tableName = tableProp(props)
     const data = recordProp(props, 'data') ?? recordProp(props, 'fields') ?? {}
 
     if (!tableName) {

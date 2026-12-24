@@ -36,24 +36,38 @@ const automationRunSteps = resolveDialectSchema(stepsPg, stepsSqlite)
 /** The id of a read model's registry row when none was made before: one per name. */
 const registryIdOf = (name: string): string => `read-model:${name}`
 
-/**
- * The registry row a read model's runs are listed under: the one its name
- * already has, else the one made now under a primary key derived from the
- * name, so two first failures at once make one row, never two.
- */
-const registryRowOf = async (db: PortableDb, name: string): Promise<string> => {
-  const [existing] = await db
+/** The id of the definition row a name has, if any. */
+const definitionIdByName = async (db: PortableDb, name: string): Promise<string | undefined> => {
+  const [row] = await db
     .select({ id: automationDefinitions.id })
     .from(automationDefinitions)
     .where(eq(automationDefinitions.name, name))
     .limit(1)
-  if (existing !== undefined) return existing.id
-  const id = registryIdOf(name)
-  await db
+  return row?.id
+}
+
+/**
+ * The registry row a read model's runs are listed under: the one its name
+ * already has, else the one made now. The name is unique, so two first
+ * failures at once make one row, never two: the one whose insert lands
+ * returns it, the other reads it back.
+ */
+const registryRowOf = async (db: PortableDb, name: string): Promise<string> => {
+  const existing = await definitionIdByName(db, name)
+  if (existing !== undefined) return existing
+  const [made] = await db
     .insert(automationDefinitions)
-    .values({ id, name, trigger: { type: 'manual' }, actions: [], enabled: true })
+    .values({
+      id: registryIdOf(name),
+      name,
+      trigger: { type: 'manual' },
+      actions: [],
+      enabled: true,
+    })
     .onConflictDoNothing()
-  return id
+    .returning({ id: automationDefinitions.id })
+  // Else made at the same instant by another first failure, or by the automation of that name.
+  return made?.id ?? (await definitionIdByName(db, name)) ?? registryIdOf(name)
 }
 
 /** Keep the failure, or add it to the run its kind kept this hour; its step only with a new run. */

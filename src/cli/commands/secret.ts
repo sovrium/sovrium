@@ -39,7 +39,7 @@
 import { randomBytes } from 'node:crypto'
 import { chmodSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { stopCommand } from '@/cli/runtime/run-command'
+import { stopCommand, type CommandArgs } from '@/cli/runtime/run-command'
 import { defaultEncryptionKeyPath } from '@/domain/models/process-env/data-dir'
 import {
   ensurePrivateDirectory,
@@ -180,13 +180,18 @@ const handleAdoptCommand = (): void => {
 /**
  * Handle the 'secret' command - dispatch to the 'generate' / 'adopt' verbs.
  */
-export const handleSecretCommand = async (subcommand?: string, scope?: string): Promise<void> => {
+export const handleSecretCommand = async (args: CommandArgs): Promise<void> => {
+  const { subcommand, positionalArg: scope } = args
   if (subcommand === 'adopt') return handleAdoptCommand()
+  if (subcommand === 'set' || subcommand === 'list' || subcommand === 'remove') {
+    const { handleProjectSecretCommand } = await import('./secret-project')
+    return handleProjectSecretCommand(subcommand, args)
+  }
 
   if (subcommand !== 'generate') {
     return stopCommand(
       1,
-      'Error: Unknown secret subcommand\n\nUsage:\n  sovrium secret generate [auth|encryption|signatures|all]   Print fresh secret(s) as .env lines\n  sovrium secret adopt                                       Persist $SOVRIUM_ENCRYPTION_KEY to the data dir'
+      'Error: Unknown secret subcommand\n\nUsage:\n  sovrium secret generate [auth|encryption|signatures|all]   Print fresh secret(s) as .env lines\n  sovrium secret adopt                                       Persist $SOVRIUM_ENCRYPTION_KEY to the data dir\n  sovrium secret set <NAME> [--project <dir>]                Keep a value the app declares, read from standard input\n  sovrium secret list [--project <dir>] [--json]             The values the app declares, set or not, never shown\n  sovrium secret remove <NAME> [--project <dir>]             Forget a kept value'
     )
   }
 

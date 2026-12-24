@@ -5,6 +5,8 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { resolveInterpreterStringOverrides } from '@/domain/models/app/languages/translation-resolver'
+import { REGION_ATTRIBUTE } from '@/domain/models/app/pages/data-plan/region-read-sets-service'
 import { exportNodeIdOf } from '@/domain/models/app/pages/node-identity'
 import { resolveClasses } from '@/presentation/design/resolve-classes'
 import {
@@ -47,6 +49,8 @@ interface TabsModel {
   readonly orientation: 'horizontal' | 'vertical'
   readonly layout: TabsLayout | undefined
   readonly lazyParam: string | undefined
+  /** An addressed tab set's words for a busy panel, where the page language is not English. */
+  readonly words: Readonly<Record<string, string>> | undefined
   readonly variant: 'line' | 'default'
   /** The `responsive.<bp>.defaultTab` overrides naming a real panel, if any. */
   readonly arrival: TabsArrivalOverrides | undefined
@@ -104,6 +108,9 @@ const arrivalOf = (
   return { arrival, bands, opening: bands?.[0]?.id ?? defaultTab }
 }
 
+/** The words of a panel the instance answered busy: the grid's "Updating paused" and "Retry". */
+const BUSY_PANEL_WORDS = ['datatable.updatingPaused', 'datatable.retry'] as const
+
 /**
  * The tabs schema places `tabsOrientation`, `defaultTab`, `layout` and
  * `tabsVariant` at the top level (siblings of `props`/`children`), so they are
@@ -143,6 +150,11 @@ const tabsModelOf = (
     orientation: c.tabsOrientation === 'vertical' ? 'vertical' : 'horizontal',
     layout: c.layout as TabsLayout | undefined,
     lazyParam,
+    // A panel answered busy says so as the grid does: its words in the page language.
+    words:
+      lazyParam === undefined
+        ? undefined
+        : resolveInterpreterStringOverrides(BUSY_PANEL_WORDS, currentLang, languages),
     variant: c.tabsVariant === 'line' ? 'line' : 'default',
     arrival,
     served: servedPanelsOf(items, addressed, bands),
@@ -169,6 +181,7 @@ const tabsIslandProps = (
   ),
   defaultTab: model.defaultTab,
   lazyParam: model.lazyParam,
+  ...(model.words === undefined ? {} : { uiStrings: model.words }),
   ...(model.arrival === undefined ? {} : { arrivalTabs: model.arrival }),
   tabsOrientation: model.orientation,
   tabsVariant: model.variant,
@@ -239,6 +252,12 @@ function renderTabsPanels(model: TabsModel, inert: readonly ReactElement[]): Rea
   )
 }
 
+/** The region id a tab set that is an address carries (`region-render.ts`), on its host. */
+const regionOf = (elementProps: Record<string, unknown>): Record<string, string> => {
+  const id = elementProps[REGION_ATTRIBUTE]
+  return typeof id === 'string' ? { [REGION_ATTRIBUTE]: id } : {}
+}
+
 /**
  * The `tabs` island host: the trigger strip and the addressed panel drawn on
  * the server, the island mounting over them in the browser.
@@ -293,6 +312,7 @@ export const islandTabsComponent: ComponentRenderer<'tabs'> = ({
       data-island-props={JSON.stringify(tabsIslandProps(model, elementProps, designStyles))}
       data-island-ssr={model.served.length === 0 && inert.length === 0 ? undefined : 'true'}
       data-testid={elementProps['data-testid'] as string | undefined}
+      {...regionOf(elementProps)}
       className={fillShell}
     >
       <div className={rootClasses || undefined}>

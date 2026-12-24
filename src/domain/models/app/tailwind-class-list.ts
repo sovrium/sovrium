@@ -53,6 +53,12 @@ import { Schema } from 'effect'
  * | `expression(`                | Legacy IE construct that EXECUTES script              |
  * | `@import`                    | Pulls a remote stylesheet into the document           |
  *
+ * One call of `attr(` is admitted: `attr(data-label)`. The engine writes that
+ * attribute on a tab trigger, a toggle-group item and a toggle, holding the
+ * label the control already shows, so a design can reserve the width of a
+ * heavier current label with an invisible copy. It reads nothing the page
+ * does not already print.
+ *
  * ## What stays legal, deliberately
  *
  * **Arbitrary values in general.** `bg-[oklch(0.5_0.1_250)]` and
@@ -121,7 +127,7 @@ const FORBIDDEN_CONSTRUCTS: ReadonlyArray<{
   {
     needle: 'attr(',
     remedy:
-      "Content belongs in the component's own props (`content`, `children`), not in a class list.",
+      "Content belongs in the component's own props (`content`, `children`), not in a class list. The one attribute a class may read is `data-label`, as `attr(data-label)`.",
   },
   {
     needle: 'expression(',
@@ -133,6 +139,12 @@ const FORBIDDEN_CONSTRUCTS: ReadonlyArray<{
       'A stylesheet is not something a class list may pull in. Declare the styling through `design` so it is compiled with the app.',
   },
 ]
+
+/**
+ * The one attribute read a class list may make: the label the engine copies
+ * onto a control it draws (see the module doc). Matched after ASCII lowering.
+ */
+const ADMITTED_ATTRIBUTE_READ = 'attr(data-label)'
 
 /** The printable characters no class name holds anywhere, as the refusal names them. */
 const REFUSED_CHARACTERS: Readonly<Record<string, string>> = {
@@ -251,7 +263,7 @@ const functionViolation = (value: string, ignore: (segment: string) => string): 
     .flatMap((token) => {
       const segment = arbitrarySegment(token)
       if (segment === undefined) return []
-      const lowered = asciiLowerCase(ignore(segment))
+      const lowered = asciiLowerCase(ignore(segment)).replaceAll(ADMITTED_ATTRIBUTE_READ, '')
       const construct = FORBIDDEN_CONSTRUCTS.find((candidate) => lowered.includes(candidate.needle))
       return construct ? [{ token, construct }] : []
     })
@@ -308,7 +320,7 @@ export const TailwindClassListSchema = Schema.String.pipe(
     identifier: 'TailwindClassList',
     title: 'Tailwind Class List',
     description:
-      'Space-separated Tailwind utilities. Arbitrary values (`bg-[oklch(…)]`, `text-(length:--sv-density-text)`) and `$var` substitution tokens are allowed. A class may not hold a backslash, a semicolon, a brace or a control character, nor a double quote except around the value of an attribute selector (`[data-state="open"]`), and an arbitrary value may not call `url(`, `src(`, `image(`, `image-set(`, `cross-fade(`, `element(`, `attr(`, `expression(` or `@import`, in any letter case.',
+      'Space-separated Tailwind utilities. Arbitrary values (`bg-[oklch(…)]`, `text-(length:--sv-density-text)`) and `$var` substitution tokens are allowed. A class may not hold a backslash, a semicolon, a brace or a control character, nor a double quote except around the value of an attribute selector (`[data-state="open"]`), and an arbitrary value may not call `url(`, `src(`, `image(`, `image-set(`, `cross-fade(`, `element(`, `attr(` (except `attr(data-label)`), `expression(` or `@import`, in any letter case.',
     examples: ['p-4 md:p-8', 'bg-[oklch(0.5_0.1_250)] text-(length:--sv-density-text)', ''],
   }),
   Schema.check(tailwindClassListCheck)

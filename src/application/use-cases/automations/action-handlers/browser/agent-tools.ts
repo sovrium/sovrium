@@ -5,7 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { checkModelLocator } from '@/domain/models/app/automations/actions/browser/browser-locator-service'
+import { checkAgentLocator } from '@/domain/models/app/automations/actions/browser/browser-locator-service'
 import type { ChatToolCall, ChatToolDefinition } from '@/application/ports/services/ai-service'
 import type { BrowserLocator } from '@/application/ports/services/browser-driver'
 
@@ -17,7 +17,8 @@ import type { BrowserLocator } from '@/application/ports/services/browser-driver
  *
  * A tool call is checked here before the driver sees it — an unknown tool, a
  * missing argument, a locator outside the grammar — and answered as an error
- * the model reads, never acted on.
+ * the model reads, never acted on. The agent names elements as a person
+ * would: `selector` is not offered, and refused when a model sends it anyway.
  */
 
 /** The types an agent's result field may take. */
@@ -44,7 +45,7 @@ export type AgentAction =
 const LOCATOR_PARAMETERS = {
   type: 'object',
   description:
-    'The element, as a browser/run locator: exactly one of "role" (with an optional "name"), "label", "text", "placeholder", "testId" or "selector"; "exact" and "nth" refine it.',
+    'The element, named as a person would: exactly one of "role" (with an optional "name"), "label", "text", "placeholder" or "testId"; "exact" and "nth" refine it.',
   properties: {
     role: { type: 'string' },
     name: { type: 'string' },
@@ -52,7 +53,6 @@ const LOCATOR_PARAMETERS = {
     text: { type: 'string' },
     placeholder: { type: 'string' },
     testId: { type: 'string' },
-    selector: { type: 'string' },
     exact: { type: 'boolean' },
     nth: { type: 'integer', minimum: 0 },
   },
@@ -124,7 +124,7 @@ export const browserAgentTools = (input: {
   ),
   tool(
     'browser_press',
-    'Press a key, such as "Enter", in an element or in the focused one.',
+    'Press a named key, such as "Enter", "Tab" or "Escape", in an element or in the focused one. A single character is refused, held with a modifier or not (no "Control+a"): text is typed with browser_fill, never key by key.',
     { key: { type: 'string' }, target: LOCATOR_PARAMETERS },
     ['key']
   ),
@@ -161,7 +161,7 @@ const text = (args: Readonly<Record<string, unknown>>, key: string): string | un
 const targetOf = (
   args: Readonly<Record<string, unknown>>
 ): { readonly target: BrowserLocator } | { readonly error: string } => {
-  const checked = checkModelLocator(args['target'])
+  const checked = checkAgentLocator(args['target'])
   return checked.ok ? { target: checked.locator } : { error: `invalid target: ${checked.reason}` }
 }
 
@@ -182,6 +182,22 @@ const fillOf = (
         error: `there is no credential named "${credential}"${credentials.length === 0 ? '' : `; the names are ${credentials.join(', ')}`}`,
       }
 }
+
+/**
+ * Whether `key` ends on a single character rather than a named key (`Enter`,
+ * `Backspace`, `ArrowLeft`…): one character, alone or with any modifiers. What
+ * a chord such as `Control+a` or `Meta+4` does depends on the system the
+ * browser runs on, which may be another machine: a shortcut on one, the
+ * character typed on another. So none is pressed.
+ */
+export const typesCharacter = (key: string): boolean => {
+  const parts = key.split('+')
+  const last = parts.length > 1 && parts.at(-1) === '' ? '+' : (parts.at(-1) ?? '')
+  return [...last].length === 1
+}
+
+const PRINTABLE_KEY_REFUSED =
+  'only a named key such as Enter or Shift+Tab is pressed: a single character is not, whatever is held with it (no shortcut such as Control+a), nor the rest of this turn. Type text with browser_fill'
 
 type Args = Readonly<Record<string, unknown>>
 type Parsed = AgentAction | { readonly error: string }
@@ -215,6 +231,7 @@ const PARSERS: Readonly<Record<string, (args: Args, credentials: readonly string
   browser_press: (args) => {
     const key = text(args, 'key')
     if (key === undefined) return { error: 'browser_press needs a "key"' }
+    if (typesCharacter(key)) return { error: PRINTABLE_KEY_REFUSED }
     if (args['target'] === undefined) return { tool: 'browser_press', key }
     const found = targetOf(args)
     return 'error' in found ? found : { tool: 'browser_press', key, target: found.target }
@@ -236,6 +253,9 @@ const PARSERS: Readonly<Record<string, (args: Args, credentials: readonly string
     return 'error' in fill ? fill : { tool: 'browser_fill', target, fill }
   }),
 }
+
+/** The names of the tools a browser agent is offered. */
+export const AGENT_TOOL_NAMES: ReadonlySet<string> = new Set(Object.keys(PARSERS))
 
 /** The action a tool call asks for, or why it cannot be acted on. */
 export const agentActionOf = (call: ChatToolCall, credentials: readonly string[]): Parsed => {

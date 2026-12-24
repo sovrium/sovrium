@@ -8,18 +8,24 @@
 /**
  * Bootstrap Token Use Cases
  *
- * Two flows:
+ * Three flows:
  *
  *   1. `generateBootstrapTokenIfNeeded` — runs at server boot. If
  *      Sovrium is in "no-config" mode (no users, no AUTH_ADMIN_EMAIL),
  *      generates a 256-bit cryptographically random plaintext token,
- *      hashes it, persists the hash to `system.sovrium_bootstrap_tokens`,
- *      and returns the plaintext for ONE-TIME printing to stdout.
+ *      hashes it, persists the hash to `system.sovrium_bootstrap_tokens`
+ *      in place of any unspent one, and returns the plaintext for ONE-TIME
+ *      printing to stdout.
  *
  *   2. `claimBootstrapToken` — handles the
  *      `POST /api/admin/bootstrap/claim` request. Validates the bearer
  *      token against the persisted hash, creates the first admin user
  *      via Better Auth, and atomically marks the token as consumed.
+ *
+ *   3. `mintFirstAccountToken` — the desktop app's ask, on its keyed
+ *      channel, for the owner's first account: the same token, minted
+ *      afresh (replacing any unspent one) while the claim is still open,
+ *      for the engine's first-account page.
  *
  * Hashing strategy: SHA-256 over the UTF-8 plaintext, hex-encoded.
  * `bun.password` would be overkill here — the token is high-entropy
@@ -109,23 +115,32 @@ export interface BootstrapTokenBootContext {
   readonly hasAuthAdminEmailEnv: boolean
   /** True when `auth.user` is empty (no users have ever been created). */
   readonly userTableIsEmpty: boolean
+  /**
+   * True under the armed desktop marker: the desktop asks for a token over its
+   * channel when it needs one (`mintFirstAccountToken`), so the boot prints none.
+   */
+  readonly desktopAsks?: boolean
 }
 
 /**
  * Result of the generate-if-needed flow:
  *
  *   - `kind: 'generated'`  → plaintext token; the caller should print it
- *   - `kind: 'skipped'`    → no token needed (env-var bootstrap or users
- *                             already exist)
+ *   - `kind: 'skipped'`    → no token printed (env-var bootstrap, users
+ *                             already exist, or the desktop asks for its own)
  */
 export type GenerateBootstrapTokenResult =
   | { readonly kind: 'generated'; readonly plaintext: string; readonly expiresAt: Date }
-  | { readonly kind: 'skipped'; readonly reason: 'env-var-bootstrap' | 'users-exist' }
+  | {
+      readonly kind: 'skipped'
+      readonly reason: 'env-var-bootstrap' | 'users-exist' | 'desktop-asks'
+    }
 
 /**
  * Generate a one-time bootstrap token IFF the operator started Sovrium
- * with no admin credentials AND no users exist. Persists the hash and
- * returns the plaintext exactly once — the caller is responsible for
+ * with no admin credentials AND no users exist. Persists the hash, in place
+ * of any unspent token an earlier boot left (one transaction), and returns
+ * the plaintext exactly once — the caller is responsible for
  * printing it (typically the server startup banner).
  *
  * The plaintext is NEVER logged anywhere; the use case returns it
@@ -157,15 +172,72 @@ export const generateBootstrapTokenIfNeeded = (
       yield* repo.purgeAll
       return { kind: 'skipped', reason: 'users-exist' } as const
     }
+    if (context.desktopAsks === true) {
+      // The desktop asks for a token when it needs one: none is printed, and
+      // none an earlier start left stays claimable.
+      yield* repo.purgeAll
+      return { kind: 'skipped', reason: 'desktop-asks' } as const
+    }
 
     const plaintext = generatePlaintextToken()
     const tokenHash = hashBootstrapToken(plaintext)
     const expiresAt = new Date(now.getTime() + BOOTSTRAP_TOKEN_TTL_MS)
 
-    yield* repo.create({ tokenHash, expiresAt })
+    // Replaces every unspent token an earlier boot left: one is live at a time.
+    yield* repo.replaceAll({ tokenHash, expiresAt })
 
     return { kind: 'generated', plaintext, expiresAt } as const
   }).pipe(Effect.withSpan('auth.generate-bootstrap-token-if-needed'))
+
+// ---------------------------------------------------------------------------
+// Use case: mintFirstAccountToken
+// ---------------------------------------------------------------------------
+
+/**
+ * What the desktop's ask for the owner's first account finds:
+ *
+ *   - `minted`    → a fresh claim token, replacing any unspent one
+ *   - `has-owner` → an administrator exists: the pane asks for a session
+ *   - `closed`    → the claim is closed for another reason (an account that is
+ *                   not an administrator exists, or the environment provisions
+ *                   the first administrator): nothing is minted
+ */
+/** The role the owner's desktop session reads: the built-in administrator's. */
+const OWNER_ROLES: readonly string[] = ['admin']
+
+export type FirstAccountTokenResult =
+  | { readonly kind: 'minted'; readonly plaintext: string; readonly expiresAt: Date }
+  | { readonly kind: 'has-owner' }
+  | { readonly kind: 'closed' }
+
+/**
+ * Mint the claim token the desktop's first-account page carries: the same
+ * one-time token as the boot's (256 bits, stored hashed, one hour, used once),
+ * asked for on the desktop's keyed channel. Minted only while the claim route
+ * itself is open (no account a person signs in with, no `AUTH_ADMIN_EMAIL`).
+ * It replaces every unspent token, a terminal start's printed one included,
+ * in one transaction, so two never work at once. The plaintext is returned to
+ * the caller alone, never logged.
+ */
+export const mintFirstAccountToken = (
+  nowMs?: number
+): Effect.Effect<
+  FirstAccountTokenResult,
+  BootstrapTokenDatabaseError | AuthDatabaseError,
+  BootstrapTokenRepository | AuthRepository
+> =>
+  Effect.gen(function* () {
+    const auth = yield* AuthRepository
+    if ((yield* auth.countActiveAdmins(OWNER_ROLES)) > 0) return { kind: 'has-owner' } as const
+    const closed = Boolean((yield* ProcessEnv)['AUTH_ADMIN_EMAIL'])
+    if (closed || (yield* auth.countHumanUsers) > 0) return { kind: 'closed' } as const
+    const repo = yield* BootstrapTokenRepository
+    const plaintext = generatePlaintextToken()
+    // Read at each ask, never when the program was built: a server builds it once, at boot.
+    const expiresAt = new Date((nowMs ?? Date.now()) + BOOTSTRAP_TOKEN_TTL_MS)
+    yield* repo.replaceAll({ tokenHash: hashBootstrapToken(plaintext), expiresAt })
+    return { kind: 'minted', plaintext, expiresAt } as const
+  }).pipe(Effect.withSpan('auth.mint-first-account-token'))
 
 // ---------------------------------------------------------------------------
 // Use case: claimBootstrapToken

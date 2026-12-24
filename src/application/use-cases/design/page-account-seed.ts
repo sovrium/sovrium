@@ -30,6 +30,7 @@ import {
   type RowRuleReader,
   type RowRuleTable,
 } from '@/domain/models/app/tables/reader-row-rule-service'
+import { withHeldFields } from '@/domain/models/app/tables/row-rule-held-fields-service'
 import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
 import type { PageSeed, PageSeedAccount, PageSeedRow } from './page-seed-folder'
 import type { App } from '@/domain/models/app'
@@ -77,7 +78,7 @@ const fieldAccessOf = (app: App, name: string, account: PageSeedAccount) => {
     table: table as TableLike,
     principal: { role: account.role, effectiveRoles: [account.role], isAuthenticated: true },
     policy: CANONICAL_READ_POLICY,
-    rowContext: readerContextOf(readerOf(app, account), new Map()),
+    rowContext: withHeldFields(readerContextOf(readerOf(app, account), new Map()), table),
   })
   return {
     allowed: plan.allowed,

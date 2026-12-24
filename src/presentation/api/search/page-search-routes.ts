@@ -8,7 +8,9 @@
 import { Effect } from 'effect'
 import { searchReadablePages } from '@/application/use-cases/search/page-search-corpus'
 import { pageSearchResponseSchema } from '@/domain/models/api/search/page-search'
+import { SEARCH_TERM_MAX_LENGTH } from '@/domain/models/api/search-term'
 import { answerFailures, runHandlerEffect, shapedJson } from '@/presentation/api/runtime/run-effect'
+import { queryBoundsRefusal } from '@/presentation/api/runtime/text-parameter-refusal'
 import { resolvePageReader, type PageReaderResolver } from '@/presentation/api/search/page-reader'
 import type { App } from '@/domain/models/app'
 import type { Context, Hono } from 'hono'
@@ -57,6 +59,8 @@ const buildPageSearchHandler =
       answerFailures(
         c,
         Effect.gen(function* () {
+          const overBound = queryBoundsRefusal(c, { q: SEARCH_TERM_MAX_LENGTH })
+          if (overBound) return overBound
           const query = (c.req.query('q') ?? '').trim()
           if (query.length < MIN_QUERY_LENGTH) return answerHits(c, [])
           const reader = yield* resolvePageReader(c, app, getSession)

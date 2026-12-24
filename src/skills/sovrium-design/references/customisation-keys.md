@@ -76,13 +76,16 @@ design:
 `classes` takes the same shape — `parts`, `variants`, `states` — on one placed component, layered over the app-wide entry for its type and under its own `props.className`. A reusable template can carry `classes` too, and every placement inherits them; a placement's own `classes` layer over the template's.
 
 ```yaml
-components:
-  - type: sidebar
-    classes:
-      parts:
-        link: h-8 rounded-md px-2.5 text-muted-foreground
-      states:
-        current: { link: bg-primary-subtle font-medium }
+pages:
+  - name: home
+    path: /
+    components:
+      - type: sidebar
+        classes:
+          parts:
+            link: h-8 rounded-md px-2.5 text-muted-foreground
+          states:
+            current: { link: bg-primary-subtle font-medium }
 ```
 
 Use it when one instance departs from the app's look; when every instance should, move the block to `design.components`.

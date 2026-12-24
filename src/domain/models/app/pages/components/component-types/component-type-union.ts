@@ -29,11 +29,6 @@ export { ComponentTypeSchema } from './component-type-union-definitions'
  *
  * ## What is excluded, and why each is not an oversight
  *
- * - **`command-palette`** — it emits no visible markup server-side at all, only
- *   a JSON config block and its runtime; the overlay is built in the browser on
- *   the first ⌘K. There is no engine-owned element on the page to carry a
- *   class, so an entry here could only ever be a no-op. Its overlay follows the
- *   design tokens the runtime reads, not a per-type recipe.
  * - **`customHTML`** — its whole contract is that the author supplies the
  *   markup. There is no engine-owned element to attach a class to, and no
  *   stable part vocabulary to name one by, so a `design.components.customHTML`
@@ -43,10 +38,12 @@ export { ComponentTypeSchema } from './component-type-union-definitions'
  * all (see `retired-types.ts`).
  *
  * Everything else is in, including types whose renderer is thin: a thin
- * renderer is still an engine-owned element with a `root`.
+ * renderer is still an engine-owned element with a `root`. The command palette
+ * is in although it draws in the browser: its panel, search box, group names,
+ * rows and keycaps are engine-owned elements, and its entry travels to them in
+ * the palette's config block.
  */
 export const UNSTYLEABLE_COMPONENT_TYPES = [
-  'command',
   'customHTML',
 ] as const satisfies readonly DeclaredComponentType[]
 

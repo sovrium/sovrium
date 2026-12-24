@@ -23,11 +23,10 @@
  * submitter — who they are, which pages they may open, which records those
  * pages read for them — needs the database and lives in the application layer.
  *
- * One exception unpins a field outright: a form whose own starting value reads
- * the query string (`$query.<name>`). The visitor writes the URL, so the value
- * is theirs to choose, and the field stays bounded by the rows the form offers,
- * nothing more. A page's `inlinePrefill` reading the query string admits any
- * value the same way, for a submitter that page admits.
+ * A starting value read from the address — the query string (`$query.<name>`),
+ * in the form's own prefill or a page's `inlinePrefill`, or a page address
+ * parameter (`$param.<name>`) — is written by the visitor, so it pins nothing:
+ * it admits a record of the linked table the submitter may read, never more.
  */
 
 import type { App } from '@/domain/models/app'
@@ -43,13 +42,21 @@ export type PinSource =
   | { readonly kind: 'record'; readonly column: string }
   /** The query string, which the visitor writes (`$query.<name>`). */
   | { readonly kind: 'query' }
+  /** A parameter of the page address, which the visitor writes too (`$param.<name>`). */
+  | { readonly kind: 'param' }
   /** Nothing a link could hold: `$now`, a deeper path, an unknown token, a boolean. */
   | { readonly kind: 'none' }
 
 const RECORD_PREFIXES = ['$parent.', '$record.'] as const
 
-const classifyToken = (value: string): PinSource => {
+/** A token the visitor writes: the query string, or a named parameter of the page address. */
+const addressSource = (value: string): PinSource => {
   if (value.startsWith('$query.')) return { kind: 'query' }
+  return value.length > '$param.'.length ? { kind: 'param' } : { kind: 'none' }
+}
+
+const classifyToken = (value: string): PinSource => {
+  if (value.startsWith('$query.') || value.startsWith('$param.')) return addressSource(value)
   if (value.startsWith('$user.')) {
     const prop = value.slice('$user.'.length)
     return prop === '' || prop.includes('.') ? { kind: 'none' } : { kind: 'user', prop }
@@ -61,6 +68,10 @@ const classifyToken = (value: string): PinSource => {
   }
   return value.startsWith('$') ? { kind: 'none' } : { kind: 'literal', values: [value] }
 }
+
+/** Whether `source` is read from the address the visitor writes (`$query`, `$param`). */
+export const readsAddress = (source: PinSource): boolean =>
+  source.kind === 'query' || source.kind === 'param'
 
 /** Classify one prefill or default value by what it could put into a link. */
 export const classifyPinSource = (value: unknown): PinSource => {
@@ -83,6 +94,12 @@ export interface PinnedField {
   readonly formSource: PinSource
   /** The field's own `defaultValue`, which the field always accepts. */
   readonly defaultSource: PinSource
+  /**
+   * The table a `relationship` column links to, which an address prefill names
+   * a record of the submitter may read. Absent when the field lists its own
+   * `optionsSource`: the rows that source offers her are the ones she may name.
+   */
+  readonly relatedTable?: string
 }
 
 type FieldShape = {
@@ -90,23 +107,42 @@ type FieldShape = {
   readonly column?: unknown
   readonly hidden?: unknown
   readonly defaultValue?: unknown
+  readonly optionsSource?: unknown
+}
+
+/** A column a pin may hold: its name, and the table it links to when it is a `relationship`. */
+interface PinnableColumn {
+  readonly column: string
+  readonly relatedTable: string | undefined
+}
+
+/** The table a link-typed field points at: a `relationship`'s `relatedTable`, none for a `user`. */
+const relatedTableOf = (field: object): string | undefined => {
+  const { relatedTable } = field as { readonly relatedTable?: unknown }
+  return typeof relatedTable === 'string' ? relatedTable : undefined
 }
 
 /** The columns of `form` hidden in its own declaration and bound to a link or an account. */
-const pinnableColumns = (app: App, form: Form): readonly string[] => {
+const pinnableColumns = (app: App, form: Form): readonly PinnableColumn[] => {
   const target = app.tables?.find((table) => table.name === form.submitTo.table)
   if (target === undefined) return []
-  const linkTyped = new Set(
+  const linkTyped = new Map(
     target.fields
       .filter((field) => field.type === 'relationship' || field.type === 'user')
-      .map((field) => field.name)
+      .map((field) => [field.name, relatedTableOf(field)] as const)
   )
   return (form.fields as readonly FieldShape[]).flatMap((field) =>
     field.kind === 'table-field' &&
     field.hidden === true &&
     typeof field.column === 'string' &&
     linkTyped.has(field.column)
-      ? [field.column]
+      ? [
+          {
+            column: field.column,
+            relatedTable:
+              field.optionsSource === undefined ? linkTyped.get(field.column) : undefined,
+          },
+        ]
       : []
   )
 }
@@ -126,13 +162,13 @@ const formStartingValue = (form: Form, column: string): unknown => {
 
 /**
  * The pinned fields of `form`, each with the form's own starting value and the
- * field's default, which is always accepted. A field whose starting value
- * reads the query string is not pinned and is left out. The pages that embed
- * the form add their own sources (`formEmbeddingPrefills` in the pages model).
+ * field's default, which is always accepted. The pages that embed the form
+ * add their own sources (`formEmbeddingPrefills` in the pages model).
  */
 export const pinnedFieldsOf = (app: App, form: Form): readonly PinnedField[] =>
-  pinnableColumns(app, form).flatMap((column) => {
-    const formSource = classifyPinSource(formStartingValue(form, column))
-    const defaultSource = classifyPinSource(fieldDefault(form, column))
-    return formSource.kind === 'query' ? [] : [{ column, formSource, defaultSource }]
-  })
+  pinnableColumns(app, form).map(({ column, relatedTable }) => ({
+    column,
+    formSource: classifyPinSource(formStartingValue(form, column)),
+    defaultSource: classifyPinSource(fieldDefault(form, column)),
+    ...(relatedTable !== undefined && { relatedTable }),
+  }))

@@ -23,6 +23,7 @@
  *    write gets on the records API, and nothing runs.
  */
 
+import { markApiTimingCaller } from '@/application/ports/contracts/api-timing-caller'
 import {
   isReadOnlyRequest,
   sessionAdmitsSurface,
@@ -53,7 +54,10 @@ export const withKeyScope =
     const refused: { response?: Response } = {}
     await middleware(c, async () => {
       const session = getSessionContext(c)
-      if (!sessionAdmitsSurface(session, 'api')) c.set('session', undefined)
+      if (!sessionAdmitsSurface(session, 'api')) {
+        c.set('session', undefined)
+        markApiTimingCaller(c, false)
+      }
       refused.response = readKeyChangeRefusal(c, getSessionContext(c))
       if (refused.response === undefined) await next()
     })

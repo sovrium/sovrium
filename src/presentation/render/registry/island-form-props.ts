@@ -15,11 +15,25 @@
  * renderer.
  */
 
+import { resolveClasses } from '@/presentation/design/resolve-classes'
 import { keyOf } from '@/presentation/render/resolve/component-rewrite'
 import type { ComponentDesignResolution } from '@/presentation/design/resolve-component-classes'
 
 export type RawProps = Record<string, unknown> | undefined
 export type ElemProps = Record<string, unknown>
+
+/**
+ * The class of the first element an island host draws until the island mounts:
+ * its stand-in's own classes, then the root's `className` (the `design.components`
+ * entry, then the author's), so a declared size, rule or colour is painted at
+ * first paint. The island discards the stand-in when it mounts and puts the same
+ * `className` on its own root, so the classes are never applied twice. With no
+ * `className` the stand-in is drawn exactly as before, byte for byte.
+ */
+export const standInClass = (elementProps: ElemProps, own = ''): string => {
+  const root = elementProps['className']
+  return typeof root === 'string' && root.length > 0 ? resolveClasses(own, undefined, root) : own
+}
 
 /**
  * Extract common island props (className, id, data-testid) shared by all islands.
@@ -117,4 +131,19 @@ export function pickFromComponent(c: object | undefined, rawProps: RawProps, key
 export function controlLabel(rawProps: RawProps): string | undefined {
   const caption = rawProps?.label ?? rawProps?.content
   return typeof caption === 'string' ? caption : undefined
+}
+
+/**
+ * A slider's starting value: ONE number, held inside `[min, max]`, so a value
+ * past an end starts at that end and the slider never draws a fill of negative
+ * width or past its track. A pair or list reaching it through the open `props`
+ * record starts at its first number. Anything else is left to the island's own
+ * default.
+ */
+export function sliderStart(value: unknown, min: unknown, max: unknown): number | undefined {
+  const first: unknown = Array.isArray(value) ? value[0] : value
+  if (typeof first !== 'number' || !Number.isFinite(first)) return undefined
+  const low = typeof min === 'number' ? min : 0
+  const high = typeof max === 'number' ? max : 100
+  return Math.min(Math.max(first, low), high)
 }

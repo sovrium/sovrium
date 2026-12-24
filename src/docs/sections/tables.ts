@@ -7,37 +7,20 @@
 
 import { TableSchema } from '@/domain/models/app/tables'
 import { TableCalendarFeedSchema } from '@/domain/models/app/tables/calendar-feed'
-import { CheckConstraintSchema } from '@/domain/models/app/tables/constraints'
-import { DataProtectionRuleSchema } from '@/domain/models/app/tables/data-protection'
-import fieldPermissionsBody from '@/domain/models/app/tables/field-permissions.docs.md' with { type: 'file' }
 import {
   BaseFieldSchema,
   RelationshipFieldSchema,
 } from '@/domain/models/app/tables/fields/field-types'
 import { ForeignKeySchema } from '@/domain/models/app/tables/foreign-keys'
 import tableRelationshipsBody from '@/domain/models/app/tables/foreign-keys/foreign-keys.docs.md' with { type: 'file' }
-import {
-  FieldPermissionSchema,
-  RowLevelPredicateSchema,
-  TablePermissionsSchema,
-} from '@/domain/models/app/tables/permissions'
-import { PrimaryKeySchema } from '@/domain/models/app/tables/primary-key'
-import recordSharingBody from '@/domain/models/app/tables/record-sharing.docs.md' with { type: 'file' }
+import tableLinkPickerBody from '@/domain/models/app/tables/foreign-keys/link-picker.docs.md' with { type: 'file' }
 import { TableRetentionSchema } from '@/domain/models/app/tables/retention'
-import rowLevelPermissionsBody from '@/domain/models/app/tables/row-level-permissions.docs.md' with { type: 'file' }
-import { BusinessRuleSchema } from '@/domain/models/app/tables/rules'
-import { LockRuleSchema } from '@/domain/models/app/tables/rules-lock'
-import { TransitionRuleSchema } from '@/domain/models/app/tables/rules-transition'
-import { ValidateRuleSchema } from '@/domain/models/app/tables/rules-validate'
+import tableCalendarFeedAddressBody from '@/domain/models/app/tables/table-calendar-feed-address.docs.md' with { type: 'file' }
 import tableCalendarFeedBody from '@/domain/models/app/tables/table-calendar-feed.docs.md' with { type: 'file' }
-import tableDataProtectionBody from '@/domain/models/app/tables/table-data-protection.docs.md' with { type: 'file' }
-import tableIndexesConstraintsBody from '@/domain/models/app/tables/table-indexes-constraints.docs.md' with { type: 'file' }
-import tablePermissionsBody from '@/domain/models/app/tables/table-permissions.docs.md' with { type: 'file' }
 import tableRetentionBody from '@/domain/models/app/tables/table-retention.docs.md' with { type: 'file' }
-import tableRulesBody from '@/domain/models/app/tables/table-rules.docs.md' with { type: 'file' }
-import tableValidationBody from '@/domain/models/app/tables/table-validation.docs.md' with { type: 'file' }
 import tablesOverviewBody from '@/domain/models/app/tables/tables-overview.docs.md' with { type: 'file' }
 import { ViewColorRuleSchema, ViewColorScaleSchema } from '@/domain/models/app/tables/views'
+import cellColorsBody from '@/domain/models/app/tables/views/cell-colors.docs.md' with { type: 'file' }
 import tableColorsBody from '@/domain/models/app/tables/views/view-colors.docs.md' with { type: 'file' }
 import {
   WebhookAuthSchema,
@@ -45,8 +28,11 @@ import {
   WebhookRetrySchema,
   WebhookSchema,
 } from '@/domain/models/app/tables/webhooks'
+import webhookDeliveryBody from '@/domain/models/app/tables/webhooks/webhook-delivery.docs.md' with { type: 'file' }
 import tableWebhooksBody from '@/domain/models/app/tables/webhooks/webhooks.docs.md' with { type: 'file' }
 import { defineArticle, defineSection } from './define'
+import { accessArticles } from './tables-access'
+import { keyArticles, ruleArticles, validationArticles } from './tables-integrity'
 import { recordFlowArticles } from './tables-record-flow'
 import { viewArticles } from './tables-views'
 
@@ -89,7 +75,7 @@ export const tables = defineSection({
       slug: 'table-relationships',
       title: 'Relationships & Foreign Keys',
       description:
-        'Link Sovrium tables with relationship fields — cardinalities, onDelete/onUpdate referential actions, reciprocal links, and displayField.',
+        'Link Sovrium tables with relationship fields: cardinalities, onDelete/onUpdate referential actions, reciprocal links, and displayField.',
       keywords: [
         'sovrium',
         'relationships',
@@ -109,33 +95,31 @@ export const tables = defineSection({
       stories: ['US-TABLES-RELATIONSHIPS-CONSTRAINTS', 'US-TABLES-RELATIONSHIPS-VIOLATIONS'],
     }),
     defineArticle({
-      slug: 'table-indexes-constraints',
-      title: 'Indexes & Constraints',
+      slug: 'table-link-picker',
+      title: 'Creating Records from a Link Picker',
       description:
-        'Primary keys, the indexes the engine derives from how the app reads a table, unique rules (partial ones included), and CHECK constraints for Sovrium tables.',
+        "Let a link's picker create the record a search did not find, and cap how many records a multi-valued link may hold.",
       keywords: [
         'sovrium',
-        'indexes',
-        'primary key',
-        'unique constraint',
-        'check constraint',
-        'partial unique index',
-        'derived index',
-        'foreign key',
-        'composite key',
+        'relationship',
+        'record picker',
+        'allowCreate',
+        'maxLinked',
+        'inline create',
       ],
-      order: 2020,
-      sidebarLabel: 'Indexes & Constraints',
-      body: tableIndexesConstraintsBody,
-      documents: [PrimaryKeySchema, CheckConstraintSchema],
-      stories: ['US-TABLES-TABLE-INDEXES', 'US-TABLES-UNIQUE-CONSTRAINTS'],
+      order: 2011,
+      sidebarLabel: 'Link Picker',
+      body: tableLinkPickerBody,
+      documents: [],
+      stories: [],
     }),
+    ...keyArticles,
     ...viewArticles,
     defineArticle({
       slug: 'table-colors',
       title: 'Colours',
       description:
-        "Colour a view's rows and cells by condition or scale, and cells by hand, decided on the server so a colour never reveals a value its reader cannot read.",
+        "Colour a view's rows and cells by condition or scale, decided on the server so a colour never reveals a value its reader cannot read.",
       keywords: [
         'sovrium',
         'views',
@@ -151,173 +135,25 @@ export const tables = defineSection({
       stories: ['US-TABLES-VIEWS-COLOR-RULES', 'US-TABLES-VIEWS-COLOR-SCALES'],
     }),
     defineArticle({
-      slug: 'table-validation',
-      title: 'Validation',
+      slug: 'table-cell-colors',
+      title: 'Cell Colours Set by Hand',
       description:
-        'How Sovrium validates table data — field-level rules, CHECK constraints, uniqueness, relational integrity, and config-time schema checks.',
-      keywords: [
-        'sovrium',
-        'validation',
-        'required',
-        'unique',
-        'min',
-        'max',
-        'precision',
-        'check constraint',
-        'schema validation',
-        'field validation',
-      ],
-      order: 2040,
-      sidebarLabel: 'Validation',
-      body: tableValidationBody,
+        "Let a person colour a table's cells and their text herself, as in a spreadsheet, stored with the record and drawn wherever she may read the field.",
+      keywords: ['sovrium', 'cell color', 'highlight', 'cellColors', 'spreadsheet'],
+      order: 2036,
+      sidebarLabel: 'Cell Colours',
+      body: cellColorsBody,
       documents: [],
-      stories: ['US-TABLES-TABLE-VALIDATION'],
+      stories: [],
     }),
-    defineArticle({
-      slug: 'table-permissions',
-      title: 'Table Permissions',
-      description:
-        'RBAC and per-field permissions for Sovrium tables, with row-level scoping and the 404-not-403 anti-enumeration rule.',
-      keywords: [
-        'sovrium',
-        'permissions',
-        'RBAC',
-        'field-level permissions',
-        'row-level permissions',
-        'roles',
-        '404',
-        'authorization',
-        'access control',
-      ],
-      order: 2050,
-      sidebarLabel: 'Permissions',
-      body: tablePermissionsBody,
-      documents: [TablePermissionsSchema],
-      stories: [
-        'US-TABLES-PERMISSIONS-001',
-        'US-TABLES-PERMISSIONS-002',
-        'US-TABLES-PERMISSIONS-005',
-        'US-TABLES-PERMISSIONS-006',
-        'US-TABLES-PERMISSIONS-PUBLIC-ANONYMOUS-READ',
-      ],
-    }),
-    defineArticle({
-      slug: 'field-permissions',
-      title: 'Field Permissions',
-      description:
-        'Who may read and write each column of a table, the defaults a viewer gets, and how a hidden field stays hidden everywhere.',
-      keywords: [
-        'sovrium',
-        'field permissions',
-        'field-level permissions',
-        'viewer',
-        'write-only',
-        'hidden fields',
-      ],
-      order: 2051,
-      sidebarLabel: 'Field Permissions',
-      body: fieldPermissionsBody,
-      documents: [FieldPermissionSchema],
-      stories: [
-        'US-TABLES-PERMISSIONS-003',
-        'US-TABLES-PERMISSIONS-004',
-        'US-TABLES-PERMISSIONS-FIELD-READ-STRIP-RESPONSE-SHAPES',
-        'US-TABLES-PERMISSIONS-VIEWER-ROLE-READ-STRIP',
-        'US-TABLES-PERMISSIONS-WRITE-ONLY-FIELDS',
-      ],
-    }),
-    defineArticle({
-      slug: 'row-level-permissions',
-      title: 'Row-Level Permissions',
-      description:
-        'Narrow a role to some rows of a table: owner-only records, records a person is assigned, and the roles a rule does not narrow.',
-      keywords: [
-        'sovrium',
-        'row-level permissions',
-        'row-level security',
-        'currentUser',
-        'assignments',
-        'exemptRoles',
-      ],
-      order: 2053,
-      sidebarLabel: 'Row-Level Permissions',
-      body: rowLevelPermissionsBody,
-      documents: [RowLevelPredicateSchema],
-      stories: [
-        'US-TABLES-PERMISSIONS-ROW-LEVEL-EXEMPT-ROLES',
-        'US-TABLES-PERMISSIONS-ROW-LEVEL-MEMBERSHIP',
-        'US-TABLES-PERMISSIONS-ROW-LEVEL-PERMISSIONS',
-        'US-TABLES-PERMISSIONS-ROW-LEVEL-TOP-ROLE-BYPASS',
-        'US-TABLES-PERMISSIONS-USER-ACCESS-JUNCTION',
-      ],
-    }),
-    defineArticle({
-      slug: 'record-sharing',
-      title: 'Record Sharing',
-      description:
-        "Share one record with one account or one group at view, comment, edit or full level, capped by the sharer's own access on every request.",
-      keywords: ['sovrium', 'sharing', 'share', 'record access', 'permissions'],
-      order: 2052,
-      sidebarLabel: 'Sharing',
-      body: recordSharingBody,
-      documents: [],
-      stories: ['US-TABLES-PERMISSIONS-RECORD-SHARING'],
-    }),
-    defineArticle({
-      slug: 'table-rules',
-      title: 'Table Rules',
-      description:
-        'Business rules on record writes: locks, status transitions and validations, refused with your own message on every write path, admins and automations included.',
-      keywords: [
-        'sovrium',
-        'business rules',
-        'lock',
-        'read-only',
-        'transition',
-        'workflow',
-        'validation',
-        'status',
-        'record state',
-      ],
-      order: 2055,
-      sidebarLabel: 'Rules',
-      body: tableRulesBody,
-      documents: [BusinessRuleSchema, LockRuleSchema, TransitionRuleSchema, ValidateRuleSchema],
-      stories: [
-        'US-TABLES-BUSINESS-RULES-EDITABILITY-HINTS',
-        'US-TABLES-BUSINESS-RULES-LOCK-RULES',
-        'US-TABLES-BUSINESS-RULES-TRANSITION-RULES',
-        'US-TABLES-BUSINESS-RULES-VALIDATE-RULES',
-        'US-TABLES-BUSINESS-RULES-WRITE-PATHS',
-      ],
-    }),
-    defineArticle({
-      slug: 'table-data-protection',
-      title: 'Data Protection',
-      description:
-        'Say who may export, copy and print a table, and refuse or mask the card numbers, IBANs and national ids typed into it, on every road.',
-      keywords: [
-        'sovrium',
-        'data loss prevention',
-        'dlp',
-        'export',
-        'mask',
-        'card number',
-        'iban',
-        'social security number',
-        'sensitive data',
-      ],
-      order: 2057,
-      sidebarLabel: 'Data protection',
-      body: tableDataProtectionBody,
-      documents: [DataProtectionRuleSchema],
-      stories: ['US-SECURITY-DATA-LOSS-PREVENTION'],
-    }),
+    ...validationArticles,
+    ...accessArticles,
+    ...ruleArticles,
     defineArticle({
       slug: 'table-webhooks',
       title: 'Table Webhooks',
       description:
-        'Outgoing HTTP webhooks on Sovrium record events — events, authentication (HMAC, API key, bearer), retry policy, and payload selection.',
+        'Outgoing HTTP webhooks on record events: which events fire, authentication (HMAC, API key, bearer), and payload selection.',
       keywords: [
         'sovrium',
         'webhooks',
@@ -333,7 +169,7 @@ export const tables = defineSection({
       order: 2060,
       sidebarLabel: 'Webhooks',
       body: tableWebhooksBody,
-      documents: [WebhookSchema, WebhookAuthSchema, WebhookRetrySchema, WebhookPayloadSchema],
+      documents: [WebhookSchema, WebhookAuthSchema, WebhookPayloadSchema],
       stories: [
         'US-TABLES-TABLE-WEBHOOKS-001',
         'US-TABLES-TABLE-WEBHOOKS-002',
@@ -342,6 +178,18 @@ export const tables = defineSection({
         'US-TABLES-TABLE-WEBHOOKS-005',
         'US-TABLES-TABLE-WEBHOOKS-006',
       ],
+    }),
+    defineArticle({
+      slug: 'table-webhook-delivery',
+      title: 'Webhook Delivery and Retries',
+      description:
+        'How a table webhook is delivered in the background, retried after a failure, logged, and managed or tested over the API.',
+      keywords: ['sovrium', 'webhooks', 'retry', 'delivery log', 'test webhook', 'resend'],
+      order: 2061,
+      sidebarLabel: 'Webhook Delivery',
+      body: webhookDeliveryBody,
+      documents: [WebhookRetrySchema],
+      stories: [],
     }),
     defineArticle({
       slug: 'table-retention',
@@ -386,6 +234,18 @@ export const tables = defineSection({
       body: tableCalendarFeedBody,
       documents: [TableCalendarFeedSchema],
       stories: ['US-TABLES-TABLE-CALENDAR-FEED'],
+    }),
+    defineArticle({
+      slug: 'table-calendar-feed-address',
+      title: 'Calendar Feed Address',
+      description:
+        'How a reader gets, replaces and revokes her private calendar address, from the API or from a Subscribe button on a page.',
+      keywords: ['sovrium', 'calendar feed', 'subscribe', 'webcal', 'ics', 'token'],
+      order: 2081,
+      sidebarLabel: 'Calendar Address',
+      body: tableCalendarFeedAddressBody,
+      documents: [],
+      stories: [],
     }),
     ...recordFlowArticles,
   ],

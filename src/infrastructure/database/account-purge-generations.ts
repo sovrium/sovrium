@@ -30,7 +30,9 @@ import type { PurgeTableAuthorship } from './account-purge-authorship'
  * subscriber whose grant lets her read the table, without judging a row (the
  * rows are gone). No per-row change is published: a change event would carry
  * the erased row's id, tied to the person whose data is being removed
- * (standing rule S5). Called once the erasure's transaction has committed, so
+ * (standing rule S5), and a change an automation's run made to one of these
+ * tables, still held to be merged with others, is dropped rather than published
+ * after it. Called once the erasure's transaction has committed, so
  * no reader can cache the state before it under the moved generation, nor read
  * it again before the commit.
  */
@@ -58,5 +60,5 @@ export const announceErasedTables = (
 export const announceErasedTableNames = (appId: string, tableNames: readonly string[]): void => {
   const reached = [...new Set(tableNames)]
   bumpWriteGenerations(appId, reached)
-  publishTableResyncs({ appId, tableNames: reached })
+  publishTableResyncs({ appId, tableNames: reached, erased: true })
 }

@@ -47,11 +47,13 @@ import {
   viewGroupByServedTo,
 } from '@/domain/models/app/tables/views/view-read-service'
 import { readPasswordsForViewRead } from '@/presentation/api/middleware/read-password-unlocks'
+import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getTableContext } from '@/presentation/api/runtime/context-helpers'
 import { resolveRequestBaseUrl } from '@/presentation/api/runtime/request-origin'
 import { respondWith, runHandlerEffect, shapedJson } from '@/presentation/api/runtime/run-effect'
-import { validateAggregateParam } from './field-permission-validation'
-import { keptRead } from './kept-read'
+import { dayWindowFields } from './day-window-validation'
+import { validateAggregateParam, validateGroupByParam } from './field-permission-validation'
+import { listBoundsRefusal } from './list-bounds-validation'
 import { parseFilter } from './list-records-filter'
 import { buildSearchFilter } from './list-records-search'
 import { validatePaginationParams } from './pagination-validation'
@@ -59,6 +61,7 @@ import { parseListRecordsParams } from './param-parsers'
 import { unreadOnViewList } from './read-state-handlers'
 import { guardForTable, resolveAccessRolesFor } from './row-level-guard'
 import { buildListFilter, mergeFilters } from './row-level-read-helpers'
+import { keptSharedRead } from './shared-read'
 import { validateSortPermission, withoutMaskedSorts } from './sort-validation'
 import type { App, Table } from '@/domain/models/app'
 import type { Context } from 'hono'
@@ -79,16 +82,11 @@ const aggregateFieldNames = (
   ...(aggregate?.max ?? []),
 ]
 
-const refuseOutsideView = (c: Context, field: string): Response =>
-  c.json(
-    {
-      success: false,
-      message: `Field '${field}' is not one of this view's fields`,
-      code: 'VALIDATION_ERROR',
-      errors: [{ field, message: `Field '${field}' is not one of this view's fields` }],
-    },
-    400
-  )
+/**
+ * A field the view does not list is answered as one the table does not have,
+ * or one the reader may not read: the same 404, naming no field.
+ */
+const refuseOutsideView = (c: Context): Response => notFound(c)
 
 /** The table as the view shows it: only the fields it lists, when it lists any. */
 const narrowToView = (table: Table, view: TableView): Table =>
@@ -142,6 +140,16 @@ function parseViewConditions(
   return ratio instanceof Response ? ratio : { filter: filter.value, ratio }
 }
 
+/**
+ * The summary totals and the day window a view read asks: each may name only
+ * fields the reader may read (a day window's shape is checked with them).
+ */
+const validateViewReadParams = (
+  aggregate: Parameters<typeof validateAggregateParam>[0],
+  access: Parameters<typeof validateAggregateParam>[1]
+): Response | undefined =>
+  validateAggregateParam(aggregate, access) ?? validateGroupByParam(undefined, access)
+
 function prepareViewQuery(
   c: Context,
   input: { readonly app: App; readonly table: Table; readonly view: TableView }
@@ -164,7 +172,7 @@ function prepareViewQuery(
 
   // A summary total is a read of the view's rows: it may name only the
   // columns the view serves, and only those the reader may read.
-  const aggregateError = validateAggregateParam(params.aggregate, access)
+  const aggregateError = validateViewReadParams(params.aggregate, access)
   if (aggregateError) return { ok: false, response: aggregateError }
 
   const outside = fieldsOutsideView(view.fields, [
@@ -173,8 +181,9 @@ function prepareViewQuery(
     ...aggregateFieldNames(params.aggregate),
     ...filterFieldNames(ratio?.numerator),
     ...filterFieldNames(ratio?.denominator),
+    ...dayWindowFields(c),
   ])
-  if (outside !== undefined) return { ok: false, response: refuseOutsideView(c, outside) }
+  if (outside !== undefined) return { ok: false, response: refuseOutsideView(c) }
 
   const search = buildSearchFilter({ ...access, table: narrowToView(table, view) })
   return {
@@ -189,6 +198,7 @@ function prepareViewQuery(
       labels: params.labels,
       ...(params.aggregate !== undefined && { aggregate: params.aggregate }),
       ...(ratio !== undefined && { ratio }),
+      dayWindow: params.dayWindow,
       language: params.language,
     },
   }
@@ -216,7 +226,9 @@ function prepareForAdmittedCaller(
   if (table === undefined || view === undefined || !viewReadAdmits(app, table, view, caller)) {
     return undefined
   }
-  return prepareViewQuery(c, { app, table, view })
+  // The view admits the caller: the bounds come before any parameter is parsed.
+  const overBound = listBoundsRefusal(c)
+  return overBound ? { ok: false, response: overBound } : prepareViewQuery(c, { app, table, view })
 }
 
 /**
@@ -283,7 +295,7 @@ const scopedQueryOrEmpty = (
 }
 
 export const handleListViewRecords = (c: Context, app: App) =>
-  keptRead(c, app, 'page', () => listViewRecords(c, app))
+  keptSharedRead(c, app, () => listViewRecords(c, app))
 
 function listViewRecords(c: Context, app: App) {
   return runHandlerEffect(

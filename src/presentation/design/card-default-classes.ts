@@ -73,6 +73,25 @@ export const computeCardContentClasses = (): string => 'px-(--card-spacing)'
 export const computeCardFooterClasses = (): string =>
   'flex items-center gap-2 rounded-b-xl border-t bg-muted/50 p-(--card-spacing)'
 
+/**
+ * The surface's conditional block padding, by the side it zeroes (`pb`, `pt`): the footer
+ * band and a leading image sit flush with the card's edge. Each carries a
+ * variant prefix, so `tailwind-merge` does not see it conflict with a plain
+ * `p-6`, and its `:has()` selector outweighs one: left in, it would beat the
+ * padding an app or an author wrote, so the server drops it then
+ * (`mergeCardSurface`, SSR-side, where the class merger is).
+ */
+export const CARD_CONDITIONAL_BLOCK_PADDING: ReadonlyArray<{
+  readonly side: string
+  readonly tokens: readonly string[]
+}> = [
+  {
+    side: 'pb',
+    tokens: ['has-data-[slot=card-footer]:pb-0', 'data-[size=sm]:has-data-[slot=card-footer]:pb-0'],
+  },
+  { side: 'pt', tokens: ['has-[>img:first-child]:pt-0'] },
+]
+
 /** The `data-*` every card root carries: its shadcn part name and its size. */
 export const CARD_SLOT_ATTRIBUTES = { 'data-slot': 'card', 'data-size': 'default' } as const
 

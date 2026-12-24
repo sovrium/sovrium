@@ -14,13 +14,24 @@
 
 import { Clock, Duration, Effect, Ref } from 'effect'
 import { ProcessEnv } from '@/application/ports/services/process-env'
+import { AnnouncedAsBursts } from '@/application/ports/services/record-change-feed'
 import { resolveAutomationDefaultTimeoutMs } from '@/domain/models/process-env/automations'
 import { jumpTargetOf } from '../action-handlers/flow'
+import {
+  holdAfterSegment,
+  holdBeforeStep,
+  holdNotesAfterStep,
+  holdOnInterrupt,
+  keepAwakeScopeOf,
+  type KeepAwakeScope,
+} from './keep-awake-hold'
 import { settleWriteJournal } from './settle-write-journal'
+import { mayStartNextStep } from './step-cancellation'
 import { appendSkippedStep, executeStep } from './step-executor'
 import {
   EMPTY_RUN_ACCUMULATOR,
   isTerminalFailureStatus,
+  type ExecutedStep,
   type RunAccumulator,
   type StepContext,
   type AutomationInvoker,
@@ -111,6 +122,10 @@ interface CursorLoop {
   readonly skipActionNames: ReadonlySet<string>
   readonly automationInvoker: (ctx: StepContext, stepIndex: number) => AutomationInvoker
   readonly progress: Ref.Ref<LoopProgress>
+  /** The segment's `computer/keepAwake` hold (`keep-awake-hold.ts`). */
+  readonly keepAwake: KeepAwakeScope
+  /** Where the caller reads the steps settled so far: a run closed while it runs keeps them. */
+  readonly stepsSoFar?: Ref.Ref<readonly ExecutedStep[]> | undefined
 }
 
 /** Where the cursor stands: the accumulator, the action about to run, and whether a jump happened. */
@@ -119,6 +134,16 @@ interface Cursor {
   readonly position: number
   readonly jumped: boolean
 }
+
+/** A run stopped before its next step: the step is skipped, and so is every one after it. */
+const stoppedBeforeStep = (
+  acc: RunAccumulator,
+  rawAction: Readonly<Record<string, unknown>>
+): RunAccumulator => ({
+  ...appendSkippedStep(acc, rawAction),
+  runStatus: 'cancelled',
+  runError: acc.runError ?? 'Run cancelled',
+})
 
 /** Run, skip or pass over the action at the cursor (see `runActionsWithTimeout`). */
 const stepAt = (loop: CursorLoop, cursor: Cursor, rawAction: Readonly<Record<string, unknown>>) => {
@@ -130,7 +155,14 @@ const stepAt = (loop: CursorLoop, cursor: Cursor, rawAction: Readonly<Record<str
     return Effect.succeed(appendSkippedStep(acc, rawAction))
   }
   const ctx = { ...loop.ctx, stepPosition: cursor.position }
-  return executeStep(acc, rawAction, ctx, loop.automationInvoker)
+  return Effect.flatMap(mayStartNextStep(ctx.automation.runId), (mayStart) =>
+    mayStart
+      ? holdBeforeStep(ctx, rawAction, loop.keepAwake).pipe(
+          Effect.andThen(executeStep(acc, rawAction, ctx, loop.automationInvoker)),
+          Effect.flatMap((next) => holdNotesAfterStep(ctx, next, loop.keepAwake))
+        )
+      : Effect.succeed(stoppedBeforeStep(acc, rawAction))
+  )
 }
 
 /** Run the actions from the cursor on, following every jump back a `flow/goto` makes. */
@@ -144,6 +176,9 @@ const runFrom = (
     if (rawAction === undefined) return Effect.succeed(acc)
     return stepAt(loop, cursor, rawAction).pipe(
       Effect.tap((next) => Ref.set(loop.progress, { acc: next, settled: position + 1 })),
+      Effect.tap((next) =>
+        loop.stepsSoFar === undefined ? Effect.void : Ref.set(loop.stepsSoFar, next.steps)
+      ),
       Effect.flatMap((next) => {
         const back = jumpedTo(loop.rawActions, position, acc, next)
         return back === undefined
@@ -186,6 +221,8 @@ export const runActionsWithTimeout = (
     readonly startAt?: number
     /** The `automation:call` invoker; passed in because it closes over the run loop itself. */
     readonly automationInvoker: (ctx: StepContext, stepIndex: number) => AutomationInvoker
+    /** Told the steps settled so far, after each one (`defect-finaliser.ts` reads them). */
+    readonly stepsSoFar?: Ref.Ref<readonly ExecutedStep[]>
   }
 ): Effect.Effect<RunAccumulator, never, StepRequirements> =>
   Effect.gen(function* () {
@@ -195,6 +232,7 @@ export const runActionsWithTimeout = (
         ? EMPTY_RUN_ACCUMULATOR
         : { ...EMPTY_RUN_ACCUMULATOR, actions: options.seedOutputs }
     const startAt = options.startAt ?? 0
+    const keepAwake = keepAwakeScopeOf(rawActions, options.seedOutputs)
     const progress = yield* Ref.make<LoopProgress>({ acc: initial, settled: startAt })
     // The instant this segment's timeout falls: a step never waits past it.
     const runDeadlineAt = (yield* Clock.currentTimeMillis) + timeoutMs
@@ -221,12 +259,12 @@ export const runActionsWithTimeout = (
     //  (`jumpedTo`); from then on `skipActionNames` no longer applies, since
     //  the steps it skipped are run again on purpose.
     const loop = runFrom(
-      { rawActions, ctx: { ...ctx, runDeadlineAt }, skipActionNames, automationInvoker, progress },
       {
-        acc: initial,
-        position: startAt,
-        jumped: false,
-      }
+        ...{ rawActions, ctx: { ...ctx, runDeadlineAt }, skipActionNames, automationInvoker },
+        ...{ progress, stepsSoFar: options.stepsSoFar },
+        keepAwake,
+      },
+      { acc: initial, position: startAt, jumped: false }
     )
     // EFFECT 4: see `overview-block-timeout.ts` — `timeoutTo` -> `timeoutOrElse`
     // with an Effect fallback; `onSuccess` was the identity.
@@ -237,10 +275,16 @@ export const runActionsWithTimeout = (
           Effect.map((current) => timedOutAccumulator(current, rawActions, timeoutMs))
         ),
     })
+    // A `computer/keepAwake` hold: released until the run resumes, or for good.
+    const settled = yield* holdAfterSegment(ctx, ended, keepAwake)
     // With `onFailure: rollback`: a failed, timed-out or exhausted run's writes are undone.
-    return yield* settleWriteJournal(ctx, ended)
+    return yield* settleWriteJournal(ctx, settled)
   }).pipe(
+    // Interrupted or dead (a defect in a step): the hold goes with the segment, never left to its cap.
+    Effect.onError(() => holdOnInterrupt(ctx, keepAwakeScopeOf(rawActions, options.seedOutputs))),
     // The run's environment, the secret store's values included, is what every step reads.
     Effect.provideService(ProcessEnv, ctx.processEnv),
+    // Its record writes reach open pages merged with the other runs' of the moment.
+    Effect.provideService(AnnouncedAsBursts, true),
     Effect.withSpan('automations.run-actions-with-timeout')
   )

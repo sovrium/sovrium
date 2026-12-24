@@ -23,7 +23,19 @@ import type { Table } from '@/domain/models/app/tables'
 export interface AggregateSource {
   readonly from: string
   readonly where: readonly string[]
+  /**
+   * The one condition of `where`, as its two sides: `inner` names the related
+   * side (what the linked rows are grouped by), `outer` the base row's column.
+   */
+  readonly key: { readonly inner: string; readonly outer: string }
 }
+
+/** A source correlated by `inner = outer`, the one condition its `where` holds. */
+const keyedSource = (from: string, inner: string, outer: string): AggregateSource => ({
+  from,
+  where: [`${inner} = ${outer}`],
+  key: { inner, outer },
+})
 
 export interface AggregateSourceInput {
   /** The relationship field the computed field reads through, as config. */
@@ -75,11 +87,12 @@ export const aggregateSourceOf = (input: AggregateSourceInput): AggregateSource 
       { name: parent, fields: parentTable?.fields ?? [] },
       { name: input.relationshipFieldName, relatedTable: related }
     )
-    return {
-      from: `${relationNameOf(linkTable)} AS ${junctionAlias}
+    return keyedSource(
+      `${relationNameOf(linkTable)} AS ${junctionAlias}
      INNER JOIN ${relatedRelation} AS ${alias} ON ${alias}.id = ${junctionAlias}.${quoteSqlIdentifier(relatedKey)}`,
-      where: [`${junctionAlias}.${quoteSqlIdentifier(parentKey)} = ${tableAlias}.id`],
-    }
+      `${junctionAlias}.${quoteSqlIdentifier(parentKey)}`,
+      `${tableAlias}.id`
+    )
   }
 
   if (relationType === 'one-to-many') {
@@ -89,14 +102,16 @@ export const aggregateSourceOf = (input: AggregateSourceInput): AggregateSource 
       input.parentTableName,
       input.allTables
     )
-    return {
-      from: `${relatedRelation} AS ${alias}`,
-      where: [`${alias}.${quoteSqlIdentifier(foreignKeyColumn)} = ${tableAlias}.id`],
-    }
+    return keyedSource(
+      `${relatedRelation} AS ${alias}`,
+      `${alias}.${quoteSqlIdentifier(foreignKeyColumn)}`,
+      `${tableAlias}.id`
+    )
   }
 
-  return {
-    from: `${relatedRelation} AS ${alias}`,
-    where: [`${alias}.id = ${tableAlias}.${quoteSqlIdentifier(input.relationshipFieldName)}`],
-  }
+  return keyedSource(
+    `${relatedRelation} AS ${alias}`,
+    `${alias}.id`,
+    `${tableAlias}.${quoteSqlIdentifier(input.relationshipFieldName)}`
+  )
 }

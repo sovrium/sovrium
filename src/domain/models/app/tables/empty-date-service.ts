@@ -5,7 +5,8 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { DateTime, Option } from 'effect'
+import { instantOfDatetimeText } from './datetime-text-service'
+import { clockTimeOfText } from './time-text-service'
 
 /**
  * An empty string written to a `date`, `datetime` or `time` field is "no
@@ -34,52 +35,27 @@ interface FieldShape {
 export const isEmptyDateValue = (type: string, value: unknown): boolean =>
   typeof value === 'string' && value.trim() === '' && DATE_LIKE_FIELD_TYPES.has(type)
 
-/** An ISO 8601 date-time as it is typed: a day, then an optional clock time and zone. */
-const DATETIME_SPELLING =
-  /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)\s*(Z|[+-]\d{2}(?::?\d{2})?)?)?$/i
-
-/** A zone offset spelled `+02`, `+0200` or `+02:00`, as `+02:00`. */
-const withColonOffset = (zone: string): string => {
-  if (/^z$/i.test(zone)) return 'Z'
-  const digits = zone.slice(1).replace(':', '')
-  return `${zone.slice(0, 1)}${digits.slice(0, 2)}:${digits.slice(2, 4).padEnd(2, '0')}`
-}
-
 /**
  * A datetime as the instant it names, in UTC ISO 8601 ending in `Z`
  * (`2026-09-30T14:00:00.000Z`). A value written with an offset is read at that
  * offset; a value with no zone is taken as UTC. PostgreSQL stores a datetime
  * as an instant and reads it back this way; SQLite stored the text it was
  * sent, so the same field read differently on the two engines and a sort
- * ordered the rows by how they were spelled. A value that is not a date-time
- * is returned as it is, for the write to refuse.
+ * ordered the rows by how they were spelled. A value that names no real
+ * moment is returned as it is, never rolled into another day, for the write to
+ * refuse ({@link instantOfDatetimeText}).
  */
-export const toUtcInstant = (value: string): string => {
-  const match = DATETIME_SPELLING.exec(value.trim())
-  if (match === null) return value
-  const [, day, clock, zone] = match
-  const instant = DateTime.make(
-    `${day}T${clock ?? '00:00:00'}${zone === undefined ? 'Z' : withColonOffset(zone)}`
-  )
-  return Option.isSome(instant) ? DateTime.formatIso(instant.value) : value
-}
-
-/** A clock time as it is typed: `8:05`, `08:05`, `08:05:30`, `08:05:30.5`. */
-const TIME_SPELLING = /^(\d{1,2}):(\d{2})(?::(\d{2})(\.\d+)?)?$/
+export const toUtcInstant = (value: string): string => instantOfDatetimeText(value) ?? value
 
 /**
  * A time as `HH:MM:SS` — the way PostgreSQL reads a `time` back — however it
- * was typed: `8:05` reads `08:05:00`. SQLite stored the text as sent, so a
- * filter spelled `09:30:00` missed the row typed `09:30` and a text sort put
- * `8:05` after `17:45`. A value that is not a clock time is returned as it is.
+ * was typed: `8:05` reads `08:05:00`, `24:00` the end of the day `24:00:00`.
+ * SQLite stored the text as sent, so a filter spelled `09:30:00` missed the
+ * row typed `09:30` and a text sort put `8:05` after `17:45`. A value that
+ * names no time of day is returned as it is, never rolled into another
+ * minute, for the write to refuse ({@link clockTimeOfText}).
  */
-export const toClockTime = (value: string): string => {
-  const match = TIME_SPELLING.exec(value.trim())
-  if (match === null) return value
-  const [, hours = '', minutes = '', seconds = '00', fraction = ''] = match
-  if (Number(hours) > 23 || Number(minutes) > 59 || Number(seconds) > 59) return value
-  return `${hours.padStart(2, '0')}:${minutes}:${seconds}${fraction}`
-}
+export const toClockTime = (value: string): string => clockTimeOfText(value) ?? value
 
 /** `value` written to a field of `type`, as the engines store it — or `value` itself. */
 const normalizedDateValue = (type: string, value: unknown): unknown => {

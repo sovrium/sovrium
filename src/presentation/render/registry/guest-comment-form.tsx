@@ -9,10 +9,8 @@ import {
   buttonSlotAttributes,
   computeButtonDefaultClasses,
 } from '@/presentation/design/button-default-classes'
-import {
-  computeCommentComposerFieldClasses,
-  computeCommentFormClasses,
-} from '@/presentation/design/comments-default-classes'
+import { CommentGuestFields } from '@/presentation/design/comment-guest-fields'
+import { computeCommentFormClasses } from '@/presentation/design/comments-default-classes'
 import { computeInputDefaultClasses } from '@/presentation/design/input-default-classes'
 import { guestFormRefusalAttributes, type GuestFormLabels } from './guest-comment-labels'
 import type { ReactElement } from 'react'
@@ -54,29 +52,6 @@ function GuestCommentHoneypot(): ReactElement {
     />
   )
 }
-
-/**
- * A field row in the guest comment form: label ABOVE its control, the shape
- * every other form in the system uses.
- *
- * The three fields here had a hand-rolled chrome of their own — a `rounded`
- * border on `bg-background` at `px-2 py-1` — which is not the field the rest of
- * the product draws: it was 8px shorter, one radius step off, and bordered in
- * `border-input`, a name the token layer registers but no other control spends.
- * They call the field recipe now, so a tenant's own `design.colors` reaches the
- * one form that renders on a PUBLIC page exactly as it reaches every form
- * behind a login.
- *
- * The comment textarea is the one exception, and deliberately: it is the SAME
- * control the hydrated island draws, so it takes
- * `computeCommentComposerFieldClasses()` rather than the generic field recipe.
- * Two independent strings (say `computeInputDefaultClasses() + min-h-[100px]`
- * here and `min-h-[80px]` in the island) would make a 20px jump the moment the
- * page finished loading, from two strings nothing compared.
- */
-const COMMENT_FIELD_ROW = 'grid gap-1'
-
-const COMMENT_FIELD_LABEL = 'text-sm font-medium'
 
 /** The submit, disabled until the inline runtime wires the form. */
 function GuestCommentSubmit({ label }: { readonly label: string }): ReactElement {
@@ -129,35 +104,16 @@ export function GuestCommentFormSkeleton({
       method="post"
       noValidate
     >
-      <label className={COMMENT_FIELD_ROW}>
-        <span className={COMMENT_FIELD_LABEL}>{labels.name}</span>
-        <input
-          type="text"
-          name="guestName"
-          required
-          maxLength={100}
-          className={computeInputDefaultClasses()}
-        />
-      </label>
-      <label className={COMMENT_FIELD_ROW}>
-        <span className={COMMENT_FIELD_LABEL}>{labels.email}</span>
-        <input
-          type="email"
-          name="guestEmail"
-          required={guestEmailRequired}
-          className={computeInputDefaultClasses()}
-        />
-      </label>
-      <label className={COMMENT_FIELD_ROW}>
-        <span className={COMMENT_FIELD_LABEL}>{labels.comment}</span>
-        <textarea
-          name="content"
-          required
-          maxLength={10_000}
-          placeholder={placeholder}
-          className={computeCommentComposerFieldClasses()}
-        />
-      </label>
+      <CommentGuestFields
+        form={{
+          name: labels.name,
+          email: labels.email,
+          comment: labels.comment,
+          emailRequired: guestEmailRequired,
+          inputClass: computeInputDefaultClasses(),
+        }}
+        placeholder={placeholder}
+      />
       {honeypotEnabled && <GuestCommentHoneypot />}
       <GuestCommentSubmit label={labels.submit} />
     </form>

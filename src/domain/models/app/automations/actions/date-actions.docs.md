@@ -2,148 +2,60 @@
 
 > Timezone- and locale-aware date work inside an automation: eight operators over a closed token set, and the omissions that keep it eight.
 
-Render an instant, read one back out of a string, shift it, measure between two, or snap to a calendar boundary.
+Use when the person asks: "write the due date as 'lundi 3 mars 2026 à 14:00'", "read the date the supplier sends as 03/04/2026", "skip the orders whose date cannot be read".
+
+## Operation
+
+No operation ships for this yet: edit the config below.
+
+## Config
 
 ```yaml
-- name: dueLabel
-  type: date
-  operator: format
-  props:
-    input: '{{trigger.data.dueAt}}'
-    pattern: "EEEE d MMMM yyyy 'at' HH:mm"
-    timezone: Europe/Paris
-    locale: fr-FR
+automations:
+  - name: supplier-date
+    trigger: { type: webhook, method: POST }
+    actions:
+      - name: readDueDate
+        type: date
+        operator: parse
+        props:
+          { input: '{{trigger.data.body.dueDate}}', pattern: dd/MM/yyyy, timezone: Europe/Paris }
+      - name: routeInvalid
+        type: filter
+        operator: continue
+        props:
+          condition:
+            { conditions: [{ field: '{{readDueDate.valid}}', operator: equals, value: true }] }
+          onFalse: stop # skip would only skip this step
+      - name: dueLabel
+        type: date
+        operator: format
+        props:
+          {
+            input: '{{readDueDate.instant}}',
+            pattern: "EEEE d MMMM yyyy 'at' HH:mm",
+            timezone: Europe/Paris,
+            locale: fr-FR,
+          }
 ```
-
-## The operators
-
-| Operator   | Required props               | Optional props                  | Output                                        |
-| ---------- | ---------------------------- | ------------------------------- | --------------------------------------------- |
-| `format`   | `input`, `pattern`           | `timezone`, `locale`            | `{ formatted }`                               |
-| `parse`    | `input`, `pattern`           | `timezone`                      | `{ instant, valid }`                          |
-| `add`      | `input` plus a duration part | `timezone`                      | `{ instant }`                                 |
-| `subtract` | `input` plus a duration part | `timezone`                      | `{ instant }`                                 |
-| `diff`     | `from`, `to`, `unit`         | `timezone`                      | `{ value }`                                   |
-| `startOf`  | `input`, `unit`              | `timezone`                      | `{ instant }`                                 |
-| `endOf`    | `input`, `unit`              | `timezone`                      | `{ instant }`                                 |
-| `now`      | none                         | `pattern`, `timezone`, `locale` | `{ instant }`, and `formatted` with a pattern |
 
 <!-- sovrium:options DateActionSchema -->
 
-`instant` is always an ISO 8601 string. `timezone` is an IANA name, defaulting to `SOVRIUM_TIMEZONE` (UTC when unset); prefer a named zone to a fixed offset where daylight saving applies. `locale` (default `en-US`) only changes month and weekday names.
+## Constraints on the operators
 
-## Pattern tokens
+- `format` (`input`, `pattern`; `timezone`, `locale`) gives `{ formatted }`. `parse` (`input`, `pattern`; `timezone`) gives `{ instant, valid }`. `now` (`pattern`, `timezone`, `locale`, all optional: write `props: {}` for none) gives `{ instant }`, and `formatted` with a pattern.
+- `add`, `subtract`, `diff`, `startOf` and `endOf`: **Date Arithmetic**.
+- `instant` is always an ISO 8601 string. `timezone` is an IANA name, defaulting to `SOVRIUM_TIMEZONE` (UTC when unset); prefer a named zone to a fixed offset where daylight saving applies. `locale` (default `en-US`) only changes month and weekday names.
+- `parse`: a string that does not match the pattern succeeds with `valid: false` and a null `instant`, so you can route it. Only a malformed pattern fails the step.
 
-| Token  | Meaning                        | Parseable |
-| ------ | ------------------------------ | --------- |
-| `yyyy` | Calendar year, four digits     | yes       |
-| `MM`   | Month, two digits              | yes       |
-| `dd`   | Day of month, two digits       | yes       |
-| `d`    | Day of month, no leading zero  | no        |
-| `HH`   | Hour, two digits, 24-hour      | yes       |
-| `mm`   | Minute, two digits             | yes       |
-| `ss`   | Second, two digits             | yes       |
-| `MMMM` | Month name, full, localised    | no        |
-| `MMM`  | Month name, short, localised   | no        |
-| `EEEE` | Weekday name, full, localised  | no        |
-| `EEE`  | Weekday name, short, localised | no        |
-| `YYYY` | Legacy alias of `yyyy`         | yes       |
-| `DD`   | Legacy alias of `dd`           | yes       |
-| `D`    | Legacy alias of `d`            | no        |
+## Constraints on pattern tokens
 
-Quote a literal letter: `"yyyy-MM-dd'T'HH:mm:ss"`.
-
-:::details When a pattern is refused
-
-- Every letter outside quotes must be a token above. Any other letter fails the step.
+- Readable by `parse` too: `yyyy` (year, four digits), `MM` (month, two digits), `dd` (day of month, two digits), `HH` (hour, 24-hour), `mm` (minute), `ss` (second), and the legacy aliases `YYYY` and `DD`.
+- Written only: `d` (day of month, no leading zero), `MMMM` and `MMM` (month name, full and short, localised), `EEEE` and `EEE` (weekday name, full and short, localised), and the legacy alias `D`.
+- Quote a literal letter: `"yyyy-MM-dd'T'HH:mm:ss"`. Any other letter outside quotes fails the step.
 - `parse` cannot read the name tokens or `d`: read a day with `dd`. `parse` takes no `locale`.
 - From `context.actions.date.*`, an invalid timezone or token fails the same way.
 
-:::
+## Prove it live
 
-## `parse` reports validity as data
-
-A string that does not match the pattern succeeds with `valid: false` and a null `instant`, so you can route it. Only a malformed pattern fails the step.
-
-```yaml
-- name: readDueDate
-  type: date
-  operator: parse
-  props:
-    input: '{{trigger.data.dueDate}}'
-    pattern: dd/MM/yyyy
-    timezone: Europe/Paris
-```
-
-```yaml
-- name: routeInvalid
-  type: filter
-  operator: continue
-  props:
-    condition:
-      conditions: [{ field: '{{readDueDate.valid}}', operator: equals, value: true }]
-    onFalse: skip
-```
-
-## Adding and subtracting
-
-`add` and `subtract` take one or more duration parts.
-
-```yaml
-- name: reminderAt
-  type: date
-  operator: add
-  props: { input: '{{trigger.data.dueAt}}', days: 1, hours: 6, timezone: Europe/Paris }
-```
-
-| Component | Resolved as                                                |
-| --------- | ---------------------------------------------------------- |
-| `years`   | **Calendar**: daylight-saving aware, wall clock preserved  |
-| `months`  | **Calendar**: 31 January plus one month is 28 February     |
-| `weeks`   | **Calendar**: daylight-saving aware                        |
-| `days`    | **Calendar**: a day across a change is 23 or 25 real hours |
-| `hours`   | **Elapsed**: always 60 minutes                             |
-| `minutes` | **Elapsed**: unaffected by daylight saving                 |
-| `seconds` | **Elapsed**: unaffected by daylight saving                 |
-
-Across a spring-forward, `days: 1` from noon lands on noon (23 real hours) and `hours: 24` on 13:00. Larger units apply first, so 31 January plus one month and six hours is 28 February plus six hours.
-
-:::details When a duration is refused
-
-A step with no duration part is refused at load.
-
-:::
-
-## `diff`, `startOf` and `endOf`
-
-`diff` is signed (negative when `to` precedes `from`) and truncated toward zero: 47 hours is one day. Compare its result in a filter.
-
-```yaml
-- name: daysLate
-  type: date
-  operator: diff
-  props:
-    from: '{{trigger.data.dueAt}}'
-    to: '{{now.instant}}'
-    unit: day
-    timezone: Europe/Paris
-```
-
-`unit` is singular: `year`, `month`, `week`, `day`, `hour`, `minute`, `second` or `millisecond`. `startOf` and `endOf` take the same units, except `millisecond`, computed in `timezone`.
-
-```yaml
-- name: monthStart
-  type: date
-  operator: startOf
-  props:
-    input: '{{trigger.data.occurredAt}}'
-    unit: month
-    timezone: Europe/Paris
-```
-
-## What is deliberately absent
-
-- **Comparisons**: use `diff` and a filter.
-- **Timezone conversion**: an instant has no zone; `format` with `timezone` covers it.
-- **Weekday tests**: `format` with `EEEE`, then a filter.
-- **Business days and holidays**: not available.
+`sovrium automations test supplier-date --input run.json` with `{ "trigger": { "body": { "dueDate": "03/04/2026" } } }` outputs `formatted: vendredi 3 avril 2026 at 00:00`; with `"dueDate": "2026-04-03"` the run ends `skipped` at `routeInvalid`.

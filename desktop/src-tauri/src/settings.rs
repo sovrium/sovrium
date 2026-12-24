@@ -13,7 +13,10 @@
 //! is held here is: the project to open, the port, whether to open in the
 //! browser instead of the window, and whether the shell checks for updates —
 //! and, per project, the "Let my AI edit" switch and the name of the entry the
-//! shell wrote into Claude Desktop's configuration (ADR-036 A2).
+//! shell wrote into Claude Desktop's configuration (ADR-036 A2) — and which
+//! apps of "Your apps" were open in a window of their own, by id, so they open
+//! again at the next launch (ADR-092 A1) — and the interface language the
+//! person chose in the editor's Settings, when they chose one.
 //!
 //! What is NOT held here is anything belonging to the app the sidecar serves —
 //! no table, no page, no field, no automation, no theme, no env value of the
@@ -305,7 +308,35 @@ pub struct Settings {
     /// brand built on "no central dependency" owes the user the switch.
     #[serde(default = "default_true")]
     pub check_updates: bool,
+    /// The apps open in a window of their own (any window but `main`, whose
+    /// app is [`Settings::active_project`]), by their id in "Your apps",
+    /// oldest first: the next launch opens each again in its own window.
+    ///
+    /// An app joins when it opens in such a window and leaves when the person
+    /// closes that window; quitting closes no window, so what was open at quit
+    /// stays. An id, never a folder: the folder is read from "Your apps" at
+    /// launch, so a moved app reopens where it now is, and an app removed from
+    /// the list is not reopened. Shell chrome only: it never reaches an app's
+    /// config file.
+    #[serde(default)]
+    pub open_apps: Vec<String>,
+    /// The interface language the person chose in the editor's Settings:
+    /// `"en"` or `"fr"` ([`LOCALES`]), or `None` to follow the computer's
+    /// language. Read it through [`Settings::chosen_locale`], which ignores a
+    /// value a hand-edited file put there; change it through
+    /// [`Settings::set_locale`], which refuses one.
+    #[serde(default)]
+    pub locale: Option<String>,
+    /// The local model whose download was running, by its Ollama tag: set
+    /// when a download starts, cleared when it ends however it ends. A
+    /// download still running at quit leaves it set, and the next launch
+    /// resumes it (DEC-1955 point 5, `local_models::resume_at_launch`).
+    #[serde(default)]
+    pub downloading_model: Option<String>,
 }
+
+/// The interface languages the person may choose.
+pub const LOCALES: [&str; 2] = ["en", "fr"];
 
 fn default_true() -> bool {
     true
@@ -319,12 +350,19 @@ impl Default for Settings {
             port: None,
             open_in_browser: false,
             check_updates: true,
+            open_apps: Vec::new(),
+            locale: None,
+            downloading_model: None,
         }
     }
 }
 
 /// How many projects the recents list keeps.
 const MAX_RECENTS: usize = 10;
+
+/// How many apps [`Settings::open_apps`] keeps: a bound on the windows one
+/// launch opens, whatever the settings file says.
+pub const MAX_OPEN_APPS: usize = 16;
 
 impl Settings {
     /// Record a project as opened: it becomes active and moves to the front of
@@ -421,6 +459,45 @@ impl Settings {
         }
     }
 
+    /// Record that the app `id` is open in a window of its own. Already
+    /// recorded, it keeps its place; past [`MAX_OPEN_APPS`], the oldest goes.
+    pub fn keep_open(&mut self, id: &str) {
+        if self.open_apps.iter().any(|known| known == id) {
+            return;
+        }
+        self.open_apps.push(id.to_string());
+        let excess = self.open_apps.len().saturating_sub(MAX_OPEN_APPS);
+        self.open_apps.drain(..excess);
+    }
+
+    /// Record that the app `id` is no longer open in a window of its own: the
+    /// person closed that window, or the window switched to another app.
+    pub fn close_open(&mut self, id: &str) {
+        self.open_apps.retain(|known| known != id);
+    }
+
+    /// The interface language the person chose, if they chose one the
+    /// interface speaks.
+    pub fn chosen_locale(&self) -> Option<&str> {
+        self.locale
+            .as_deref()
+            .filter(|locale| LOCALES.contains(locale))
+    }
+
+    /// Choose the interface language (`None`: follow the computer's). Any
+    /// value other than [`LOCALES`] is refused with a plain sentence.
+    pub fn set_locale(&mut self, locale: Option<&str>) -> Result<(), String> {
+        match locale {
+            Some(chosen) if !LOCALES.contains(&chosen) => Err(format!(
+                "Sovrium speaks English (en) and French (fr) only, not “{chosen}”."
+            )),
+            _ => {
+                self.locale = locale.map(str::to_string);
+                Ok(())
+            }
+        }
+    }
+
     /// Drop a project from recents (and from active, if it was active).
     pub fn forget_project(&mut self, dir: &Path) {
         self.recents.retain(|r| r.dir != dir);
@@ -465,10 +542,16 @@ pub fn save<R: Runtime>(app: &AppHandle<R>, settings: &Settings) -> Result<(), S
 }
 
 /// Mutate the settings and persist the result in one step.
+///
+/// Writers are serialised: several windows write at once (one records the app
+/// it opened while another forgets the app it closed), and two interleaved
+/// read-change-write steps would lose one change.
 pub fn update<R: Runtime, F: FnOnce(&mut Settings)>(
     app: &AppHandle<R>,
     mutate: F,
 ) -> Result<Settings, String> {
+    static WRITER: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _guard = WRITER.lock().unwrap_or_else(|e| e.into_inner());
     let mut settings = load(app);
     mutate(&mut settings);
     save(app, &settings)?;
@@ -549,6 +632,86 @@ mod tests {
         assert!(s.port.is_none(), "an unset port means PORT=0, not a guess");
         assert!(!s.open_in_browser);
         assert!(s.check_updates);
+    }
+
+    #[test]
+    fn an_app_open_in_its_own_window_is_kept_once_and_in_order() {
+        let mut s = Settings::default();
+        assert!(s.open_apps.is_empty());
+        s.keep_open("aaaa");
+        s.keep_open("bbbb");
+        s.keep_open("aaaa");
+        assert_eq!(s.open_apps, ["aaaa", "bbbb"]);
+        s.close_open("aaaa");
+        assert_eq!(s.open_apps, ["bbbb"]);
+        s.close_open("unknown");
+        assert_eq!(s.open_apps, ["bbbb"]);
+    }
+
+    #[test]
+    fn the_apps_kept_open_are_bounded_and_the_oldest_goes_first() {
+        let mut s = Settings::default();
+        for i in 0..(MAX_OPEN_APPS + 3) {
+            s.keep_open(&format!("app{i}"));
+        }
+        assert_eq!(s.open_apps.len(), MAX_OPEN_APPS);
+        assert_eq!(s.open_apps[0], "app3");
+        assert_eq!(
+            s.open_apps.last().unwrap(),
+            &format!("app{}", MAX_OPEN_APPS + 2)
+        );
+    }
+
+    #[test]
+    fn the_apps_kept_open_survive_the_store_and_older_files_hold_none() {
+        let mut s = Settings::default();
+        s.keep_open("a1b2c3d4e5f6");
+        let stored = serde_json::to_value(&s).unwrap();
+        assert_eq!(stored["openApps"], serde_json::json!(["a1b2c3d4e5f6"]));
+        let back: Settings = serde_json::from_value(stored).unwrap();
+        assert_eq!(back.open_apps, ["a1b2c3d4e5f6"]);
+        let older: Settings = serde_json::from_str(r#"{"checkUpdates":false}"#).unwrap();
+        assert!(older.open_apps.is_empty());
+    }
+
+    #[test]
+    fn the_chosen_language_survives_the_store_and_defaults_to_the_computer_s() {
+        let mut s = Settings::default();
+        assert_eq!(s.chosen_locale(), None);
+        s.set_locale(Some("fr")).unwrap();
+        let stored = serde_json::to_value(&s).unwrap();
+        assert_eq!(stored["locale"], serde_json::json!("fr"));
+        let back: Settings = serde_json::from_value(stored).unwrap();
+        assert_eq!(back.chosen_locale(), Some("fr"));
+        s.set_locale(None).unwrap();
+        assert_eq!(
+            serde_json::to_value(&s).unwrap()["locale"],
+            serde_json::Value::Null
+        );
+        assert_eq!(s.chosen_locale(), None);
+    }
+
+    #[test]
+    fn a_language_the_interface_does_not_speak_is_refused_and_ignored() {
+        let mut s = Settings::default();
+        s.set_locale(Some("en")).unwrap();
+        for bad in ["de", "FR", "", "fr-FR", "../x"] {
+            let refusal = s.set_locale(Some(bad)).unwrap_err();
+            assert!(
+                refusal.contains("English (en) and French (fr)"),
+                "{refusal}"
+            );
+            assert_eq!(s.chosen_locale(), Some("en"), "{bad} changed nothing");
+        }
+        let edited: Settings = serde_json::from_str(r#"{"locale":"de"}"#).unwrap();
+        assert_eq!(edited.chosen_locale(), None);
+    }
+
+    #[test]
+    fn a_settings_file_without_a_language_follows_the_computer() {
+        let older: Settings = serde_json::from_str(r#"{"checkUpdates":true}"#).unwrap();
+        assert_eq!(older.locale, None);
+        assert_eq!(older.chosen_locale(), None);
     }
 
     #[test]

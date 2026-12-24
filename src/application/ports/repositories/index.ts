@@ -38,6 +38,11 @@ export {
   type ListedComment,
 } from './comment-repository'
 export {
+  CommentAttachmentRepository,
+  type CommentAttachmentRecord,
+  type NewCommentAttachment,
+} from './comment-attachment-repository'
+export {
   TableRepository,
   type QueryFilter,
   type AggregateQuery,

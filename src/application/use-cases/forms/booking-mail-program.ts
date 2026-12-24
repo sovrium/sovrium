@@ -128,6 +128,7 @@ const failureOf = (cause: Cause.Cause<unknown>): string => {
  */
 export const mailBookingProgram = (input: BookingMailRequest) =>
   startInTrackedBackground(
+    'mail',
     Effect.gen(function* () {
       const base = yield* (yield* ServerOrigin).current
       const addressed: AddressedRequest = {

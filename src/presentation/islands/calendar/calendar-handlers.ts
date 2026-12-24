@@ -6,7 +6,6 @@
  */
 
 import { substituteRecordVars } from '@/domain/models/app/pages/substitute-record-vars'
-import { refusalMessageOf } from '../runtime/refusal-message'
 import type { TableRecord } from '../runtime/types'
 import type { Action } from '@/domain/models/app/pages/components/action'
 
@@ -73,27 +72,18 @@ export function buildDropPatch(args: {
 }
 
 /**
- * Persist an event drag-drop by issuing a PATCH to the records endpoint.
- * Returns `{ ok }` so callers can surface failure (and optionally revert
- * the optimistic UI update on the FullCalendar side).
+ * Write a dropped event's new dates back, through the page's write
+ * (`runtime/apply-write.ts`), loaded on the first drop: every other element
+ * reading the table shows the move from the write's own answer, and a refused
+ * move is put back everywhere, with the reason said in an alert (a table
+ * rule's own sentence when it sent one). Resolves whether it was saved, so the
+ * caller can put the calendar's own event back too.
  */
 export async function persistEventDrop(args: {
   readonly tableName: string
   readonly recordId: string
-  readonly patch: Record<string, string>
-}): Promise<{ readonly ok: boolean; readonly refusal?: string | undefined }> {
-  const { tableName, recordId, patch } = args
-  const url = `/api/tables/${tableName}/records/${encodeURIComponent(recordId)}`
-  try {
-    const res = await fetch(url, {
-      method: 'PATCH',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(patch),
-    })
-    // A refusal carrying a sentence — a table rule's message — is shown as it is.
-    return res.ok ? { ok: true } : { ok: false, refusal: await refusalMessageOf(res) }
-  } catch {
-    return { ok: false }
-  }
+  readonly patch: Readonly<Record<string, string>>
+}): Promise<boolean> {
+  const { updateRecord } = await import('../runtime/apply-write')
+  return updateRecord(args.tableName, args.recordId, args.patch)
 }

@@ -100,6 +100,10 @@ export function buildIslandSetupResult(input: SetupResultInput) {
     inlineAutoSave: input.inlineSave.inlineAutoSave,
     saveIndicator: input.inlineSave.saveIndicator,
     handleRefresh: refresh.handleRefresh,
+    /** The notice's Retry: a refused sort asked again, else a re-read. */
+    retryRead: refresh.retryRead,
+    /** The instance answered busy: the rows stay, marked "Updating paused". */
+    paused: refresh.paused,
     /** The grid's own query: where a record created in its new row shows while unanswered. */
     queryKey: refresh.queryKey,
     onBulkExecute: input.actions.onBulkExecute,

@@ -8,9 +8,32 @@
 import { dirname, isAbsolute, relative, sep } from 'node:path'
 import { Effect } from 'effect'
 import { BackupWorkspace } from '@/application/ports/services/backup-workspace'
+import { SHARED_PREFIX } from './backup-manifest'
 
 /** `a/b/c` regardless of the platform separator. */
 export const toEntryPath = (path: string): string => path.split(sep).join('/')
+
+/** `absolute` measured from `root`, or `undefined` when it is not inside it. */
+const inside = (root: string, absolute: string): string | undefined => {
+  const rel = relative(root, absolute)
+  return rel === '' || rel.startsWith('..') || isAbsolute(rel) ? undefined : toEntryPath(rel)
+}
+
+/**
+ * The listed folder holding a config file, and the file's path inside it. The
+ * loader already refused any file outside the app and those folders, so this
+ * only names where a file came from. Its real path is tried too: the folders
+ * are recorded by real path.
+ */
+const sharedFolderHolding = (
+  folders: readonly { readonly label: string; readonly root: string }[],
+  file: string,
+  real: string
+): { readonly label: string; readonly rest: string } | undefined =>
+  folders.flatMap((folder) => {
+    const rest = inside(folder.root, file) ?? inside(folder.root, real)
+    return rest === undefined ? [] : [{ label: folder.label, rest }]
+  })[0]
 
 /** The first file of a config graph that sits outside the config's own directory. */
 export const findFileOutsideDirectory = (
@@ -43,13 +66,30 @@ export const collectConfigEntries = Effect.fn('server.collect-config-entries')(f
   // `/private/tmp` on macOS), and comparing the two spellings would call the
   // config file itself "outside" its own directory.
   const configDir = dirname(graph.files[0] ?? configPath)
-  const outside = findFileOutsideDirectory(configDir, graph.files)
+  // A file of a folder the root lists under `sharedFolders` is read from that
+  // folder: it is labelled `shared/<folder name>/`, never refused as outside.
+  const located = yield* Effect.forEach(graph.files, (file) =>
+    Effect.map(workspace.realPath(file), (real) => ({
+      file,
+      shared:
+        inside(configDir, file) === undefined
+          ? sharedFolderHolding(graph.sharedFolders, file, real ?? file)
+          : undefined,
+    }))
+  )
+  const outside = findFileOutsideDirectory(
+    configDir,
+    located.filter((entry) => entry.shared === undefined).map((entry) => entry.file)
+  )
   if (outside !== undefined) return yield* Effect.fail(refuseOutside(outside, configDir))
-  const entries = yield* Effect.forEach(graph.files, (file) =>
+  const entries = yield* Effect.forEach(located, ({ file, shared }) =>
     Effect.map(workspace.readFileIfExists(file), (bytes) => ({
-      path: `${prefix}${toEntryPath(relative(configDir, file))}`,
+      path:
+        shared === undefined
+          ? `${prefix}${toEntryPath(relative(configDir, file))}`
+          : `${SHARED_PREFIX}${shared.label}/${shared.rest}`,
       bytes: bytes ?? new Uint8Array(),
     }))
   )
-  return { name: graph.name, entries }
+  return { name: graph.name, entries, sharedFolders: graph.sharedFolders }
 })

@@ -28,6 +28,9 @@
  *   the composer the reader chose. A chat that replays its history
  *   (`showHistory`) or opens with words from the address (`draftParam`) shows
  *   something the server did not draw, so it mounts as a display island does.
+ *   A host the server marked `data-island-wait="use"` waits the same way: a
+ *   breadcrumb's menu of hidden crumbs, which a screen that draws every crumb
+ *   never shows.
  *
  * A press or an Enter that lands in a host woken by use, before its island is
  * live, is held and replayed once on the live markup ({@link keepFirstAction}):
@@ -102,7 +105,7 @@ function insideWaitingHost(el: HTMLElement): boolean {
 /** What the host of an island of `type` waits for: to be `seen`, to be `used`, or nothing. */
 export function waitFor(el: HTMLElement, type: string): 'seen' | 'used' | undefined {
   if (inUse(el)) return undefined
-  if (UNTIL_USED.has(type) && quietChat(el)) return 'used'
+  if (UNTIL_USED.has(type) ? quietChat(el) : el.dataset.islandWait) return 'used'
   return ('islandDrawn' in el.dataset || UNTIL_USED.has(type)) && !nearViewport(el)
     ? 'seen'
     : undefined

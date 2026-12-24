@@ -11,6 +11,7 @@
  * own way (the command exits, the step fails).
  */
 
+import { commentAuthorRefusals } from '@/application/use-cases/seed/seed-comments-plan'
 import { rejectsBreachedPasswords } from '@/domain/models/app/auth/breached-password-service'
 import { isUnreachableAddress } from '@/domain/models/app/auth/strategies/oauth/provider-address-service'
 import type { AccountIndex, AccountPlan } from './accounts'
@@ -21,7 +22,8 @@ import type { SeedAccount } from '@/domain/models/seed'
 /**
  * Every account question for the run, with the errors that refuse it: the
  * plan against the accounts that exist (`index`, read live when absent) and the
- * pending invitees, plus every grant the files carry. Writes nothing.
+ * pending invitees, plus every grant the files carry and every comment author.
+ * Writes nothing.
  */
 export const settleAccountPlan = async (input: {
   readonly app: Readonly<App>
@@ -37,10 +39,11 @@ export const settleAccountPlan = async (input: {
   const { seedDatabase } = await import('./database')
   const database = seedDatabase()
   const { checkSeedGrants } = await import('./grants')
+  const index = input.index ?? (await readAccountIndex(database))
   const planned = planAccounts({
     app: input.app,
     accounts: input.accounts,
-    index: input.index ?? (await readAccountIndex(database)),
+    index,
     references: collectAccountReferences(input.plan.tables),
     actingAs: input.actingAs,
     fallbackPassword: Bun.env.SOVRIUM_SEED_PASSWORD,
@@ -51,11 +54,16 @@ export const settleAccountPlan = async (input: {
     errors: [
       ...planned.errors,
       ...checkSeedGrants(input.app, input.plan, input.accounts),
+      ...commentAuthorRefusals(input.plan.comments ?? [], knownEmails(index, input.accounts)),
       ...unreachableSeedAccounts(planned.toCreate),
       ...(await breachedSeedPasswords(input.app, planned.toCreate)),
     ],
   }
 }
+
+/** Every email that has an account once the run's accounts are written, lower-cased. */
+const knownEmails = (index: AccountIndex, listed: readonly SeedAccount[]): ReadonlySet<string> =>
+  new Set([...index.keys(), ...listed.map((account) => account.email)].map((e) => e.toLowerCase()))
 
 /**
  * A refusal for every account the run would create at an address nobody can

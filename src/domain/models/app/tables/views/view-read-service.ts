@@ -34,6 +34,7 @@ import {
 import { resolveCurrentUserOperand } from '@/domain/models/app/pages/current-user-ref'
 import { isFieldReadableByCaller } from '@/domain/models/app/tables/field-read-filter-service'
 import { momentFieldReader } from '@/domain/models/app/tables/fields/field-types/date-time/moment-field-types-service'
+import { withStoredLinksConditions } from '@/domain/models/app/tables/stored-links-filter-service'
 import { withListMembershipConditions } from '@/domain/models/app/tables/user-list-field-service'
 import type { App } from '@/domain/models/app'
 import type { PermissionCaller } from '@/domain/models/app/auth/permission-evaluation'
@@ -150,14 +151,23 @@ export const viewReader = (
 ): CurrentUserFacts | undefined =>
   anonymous || userId === undefined ? undefined : { userId, role }
 
+/** The table a filter reads: its fields, and its name when its links are read as stored. */
+type FilteredTable = Partial<Parameters<typeof withStoredLinksConditions>[1]> & {
+  readonly fields?: Parameters<typeof withListMembershipConditions>[1]
+}
+
 /**
  * A view's `filters` with every condition value naming the reader —
  * `$currentUser.id`, `$currentUser.role` — replaced by the reader's own, so a
  * "Mine" view serves each reader their rows, an admin included. A condition
  * naming a value the reader does not have (a visitor with no account, an email
- * not known here) matches no row. Given the table's `fields`, `contains` on a
- * `user` field holding several people then reads as list membership, as on
- * every other read. Anything that is not a filter tree comes back as written.
+ * not known here) matches no row. Given the `table` filtered, a condition on a
+ * list column (a multi-select, a `user` field holding several people) then
+ * reads as membership, as on every other read, and one on a many-to-many field
+ * reads its links as stored, the same for every reader. A `table` given with
+ * its `fields` alone keeps a many-to-many condition as written, for the caller
+ * to read through the links its reader may see. Anything that is not a filter
+ * tree comes back as written.
  *
  * Every relative date in a value (`$today`, `$today+7d`, `$startOfMonth`,
  * `$now-1h`) is read against `clock`, the clock of this read, a day token on a
@@ -171,14 +181,16 @@ export const viewFiltersForReader = (
   filters: unknown,
   reader: CurrentUserFacts | undefined,
   clock: RelativeDateClock,
-  fields?: Parameters<typeof withListMembershipConditions>[1]
-): unknown =>
-  isFilterNode(filters)
-    ? withListMembershipConditions(
-        nodeForReader(filters, reader, clock, momentFieldReader(fields)),
-        fields
-      )
-    : filters
+  table?: FilteredTable
+): unknown => {
+  if (!isFilterNode(filters)) return filters
+  const { name, fields } = table ?? {}
+  const node = withListMembershipConditions(
+    nodeForReader(filters, reader, clock, momentFieldReader(fields)),
+    fields
+  )
+  return name === undefined ? node : withStoredLinksConditions(node, { name, fields })
+}
 
 /**
  * A view's own `filters` as the conditions of a top-level AND group.

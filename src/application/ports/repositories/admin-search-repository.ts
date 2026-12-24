@@ -19,8 +19,8 @@ import type { Effect } from 'effect'
  * search). The repository owns the two raw concerns the use case composes:
  *
  *   - {@link rebuildIndex} — the LAZY/ON-DEMAND repopulation: it reads each
- *     entity kind's EXISTING data source (table records, form submissions,
- *     automation runs, users, file names, agent conversations) and upserts a
+ *     entity kind's EXISTING data source (form submissions, automation runs,
+ *     users, file names, agent conversations) and upserts a
  *     SECRET-FREE row per entity into `_admin_search_index`, stamping a fresh
  *     `built_at` marker. Connections are indexed by the use case from the live
  *     `app.connections[]` config (a secret-free label), not here.
@@ -98,9 +98,10 @@ export class AdminSearchRepository extends Context.Service<
     readonly indexStaleness: Effect.Effect<AdminSearchStaleness, AdminSearchDatabaseError>
 
     /**
-     * Read every searchable source (records of `tables`, submissions, runs,
-     * users, files, conversations) and upsert one secret-free index row per
-     * entity. `extraRows` carries the config-derived connection rows the use
+     * Read every searchable source (submissions, runs, users, files,
+     * conversations) and upsert one secret-free index row per entity. Records
+     * are not copied here: the search answers them from their tables' own word
+     * index. `extraRows` carries the config-derived connection rows the use
      * case assembled. Idempotent upsert on `(type, entity_id)`.
      *
      * Then it deletes what the index no longer produces: every stored row of a
@@ -108,12 +109,6 @@ export class AdminSearchRepository extends Context.Service<
      * that `extraRows` does not list (those kinds are listed in full).
      */
     readonly rebuildIndex: (input: {
-      readonly tables: ReadonlyArray<{
-        readonly displayName: string
-        readonly textColumns: readonly string[]
-        /** Each translatable text column, with the language that titles it: the default. */
-        readonly languageColumns?: Readonly<Record<string, string>>
-      }>
       readonly extraRows: readonly AdminSearchUpsertRow[]
       /** Each form's title for people, by form name: a submission is titled by it. */
       readonly formTitles: Readonly<Record<string, string>>

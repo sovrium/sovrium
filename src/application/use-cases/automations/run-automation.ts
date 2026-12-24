@@ -37,9 +37,9 @@ import { expandAutomationRun } from './expand-action-refs'
 import { notifyPlatformFailure, noteRunSuccess } from './notify-platform-failure'
 import { loadPausedAutomationNames } from './paused-automation-names'
 import { resolveRunTimeoutMs, runActionsWithTimeout } from './run/action-loop'
-import { enqueueAndAdmit, heldRunResult, type Admission } from './run/admission'
+import { enqueueAndAdmit, type Admission } from './run/admission'
 import { buildAutomationInvoker } from './run/automation-call-invoker'
-import { finaliseOnAbandon } from './run/defect-finaliser'
+import { finaliseOnAbandon, type AdmittedRun } from './run/defect-finaliser'
 import { dispatchFailureHandlers } from './run/failure-dispatch'
 import { auditedReveal } from './run/manual-reveal'
 import { readsOfRun } from './run/run-refs-hand-over'
@@ -51,9 +51,11 @@ import { actingStepContext, withRunLedgers, type SelfCallInheritance } from './r
 import {
   toResolvedRetry,
   type ExecuteAutomationRunInput,
+  type ExecutedStep,
   type RunAccumulator,
   type RunAutomationResult,
   type RunRequirements,
+  type RunCallerSignals,
 } from './run/types'
 import { answersItsCaller, finaliseOrCount } from './run/unkept-runs'
 import type { TriggerData } from './resolve-trigger-data'
@@ -97,7 +99,7 @@ export type ExecuteAutomationRunRequirements = RunRequirements
  * Options bag for {@link runWebhookAutomation}: one object keeps the call site
  * readable as the run loop accumulates concerns, under `max-params`.
  */
-export interface RunWebhookAutomationOptions {
+export interface RunWebhookAutomationOptions extends RunCallerSignals {
   readonly name: string
   readonly app: App
   /**
@@ -151,14 +153,8 @@ const resolveWebhookAutomation = (
 }
 
 /**
- * Resolve the automation's `system.automation_definitions.id` lazily — if
- * the row already exists (seeded by a previous trigger), return it; if
- * absent, create it idempotently. Errors propagate as
- * `AutomationRegistrySeedError`.
- *
- * Exported so other entry-point modules (e.g. `run-manual-automation.ts`)
- * can resolve the id with the same idempotent semantics rather than
- * duplicating the find-then-create dance.
+ * Resolve the automation's `system.automation_definitions.id` lazily: the row seeded by an
+ * earlier trigger, else one created idempotently. Errors propagate as `AutomationRegistrySeedError`.
  */
 export const resolveAutomationId = (
   name: string,
@@ -199,10 +195,7 @@ const asCancelled = (state: RunAccumulator): RunAccumulator => ({
   runError: state.runError ?? 'Run cancelled',
 })
 
-/**
- * Phase 4+5: finalise the run row + step rows, then release the scheduler slot + clear
- * cancellation state. A run cancelled mid-flight keeps its `'cancelled'` status.
- */
+/** Phase 4+5: finalise the run's rows, then free its slot; a run cancelled mid-flight stays so. */
 const finaliseAndRelease = (input: {
   readonly name: string
   readonly automationId: string
@@ -243,18 +236,18 @@ const finaliseAndRelease = (input: {
       steps: effectiveState.steps,
       userId: input.userId,
       stepExecutions: input.stepExecutions,
+      ...(effectiveState.forgetsWrites && { forgetsWrites: effectiveState.forgetsWrites }),
       ...(input.run.startedByHand === true ? { startedByHand: true } : {}),
       ...(input.run.startedAsGuest === true ? { startedAsGuest: true } : {}),
       source: input.run,
       ...(effectiveState.runStatus.startsWith('waiting-') ? { park: effectiveState.park } : {}),
     })
     yield* Ref.set(input.finalised, true)
-    const observedRunId = finalisedId ?? input.runId
     // Given back before the failure fan-out: a failure handler may run this same automation.
     yield* input.admission.releaseSlot
     yield* input.admission.unregisterCancellation
     const reads = readsOfRun({ ...input, source: input.run, steps: effectiveState.steps })
-    return { runId: observedRunId, finalState: effectiveState, reads }
+    return { runId: finalisedId ?? input.runId, finalState: effectiveState, reads }
   })
 
 /**
@@ -274,11 +267,12 @@ export const executeAutomationRun = (
     input.name,
     Effect.gen(function* () {
       const admission = yield* enqueueAndAdmit(input)
-      if ('held' in admission) return heldRunResult(admission.runId) // runs once released
+      if ('nowhere' in admission) return admission.nowhere // held, or unrecorded and followed
       const { runId, admittedAt } = admission
       const finalised = yield* Ref.make(false)
+      const stepsSoFar = yield* Ref.make<readonly ExecutedStep[]>([]) // what a guard's close keeps
       // Admitted, it holds a slot, a canceller, a `running` row: scope frees two, the guard the row.
-      return yield* finaliseOnAbandon(runAdmitted(input, { admission, finalised }), {
+      return yield* finaliseOnAbandon(runAdmitted(input, { admission, finalised, stepsSoFar }), {
         name: input.name,
         automationId: input.automationId,
         runId,
@@ -289,6 +283,7 @@ export const executeAutomationRun = (
         ...(input.startedAsGuest === true ? { startedAsGuest: true } : {}),
         source: input,
         finalised,
+        stepsSoFar,
       })
     }).pipe(Effect.scoped)
   ).pipe(Effect.withSpan('automations.execute-automation-run'))
@@ -300,12 +295,12 @@ export const executeAutomationRun = (
  */
 const runAdmitted = (
   started: ExecuteAutomationRunInput,
-  admitted: { readonly admission: Admission; readonly finalised: Ref.Ref<boolean> }
+  admitted: Pick<AdmittedRun, 'finalised' | 'stepsSoFar'> & { readonly admission: Admission }
 ): Effect.Effect<RunAutomationResult, never, RunRequirements> =>
   Effect.gen(function* () {
     const input = withRunLedgers(started) // its ledgers, stored with it if it pauses
     const { name, automation, automationId, app, triggerData } = input
-    const { admission, finalised } = admitted
+    const { admission, finalised, stepsSoFar } = admitted
     const { runId, admittedAt } = admission
     const { actions: rawActions, refused: oversized } = expandAutomationRun(app, automation)
     const services = yield* Effect.context<RunRequirements>() // after the queued row, from THIS fiber
@@ -318,6 +313,7 @@ const runAdmitted = (
       skipActionNames: input.skipActionNames ?? new Set<string>(),
       ...(input.seedOutputs === undefined ? {} : { seedOutputs: input.seedOutputs }),
       automationInvoker: boundAutomationInvoker,
+      ...(stepsSoFar === undefined ? {} : { stepsSoFar }),
     })
     const ran = refused ?? oversized ?? (yield* unlessStarterGone(input, steps)) // no step
     const finishedAtDate = new Date()
@@ -464,6 +460,7 @@ export const runWebhookAutomation = ({
   onPersisted,
   selfCall,
   pausedNames: pausedAtTheDoor,
+  ...admissionSignals
 }: RunWebhookAutomationOptions): Effect.Effect<
   RunAutomationResult,
   RunAutomationError,
@@ -488,6 +485,7 @@ export const runWebhookAutomation = ({
       ...(webhookStartsByHand(trigger, userId, actsAsSystem) ? { startedByHand: true } : {}),
       ...(answersItsCaller(trigger, selfCall) ? { answersWebhookCaller: true as const } : {}),
       ...(onPersisted !== undefined ? { onPersisted } : {}),
+      ...admissionSignals,
       ...selfCall,
     })
   }).pipe(Effect.withSpan('automations.run-webhook-automation'))

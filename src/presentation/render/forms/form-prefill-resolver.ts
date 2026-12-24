@@ -13,7 +13,8 @@
  * defaults (string / number / boolean) or `$`-rooted references:
  *   - `$query.<name>` — read from the request URL query string.
  *   - `$now`          — the moment of the render, written the way the field's
- *     column reads it (`resolveNowToken`, shared with submit-time defaults).
+ *     column reads it (`resolveNowToken`, shared with submit-time defaults):
+ *     a `date` column takes its day in the column's zone, else the instance's.
  *   - `$user.<prop>`  — read from the authenticated user context. Resolves
  *     ONLY when a user context is supplied (the form's access required auth
  *     AND a session was present). When absent, the entry is dropped so the
@@ -33,7 +34,7 @@ import {
   isLookupDefault,
   lookupDefaultOf,
 } from '@/domain/models/app/forms/form-lookup-default-service'
-import { renderNow } from '@/presentation/render/page/render-clock'
+import { renderNow, renderZoneId } from '@/presentation/render/page/render-clock'
 import type { FormOptionSets } from '@/domain/models/app/forms/form-option-source-service'
 
 type PrefillValue = string | number | boolean | readonly string[] | readonly number[]
@@ -123,7 +124,9 @@ function resolveReference(
   value: string,
   ctx: FormPrefillContext
 ): PrefillValue | undefined {
-  if (value === NOW_TOKEN) return resolveNowToken(ctx.now ?? renderNow(), ctx.columns?.[key])
+  if (value === NOW_TOKEN) {
+    return resolveNowToken(ctx.now ?? renderNow(), ctx.columns?.[key], renderZoneId())
+  }
   if (value.startsWith('$query.')) return resolveQueryReference(value.slice('$query.'.length), ctx)
   if (value.startsWith('$user.')) return resolveUserReference(value.slice('$user.'.length), ctx)
   // Any other `$`-rooted token (or plain literal string) passes through

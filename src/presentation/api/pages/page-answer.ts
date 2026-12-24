@@ -15,7 +15,9 @@
 
 import { type Context } from 'hono'
 import { recordPageCacheOutcome } from '@/infrastructure/process/page-cache-telemetry'
+import { answersOnlyLocalNames } from '@/infrastructure/process/security-posture'
 import { isPartialRequest } from '@/presentation/api/runtime/content-partial'
+import { hostScopedCacheControl } from '@/presentation/api/runtime/host-scoped-caching'
 import { featurePolicyHeaders } from '@/presentation/api/runtime/microphone-permission'
 import { pageAnswerFor } from '@/presentation/api/runtime/page-read-failure'
 import { markPageAnswerTiming } from '@/presentation/api/runtime/page-timing-mark'
@@ -110,7 +112,10 @@ function pageAnswerHeaders(
   varyOnPartial(c)
   return {
     'X-Render-Cache': disposition.cacheStatus,
-    'Cache-Control': disposition.cacheControl,
+    // A page printing the request's address is never shared across hosts.
+    'Cache-Control': hostScopedCacheControl(c, disposition.cacheControl, {
+      answersOnlyLocalNames: answersOnlyLocalNames(),
+    }),
     ...disposition.grants,
   }
 }

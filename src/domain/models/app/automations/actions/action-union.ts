@@ -16,6 +16,7 @@ import { BrowserActionSchema } from './browser'
 import { CalendarActionSchema } from './calendar'
 import { CodeActionSchema } from './code'
 import { CommentActionSchema } from './comment'
+import { ComputerActionSchema } from './computer'
 import { ConnectionActionSchema } from './connection'
 import { CryptoActionSchema } from './crypto'
 import { DataActionSchema } from './data'
@@ -145,6 +146,7 @@ export type Action =
   | Schema.Schema.Type<typeof InstanceActionSchema>
   | Schema.Schema.Type<typeof TransferActionSchema>
   | Schema.Schema.Type<typeof SshCommandActionSchema>
+  | Schema.Schema.Type<typeof ComputerActionSchema>
   | Schema.Schema.Type<typeof ActionRefSchema>
 
 // ─── Action Schema Union ────────────────────────────────────────────────────
@@ -190,6 +192,7 @@ export const ActionSchema: Schema.Codec<Action, unknown> = Schema.Union([
   InstanceActionSchema,
   TransferActionSchema,
   SshCommandActionSchema,
+  ComputerActionSchema,
   ActionRefSchema,
 ]).pipe(
   Schema.annotate({

@@ -6,6 +6,7 @@
  */
 
 import { Context, Effect } from 'effect'
+import type { MutationEcho } from '@/domain/models/app/tables/realtime-mutation-echo-service'
 
 /** A change to one record's comment thread, as its live feed announces it. */
 export interface CommentChange {
@@ -23,6 +24,8 @@ export interface CommentChange {
   readonly status: 'approved' | 'pending' | 'rejected'
   /** Its author's account, or null for a guest's or the app's own comment. */
   readonly authorId: string | null
+  /** The write's mutation id and the session that made it, for that session's connections alone. */
+  readonly echo?: MutationEcho | undefined
 }
 
 /** Where a comment change is announced. */

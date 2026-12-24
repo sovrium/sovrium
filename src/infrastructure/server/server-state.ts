@@ -38,6 +38,12 @@ import {
   type RefinementTurns,
 } from '@/infrastructure/database/ai-refinement-turns'
 import {
+  makeAnnouncementBursts,
+  registerOpenBursts,
+  type AnnouncementBursts,
+} from '@/infrastructure/realtime/announcement-bursts'
+import { publishRecordChanges } from '@/infrastructure/realtime/record-change-publisher'
+import {
   makeDeliveryQueue,
   QUEUED_PER_WEBHOOK,
   type DeliveryQueue,
@@ -47,6 +53,7 @@ import {
   uninstallSelfRequestHandler,
   type SelfRequestSlot,
 } from './self-request-handler'
+import type { RequestAdmissionQueue } from './request-admission-queue'
 import type { RefinementPacing } from '@/application/ports/services/refinement-pacing'
 import type { CarriedServerState } from '@/application/ports/services/server-instance'
 import type { Semaphore } from 'effect'
@@ -70,6 +77,10 @@ export interface ServerStateShape {
   readonly refinementPacing: RefinementPacing['Service']
   /** The handler the server's listener serves, for its requests to its own origin (`self-request-handler.ts`). */
   readonly selfRequest: SelfRequestSlot
+  /** Who is at work and who waits (`request-admission-queue.ts`), built by the first app mounted. */
+  readonly requestAdmission: { queue: RequestAdmissionQueue | undefined }
+  /** The automation writes held until their burst is published (`announcement-bursts.ts`). */
+  readonly announcementBursts: AnnouncementBursts
 }
 
 /** The state of the server whose runtime this is. */
@@ -83,16 +94,20 @@ export const makeServerState = (): ServerStateShape => ({
   refinementTurns: makeRefinementTurns(),
   refinementPacing: makeRefinementPacing(),
   selfRequest: makeSelfRequestSlot(),
+  requestAdmission: { queue: undefined },
+  announcementBursts: makeAnnouncementBursts(publishRecordChanges),
 })
 
 /**
  * The state a `--watch` restart boot takes over from the server it replaces:
  * everything but the handler slot, which belongs to the server that installs
- * in it. The old server's release empties its own slot, never this one.
+ * in it, and the held bursts, which the old server publishes and closes as it
+ * is released. The old server's release empties its own slot, never this one.
  */
 export const carryServerState = (previous: ServerStateShape): ServerStateShape => ({
   ...previous,
   selfRequest: makeSelfRequestSlot(),
+  announcementBursts: makeAnnouncementBursts(publishRecordChanges),
 })
 
 /** A server's state, as the application layers hand it to the server a restart boots. */
@@ -117,9 +132,22 @@ export const stateCarriedBy = (
 export const serverStateLayer = (previous?: ServerStateShape) =>
   Layer.effect(
     ServerState,
-    Effect.acquireRelease(
-      Effect.sync(() => (previous === undefined ? makeServerState() : carryServerState(previous))),
-      (state) => Effect.sync(() => uninstallSelfRequestHandler(state.selfRequest))
+    Effect.map(
+      Effect.acquireRelease(
+        Effect.sync(() => {
+          const state = previous === undefined ? makeServerState() : carryServerState(previous)
+          // Settled first by the notices published outside them (`announcement-bursts.ts`).
+          return { state, unregister: registerOpenBursts(state.announcementBursts) }
+        }),
+        ({ state, unregister }) =>
+          Effect.sync(() => {
+            unregister()
+            uninstallSelfRequestHandler(state.selfRequest)
+            // A burst still held is published, never dropped with the server, and none opens after.
+            state.announcementBursts.close()
+          })
+      ),
+      ({ state }) => state
     )
   )
 

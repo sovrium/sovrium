@@ -14,21 +14,32 @@
 import { dirname, resolve } from 'node:path'
 import { detectFormat, getFileExtension } from '@/domain/kernel/config-parsing/format-detection'
 import { parseJsonContent, parseYamlContent } from '@/domain/models/app/app-content-parsing'
+import { readLanding, rootConfigLanding } from './landing-read'
 import { resolveRefs, resolveRefsWithSources } from './ref-resolver'
+import { assertReadable, confinementOfRoot, refuseSharedFoldersFromPartial } from './shared-folders'
 import { loadTsConfigGraph, requireDefaultExportObject, scanTsConfigGraph } from './ts-config-graph'
-import type { ConfigGraphOverlay } from './ref-resolver'
+import type { ConfigGraphOverlay, ConfigRefAdmission } from './ref-resolver'
+import type { ConfigConfinement } from './shared-folders'
+import type { SharedFolder } from '@/domain/kernel/config-parsing/shared-folder-rules'
 import type { AppEncoded } from '@/domain/models/app'
 
 /**
  * What a caller may hand {@link loadSchemaGraphFromFile} beyond the path.
  *
- * One option, and it exists for one caller — see {@link ConfigGraphOverlay}.
- * Every other load leaves it unset and reads the graph entirely from disk,
- * which is what makes this additive rather than a new code path to keep in step.
+ * The config writer hands its candidate and its rule on where a `$ref` may
+ * point (see {@link ConfigGraphOverlay}). Every other load leaves both unset
+ * and reads the graph entirely from disk.
  */
 export interface ConfigGraphLoadOptions {
   /** Stand-in bytes for one or more files of the graph, by ABSOLUTE path. */
   readonly readFile?: ConfigGraphOverlay | undefined
+  /**
+   * The environment whose `SOVRIUM_PROJECT_DIR` jails the `$ref` graph, for a
+   * caller serving several projects from one process; the process's own when absent.
+   */
+  readonly env?: Readonly<Record<string, string | undefined>> | undefined
+  /** Asked of every `$ref` before its file is opened; throws to refuse it. */
+  readonly admitRef?: ConfigRefAdmission | undefined
 }
 
 /**
@@ -39,6 +50,17 @@ export interface ConfigGraphLoadOptions {
 export interface LoadedConfigGraph {
   readonly config: AppEncoded
   readonly files: ReadonlyArray<string>
+  /**
+   * The text of a YAML or JSON root, the very one `config` was parsed from: a
+   * caller that edits it, or hashes it, never reads the file a second time.
+   */
+  readonly rootText?: string | undefined
+  /**
+   * The folders outside the app its root lists under `sharedFolders`, real
+   * paths; empty without the key. A file of `files` inside one of them was
+   * read from that folder.
+   */
+  readonly sharedFolders?: ReadonlyArray<SharedFolder> | undefined
 }
 
 /**
@@ -49,16 +71,22 @@ interface ParsedRoot {
   readonly format: 'json' | 'yaml' | 'typescript'
   readonly absolutePath: string
   readonly parsed: unknown
+  /** The text `parsed` came from; absent for a TypeScript root, which is evaluated. */
+  readonly text?: string | undefined
+  /** What the root's `sharedFolders` lets the graph read; absent without the key. */
+  readonly confinement?: ConfigConfinement | undefined
 }
 
 const readRoot = async (
   filePath: string,
-  overlay: ConfigGraphOverlay | undefined
+  overlay: ConfigGraphOverlay | undefined,
+  env: Readonly<Record<string, string | undefined>> = process.env
 ): Promise<ParsedRoot> => {
   const absolutePath = resolve(filePath)
-  const standIn = overlay?.(absolutePath)
-  const file = Bun.file(filePath)
-  const exists = standIn !== undefined || (await file.exists())
+  // Judged before anything is opened, and the judged path is the one read.
+  const landing = await rootConfigLanding(filePath, env)
+  const standIn = overlay?.(absolutePath, landing)
+  const exists = standIn !== undefined || (await Bun.file(landing).exists())
 
   if (!exists) {
     throw new Error(`File not found: ${filePath}`)
@@ -75,9 +103,18 @@ const readRoot = async (
     throw new Error(`Unsupported file format: .${extension}. Supported: .json, .yaml, .yml, .ts`)
   }
 
-  const content = standIn ?? (await file.text())
+  const content = standIn ?? (await readLanding(landing, filePath))
+  if (content === undefined) {
+    throw new Error(`File not found: ${filePath}`)
+  }
   const parsed = format === 'json' ? parseJsonContent(content) : parseYamlContent(content, Bun.YAML)
-  return { format, absolutePath, parsed }
+  return {
+    format,
+    absolutePath,
+    parsed,
+    text: content,
+    confinement: await confinementOfRoot(parsed, absolutePath),
+  }
 }
 
 /**
@@ -94,7 +131,14 @@ export const loadSchemaFromFile = async (filePath: string): Promise<AppEncoded> 
     return loadSchemaFromTsFile(filePath)
   }
 
-  return (await resolveRefs(root.parsed, dirname(root.absolutePath))) as AppEncoded
+  const resolved = await resolveRefs(
+    root.parsed,
+    dirname(root.absolutePath),
+    new Set(),
+    root.confinement
+  )
+  refuseSharedFoldersFromPartial(root.parsed, resolved, root.absolutePath)
+  return resolved as AppEncoded
 }
 
 /**
@@ -113,7 +157,7 @@ export const loadSchemaGraphFromFile = async (
   filePath: string,
   options: ConfigGraphLoadOptions = {}
 ): Promise<LoadedConfigGraph> => {
-  const root = await readRoot(filePath, options.readFile)
+  const root = await readRoot(filePath, options.readFile, options.env)
 
   if (root.format === 'typescript') {
     // A `.ts` root is BUNDLED rather than read, so an overlay cannot stand in
@@ -126,15 +170,28 @@ export const loadSchemaGraphFromFile = async (
           'files. Edit the `.ts` config directly.'
       )
     }
-    return loadTsConfigGraph(root.absolutePath)
+    const graph = await loadTsConfigGraph(root.absolutePath)
+    const confinement = await assertTsGraphConfined(root.absolutePath, graph.config, graph.files)
+    return { ...graph, sharedFolders: confinement?.folders ?? [] }
   }
 
   const { resolved, files } = await resolveRefsWithSources(
     root.parsed,
     dirname(root.absolutePath),
-    options.readFile
+    {
+      overlay: options.readFile,
+      confinement: root.confinement,
+      env: options.env,
+      admitRef: options.admitRef,
+    }
   )
-  return { config: resolved as AppEncoded, files: [root.absolutePath, ...files] }
+  refuseSharedFoldersFromPartial(root.parsed, resolved, root.absolutePath)
+  return {
+    config: resolved as AppEncoded,
+    files: [root.absolutePath, ...files],
+    rootText: root.text,
+    sharedFolders: root.confinement?.folders ?? [],
+  }
 }
 
 /**
@@ -151,8 +208,26 @@ export const collectConfigGraphFiles = async (filePath: string): Promise<Readonl
     return scanTsConfigGraph(root.absolutePath)
   }
 
-  const { files } = await resolveRefsWithSources(root.parsed, dirname(root.absolutePath))
+  const { files } = await resolveRefsWithSources(root.parsed, dirname(root.absolutePath), {
+    confinement: root.confinement,
+  })
   return [root.absolutePath, ...files]
+}
+
+/**
+ * Hold a TypeScript config to its `sharedFolders`, as a YAML root is held:
+ * the list comes from the evaluated export, and every module the config
+ * imports must sit in the app's folder or a listed one.
+ */
+const assertTsGraphConfined = async (
+  absolutePath: string,
+  config: AppEncoded,
+  files: ReadonlyArray<string>
+): Promise<ConfigConfinement | undefined> => {
+  const confinement = await confinementOfRoot(config, absolutePath)
+  if (confinement === undefined) return undefined
+  await Promise.all(files.map((file) => assertReadable(confinement, file)))
+  return confinement
 }
 
 /**
@@ -172,8 +247,11 @@ export const loadSchemaFromTsFile = async (filePath: string): Promise<AppEncoded
   // It is also CACHED for the life of the process — see `loadSchemaGraphFromFile`
   // for the path a reload must take instead.
   const module = (await import(absolutePath)) as { readonly default?: unknown }
-
-  return requireDefaultExportObject(module)
+  const config = requireDefaultExportObject(module)
+  // The list is checked here as on every other path; the imports themselves
+  // are checked where the graph is known (`loadSchemaGraphFromFile`).
+  await confinementOfRoot(config, absolutePath)
+  return config
 }
 
 /**

@@ -38,6 +38,8 @@ export interface OpenAiCompatConnection {
   readonly baseUrl: string
   readonly apiKey: string
   readonly defaultModel: string
+  /** Whether the endpoint is on this computer: then it is reached directly, never through a proxy. */
+  readonly direct?: boolean
 }
 
 /** A choice's message with Mistral's `"tool_calls": null` dropped, every other key kept. */
@@ -95,7 +97,12 @@ export const openAiCompatLanguageModelLayer = (
       })
     ),
     // A provider is an outside party: no trace header leaves with its requests.
-    Layer.provide(boundedHttpClientLayer({ traceContext: false }))
+    Layer.provide(
+      boundedHttpClientLayer({
+        traceContext: false,
+        ...(conn.direct === true ? { proxy: false } : {}),
+      })
+    )
   )
 
 /** Sampling defaults the adapter applies when a call names none. */

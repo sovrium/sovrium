@@ -6,15 +6,13 @@
  */
 
 import { mkdir, rm, rmdir, writeFile } from 'node:fs/promises'
-import { dirname, join, sep } from 'node:path'
+import { dirname, join } from 'node:path'
 import {
   AGENT_LABEL,
   agentDirFor,
-  agentWritesForScaffold,
   byPath,
   classifyAll,
   diskSha,
-  entryKind,
   keptEdited,
   loadAgentCatalogue,
   MANIFEST_FILENAME,
@@ -23,7 +21,6 @@ import {
   planRetired,
   readManifestText,
   recordedKeeping,
-  recordedWith,
   renderManifest,
   sha256Of,
   writableStates,
@@ -33,13 +30,12 @@ import {
 } from '@/cli/commands/skills-agent-file'
 import { rootEscapesProject, symlinkFindings } from '@/cli/commands/skills-symlinks'
 import { listFilesBelow } from '@/infrastructure/filesystem/list-files-below'
-import { printStderr } from '@/infrastructure/logging/cli-output'
-import { devStampNotice, getBuildStamp, isDevStamp } from '@/infrastructure/process/build-stamp'
+import { getBuildStamp } from '@/infrastructure/process/build-stamp'
 
 /**
  * The file half of `sovrium skills`: what the binary ships, what a project
- * holds, what one run would change, and the add-only writer `sovrium init`
- * calls. The reporting and the argv surface live in `skills.ts`.
+ * holds, and what one run would change; the add-only writer `sovrium init` calls is
+ * `skills-scaffold.ts`. The reporting and the argv surface live in `skills.ts`.
  *
  * ## Ownership, per file
  *
@@ -81,7 +77,7 @@ import { devStampNotice, getBuildStamp, isDevStamp } from '@/infrastructure/proc
 export type SkillsTarget = 'claude' | 'agents'
 
 /** Where each target lives, under the project root. */
-const TARGET_SEGMENTS: Readonly<Record<SkillsTarget, readonly [string, string]>> = {
+export const TARGET_SEGMENTS: Readonly<Record<SkillsTarget, readonly [string, string]>> = {
   claude: ['.claude', 'skills'],
   agents: ['.agents', 'skills'],
 }
@@ -304,91 +300,4 @@ export const applyPlan = async (plan: TargetPlan): Promise<void> => {
     await mkdir(plan.dir, { recursive: true })
     await writeFile(join(plan.dir, MANIFEST_FILENAME), plan.manifestText, 'utf-8')
   }
-}
-
-/** The skill files `init` may add: every skill whose directory is absent, links reported. */
-const skillWritesForScaffold = async (
-  catalogue: SkillsCatalogue,
-  dir: string,
-  label: string
-): Promise<{ readonly writes: readonly CatalogueFile[]; readonly count: number }> => {
-  const kinds = await Promise.all(
-    catalogue.skills.map(async ({ name }) => ({ name, kind: await entryKind(join(dir, name)) }))
-  )
-  for (const { name } of kinds.filter(({ kind }) => kind === 'link')) {
-    printStderr(
-      `Skipped agent skill ${name}: ${label}/${name} is a symlink, and Sovrium never writes through one.`
-    )
-  }
-  const skipped = new Set(kinds.filter(({ kind }) => kind !== 'absent').map(({ name }) => name))
-  return {
-    writes: catalogue.files.filter((file) => !skipped.has(file.path.split('/')[0] ?? '')),
-    count: catalogue.skills.length - skipped.size,
-  }
-}
-
-/**
- * Write the skills into a freshly scaffolded project, ADD-ONLY.
- *
- * `sovrium init` never overwrites: a skill whose directory already exists is
- * skipped whole (it may be the person's own, and mixing Sovrium's references
- * into it would make it neither). A skill directory that is a symlink — dangling
- * or not — is skipped and reported, never written through, and the whole write
- * is skipped when the skills root or the record leads outside the project.
- * Every other skill directory is created fresh, so nothing below it can
- * pre-exist. The agent file follows the same rule in `[internal ref]`.
- * The manifest then records exactly what this call wrote, merged into one that
- * was already present.
- *
- * @returns One summary entry naming the skills directory, unless every skill
- *          was already present — thirty reference files would drown the init
- *          banner — then one per agent file written.
- */
-export const writeSkillsForScaffold = async (projectDir: string): Promise<readonly string[]> => {
-  const catalogue = await loadSkillsCatalogue()
-  const dir = join(projectDir, ...TARGET_SEGMENTS.claude)
-  const label = TARGET_SEGMENTS.claude.join('/')
-  if (
-    (await rootEscapesProject(projectDir, dir)) ||
-    (await entryKind(join(dir, MANIFEST_FILENAME))) === 'link'
-  ) {
-    printStderr(
-      `Skipped the agent skills: ${label} or its record is a symlink leading outside the ` +
-        "project, and Sovrium never writes through one. Run 'sovrium skills' once it is fixed."
-    )
-    return []
-  }
-  const { writes, count } = await skillWritesForScaffold(catalogue, dir, label)
-  const agentDir = agentDirFor(dir)
-  const agentWrites = await agentWritesForScaffold(agentDir, catalogue.agents)
-  if (writes.length === 0 && agentWrites.length === 0) return []
-  if (isDevStamp(catalogue.version)) printStderr(devStampNotice(catalogue.version))
-
-  const existing = await readManifestText(dir)
-    .then((text) => parseManifest(dir, text))
-    .catch(() => undefined)
-  await applyPlan({
-    target: 'claude',
-    dir,
-    label,
-    writes,
-    removals: [],
-    agentDir,
-    agentWrites,
-    agentRemovals: [],
-    keptRetired: [],
-    keptEdited: [],
-    findings: [],
-    manifestText: renderManifest(
-      catalogue.version,
-      'claude',
-      recordedWith(existing?.files, writes),
-      recordedWith(existing?.agents, agentWrites)
-    ),
-    manifestCurrent: false,
-  })
-  return [
-    ...(writes.length > 0 ? [`${dir}${sep} (${count} agent skill${count === 1 ? '' : 's'})`] : []),
-    ...agentWrites.map((file) => join(agentDir, file.path)),
-  ]
 }

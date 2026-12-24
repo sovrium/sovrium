@@ -36,8 +36,14 @@
  *   3. the run's own database cost: integer `db.query.count`,
  *      `db.transaction.count` and `db.catalog_probe.count` attributes on the
  *      span, and the `automation.run.db.*` histograms (labeled `{ automation }`),
- *      measured as before/after deltas of the current counter box
- *      (`db-query-counter.ts`).
+ *      counted in a box of the run's own nested in the current one
+ *      (`db-query-counter.ts`), so runs side by side never count each other's
+ *      statements; its rows on `automation.run.db.rows`, and its own statements
+ *      and rows (a synchronously called run's left out) added to the
+ *      `automation.runs.db.*` counters of its terminal status
+ *      (`automation-work-metrics.ts`). The run's statements are claimed in the
+ *      box around it, so the unit of background work holding that box counts
+ *      only what it did outside its runs.
  *
  * The run loop never fails its Effect channel (it folds every failure into a
  * terminal `runStatus`), so the duration/count/status are always recorded on the
@@ -45,8 +51,9 @@
  */
 
 import { Duration, Effect } from 'effect'
-import { currentDbCost, withDbCostBox, type DbCostSnapshot } from './db-query-counter'
-import { recordAutomationRun, recordAutomationRunDbCost, type AutomationRunDbCost } from './metrics'
+import { recordRunCostByStatus } from './automation-work-metrics'
+import { settleRunBox, withDbCostBox } from './db-query-counter'
+import { recordAutomationRun, recordAutomationRunDbCost } from './metrics'
 
 /**
  * The minimal shape the seam reads off a completed run — its terminal status.
@@ -67,53 +74,44 @@ export const traceAutomationRun = <A extends RunWithStatus, E, R>(
   automation: string,
   run: Effect.Effect<A, E, R>
 ): Effect.Effect<A, E, R> =>
-  // A run started outside any request or scheduled fire (a resumed delay, a
-  // background dispatch) still gets a box of its own, so every run is counted.
+  // Every run counts in a box of its own, nested in the request's or the unit's
+  // around it (if any): its statements still reach those, and no other run's reach it.
   withDbCostBox(
-    Effect.flatMap(Effect.sync(currentDbCost), (before) =>
-      Effect.timed(run).pipe(
-        Effect.tap(([elapsed, result]) =>
-          recordAutomationRun(automation, result.status, Duration.toMillis(elapsed) / 1000)
-        ),
-        Effect.tap(([, result]) => Effect.annotateCurrentSpan('status', result.status)),
-        Effect.tap(() => recordRunDbCost(automation, before)),
-        Effect.map(([, result]) => result),
-        Effect.withSpan('automation.run', { attributes: { automation } })
-      )
+    Effect.timed(run).pipe(
+      Effect.tap(([elapsed, result]) =>
+        recordAutomationRun(automation, result.status, Duration.toMillis(elapsed) / 1000)
+      ),
+      Effect.tap(([, result]) => Effect.annotateCurrentSpan('status', result.status)),
+      Effect.tap(([, result]) => recordRunDbCost(automation, result.status)),
+      Effect.map(([, result]) => result),
+      Effect.withSpan('automation.run', { attributes: { automation } })
     )
   )
 
-/** The work done between two snapshots of the same box. */
-const costBetween = (before: DbCostSnapshot, after: DbCostSnapshot): AutomationRunDbCost => ({
-  statements: after.statements - before.statements,
-  transactions: after.transactions - before.transactions,
-  catalogProbes: after.catalogProbes - before.catalogProbes,
-})
-
 /**
- * Charge the run with the database work done since `before`: the integer
+ * Charge the run with the database work its box counted: the integer
  * `db.query.count` / `db.transaction.count` / `db.catalog_probe.count`
- * attributes on the current (`automation.run`) span, and one observation on
- * each `automation.run.db.*` histogram. A run inside a request reads the
- * request's box, so the delta leaves out the sign-in and routing statements
- * around the run; any other run has a box of its own (`withDbCostBox`). The
- * guard against a missing snapshot is defensive: it records nothing rather
- * than a false zero.
+ * attributes on the current (`automation.run`) span, one observation on each
+ * `automation.run.db.*` histogram, and its own part on the counters of its
+ * terminal status. The box is the run's alone, so the sign-in and routing
+ * statements of a request around it, and the statements of the runs beside
+ * it, are left out. The guard against a missing box is defensive: it records
+ * nothing rather than a false zero.
  */
-const recordRunDbCost = (
-  automation: string,
-  before: DbCostSnapshot | undefined
-): Effect.Effect<void> =>
+const recordRunDbCost = (automation: string, status: string): Effect.Effect<void> =>
   Effect.suspend(() => {
-    const after = currentDbCost()
-    if (before === undefined || after === undefined) return Effect.void
-    const cost = costBetween(before, after)
-    return Effect.andThen(
-      Effect.annotateCurrentSpan({
-        'db.query.count': cost.statements,
-        'db.transaction.count': cost.transactions,
-        'db.catalog_probe.count': cost.catalogProbes,
-      }),
-      recordAutomationRunDbCost(automation, cost)
+    const cost = settleRunBox()
+    if (cost === undefined) return Effect.void
+    return Effect.all(
+      [
+        Effect.annotateCurrentSpan({
+          'db.query.count': cost.statements,
+          'db.transaction.count': cost.transactions,
+          'db.catalog_probe.count': cost.catalogProbes,
+        }),
+        recordAutomationRunDbCost(automation, cost),
+        recordRunCostByStatus(automation, status, cost),
+      ],
+      { discard: true }
     )
   })

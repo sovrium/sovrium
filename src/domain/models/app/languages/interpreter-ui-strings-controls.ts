@@ -9,6 +9,7 @@ import { AI_ACTION_UI_STRINGS } from './interpreter-ui-strings-ai-actions'
 import { AI_REVIEW_UI_STRINGS } from './interpreter-ui-strings-ai-review'
 import { CSV_IMPORT_UI_STRINGS } from './interpreter-ui-strings-csv-import'
 import { EMAIL_EXPORT_UI_STRINGS } from './interpreter-ui-strings-email-export'
+import { MEDIA_PLAYER_UI_STRINGS } from './interpreter-ui-strings-media-player'
 import { PRINT_UI_STRINGS } from './interpreter-ui-strings-print'
 
 /**
@@ -148,10 +149,20 @@ export const CONTROL_UI_STRINGS: Readonly<Record<string, Readonly<Record<string,
   'kanban.loaded': { en: '{loaded} of {total} loaded', fr: '{loaded} sur {total} chargés' },
   /** The heading of the column (and lane) of cards with no group value. */
   'kanban.uncategorized': { en: 'Uncategorized', fr: 'Sans catégorie' },
+  /** A board past its column bound: `{shown}` and `{total}` are numbers. */
+  'kanban.columnsShown': {
+    en: 'Showing {shown} of {total} columns',
+    fr: '{shown} colonnes affichées sur {total}',
+  },
 
   // ---- List and gallery: the button loading the next page, and an infinite one's count ----
   'list.loadMore': { en: 'Load More', fr: 'Charger plus' },
   'list.loaded': { en: '{loaded} of {total} loaded', fr: '{loaded} sur {total} chargés' },
+  /** The page numbers of a list drawn from `children`: its name, its status and its edges. */
+  'list.pagination': { en: 'Pagination', fr: 'Pagination' },
+  'list.page': { en: 'Page {page} of {pages}', fr: 'Page {page} sur {pages}' },
+  'list.previousPage': { en: 'Previous', fr: 'Précédent' },
+  'list.nextPage': { en: 'Next', fr: 'Suivant' },
   'gallery.loadMore': { en: 'Load More', fr: 'Charger plus' },
   'gallery.loaded': { en: '{loaded} of {total} loaded', fr: '{loaded} sur {total} chargés' },
   /** The heading of a group whose records leave the view's grouping field empty. */
@@ -314,6 +325,7 @@ export const CONTROL_UI_STRINGS: Readonly<Record<string, Readonly<Record<string,
   ...CSV_IMPORT_UI_STRINGS,
   ...EMAIL_EXPORT_UI_STRINGS,
   ...PRINT_UI_STRINGS,
+  ...MEDIA_PLAYER_UI_STRINGS,
   ...AI_ACTION_UI_STRINGS,
   ...AI_REVIEW_UI_STRINGS,
 }

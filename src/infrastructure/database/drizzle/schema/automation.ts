@@ -46,7 +46,8 @@ export const automationDefinitions = systemSchema.table(
       .defaultNow()
       .$onUpdate(() => new Date()),
   },
-  (table) => [index('automation_definitions_name_idx').on(table.name)]
+  // One row per automation name: simultaneous first runs insert, and all but one find it.
+  (table) => [uniqueIndex('automation_definitions_name_uidx').on(table.name)]
 )
 
 /**
@@ -80,15 +81,9 @@ export const automationDefinitions = systemSchema.table(
  * persisted rather than in-memory, an incident pause survives a redeploy or a
  * process restart.
  *
- * NOT `automation_state`: that table is the app author's `state:set`/`state:get`
- * key-value namespace. Platform-owned operational state must not share a
- * namespace the config can write to, or an author could resume their own
- * paused automation from inside an action.
- *
- * `pausedByUserId` mirrors `automation_runs.triggeredByUserId`: `ON DELETE SET
- * NULL`, so erasing a user sheds the identifier while the pause itself
- * survives (GDPR Art. 17 — the pause is operational state, not personal data,
- * and an incident pause must not lift because an account was deleted).
+ * NOT `automation_state` (the author's `state:*` namespace: an action could lift
+ * its own pause). `pausedByUserId` is `ON DELETE SET NULL`: erasing a user sheds
+ * the id and the pause survives (GDPR Art. 17; it is operational state).
  */
 export const automationPauses = systemSchema.table(
   'automation_pauses',
@@ -96,12 +91,7 @@ export const automationPauses = systemSchema.table(
     id: text('id')
       .primaryKey()
       .default(sql`gen_random_uuid()`),
-    /**
-     * The config automation's `name`. UNIQUE — an automation is paused or it is
-     * not; there is no second pause to hold. The constraint is what makes
-     * "pause twice" idempotent at the storage layer rather than only in the
-     * handler.
-     */
+    /** The config automation's `name`. UNIQUE: a second pause is a no-op in storage. */
     automationName: text('automation_name').notNull().unique(),
     pausedByUserId: text('paused_by_user_id').references(() => users.id, {
       onDelete: 'set null',
@@ -243,6 +233,13 @@ export const automationRuns = systemSchema.table(
      * column. NULL for a run started without one, and once the run ends.
      */
     writeMark: jsonb('write_mark'),
+    /**
+     * While the run is queued or running: the server running it, and until when
+     * it holds it (renewed while it runs). No other server closes it before the
+     * hold lapses. NULL for a run recorded before it was owned.
+     */
+    ownerServer: text('owner_server'),
+    leaseUntil: timestamp('lease_until', { withTimezone: true }),
     /** A read model's kept failure: its kind and hour, unique per read model; how often. */
     failureKey: text('failure_key'),
     occurrences: integer('occurrences'),
@@ -265,6 +262,8 @@ export const automationRuns = systemSchema.table(
     // retention sweep pages through the held runs oldest first.
     index('automation_runs_automationId_createdAt_idx').on(table.automationId, table.createdAt),
     index('automation_runs_status_createdAt_idx').on(table.status, table.createdAt),
+    // An automation's runs under way, counted per automation across servers.
+    index('automation_runs_automationId_status_idx').on(table.automationId, table.status),
     uniqueIndex('automation_runs_automationId_failureKey_idx').on(
       table.automationId,
       table.failureKey
@@ -304,7 +303,8 @@ export const automationRunSteps = systemSchema.table(
      * agent's tool calls named. NULL for every other step.
      */
     reads: jsonb('reads'),
-    /** A path or loop step's paths or items, each with the steps run inside, masked. */
+    // A path or loop step's paths or items, each with the steps run inside, masked;
+    // for a retried step, what each attempt shows its run's starter (`attemptClientErrors`).
     nested: jsonb('nested'),
     /**
      * The step's error as a reader who does not read every run is shown it,

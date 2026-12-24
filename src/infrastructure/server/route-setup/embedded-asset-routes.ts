@@ -7,7 +7,9 @@
 
 import { type Context, type Hono } from 'hono'
 import {
+  ENGINE_GLYPH_NAMES,
   readEmbeddedBrandMark,
+  readEmbeddedGlyph,
   readEmbeddedSample,
   type EmbeddedAsset,
 } from '@/infrastructure/assets/embedded-static-assets'
@@ -49,9 +51,13 @@ const DESIGN_SYSTEM_SAMPLE_PREFIX = '/assets/design-system/'
  * whichever copy was edited second.
  */
 const embeddedAssetRoute =
-  (prefix: string, read: (key: string) => Promise<EmbeddedAsset | undefined>) =>
-  (honoApp: Readonly<Hono>): Readonly<Hono> =>
-    honoApp.on(['GET', 'HEAD'], `${prefix}*`, async (c) => {
+  (
+    prefix: string,
+    read: (key: string) => Promise<EmbeddedAsset | undefined>,
+    literalKeys: readonly string[] = []
+  ) =>
+  (honoApp: Readonly<Hono>): Readonly<Hono> => {
+    const serve = async (c: Context): Promise<Response> => {
       const asset = await read(c.req.path.slice(prefix.length))
       if (asset === undefined) return c.notFound()
       return new Response(asset.bytes, {
@@ -61,7 +67,16 @@ const embeddedAssetRoute =
           'Cache-Control': getCacheControlHeader(),
         },
       })
-    })
+    }
+    // Literal routes first, as the fonts' are: static generation writes
+    // literal routes only, so a family a stylesheet names must list its files.
+    return literalKeys
+      .reduce<Readonly<Hono>>(
+        (app, key) => app.on(['GET', 'HEAD'], `${prefix}${key}`, serve),
+        honoApp
+      )
+      .on(['GET', 'HEAD'], `${prefix}*`, serve)
+  }
 
 /**
  * Serve the design-system console's sample media at `/assets/design-system/*`.
@@ -119,6 +134,25 @@ export const BRAND_MARK_PREFIX = '/assets/brand/'
  * fallback typeface.
  */
 export const setupBrandMarkRoute = embeddedAssetRoute(BRAND_MARK_PREFIX, readEmbeddedBrandMark)
+
+/**
+ * Serve the engine's own glyphs at `/assets/glyphs/<file>`: the tone icons a
+ * raised toast's stylesheet paints through a CSS `mask`. Static engine files
+ * like the fonts, so they need no session; served off one file each rather
+ * than inlined into every compiled stylesheet. Fail-closed lookup, the
+ * GET/HEAD contract and the cache header come from {@link embeddedAssetRoute},
+ * as for the two families above.
+ *
+ * Every glyph is ALSO registered as a literal route, as the current fonts are
+ * (`setupWebFontRoutes`): static generation (`sovrium build`) writes literal
+ * routes only, and the stylesheet it writes names `glyphs/<file>`, so the
+ * files must sit beside it.
+ */
+export const setupEngineGlyphRoute = embeddedAssetRoute(
+  '/assets/glyphs/',
+  readEmbeddedGlyph,
+  ENGINE_GLYPH_NAMES
+)
 
 /** Answer one font request: the bytes, and a cache header by whether the name is current. */
 const serveWebFont = async (c: Context, fileName: string): Promise<Response> => {

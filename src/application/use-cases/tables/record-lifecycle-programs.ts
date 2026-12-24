@@ -189,7 +189,7 @@ export function permanentlyDeleteRecordProgram(
     const repo = yield* TableRepository
     return yield* repo.permanentlyDeleteRecord(session, tableName, recordId, {
       ...(judge === undefined ? {} : { judge }),
-      appId: app.name,
+      ...{ appId: app.name, tables: app.tables },
       // A booking deleted for good takes the form submission that made it.
       erasedForms: formsBookingInto(app.forms, tableName),
     })

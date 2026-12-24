@@ -6,6 +6,7 @@
  */
 
 import { Effect } from 'effect'
+import { warnComputerAgents } from '@/infrastructure/computer/computer-agent-warnings'
 import { logHourlyMaintenance } from '@/infrastructure/scheduling/hourly-maintenance'
 import { registerAccountPurgeScheduler } from '@/infrastructure/scheduling/register-account-purge'
 import { registerActivityLogRetentionScheduler } from '@/infrastructure/scheduling/register-activity-log-retention'
@@ -21,6 +22,7 @@ import { registerCredentialRequestSweepScheduler } from '@/infrastructure/schedu
 import { registerCronAutomations } from '@/infrastructure/scheduling/register-cron-automations'
 import { registerDelayedRunResumeScheduler } from '@/infrastructure/scheduling/register-delayed-run-resume'
 import { registerFailureRollupScheduler } from '@/infrastructure/scheduling/register-failure-rollup'
+import { registerFolderTriggers } from '@/infrastructure/scheduling/register-folder-triggers'
 import { registerFormDraftExpiryScheduler } from '@/infrastructure/scheduling/register-form-draft-expiry'
 import { registerFormOpeningSweepScheduler } from '@/infrastructure/scheduling/register-form-opening-sweep'
 import { registerGuestAccountSweepScheduler } from '@/infrastructure/scheduling/register-guest-account-sweep'
@@ -59,6 +61,11 @@ import type { App } from '@/domain/models/app'
 export const registerPostBindSchedulers = (app: App) =>
   Effect.all([
     registerCronAutomations(app),
+    // Folder triggers: each folder looked at once now (awaited, so a file written after
+    // the banner is never taken for one already there), then on its own clock.
+    registerFolderTriggers(app),
+    // What the agents' computer tools cannot do on this engine, said once.
+    warnComputerAgents(app),
     registerAgentSchedules(app, fireAgentSchedule),
     registerAccountPurgeScheduler(app),
     // Guest accounts unused for `deleteAfter`, erased: at boot (awaited), then hourly.

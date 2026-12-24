@@ -50,7 +50,7 @@ use crate::windows;
 /// separator is a way to write outside the folder the user picked. Refused
 /// rather than sanitised: silently renaming what someone typed is how a project
 /// ends up somewhere they cannot find.
-fn is_safe_folder_name(name: &str) -> bool {
+pub fn is_safe_folder_name(name: &str) -> bool {
     !name.is_empty()
         && name.len() <= 100
         && name != "."
@@ -92,16 +92,28 @@ fn is_usable_target(dir: &Path) -> Result<(), String> {
 // Reading state
 // ---------------------------------------------------------------------------
 
+/// The state of the calling window's engine: an app window's own, `main`'s
+/// for `main` and the Settings window.
 #[tauri::command]
-pub fn shell_snapshot<R: Runtime>(app: AppHandle<R>) -> StatePayload {
-    sidecar::snapshot(&app)
+pub fn shell_snapshot<R: Runtime>(app: AppHandle<R>, webview: tauri::Webview<R>) -> StatePayload {
+    sidecar::snapshot_in(&app, engine_window_of(webview.label()))
+}
+
+/// The window whose engine a command from webview `label` acts on: an app
+/// window's own; `main`'s for `main` and the Settings window.
+pub fn engine_window_of(label: &str) -> &str {
+    if crate::app_windows::is_app_window(label) {
+        label
+    } else {
+        sidecar::MAIN_WINDOW
+    }
 }
 
 #[tauri::command]
-pub fn shell_logs<R: Runtime>(app: AppHandle<R>) -> Vec<String> {
-    let supervisor = app.state::<sidecar::SharedSupervisor>();
-    let guard = supervisor.lock().unwrap_or_else(|e| e.into_inner());
-    guard.logs()
+pub fn shell_logs<R: Runtime>(app: AppHandle<R>, webview: tauri::Webview<R>) -> Vec<String> {
+    sidecar::supervisor_of(&app, engine_window_of(webview.label()))
+        .map(|supervisor| supervisor.lock().unwrap_or_else(|e| e.into_inner()).logs())
+        .unwrap_or_default()
 }
 
 /// The two versions, and whether they agree.
@@ -149,6 +161,10 @@ pub struct SettingsPatch {
     pub open_in_browser: Option<bool>,
     #[serde(default)]
     pub check_updates: Option<bool>,
+    /// The interface language: `"en"` or `"fr"`, or `null` to follow the
+    /// computer's. Absent leaves it as it is.
+    #[serde(default, deserialize_with = "double_option::deserialize")]
+    pub locale: Option<Option<String>>,
 }
 
 /// `Option<Option<T>>` needs a helper to tell "absent" from "present and null".
@@ -169,7 +185,14 @@ pub fn settings_write<R: Runtime>(
     app: AppHandle<R>,
     patch: SettingsPatch,
 ) -> Result<Settings, String> {
+    // Checked before anything is written: a refused language changes nothing.
+    if let Some(Some(locale)) = &patch.locale {
+        Settings::default().set_locale(Some(locale))?;
+    }
     settings::update(&app, |s| {
+        if let Some(locale) = &patch.locale {
+            let _ = s.set_locale(locale.as_deref());
+        }
         if let Some(port) = patch.port {
             s.port = port;
         }
@@ -181,6 +204,9 @@ pub fn settings_write<R: Runtime>(
         }
     })
     .inspect(|_| {
+        if patch.locale.is_some() {
+            crate::builders::forget_legacy_locale(&app);
+        }
         // `check_updates` is the one setting the tray renders, and nothing else
         // rebuilds the menu on a settings write — the supervisor's `broadcast`
         // fires on ENGINE state, which a settings change does not touch. Without
@@ -202,6 +228,7 @@ pub fn settings_write<R: Runtime>(
 #[tauri::command]
 pub async fn create_project<R: Runtime>(
     app: AppHandle<R>,
+    webview: tauri::Webview<R>,
     parent_dir: String,
     folder_name: String,
     template: String,
@@ -240,7 +267,7 @@ pub async fn create_project<R: Runtime>(
     }
 
     let project = ProjectRef::new(dir, Some(template));
-    open_recorded(&app, project.clone())?;
+    open_recorded(&app, engine_window_of(webview.label()), project.clone())?;
     Ok(project)
 }
 
@@ -297,8 +324,37 @@ pub struct BundleImported {
     pub warning: Option<String>,
 }
 
+/// Why an import does not start.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ImportRefusal {
+    /// Nothing is inspected.
+    NothingWaiting,
+    /// The inspection held now is not the one the dialog showed: the window
+    /// sent no sha256, or another link was inspected since.
+    NotTheOneShown,
+}
+
+/// The inspection to import: the one held, only when it is the one the dialog
+/// showed (`approved`, the sha256 the window sends back), as for the `link`
+/// door ([`crate::app_windows::link_still_approved`]).
+fn approved_import(
+    ready: Option<bundle_import::ReadyImport>,
+    approved: Option<&str>,
+) -> Result<bundle_import::ReadyImport, ImportRefusal> {
+    let ready = ready.ok_or(ImportRefusal::NothingWaiting)?;
+    if crate::app_windows::link_still_approved(&ready, approved) {
+        Ok(ready)
+    } else {
+        Err(ImportRefusal::NotTheOneShown)
+    }
+}
+
 /// Import what the dialog is showing into `<parent_dir>/<folder_name>`: a
 /// bundle, or a config document inspected by [`inspect_from_url`].
+///
+/// The window sends back the sha256 the dialog showed; an inspection held now
+/// that is not that one (none sent, or another link inspected since) is not
+/// imported ([`approved_import`]).
 ///
 /// For a document the address and its sha256 are the ones held in Rust since
 /// the inspection, and the import is
@@ -317,9 +373,17 @@ pub async fn bundle_import<R: Runtime>(
     app: AppHandle<R>,
     parent_dir: String,
     folder_name: String,
+    sha256: Option<String>,
 ) -> Result<BundleImported, String> {
-    let ready = bundle_import::ready_import(&app)
-        .ok_or_else(|| "There is no project waiting to be imported.".to_string())?;
+    let ready = match approved_import(bundle_import::ready_import(&app), sha256.as_deref()) {
+        Ok(ready) => ready,
+        Err(ImportRefusal::NothingWaiting) => {
+            return Err("There is no project waiting to be imported.".to_string())
+        }
+        Err(ImportRefusal::NotTheOneShown) => {
+            return Err(crate::words::say(&app, crate::words::Say::LinkExpired))
+        }
+    };
     if !is_safe_folder_name(&folder_name) {
         return Err(format!(
             "“{folder_name}” cannot be used as a folder name. Letters, numbers and dashes work best."
@@ -421,7 +485,11 @@ pub fn bundle_discard<R: Runtime>(app: AppHandle<R>) {
 
 /// Open a folder that already holds a Sovrium project.
 #[tauri::command]
-pub fn open_project<R: Runtime>(app: AppHandle<R>, dir: String) -> Result<ProjectRef, String> {
+pub fn open_project<R: Runtime>(
+    app: AppHandle<R>,
+    webview: tauri::Webview<R>,
+    dir: String,
+) -> Result<ProjectRef, String> {
     let dir = PathBuf::from(dir);
     if !dir.is_dir() {
         return Err("That folder no longer exists.".into());
@@ -436,17 +504,28 @@ pub fn open_project<R: Runtime>(app: AppHandle<R>, dir: String) -> Result<Projec
             settings::CONFIG_FILE_CANDIDATES.join(", ")
         ));
     }
-    open_recorded(&app, project.clone())?;
+    open_recorded(&app, engine_window_of(webview.label()), project.clone())?;
     Ok(project)
 }
 
-fn open_recorded<R: Runtime>(app: &AppHandle<R>, project: ProjectRef) -> Result<(), String> {
-    settings::update(app, |s| s.open_project(project.clone()))?;
-    let app = app.clone();
-    // Off the IPC thread: `start` stops whatever is running first, and that
-    // waits on a process.
+/// Record `project` and start it in window `window`, off the IPC thread (a
+/// start stops whatever that window was running first, and that waits on a
+/// process). `main`'s project is the one `main` reopens at launch; an app
+/// window switches only its own app, which joins "Your apps" and the apps
+/// reopened at launch each in its own window (`app_windows::reopen_at_launch`).
+pub(crate) fn open_recorded<R: Runtime>(
+    app: &AppHandle<R>,
+    window: &str,
+    project: ProjectRef,
+) -> Result<(), String> {
+    if window == sidecar::MAIN_WINDOW {
+        settings::update(app, |s| s.open_project(project.clone()))?;
+    } else {
+        crate::app_windows::record_in_app_window(app, window, &project)?;
+    }
+    let (app, window) = (app.clone(), window.to_string());
     std::thread::spawn(move || {
-        if let Err(message) = sidecar::start(&app, project) {
+        if let Err(message) = sidecar::start_in(&app, &window, project) {
             log::warn!("the engine could not be started: {message}");
         }
     });
@@ -459,9 +538,13 @@ pub fn forget_project<R: Runtime>(app: AppHandle<R>, dir: String) -> Result<Sett
 }
 
 #[tauri::command]
-pub fn restart_engine<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
+pub fn restart_engine<R: Runtime>(
+    app: AppHandle<R>,
+    webview: tauri::Webview<R>,
+) -> Result<(), String> {
+    let window = engine_window_of(webview.label()).to_string();
     std::thread::spawn(move || {
-        if let Err(message) = sidecar::resume(&app) {
+        if let Err(message) = sidecar::resume_in(&app, &window) {
             log::warn!("restart failed: {message}");
         }
     });
@@ -469,13 +552,17 @@ pub fn restart_engine<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn pause_engine<R: Runtime>(app: AppHandle<R>) {
-    std::thread::spawn(move || sidecar::pause(&app));
+pub fn pause_engine<R: Runtime>(app: AppHandle<R>, webview: tauri::Webview<R>) {
+    let window = engine_window_of(webview.label()).to_string();
+    std::thread::spawn(move || sidecar::pause_in(&app, &window));
 }
 
 #[tauri::command]
-pub fn reveal_project<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
-    let project = sidecar::snapshot(&app)
+pub fn reveal_project<R: Runtime>(
+    app: AppHandle<R>,
+    webview: tauri::Webview<R>,
+) -> Result<(), String> {
+    let project = sidecar::snapshot_in(&app, engine_window_of(webview.label()))
         .project
         .ok_or_else(|| "No project is open.".to_string())?;
     windows::reveal(&app, &project.dir);
@@ -492,8 +579,13 @@ pub fn reveal_settings_folder<R: Runtime>(app: AppHandle<R>) -> Result<(), Strin
 }
 
 #[tauri::command]
-pub fn open_app_in_browser<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
-    let ShellState::Serving { origin, .. } = sidecar::snapshot(&app).state else {
+pub fn open_app_in_browser<R: Runtime>(
+    app: AppHandle<R>,
+    webview: tauri::Webview<R>,
+) -> Result<(), String> {
+    let ShellState::Serving { origin, .. } =
+        sidecar::snapshot_in(&app, engine_window_of(webview.label())).state
+    else {
         return Err("Sovrium is not running yet.".into());
     };
     use tauri_plugin_opener::OpenerExt;
@@ -731,8 +823,11 @@ fn claude_desktop_servers(
 }
 
 #[tauri::command]
-pub async fn mcp_snippet<R: Runtime>(app: AppHandle<R>) -> Result<McpSnippet, String> {
-    let project = sidecar::snapshot(&app).project;
+pub async fn mcp_snippet<R: Runtime>(
+    app: AppHandle<R>,
+    webview: tauri::Webview<R>,
+) -> Result<McpSnippet, String> {
+    let project = sidecar::snapshot_in(&app, engine_window_of(webview.label())).project;
     let project_dir = project
         .as_ref()
         .map(|p| p.dir.to_string_lossy().into_owned());
@@ -838,6 +933,7 @@ pub enum ClaudeDesktopPreview {
 #[tauri::command]
 pub fn claude_desktop_preview<R: Runtime>(
     app: AppHandle<R>,
+    webview: tauri::Webview<R>,
     action: ClientWriteAction,
     dir: Option<String>,
 ) -> Result<ClaudeDesktopPreview, String> {
@@ -850,7 +946,7 @@ pub fn claude_desktop_preview<R: Runtime>(
             .project(Path::new(&dir))
             .cloned()
             .ok_or_else(|| "That project is not one Sovrium knows.".to_string())?,
-        _ => sidecar::snapshot(&app)
+        _ => sidecar::snapshot_in(&app, engine_window_of(webview.label()))
             .project
             .ok_or_else(|| "No project is open.".to_string())?,
     };
@@ -970,8 +1066,12 @@ pub fn claude_desktop_apply<R: Runtime>(
 /// snippet, or confirms the rewrite of its Claude Desktop entry the screen then
 /// offers, and restarts it.
 #[tauri::command]
-pub fn set_ai_writes<R: Runtime>(app: AppHandle<R>, enabled: bool) -> Result<Settings, String> {
-    let project = sidecar::snapshot(&app)
+pub fn set_ai_writes<R: Runtime>(
+    app: AppHandle<R>,
+    webview: tauri::Webview<R>,
+    enabled: bool,
+) -> Result<Settings, String> {
+    let project = sidecar::snapshot_in(&app, engine_window_of(webview.label()))
         .project
         .ok_or_else(|| "No project is open.".to_string())?;
     let mut outcome = Ok(());
@@ -979,6 +1079,110 @@ pub fn set_ai_writes<R: Runtime>(app: AppHandle<R>, enabled: bool) -> Result<Set
         outcome = s.set_ai_writes(&project.dir, enabled);
     })?;
     outcome.map(|()| settings)
+}
+
+/// Whether the open app may use the `computer` family on this machine: the
+/// person's per-app switch (ADR-115 D1). On unless the person turned it off.
+#[tauri::command]
+pub fn computer_access_read<R: Runtime>(
+    app: AppHandle<R>,
+    webview: tauri::Webview<R>,
+) -> Result<bool, String> {
+    crate::computer_host::read_access(&app, engine_window_of(webview.label()))
+}
+
+/// Turn the open app's `computer` switch on or off, and answer with the value
+/// stored. A running engine is restarted so the new value takes effect: the
+/// switch is an environment variable of the engine, never a frame of the
+/// channel and never a key of the config.
+#[tauri::command]
+pub fn set_computer_access<R: Runtime>(
+    app: AppHandle<R>,
+    webview: tauri::Webview<R>,
+    enabled: bool,
+) -> Result<bool, String> {
+    crate::computer_host::set_access(&app, engine_window_of(webview.label()), enabled)
+}
+
+/// The folder names the open app's config uses, each with the folder the
+/// person bound it to, and any other folder still granted (ADR-115 D5).
+#[tauri::command]
+pub fn computer_folders_read<R: Runtime>(
+    app: AppHandle<R>,
+    webview: tauri::Webview<R>,
+) -> Result<crate::folder_grants::FolderList, String> {
+    crate::computer_host::read_folders(&app, engine_window_of(webview.label()))
+}
+
+/// Bind the folder name `name` to a folder the person picks now, in the
+/// system's folder picker over the calling window. `title` is the picker's
+/// title, worded by the settings window. Cancelling changes nothing; a folder
+/// that may not be granted is refused with its reason. A running engine
+/// receives the new grants at once, without a restart.
+///
+/// `async` so it runs off the main thread: the picker blocks until it closes,
+/// and a blocking picker on the main thread would wait on itself.
+#[tauri::command]
+pub async fn computer_folder_grant<R: Runtime>(
+    app: AppHandle<R>,
+    webview: tauri::Webview<R>,
+    name: String,
+    title: String,
+) -> Result<crate::computer_host::GrantOutcome, String> {
+    let parent = webview.window();
+    crate::computer_host::grant_folder(
+        &app,
+        engine_window_of(webview.label()),
+        &parent,
+        &name,
+        &title,
+    )
+}
+
+/// Unbind the folder name `name` for the open app. Answers whether there was
+/// a grant. A running engine loses the folder at once, without a restart.
+#[tauri::command]
+pub fn computer_folder_revoke<R: Runtime>(
+    app: AppHandle<R>,
+    webview: tauri::Webview<R>,
+    name: String,
+) -> Result<bool, String> {
+    crate::computer_host::revoke_folder(&app, engine_window_of(webview.label()), &name)
+}
+
+// ---------------------------------------------------------------------------
+// Quick actions: the tray and the shortcut (ADR-115 W5)
+// ---------------------------------------------------------------------------
+
+/// The open app's manual automations the signed-in person may start, with
+/// the ones in the tray and the shortcut. A desktop setting, never config.
+///
+/// `async` so it runs off the main thread: it reads the session in the app's pane
+/// and asks the app's own server, and both wait.
+#[tauri::command]
+pub async fn quick_actions_read<R: Runtime>(
+    app: AppHandle<R>,
+) -> Result<crate::quick_actions_host::QuickActionsView, String> {
+    crate::quick_actions_host::read_view(&app)
+}
+
+/// Put exactly `names` in the tray, in that order; an empty list clears it.
+#[tauri::command]
+pub async fn set_quick_actions_tray<R: Runtime>(
+    app: AppHandle<R>,
+    names: Vec<String>,
+) -> Result<crate::quick_actions_host::QuickActionsView, String> {
+    crate::quick_actions_host::set_tray(&app, names)
+}
+
+/// Bind one combination to one automation for the open app, or clear it with
+/// `null`. Answers `set`, `invalid`, `taken` or `notStartable`.
+#[tauri::command]
+pub async fn set_quick_actions_shortcut<R: Runtime>(
+    app: AppHandle<R>,
+    choice: Option<crate::quick_actions::ShortcutChoice>,
+) -> Result<crate::quick_actions_host::ShortcutOutcome, String> {
+    crate::quick_actions_host::set_shortcut(&app, choice)
 }
 
 // ---------------------------------------------------------------------------
@@ -1054,8 +1258,11 @@ fn snapshot_names(project: &ProjectRef) -> Vec<String> {
 /// it already is and report success, which is the most confusing thing an undo
 /// can do.
 #[tauri::command]
-pub fn undo_availability<R: Runtime>(app: AppHandle<R>) -> UndoAvailability {
-    let names = sidecar::snapshot(&app)
+pub fn undo_availability<R: Runtime>(
+    app: AppHandle<R>,
+    webview: tauri::Webview<R>,
+) -> UndoAvailability {
+    let names = sidecar::snapshot_in(&app, engine_window_of(webview.label()))
         .project
         .map(|p| snapshot_names(&p))
         .unwrap_or_default();
@@ -1113,8 +1320,11 @@ fn restore_tree(from: &Path, to: &Path) -> std::io::Result<()> {
 /// Returns the instant restored, so the notice can name what the user went back
 /// to rather than saying only that something happened.
 #[tauri::command]
-pub fn undo_restore<R: Runtime>(app: AppHandle<R>) -> Result<String, String> {
-    let project = sidecar::snapshot(&app)
+pub fn undo_restore<R: Runtime>(
+    app: AppHandle<R>,
+    webview: tauri::Webview<R>,
+) -> Result<String, String> {
+    let project = sidecar::snapshot_in(&app, engine_window_of(webview.label()))
         .project
         .ok_or_else(|| "No project is open.".to_string())?;
     let names = snapshot_names(&project);
@@ -1140,8 +1350,11 @@ pub fn undo_restore<R: Runtime>(app: AppHandle<R>) -> Result<String, String> {
 /// offer, and the frontend still confirms it, because the one file it does
 /// replace is the file the user has been editing.
 #[tauri::command]
-pub async fn reset_to_template<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
-    let project = sidecar::snapshot(&app)
+pub async fn reset_to_template<R: Runtime>(
+    app: AppHandle<R>,
+    webview: tauri::Webview<R>,
+) -> Result<(), String> {
+    let project = sidecar::snapshot_in(&app, engine_window_of(webview.label()))
         .project
         .ok_or_else(|| "No project is open.".to_string())?;
     let template = project.template.clone().ok_or_else(|| {
@@ -1185,8 +1398,11 @@ pub struct ValidationReport {
 }
 
 #[tauri::command]
-pub async fn validate_config<R: Runtime>(app: AppHandle<R>) -> Result<ValidationReport, String> {
-    let project = sidecar::snapshot(&app)
+pub async fn validate_config<R: Runtime>(
+    app: AppHandle<R>,
+    webview: tauri::Webview<R>,
+) -> Result<ValidationReport, String> {
+    let project = sidecar::snapshot_in(&app, engine_window_of(webview.label()))
         .project
         .ok_or_else(|| "No project is open.".to_string())?;
     let config = project.config_file.clone();
@@ -1220,6 +1436,45 @@ pub async fn validate_config<R: Runtime>(app: AppHandle<R>) -> Result<Validation
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_import_takes_only_the_inspection_the_dialog_showed() {
+        use crate::bundle_import::{Inspection, ReadyImport};
+        let inspection = |sha256: &str| -> Inspection {
+            serde_json::from_value(serde_json::json!({
+                "host": "apps.example.fr", "name": "Suivi", "size": 10, "sha256": sha256,
+                "verdict": "verified", "containsDemoData": true, "file": "/tmp/sovrium-bundle-1/a.zip"
+            }))
+            .expect("an inspection")
+        };
+        let held = || Some(ReadyImport::Bundle(inspection("ab12")));
+        assert!(approved_import(held(), Some("ab12")).is_ok());
+        // Another link was inspected after the dialog was drawn.
+        assert_eq!(
+            approved_import(held(), Some("cd34")).err(),
+            Some(ImportRefusal::NotTheOneShown)
+        );
+        // A window that sends no sha256 approved nothing.
+        assert_eq!(
+            approved_import(held(), None).err(),
+            Some(ImportRefusal::NotTheOneShown)
+        );
+        assert_eq!(
+            approved_import(None, Some("ab12")).err(),
+            Some(ImportRefusal::NothingWaiting)
+        );
+        let document = || {
+            Some(ReadyImport::Document {
+                url: "https://apps.example.fr/app.yaml".into(),
+                inspection: inspection("ef56"),
+            })
+        };
+        assert!(approved_import(document(), Some("ef56")).is_ok());
+        assert_eq!(
+            approved_import(document(), Some("ab12")).err(),
+            Some(ImportRefusal::NotTheOneShown)
+        );
+    }
 
     #[test]
     fn accepts_ordinary_folder_names() {
@@ -1282,6 +1537,16 @@ mod tests {
 
         let set: SettingsPatch = serde_json::from_str(r#"{"port":4321}"#).unwrap();
         assert_eq!(set.port, Some(Some(4321)));
+    }
+
+    #[test]
+    fn a_settings_patch_can_choose_a_language_clear_it_or_leave_it_alone() {
+        let fr: SettingsPatch = serde_json::from_str(r#"{"locale":"fr"}"#).unwrap();
+        assert_eq!(fr.locale, Some(Some("fr".to_string())));
+        let follow: SettingsPatch = serde_json::from_str(r#"{"locale":null}"#).unwrap();
+        assert_eq!(follow.locale, Some(None));
+        let untouched: SettingsPatch = serde_json::from_str(r#"{"checkUpdates":true}"#).unwrap();
+        assert_eq!(untouched.locale, None);
     }
 
     #[test]
@@ -1490,5 +1755,15 @@ mod tests {
         assert!(cli.starts_with("claude mcp add sovrium-crm-2 -- "));
         // No project open: the generic name the manual prints.
         assert_eq!(entry_name_for(None, &settings, None), "sovrium");
+    }
+
+    #[test]
+    fn a_command_from_an_app_window_acts_on_that_windows_engine() {
+        assert_eq!(engine_window_of("app-3"), "app-3");
+        assert_eq!(engine_window_of("main"), "main");
+        assert_eq!(engine_window_of("settings"), "main");
+        // An app pane reaches no command at all, and is never taken for an
+        // app window.
+        assert_eq!(engine_window_of("pane-app-3"), "main");
     }
 }

@@ -29,7 +29,6 @@ import {
   requireAuth,
   requireAuthOrGuestComment,
 } from '@/presentation/api/middleware/auth'
-import { applyDataApiCors } from '@/presentation/api/middleware/data-api-cors'
 import { chainMcpClientRouteGuards } from '@/presentation/api/middleware/mcp-client-guards'
 import { applyWriteContract } from '@/presentation/api/middleware/mutation-id'
 import { admitUnlockedVisitor } from '@/presentation/api/middleware/read-password-unlocks'
@@ -101,12 +100,13 @@ export const applyApiAuthGuards = (
   // (Streaming routes are exempted from the timeout — see applyRequestGuards.)
   // The per-address ceiling, ahead of EVERY session lookup below — generous
   // enough that each per-route limit keeps refusing first. See api-ip-ceiling.ts.
-  // The listed origins' CORS answer and cross-site guard lead the chain, so a
-  // preflight is answered before any guard or session lookup. See data-api-cors.ts.
-  // The write contract leads every guard of a write route but the CORS answer: a
-  // malformed mutation id is refused before a body, a session or a table is read.
+  // The listed origins' CORS answer and the cross-site guard lead the server's
+  // guard chain (`infrastructure/server/app-guard-chain.ts`), so a preflight is
+  // answered before any guard or session lookup. See data-api-cors.ts.
+  // The write contract leads every guard of a write route: a malformed
+  // mutation id is refused before a body, a session or a table is read.
   const honoWithGuards = applyApiIpCeiling(
-    applyRequestGuards(applyWriteContract(applyDataApiCors(honoWithHealth), app), env),
+    applyRequestGuards(applyWriteContract(honoWithHealth, app), env),
     app,
     auth !== undefined
   )
@@ -361,6 +361,8 @@ export const applyApiAuthGuards = (
         // missing session, so requireAuth is not chained.
         .use('/api/recent', authMiddleware(auth))
         .use('/api/command-search', authMiddleware(auth))
+        // The grouped records search reads as its caller; a visitor reads as one.
+        .use('/api/search/records', authMiddleware(auth))
         // Realtime presence. authMiddleware attaches the session so
         // the presence SSE handler can resolve the caller's id + display
         // name. requireAuth is NOT chained — the handler returns 401 itself

@@ -17,6 +17,10 @@ import {
   getActivityLogResponseSchema,
   listActivityLogsResponseSchema,
 } from '@/domain/models/api/activity/activity'
+import {
+  EXACT_MATCH_MAX_LENGTH,
+  textParametersRefusal,
+} from '@/domain/models/api/text-parameter-bounds'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles/role'
 import { enrichUserRole } from '@/presentation/api/middleware/table'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
@@ -177,6 +181,13 @@ interface ListActivityValidationError {
   readonly body: { success: false; error?: string; message: string; code: string }
 }
 
+/** The table, action and account the activity list matches exactly: each read from its text alone. */
+const ACTIVITY_FILTER_BOUNDS = {
+  tableName: EXACT_MATCH_MAX_LENGTH,
+  action: EXACT_MATCH_MAX_LENGTH,
+  userId: EXACT_MATCH_MAX_LENGTH,
+} as const
+
 /**
  * Validate list activity request parameters
  *
@@ -184,6 +195,14 @@ interface ListActivityValidationError {
  */
 const validateListActivityRequest = (c: Context, app: App, sessionUserId: string) =>
   Effect.gen(function* () {
+    const overBound = textParametersRefusal((name) => c.req.query(name), ACTIVITY_FILTER_BOUNDS)
+    if (overBound !== undefined) {
+      const invalid: ListActivityValidationError = {
+        status: 400,
+        body: { success: false, message: overBound, code: 'VALIDATION_ERROR' },
+      }
+      return invalid
+    }
     const params = parsePaginationParams(c.req.query('page'), c.req.query('pageSize'))
     if (params === undefined) {
       const invalid: ListActivityValidationError = {

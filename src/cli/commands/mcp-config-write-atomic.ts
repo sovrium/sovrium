@@ -5,7 +5,22 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { DestinationRefused, replaceFile, requireReplaceable } from './history-restore-write'
+import {
+  checkDestination,
+  DestinationRefused,
+  replaceFile,
+  requireReplaceable,
+} from './history-restore-write'
+
+/**
+ * Throw unless `file` is still reached through no link and owned by the same
+ * account. A file with several hard links passes: the rename replaces one name.
+ */
+const requireSamePlace = async (projectDir: string, file: string): Promise<void> => {
+  const verdict = await checkDestination(projectDir, file)
+  if (verdict.kind === 'link' || verdict.kind === 'foreign')
+    throw new DestinationRefused(verdict, file)
+}
 
 /**
  * Write a config file via temp file + rename, keeping the replaced file's
@@ -16,9 +31,10 @@ import { DestinationRefused, replaceFile, requireReplaceable } from './history-r
  * half-written config. The temp file is named beside its target rather than in
  * `/tmp`, because a rename across filesystems is a copy and stops being atomic.
  * It is the restore's own writer (`replaceFile`), so both take the same rules:
- * a missing folder is created inside the project one component at a time, and
- * the in-place write a file mounted on its own needs re-checks the destination
- * first (a regular file, one link, no link on the way, the same owner).
+ * a missing folder is created inside the project one component at a time, the
+ * path is checked for links again just before the rename, and the in-place write
+ * a file mounted on its own needs re-checks the destination first (a regular
+ * file, one link, no link on the way, the same owner).
  *
  * @public
  */
@@ -34,6 +50,7 @@ export const writeAtomically = async (
   try {
     await replaceFile(target.absolutePath, new TextEncoder().encode(content), {
       root: projectDir,
+      beforeRename: () => requireSamePlace(projectDir, target.relativePath),
       beforeInPlace: () => requireReplaceable(projectDir, target.relativePath),
     })
     return undefined

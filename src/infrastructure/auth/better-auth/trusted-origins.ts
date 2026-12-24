@@ -20,9 +20,11 @@
  * here from the same inputs, so they cannot drift.
  */
 
+import { isAddressedOrigin } from '@/domain/kernel/url/request-base-url'
 import { getStrategy } from '@/domain/models/app/auth'
+import { resolveTrustedProxyHops } from '@/domain/models/process-env/proxy'
 import { preBindOrigin } from '@/domain/models/process-env/server'
-import { resolveCorsOrigins } from '@/infrastructure/process/security-posture'
+import { isTransportRelaxed, resolveCorsOrigins } from '@/infrastructure/process/security-posture'
 import { buildSsoContext, samlAnswerOrigins, ssoTrustedOrigins } from './sso-origins'
 import type { Auth } from '@/domain/models/app/auth'
 
@@ -70,18 +72,62 @@ export const formPostCallbackOrigins = (
   ])
 
 /**
- * The auth library's trusted origins, read per request: the app's list, plus
- * a form-post callback's one origin for a `POST` to that very callback
- * ({@link formPostCallbackOrigins}).
+ * The request's own origin, when its `Origin` is it: the host the request was
+ * addressed to (the host a declared proxy forwarded, else `Host`), over the
+ * scheme a declared proxy forwarded, else `https`; on a relaxed posture, that
+ * host over either scheme. The same test the cross-site guard applies ({@link isAddressedOrigin}); only
+ * called with no `BASE_URL` declared. The serialised origin is returned, never
+ * the header as sent: the library reads `*` and `?` in a trusted entry as
+ * wildcards, so a header such as `https://host?*` would otherwise trust every
+ * origin it begins.
+ */
+const ownOriginOfRequest = (
+  request: Request,
+  trustedProxyHops: number,
+  relaxedTransport: boolean
+): string[] => {
+  const origin = request.headers.get('origin')
+  if (origin === null) return []
+  const header = (name: string) => request.headers.get(name) ?? undefined
+  const settings = { trustedProxyHops, baseUrl: undefined }
+  if (!isAddressedOrigin(origin, header, settings, relaxedTransport)) return []
+  const parsed = URL.parse(origin)
+  return parsed === null ? [] : [parsed.origin]
+}
+
+/**
+ * The auth library's trusted origins, read per request: the app's list, plus a
+ * form-post callback's one origin for a `POST` to that very callback
+ * ({@link formPostCallbackOrigins}), plus the request's own origin
+ * ({@link ownOriginOfRequest}) only when no `BASE_URL` is declared: a sign-in
+ * behind a proxy with no `BASE_URL` comes from the forwarded public origin,
+ * which the static list cannot name. A declared `BASE_URL` names the app's
+ * public origin, so any other origin a proxy forwards (an alias host, the
+ * `http` form of an `https` address) is not the app's and stays refused.
+ * `declaredBaseUrl` follows `declaredBaseUrl` in `process-env/server`: an
+ * empty value declares nothing. `relaxedTransport` is the posture
+ * (`isTransportRelaxed`): on a secure one the own origin's scheme is compared,
+ * on a relaxed one only its host ({@link isAddressedOrigin}).
  */
 export const trustedOriginsForRequest =
-  (origins: readonly string[], callbacks: ReadonlyMap<string, string>) =>
+  (
+    origins: readonly string[],
+    callbacks: ReadonlyMap<string, string>,
+    trustedProxyHops = 0,
+    {
+      declaredBaseUrl,
+      relaxedTransport = false,
+    }: { readonly declaredBaseUrl?: string; readonly relaxedTransport?: boolean } = {}
+  ) =>
   (request?: Request): string[] => {
-    if (request === undefined || request.method !== 'POST' || !URL.canParse(request.url)) {
-      return [...origins]
-    }
+    if (request === undefined) return [...origins]
+    const own =
+      declaredBaseUrl === undefined || declaredBaseUrl === ''
+        ? ownOriginOfRequest(request, trustedProxyHops, relaxedTransport)
+        : []
+    if (request.method !== 'POST' || !URL.canParse(request.url)) return [...origins, ...own]
     const extra = callbacks.get(new URL(request.url).pathname)
-    return extra === undefined ? [...origins] : [...origins, extra]
+    return extra === undefined ? [...origins, ...own] : [...origins, ...own, extra]
   }
 
 /** An origin as a browser writes it in `Origin`, or `undefined` for a value that is not a URL. */
@@ -110,15 +156,20 @@ export const appFormPostCallbackOrigins = (
 
 /**
  * The auth instance's `trustedOrigins`: the app's own list with every SSO
- * provider's origin (discovery and key fetches need them), and Apple's origin
- * only for Apple's form post to Apple's callback.
+ * provider's origin (discovery and key fetches need them), the request's own
+ * origin when no `BASE_URL` is declared (`declaredBaseUrl`, the value the
+ * instance's `baseURL` was read with), and Apple's origin only for Apple's
+ * form post to Apple's callback.
  */
 export const authTrustedOrigins = (
   baseURL: string,
+  declaredBaseUrl: string | undefined,
   authConfig: Auth | undefined,
   envLookup: Parameters<typeof ssoTrustedOrigins>[1]
 ): ((request?: Request) => string[]) =>
   trustedOriginsForRequest(
     trustedOriginsOf(baseURL, authConfig, envLookup),
-    formPostCallbackOrigins(authConfig, envLookup)
+    formPostCallbackOrigins(authConfig, envLookup),
+    resolveTrustedProxyHops(process.env),
+    { declaredBaseUrl, relaxedTransport: isTransportRelaxed() }
   )

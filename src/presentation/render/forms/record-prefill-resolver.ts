@@ -18,7 +18,12 @@
  * call sites on one definition — no parallel `submitContext` grammar.
  */
 
-import { resolveNowToken, type NowTokenColumn } from '@/domain/kernel/time/now-token'
+import {
+  nowTokenColumnsOf,
+  resolveNowToken,
+  type NowTokenColumn,
+} from '@/domain/kernel/time/now-token'
+import { renderZoneId } from '@/presentation/render/page/render-clock'
 import { resolvePrefillEntry } from './form-prefill-resolver'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 import type { Tables } from '@/domain/models/app/tables'
@@ -70,6 +75,12 @@ export interface PrefillRequestTokens {
   readonly session?: SessionInfo | undefined
   readonly now?: Date
   readonly columns?: Readonly<Record<string, NowTokenColumn>>
+  /**
+   * The host record's own columns, keyed by name, when its table is known: a
+   * `$record` value read from a `date` column is a day, copied as it is, never
+   * moved to another zone's day.
+   */
+  readonly sourceColumns?: Readonly<Record<string, NowTokenColumn>>
   /** The host request's query string, read by `$query.<name>` (this request's only). */
   readonly query?: Readonly<Record<string, string>> | undefined
 }
@@ -88,23 +99,36 @@ export function prefillUserOf(
 
 /**
  * The columns of `tableName`, keyed by name, as `$now` needs them — so a
- * date-only column is stamped with the day and every other with the instant.
+ * `date` column is stamped with its day (in its own zone, else the instance's)
+ * and every other with the instant.
  */
 export function prefillColumnsOf(
   tables: Tables | undefined,
-  tableName: string | undefined
+  tableName: string | undefined,
+  mapping?: Readonly<Record<string, string>>
 ): Readonly<Record<string, NowTokenColumn>> {
   const table = tables?.find((t) => t.name === tableName)
-  if (table === undefined) return {}
-  return Object.fromEntries(
-    table.fields.map((field) => {
-      const { includeTime } = field as { readonly includeTime?: unknown }
-      return [
-        field.name,
-        { type: field.type, ...(includeTime === true ? { includeTime: true } : {}) },
-      ] as const
-    })
-  )
+  return table === undefined ? {} : nowTokenColumnsOf(table.fields, mapping)
+}
+
+/** A page as {@link hostRecordTableOf} reads it. */
+interface HostRecordPage {
+  readonly dataSource?: unknown
+  readonly collection?: { readonly table: string } | undefined
+}
+
+/**
+ * The table a page's host record is read from: its `dataSource: { mode: 'single' }`
+ * table, else its collection's — the two records `$record` reads, in that order.
+ * A day read from that table's `date` column is then copied as the day it is.
+ */
+export function hostRecordTableOf(page: HostRecordPage): string | undefined {
+  const { mode, table } = (page.dataSource ?? {}) as {
+    readonly mode?: unknown
+    readonly table?: unknown
+  }
+  if (mode === 'single' && typeof table === 'string') return table
+  return page.collection?.table
 }
 
 /**
@@ -158,14 +182,65 @@ function resolveRecordPrefillValue(
     return resolved.filter((item): item is string => typeof item === 'string')
   }
   if (typeof resolved === 'number' || typeof resolved === 'boolean') return resolved
-  return recordText(key, resolved, tokens)
+  return recordText(key, segment, resolved, tokens)
 }
 
-/** A record value as text: a date read as a `Date` as the field's column reads it, as `$now` is. */
-function recordText(key: string, resolved: unknown, tokens: PrefillRequestTokens): string {
-  return resolved instanceof Date
-    ? resolveNowToken(resolved, tokens.columns?.[key])
-    : String(resolved)
+/** A calendar day as a `date` column stores it, with nothing after it. */
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
+
+/** A text value that spells an instant: a day followed by a time. */
+const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/
+
+/** An offset or `Z` ending an instant's text. */
+const ZONE_SUFFIX = /(?:Z|[+-]\d{2}:?\d{2})$/
+
+/**
+ * The instant a record value holds, when it holds one: a `Date`, or text spelling a
+ * moment. Text with no offset (SQLite's `YYYY-MM-DD HH:MM:SS`) is UTC, as SQLite
+ * writes it, never the host's zone.
+ */
+function instantOf(resolved: unknown): Date | undefined {
+  if (resolved instanceof Date) return resolved
+  if (typeof resolved !== 'string' || !ISO_INSTANT.test(resolved)) return undefined
+  const at = new Date(ZONE_SUFFIX.test(resolved) ? resolved : `${resolved.replace(' ', 'T')}Z`)
+  return isNaN(at.getTime()) ? undefined : at
+}
+
+/**
+ * A value read from a `date` column: the day it stores, as a `Date` at its UTC
+ * midnight or as text. Text holding an instant (older SQLite rows) is the day it
+ * opens with, as PostgreSQL's `date` reads the same text.
+ */
+function storedDayText(resolved: unknown): string {
+  if (resolved instanceof Date) return resolved.toISOString().slice(0, 10)
+  const text = String(resolved)
+  return ISO_INSTANT.test(text) ? text.slice(0, 10) : text
+}
+
+/**
+ * A record value as text, written as the field's column reads it, as `$now` is:
+ * an instant landing in a `date` field is the day it falls on in that field's
+ * zone (else the instance's); a day read from a `date` column stays that day.
+ */
+function recordText(
+  key: string,
+  segment: string,
+  resolved: unknown,
+  tokens: PrefillRequestTokens
+): string {
+  const column = tokens.columns?.[key]
+  if (column?.type !== 'date') {
+    return resolved instanceof Date ? resolveNowToken(resolved, column) : String(resolved)
+  }
+  if (tokens.sourceColumns?.[segment]?.type === 'date') return storedDayText(resolved)
+  return dayText(resolved, column)
+}
+
+/** A value landing in a `date` field: a day as written, an instant as its day in the field's zone. */
+function dayText(resolved: unknown, column: NowTokenColumn): string {
+  if (typeof resolved === 'string' && ISO_DAY.test(resolved)) return resolved
+  const at = instantOf(resolved)
+  return at === undefined ? String(resolved) : resolveNowToken(at, column, renderZoneId())
 }
 
 /**

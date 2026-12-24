@@ -56,25 +56,31 @@ export const canonicalRecordId = (id: string): string => {
   return UUID_SPELLING.test(id) ? id.replaceAll(/[{}-]/g, '').toLowerCase() : id
 }
 
-/** Take the per-record lock of each id, one after the other, in id order (PostgreSQL only). */
-const lockRecords = (
+/**
+ * Take the per-record lock of each id, one after the other, in id order
+ * (PostgreSQL only), in ONE statement whatever the count: a volatile function
+ * in the select list runs after the ORDER BY, so the keys lock in `n` order.
+ * Every judged write takes it, so do every single-record update, every batch
+ * update and an AI refinement's write-back: none of these interleaves with
+ * another between its read of the record and its statement.
+ */
+export const lockRecords = async (
   { tx, dialect }: TransactionOn,
   tableName: string,
   ids: readonly string[]
 ): Promise<void> => {
-  if (dialect.kind === 'sqlite') return Promise.resolve()
+  if (dialect.kind === 'sqlite') return
   const relation = databaseTableName(tableName)
   const keys = [...new Set(ids.map(canonicalRecordId))].toSorted()
-  return keys.reduce<Promise<void>>(
-    (previous, id) =>
-      previous.then(async () => {
-        await executeRawOn(
-          dialect.kind,
-          tx,
-          sql`SELECT pg_advisory_xact_lock(hashtextextended(${`sovrium:record:${relation}:${id}`}, 0))`
-        )
-      }),
-    Promise.resolve()
+  if (keys.length === 0) return
+  const list = sql.join(
+    keys.map((id) => sql`${`sovrium:record:${relation}:${id}`}`),
+    sql.raw(', ')
+  )
+  await executeRawOn(
+    dialect.kind,
+    tx,
+    sql`SELECT pg_advisory_xact_lock(hashtextextended(t.k, 0)) FROM unnest(ARRAY[${list}]::text[]) WITH ORDINALITY AS t(k, n) ORDER BY t.n`
   )
 }
 

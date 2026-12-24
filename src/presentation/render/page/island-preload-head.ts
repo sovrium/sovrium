@@ -36,8 +36,9 @@ const ISLAND_HOST = /<[a-z][^>]*?\sdata-island="([\w-]+)"[^>]*>/g
  * island waits (`island-mount-timing.ts`), and a preload would fetch the code
  * the wait exists to spare: a host marked `data-island-drawn` (the server drew
  * what it shows; it starts when it comes into view) and an island started by
- * use. Never `data-island-deferred` either: an island woken on demand, the ⌘K
- * palette among them, loads nothing until it is opened. Only real hosts count;
+ * use, by its type or by a `data-island-wait="use"` mark. Never
+ * `data-island-deferred` either: an island woken on demand, the ⌘K palette
+ * among them, loads nothing until it is opened. Only real hosts count;
  * a form an island draws later is declared from the config instead.
  */
 export const islandTypesRenderedIn = (html: string): readonly string[] => [
@@ -45,7 +46,7 @@ export const islandTypesRenderedIn = (html: string): readonly string[] => [
     [...html.matchAll(ISLAND_HOST)].flatMap((match) => {
       const type = match[1]
       if (type === undefined || STARTED_BY_USE.has(type)) return []
-      return /\sdata-island-drawn[\s=>/]/.test(match[0]) ? [] : [type]
+      return /\sdata-island-(drawn[\s=>/]|wait="use")/.test(match[0]) ? [] : [type]
     })
   ),
 ]

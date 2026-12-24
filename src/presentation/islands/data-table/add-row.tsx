@@ -320,6 +320,13 @@ function RestingAddRow({
   )
 }
 
+/** Opens the row each time `openRequest` increases past zero. */
+function useOpenOnRequest(openRequest: number, open: () => void): void {
+  useEffect(() => {
+    if (openRequest > 0) open()
+  }, [openRequest, open])
+}
+
 /**
  * The trailing row itself. `prefill` is what the row's place already says
  * about the record — the group's value on a grouped grid.
@@ -327,9 +334,15 @@ function RestingAddRow({
 export function AddRow({
   config,
   prefill = {},
+  openRequest = 0,
 }: {
   readonly config: AddRowConfig
   readonly prefill?: Readonly<Record<string, unknown>>
+  /**
+   * Opens the row from outside it: each increase opens it, as its own trigger
+   * does — the empty state's first-record button reaches this same row.
+   */
+  readonly openRequest?: number
 }): ReactElement {
   const draft = useAddRowDraft({
     tableName: config.tableName,
@@ -339,6 +352,7 @@ export function AddRow({
   })
   const rowRef = useRef<HTMLTableRowElement>(null)
   const { open, error } = draft.state
+  useOpenOnRequest(openRequest, draft.open)
 
   // Activation puts the caret in the first control, so typing can start at
   // once — the whole point of a row over a dialog.

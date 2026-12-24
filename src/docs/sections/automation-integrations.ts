@@ -7,23 +7,17 @@
 
 import {
   AiActionSchema,
-  AnalyticsTrackActionSchema,
   AuthActionSchema,
-  CalendarExportIcsActionSchema,
   CalendarImportIcsActionSchema,
   CommentActionSchema,
   NotificationActionSchema,
   EmailSendActionSchema,
-  EmailStatsActionSchema,
-  EmailSuppressActionSchema,
-  EmailUnsuppressActionSchema,
   FileActionSchema,
   HttpActionSchema,
   LinkActionSchema,
   RecordActionSchema,
   SshCommandActionSchema,
   TransferActionSchema,
-  WebhookActionSchema,
 } from '@/domain/models/app/automations/actions'
 import automationAiActionsBody from '@/domain/models/app/automations/actions/ai-actions.docs.md' with { type: 'file' }
 import automationAuthActionsBody from '@/domain/models/app/automations/actions/auth-actions.docs.md' with { type: 'file' }
@@ -37,6 +31,7 @@ import automationNotificationActionsBody from '@/domain/models/app/automations/a
 import automationRecordActionsBody from '@/domain/models/app/automations/actions/record-actions.docs.md' with { type: 'file' }
 import automationSshActionsBody from '@/domain/models/app/automations/actions/ssh-actions.docs.md' with { type: 'file' }
 import automationTransferActionsBody from '@/domain/models/app/automations/actions/transfer-actions.docs.md' with { type: 'file' }
+import { isRegroupedAutomationArticle } from './automation-groups'
 import { aiTranslateArticles } from './automation-integrations-ai'
 import { documentActionArticles } from './automation-integrations-documents'
 import { recordRecipeArticles } from './automation-integrations-recipes'
@@ -53,7 +48,7 @@ export const automationIntegrations = defineSection({
       slug: 'automation-http-actions',
       title: 'HTTP & Webhook Actions',
       description:
-        'Make authenticated outbound HTTP requests (http) and send outgoing webhooks or respond to inbound ones (webhook).',
+        'Call an external API from a workflow, authenticated by a stored connection, with query parameters and a typed body.',
       keywords: [
         'sovrium',
         'automation http action',
@@ -67,7 +62,7 @@ export const automationIntegrations = defineSection({
       order: 5400,
       sidebarLabel: 'HTTP & Webhooks',
       body: automationHttpActionsBody,
-      documents: [HttpActionSchema, WebhookActionSchema],
+      documents: [HttpActionSchema],
       stories: [
         'US-AUTOMATIONS-ACTIONS-HTTP-DELETE',
         'US-AUTOMATIONS-ACTIONS-HTTP-GET',
@@ -76,10 +71,6 @@ export const automationIntegrations = defineSection({
         'US-AUTOMATIONS-ACTIONS-HTTP-PUT',
         'US-AUTOMATIONS-ACTIONS-HTTP-QUERY',
         'US-AUTOMATIONS-ACTIONS-HTTP-REQUEST',
-        'US-AUTOMATIONS-ACTIONS-HTTP-REQUEST-OPTIONS',
-        'US-AUTOMATIONS-ACTIONS-HTTP-RESPONSE-BODY',
-        'US-AUTOMATIONS-ACTIONS-WEBHOOK-RESPONSE',
-        'US-AUTOMATIONS-ACTIONS-WEBHOOK-SEND',
       ],
     }),
     ...webReadingArticles,
@@ -87,7 +78,7 @@ export const automationIntegrations = defineSection({
       slug: 'automation-record-actions',
       title: 'Record Actions',
       description:
-        'Reading and writing table records from a workflow — single-row CRUD, filtered reads, and the batch operators.',
+        'Create, read, update, upsert and delete table records from a workflow, under the records API rules.',
       keywords: [
         'sovrium',
         'automation record action',
@@ -105,15 +96,8 @@ export const automationIntegrations = defineSection({
       body: automationRecordActionsBody,
       documents: [RecordActionSchema],
       stories: [
-        'US-AUTOMATIONS-ACTIONS-RECORD-AUTHORITY',
-        'US-AUTOMATIONS-ACTIONS-RECORD-BATCH-CREATE',
-        'US-AUTOMATIONS-ACTIONS-RECORD-BATCH-DELETE',
-        'US-AUTOMATIONS-ACTIONS-RECORD-BATCH-UPDATE',
-        'US-AUTOMATIONS-ACTIONS-RECORD-BATCH-UPSERT',
         'US-AUTOMATIONS-ACTIONS-RECORD-CREATE',
         'US-AUTOMATIONS-ACTIONS-RECORD-DELETE',
-        'US-AUTOMATIONS-ACTIONS-RECORD-FILTER-FIELDS',
-        'US-AUTOMATIONS-ACTIONS-RECORD-LIST',
         'US-AUTOMATIONS-ACTIONS-RECORD-READ',
         'US-AUTOMATIONS-ACTIONS-RECORD-UPDATE',
         'US-AUTOMATIONS-ACTIONS-RECORD-UPSERT',
@@ -138,14 +122,14 @@ export const automationIntegrations = defineSection({
       order: 5411,
       sidebarLabel: 'Calendar Actions',
       body: automationCalendarActionsBody,
-      documents: [CalendarImportIcsActionSchema, CalendarExportIcsActionSchema],
+      documents: [CalendarImportIcsActionSchema],
       stories: ['US-AUTOMATIONS-ACTIONS-CALENDAR-IMPORT-ICS'],
     }),
     defineArticle({
       slug: 'automation-file-actions',
       title: 'File Actions',
       description:
-        'Fifteen operators over storage — moving files, reading their metadata, writing CSV, and the closed spreadsheet subset.',
+        'Store, fetch, copy, move, list and delete files in the app storage from a workflow, and attach them to records.',
       keywords: [
         'sovrium',
         'automation file action',
@@ -163,30 +147,21 @@ export const automationIntegrations = defineSection({
       body: automationFileActionsBody,
       documents: [FileActionSchema],
       stories: [
-        'US-AUTOMATIONS-ACTIONS-FILE-COMPRESS',
         'US-AUTOMATIONS-ACTIONS-FILE-COPY',
         'US-AUTOMATIONS-ACTIONS-FILE-DELETE',
         'US-AUTOMATIONS-ACTIONS-FILE-DOWNLOAD',
-        'US-AUTOMATIONS-ACTIONS-FILE-EXTRACTAUDIO',
-        'US-AUTOMATIONS-ACTIONS-FILE-EXTRACTTEXT',
-        'US-AUTOMATIONS-ACTIONS-FILE-GENERATE-CSV',
-        'US-AUTOMATIONS-ACTIONS-FILE-GETMETADATA',
         'US-AUTOMATIONS-ACTIONS-FILE-LIST',
         'US-AUTOMATIONS-ACTIONS-FILE-MOVE',
-        'US-AUTOMATIONS-ACTIONS-FILE-PARSECSV',
-        'US-AUTOMATIONS-ACTIONS-FILE-PARSEXLSX',
-        'US-AUTOMATIONS-ACTIONS-FILE-SIGNURL',
         'US-AUTOMATIONS-ACTIONS-FILE-TEMP-CLEANUP',
-        'US-AUTOMATIONS-ACTIONS-FILE-TRANSFORMIMAGE',
         'US-AUTOMATIONS-ACTIONS-FILE-UPLOAD',
       ],
     }),
-    ...documentActionArticles,
+    ...documentActionArticles.filter((article) => !isRegroupedAutomationArticle(article)),
     defineArticle({
       slug: 'automation-email-actions',
       title: 'Email & Notification Actions',
       description:
-        'Send transactional email (email) and emit analytics/notification events (analytics) from a running automation.',
+        'Send a transactional email from a running automation through the instance SMTP settings, with values shown safely.',
       keywords: [
         'sovrium',
         'automation email action',
@@ -200,26 +175,14 @@ export const automationIntegrations = defineSection({
       order: 5420,
       sidebarLabel: 'Email & Notifications',
       body: automationEmailActionsBody,
-      documents: [
-        EmailSendActionSchema,
-        EmailSuppressActionSchema,
-        EmailUnsuppressActionSchema,
-        EmailStatsActionSchema,
-        AnalyticsTrackActionSchema,
-      ],
-      stories: [
-        'US-AUTOMATIONS-ACTIONS-ANALYTICS',
-        'US-AUTOMATIONS-ACTIONS-EMAIL',
-        'US-AUTOMATIONS-ACTIONS-EMAIL-RENDERING',
-        'US-AUTOMATIONS-ACTIONS-EMAIL-TEMPLATE-ATTACHMENTS',
-        'US-AUTOMATIONS-ACTIONS-EMAIL-DELIVERABILITY',
-      ],
+      documents: [EmailSendActionSchema],
+      stories: ['US-AUTOMATIONS-ACTIONS-EMAIL', 'US-AUTOMATIONS-ACTIONS-EMAIL-RENDERING'],
     }),
     defineArticle({
       slug: 'automation-ai-actions',
       title: 'AI Actions',
       description:
-        'Run LLM operations inside automations — generate text, classify input, extract structured data, and invoke autonomous agents.',
+        'Generate text or JSON from a prompt, or sort an input into one of your categories, as an automation step.',
       keywords: [
         'sovrium',
         'automation ai action',
@@ -239,12 +202,9 @@ export const automationIntegrations = defineSection({
       body: automationAiActionsBody,
       documents: [AiActionSchema],
       stories: [
-        'US-AUTOMATIONS-ACTIONS-AI-AGENT',
         'US-AUTOMATIONS-ACTIONS-AI-CLASSIFY',
         'US-AUTOMATIONS-ACTIONS-AI-ERROR-HANDLING',
-        'US-AUTOMATIONS-ACTIONS-AI-EXTRACT',
         'US-AUTOMATIONS-ACTIONS-AI-GENERATE',
-        'US-AUTOMATIONS-ACTIONS-AI-TRANSCRIBE',
       ],
     }),
     ...aiTranslateArticles,
@@ -252,7 +212,7 @@ export const automationIntegrations = defineSection({
       slug: 'automation-auth-actions',
       title: 'Auth Actions',
       description:
-        'Manage user accounts from a running automation — create or invite users, assign roles, ban or unban accounts, and add or remove group members.',
+        'Create or invite user accounts from inside a workflow, through the same user store and access control as sign-in.',
       keywords: [
         'sovrium',
         'automation auth action',
@@ -272,14 +232,8 @@ export const automationIntegrations = defineSection({
       body: automationAuthActionsBody,
       documents: [AuthActionSchema],
       stories: [
-        'US-AUTOMATIONS-ACTIONS-AUTH-ADD-TO-GROUP',
-        'US-AUTOMATIONS-ACTIONS-AUTH-ASSIGN-ROLE',
-        'US-AUTOMATIONS-ACTIONS-AUTH-BAN-USER',
         'US-AUTOMATIONS-ACTIONS-AUTH-CREATE-USER',
         'US-AUTOMATIONS-ACTIONS-AUTH-INVITE-USER',
-        'US-AUTOMATIONS-ACTIONS-AUTH-OAUTH-CLIENT',
-        'US-AUTOMATIONS-ACTIONS-AUTH-REMOVE-FROM-GROUP',
-        'US-AUTOMATIONS-ACTIONS-AUTH-UNBAN-USER',
       ],
     }),
     defineArticle({
@@ -309,7 +263,7 @@ export const automationIntegrations = defineSection({
       slug: 'automation-comment-actions',
       title: 'Comment Actions',
       description:
-        "Post, read and delete the comments of a record's thread from a workflow — as the app or as the triggering user, through the comments API's own rules.",
+        "Post, read, edit, moderate and delete the comments of a record's thread from a workflow, as the app or as the person who triggered it.",
       keywords: [
         'sovrium',
         'automation comment action',
@@ -330,7 +284,7 @@ export const automationIntegrations = defineSection({
       slug: 'automation-notification-actions',
       title: 'Notification Actions',
       description:
-        'Notify people from a workflow — one notification per recipient, of a declared kind, sent in the app, by email or in a digest as each recipient chose.',
+        'Notify people from a workflow, one notification per recipient of a declared kind, or send a text message through the SMS gateway.',
       keywords: [
         'sovrium',
         'automation notification action',

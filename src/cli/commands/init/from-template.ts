@@ -17,7 +17,7 @@ import { dirname, join } from 'node:path'
 import { Effect } from 'effect'
 import {
   aliasForRepository,
-  renderAliasNotice,
+  renderRenameNotice,
   renderRepositoryHint,
   resolveTemplateSlug,
 } from '@/cli/commands/init/template-aliases'
@@ -38,8 +38,7 @@ import type { TemplateCatalog } from '@/cli/commands/templates-catalog'
  * The bundled templates, read from the catalogue the binary embeds.
  *
  * Each template is a directory under `src/templates/<template>/`, named after its
- * slug one-to-one. A retired name still opens the template whose `replaces`
- * lists it, for one minor version, with a notice (`template-aliases.ts`). Init copies
+ * slug one-to-one (`template-aliases.ts`). Init copies
  * the template's config, `seed/` and `public/` into the target and renders its
  * `CLAUDE.md` and `.env.example` from its `template.yaml`
  * (`template-scaffold.ts`). The agent skills are not part of any
@@ -69,31 +68,34 @@ export const templateCatalog = (): TemplateCatalog => {
   return outcome.success
 }
 
-/**
- * The template directory a bundled name resolves to, a retired name included,
- * or `undefined` for an unknown name.
- */
+/** The template directory a bundled name resolves to, or `undefined` for an unknown name. */
 const templateDirOf = (templateName: string): string | undefined =>
   resolveTemplateSlug(templateCatalog(), templateName)?.slug
 
-/**
- * The slug a `--template` name scaffolds, a retired name resolved to its
- * successor; any other name (a GitHub reference) unchanged.
- */
+/** The slug a `--template` name scaffolds; any other name (a GitHub reference) unchanged. */
 export const scaffoldedTemplateName = (templateName: string): string =>
   templateDirOf(templateName) ?? templateName
 
 /**
  * The `--template` value `init` goes on with: an old `sovrium/<name>-template`
- * address becomes the bundled name it stands for, with a hint on stderr, so it
- * never reaches the network; any other value is returned unchanged.
+ * address becomes the bundled slug it stands for, with a hint on stderr, so it
+ * never reaches the network; a former name becomes the slug that replaced it,
+ * with a notice on stderr. Every later step (the scaffold, the wrappers, the
+ * web-facing check) then sees the template's current slug. Any other value is
+ * returned unchanged.
  */
 export const localTemplateName = (templateName: string | undefined): string | undefined => {
   if (templateName === undefined) return undefined
-  const alias = aliasForRepository(templateCatalog(), templateName)
-  if (alias === undefined) return templateName
-  printStderr(renderRepositoryHint(alias.slug))
-  return alias.name
+  const catalog = templateCatalog()
+  const alias = aliasForRepository(catalog, templateName)
+  if (alias !== undefined) {
+    printStderr(renderRepositoryHint(alias.slug))
+    return alias.slug
+  }
+  const resolved = resolveTemplateSlug(catalog, templateName)
+  if (resolved?.renamedFrom === undefined) return templateName
+  printStderr(renderRenameNotice(resolved.renamedFrom, resolved.slug))
+  return resolved.slug
 }
 
 /**
@@ -112,8 +114,7 @@ const isWebFacingCatalogTemplate = (template: string): boolean => {
 /**
  * Resolve and validate a template name, returning its directory under `src/templates/`.
  *
- * A retired name prints the rename notice on stderr and resolves to its
- * successor. Exits with code 1 (and a list of available templates) on an unknown name,
+ * Exits with code 1 (and a list of available templates) on an unknown name,
  * and on a known name whose embedded template directory turns out to be empty
  * — the latter is an asset-pipeline bug (the manifest claims this template
  * exists but no files were embedded), not a user error, but still fatal.
@@ -128,9 +129,6 @@ const resolveTemplate = (templateName: string): string => {
     )
   }
   const entry = resolved.slug
-  if (resolved.replaced !== undefined) {
-    printStderr(renderAliasNotice(resolved.replaced, entry, templateCatalog()[entry]))
-  }
 
   const tree = embeddedTemplateDir(entry)
   if (Object.keys(tree).length === 0) {
@@ -242,8 +240,8 @@ export const scaffoldFromTemplate = async (
 /**
  * Whether this scaffold should grow a `public/`.
  *
- * Resolves a retired name to its successor first, so it qualifies as the
- * template it opens. Unknown names already exit upstream in `resolveTemplate`, so
+ * Resolves a former name to the template that now carries it first, so it
+ * qualifies as the template it opens. Unknown names already exit upstream in `resolveTemplate`, so
  * the lookup here is safe. A bare `init` is always web-facing.
  */
 export const isWebFacingTemplate = (templateName: string | undefined): boolean => {

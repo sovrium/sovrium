@@ -182,6 +182,13 @@ export const computeFormRequiredLegendClasses = (): string => 'text-muted-foregr
 export const computeFormRequiredMarkClasses = (): string => 'text-destructive'
 
 /**
+ * Typography className for the word after an optional field's label: muted and
+ * at the regular weight, so it reads as a note on the label rather than part
+ * of its name.
+ */
+export const computeFormOptionalMarkClasses = (): string => 'text-muted-foreground font-normal'
+
+/**
  * shadcn/ui's Label (`data-slot="label"`), base-nova's own string: the `label`
  * component type draws its text with it, and its required mark with
  * {@link computeFormRequiredMarkClasses}.

@@ -28,6 +28,11 @@ import { subscribe } from './event-bus'
  * refresh ({@link forgetReadsInFlight}). Each caller receives its own `Response`,
  * rebuilt from the one body, so each can read it once as a `fetch` response
  * would allow.
+ *
+ * A caller that gives up (its query's `signal` aborts: a newer question
+ * replaced it, its element left) stops waiting at once; the request goes on
+ * while another caller still waits for it, and is aborted in the browser when
+ * the last one leaves.
  */
 
 /** The parts of a response a caller can read, captured once for every caller. */
@@ -41,10 +46,17 @@ interface CapturedResponse {
 /** Statuses whose response may not carry a body (`new Response` refuses one). */
 const NULL_BODY_STATUSES: ReadonlySet<number> = new Set([101, 103, 204, 205, 304])
 
-const inFlight = new Map<string, Promise<CapturedResponse>>()
+/** A request in flight: its answer, how many callers still wait for it, and how to stop it. */
+interface SharedRead {
+  readonly answer: Promise<CapturedResponse>
+  readonly stop: AbortController
+  readers: number
+}
 
-const capture = async (url: string): Promise<CapturedResponse> => {
-  const res = await fetch(url, { credentials: 'include' })
+const inFlight = new Map<string, SharedRead>()
+
+const capture = async (url: string, signal: AbortSignal): Promise<CapturedResponse> => {
+  const res = await fetch(url, { credentials: 'include', signal })
   return {
     status: res.status,
     statusText: res.statusText,
@@ -74,24 +86,55 @@ export const coalescingKey = (url: string): string => {
   return `${url.slice(0, at)}?${new URLSearchParams(sorted).toString()}`
 }
 
+/** Rejected when `signal` aborts: this caller stops waiting, the request goes on for the others. */
+const givenUp = (signal: AbortSignal): Promise<never> =>
+  new Promise((_, reject) => {
+    signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+  })
+
+/** Send `url`, shared under `key` while it is in flight. */
+const startRead = (key: string, url: string): SharedRead => {
+  const stop = new AbortController()
+  const shared: SharedRead = {
+    stop,
+    readers: 0,
+    answer: capture(url, stop.signal).finally(() => {
+      // Only this request's own entry: a re-read started after it was forgotten
+      // may hold the key by now, and it is still in flight.
+      if (inFlight.get(key) === shared) inFlight.delete(key)
+    }),
+  }
+  // Given up by every caller, the request rejects with nobody left to hear it.
+  shared.answer.catch(() => undefined)
+  inFlight.set(key, shared)
+  return shared
+}
+
 /**
  * `fetch(url, { credentials: 'include' })`, sharing the request with any
  * identical one already in flight — identical up to the order of its query
  * parameters; the first caller's address is the one fetched. A network failure
  * rejects every caller that shared the request, as it would have rejected each
- * of their own.
+ * of their own. `signal` is required so no caller forgets it: `undefined` only
+ * for a read no reader can leave.
  */
-export function fetchCoalesced(url: string): Promise<Response> {
+export function fetchCoalesced(url: string, signal: AbortSignal | undefined): Promise<Response> {
+  if (signal?.aborted) return Promise.reject(signal.reason)
   const key = coalescingKey(url)
-  const shared = inFlight.get(key)
-  if (shared !== undefined) return shared.then(toResponse)
-  const pending: Promise<CapturedResponse> = capture(url).finally(() => {
-    // Only this request's own entry: a re-read started after it was forgotten
-    // may hold the key by now, and it is still in flight.
-    if (inFlight.get(key) === pending) inFlight.delete(key)
-  })
-  inFlight.set(key, pending)
-  return pending.then(toResponse)
+  const shared = inFlight.get(key) ?? startRead(key, url)
+  shared.readers += 1
+  if (!signal) return shared.answer.then(toResponse)
+  signal.addEventListener(
+    'abort',
+    () => {
+      shared.readers -= 1
+      if (shared.readers > 0) return
+      if (inFlight.get(key) === shared) inFlight.delete(key)
+      shared.stop.abort()
+    },
+    { once: true }
+  )
+  return Promise.race([shared.answer, givenUp(signal)]).then(toResponse)
 }
 
 /**

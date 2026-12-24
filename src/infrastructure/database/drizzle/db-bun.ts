@@ -5,16 +5,10 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { dirname } from 'node:path'
 import { SQL } from 'bun'
-import { Database as BunSqlite } from 'bun:sqlite'
 import { drizzle as drizzlePg } from 'drizzle-orm/bun-sql'
 import { parseDatabaseDialectConfig } from '@/domain/models/process-env/database/database-dialect'
 import { parseDatabaseReplicaSettings } from '@/domain/models/process-env/database/database-replica-settings'
-import {
-  ensurePrivateDirectory,
-  restrictSqliteFiles,
-} from '@/infrastructure/filesystem/private-modes'
 import { logError } from '@/infrastructure/logging/logger'
 import { resetTableColumnCache } from '../sql/dialect-introspection'
 import { gateOwnWrites } from '../sql/own-write-admission'
@@ -25,14 +19,16 @@ import {
 } from '../sql/postgres-client-options'
 import { replicaPoolSize, requestPoolSize } from '../sql/postgres-connection-budget'
 import { openReplicaSet, type ReplicaSet } from '../sql/replica-pool'
-import { applySqlitePragmas } from '../sql/sqlite-pragmas'
-import { primeSqliteVec, resetSqliteVecCache } from '../sql/sqlite-vec-extension'
+import { countInFlight } from '../sql/request-pool-count'
+import { resetSqliteVecCache } from '../sql/sqlite-vec-extension'
 import { setActiveDialectKind } from './active-dialect'
 import { countingLogger } from './counting-logger'
 import { isSqliteDialect, resetDialectCache } from './dialect-schema'
-import { makeSerializedSqliteClient } from './sqlite-serialized-client'
+import { buildSqliteClient } from './sqlite-client-build'
 import { refuseSharedDbInTransactionBody } from './transaction-body-guard'
 import type { PortableDb } from './portable-db'
+import type { SqliteGateFigures } from './sqlite-connection-gate'
+import type { SqliteReaderFigures } from './sqlite-reader-pool'
 
 /**
  * Dual-dialect lazy Drizzle initialization.
@@ -70,6 +66,12 @@ interface BuiltClientOf<Client> {
   readonly dataVersion?: () => Promise<number>
   /** PostgreSQL: the primary's pool, for statements no request counts (a notice). */
   readonly primary?: SQL
+  /** SQLite: its readers' figures (none on `:memory:`, which no other connection can open). */
+  readonly readers?: () => SqliteReaderFigures
+  /** SQLite: what waits at the writer's gate now, and the most at once. */
+  readonly gate?: () => SqliteGateFigures
+  /** PostgreSQL: the statements sent to the request pool beyond its connections, a floor. */
+  readonly poolWaiting?: () => number
 }
 
 type BuiltClient = BuiltClientOf<PortableDb>
@@ -124,21 +126,27 @@ const budgetChangedSinceBuild = (): boolean =>
 const buildPostgresClient = (databaseUrl: string): BuiltClientOf<SQL> => {
   const settings = replicaSettingsNow()
   builtReplicaKey = replicaKeyOf(settings)
-  const primary = new SQL(
-    postgresClientOptions(databaseUrl, { max: builtPoolSize, ...requestPoolSettings() })
+  const connections = builtPoolSize ?? requestPoolSize()
+  // Counted (`request-pool-count.ts`), the connection kept for the server's words included.
+  const counted = countInFlight(
+    new SQL(postgresClientOptions(databaseUrl, { max: builtPoolSize, ...requestPoolSettings() }))
   )
+  const primary = counted.client
+  // The statements beyond the pool's connections: exact once every one of them is busy.
+  const poolWaiting = (): number => Math.max(0, counted.inFlight() - connections)
   // Statements leave through the gate (`own-write-admission.ts`); the raw pool says only words.
-  const gated = gateOwnWrites(primary, builtPoolSize ?? requestPoolSize())
+  const gated = gateOwnWrites(primary, connections)
   const urls = settings?.replicaUrls ?? []
   builtReplicas = undefined
   if (settings === undefined || urls.length === 0) {
-    return { client: gated, close: () => primary.close(), primary }
+    return { client: gated, close: () => primary.close(), primary, poolWaiting }
   }
   const replicas = openReplicaSet(urls, replicaPoolSize(), settings.replicaMaxLagSeconds)
   builtReplicas = replicas
   return {
     client: replicas.route(gated),
     primary,
+    poolWaiting,
     // One close for both: the primary and every replica pool end together.
     close: async () => {
       await Promise.all([primary.close(), replicas.close()])
@@ -181,49 +189,21 @@ const buildClient = (): BuiltClient => {
     // admitting no bigint, so a BigInt would turn every list and create on a
     // table carrying rollups into an HTTP 500. Pinned by `rollup.spec.ts`
     // ROLLUP-007 (`toBe('4')`) and by the int8 probe in `db-query-count.test.ts`.
-    return { client: pg, close: sqlClient.close, primary: sqlClient.primary }
+    return { ...sqlClient, client: pg }
   }
 
-  // SQLite — open the file (create on first boot), then harden the connection.
-  // Create the parent dir first; `{ create: true }` makes the file but not its
-  // directory, and the zero-config default now nests under `./.sovrium/`. Skip
-  // the in-memory sentinel (no filesystem path).
   builtPoolSize = undefined
-  if (config.path !== ':memory:') {
-    ensurePrivateDirectory(dirname(config.path))
-  }
-  // Phase 2 RAG acceleration: when `RAG_SQLITE_VEC=on`, open the
-  // sqlite-vec accelerated connection FIRST. `Database.setCustomSQLite` (needed
-  // on macOS for native extension loading) is process-global + one-shot and must
-  // run before any other `Database` opens — so this runs ahead of the primary
-  // client below. No-op when acceleration is off / unavailable (frugal default).
-
-  primeSqliteVec(config.path)
-  const client = new BunSqlite(config.path, { create: true })
-  // Private before the WAL switch below, so the journal SQLite creates there
-  // takes the same mode; a journal left by an earlier run is set after it.
-  if (config.path !== ':memory:') restrictSqliteFiles(config.path)
-  // Foreign keys, WAL journaling and the busy timeout, from the one module that
-  // spells them. A local copy is a trap: with `busy_timeout` LAST, the WAL
-  // switch runs unprotected against the very lock the timeout exists for.
-
-  applySqlitePragmas(client)
-  if (config.path !== ':memory:') restrictSqliteFiles(config.path)
-
-  // Not the stock `drizzle-orm/bun-sqlite` client: its `transaction()` is
-  // synchronous, so an async body committed at its first `await`. This client
-  // opens transactions by hand and serialises them against every other
-  // statement on the one shared connection — see `sqlite-serialized-client.ts`.
-  const sqliteDb = makeSerializedSqliteClient(client, countingLogger)
-  // The one place the portable claim is made for SQLite: its builders share the
-  // subset `PortableDb` names, but drizzle types them per dialect, so no
-  // assignment can state it. `schema-column-parity.test.ts` holds the tables.
-  return {
-    client: sqliteDb as unknown as PortableDb,
-    close: () => client.close(),
-    dataVersion: sqliteDb.$dataVersion,
-  }
+  return buildSqliteClient(config.path)
 }
+
+/** The SQLite readers' figures, once the client is built on SQLite; nothing on PostgreSQL. */
+export const sqliteReaderFigures = (): SqliteReaderFigures | undefined => cached?.readers?.()
+
+/** The statements waiting for a connection of the request pool, once built on PostgreSQL; nothing on SQLite. */
+export const postgresPoolWaiting = (): number | undefined => cached?.poolWaiting?.()
+
+/** What waits at the SQLite writer's gate, once the client is built on SQLite; nothing on PostgreSQL. */
+export const sqliteGateFigures = (): SqliteGateFigures | undefined => cached?.gate?.()
 
 /**
  * Release the driver handle of a client the memo no longer hands out.
@@ -333,14 +313,23 @@ export const builtDriverHandles = (): Pick<BuiltClient, 'dataVersion' | 'primary
 /**
  * A client for one `LISTEN` connection on PostgreSQL (its pool never queried),
  * else `undefined`. Capped at one connection, the one `DATABASE_POOL_MAX`
- * counts for it, with no idle timeout: it holds a subscription, not a query.
+ * counts for it, with no idle cut, its own or the server's: it holds no query.
  */
 export const openPostgresListenerClient = (): SQL | undefined => {
   const config = parseDatabaseDialectConfig(process.env)
   return config.dialect === 'postgres'
-    ? new SQL({ ...postgresClientOptions(config.databaseUrl), max: 1 })
+    ? new SQL({ ...postgresClientOptions(config.databaseUrl, { listener: true }), max: 1 })
     : undefined
 }
+
+/**
+ * A client of the AI notification listeners (`pg-notify-listener.ts`), on the
+ * options they built: one reads the signing key and installs the triggers and
+ * is closed, then one holds the `LISTEN`. They send the key and trigger DDL,
+ * never a row of a table, so no write of theirs needs the own-write admission.
+ */
+export const openPostgresNotifyClient = (options: SQL.PostgresOrMySQLOptions): SQL =>
+  new SQL(options)
 
 /**
  * Drop the memoized client so the next `getDb()` re-resolves the dialect from

@@ -219,10 +219,23 @@ export const scimUserNameFilter = (
 ): string | undefined | ScimRefusal => {
   if (filter === undefined || filter.trim() === '') return undefined
   const match = /^\s*userName\s+eq\s+"([^"]*)"\s*$/i.exec(filter)
-  return match?.[1] === undefined
-    ? { scimType: 'invalidFilter', detail: 'only userName eq "…" filters are supported' }
-    : match[1].toLowerCase()
+  if (match?.[1] === undefined) {
+    return { scimType: 'invalidFilter', detail: 'only userName eq "…" filters are supported' }
+  }
+  return scimFilterValueRefusal(match[1]) ?? match[1].toLowerCase()
 }
+
+/** The longest value a SCIM `eq` filter compares: an id or a name. */
+export const SCIM_FILTER_VALUE_MAX_LENGTH = 256
+
+/** Why a SCIM filter's compared value is too long, or `undefined`. */
+export const scimFilterValueRefusal = (value: string): ScimRefusal | undefined =>
+  value.length > SCIM_FILTER_VALUE_MAX_LENGTH
+    ? {
+        scimType: 'invalidFilter',
+        detail: `a filter compares a value of at most ${String(SCIM_FILTER_VALUE_MAX_LENGTH)} characters`,
+      }
+    : undefined
 
 /** Whether a decision is a refusal. */
 export const isScimRefusal = isRefusal

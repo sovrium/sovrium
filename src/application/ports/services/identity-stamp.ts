@@ -32,6 +32,17 @@ export class IdentityStampReadError extends Data.TaggedError('IdentityStampReadE
   readonly cause: unknown
 }> {}
 
+/** Her account as a page draws her, read live in the statement that reads the stamp. */
+export interface StampedAccount {
+  readonly name: string
+  readonly email: string
+  readonly emailVerified: boolean
+  readonly language: string | null
+  readonly notifyAutomationAlerts: boolean
+  readonly notifyWeeklyDigest: boolean
+  readonly twoFactorEnabled: boolean | null
+}
+
 /** A session read with the stamp, in the one statement a remembered reader costs. */
 export interface StampedSession {
   /** The session row, as the auth library answers it. */
@@ -45,6 +56,15 @@ export interface StampedSession {
    * no older than the stamp it is remembered under.
    */
   readonly role: string | null
+  /** Her account, read in the same statement: never older than the stamp beside it. */
+  readonly account: StampedAccount
+  /**
+   * Her groups' names, read in the same statement as the stamp. A memory
+   * started from this read knows them without reading them again. Absent when
+   * the read was asked for a cookie whose memory was expected to stand and the
+   * stamp was the one it was learned under: that memory answers them.
+   */
+  readonly groups?: readonly string[]
   /** The stamp, read in the same statement as the session. */
   readonly stamp: number
 }
@@ -103,9 +123,14 @@ export class IdentityStamp extends Context.Service<
      * reads a session, so every request goes there.
      */
     readonly remembers: boolean
-    /** The session holding `token`, her ban and the stamp, in one statement; `undefined` when none stands. */
+    /**
+     * The session holding `token`, her ban and the stamp, in one statement;
+     * `undefined` when none stands. With the `credential` it was sent as, her
+     * groups are left unread when a memory of it is expected to stand.
+     */
     readonly readSession: (
-      token: string
+      token: string,
+      credential?: string
     ) => Effect.Effect<StampedSession | undefined, IdentityStampReadError>
     /**
      * The facts remembered for the `credential` (the session cookie the auth
@@ -120,8 +145,9 @@ export class IdentityStamp extends Context.Service<
     ) => Effect.Effect<CallerFacts | undefined>
     /**
      * Start remembering for `credential`, once the auth library proved it for
-     * `read`'s session. The memory starts knowing her role, read with the stamp,
-     * so a first request costs no more statements than it did before the stamp.
+     * `read`'s session. The memory starts knowing her role and her groups, read
+     * with the stamp, so a first request costs no more statements than it did
+     * before the stamp.
      */
     readonly remember: (credential: string, read: StampedSession) => Effect.Effect<CallerFacts>
     /**

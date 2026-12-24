@@ -75,6 +75,8 @@ const OPEN_KINDS: Readonly<Record<string, string>> = {
   comment: 'a `comment` trigger',
   signature: 'a `signature` trigger',
   'automation-failure': 'an `automation-failure` trigger',
+  // Whoever shares the folder, or a web page filling Downloads, names its files ([internal ref] D6).
+  folder: 'a `folder` trigger, whose files anyone filling the folder names',
 }
 
 const recordsOf = (value: unknown): readonly RawRecord[] =>

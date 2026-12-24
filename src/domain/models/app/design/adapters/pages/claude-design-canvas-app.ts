@@ -300,6 +300,11 @@ export const STORE_RUNTIME = String.raw`function (spec, doc, props) {
     if (rule.or) return rule.or.some(function (part) { return admits(row, part) })
     var stored = row[rule.field]
     if (stored === undefined || stored === null) return false
+    if (rule.operator === 'holdsListMember' || rule.operator === 'holdsNoListMember') {
+      var held = [].concat(stored).map(String)
+      var holdsOne = [].concat(rule.value).some(function (wanted) { return held.indexOf(String(wanted)) >= 0 })
+      return held.length > 0 && holdsOne === (rule.operator === 'holdsListMember')
+    }
     if (rule.operator === 'equals') return same(stored, rule.value)
     if (rule.operator === 'notEquals') return !same(stored, rule.value)
     if (rule.operator === 'in') return [].concat(rule.value).some(function (wanted) { return same(stored, wanted) })

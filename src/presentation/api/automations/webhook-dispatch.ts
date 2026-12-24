@@ -5,17 +5,21 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { Effect } from 'effect'
+import { Effect, type Result } from 'effect'
 import { selfDispatchMark } from '@/application/ports/services/app-self-dispatch'
 import { TemplateEngine } from '@/application/ports/services/template-engine'
 import { writeOnlyValuesOfRun } from '@/application/use-cases/automations/run/write-only-values'
 import {
   runWebhookAutomation,
+  type RunAutomationError,
   type RunAutomationResult,
 } from '@/application/use-cases/automations/run-automation'
+import { webhookAcceptedResponseSchema } from '@/domain/models/api/automations/automations'
 import { logError } from '@/infrastructure/logging/logger'
 import { provideDomain } from '@/infrastructure/logging/request-effect'
 import { presentsApiKeyOnly } from '@/presentation/api/middleware/request-credential'
+import { shapedJson } from '@/presentation/api/runtime/run-effect'
+import { runWithinAnswerBudget } from '@/presentation/api/runtime/run-within-answer-budget'
 import { selfCallOf } from '@/presentation/api/runtime/self-call'
 import { webhookNotFound, webhookRegistrySeedFailure } from './webhook-refusals'
 import { answerWebhook } from './webhook-revalidation'
@@ -42,12 +46,16 @@ export const noteInCallerLedger = (
   selfDispatchMark(c.env)?.ledger?.record(writeOnlyValuesOfRun(app, name, result.actions))
 }
 
-const generateRunId = (): string => {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID()
-  }
-  return `run-${String(Date.now())}-${String(Math.random()).slice(2, 10)}`
-}
+/**
+ * The answer of a run refused before it started. The door already answered a
+ * missing or non-webhook automation 404, so a failure here is the lazy registry
+ * seed (a 500, so dashboards and paging read an outage, not a miss) or a race
+ * with a pause, answered as the unknown name it now is.
+ */
+const startRefusal = (c: Context, failure: RunAutomationError): Response =>
+  failure._tag === 'AutomationRegistrySeedError'
+    ? webhookRegistrySeedFailure(c)
+    : webhookNotFound(c)
 
 export interface DispatchInput {
   readonly name: string
@@ -66,69 +74,88 @@ export interface DispatchInput {
 const pausedNamesOf = (input: DispatchInput) =>
   input.pausedNames === undefined ? {} : { pausedNames: input.pausedNames }
 
-export const dispatchAsync = async (c: Context, input: DispatchInput): Promise<Response> => {
-  // The scheduler persists the run row synchronously at queue time and
-  // exposes the resulting DB-generated UUID via the `onPersisted` callback.
-  // We park here on a Promise that resolves the moment that callback fires
-  // so the 202 response carries the SAME id the cancel endpoint can find, or
-  // a synthetic one if the engine never invokes the callback.
-  let resolveRunId: ((id: string) => void) | undefined
-  const runIdPromise = new Promise<string>((resolve) => {
-    resolveRunId = resolve
-  })
+/** What admission tells an answer given at once: the run's row, or that it has none. */
+export interface QueueSignals {
+  readonly onPersisted: (runId: string) => void
+  readonly onUnrecorded: () => void
+}
 
-  const program = runWebhookAutomation({
-    name: input.name,
-    app: input.app,
-    triggerData: input.triggerData,
-    ...(input.userId !== undefined ? { userId: input.userId } : {}),
-    actsAsSystem: input.actsAsSystem,
-    ...selfCallOf(c),
-    ...pausedNamesOf(input),
-    onPersisted: (id) => {
-      if (resolveRunId !== undefined) {
-        resolveRunId(id)
-        resolveRunId = undefined
-      }
-    },
+/** A run's settled outcome, as the answer given at once reads it. */
+type Settled = Result.Result<RunAutomationResult, RunAutomationError>
+
+/**
+ * Start a run and answer as soon as admission says where it stands: `202`
+ * naming its row (the id the cancel endpoint finds), or a start failure when it
+ * has none. The run goes on after the answer; `ended` reads its end.
+ */
+export const answerOnceQueued = async (
+  c: Context,
+  start: (signals: QueueSignals) => Promise<Settled>,
+  ended: (run: RunAutomationResult) => void = () => undefined
+): Promise<Response> => {
+  let answer: ((response: Response) => void) | undefined
+  const answered = new Promise<Response>((resolve) => {
+    answer = resolve
   })
-  // Fire-and-forget. The caller already received a 202 — log-only if the
-  // background run rejects so operators can still detect dispatch crashes.
-  Effect.runPromise(Effect.result(provideDomain(c, program))).then(
+  const answerOnce = (response: () => Response) => {
+    if (answer === undefined) return
+    answer(response())
+    answer = undefined
+  }
+  start({
+    // Surface as BOTH `id` (the sync response's key) AND `runId` (the runs API's).
+    onPersisted: (runId) => answerOnce(() => webhookJson(c, { id: runId, runId }, 202)),
+    onUnrecorded: () => answerOnce(() => webhookRegistrySeedFailure(c)),
+  }).then(
     (res) => {
-      if (res._tag === 'Failure') {
-        logError('[automation] async webhook run failed', res.failure)
-      } else {
-        noteInCallerLedger(c, input.app, input.name, res.success)
-      }
-      // If persistQueuedRun never fired the callback (engine errored
-      // before queueing), unblock the response with a synthetic id so
-      // the 202 still returns.
-      if (resolveRunId !== undefined) {
-        resolveRunId(generateRunId())
-        resolveRunId = undefined
-      }
+      if (res._tag === 'Failure') logError('[automation] async webhook run failed', res.failure)
+      else ended(res.success)
+      // Settled before admission said anything: it never queued, so nothing is accepted.
+      answerOnce(() =>
+        res._tag === 'Failure' ? startRefusal(c, res.failure) : webhookRegistrySeedFailure(c)
+      )
     },
     (err) => {
       logError('[automation] async webhook run rejected', err)
-      if (resolveRunId !== undefined) {
-        resolveRunId(generateRunId())
-        resolveRunId = undefined
-      }
+      answerOnce(() => webhookRegistrySeedFailure(c))
     }
   )
-  const runId = await runIdPromise
-  // Surface as BOTH `id` (the sync response's key) AND `runId` (the runs API's).
-  return webhookJson(c, { id: runId, runId }, 202)
+  return answered
 }
+
+export const dispatchAsync = (c: Context, input: DispatchInput): Promise<Response> =>
+  answerOnceQueued(
+    c,
+    (signals) =>
+      Effect.runPromise(
+        Effect.result(
+          provideDomain(
+            c,
+            runWebhookAutomation({
+              name: input.name,
+              app: input.app,
+              triggerData: input.triggerData,
+              ...(input.userId !== undefined ? { userId: input.userId } : {}),
+              actsAsSystem: input.actsAsSystem,
+              ...selfCallOf(c),
+              ...pausedNamesOf(input),
+              ...signals,
+            })
+          )
+        )
+      ),
+    (run) => noteInCallerLedger(c, input.app, input.name, run)
+  )
 
 export const dispatchSync = (
   c: Context,
-  input: DispatchInput & { readonly trigger: WebhookTrigger }
+  input: DispatchInput & { readonly trigger: WebhookTrigger },
+  run: typeof runWebhookAutomation = runWebhookAutomation
 ) =>
   Effect.gen(function* () {
+    const heard = { unrecorded: false }
     const result = yield* Effect.result(
-      runWebhookAutomation({
+      run({
         name: input.name,
         app: input.app,
         triggerData: input.triggerData,
@@ -137,19 +164,66 @@ export const dispatchSync = (
         ...selfCallOf(c, { answered: true }),
         ...pausedNamesOf(input),
         ...(input.onPersisted !== undefined ? { onPersisted: input.onPersisted } : {}),
+        // The caller waits for the run and retries a failure: a run with no row never starts.
+        onUnrecorded: () => {
+          heard.unrecorded = true
+        },
       })
     )
+    if (heard.unrecorded) return webhookRegistrySeedFailure(c)
+    if (result._tag === 'Success') noteInCallerLedger(c, input.app, input.name, result.success)
+    return yield* answerOutcome(c, input, result)
+  })
+
+/**
+ * A synchronous webhook's answer within the run answer budget: the run's own
+ * answer when it ends in time; else `202` with its id and status (`queued` while
+ * it still waits for a slot), and the run goes on in the background, its writes kept.
+ */
+export const dispatchWithinBudget = (
+  c: Context,
+  input: DispatchInput & { readonly trigger: WebhookTrigger }
+) =>
+  Effect.gen(function* () {
+    const run = yield* runWithinAnswerBudget((progress) =>
+      Effect.result(
+        runWebhookAutomation({
+          name: input.name,
+          app: input.app,
+          triggerData: input.triggerData,
+          ...(input.userId !== undefined ? { userId: input.userId } : {}),
+          actsAsSystem: input.actsAsSystem,
+          ...selfCallOf(c, { answered: true }),
+          ...pausedNamesOf(input),
+          onPersisted: progress.persisted,
+          onAdmitted: progress.admitted,
+          onUnrecorded: progress.unrecorded,
+          callerStillWaits: progress.callerStillWaits,
+        }).pipe(
+          Effect.tap((ran) => Effect.sync(() => noteInCallerLedger(c, input.app, input.name, ran)))
+        )
+      )
+    )
+    if (run._tag === 'Ended') return yield* answerOutcome(c, input, run.outcome)
+    // A run that could not be recorded never started: a start failure, never a 202.
+    if (run._tag === 'Unrecorded') return webhookRegistrySeedFailure(c)
+    const { runId, status } = run.accepted
+    return shapedJson(c, { id: runId, runId, status }, webhookAcceptedResponseSchema, 202)
+  })
+
+/** The answer of a run's outcome: a failure to start, a held start, or the run's own answer. */
+const answerOutcome = (
+  c: Context,
+  input: DispatchInput & { readonly trigger: WebhookTrigger },
+  result: Result.Result<RunAutomationResult, RunAutomationError>
+) =>
+  Effect.gen(function* () {
     if (result._tag === 'Failure') {
-      // The pre-dispatch gate already answered a missing or non-webhook automation
-      // with 404, so a failure here can only be the lazy registry seed: a 500, so
-      // operator dashboards / oncall paging treat it as an outage, not a miss.
       if (result.failure._tag === 'AutomationRegistrySeedError') {
         logError('[automation] webhook dispatch failed: registry seed error', result.failure)
-        return webhookRegistrySeedFailure(c)
       }
-      return webhookNotFound(c)
+      return startRefusal(c, result.failure)
     }
-    noteInCallerLedger(c, input.app, input.name, result.success)
     // A start flood protection held answers its run, never the run's own response.
     return result.success.status === 'held'
       ? webhookJson(c, { id: result.success.runId, status: 'held' }, 202)

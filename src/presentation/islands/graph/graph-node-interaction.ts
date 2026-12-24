@@ -49,7 +49,10 @@ export const nodeOpacityOf = (muted: boolean, dimmed: boolean): number => {
 
 /** The node box: the card ground, its edge the hairline or, selected, the ring. */
 export const nodeBoxClassOf = (selected: boolean): string =>
-  selected ? 'fill-card stroke-ring' : 'fill-card stroke-foreground/10'
+  `${NODE_BOX_CORNER} ${selected ? 'fill-card stroke-ring' : 'fill-card stroke-foreground/10'}`
+
+/** A node box's corner: the design's base corner, read in CSS, no script. */
+const NODE_BOX_CORNER = '[rx:var(--radius-base,8px)]'
 
 /** A column heading or a band caption: muted, small, medium weight. */
 export const GRAPH_LABEL_CLASS = 'fill-muted-foreground text-xs font-medium'

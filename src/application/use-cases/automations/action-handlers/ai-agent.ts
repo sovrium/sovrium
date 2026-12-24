@@ -27,11 +27,13 @@ import {
   runAgentTurnToEnd,
   type AgentTurnResult,
 } from '@/application/use-cases/agents/agent-runtime'
+import { computerReachOf } from '@/application/use-cases/agents/computer-reach'
 import {
   agentActionKey,
   buildAgentActionTools,
   buildAgentSystemPrompt,
 } from '@/domain/models/app/agents/agent-turn-service'
+import { agentOfferedUnder } from '@/domain/models/app/agents/computer-agent-service'
 import {
   agentHeldOnMailRun,
   isHeldOnMailRun,
@@ -224,6 +226,7 @@ const REFUSAL_CODES: Readonly<Record<NonNullable<AgentToolResult['refusal']>, st
   'caller-denied': 'tool_error',
   'rate-limited': 'agent_error',
   queued: 'agent_error',
+  'folder-not-granted': 'tool_error',
 }
 
 /**
@@ -356,7 +359,9 @@ export const handleAiAgent: ActionHandler = (action, app: App, automation, runCo
     // prepended to the system prompt so the model can ground its answer in
     // ingested knowledge.
     const knowledgeChunks = yield* retrieveKnowledgeChunks({ task, agent, app, automation })
-    const toolDefinitions = buildAgentActionTools(agent)
+    const toolDefinitions = buildAgentActionTools(
+      agentOfferedUnder(agent, computerReachOf(runContext?.env ?? {}))
+    )
     const turn = yield* Effect.result(
       runAgentTurnToEnd({
         surface: 'automation',

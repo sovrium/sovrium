@@ -274,6 +274,28 @@ export const EMAIL_UI_STRINGS: Readonly<Record<string, Readonly<Record<string, s
     en: 'If you did not add it, remove it from your account settings and change your password.',
     fr: 'Si vous ne l’avez pas ajoutée, supprimez-la depuis les paramètres de votre compte et changez votre mot de passe.',
   },
+  /** The notice sent when someone signs up with an address that already has an account. */
+  'email.signUpAttempt.subject': {
+    en: 'Someone tried to create a {app} account with your address',
+    fr: 'Quelqu’un a tenté de créer un compte {app} avec votre adresse',
+  },
+  'email.signUpAttempt.intro': {
+    en: 'Someone just tried to create a {app} account with this address. You already have one: no account was created, and yours is unchanged.',
+    fr: 'Quelqu’un vient de tenter de créer un compte {app} avec cette adresse. Vous en avez déjà un : aucun compte n’a été créé, et le vôtre n’a pas changé.',
+  },
+  'email.signUpAttempt.cta': {
+    en: 'If it was you, sign in to your account. If you forgot your password, you can choose a new one from the sign-in page.',
+    fr: 'Si c’était vous, connectez-vous à votre compte. Si vous avez oublié votre mot de passe, vous pouvez en choisir un nouveau depuis la page de connexion.',
+  },
+  'email.signUpAttempt.button': { en: 'Sign in', fr: 'Se connecter' },
+  'email.signUpAttempt.notYou': {
+    en: 'If it was not you, you have nothing to do.',
+    fr: 'Si ce n’était pas vous, vous n’avez rien à faire.',
+  },
+  'email.signUpAttempt.footer': {
+    en: 'This email was sent by {app} because someone signed up with your address.',
+    fr: 'Cet e-mail a été envoyé par {app} car quelqu’un s’est inscrit avec votre adresse.',
+  },
   'email.credentialAdded.footer': {
     en: 'This email was sent by {app} because a new way into your account was added.',
     fr: 'Cet e-mail a été envoyé par {app} car un nouvel accès à votre compte a été ajouté.',

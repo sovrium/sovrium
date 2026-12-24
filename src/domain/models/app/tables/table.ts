@@ -287,8 +287,9 @@ const TableStruct = Schema.Struct({
    * When set to true, migrations are allowed to drop columns that exist in the database
    * but are not present in the schema. This can result in data loss.
    *
-   * When false or undefined, migrations will throw an error if a column needs to be dropped,
-   * requiring explicit confirmation to proceed with data loss operations.
+   * When false or undefined, migrations throw an error if a column some record holds a value
+   * in needs to be dropped, requiring explicit confirmation to proceed with data loss. A column
+   * no record fills is dropped without it, as an empty removed table is.
    *
    * @default false
    *
@@ -304,7 +305,7 @@ const TableStruct = Schema.Struct({
   allowDestructive: Schema.optional(
     Schema.Boolean.annotate({
       description:
-        'Lets a migration drop a column that exists in the database but no longer in the config, which permanently deletes the data it held. Left off, such a migration stops with an error instead.',
+        'Lets a migration drop a column that exists in the database but no longer in the config while records hold values in it, which permanently deletes those values. Left off, such a migration stops with an error instead. A column no record fills is dropped without it.',
       defaultNote: 'false',
     })
   ),

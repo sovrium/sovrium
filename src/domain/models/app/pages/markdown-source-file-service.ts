@@ -47,6 +47,13 @@ export const markdownFileDeclarations = (
 export const missingMarkdownFileWarning = (declaration: MarkdownFileDeclaration): string =>
   `The page "${declaration.page}" reads its markdown from ${declaration.file}, which does not exist — the page is served without its body.`
 
+/**
+ * The warning for a `markdown.file` whose links lead outside the app, which the
+ * server treats as one that does not exist.
+ */
+export const outsideMarkdownFileWarning = (declaration: MarkdownFileDeclaration): string =>
+  `The page "${declaration.page}" reads its markdown from ${declaration.file}, which leads outside the app — the page is served without its body until the file is copied into the app.`
+
 /** A page that reads its articles from the directory its `contentDir` names. */
 export interface ContentDirDeclaration {
   /** The page's position in `pages`, the way a config path names it. */
@@ -78,3 +85,10 @@ export const contentDirDeclarations = (
  */
 export const missingContentDirWarning = (declaration: ContentDirDeclaration): string =>
   `pages[${declaration.index}].contentDir.directory ${declaration.directory} does not exist: every address of the page "${declaration.page}" answers 404 until it is created.`
+
+/**
+ * The warning for a `contentDir` whose directory's links lead outside the app,
+ * which the server treats as one that does not exist.
+ */
+export const outsideContentDirWarning = (declaration: ContentDirDeclaration): string =>
+  `pages[${declaration.index}].contentDir.directory ${declaration.directory} leads outside the app: every address of the page "${declaration.page}" answers 404 until the folder is copied into the app.`

@@ -95,9 +95,10 @@ const loadProjection = async () => {
 
 /** The point lookups, and the four sources they read: schema, env, help, search. */
 const loadLookups = async () => {
-  const [lookup, search, introspection, app, template, help] = await Promise.all([
+  const [lookup, search, owner, introspection, app, template, help] = await Promise.all([
     import('@/application/use-cases/admin/docs-lookup'),
     import('@/application/use-cases/admin/docs-search'),
+    import('@/application/use-cases/admin/docs-search-owner'),
     import('@/domain/models/app/design/type-introspection'),
     import('@/domain/models/app'),
     import('./env-example-template'),
@@ -115,7 +116,8 @@ const loadLookups = async () => {
     renderConfigOption,
     renderEnvVariable,
   } = lookup
-  const { renderSearchResults, searchDocs } = search
+  const { renderSearchAnswer, searchDocs } = search
+  const { searchOwner } = owner
   const { astOf } = introspection
   const { AppSchema } = app
   const { ENV_EXAMPLE_CONTENT } = template
@@ -131,8 +133,9 @@ const loadLookups = async () => {
     renderCliVerb,
     renderConfigOption,
     renderEnvVariable,
-    renderSearchResults,
+    renderSearchAnswer,
     searchDocs,
+    searchOwner,
     astOf,
     AppSchema,
     ENV_EXAMPLE_CONTENT,
@@ -373,30 +376,26 @@ const answerSearch = async (manual: Manual, query: string, format: DocsFormat) =
   if (query.trim().length === 0)
     return refuse('Error: `sovrium docs search <query>` needs something to look for.')
 
-  const located = manual.locatedArticles(manual.SECTIONS)
   const searchable = await Promise.all(
-    located.map(async (entry) => ({
+    manual.locatedArticles(manual.SECTIONS).map(async (entry) => ({
       address: manual.articleAddress(entry),
       title: entry.article.title,
       description: entry.article.description,
       keywords: entry.article.keywords,
+      documents: entry.article.documents,
       body: await readBody(manual, entry.article),
     }))
   )
-  const hits = manual.searchDocs(searchable, query)
-
-  if (hits.length === 0)
+  const root = manual.astOf(manual.AppSchema)
+  const owner = manual.searchOwner(root, query, searchable, manual.astOf)
+  const answer = manual.searchDocs(searchable, query, { owner })
+  if (answer.hits.length === 0)
     return refuse(
-      `Error: Nothing in the manual matches "${query}".\n\n` +
-        '  The table of contents is `sovrium docs`; the section list is\n' +
-        '  `sovrium docs --list-sections`.'
+      `Error: Nothing in the manual covers "${query}".\n\n` +
+        "  The manual is written in English: search again with the request's English words.\n" +
+        '  The table of contents is `sovrium docs`; the sections, `sovrium docs --list-sections`.'
     )
-
-  return ok(
-    format === 'json'
-      ? `${JSON.stringify({ query, hits }, null, 2)}\n`
-      : manual.renderSearchResults(query, hits)
-  )
+  return ok(manual.renderSearchAnswer(query, answer, format === 'json' ? 'json' : 'markdown'))
 }
 
 /**

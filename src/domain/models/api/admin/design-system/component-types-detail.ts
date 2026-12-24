@@ -274,19 +274,20 @@ export const componentTypeDetailSchema = Schema.Struct({
   //
   // WHAT IT ACTUALLY MEANS, spelled out because the short reading is wrong:
   // the type owns an element the ENGINE draws and can therefore carry a class,
-  // so `design.components` has a key for it. `command-palette` does not — it
-  // emits no server-side markup at all, only a JSON config block and the
-  // runtime that builds its overlay in the browser — so an entry could only
-  // ever be a no-op, and the key is absent rather than accepted and ignored.
+  // so `design.components` has a key for it. A type that owns none — whose
+  // markup the author supplies — has no key, and an entry for it is refused
+  // rather than accepted and ignored. The command palette is styleable: the
+  // overlay it builds in the browser is engine-owned markup, and its entry
+  // travels to it in the palette's config block.
   //
   // MEASURED, because the obvious assumption is wrong: the registry's
-  // `UNSTYLEABLE_COMPONENT_TYPES` names TWO types, and only one of them can
-  // reach this response. `customHTML` is not catalogued at all — the detail
-  // route 404s it — so the set this field distinguishes is the INTERSECTION of
-  // unstyleable and catalogued, which is exactly one of 80 types today. Do not
-  // restate either name in a consumer: the pair is a property of the component
-  // registry, and a third entry there must reach a surface through this field
-  // rather than through someone remembering.
+  // `UNSTYLEABLE_COMPONENT_TYPES` names `customHTML` alone, and `customHTML` is
+  // not catalogued — the detail route 404s it — so the set this field
+  // distinguishes, the INTERSECTION of unstyleable and catalogued, is empty
+  // today and every catalogued type answers `true`. Do not restate a name in a
+  // consumer: the set is a property of the component registry, and a new entry
+  // there must reach a surface through this field rather than through someone
+  // remembering.
   //
   // NOT `drawable`, and the two disagree in a way that matters. `drawable` is
   // about the CATALOGUE's preview frame: `form` is refused a
@@ -296,12 +297,12 @@ export const componentTypeDetailSchema = Schema.Struct({
   // and reading either field as the other is wrong in both directions.
   //
   // Derived from `ENGINE_COMPONENT_TYPES`, never from a list restated here: the
-  // exclusion set is two names today and is a property of the component
+  // exclusion set is one name today and is a property of the component
   // registry, so a third type added there must reach this field without anyone
   // remembering to edit it.
   styleable: Schema.Boolean.annotate({
     description:
-      'Whether `design.components` has a key for this type: `true` when the engine draws an element that can carry the operator’s classes. `false` for a catalogued type that owns no engine-drawn element, where an entry could only be a no-op and the key does not exist; `command`, whose overlay is built client-side, is the only such type today. NOT the same as `drawable`: a type the catalogue refuses to PREVIEW (`form`) is still styleable. The gate for any surface that offers a reader the key to write: `configured: false` under `styleable: false` is a non-question, not a gap.',
+      'Whether `design.components` has a key for this type: `true` when the engine draws an element that can carry the operator’s classes. `false` for a catalogued type that owns no engine-drawn element, where an entry could only be a no-op and the key does not exist; no catalogued type is such today. NOT the same as `drawable`: a type the catalogue refuses to PREVIEW (`form`) is still styleable. The gate for any surface that offers a reader the key to write: `configured: false` under `styleable: false` is a non-question, not a gap.',
   }),
   // The count is NOT derivable from `routes` for the same reason as above —
   // there is no length operator — and the page prints it as a figure beside the

@@ -106,6 +106,17 @@ export const runEnvOf = (
 export const stringProp = (props: Readonly<Record<string, unknown>>, key: string): string =>
   String(props[key] ?? '')
 
+/**
+ * The table a step names: text only. A configured step names its table as
+ * text, but an agent's or a code step's props are whatever was sent, and a list
+ * read as text (`["ledger"]` → `ledger`) would name a table its gates never
+ * saw: anything but text names no table.
+ */
+export const tableProp = (props: Readonly<Record<string, unknown>>): string => {
+  const { table } = props
+  return typeof table === 'string' ? table : ''
+}
+
 export const recordProp = (
   props: Readonly<Record<string, unknown>>,
   key: string

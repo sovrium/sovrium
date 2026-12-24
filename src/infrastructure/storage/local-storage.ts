@@ -147,7 +147,7 @@ const localStoreUpload = (
   localStore: OwingStore,
   ...[key, content, mimeType, target]: Parameters<StorageService['Service']['upload']>
 ): ReturnType<StorageService['Service']['upload']> => {
-  const { bucket, uploadedById, generatedBy, mode } = uploadTargetParts(target)
+  const { bucket, uploadedById, generatedBy, mode, filename } = uploadTargetParts(target)
   const recorded: CatalogWrite = {
     key,
     mimeType,
@@ -156,6 +156,7 @@ const localStoreUpload = (
     bucket,
     uploadedById,
     generatedBy,
+    ...(filename === undefined ? {} : { filename }),
     store: localStore.identity,
   }
   const write =

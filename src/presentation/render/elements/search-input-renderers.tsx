@@ -81,6 +81,12 @@ function publisherAttributes(publishes: unknown): Record<string, string | undefi
   }
 }
 
+/** The longest term the box's channel accepts, stamped by the page (`stampChannelControls`). */
+const termLimitOf = (publishes: unknown): number | undefined =>
+  isRecord(publishes) && typeof publishes['maxLength'] === 'number'
+    ? publishes['maxLength']
+    : undefined
+
 /**
  * Renders a search input container with an inner input element.
  *
@@ -130,6 +136,7 @@ export function renderSearchInput(config: RenderSearchInputConfig): ReactElement
           data-slot="input-group-control"
           className={computeInputGroupFieldClasses()}
           {...publisherAttributes(config.publishes)}
+          maxLength={termLimitOf(config.publishes)}
           data-search-min-length={minQueryLength === undefined ? undefined : String(minQueryLength)}
         />
       )}
@@ -159,6 +166,13 @@ export interface RenderPageSearchConfig {
    * sidebar's field. Absent searches every page the reader may open.
    */
   readonly collectionPage?: string
+  /**
+   * `scope: records`: the tables the reader may read, in group order, each
+   * headed by its label. The island then searches records, grouped by table.
+   */
+  readonly groups?: readonly { readonly table: string; readonly label: string }[]
+  /** `scope: records`: the read notices' words in the page language. */
+  readonly strings?: Readonly<Record<string, string>>
 }
 
 /** The words a page search's results panel says, in the page language. */
@@ -184,6 +198,12 @@ export const resolvePageSearchWords = (
   resultCountOne: resolveInterpreterString('search.resultCountOne', lang, languages),
 })
 
+/** The entries of `values` that are set: an island prop left out rather than sent empty. */
+const definedOnly = (
+  values: Readonly<Record<string, unknown>>
+): Readonly<Record<string, unknown>> =>
+  Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined))
+
 /**
  * Renders the SSR shell for a `search-input` under `scope: 'page'`.
  *
@@ -202,7 +222,8 @@ export const resolvePageSearchWords = (
  * regardless of JS availability).
  */
 export function renderPageSearch(config: RenderPageSearchConfig): ReactElement {
-  const { props, placeholder, maxResults, sessionIndex, words, collectionPage } = config
+  const { props, placeholder, maxResults, sessionIndex, words, collectionPage, groups, strings } =
+    config
   const id = props.id as string | undefined
   const className = props.className as string | undefined
   const testId = props['data-testid'] as string | undefined
@@ -216,6 +237,7 @@ export function renderPageSearch(config: RenderPageSearchConfig): ReactElement {
     ...(typeof maxResults === 'number' ? { maxResults } : {}),
     ...(sessionIndex === true ? { index: 'session' } : {}),
     ...(collectionPage === undefined ? {} : { page: collectionPage }),
+    ...definedOnly({ groups, strings }),
     ...(id !== undefined ? { id } : {}),
     ...(className !== undefined ? { className } : {}),
     ...(testId !== undefined ? { 'data-testid': testId } : {}),

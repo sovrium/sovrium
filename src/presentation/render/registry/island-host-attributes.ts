@@ -24,6 +24,12 @@ export const hostComponentType = (elementProps: Record<string, unknown>): string
   return typeof type === 'string' && type.length > 0 ? type : undefined
 }
 
+/** The host's `className` as authored (the app's entry folded in), when it is a string. */
+export const authoredClassName = (elementProps: Record<string, unknown>): string | undefined => {
+  const authored = elementProps['className']
+  return typeof authored === 'string' ? authored : undefined
+}
+
 /**
  * The host's class: the classes the host draws itself (its shell chrome, when
  * it has any) followed by the author's `props.className`. `undefined` when both
@@ -33,8 +39,7 @@ export const hostClassName = (
   elementProps: Record<string, unknown>,
   own?: string
 ): string | undefined => {
-  const authored = elementProps['className']
-  const tokens = [own, typeof authored === 'string' ? authored : undefined].filter(
+  const tokens = [own, authoredClassName(elementProps)].filter(
     (token): token is string => token !== undefined && token.trim().length > 0
   )
   return tokens.length === 0 ? undefined : tokens.join(' ')

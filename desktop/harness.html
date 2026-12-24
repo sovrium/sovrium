@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0"
+    />
+    <!--
+      The UI test harness (`vite build --mode harness`, never in `dist/`): engine
+      components the shell compiles from source, mounted on fixture data, with
+      Tauri's IPC mocked. Driven by specs/fixtures/desktop-shell.ts.
+    -->
+    <title>Sovrium shell harness</title>
+  </head>
+  <body>
+    <div id="harness"></div>
+    <script
+      type="module"
+      src="/src/harness/ipc-mock.ts"
+    ></script>
+    <script
+      type="module"
+      src="/src/harness/main.tsx"
+    ></script>
+  </body>
+</html>

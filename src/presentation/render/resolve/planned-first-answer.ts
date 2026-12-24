@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { isSystemReadFailed } from '@/domain/errors/system-read-failed-error'
 import { figureOfAggregateAnswer } from '@/domain/models/app/pages/components/component-types/data/kpi/kpi-figure-service'
 import {
   planGridRead,
@@ -35,7 +36,8 @@ import type { Component } from '@/domain/models/app/pages/components'
  *   made (its reader's budget did not admit it) or not answered, is drawn as
  *   its loading skeleton and its island reads.
  * - A grid draws its first page from its planned records read, with the fields
- *   it draws; one whose read was not made is drawn in its loading state. One
+ *   it draws; one whose read was not made, or which the page stopped waiting
+ *   for (`page-read-wait.ts`), is drawn in its loading state. One
  *   the plan does not answer from the server (a feed, a grouping, a view
  *   switcher) keeps the server's own read.
  * - A chart and a board draw nothing on the server: no read is made for them.
@@ -106,7 +108,11 @@ async function withPlannedGrid(
   if (read === undefined || fetchPage === undefined) return undefined
   // A read the budget did not admit is not made: the grid is drawn in its loading state.
   if (reader.db.plannedReadMade?.(read.key) === false) return component
-  const page = await fetchPage(read.key, 'records').catch(() => ({ rows: [], total: 0 }))
+  const page = await fetchPage(read.key, 'records').catch((error: unknown) =>
+    // A read the page stopped waiting for still runs: the grid reads it after load.
+    isSystemReadFailed(error) && error.stillReading ? undefined : { rows: [], total: 0 }
+  )
+  if (page === undefined) return component
   const rows = page.rows.map((record) => ({ id: record['id'], ...(record['fields'] as Row) }))
   const labelled = await labelledPageRows(rows, { ...reader, tableName })
   return withDrawnGridPage(component, labelled, page.total)

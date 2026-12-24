@@ -40,6 +40,7 @@ import {
   devDataDir,
   devOpenUrl,
   externalDatabaseRefusal,
+  offLoopbackRefusal,
   readDevSession,
   resolveDevPassword,
   writeDevSession,
@@ -238,7 +239,8 @@ const enterDevEnvironment = async (): Promise<{
 
 /**
  * The config, its decoded app and the dev account — or exit 1, with nothing
- * changed, on an invalid config, a refused password or a refused database.
+ * changed, on an invalid config, a refused password, a refused database or
+ * an app people sign in to served off loopback with the published password.
  */
 const loadDevApp = async (
   requested: string | undefined,
@@ -258,12 +260,10 @@ const loadDevApp = async (
   if ('refusal' in resolution) {
     return stopCommand(1, resolution.refusal)
   }
-  const refusal = externalDatabaseRefusal(
-    process.env,
-    externalDatabase,
-    resolution.source,
-    app.auth !== undefined
-  )
+  const hasAuth = app.auth !== undefined
+  const refusal =
+    externalDatabaseRefusal(process.env, externalDatabase, resolution.source, hasAuth) ??
+    offLoopbackRefusal(process.env, resolution.source, hasAuth)
   if (refusal !== undefined) {
     return stopCommand(1, refusal)
   }

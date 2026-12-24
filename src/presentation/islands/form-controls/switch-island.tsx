@@ -12,7 +12,7 @@ import { resolveClasses } from '@/presentation/design/resolve-classes'
 import {
   computeSwitchThumbClasses,
   computeSwitchTrackClasses,
-} from '@/presentation/islands/form-controls/toggle-default-classes'
+} from '@/presentation/design/toggle-default-classes'
 import { useLazySharedFilterPublisher } from '@/presentation/islands/hooks/use-lazy-shared-filter-publisher'
 import type { SharedFilterPublisherConfig } from '@/presentation/islands/hooks/use-shared-filter-publisher'
 

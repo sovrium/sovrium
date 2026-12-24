@@ -87,14 +87,31 @@ interface PoolOptions {
   readonly statementTimeoutMs?: number
   /** A read replica's pool: every transaction read-only, under the replica rule's settings. */
   readonly readOnly?: boolean
+  /**
+   * The connection that holds a `LISTEN`: it runs no statement once
+   * subscribed, so the server must not end it for idling
+   * ({@link LISTENER_SESSION_SETTINGS}).
+   */
+  readonly listener?: boolean
 }
+
+/**
+ * What a `LISTEN` connection opens with beside the runtime settings. It sits
+ * idle for as long as it listens (a notice it receives is not a statement), so
+ * a server's `idle_session_timeout` would end it once per interval: every
+ * notice sent until the driver listens again is lost, and the server stops
+ * trusting what it keeps, then forgets it all. Switched off for that session
+ * alone; every other connection keeps the server's setting.
+ */
+export const LISTENER_SESSION_SETTINGS = { idle_session_timeout: '0' } as const
 
 /**
  * The startup parameters a connection opens with, sent only to a database
  * seen to accept them (a pooler may refuse the connection over one it does not
  * know): the runtime settings, the statement timeout of a request pool, and
  * on a replica read-only transactions and the settings the replica rule reads
- * statements under (the primary keeps the server's own).
+ * statements under (the primary keeps the server's own), and on a `LISTEN`
+ * connection no idle cut.
  */
 export const startupParameters = (
   accepted: boolean,
@@ -107,7 +124,9 @@ export const startupParameters = (
       : { statement_timeout: String(pool.statementTimeoutMs) }
   const readOnly: Readonly<Record<string, string>> =
     pool?.readOnly === true ? { default_transaction_read_only: 'on', ...READER_SETTINGS } : {}
-  return { ...POSTGRES_RUNTIME_SETTINGS, ...timeout, ...readOnly }
+  const listener: Readonly<Record<string, string>> =
+    pool?.listener === true ? LISTENER_SESSION_SETTINGS : {}
+  return { ...POSTGRES_RUNTIME_SETTINGS, ...timeout, ...readOnly, ...listener }
 }
 
 /**

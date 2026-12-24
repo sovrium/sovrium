@@ -14,13 +14,16 @@
  * behind the operator env var `RAG_SQLITE_VEC=on` — frugal-by-default, OFF
  * unless explicitly enabled.
  *
- * Settled premises (carry from the user story / Bun #30717):
+ * Settled premises (carry from the user story):
  *
- *  - **Compiled binary blocked**: `bun build --compile` standalone binaries
- *    cannot load native SQLite extensions (Bun #30717). On the compiled binary
- *    this loader is a no-op + clear log — RAG silently falls back to app-side
- *    cosine (Phase 1), never crashing boot. `RAG_SQLITE_VEC_FORCE_UNAVAILABLE=1`
- *    simulates that constraint in tests without an actual compiled binary.
+ *  - **Compiled binary skipped**: in a `bun build --compile` binary the
+ *    `sqlite-vec-<platform>` package is not on disk, and `Database.loadExtension`
+ *    hands its path straight to `sqlite3_load_extension`, which cannot open a
+ *    file embedded in the binary (Bun 1.4.5; Bun #30717, fixed in May 2026, was
+ *    `bun:ffi` `dlopen()` of an embedded library, not this). On the compiled
+ *    binary this loader is a no-op + clear log — RAG silently falls back to
+ *    app-side cosine (Phase 1), never crashing boot.
+ *    `RAG_SQLITE_VEC_FORCE_UNAVAILABLE=1` simulates it without a compiled binary.
  *  - **macOS**: the system `libsqlite3` ships with extension loading disabled,
  *    so `Database.setCustomSQLite()` must point bun:sqlite at a build that
  *    enables it (Homebrew sqlite). `setCustomSQLite` is process-global + one-shot
@@ -141,14 +144,14 @@ const resolveLoadablePath = (): string | undefined => {
 /**
  * Resolve the loadable-extension path when acceleration is both requested AND
  * possible on this runtime, logging the operator-facing fallback reason and
- * returning `undefined` otherwise. Covers: frugal-default OFF, the Bun #30717
+ * returning `undefined` otherwise. Covers: frugal-default OFF, the
  * compiled-binary / forced-unavailable guard, the in-memory database case, and
  * an unresolvable platform binary.
  */
 const resolveAvailableExtensionPath = (dbPath: string): string | undefined => {
   if (!resolveRagAcceleration(process.env).sqliteVec) return undefined // frugal default: OFF
 
-  // Bun #30717 guard: compiled binaries cannot load native extensions. The test
+  // Compiled-binary guard: no extension on disk for sqlite to load (see above). The test
   // flag forces this branch without an actual `--compile` build.
   const forcedUnavailable = process.env['RAG_SQLITE_VEC_FORCE_UNAVAILABLE'] === '1'
   if (isCompiled || forcedUnavailable) {
@@ -187,7 +190,7 @@ const resolveAvailableExtensionPath = (dbPath: string): string | undefined => {
  * `setCustomSQLite` one-shot ordering constraint is satisfied.
  *
  * No-op when acceleration is off (frugal default), on the compiled binary
- * (Bun #30717 guard), when the forced-unavailable test flag is set, when the
+ * (no extension on disk to load), when the forced-unavailable test flag is set, when the
  * db is in-memory, or when the extension cannot be loaded — in every case RAG
  * transparently falls back to the Phase 1 app-side cosine path.
  */

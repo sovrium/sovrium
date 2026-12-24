@@ -22,13 +22,22 @@ A page that lists records costs what its query costs, on every request: a page t
 | both                              | Pages of `pageSize`, counting no more than `limit` rows           |
 
 ```yaml
-components:
-  - type: table
-    dataSource:
-      table: products
-      filter: [{ field: category, operator: eq, value: $query.category }]
-      sort: [{ field: name, direction: asc }]
-      pagination: { pageSize: 50, style: numbered }
+tables:
+  - id: 1
+    name: products
+    fields:
+      - { id: 1, name: name, type: single-line-text }
+      - { id: 2, name: category, type: single-line-text }
+pages:
+  - name: catalogue
+    path: /catalogue
+    components:
+      - type: table
+        dataSource:
+          table: products
+          filter: [{ field: category, operator: eq, value: $query.category }]
+          sort: [{ field: name, direction: asc }]
+          pagination: { pageSize: 50, style: numbered }
 ```
 
 - **A large table always paginates.** There is deliberately no "draw no control" style: to show everything, omit `pagination` — which on a large table is exactly the slow page.

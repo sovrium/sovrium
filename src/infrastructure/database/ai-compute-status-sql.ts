@@ -13,8 +13,6 @@
  */
 
 import { sql, type SQL } from 'drizzle-orm'
-import { Effect, Ref } from 'effect'
-import { AiComputeMarkTurns } from '@/application/ports/contracts/ai-compute-marks'
 import { executeRawOn, type RawSqlRunner } from '@/infrastructure/database/sql/dialect-execute'
 import type { AiComputeMark } from '@/application/ports/contracts/ai-compute-marks'
 import type { Dialect } from '@/infrastructure/database/drizzle/layer'
@@ -152,24 +150,3 @@ export const forgetTableAiComputeStatuses = async (
 
 /** How many record ids one status delete binds, well under both drivers' parameter limits. */
 export const FORGET_SLICE = 500
-
-/**
- * Of the reviewed fields a write meant to accept on one record, those whose
- * proposal actually turned `refined` at commit: what its activity entry names
- * as `acceptedProposals`. With no mark scope reporting, none.
- */
-export const turnedAcceptances = (
-  recordId: string,
-  candidates: readonly string[] | undefined
-): Effect.Effect<readonly string[]> =>
-  candidates === undefined || candidates.length === 0
-    ? Effect.succeed([])
-    : Effect.flatMap(AiComputeMarkTurns, (turns) =>
-        turns === undefined
-          ? Effect.succeed([])
-          : Effect.map(Ref.get(turns), (turned) =>
-              candidates.filter((field) =>
-                turned.some((mark) => mark.recordId === recordId && mark.fieldName === field)
-              )
-            )
-      )

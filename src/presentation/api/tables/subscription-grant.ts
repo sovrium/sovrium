@@ -35,6 +35,7 @@ import {
   type RowReadRule,
 } from '@/domain/models/app/tables/realtime-row-scope-service'
 import { rowPassesRule } from '@/domain/models/app/tables/row-level-write-decision-service'
+import { withLiveVerdicts } from '@/domain/models/app/tables/row-rule-chain-service'
 import { readStoredValues } from '@/domain/models/app/tables/stored-value-service'
 import { logError } from '@/infrastructure/logging'
 import { runDomainPromise, type DomainServices } from '@/infrastructure/logging/request-effect'
@@ -65,7 +66,7 @@ import type { Context } from 'hono'
  * rows. They decide admission only — a field is matched against her own role
  * and groups, never a role she holds through a grant elsewhere — and a change
  * carries, row by row, the columns a list of that row returns her
- * (`rowStreamColumnsOf`). The rows are scoped per event by {@link readRuleOf}.
+ * (`rowStreamColumnsOf`). The rows are scoped per event by {@link liveReadRuleOf}.
  */
 const resolveReadPlan = (
   table: Table,
@@ -104,6 +105,27 @@ export const readRuleOf = (
     ? (row) => rowPassesRule(rlp, 'read', readStoredValues(table, row), guard.current)
     : undefined
   return withinAdmittedRows(rule, rows)
+}
+
+/** The reader's context as an open connection may still judge her read rule by it. */
+const liveContextOf = (table: Table, guard: RowLevelGuardContext) =>
+  withLiveVerdicts(guard.current, table.rowLevelPermissions?.read?.when, table)
+
+/**
+ * {@link readRuleOf} for a connection that stays open. A comparison of a
+ * many-to-many field was answered from the links as they stood at the
+ * handshake, and a change does not carry its record's links: judged by those
+ * verdicts, a record would be delivered after a link took it out of the rule.
+ * Such a comparison therefore admits no change, and the reader sees it at her
+ * next read of the table.
+ */
+export const liveReadRuleOf = (
+  table: Table,
+  { guard, rows }: Pick<SubscriptionGrant, 'guard' | 'rows'>
+): RowReadRule | undefined => {
+  if (guard === undefined) return readRuleOf(table, { guard, rows })
+  const current = liveContextOf(table, guard)
+  return readRuleOf(table, { guard: { ...guard, current }, rows })
 }
 
 // ---------------------------------------------------------------------------
@@ -154,7 +176,7 @@ export const subscriptionGrantOf = (
       columns: columns.own,
       rows,
       grants,
-      rowContext: guard?.current,
+      rowContext: guard === undefined ? undefined : liveContextOf(table, guard),
     })
     return { guard, plan, columns, rows, fingerprint }
   }).pipe(Effect.withSpan('tables.subscription-grant-of'))

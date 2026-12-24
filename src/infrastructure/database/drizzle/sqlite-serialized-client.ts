@@ -14,6 +14,17 @@ import {
   SQLiteAsyncTransaction,
   SQLiteDialect,
 } from 'drizzle-orm/sqlite-core'
+import { queuedStatementRefusal } from '@/infrastructure/database/sql/statement-abandonment'
+import {
+  makeSqliteConnectionGate,
+  settle,
+  type Admit,
+  type SqliteConnectionGate,
+  type SqliteGateFigures,
+} from './sqlite-connection-gate'
+import { routedExecutors } from './sqlite-reader-routing'
+import { snapshotReadOn, type SnapshotRead } from './sqlite-snapshot-read'
+import type { SqliteReaderPool } from './sqlite-reader-pool'
 import type { Changes, Database as BunSqlite, Statement } from 'bun:sqlite'
 import type { Logger, Query } from 'drizzle-orm'
 import type {
@@ -84,89 +95,10 @@ import type {
  * Connections opened separately (schema DDL, migrations, the sqlite-vec reader)
  * are not covered: they are other connections, and SQLite's own locking applies
  * to them.
- */
-
-/** Admits one synchronous statement, now or once the connection is free. */
-type Admit = <A>(run: () => A) => Promise<A>
-
-/** The serialisation point of one SQLite connection. */
-export interface SqliteConnectionGate {
-  /** Run a statement issued outside any transaction. */
-  readonly admit: Admit
-  /** Run `body` while holding the connection alone. */
-  readonly exclusive: <A>(body: () => Promise<A>) => Promise<A>
-}
-
-/** Run a synchronous thunk, reporting a throw as a rejection rather than a throw. */
-const settle = <A>(run: () => A): Promise<A> => new Promise<A>((resolve) => resolve(run()))
-
-/**
- * Build the gate for one connection.
  *
- * The queue holds wake-up callbacks in arrival order. Releasing the gate drains
- * it: a waiting statement runs on the spot (it does not hold the gate), and the
- * first waiting transaction takes the gate and stops the drain.
+ * Given readers, a plain read outside any transaction, and a batch of reads on one
+ * snapshot (`$readInOneSnapshot`), run beside the server instead.
  */
-export const makeSqliteConnectionGate = (): SqliteConnectionGate => {
-  let state: { readonly held: boolean; readonly waiters: readonly (() => void)[] } = {
-    held: false,
-    waiters: [],
-  }
-
-  const enqueue = (waiter: () => void): void => {
-    state = { ...state, waiters: [...state.waiters, waiter] }
-  }
-
-  const drain = (): void => {
-    const [next, ...rest] = state.waiters
-    if (state.held || next === undefined) return
-    state = { ...state, waiters: rest }
-
-    next()
-
-    drain()
-  }
-
-  const take = (): void => {
-    state = { ...state, held: true }
-  }
-
-  const admit: Admit = (run) =>
-    state.held
-      ? new Promise((resolve, reject) => enqueue(() => void settle(run).then(resolve, reject)))
-      : settle(run)
-
-  const acquire = (): Promise<void> => {
-    if (!state.held) {
-      take()
-      return Promise.resolve()
-    }
-    // The gate is taken INSIDE the wake-up, so the drain stops behind it.
-    return new Promise<void>((resolve) =>
-      enqueue(() => {
-        take()
-        resolve()
-      })
-    )
-  }
-
-  const release = (): void => {
-    state = { ...state, held: false }
-    drain()
-  }
-
-  return {
-    admit,
-    exclusive: async (body) => {
-      await acquire()
-      try {
-        return await body()
-      } finally {
-        release()
-      }
-    },
-  }
-}
 
 /** Statements inside the transaction ARE the transaction: they run at once. */
 const direct: Admit = settle
@@ -185,6 +117,8 @@ interface GatedSessionOptions {
   readonly admit: Admit
   /** The connection's gate; absent on the session of an open transaction. */
   readonly gate?: SqliteConnectionGate
+  /** Where a plain read outside any transaction runs; absent inside one, and on `:memory:`. */
+  readonly readers?: SqliteReaderPool | undefined
 }
 
 /**
@@ -204,20 +138,30 @@ class GatedSqliteSession extends SQLiteAsyncSession<'async', Changes> {
     executeMethod?: SQLiteExecuteMethod,
     mapper?: (rows: unknown[]) => unknown
   ): SQLiteAsyncPreparedQuery<PreparedConfig> {
-    const { client, admit, logger } = this.options
+    const { client, admit, logger, readers } = this.options
     const statement: Statement = client.query(query.sql)
-    const executors: SQLiteQueryExecutors<'async'> = {
+    // Asked when the statement is issued, under the request that issues it: a
+    // write ends every stop of its request, a read may be refused when its turn comes.
+    const dropOn = (): (() => Error | undefined) | undefined => queuedStatementRefusal(query.sql)
+    const onConnection: SQLiteQueryExecutors<'async'> = {
       all: (params) =>
-        admit(() =>
-          mode === 'arrays' ? statement.values(...bind(params)) : statement.all(...bind(params))
+        admit(
+          () =>
+            mode === 'arrays' ? statement.values(...bind(params)) : statement.all(...bind(params)),
+          dropOn()
         ),
       get: (params) =>
-        admit(() =>
-          mode === 'arrays' ? statement.values(...bind(params))[0] : statement.get(...bind(params))
+        admit(
+          () =>
+            mode === 'arrays'
+              ? statement.values(...bind(params))[0]
+              : statement.get(...bind(params)),
+          dropOn()
         ),
-      run: (params) => admit(() => statement.run(...bind(params))),
+      run: (params) => admit(() => statement.run(...bind(params)), dropOn()),
       // No `values` executor: drizzle runs `.values()` through `all` in arrays mode.
     }
+    const executors = routedExecutors(readers, query.sql, mode === 'arrays', onConnection)
     return new SQLiteAsyncPreparedQuery<PreparedConfig>(
       'async',
       executeMethod,
@@ -303,6 +247,9 @@ export type SerializedSqliteClient = SQLiteAsyncDatabase<'async', Changes> & {
    * asked; this connection's own writes and checkpoints never move it.
    */
   readonly $dataVersion: () => Promise<number>
+  /** What waits at the connection's gate now, and the most at once. */
+  readonly $gateFigures: () => SqliteGateFigures
+  readonly $readInOneSnapshot: SnapshotRead
 }
 
 /** The number `PRAGMA data_version` answered, read off its one row. */
@@ -321,7 +268,8 @@ const dataVersionOf = (row: unknown): number => {
  */
 export const makeSerializedSqliteClient = (
   client: BunSqlite,
-  logger: Logger
+  logger: Logger,
+  readers?: SqliteReaderPool
 ): SerializedSqliteClient => {
   // The codecs decode stored values (timestamps, booleans, JSON text, buffer
   // blobs) into their JS types. Since drizzle 1.0.0-rc.5 that decoding lives in
@@ -329,10 +277,19 @@ export const makeSerializedSqliteClient = (
   // storage values. These are the stock `drizzle-orm/bun-sqlite` driver's own.
   const dialect = new SQLiteDialect({ codecs: bunSQLiteCodecs })
   const gate = makeSqliteConnectionGate()
-  const session = new GatedSqliteSession({ client, dialect, logger, admit: gate.admit, gate })
+  const session = new GatedSqliteSession({
+    client,
+    dialect,
+    logger,
+    admit: gate.admit,
+    gate,
+    readers,
+  })
   const dataVersion = client.prepare('PRAGMA data_version')
   return Object.assign(new SQLiteAsyncDatabase('async', dialect, session, {}), {
     $client: client,
     $dataVersion: () => gate.admit(() => dataVersionOf(dataVersion.get())),
+    $gateFigures: gate.figures,
+    $readInOneSnapshot: snapshotReadOn({ client, dialect, logger, readers, ...gate }),
   })
 }

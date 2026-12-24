@@ -20,6 +20,7 @@ import {
   userAccessRecordSchema,
   type UserAccessListedRecord,
 } from '@/domain/models/api/tables'
+import { EXACT_MATCH_MAX_LENGTH } from '@/domain/models/api/text-parameter-bounds'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
 import { validateUserAccessInput } from '@/domain/models/app/tables/user-access-validation'
 import { logError } from '@/infrastructure/logging/logger'
@@ -31,6 +32,7 @@ import {
   runHandlerEffect,
   toErrorResponse,
 } from '@/presentation/api/runtime/run-effect'
+import { queryBoundsRefusal } from '@/presentation/api/runtime/text-parameter-refusal'
 import type {
   UserAccessMinted,
   UserAccessRow,
@@ -272,6 +274,14 @@ const mintGrantResponse = (c: Context, app: App, userId: string) =>
     return yield* respondMintOutcome(c, result.success)
   })
 
+/** The ids, address and table a grant listing matches exactly: each read from its text alone. */
+const USER_ACCESS_FILTER_BOUNDS = {
+  user_id: EXACT_MATCH_MAX_LENGTH,
+  user_email: EXACT_MATCH_MAX_LENGTH,
+  table_slug: EXACT_MATCH_MAX_LENGTH,
+  record_id: EXACT_MATCH_MAX_LENGTH,
+} as const
+
 /** One listing criterion read from the query string, absent when not given. */
 const queryFilter = <K extends string>(
   c: Context,
@@ -346,6 +356,9 @@ const listGrantsResponse = (c: Context, app: App, userId: string) =>
     if (!isMultiTenantConfigured(app)) {
       return yield* respondWith(c, Effect.succeed({ records: [] }), userAccessListResponseSchema)
     }
+
+    const overBound = queryBoundsRefusal(c, USER_ACCESS_FILTER_BOUNDS)
+    if (overBound) return overBound
 
     // Each filter given narrows the listing: an account's grants (by id or by
     // address), a table's, or — with `record_id` — the grants naming one record,

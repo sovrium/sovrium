@@ -5,7 +5,10 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { moveCounts, settleCounts, type CountsMoved } from './apply-write-counts'
+import { sendPart } from './apply-write-parts'
 import { applyWrite, markUnanswered, takeEarlyChanges } from './apply-write-refresh'
+import { reportRefusal } from './apply-write-refusal'
 import {
   closePatch,
   flattenRecord,
@@ -35,33 +38,22 @@ import { PENDING_ID_PREFIX, setFieldRefusal, setPendingRecord } from './planned-
 import { getPageQueryClient } from './query-client'
 import { renderToast } from './toast'
 import { showUndoNotice } from './undo-notice'
-import { toastWriteRefusal } from './write-refusal'
 import type { QueryClient, QueryKey } from '@tanstack/react-query'
 
 /** How a write's answer is read, for the writes sent by script (`write-through.ts`), loaded with this runtime. */
 export { answerOf } from './apply-write-words'
+export { combinedAnswer, sendPart } from './apply-write-parts'
 
 /**
- * The one entry point every write of a page ends in.
- *
- * A write starts with {@link beginWrite}: the page names it with a fresh
- * mutation id (sent as `X-Sovrium-Mutation-Id`), and changes at once what the
- * browser already holds — the edited or deleted record in every cached row
- * list, a created record only in the element it was started from, marked as
- * saving. It keeps what it changed, and puts it back if the server refuses the
- * write or never answers, with the reason where the person acted.
- *
- * Once the server has answered, {@link applyWrite} reads the receipt
- * (`X-Sovrium-Wrote`: which tables and records the write changed) and refreshes
- * every element of the page it concerns, each element once, from what that
- * element declared it reads (`planned-query.ts`): a row list holding the
- * written records is already right; any other row list of a written table, and
- * every figure over one, is read again, the figures together in one batched
- * read. A receipt saying a run is still going keeps listening for that run's
- * changes for 30 seconds, then reads once.
- *
- * Nothing here is configured: which elements change, when, and what they say
- * is the engine's.
+ * The one entry point every write of a page ends in. {@link beginWrite} names
+ * the write with a fresh mutation id (`X-Sovrium-Mutation-Id`) and changes at
+ * once what the browser holds (edited or deleted records in every row list,
+ * the counts by group they move, a create in the element it was started from),
+ * putting it back if the server refuses or never answers. Once answered,
+ * {@link applyWrite} reads the receipt (`X-Sovrium-Wrote`) and refreshes every
+ * element it concerns, each once, from what it declared it reads
+ * (`planned-query.ts`), the figures in one batched read; a comment write
+ * refreshes the figures of its thread. Nothing here is configured.
  */
 
 // ---------------------------------------------------------------------------
@@ -77,8 +69,8 @@ export const newMutationId = (): string =>
 /** What a page is about to write. */
 export interface WriteIntent {
   readonly table: string
-  readonly kind: 'create' | 'update' | 'delete'
-  /** The record written, for an update or a delete. */
+  readonly kind: 'create' | 'update' | 'delete' | 'comment'
+  /** The record written, for an update or a delete; for a comment, the record of its thread. */
   readonly ids?: readonly string[]
   /** The values written, for an update or a create. */
   readonly values?: Row
@@ -152,6 +144,8 @@ interface StartedWrite {
   readonly ids: readonly string[]
   readonly patches: ReturnType<typeof openUpdates>
   readonly removed: readonly RemovedRow[]
+  /** The counts by group it moved with its cards, and those to read again once answered. */
+  readonly counts: CountsMoved
   readonly pending: ReturnType<typeof showPending>
   /** The fields an edit's answer saved with a value other than the one the page held. */
   readonly moved: Set<string>
@@ -160,15 +154,23 @@ interface StartedWrite {
 const answered = (status: number | undefined): boolean =>
   status !== undefined && status >= 200 && status < 300
 
+/** The comment thread a comment write changed; `undefined` for any other write. */
+const threadOf = ({ intent, ids }: Pick<StartedWrite, 'intent' | 'ids'>) =>
+  intent.kind === 'comment' && ids[0] !== undefined
+    ? { table: intent.table, recordId: ids[0] }
+    : undefined
+
 /** The server refused, or never answered: put everything back and say why. */
 async function refuse(started: StartedWrite, answer: WriteAnswer, client: QueryClient) {
   const { intent } = started
   started.pending.drop()
   putBack(client, started.removed)
+  // A refusal the server answered reads the table again below.
+  settleCounts(client, started.counts, true, answer.status !== undefined)
   reportRefusal(intent, answer, started.ids)
   // The server answered no: the record may have moved meanwhile, so the
   // lists holding it read it again, and show it where it now is.
-  if (answer.status !== undefined && intent.kind !== 'create') {
+  if (answer.status !== undefined && intent.kind !== 'create' && intent.kind !== 'comment') {
     await applyWrite({ receipt: { tables: [{ table: intent.table }] } }, client)
   }
   return false
@@ -205,8 +207,13 @@ const madeIn = (started: StartedWrite, createdId: string | undefined) => {
 async function accept(started: StartedWrite, answer: WriteAnswer, client: QueryClient) {
   const { intent, ids, pending } = started
   const createdId = createdIdOf(intent, answer)
+  const thread = threadOf(started)
+  // A comment changes its thread, no record of the table: with no receipt, it names no table.
   const receipt = parseReceipt(answer.receipt) ?? {
-    tables: [{ table: intent.table, ids: createdId === undefined ? ids : [createdId] }],
+    tables:
+      thread === undefined
+        ? [{ table: intent.table, ids: createdId === undefined ? ids : [createdId] }]
+        : [],
   }
   // Only what was changed in place needs no read: a delete, or an update whose values are known.
   const inPlace = intent.kind === 'delete' || started.patches.length > 0
@@ -218,28 +225,34 @@ async function accept(started: StartedWrite, answer: WriteAnswer, client: QueryC
       ...(intent.kind === 'delete' && { deleted: true }),
       ...(started.moved.size > 0 && { moved: [...started.moved] }),
       ...madeIn(started, createdId),
+      thread,
     },
     client
   )
+  settleCounts(client, started.counts, false)
   if (intent.kind === 'delete' && intent.announce !== false) announceDelete(intent, ids, client)
   await refreshed.finally(pending.drop)
   return true
 }
 
 /**
- * No answer came, but the write's own change event did: the write committed
- * (the answer, not the echo, confirms a write; an echo with no answer still
- * proves it). Nothing is put back; every element of the tables it and its
- * echo named is read again, since only the server knows what it saved.
+ * No answer came, but the write's own change event did, which proves it committed.
+ * Nothing is put back; every element of the tables it and its echo named is read
+ * again, since only the server knows what it saved.
  */
 async function confirmByEcho(
   started: StartedWrite,
   echoed: readonly string[],
   client: QueryClient
 ) {
-  const tables = [...new Set([started.intent.table, ...echoed])]
+  const thread = threadOf(started)
+  const tables = [...new Set([...(thread === undefined ? [started.intent.table] : []), ...echoed])]
   await applyWrite(
-    { receipt: { tables: tables.map((table) => ({ table })) }, mutationId: started.mutationId },
+    {
+      receipt: { tables: tables.map((table) => ({ table })) },
+      mutationId: started.mutationId,
+      thread,
+    },
     client
   ).finally(started.pending.drop)
   return true
@@ -293,6 +306,14 @@ export function beginWrite(intent: WriteIntent, client = getPageQueryClient()): 
     intent,
     mutationId,
     ids,
+    // The counts by group move with the cards, from where each record stood before the write;
+    // a create names no record, so it moves none before its answer.
+    counts: moveCounts(
+      client,
+      intent.table,
+      intent.kind === 'comment' ? [] : ids,
+      intent.kind === 'update' ? (intent.values ?? {}) : undefined
+    ),
     patches: openUpdates(intent, ids, client),
     removed: intent.kind === 'delete' ? removeEverywhere(client, intent.table, ids) : [],
     pending: showPending(intent, mutationId, client),
@@ -306,27 +327,11 @@ export function beginWrite(intent: WriteIntent, client = getPageQueryClient()): 
   }
 }
 
-/** Whether the caller says this refusal itself: always when quiet, a refused value when inline. */
-const saidByCaller = (intent: WriteIntent, status: number | undefined): boolean =>
-  intent.quiet === true || (status === 400 && intent.inline === true)
-
-/** Say why a write was refused: at the field the person typed in, else in an alert. */
-function reportRefusal(intent: WriteIntent, answer: WriteAnswer, ids: readonly string[]): void {
-  const body = (answer.body ?? {}) as { readonly message?: unknown; readonly field?: unknown }
-  const message = typeof body.message === 'string' ? body.message : undefined
-  const { field } = intent
-  if (answer.status === 400 && field !== undefined && body.field === field) {
-    ids.forEach((id) => setFieldRefusal(intent.table, id, field, message))
-    return
-  }
-  // Too many writes: how long to wait, whoever else would speak.
-  if (answer.status === 429) {
-    const headers = new Headers(answer.retryAfter ? { 'retry-after': answer.retryAfter } : {})
-    toastWriteRefusal(new Response(null, { status: 429, headers }), intent.strings)
-    return
-  }
-  if (saidByCaller(intent, answer.status)) return
-  renderToast(refusalWord(answer.status, message), 'error')
+/** Update one record as a write of the page (an event moved, a bar resized); resolves if saved. */
+export async function updateRecord(table: string, id: string, values: Row): Promise<boolean> {
+  const write = beginWrite({ table, kind: 'update', ids: [id], values })
+  const address = `/api/tables/${encodeURIComponent(table)}/records/${encodeURIComponent(id)}`
+  return write.settle(await sendPart(address, values, write, 'PATCH'))
 }
 
 /** What a delete says: « Deleted. » (or the count), and whether it offers Undo; never after an erasure. */

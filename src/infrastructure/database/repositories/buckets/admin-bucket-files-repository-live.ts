@@ -15,6 +15,7 @@ import {
 } from '@/application/ports/repositories/buckets/admin-bucket-files-repository'
 import {
   CHAT_ATTACHMENT_KEY_PREFIX,
+  COMMENT_ATTACHMENT_KEY_PREFIX,
   STORAGE_KEY_UUID_PREFIX_LENGTH,
 } from '@/domain/kernel/identity/storage-key'
 import { toFiniteCount } from '@/domain/kernel/sql/count-coercion'
@@ -258,8 +259,10 @@ const listFilesImpl = async (
   // rather than offering pages a six-result search does not have.
   const conditions = [
     scopeCondition(dialect, filters.scope),
-    // A chat attachment is its uploader's alone: the file browser does not list it.
+    // A chat attachment is its uploader's alone, a comment's file its thread's:
+    // the file browser lists neither.
     not(startsWithLiteral(files.key, CHAT_ATTACHMENT_KEY_PREFIX)),
+    not(startsWithLiteral(files.key, COMMENT_ATTACHMENT_KEY_PREFIX)),
     ...buildTypeConditions(filters),
     ...buildSearchConditions(filters),
     ...(filters.keyPrefix === undefined ? [] : [startsWithLiteral(files.key, filters.keyPrefix)]),

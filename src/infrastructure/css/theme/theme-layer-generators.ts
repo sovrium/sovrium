@@ -133,12 +133,17 @@ export function buildLinkClasses(): readonly string[] {
  * elements (button, anchor, role=button) so accessibility focus indicators
  * are visible by default without per-component opt-in.
  *
- * `ring-offset-background` is load-bearing and was missing. A ring offset with
- * no colour falls back to Tailwind's literal `#fff`, so on a dark page every
- * element reaching THIS rule — rather than a component recipe that sets its own
- * offset — drew a white halo. The button and input recipes both set one, which
- * is what kept this hidden; the element it was not hidden on is the
- * skip-to-main-content link, the first thing a keyboard user ever focuses.
+ * The ring shows at once. The button recipe transitions every property, its
+ * ring included, so a ring faded in over the default duration and a keyboard
+ * user landed on a control with no mark for its first frames. The duration the
+ * transition utilities read is zeroed while the element has keyboard focus (a
+ * `duration-*` the author writes still wins); the ring still fades out on blur.
+ *
+ * No ring offset. An offset paints a band of the page's ground between the
+ * element and its ring, so a control sitting on any other surface (a muted
+ * band, a card) showed a strip of the page's background around it, and a
+ * design that drew its own outline got that band as well. The ring sits on the
+ * element's edge instead, as the shadcn/ui recipes draw theirs.
  *
  * The browser's own outline is cancelled beside these classes, by a plain
  * declaration of the outline in the rule itself, and NOT by the outline
@@ -150,7 +155,7 @@ export function buildLinkClasses(): readonly string[] {
  * @returns Array of CSS class names for focus-visible rings
  */
 export function buildFocusVisibleClasses(): readonly string[] {
-  return ['ring-2', 'ring-ring', 'ring-offset-2', 'ring-offset-background']
+  return ['ring-2', 'ring-ring']
 }
 
 /**
@@ -351,7 +356,7 @@ export function generateBaseLayer(design?: Design): string {
       button:focus-visible,
       a:focus-visible,
       [role="button"]:focus-visible {
-        @apply ${focusVisibleClasses.join(' ')}; outline: none;
+        @apply ${focusVisibleClasses.join(' ')}; outline: none; --tw-duration: 0s;
       }
 
       button:not(:disabled):not([aria-disabled="true"]),

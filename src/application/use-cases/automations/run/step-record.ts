@@ -18,22 +18,22 @@
  * `run-automation.ts` — that would form an import cycle.
  */
 
-import { redactBoundQueryValues } from '@/domain/kernel/sanitize/bound-value-redaction'
 import { flattenActions } from '@/domain/models/app/automations/step-read-service'
 import { type ActionOutcome } from '../action-handlers'
 import { CALLER_REFUSAL } from '../action-handlers/record/caller-gate'
+import { isShownToStarter } from '../action-handlers/starter-answer'
 import { redactSecretsForRunHistory } from '../redact-secrets'
 import { readActionIdentity } from './action-identity'
 import { redactedReads } from './read-tracker'
+import { redactString } from './redacted-text'
 import { maskSecretOutput, maskSecretProps } from './secret-props'
-import { truncateError, type ExecutedStep, type RunAccumulator, type StepContext } from './types'
 import {
   maskValues,
   runValuesToMask,
   writeOnlyValuesOfStep,
   type RecordedStep,
 } from './write-only-values'
-import type { App } from '@/domain/models/app'
+import type { ExecutedStep, RunAccumulator, StepContext } from './types'
 
 /**
  * The write-only values the runs this run's chain called have read so far, and
@@ -52,31 +52,7 @@ const calledWriteOnlyValues = (
  * answered, with secret values redacted before anything is stored.
  */
 
-/**
- * Redact env values AND literal connection secrets (clientSecret,
- * apiKey.key, basic.password, bearer.token) from a free-form string
- * (e.g., upstream error messages), then cap the length to avoid bloating
- * run-history rows or HTTP responses. Falls back to the original input if
- * redaction returned a non-string (cannot happen with current
- * implementation but keeps the call site total).
- *
- * [internal ref]: connection literals are now scrubbed alongside env values,
- * so a `clientSecret: 'sk-test-key-abc'` (literal, not `$env.X`) cannot
- * leak into an error message even if no env var declares the same value.
- *
- * A failed query's bound values go too (`redactBoundQueryValues`): a record
- * action whose write the database refused carries the row it tried to write in
- * the driver's text, and run history is read back by every operator.
- */
-export const redactString = (
-  input: string,
-  app: App,
-  env: Readonly<Record<string, string | undefined>>
-): string => {
-  const scrubbed = redactBoundQueryValues(input)
-  const redacted = redactSecretsForRunHistory(scrubbed, app.env, env, app.connections)
-  return truncateError(typeof redacted === 'string' ? redacted : scrubbed)
-}
+export { redactString }
 
 /**
  * Redact env values AND literal connection secrets from a STRUCTURED value
@@ -99,17 +75,19 @@ const redactRecord = (
 
 /**
  * The error a reader who does not read every run is shown instead of the
- * step's own: a hand-started write the database refused because another record
- * holds the value reads as any other refused write, whether or not its starter
- * may read that record. The operator keeps the write's own failure.
+ * step's own: a write the database refused because another record holds the
+ * value reads to the run's starter ({@link isShownToStarter}) as any other
+ * refused write, whether or not she may read that record. The operator keeps
+ * the write's own failure. Asked of a step's outcome, and of each attempt's
+ * under a retry policy (`step-retry.ts`).
  */
-const clientErrorOf = (
+export const clientErrorOf = (
   outcome: ActionOutcome,
   ctx: Pick<StepContext, 'automation'>
 ): { readonly clientError?: string } =>
   outcome.status === 'failure' &&
   outcome.refusedWrite?.unique === true &&
-  ctx.automation.startedByHand === true
+  isShownToStarter(ctx.automation)
     ? { clientError: CALLER_REFUSAL }
     : {}
 
@@ -205,6 +183,9 @@ export const buildStep = (
         ? { error: redactString(outcome.error, ctx.app, ctx.processEnv) }
         : {}),
       ...clientErrorOf(outcome, ctx),
+      ...(outcome.attemptClientErrors === undefined
+        ? {}
+        : { attemptClientErrors: outcome.attemptClientErrors }),
       props: redactedProps,
       ...(outcome.output !== undefined
         ? { output: redactRecord(maskSecretOutput(identity, outcome.output), ctx) }

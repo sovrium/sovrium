@@ -14,6 +14,7 @@ import type { FormStrings } from './form-strings'
 import type { AutoSaveConfig } from '@/domain/models/app/pages/components/auto-save'
 import type { FormSectionLayout } from '@/domain/models/app/pages/components/component-types/data/form/sections-service'
 import type { ConfirmObject } from '@/domain/models/app/pages/components/confirm-gate'
+import type { FormParts } from '@/presentation/design/form-part-classes'
 
 export type CrudOperation = 'update' | 'delete' | 'automation'
 
@@ -53,6 +54,8 @@ export interface CrudFormIslandProps {
    * drawer binds the clicked record this way.
    */
   readonly submitInPlace?: boolean
+  /** `design.components.form`'s parts the form draws itself, sent once per form. */
+  readonly formParts?: FormParts
   readonly redirectUrl?: string
   readonly successToast?: SuccessToast
   /** The toast a refused save shows after its inline error (`onError.toast`). */

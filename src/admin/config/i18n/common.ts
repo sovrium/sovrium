@@ -83,6 +83,8 @@ export default {
   'admin.count.variables.other': '{count} variables',
   'admin.count.decisions.one': '{count} decision',
   'admin.count.decisions.other': '{count} decisions',
+  'admin.count.glossary.one': '{count} entry',
+  'admin.count.glossary.other': '{count} entries',
   'admin.count.runs.one': '{count} run',
   'admin.count.runs.other': '{count} runs',
   'admin.count.automations.one': '{count} automation',

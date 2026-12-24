@@ -38,6 +38,7 @@ import {
   RESYNC_EVERY_READER,
   RESYNC_ROWS_KEY,
 } from '@/domain/models/app/tables/realtime-row-scope-service'
+import { settleOpenBursts } from './announcement-bursts'
 import { publishToChannel } from './channel-manager'
 import { keepTableChange } from './recent-table-changes'
 
@@ -218,12 +219,19 @@ export const publishRecordChanges = (input: {
  * would tie the row to the person erased, standing rule S5) and a seed run (an
  * operator act on the app's own state, not a series of record changes). Only
  * `echo` may ride along, and only to the writer's own session.
+ *
+ * Published after every held burst of an automation's writes that changed one
+ * of the tables, so no reader hears an older change after it; for an erasure
+ * (`erased`), those held changes are dropped instead (`announcement-bursts.ts`).
  */
 export const publishTableResyncs = (input: {
   readonly appId: string
   readonly tableNames: readonly string[]
   readonly echo?: MutationEcho | undefined
+  /** An erasure's notice: no held change of these tables is published. */
+  readonly erased?: boolean
 }): void => {
+  settleOpenBursts({ appId: input.appId, tableNames: input.tableNames, erased: input.erased })
   new Set(input.tableNames).forEach((tableName) =>
     publishResync(input.appId, tableName, RESYNC_EVERY_READER, input.echo)
   )
@@ -231,10 +239,12 @@ export const publishTableResyncs = (input: {
 
 /**
  * Publish a single row's change — a write of one row, through the same
- * publishing point as every other write.
+ * publishing point as every other write, after every held burst that changed
+ * its table (`announcement-bursts.ts`).
  */
 export const publishRecordChange = (input: PublishRecordChangeInput): void => {
   const { appId, tableName, event, record, oldRecord, origin } = input
+  settleOpenBursts({ appId, tableNames: [tableName] })
   publishRecordChanges({
     appId,
     changes: [{ tableName, event, recordId: String(input.recordId), record, oldRecord }],

@@ -17,7 +17,8 @@ import {
   KPI_HEADER_CLASSES,
   KPI_STACK_CLASSES,
 } from '@/presentation/design/kpi-default-classes'
-import { hostClassName, namedHost } from '@/presentation/render/registry/island-host-attributes'
+import { mergeCardSurface } from '@/presentation/render/registry/interactive-prestyle-builders'
+import { authoredClassName, namedHost } from '@/presentation/render/registry/island-host-attributes'
 import type { CurrencyDisplayOptions } from '@/domain/kernel/format/currency-format'
 import type { ReactElement } from 'react'
 
@@ -77,7 +78,7 @@ export function drawnKpiCard(
       {...namedHost('kpi')}
       data-testid={elementProps['data-testid'] as string | undefined}
       {...CARD_SLOT_ATTRIBUTES}
-      className={hostClassName(elementProps, computeKpiCardClasses())}
+      className={mergeCardSurface(computeKpiCardClasses(), authoredClassName(elementProps))}
     >
       <div className={KPI_STACK_CLASSES}>
         <div

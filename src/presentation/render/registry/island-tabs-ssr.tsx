@@ -242,6 +242,7 @@ function renderSsrTrigger(
   return lazyParam === undefined ? (
     <span
       key={item.id}
+      data-label={item.label}
       className={triggerClass}
     >
       {caption}
@@ -249,6 +250,7 @@ function renderSsrTrigger(
   ) : (
     <a
       key={item.id}
+      data-label={item.label}
       href={`?${lazyParam}=${encodeURIComponent(item.id)}`}
       className={triggerClass}
     >

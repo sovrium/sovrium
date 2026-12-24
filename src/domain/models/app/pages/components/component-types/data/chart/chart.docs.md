@@ -1,113 +1,67 @@
 # Charts
 
-> The `chart` component: eight chart types over an aggregate of records, with series, axes, a legend and a tooltip.
+> The `chart` component: records grouped, totalled per group and plotted as one of eight chart types, with series, a legend and a tooltip.
 
-A `chart` groups records, totals each group and plots the result. `chartType` picks `bar`, `line`, `area`, `pie`, `donut`, `scatter`, `radar` or `radial`. Reference: shadcn/ui Chart.
+Use when the person asks: "a chart of tickets per category", "show deals by stage as bars", "a donut of the top five categories", "a small strip of failed checks in red".
+
+## Operation
+
+`add_summary` with `by` adds a bar `chart` to a page: one bar per option of a choice detail, or per month of a date detail. `show` is `count`, or `total` / `average` of the number or money detail named in `of`; `if` filters the records (up to 3 conditions):
+
+```bash
+sovrium op add_summary --json '{"entity": "Deals", "show": "total", "of": "Amount", "by": "Stage", "page": "Dashboard"}'
+```
+
+Refused: a `by` not a choice or a date, an `of` not a number or money. Without `page`, it goes on a Dashboard for signed-in people; an app nobody signs in to must name a page. Another chart type, colours or a legend have no operation yet: edit the config below.
+
+## Config
 
 ```yaml
 tables:
-  - name: orders
+  - name: tickets
     fields:
-      - { name: total, type: currency, currency: EUR }
-      - { name: created_at, type: created-at }
+      - { id: 1, name: subject, type: single-line-text }
+      - { id: 2, name: category, type: single-select, options: [Billing, Bug, Access, Other] }
 pages:
-  - name: Revenue
-    path: /revenue
+  - name: support
+    path: /support
     components:
       - type: chart
-        chartType: bar
-        dataSource: { table: orders }
-        chartAggregate: { function: sum, field: total, groupBy: created_at, interval: month }
-        xAxis: { field: created_at, label: Month, format: date }
-        yAxis: { field: total, label: Revenue, format: currency, gridLines: true }
-        series: [{ field: total, label: Revenue, color: primary }]
+        chartType: donut
+        dataSource: { table: tickets }
+        chartAggregate:
+          function: count
+          groupBy: category # required: the field whose values are the slices
+          limit: 5 # the five largest, then one "Other" slice
+          otherLabel: Everything else
+          order: value-desc
         legend: { position: bottom, visible: true }
 ```
 
-A `currency` axis writes its ticks in the field's currency, in compact form (`€3.5K`). A month reads as its short name, with the year once the axis spans two years.
-
-## Grouping and totals
-
-`chartAggregate.groupBy` names the field whose values are the chart's categories. It is required. `function` is `count`, `sum`, `avg`, `min`, `max`, `countDistinct`, `countEmpty` or a percentile (`p50`, `p75`, `p90`, `p95`, `p99`). Every function but `count` needs a `field`.
-
-```yaml
-- type: chart
-  chartType: donut
-  dataSource: { table: tickets }
-  chartAggregate:
-    function: count
-    groupBy: category
-    limit: 5 # the five largest, then one "Other" slice
-    otherLabel: Everything else
-    order: value-desc
-```
-
-`order` is `option` (the field's declared options), `label`, `value-asc` or `value-desc`. Left out, a select or status field follows its options, a pie or donut runs largest first, and anything else sorts by name.
-
-:::details How grouping reads your data
-
-- A select-field grouping paints each bar or slice in its option's colour.
-- A `user` or relationship grouping is named by the linked label.
-- Under `chartAggregate`, one `series` names and colours the aggregate. A second entry is refused at boot; remove it.
-- A view-bound chart cannot use `bins`, `countDistinct` or `countEmpty`. Bind the table with a `filter` instead.
-- A percentile is interpolated between the two values around its rank, the same on SQLite and PostgreSQL.
-
-:::
-
-## Over time
-
-`interval` buckets a date grouping by `day`, `week`, `month`, `quarter` or `year`, and a `datetime` one also by `hour` or `minute`. An empty bucket is skipped unless `fillEmpty: true` draws it at zero.
-
-```yaml
-- type: chart
-  chartType: line
-  dataSource:
-    table: requests
-    filter: { field: created_at, operator: gte, value: '$now-24h' } # the window
-  chartAggregate:
-    { function: p95, field: duration_ms, groupBy: created_at, interval: hour, fillEmpty: true }
-  xAxis: { field: created_at, format: date, scale: time } # a gap in time is a gap on the axis
-```
-
-:::details Time limits
-
-- A chart reads at most 500 buckets. A window needing more is refused when the config is read. Filter a minute chart to a short window, such as `$now-1h`.
-- Buckets are UTC. With `format: date`, an hour or a minute reads in the operator's time zone.
-
-:::
-
-## Histograms
-
-`chartAggregate.bins` cuts a number field into ranges: `{ width: 50 }` gives 0–50, 50–100 and so on, and `{ count: 10 }` cuts the span into ten. Empty ranges are drawn at zero.
-
-:::details Bin limits
-
-- At most 100 bins by `count`, and 500 in all.
-- `bins` cannot be combined with `interval`, `fillEmpty`, `limit` or `order`.
-
-:::
-
-## Series, legend and tooltip
-
-A `series` entry takes `field`, `label`, `color` (a theme colour, a raw value or `{ light, dark }`), `icon`, a `stack` group and `fillOpacity`. A chart with `chartAggregate` and no `series` takes its colour from `chartAggregate.color`.
-
-`legend.position` is `top`, `bottom`, `left`, `right` or `none`. Prefer `top` or `bottom` in a narrow column, since a side legend takes width from the plot. The `tooltip` lists each series beside a `dot`, `line` or `dashed` indicator. Its `format` template reads `{label}` and `{value}`. `dataLabels: false` stops a pie or donut from labelling its slices.
-
-## Size and strips
-
-A chart fills its container's width and derives its height from it. Put two charts in a two-column `grid` to make each shorter. `height` fixes it in pixels.
-
-```yaml
-- type: chart
-  chartType: bar
-  chartVariant: strip # marks only: no axis, grid line or legend
-  height: 32
-  dataSource: { table: checks }
-  xAxis: { field: checked_at }
-  yAxis: { field: latency_ms }
-  barColor: [{ when: { field: ok, eq: false }, tone: error }] # failed checks in red
-```
-
-`emptyMessage` replaces the empty chart's words. `emptyState` gives the empty chart a `name`, a `title` and a `description` instead.
-
 <!-- sovrium:options type:chart depth=3 -->
+
+## Constraints on grouping
+
+- `chartType` is `bar`, `line`, `area`, `pie`, `donut`, `scatter`, `radar` or `radial`.
+- `function` is `count`, `sum`, `avg`, `min`, `max`, `countDistinct`, `countEmpty` or a percentile (`p50`, `p75`, `p90`, `p95`, `p99`, interpolated the same on SQLite and PostgreSQL). Every function but `count` needs a `field`.
+- `order` is `option`, `label`, `value-asc` or `value-desc`. Left out, a select or status field follows its options, a pie or donut runs largest first, anything else sorts by name.
+- A select-field grouping paints each bar or slice in its option's colour. A `user` or relationship grouping is named by the linked label.
+- A view-bound chart cannot use `bins`, `countDistinct` or `countEmpty`. Bind the table with a `filter` instead.
+- Dates, intervals and histograms: **Charts over Time and Histograms**.
+- Reference: shadcn/ui Chart.
+
+## Constraints on series and look
+
+- Under `chartAggregate`, one `series` (`field`, `label`, `color`, `icon`, `stack`, `fillOpacity`) names and colours the aggregate. Refused at boot: a second entry. Without `series`, the colour is `chartAggregate.color`.
+- A `color` is a theme colour, a raw value or `{ light, dark }`.
+- `legend.position` is `top`, `bottom`, `left`, `right` or `none`; prefer `top` or `bottom` in a narrow column. The `tooltip` indicator is `dot`, `line` or `dashed`; its `format` reads `{label}` and `{value}`.
+- A `currency` axis writes compact ticks in the field's currency (`€3.5K`). A month reads as its short name, with the year once the axis spans two years.
+- `dataLabels` writes values on a bar chart (off by default) and labels on a pie or donut (on by default), outlined in the page's background colour inside a bar.
+- A bar, line or area chart also gives its values as a table screen readers read.
+- A chart fills its container's width and derives its height from it; `height` fixes it in pixels. Two charts in a two-column `grid` are each shorter.
+- `chartVariant: strip` draws marks only: no axis, grid line or legend. `barColor: [{ when: { field: ok, eq: false }, tone: error }]` colours bars by a rule.
+- `emptyMessage` replaces the empty chart's words; `emptyState` gives it a `name`, a `title` and a `description` instead.
+
+## Prove it live
+
+Open `/support`: a donut with one slice per category, the largest first, each in its own colour, and a legend below.

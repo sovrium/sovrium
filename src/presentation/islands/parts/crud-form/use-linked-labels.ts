@@ -51,11 +51,12 @@ export function useLinkedLabels(args: {
   const lookup = usePlannedQuery({
     queryKey: ['linked-labels', relatedTable, displayField, unresolvedKey],
     enabled: Boolean(relatedTable) && unresolvedKey !== '',
-    queryFn: () =>
+    queryFn: ({ signal }) =>
       fetchLinkedLabels({
         relatedTable: relatedTable ?? '',
         displayField,
         ids: unresolvedKey.split(','),
+        signal,
       }),
     // Read once per set of ids, as before: no write of the page reads it again.
     meta: { reads: [], class: 'derived' },

@@ -19,9 +19,13 @@ import { Effect } from 'effect'
 import { dispatchAgentAction } from '@/application/use-cases/agents/agent-action-dispatch'
 import { resumeApprovedTurn } from '@/application/use-cases/agents/agent-approval-resume'
 import { mirrorApprovalUpdate } from '@/application/use-cases/agents/approval'
+import { readKeptApproval } from '@/application/use-cases/agents/kept-approvals'
 import { getUserRole } from '@/application/use-cases/tables/user-role'
 import { ApiErrorCode } from '@/domain/models/api/error'
-import { mayApproveOwnRequest } from '@/domain/models/app/agents/agent-gate-validation'
+import {
+  mayApproveOwnRequest,
+  mayReadHeldCall,
+} from '@/domain/models/app/agents/agent-gate-validation'
 import {
   APPROVAL_CANNOT_RUN,
   settledApproval,
@@ -107,10 +111,60 @@ export const readerMayDecide = (c: Readonly<Context>, app: App | undefined, agen
   })
 
 /**
- * Is this the person who asked for a held side effect, approving it herself?
- * An email, a web request or a file change asked for in a chat is approved by
- * someone else, unless she is admin-equivalent (`mayApproveOwnRequest`). She
- * may always reject it.
+ * The reader of an agent's approvals: her account, and whether she administers
+ * the app. A caller with no session, or on an app with no auth, is a visitor.
+ */
+const approvalsReader = (c: Readonly<Context>, app: App | undefined) =>
+  Effect.gen(function* () {
+    const userId = getSessionContext(c as Context)?.userId
+    if (userId === undefined || app === undefined) return { userId, adminEquivalent: false }
+    const role = yield* getUserRole(userId, app)
+    return { userId, adminEquivalent: isAdminEquivalent(role, app) }
+  })
+
+const heldCallOf = (record: ApprovalRecord) => ({
+  action: record.action,
+  originKind: record.origin?.kind,
+  requestedById: record.requestedById,
+})
+
+/** The approvals of `records` this caller may see (`mayReadHeldCall`). */
+export const keepVisibleApprovals = (
+  c: Readonly<Context>,
+  app: App | undefined,
+  records: ReadonlyArray<ApprovalRecord>
+) =>
+  Effect.map(approvalsReader(c, app), (reader) =>
+    records.filter((record) => mayReadHeldCall(heldCallOf(record), reader))
+  )
+
+/**
+ * The approval `approvalId` of `agent` as this caller may see it: `undefined`
+ * when it does not exist, belongs to another agent, or was held in someone
+ * else's chat, and every one of those is answered alike ({@link unknownApproval}).
+ */
+export const readVisibleApproval = (
+  c: Readonly<Context>,
+  app: App | undefined,
+  agent: Agent,
+  approvalId: string
+) =>
+  Effect.gen(function* () {
+    const record = yield* readKeptApproval(approvalId, app)
+    if (!record || record.agentName !== agent.name) return undefined
+    const [visible] = yield* keepVisibleApprovals(c, app, [record])
+    return visible
+  })
+
+/** The 404 for an approval this caller may not see, whether or not it exists. */
+export const unknownApproval = (c: Readonly<Context>): Response =>
+  c.json(notFoundBody('Approval not found.'), 404)
+
+/**
+ * Is this the person who asked for a held call, approving it herself? A call
+ * asked for through the execute endpoint, or an email, a web request or a file
+ * change asked for in a chat, is approved by someone else, unless she is
+ * admin-equivalent (`mayApproveOwnRequest`). She may always reject it.
  */
 export const refusesOwnApproval = (input: {
   readonly app: App | undefined
@@ -121,7 +175,7 @@ export const refusesOwnApproval = (input: {
   const { app, record, decision, approver } = input
   if (decision !== 'approve' || approver.id !== record.requestedById) return false
   const adminEquivalent = app !== undefined && isAdminEquivalent(approver.role, app)
-  return !mayApproveOwnRequest(record.action, adminEquivalent)
+  return !mayApproveOwnRequest(heldCallOf(record), adminEquivalent)
 }
 
 /** The 409 for a decision on an approval that is no longer pending. */
@@ -145,8 +199,7 @@ export const approvalConflict = (
 export const ownApprovalRefused = (c: Readonly<Context>): Response =>
   c.json(
     errorBody({
-      error:
-        'An email, a web request or a file change you asked an agent for is approved by someone else. You can reject it.',
+      error: 'A call you asked an agent for is approved by someone else. You can reject it.',
       code: ApiErrorCode.FORBIDDEN,
     }),
     403

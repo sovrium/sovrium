@@ -27,10 +27,10 @@ import { ProcessEnv, type ProcessEnvShape } from '@/application/ports/services/p
 import { ServerEnv } from '@/application/ports/services/server-env'
 import { printableQrOrigin } from '@/domain/models/app/links/qr-origin-service'
 import {
-  deprecatedHostnameNotice,
   isStrictPortBoot,
   resolveBindHost,
   resolveListenUnix,
+  retiredHostnameNotice,
 } from '@/domain/models/process-env/server-lifecycle'
 import { Database } from '@/infrastructure/database/drizzle/layer'
 import { reconcileDerivedIndexesInBackground } from '@/infrastructure/database/schema/derived-index-reconciler-live'
@@ -41,12 +41,12 @@ import {
   warnWalletWithoutBaseUrl,
 } from '@/infrastructure/server/auth-start-warnings'
 import {
+  boundUntilBooted,
   buildDomainRuntimeAndApp,
-  releasedOnFailure,
   buildHonoAppFromConfig,
+  heldUntilBooted,
 } from '@/infrastructure/server/build-domain-app'
 import {
-  createStopEffect,
   parsePort,
   reloadBunServer,
   selfRequestHandlerFor,
@@ -62,9 +62,11 @@ import { publishBoundOrigin } from '@/infrastructure/server/server-origin-live'
 import { createServerReload } from '@/infrastructure/server/server-reload'
 import { writeSidecarFiles } from '@/infrastructure/server/server-sidecar-files'
 import { ServerState, ServerStateCarrier } from '@/infrastructure/server/server-state'
+import { createServerStops } from '@/infrastructure/server/server-stops'
 import { runDeferredStartupMaintenance } from '@/infrastructure/server/startup-database'
 import { buildStartupPhases } from '@/infrastructure/server/startup-degradation-phases'
 import { announceStartup, collectAllPhases } from '@/infrastructure/server/startup-phase-report'
+import { ownRunCloser } from '@/infrastructure/server/stop-options'
 import { removeSocketFile, startUnixServer } from '@/infrastructure/server/unix-listener'
 import {
   operatorRunnableApp,
@@ -75,6 +77,7 @@ import type { ServerInstance } from '@/application/ports/services/server-instanc
 import type { CSSCompilationError } from '@/domain/errors/css-compilation-error'
 import type { ServerCreationError } from '@/domain/errors/server-creation-error'
 import type { TransformPresetError } from '@/domain/errors/transform-preset-error'
+import type { App } from '@/domain/models/app'
 import type {
   AuthConfigRequiredForUserFields,
   SchemaInitializationError,
@@ -165,14 +168,15 @@ const publishOrigin = (config: ServerConfig, baseUrl: string | undefined, origin
 
 /**
  * The interface this server binds: the caller's `hostname`, else
- * `SOVRIUM_BIND_HOST`, else the deprecated `HOSTNAME` — said once per boot,
- * since a `--watch` reload re-enters here with nothing new to say — else
- * `localhost`.
+ * `SOVRIUM_BIND_HOST`, else `localhost`. An address left in `HOSTNAME`, no
+ * longer read, is named once per boot as the `SOVRIUM_BIND_HOST` to set, since
+ * a `--watch` reload re-enters here with nothing new to say.
  */
 const resolveServerHostname = (config: ServerConfig, env: ProcessEnvShape): string => {
   if (config.hostname !== undefined) return config.hostname
   const bind = resolveBindHost(env)
-  if (bind.fromDeprecatedHostname && !config.reload) logWarning(deprecatedHostnameNotice(bind.host))
+  if (bind.retiredHostname !== undefined && !config.reload)
+    logWarning(retiredHostnameNotice(bind.retiredHostname))
   return bind.host
 }
 
@@ -263,16 +267,17 @@ const startServer = (
     // THE DOMAIN RUNTIME, owned by this server instance alone, plus the Hono app
     // built from its services. Never a module-level singleton: ./domain-runtime
     // says why `serverMode: 'inprocess'` makes that a correctness requirement.
-    const domain = yield* buildDomainRuntimeAndApp({ ...config, listener })
+    // Held by the boot's scope with the listener: from here ANY failed step, the
+    // bind included, closes the listener, ends this boot's desktop sessions and
+    // releases the runtime, in that order.
+    const domain = yield* heldUntilBooted(buildDomainRuntimeAndApp({ ...config, listener }))
 
-    const { server, url, origin, socketPath, selfRequest } = yield* bindListener(
-      domain,
-      config,
-      hostname
-    ).pipe(releasedOnFailure(domain.runtime))
-    // From here a failed step closes the listener and releases the runtime.
-    const released = releasedOnFailure(domain.runtime, server)
+    const { server, url, origin, socketPath, selfRequest } = yield* boundUntilBooted(
+      bindListener(domain, config, hostname)
+    )
     const ctx = domain.context
+    // The app this server serves now: a `--watch` swap replaces it, and the stop reads it.
+    const served = new Map<'app', App>([['app', config.app]])
 
     // Publish the origin the socket ACTUALLY bound to, before any armed-up
     // scheduler can mint a URL. `server.port` is not `port`: the bind retries
@@ -284,12 +289,12 @@ const startServer = (
 
     // The server answers now: on PostgreSQL the derived indexes are built from
     // here, in the background, and stopped with the server. Never awaited.
-    yield* Effect.provide(reconcileDerivedIndexesInBackground(config.app), ctx).pipe(released)
+    yield* Effect.provide(reconcileDerivedIndexesInBackground(config.app), ctx)
 
     // Post-bind arm-ups (crons, agent schedules, sweeps, retention), all on the
     // ONE scheduler the domain runtime carries — see register-post-bind-schedulers.ts —
     // then the apply of the configuration this process now runs.
-    yield* Effect.provide(armUpAndRecordApply(config, configPath), ctx).pipe(released)
+    yield* Effect.provide(armUpAndRecordApply(config, configPath), ctx)
 
     // AWAITED, not forked. The port is already bound above, so a health check
     // sees the process live while this runs. What must NOT move ahead of it is
@@ -300,7 +305,7 @@ const startServer = (
     // caller that boots a server and immediately asserts on backfilled URLs or
     // embedded knowledge raced a half-finished boot. Correctness outranks the
     // extra seconds.
-    yield* Effect.provide(runDeferredStartupMaintenance(config.app), ctx).pipe(released)
+    yield* Effect.provide(runDeferredStartupMaintenance(config.app), ctx)
 
     const durationMs = Date.now() - startTime
 
@@ -331,17 +336,17 @@ const startServer = (
           // is a bound listener like any other.
           logInfo(`[server] listening on ${url}`)
           return report
-        }).pipe(released)
+        })
 
     return {
       server,
       url,
       // A clean stop also removes the socket file a socket-bound listener made.
-      stop: createStopEffect(server, domain.runtime).pipe(
-        Effect.ensuring(
-          Effect.sync(() => (socketPath === undefined ? undefined : removeSocketFile(socketPath)))
-        )
-      ),
+      ...createServerStops(server, domain.runtime, {
+        closeOwnRuns: ownRunCloser(served, ctx),
+        desktopSessions: domain.desktopSessions,
+        afterStop: Effect.sync(() => socketPath && removeSocketFile(socketPath)),
+      }),
       app: domain.honoApp,
       // The in-place `--watch` swap, bound to THIS listener and to the port it
       // actually bound to. A reload therefore cannot drift onto another port —
@@ -357,6 +362,7 @@ const startServer = (
         buildHonoApp: (nextApp, nextHash) =>
           buildHonoAppFromConfig({ ...config, app: nextApp, configHash: nextHash }, domain.context),
         swapHandler: (nextHonoApp, nextApp) => {
+          served.set('app', nextApp)
           const maxRequestBodySize = resolveMaxRequestBodySize(nextApp)
           reloadBunServer(server, nextHonoApp, hostname, maxRequestBodySize)
           installSelfRequestHandler(
@@ -383,4 +389,4 @@ const startServer = (
       carriedState: new ServerStateCarrier(Context.get(domain.context, ServerState)),
       ...(startupReport === undefined ? {} : { startupReport }),
     }
-  })
+  }).pipe(Effect.scoped)

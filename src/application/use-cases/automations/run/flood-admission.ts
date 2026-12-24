@@ -47,7 +47,7 @@ import { devTimelineCreatedAt } from '@/infrastructure/process/server-boot-insta
 import { insertApprovalRequest, pinRequestApprovers } from '../action-handlers/approval'
 import { emailApprovalRequest } from '../approval-email'
 import { startInTrackedBackground } from '../tracked-background'
-import { persistQueuedRun } from './run-persistence'
+import { persistQueuedRun } from './run-row-start'
 import type { ExecuteAutomationRunInput, RunRequirements } from './types'
 
 /** The flood gate of an automation: a scheduler slot of one under its own key. */
@@ -192,6 +192,7 @@ const openBurstApproval = (input: ExecuteAutomationRunInput, plan: FloodPlan, ru
     if (typeof requestId !== 'string') return
     const env = yield* ProcessEnv
     yield* startInTrackedBackground(
+      'approval',
       emailApprovalRequest({
         app: input.app,
         automationName: input.name,

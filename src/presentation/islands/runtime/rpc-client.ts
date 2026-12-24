@@ -73,9 +73,13 @@ const buildRequestUrl = (
 }
 
 /** Send one `$<method>(args)` call; a JSON body and its content type go on every method but GET and HEAD. */
-/** The second argument of a call, as Hono's client takes it: headers to send. */
+/**
+ * The second argument of a call, as Hono's client takes it: headers to send,
+ * and `init.signal`, which gives the request up (its reader left).
+ */
 interface RpcOptions {
   readonly headers?: Readonly<Record<string, string>>
+  readonly init?: { readonly signal?: AbortSignal }
 }
 
 const sendRpcRequest = (
@@ -88,10 +92,8 @@ const sendRpcRequest = (
   return fetch(buildRequestUrl(baseUrl, segments, args), {
     body: hasBody ? JSON.stringify(args.json) : undefined,
     method,
-    headers: new Headers({
-      ...options?.headers,
-      ...(hasBody && { 'Content-Type': 'application/json' }),
-    }),
+    headers: { ...options?.headers, ...(hasBody && { 'Content-Type': 'application/json' }) },
+    ...options?.init,
   })
 }
 
@@ -115,6 +117,12 @@ const createRpcProxy = (baseUrl: string, segments: readonly string[]): unknown =
   })
 
 /**
+ * The one runtime client: the same proxy whatever route area it is read as. The
+ * three factories below differ only in the type `C` they give it.
+ */
+const createClient = <C>(baseUrl: string): C => createRpcProxy(baseUrl, []) as C
+
+/**
  * A typed RPC client for table record operations.
  *
  * @example
@@ -126,8 +134,7 @@ const createRpcProxy = (baseUrl: string, segments: readonly string[]): unknown =
  * })
  * ```
  */
-export const createRecordsClient = (baseUrl: string): RecordsClient =>
-  createRpcProxy(baseUrl, []) as RecordsClient
+export const createRecordsClient: (baseUrl: string) => RecordsClient = createClient
 
 /**
  * A typed RPC client for table-level operations (list, get, permissions).
@@ -140,8 +147,7 @@ export const createRecordsClient = (baseUrl: string): RecordsClient =>
  * })
  * ```
  */
-export const createTableClient = (baseUrl: string): TableClient =>
-  createRpcProxy(baseUrl, []) as TableClient
+export const createTableClient: (baseUrl: string) => TableClient = createClient
 
 /**
  * A typed RPC client for reading through a table's declared views.
@@ -155,5 +161,4 @@ export const createTableClient = (baseUrl: string): TableClient =>
  * })
  * ```
  */
-export const createViewRecordsClient = (baseUrl: string): ViewRecordsClient =>
-  createRpcProxy(baseUrl, []) as ViewRecordsClient
+export const createViewRecordsClient: (baseUrl: string) => ViewRecordsClient = createClient

@@ -23,6 +23,7 @@
  * {@link hiddenWriteNames}, and its name rule {@link undeclaredWriteName}.
  */
 
+import { ENGINE_DATE_TYPE_BY_NAME } from './engine-date-name-service'
 import { isFieldReadableByCaller } from './field-read-filter-service'
 import { forbiddenWriteFields, type FieldWriter } from './field-write-permission-service'
 import { isReadonlyComputedFieldType } from './fields/field'
@@ -115,8 +116,9 @@ export const namesEngineColumn = (
  * table declaring no such field: the answer never tells her it is there.
  *
  * A declared field of a type in {@link ENGINE_STAMPED_DATE_FIELD_TYPES} is
- * refused whatever its name, for every writer who may use it, the system
- * included. One she may not use is left to the field-permission rule, so the
+ * refused whatever its name, and a declared field named after one of those
+ * dates (`updated_at` declared as a `datetime`) whatever its type, for every
+ * writer who may use it, the system included. One she may not use is left to the field-permission rule, so the
  * refusal never names a field she could not otherwise see.
  *
  * A name is matched in any letter case (`DELETED_AT`, `Created_At`): SQLite
@@ -135,7 +137,11 @@ export const engineKeptWriteName = (
   const declared = new Set(usable.map((field) => field.name))
   const stampedDates = new Set(
     usable
-      .filter((field) => ENGINE_STAMPED_DATE_FIELD_TYPES.has(field.type))
+      .filter(
+        (field) =>
+          ENGINE_STAMPED_DATE_FIELD_TYPES.has(field.type) ||
+          ENGINE_DATE_TYPE_BY_NAME.has(field.name)
+      )
       .map((field) => field.name)
   )
   const always = ALWAYS_REFUSED_ENGINE_NAMES[write]

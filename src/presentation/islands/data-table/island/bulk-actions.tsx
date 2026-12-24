@@ -13,6 +13,7 @@ import {
   computeTableBulkBarCountClasses,
   computeTablePagerButtonClasses,
 } from '@/presentation/design/table-default-classes'
+import { ActionIcon } from '../action-icon'
 import { useGridString } from './grid-strings'
 import { ExportSelectedButton, type SelectionExportProps } from './selection-export'
 import type { DataTableBulkAction } from '@/domain/models/app/pages/components/component-types/data/table/schema'
@@ -84,6 +85,33 @@ export function HiddenBulkActionsPlaceholder({
   )
 }
 
+/** Whether a `confirm` holds words: a non-empty prompt, or an object with one. */
+const hasQuestion = (confirm: DataTableBulkAction['confirm']): boolean =>
+  typeof confirm === 'string' ? confirm.trim() !== '' : (confirm?.message.trim() ?? '') !== ''
+
+/**
+ * The action as the bar runs it, with the question it asks first. A bulk
+ * action that deletes, or that its author marks `destructive`, always asks,
+ * and so does one whose `confirm` is empty: its own words when it has them,
+ * else the built-in Delete's question for a delete, else a question naming
+ * the action, each answered by the action's own label.
+ */
+function withQuestion(
+  action: DataTableBulkAction,
+  words: { readonly deleteMessage: string; readonly question: string; readonly cancelLabel: string }
+): DataTableBulkAction {
+  if (hasQuestion(action.confirm)) return action
+  const destructive = isDelete(action) || action.variant === 'destructive'
+  if (!destructive && action.confirm === undefined) return action
+  const message = isDelete(action)
+    ? words.deleteMessage
+    : words.question.split('{action}').join(action.label)
+  return {
+    ...action,
+    confirm: { message, confirmLabel: action.label, cancelLabel: words.cancelLabel },
+  }
+}
+
 /** The selection's own Delete, as a bulk action the bar runs like any other. */
 function deleteAction(
   table: string,
@@ -97,6 +125,30 @@ function deleteAction(
 }
 
 /**
+ * The actions the bar offers, each with the question it asks first: the
+ * selection's own Delete when the reader may delete and the author declared
+ * no delete of their own (one Delete per bar), then the author's actions.
+ */
+function useBarActions(
+  bulkActions: readonly DataTableBulkAction[],
+  deleteFrom: string | undefined,
+  cancelLabel: string
+): readonly DataTableBulkAction[] {
+  const deleteLabel = useGridString('datatable.delete', 'Delete')
+  const deleteMessage = useGridString('datatable.deleteConfirm', 'Delete {count} records?')
+  const question = useGridString('datatable.bulkConfirm', '{action} on {count} records?')
+  const asked = bulkActions.map((action) =>
+    withQuestion(action, { deleteMessage, question, cancelLabel })
+  )
+  return deleteFrom === undefined || bulkActions.some(isDelete)
+    ? asked
+    : [
+        deleteAction(deleteFrom, { label: deleteLabel, message: deleteMessage, cancelLabel }),
+        ...asked,
+      ]
+}
+
+/**
  * What acts on the checked rows, drawn in the LEFT half of the bottom bar in
  * place of the range summary once anything is checked: the count, Export
  * selected, Delete when the reader may delete, then the author's own bulk
@@ -106,7 +158,8 @@ function deleteAction(
  * ## The confirm prompt asks quietly and answers with a button
  * A question a bulk action asks (and Delete always asks one) replaces the
  * buttons in the same row: a muted caption answered by the one primary button
- * — the destructive one for Delete — keeping colour for a FAILURE.
+ * — the destructive one for Delete, or for an action its author marked
+ * `destructive` — keeping colour for a FAILURE.
  */
 export function SelectionBar({
   bulkActions,
@@ -121,18 +174,8 @@ export function SelectionBar({
   const countLabel = useGridString('datatable.selected', '{count} selected', {
     count: selectedCount,
   })
-  const deleteLabel = useGridString('datatable.delete', 'Delete')
-  const deleteMessage = useGridString('datatable.deleteConfirm', 'Delete {count} records?')
+  const actions = useBarActions(bulkActions, deleteFrom, cancelLabel)
   if (selectedCount === 0) return undefined
-
-  // An author who declared a delete of their own keeps theirs: one Delete per bar.
-  const actions =
-    deleteFrom === undefined || bulkActions.some(isDelete)
-      ? bulkActions
-      : [
-          deleteAction(deleteFrom, { label: deleteLabel, message: deleteMessage, cancelLabel }),
-          ...bulkActions,
-        ]
   return (
     <div
       data-slot="data-table-bulk-actions"
@@ -156,7 +199,7 @@ export function SelectionBar({
       {confirmAction?.confirm !== undefined && (
         <ConfirmPrompt
           words={confirmWords(confirmAction.confirm, { confirmLabel, cancelLabel })}
-          destructive={isDelete(confirmAction)}
+          destructive={isDelete(confirmAction) || confirmAction.variant === 'destructive'}
           selectedCount={selectedCount}
           onConfirm={() => {
             onExecute(confirmAction)
@@ -175,18 +218,24 @@ const isDelete = (action: DataTableBulkAction): boolean =>
   action.action.type === 'crud' &&
   (action.action as { readonly operation?: string }).operation === 'delete'
 
-/** One bulk action's button on the bar. */
+/**
+ * One bulk action's button on the bar: the bar's outline button, or the row
+ * action's paint for the variant its author named.
+ */
 function BulkActionButton(props: {
   readonly action: DataTableBulkAction
   readonly onPress: () => void
 }) {
+  const variant = props.action.variant ?? 'outline'
   return (
     <button
       type="button"
       {...TABLE_TOOLBAR_BUTTON_PART}
-      className={computeTablePagerButtonClasses({ variant: 'outline' })}
+      data-variant={variant}
+      className={computeTablePagerButtonClasses({ variant })}
       onClick={props.onPress}
     >
+      <ActionIcon name={props.action.icon} />
       {props.action.label}
     </button>
   )

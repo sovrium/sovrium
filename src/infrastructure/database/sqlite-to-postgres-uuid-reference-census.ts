@@ -104,6 +104,7 @@ export const UUID_REFERENCE_CENSUS: readonly UuidReference[] = [
   pair('file_storage_metadata', 'table_name', 'record_id'),
   pair('ai_field_cache', 'table_name', 'record_id'),
   pair('ai_compute_status', 'table_name', 'record_id'),
+  pair('ai_tool_call_records', 'table_name', 'record_id'),
   pair('record_comments', 'table_id', 'record_id'),
   // Created on first use: absent from a database that never read a comment.
   pair('comment_read_state', 'table_id', 'record_id'),

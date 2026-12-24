@@ -2,7 +2,11 @@
 
 > Run Sovrium and PostgreSQL together with Docker Compose: one file that wires the app to a database in the same stack through `DATABASE_URL`, with its secrets kept in a separate file and HTTPS in front.
 
-Bring the app and its PostgreSQL database up as one stack, wired by `DATABASE_URL`, with secrets in a separate file and HTTPS in front.
+Use when the person asks: "run my app with a PostgreSQL database", "one Docker Compose file for the app and its database", "move off SQLite on my own server".
+
+## Operation
+
+No operation ships for this yet: write the files below on the host.
 
 ## 1. Put the secrets in a file
 
@@ -57,14 +61,12 @@ app.example.com {
 
 `TRUSTED_PROXY_HOPS: 1` matches that one proxy, so rate limits count per visitor.
 
-:::details When `BASE_URL` or `TRUSTED_PROXY_HOPS` is wrong
+## Constraints
 
-- **A `localhost` `BASE_URL`** makes Sovrium treat the deployment as local: no CSRF origin check and no `Secure` cookies, even on a public port. Use the public `https://` address.
-- **A hop count above your real proxies** trusts a header any caller can write. Raise it only for a CDN in front. With no proxy, set `0`.
+- A `localhost` `BASE_URL` makes Sovrium treat the deployment as local: no CSRF origin check and no `Secure` cookies, even on a public port. Use the public `https://` address.
+- A hop count above your real proxies trusts a header any caller can write. Raise it only for a CDN in front. With no proxy, set `0`.
 
-:::
-
-## 4. Run and verify
+## Prove it live
 
 ```bash
 docker compose up -d
@@ -72,11 +74,11 @@ curl -fsS http://127.0.0.1:3000/ >/dev/null && echo "app up"
 curl -fsS https://app.example.com/ >/dev/null && echo "proxy up"
 ```
 
-With `DATABASE_URL` set, Sovrium runs on PostgreSQL and applies its schema at boot.
+Both lines print. With `DATABASE_URL` set, Sovrium runs on PostgreSQL and applies its schema at boot.
 
 ## Next
 
 - **Database Infrastructure**: the PostgreSQL engine Sovrium targets.
 - **Schema Migrations**: how the schema evolves on each boot.
-- **Deploy on a VPS with systemd and Caddy**: the same proxy setup, step by step.
+- **Deploy Sovrium on a VPS with systemd and Caddy**: the same proxy setup, step by step.
 - **Security Hardening**: the posture rules and the production checklist.

@@ -46,8 +46,8 @@ const keyOfObject = (cell: Readonly<Record<string, unknown>>): readonly string[]
   return typeof cell['image'] === 'string' ? [cell['image']] : []
 }
 
-/** The storage keys one attachment cell names, whatever shape it was stored in. */
-const keysInCell = (value: unknown): readonly string[] => {
+/** The storage keys one attachment or signature cell names, whatever shape it was stored in. */
+export const keysInCell = (value: unknown): readonly string[] => {
   const parsed =
     typeof value === 'string' && (value.startsWith('[') || value.startsWith('{'))
       ? parseJsonOr(value, value)
@@ -60,7 +60,7 @@ const keysInCell = (value: unknown): readonly string[] => {
 }
 
 /** A key JSON would escape could miss the text match, so it is never answered "not named". */
-const isJsonVerbatim = (key: string): boolean => !/["\\\p{Cc}]/u.test(key)
+export const isJsonVerbatim = (key: string): boolean => !/["\\\p{Cc}]/u.test(key)
 
 /** The attachment columns of one table: what one reference query reads. */
 interface TableColumns {

@@ -20,8 +20,6 @@ interface UsePasteImportParams {
   readonly tableFields: readonly string[]
   /** Field metadata (types) used to flag type-mismatched preview cells. */
   readonly fieldMeta?: FieldMetaMap
-  /** Called after a successful batch create so the table can refresh. */
-  readonly onImported?: () => void
   /**
    * Whether paste-import is active. Defaults to `true`. A system-source
    * data-table (read endpoint, no DB table to write to) passes `false` so the
@@ -46,10 +44,9 @@ export function usePasteImport({
   tableName,
   tableFields,
   fieldMeta,
-  onImported,
   enabled = true,
 }: UsePasteImportParams) {
-  const state = usePasteState({ tableName, tableFields, fieldMeta, onImported })
+  const state = usePasteState({ tableName, tableFields, fieldMeta })
   usePasteListener({ containerRef, onPasteDetected: state.openWith, enabled })
 
   const dialog = state.parsed ? (

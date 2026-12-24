@@ -70,6 +70,7 @@ export const resolveHeldBurst = Effect.fn('automations.resolve-held-burst')(func
   const target = { app: input.app, automationName: held.automationName, since: held.since }
   const actor = { id: userId ?? null, type: 'user' as const, role: 'operator' as const }
   yield* startInTrackedBackground(
+    'approval',
     (input.decision === 'approved'
       ? releaseHeldRuns(target, actor)
       : discardHeldRuns(target, actor)

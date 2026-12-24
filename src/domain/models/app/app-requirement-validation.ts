@@ -40,6 +40,10 @@ import type { Tables } from './tables'
  * the same messages, kept beside `app.ts` so the schema reads as a list.
  */
 
+/** The decode error of a person detail in an app without `auth`, as a refused config prints it. */
+export const USER_FIELDS_REQUIRE_AUTH =
+  'User fields (user, created-by, updated-by) require auth configuration'
+
 /**
  * A user, created-by or updated-by field names a person, so it needs `auth`.
  *
@@ -53,7 +57,7 @@ export const validateUserFieldsRequireAuth = (app: {
   const hasUserFields = tablesHoldingPersonField(app).length > 0
 
   if (hasUserFields && !app.auth) {
-    return 'User fields (user, created-by, updated-by) require auth configuration'
+    return USER_FIELDS_REQUIRE_AUTH
   }
   return true
 }

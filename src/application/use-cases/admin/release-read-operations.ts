@@ -28,8 +28,10 @@ import {
 } from '@/application/use-cases/admin/admin-read-operation'
 import { listBootLedger, readBootLedgerEntry } from '@/application/use-cases/admin/boot-ledger'
 import { readDecisionRegister } from '@/application/use-cases/admin/decisions-register'
+import { readGlossaryRegister } from '@/application/use-cases/admin/glossary-register'
 import { resolveOperatorLanguage } from '@/application/use-cases/admin/operator-language'
 import { decisionsCatalogResponseSchema } from '@/domain/models/api/admin/decisions/catalog'
+import { glossaryCatalogResponseSchema } from '@/domain/models/api/admin/glossary/catalog'
 import {
   releaseDetailResponseSchema,
   releasesListResponseSchema,
@@ -152,9 +154,40 @@ const decisionsList = defineAdminRead<undefined>({
     ),
 })
 
+const glossaryList = defineAdminRead<undefined>({
+  id: 'config.glossary.list',
+  method: 'get',
+  path: '/api/admin/glossary',
+  pathParams: [],
+  queryParams: [],
+  tool: {
+    suffix: 'glossary_list',
+    description:
+      "Every word and rule the app's glossary declares, each with what it stands for in the app's labels, and the counts by kind, as GET /api/admin/glossary answers it (admin-only, read-only).",
+    inputSchema: NO_ARGUMENTS,
+  },
+  openapi: {
+    summary: 'List the glossary',
+    description:
+      'Every declared word and rule, in declared order, each with what it stands for in ' +
+      "the app's own labels, and three flat counts. An app declaring no glossary answers " +
+      '200 with an empty list and zeroes. Admin only.',
+    operationIdBase: 'listAdminGlossary',
+    responseSchema: glossaryCatalogResponseSchema,
+    responseDescription: 'The glossary',
+  },
+  subject: 'glossary response',
+  decode: noInput,
+  read: (app) =>
+    Effect.map(readGlossaryRegister(app), (body) =>
+      answerWithSchema(glossaryCatalogResponseSchema, body)
+    ),
+})
+
 /** The release admin reads, in the order the registry lists them. */
 export const RELEASE_READ_OPERATIONS: ReadonlyArray<AdminReadOperation> = [
   releasesList,
   releaseRead,
   decisionsList,
+  glossaryList,
 ]

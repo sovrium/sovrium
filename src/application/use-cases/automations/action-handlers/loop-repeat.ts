@@ -81,7 +81,7 @@ const withCount = (outcome: ActionOutcome): ActionOutcome => {
     : { ...outcome, output: { ...output, count: typeof iterations === 'number' ? iterations : 0 } }
 }
 
-export const handleLoopRepeat: ActionHandler = (action, _app, automation, runContext) =>
+export const handleLoopRepeat: ActionHandler = (action, app, automation, runContext) =>
   Effect.gen(function* () {
     const name = String(action['name'] ?? '')
     const props = (action['props'] ?? {}) as Readonly<Record<string, unknown>>
@@ -100,7 +100,7 @@ export const handleLoopRepeat: ActionHandler = (action, _app, automation, runCon
     if (runContext === undefined) return { status: 'success', output: { count: 0 } } as const
     const items = Array.from({ length: times }, (_value, index) => index + 1)
     return withCount(
-      yield* loopOverItems({ action, automation, runContext, items, everyItem: true })
+      yield* loopOverItems({ action, app, automation, runContext, items, everyItem: true })
     )
   }).pipe(
     Effect.withSpan('automations.handle-loop-repeat', { attributes: actionAttributes(action) })

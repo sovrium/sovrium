@@ -257,7 +257,6 @@ export function LaneStation({
         y={station.y}
         width={COLUMN_WIDTH}
         height={NODE_HEIGHT}
-        rx={8}
         className={nodeBoxClassOf(marks['data-graph-selected'] !== undefined)}
         strokeWidth={marks['data-graph-selected'] === undefined ? 1 : 2}
         {...(dash === undefined ? {} : { strokeDasharray: dash })}

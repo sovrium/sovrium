@@ -8,6 +8,7 @@
 import { RecordTemplateSchema, TableDateDependenciesSchema } from '@/domain/models/app/tables'
 import dateDependenciesBody from '@/domain/models/app/tables/date-dependencies.docs.md' with { type: 'file' }
 import recordTemplatesBody from '@/domain/models/app/tables/record-templates.docs.md' with { type: 'file' }
+import repeatingRecordTemplatesBody from '@/domain/models/app/tables/repeating-record-templates.docs.md' with { type: 'file' }
 import { defineArticle } from './define'
 import type { DocArticle } from './define'
 
@@ -17,7 +18,7 @@ export const recordFlowArticles: readonly DocArticle[] = [
     slug: 'table-record-templates',
     title: 'Record Templates',
     description:
-      'Start a new record from named values and child records, fill every create from a default template, and let a template create a record on a schedule.',
+      'Start a new record from named values and child records, and fill every create that names no template from a default one.',
     keywords: [
       'sovrium',
       'record template',
@@ -34,6 +35,18 @@ export const recordFlowArticles: readonly DocArticle[] = [
     body: recordTemplatesBody,
     documents: [RecordTemplateSchema],
     stories: ['US-TABLES-RECORD-TEMPLATES'],
+  }),
+  defineArticle({
+    slug: 'table-repeating-record-templates',
+    title: 'Repeating Record Templates',
+    description:
+      'Let a record template create a record on a cron schedule, such as a weekly review every Monday morning, in an IANA time zone.',
+    keywords: ['sovrium', 'recurring record', 'repeat', 'cron', 'schedule', 'record template'],
+    order: 2095,
+    sidebarLabel: 'Repeating Templates',
+    body: repeatingRecordTemplatesBody,
+    documents: [],
+    stories: [],
   }),
   defineArticle({
     slug: 'table-date-dependencies',

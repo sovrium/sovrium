@@ -22,48 +22,73 @@
 
 import type { ContentDir } from '@/domain/models/app/pages/content-dir'
 
-/**
- * Trim a leading `/` from an extracted slug so a downstream
- * `${directory}/${slug}.md` join does not collapse into an absolute path on
- * disk when a route param happens to start with one (defensive — the current
- * route-matcher captures already strip the slash, but keep the helper
- * self-contained).
- */
-const stripLeadingSlash = (value: string): string =>
-  value.startsWith('/') ? value.slice(1) : value
+/** What the route params of a `contentDir` page name. */
+export type ContentDirSlug =
+  /** No content-bearing segment was captured: the address of the collection itself. */
+  | { readonly kind: 'index' }
+  /** A segment was captured, and it names no article (see {@link namesArticle}). */
+  | { readonly kind: 'no-article' }
+  | { readonly kind: 'article'; readonly slug: string }
 
 /**
- * Derive a file-relative slug from the route params for a `contentDir` page.
+ * Whether a slug names an article, so that each article has one address.
  *
- * `slugFrom: 'filename'` (default) returns the first dynamic-segment value
- * verbatim — typical for `/blog/:slug` shapes where one column captures the
- * filename without `.md`.
+ * A slug is the article's path below the directory, written plainly: no `.`,
+ * `..` or empty segment, no backslash. With `slugFrom: 'filename'` it is the
+ * file's name alone, so it holds no `/` either.
+ */
+const namesArticle = (slugFrom: ContentDir['slugFrom'], slug: string): boolean => {
+  const segments = slug.split('/')
+  return (
+    !slug.includes('\\') &&
+    segments.every((segment) => segment !== '' && segment !== '.' && segment !== '..') &&
+    (slugFrom === 'filepath' || segments.length === 1)
+  )
+}
+
+/**
+ * Read the article slug off the route params of a `contentDir` page.
+ *
+ * `slugFrom: 'filename'` (default) takes the first dynamic-segment value —
+ * typical for `/blog/:slug` shapes where one column captures the filename
+ * without `.md`.
  *
  * `slugFrom: 'filepath'` joins all dynamic-segment values with `/` so nested
  * directory shapes like `/docs/:section/:page` map to
- * `${directory}/${section}/${page}.md`. The route-matcher only captures one
- * non-slash chunk per `:` segment today, but the join semantics keep the
- * derivation future-proof for richer wildcard syntax (e.g. `:path*` once the
- * matcher learns to consume multi-segment paths).
+ * `${directory}/${section}/${page}.md`, and `/docs/:path*` to the nested path it
+ * captured.
  *
  * The `:lang` segment is a LANGUAGE PREFIX, not a content slug — a bilingual
  * collection route `/:lang/:slug` must map `/en/getting-started` to the
  * `getting-started` slug, NOT `en`. The `lang` route param is therefore
  * excluded from slug derivation.
  *
- * Returns `undefined` when no content-bearing segment was captured so callers
- * can fall through (render an empty shell, or 404 the `.md` twin).
+ * A page answers its index at `index` and 404 at `no-article`; callers that need
+ * only the slug use {@link deriveContentDirSlugFromRouteParams}.
+ */
+export const resolveContentDirSlug = (
+  contentDir: ContentDir,
+  routeParams: Readonly<Record<string, string>>
+): ContentDirSlug => {
+  const values = Object.entries(routeParams)
+    .filter(([key, value]) => key !== 'lang' && typeof value === 'string' && value.length > 0)
+    .map(([, value]) => value)
+  // `filename` mode: take the first available dynamic segment.
+  const slug = contentDir.slugFrom === 'filepath' ? values.join('/') : values[0]
+  if (slug === undefined || slug === '') return { kind: 'index' }
+  return namesArticle(contentDir.slugFrom, slug)
+    ? { kind: 'article', slug }
+    : { kind: 'no-article' }
+}
+
+/**
+ * The slug of the article the route params name, or `undefined` when they name
+ * none: at the collection's own address, and at one that names no article.
  */
 export const deriveContentDirSlugFromRouteParams = (
   contentDir: ContentDir,
   routeParams: Readonly<Record<string, string>>
 ): string | undefined => {
-  const values = Object.entries(routeParams)
-    .filter(([key, value]) => key !== 'lang' && typeof value === 'string' && value.length > 0)
-    .map(([, value]) => value)
-  if (values.length === 0) return undefined
-  if (contentDir.slugFrom === 'filepath') return stripLeadingSlash(values.join('/'))
-  // `filename` mode: take the first available dynamic segment.
-  const first = values[0]
-  return first === undefined ? undefined : stripLeadingSlash(first)
+  const resolved = resolveContentDirSlug(contentDir, routeParams)
+  return resolved.kind === 'article' ? resolved.slug : undefined
 }

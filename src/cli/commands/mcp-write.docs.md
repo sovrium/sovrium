@@ -2,7 +2,13 @@
 
 > Switch on four more `sovrium mcp` tools and the AI client you already use can read, replace and undo the files your config is made of: inside one folder, one whole file at a time, and never into an invalid config.
 
-Set `MCP_CONFIG_WRITE=1` and name the project explicitly, with `--project` or `SOVRIUM_PROJECT_DIR`. Four tools then let your AI client change the config files. It is off by default.
+Use when the person asks: "let Claude change my app", "my AI can read the config but not edit it", "the write tools do not show up", "why didn't my app change after the AI saved?".
+
+## Operation
+
+Set `MCP_CONFIG_WRITE=1` and name the project explicitly, with `--project` or `SOVRIUM_PROJECT_DIR`. It is off by default. The same switch adds the edit operations, which change the app in business words through these same guards: **Changing the App in Business Terms**. Switch it on only for a folder where this is acceptable: the whole-file tools can read and change every YAML or JSON file of the project outside a protected location, used by the app or not, such as `package.json` or `docker-compose.yml`, which other programs run.
+
+## Config
 
 ```json
 {
@@ -16,54 +22,24 @@ Set `MCP_CONFIG_WRITE=1` and name the project explicitly, with `--project` or `S
 }
 ```
 
-| Tool                 | Arguments                                                        | Returns                                                            |
-| -------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `_config_list_files` | none                                                             | `{ files: [{ path, sha256, bytes }] }`, each path project-relative |
-| `_config_read_file`  | `path`                                                           | `{ path, content, sha256 }`: the bytes, verbatim                   |
-| `_config_write_file` | `path`, `content`, `expectedSha`, `acknowledgeDataLoss` optional | `{ path, sha256, snapshot, reloadHint, notices }`                  |
-| `_config_undo`       | none                                                             | `{ snapshot, files }`: which snapshot, and what it changed         |
+## Constraints on the four tools
 
-`content` replaces the whole file, so comments, key order and blank lines survive. Read before you write: `expectedSha` must match the file. Both writers are marked destructive, so a client that confirms destructive tools will ask you.
+- `_config_list_files`, `offset` optional: `{ files: [{ path, sha256, bytes, readOnly }] }`, paths project-relative, in parts of at most 4,096 bytes: follow `partial.next`. `readOnly` marks a file from a shared folder.
+- `_config_read_file`, `path`: `{ path, content, sha256 }`, the bytes verbatim. A file over 4,096 bytes comes in parts of whole lines, each with the whole file's `sha256`: call again with `partial.next` and join the parts in order. A write of a file this session read only in part is refused.
+- `_config_write_file`, `path`, `content`, `expectedSha`, `acknowledgeDataLoss` optional: `{ path, sha256, snapshot, reloadHint, notices }`. `content` replaces the whole file, so comments, key order and blank lines survive. Read before you write: `expectedSha` must match the file. A refusal with more findings than fit one answer carries the first ones and `partial.total`: fix these and send the file again. Why a write is refused: **Config Write Refusals**.
+- `_config_undo`: `{ snapshot, files, restoredRecords? }`: see **Undoing a Config Write**.
+- Both writers are marked destructive, so a client that confirms destructive tools will ask you.
+- `notices` lists what `sovrium validate` would warn about in the config as written, such as a deprecated key or a default that names no date. A warning never stops a write; the list is empty when there is nothing to say.
 
-A write puts bytes on disk; it makes nothing live. Only an instance watching the file takes it on save: `sovrium dev`, or `sovrium start --watch` (**The Dev Session**). `_config_status` tells you whether it did. Calls are answered one at a time, in order.
+## Constraints
 
-`notices` lists what `sovrium validate` would warn about in the config as written, such as a deprecated key or a default that names no date. A warning never stops a write. The list is empty when there is nothing to say.
+- A write puts bytes on disk; it makes nothing live. Only an instance watching the file takes it on save: `sovrium dev`, or `sovrium start --watch` (**The Dev Session**). `_config_status` tells you whether it did. Calls are answered one at a time, in order.
+- The whole-file tools leave the default list in the next release, which lists the edit operations alone: `MCP_CONFIG_WRITE=1` says so on the server's error stream. Set `MCP_CONFIG_WRITE=files` to keep them listed beside the operations, now and after. The desktop's forms (`sovrium mcp --apps`) never list them.
+- Every form lists each operation compactly: its name, its description, its arguments' names, and which are required, so the desktop's list stays within 4,096 bytes and the list with the whole-file tools within 8,192. `sovrium op --list` prints each operation's full argument schema, and every call is checked against it.
+- The write tools do not appear when the project was not named: a session that fell back to the working directory gets the read tools only, and says so on stderr.
+- On a deployed app the write tools are stdio-only, never served over HTTP; the instance boots normally and warns that the variable does nothing there.
+- Without `MCP_CONFIG_WRITE=1`, a call to a write tool answers `not-allowed-here`.
 
-:::details When the write tools do not appear
+## Prove it live
 
-- **The project was not named.** A session that fell back to the working directory gets the read tools only, and says so on stderr.
-- **On a deployed app.** The write tools are stdio-only, never served over HTTP. The instance boots normally and warns that the variable does nothing there.
-
-:::
-
-:::details What a write is refused for
-
-Each refusal names what it refused, and nothing is written.
-
-- **Outside the project.** The path, and every folder link on the way, must land inside the project directory.
-- **Not a config file.** Only `.yaml`, `.yml` and `.json`, never a symlink.
-- **A protected location**: `.env` and its variants, `.git/`, `.claude/`, the data directory, the template marker.
-- **A stale `expectedSha`.** Something saved over the file since you read it. Re-read it, then write again.
-- **It would not decode.** The whole app is decoded with the new file in place. The findings come back in `_config_validate`'s terms.
-- **A new `$ref` leading out of the project.**
-- **The live database would reject it.** Where a server is running, the change goes through the planner `sovrium migrate --dry-run` uses.
-- **It drops data.** A candidate adding `allowDestructive: true` needs `acknowledgeDataLoss: true` beside it. The tool never sets either for you.
-- **It would renumber a table.** An omitted field `id` is the field's position, so inserting above it re-points data. Write every id of that table explicitly first.
-
-:::
-
-## Going back
-
-Each accepted write first saves the previous state to the history in **Undo and Reset**, unless the newest entry already holds those bytes. `_config_undo` restores the most recent snapshot that differs from the disk and lists the files it changed. With nothing different, it refuses.
-
-Undo restores the file, not the running app's data. Reverting an added field is a column drop, so a watching server refuses that reload without `allowDestructive`, keeps serving, and keeps your rows.
-
-:::details When undo refuses, or a file is left cut short
-
-- **A snapshot holding a link, a destination reached through a link, or an unreadable snapshot copy.** The file is named. Undo never deletes a project file.
-- **A file another account owns** is refused by undo and by the write tool. Both keep the permissions of the file they replace.
-- **A disk that fills during an in-place write** of a file mounted on its own can leave it cut short. Restore the version the command named, or call undo.
-
-:::
-
-The read tools and how to point a client at the server are in **Your Config over MCP**.
+The server's stderr prints `[mcp] config write tools ENABLED (MCP_CONFIG_WRITE=1).`, and `tools/list` holds `<app>_config_write_file` beside the read tools.

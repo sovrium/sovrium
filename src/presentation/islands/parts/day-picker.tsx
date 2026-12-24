@@ -49,6 +49,9 @@ export type { Locale as DayPickerLocale } from 'date-fns'
 /** Every prop react-day-picker takes: the calendar adds none of its own. */
 export type CalendarProps = ComponentProps<typeof DayPicker>
 
+/** The first day of a grid's week, 0 Sunday to 6 Saturday. */
+export type WeekDay = NonNullable<CalendarProps['weekStartsOn']>
+
 const join = (...classes: ReadonlyArray<string | false | undefined>): string =>
   classes.filter(Boolean).join(' ')
 

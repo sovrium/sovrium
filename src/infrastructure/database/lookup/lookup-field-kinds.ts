@@ -91,8 +91,9 @@ export const hasCountFields = (table: Table): boolean =>
  * The set of OTHER table names that a table's generated VIEW BODY reads from.
  *
  * A `lookup` field JOINs to its relationship's related table; a `rollup`/`count`
- * field subqueries `FROM <relatedTable>` (the VIEW name, not the base table).
- * When any of those related tables is ALSO view-backed, the referencing VIEW
+ * field subqueries `FROM <relatedTable>`. Most read the related BASE table
+ * (`lookup-base-read.ts`), but a field kept on the view path reads the VIEW
+ * name. When any of those related tables is ALSO view-backed, the referencing VIEW
  * must be created AFTER the referenced VIEW — on Postgres the referenced
  * relation must already exist at `CREATE VIEW` time, or schema-init fails with
  * `relation "<name>" does not exist`. This is the dependency signal that

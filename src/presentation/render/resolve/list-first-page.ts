@@ -7,6 +7,7 @@
 
 import { MAX_PAGE_SIZE } from '@/domain/kernel/sql/page-window'
 import { listBodyField } from '@/domain/models/app/pages/components/component-types/data/list/list-body-validation'
+import { listPagedBinding } from '@/domain/models/app/pages/components/component-types/data/list/list-paging-service'
 import {
   planListRead,
   type PlannedBinding,
@@ -36,7 +37,9 @@ const listFirstPageQuery = (
   binding: NonNullable<ReturnType<typeof tableBindingOf>>,
   maxItems: unknown
 ) => {
-  const pageSize = Math.min(binding.limit ?? MAX_PAGE_SIZE, MAX_PAGE_SIZE)
+  // An appending `pagination` pages the list as its island does (`list-paging-service.ts`).
+  const { limit } = listPagedBinding(binding) as { readonly limit?: number }
+  const pageSize = Math.min(limit ?? MAX_PAGE_SIZE, MAX_PAGE_SIZE)
   return {
     ...(binding.filter !== undefined ? { filter: binding.filter } : {}),
     ...(binding.sort !== undefined ? { sort: binding.sort } : {}),

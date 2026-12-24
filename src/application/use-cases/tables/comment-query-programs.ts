@@ -88,6 +88,11 @@ export interface CreatedComment {
    * policy or spam guard flags the comment. Reader-safe.
    */
   readonly status: 'approved' | 'pending' | 'rejected'
+  /**
+   * `true` on a comment the app itself wrote, drawn under the app's name;
+   * absent on any other (its author is `user` or `guestName`).
+   */
+  readonly postedByApp?: true
 }
 
 /**
@@ -119,6 +124,7 @@ export function formatCommentResponse(comment: {
   readonly user?: UserMetadataWithOptionalImage | undefined
   readonly guestName?: string | null
   readonly status: 'approved' | 'pending' | 'rejected'
+  readonly postedByApp?: boolean | undefined
 }): { readonly comment: CreatedComment } {
   return {
     comment: {
@@ -135,6 +141,7 @@ export function formatCommentResponse(comment: {
       // The stored moderation status — every read path projects the column,
       // so the label is the truth, never a default.
       status: comment.status,
+      ...(comment.postedByApp === true ? { postedByApp: true as const } : {}),
     },
   }
 }
@@ -254,6 +261,7 @@ function formatCommentsList(
     readonly user?: UserMetadataWithOptionalImage | undefined
     readonly guestName?: string | null
     readonly status: 'approved' | 'pending' | 'rejected'
+    readonly postedByApp?: boolean | undefined
   }[]
 ): readonly CreatedComment[] {
   return comments.map((comment) => formatCommentResponse(comment).comment)

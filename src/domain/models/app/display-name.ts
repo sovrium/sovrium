@@ -7,8 +7,13 @@
 
 import { Schema } from 'effect'
 
-/** Longest display name accepted: it is set in a sidebar head and a sign-in title. */
-const DISPLAY_NAME_MAX_LENGTH = 100
+/**
+ * Longest display name accepted: it is set in a sidebar head and a sign-in title.
+ * The one source of the limit: a rename of the app reads it, never a literal.
+ *
+ * @public
+ */
+export const DISPLAY_NAME_MAX_LENGTH = 100
 
 /**
  * The name people read: `Acme CRM` where `name` says `acme-crm`.

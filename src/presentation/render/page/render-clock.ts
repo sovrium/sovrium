@@ -47,7 +47,10 @@ export const renderNow = (): Readonly<Date> => renderInstant() ?? serverNow(rend
  * UTC), as the records API counts it.
  */
 export const renderDateClock = (): RelativeDateClock =>
-  relativeDateClockAt(renderNow(), instanceZoneId(renderEnv()))
+  relativeDateClockAt(renderNow(), renderZoneId())
+
+/** The instance zone (`SOVRIUM_TIMEZONE`, else UTC) the render in progress counts days in. */
+export const renderZoneId = (): string => instanceZoneId(renderEnv())
 
 /**
  * Run one render at a fixed instant.

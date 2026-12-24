@@ -5,7 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { tableHasIdColumn } from './searchable-text-columns'
+import { tableHasIdColumn } from './id-column-service'
 
 /**
  * The word search of a `long-text` field declared `fullTextSearch`, and the one

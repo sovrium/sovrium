@@ -29,13 +29,20 @@ import type { ComponentDesignResolution } from '@/presentation/design/resolve-co
  * - variant: Display variant (dropdown, inline, tabs) - defaults to dropdown
  * - showFlags: Whether to show flag emojis - defaults to false
  * - position: Position on page (top-right, header, footer, sidebar)
+ *
+ * `triggerLabel` is the component's own key, not a prop: `code` makes the
+ * menu trigger read the language's code instead of its name.
  */
 export function renderLanguageSwitcher(
   props: ElementProps,
   languages?: Languages,
   currentLang?: string,
-  designStyles?: ComponentDesignResolution
+  own: {
+    readonly designStyles?: ComponentDesignResolution
+    readonly triggerLabel?: 'name' | 'code'
+  } = {}
 ): ReactElement {
+  const { designStyles, triggerLabel } = own
   if (!languages) {
     logWarningOnce('language-switcher component requires languages configuration')
     return (
@@ -81,6 +88,7 @@ export function renderLanguageSwitcher(
       currentLang={currentLang}
       attributes={attributes}
       linkPart={linkPart}
+      triggerLabel={triggerLabel}
     />
   )
 }

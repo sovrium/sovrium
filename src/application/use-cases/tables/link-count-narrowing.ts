@@ -66,7 +66,7 @@ const passingCountFilters = (
   Effect.gen(function* () {
     if (link.filters === undefined || keys.length === 0) return new Set(keys)
     const repo = yield* TableRepository
-    const filters = yield* relationalFilterAsOfRead(link.filters, link.relatedTable.fields)
+    const filters = yield* relationalFilterAsOfRead(link.filters, link.relatedTable)
     const rows = yield* repo.listRecords({
       session: reader.session,
       tableName: link.relatedTable.name,

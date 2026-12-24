@@ -18,7 +18,11 @@ export const SECRET_MASK = '***'
  * value-based redaction cannot find them. The header NAMES stay readable.
  */
 const isSecretValuedProp = (identity: ActionIdentity, prop: string): boolean =>
-  identity.type === 'file' && identity.operator === 'upload' && prop === 'headers'
+  (identity.type === 'file' && identity.operator === 'upload' && prop === 'headers') ||
+  // A file's content is never kept in run history, only its metadata ([internal ref] D6).
+  (identity.type === 'computer' && identity.operator === 'write' && prop === 'content') ||
+  // A clipboard text is never kept either: its length is ([internal ref] D6).
+  (identity.type === 'computer' && identity.operator === 'clipboard' && prop === 'text')
 
 const maskValues = (value: unknown): unknown =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -71,6 +75,8 @@ export const maskSecretProps = (
 const SECRET_OUTPUT_KEYS: Readonly<Record<string, readonly string[]>> = {
   'auth/registerOAuthClient': ['clientSecret'],
   'auth/rotateOAuthClientSecret': ['clientSecret'],
+  // The text a file held: later steps read it, run history keeps its metadata only.
+  'computer/read': ['text'],
 }
 
 /** The output keys of `identity`'s action that are secrets. */

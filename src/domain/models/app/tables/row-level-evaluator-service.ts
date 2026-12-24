@@ -33,18 +33,32 @@
  *     value (or one of a list); answered, like a chain, by the ids a
  *     per-request lookup admits (`chainMatches`), never by a text match
  *
+ * On a field holding several values `eq` and `in` match when it holds one of
+ * the values, `neq` when it holds something and none of them
+ * (`row-rule-held-fields-service.ts`).
+ *
  * These are mapped to the table repository's filter operators:
  *   - `eq`  → `equals`
  *   - `neq` → `notEquals`
  *   - `in`  → `in`
  */
 
+import {
+  comparedValuesOf,
+  heldComparisonOf,
+  heldValuesMatch,
+  heldValuesOf,
+  LIST_MEMBER_OPERATOR,
+  LIST_NON_MEMBER_OPERATOR,
+  type HeldComparison,
+} from '@/domain/kernel/matching/held-values'
 import { valueNamesCurrentUser } from '@/domain/models/app/current-user-mention'
 import {
   classifyCurrentUserValue,
   resolveCurrentUserList,
   type CurrentUserValueKind,
 } from '@/domain/models/app/pages/current-user-ref'
+import { LINKED_RECORDS_OPERATOR } from './linked-records-filter-service'
 import {
   chainLeafKey,
   isLookupLeaf,
@@ -52,6 +66,13 @@ import {
   parseRowRuleChain,
 } from './row-rule-chain-service'
 import { exemptsFromRowRule } from './row-rule-exemption-service'
+import {
+  UNKNOWN_HELD_FIELDS,
+  type HeldField,
+  type KnownHeldFields,
+  type WrittenLinks,
+} from './row-rule-held-fields-service'
+import { storedLinksValueOf } from './stored-links-filter-service'
 import type {
   RowLevelPermissions,
   RowLevelPredicate,
@@ -211,12 +232,27 @@ export interface CurrentUserContext {
    */
   readonly chainMatches?: ReadonlyMap<string, readonly unknown[]>
   /**
+   * The fields of the ruled table that hold several values (`withHeldFields`),
+   * each compared by the values it holds. A many-to-many one is judged on a
+   * record by the rows `chainMatches` admits: with no entry it admits no row.
+   * Required, so a door cannot read a rule without naming the ruled table.
+   */
+  readonly heldFields: KnownHeldFields
+  /** The links the write being judged proposes, when a rule is read on a row as it would be written. */
+  readonly writtenLinks?: WrittenLinks
+  /**
    * The values an administrator set on the account (`auth.attributes`), read
    * by `$currentUser.attributes.<name>`. Absent, or a name it does not hold:
    * the reader has no such value, and a rule comparing with it admits no row.
    */
   readonly attributes?: Readonly<Record<string, unknown>>
 }
+
+/**
+ * What is known of a reader before any table is named: no context a rule can be
+ * read with until `withHeldFields` gives it the ruled table.
+ */
+export type ReaderFacts = Omit<CurrentUserContext, 'heldFields'>
 
 /**
  * The context of a visitor with no session, as every door judges her.
@@ -232,7 +268,7 @@ export interface CurrentUserContext {
  * (`readerRowRule` → `none`). A rule naming no one (`status eq published`)
  * still applies to her as written.
  */
-export const signedOutContext = (userId: string, role: string): CurrentUserContext => ({
+export const signedOutContext = (userId: string, role: string): ReaderFacts => ({
   userId,
   email: undefined,
   role,
@@ -355,6 +391,47 @@ export const mapRowLevelOperator = (
   return undefined
 }
 
+/** The operators a projected leaf asks the database with. */
+type RowLevelFilterOperator =
+  | 'equals'
+  | 'notEquals'
+  | 'in'
+  | typeof LIST_MEMBER_OPERATOR
+  | typeof LIST_NON_MEMBER_OPERATOR
+  | typeof LINKED_RECORDS_OPERATOR
+
+/** The several-valued field a leaf compares, and how, or `undefined` for any other leaf. */
+const heldLeafOf = (
+  predicate: RowLevelPredicate,
+  ctx: CurrentUserContext
+): { readonly held: HeldField; readonly comparison: HeldComparison } | undefined => {
+  const held =
+    ctx.heldFields === UNKNOWN_HELD_FIELDS ? undefined : ctx.heldFields.get(predicate.field)
+  const comparison = heldComparisonOf(predicate.operator)
+  return held === undefined || comparison === undefined ? undefined : { held, comparison }
+}
+
+/**
+ * A leaf comparing a field that holds several values, as the SQL list asks it:
+ * a membership test of its list column, or its links as stored. `undefined`
+ * (no row visible) when its value does not resolve for this reader.
+ */
+const projectHeldLeaf = (
+  predicate: RowLevelPredicate,
+  { held, comparison }: NonNullable<ReturnType<typeof heldLeafOf>>,
+  ctx: CurrentUserContext
+): RowLevelLeafClause | undefined => {
+  const values = comparedValuesOf(resolvePredicateValue(predicate.value, ctx))
+  if (values === undefined) return undefined
+  const { field } = predicate
+  if (held.kind === 'links') {
+    const value = storedLinksValueOf(held.ends, predicate.operator, values)
+    return { field, operator: LINKED_RECORDS_OPERATOR, value }
+  }
+  const operator = comparison === 'any' ? LIST_MEMBER_OPERATOR : LIST_NON_MEMBER_OPERATOR
+  return { field, operator, value: values }
+}
+
 /**
  * Project a row-level predicate into a single `QueryFilter` clause that
  * the table repository can append (AND) to its WHERE clause.
@@ -367,14 +444,11 @@ export const mapRowLevelOperator = (
 export const projectPredicateToFilter = (
   predicate: RowLevelPredicate,
   ctx: CurrentUserContext
-):
-  | {
-      readonly field: string
-      readonly operator: 'equals' | 'notEquals' | 'in'
-      readonly value: unknown
-    }
-  | undefined => {
+): RowLevelLeafClause | undefined => {
   if (isLookupLeaf(predicate)) return projectLookupLeaf(predicate, ctx)
+  const heldLeaf = heldLeafOf(predicate, ctx)
+  if (heldLeaf !== undefined) return projectHeldLeaf(predicate, heldLeaf, ctx)
+  if (ctx.heldFields === UNKNOWN_HELD_FIELDS) return undefined
   const op = mapRowLevelOperator(predicate.operator)
   if (!op) return undefined
 
@@ -399,7 +473,7 @@ export const projectPredicateToFilter = (
 /** A single SQL filter leaf clause projected from a predicate triple. */
 export interface RowLevelLeafClause {
   readonly field: string
-  readonly operator: 'equals' | 'notEquals' | 'in'
+  readonly operator: RowLevelFilterOperator
   readonly value: unknown
 }
 
@@ -490,6 +564,48 @@ const evaluateLookupLeaf = (
 }
 
 /**
+ * A leaf comparing a many-to-many field against one record: the record is one
+ * of the rows the leaf's lookup admitted. On a row as a write would leave it,
+ * the links the write names are judged with it: alone when they are the whole
+ * set, laid over the stored verdict when the write adds them.
+ */
+const evaluateLinksLeaf = (
+  record: Readonly<Record<string, unknown>>,
+  leaf: {
+    readonly predicate: RowLevelPredicate
+    readonly comparison: HeldComparison
+    readonly values: readonly string[]
+  },
+  ctx: CurrentUserContext
+): boolean => {
+  const { predicate, comparison, values } = leaf
+  const admitted = ctx.chainMatches?.get(chainLeafKey(predicate)) ?? []
+  const stored = compareValues('in', record['id'], admitted as ResolvedPredicateValue)
+  const { sent, replaces } = ctx.writtenLinks ?? { sent: {}, replaces: false }
+  const links = sent[predicate.field]
+  if (links === undefined) return stored
+  const linksPass = heldValuesMatch(links, comparison, values)
+  if (replaces) return linksPass
+  // An empty list clears the field: no link is left for the rule to match.
+  if (heldValuesOf(links).length === 0) return false
+  return comparison === 'any' ? stored || linksPass : stored && linksPass
+}
+
+/** A leaf comparing a field that holds several values, against one record. */
+const evaluateHeldLeaf = (
+  record: Readonly<Record<string, unknown>>,
+  predicate: RowLevelPredicate,
+  { held, comparison }: NonNullable<ReturnType<typeof heldLeafOf>>,
+  ctx: CurrentUserContext
+): boolean => {
+  const values = comparedValuesOf(resolvePredicateValue(predicate.value, ctx))
+  if (values === undefined) return false
+  return held.kind === 'links'
+    ? evaluateLinksLeaf(record, { predicate, comparison, values }, ctx)
+    : heldValuesMatch(record[predicate.field], comparison, values)
+}
+
+/**
  * Evaluate a single `field/operator/value` triple against a record (base
  * case of {@link evaluateRecordAgainstPredicate}).
  */
@@ -499,6 +615,9 @@ const evaluateTriple = (
   ctx: CurrentUserContext
 ): boolean => {
   if (isLookupLeaf(predicate)) return evaluateLookupLeaf(record, predicate, ctx)
+  const heldLeaf = heldLeafOf(predicate, ctx)
+  if (heldLeaf !== undefined) return evaluateHeldLeaf(record, predicate, heldLeaf, ctx)
+  if (ctx.heldFields === UNKNOWN_HELD_FIELDS) return false
   const resolved = resolvePredicateValue(predicate.value, ctx)
   if (resolved === undefined) return false
 
@@ -517,7 +636,8 @@ const evaluateTriple = (
  *    resolved predicate value using the operator semantics. An empty value
  *    (`null`) or a field the record does not have (`undefined`) satisfies no
  *    operator — not `eq`, not `in`, and not `neq` either — as the records list
- *    answers the same rule in SQL, where `NULL <> 'draft'` is not true.
+ *    answers the same rule in SQL, where `NULL <> 'draft'` is not true. A field
+ *    holding several values is compared by the values it holds.
  *  - composite group: recurses over `conditions`, combining with `every`
  *    (logic `'and'`, the default) or `some` (logic `'or'`).
  */

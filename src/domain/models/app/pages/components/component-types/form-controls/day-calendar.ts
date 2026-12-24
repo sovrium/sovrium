@@ -49,6 +49,17 @@ const weekday = Schema.Finite.annotate({
   description: 'A weekday: 0 is Sunday, 1 is Monday, … 6 is Saturday.',
 }).pipe(Schema.check(Schema.isInt()), Schema.check(Schema.isBetween({ minimum: 0, maximum: 6 })))
 
+/**
+ * The first column of a day grid. One vocabulary for every grid the engine
+ * draws (`calendar`, `date-picker` in both modes, `date-range-picker`), so an
+ * app whose weeks start on Monday says it the same way on each of them.
+ */
+export const WeekStartsOnSchema = weekday.annotate({
+  title: 'Week Starts On',
+  description:
+    'The first column: 0 is Sunday, 1 is Monday. Without it, the page language decides (Monday in French, Sunday in American English).',
+})
+
 export const dayCalendarFields = {
   ...coreFields,
   ...visibilityFields,
@@ -122,13 +133,7 @@ export const dayCalendarFields = {
       description: "'label' prints the month and year; 'dropdown' lets the reader pick them.",
     })
   ),
-  weekStartsOn: Schema.optional(
-    weekday.annotate({
-      title: 'Week Starts On',
-      description:
-        'The first column: 0 is Sunday, 1 is Monday. Without it, the page language decides (Monday in French, Sunday in American English).',
-    })
-  ),
+  weekStartsOn: Schema.optional(WeekStartsOnSchema),
   name: Schema.optional(
     Schema.String.annotate({
       title: 'Name',

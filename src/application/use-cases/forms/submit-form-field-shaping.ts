@@ -5,7 +5,12 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { NOW_TOKEN, resolveNowToken } from '@/domain/kernel/time/now-token'
+import {
+  NOW_TOKEN,
+  nowTokenColumnsOf,
+  resolveNowToken,
+  type NowTokenColumn,
+} from '@/domain/kernel/time/now-token'
 import { collectFieldsInHiddenGroups } from '@/domain/models/app/forms/field-groups-flow'
 import { colourColumnsOf } from '@/domain/models/app/forms/form-colour-answer-service'
 import {
@@ -22,7 +27,11 @@ import {
   geolocationPoint,
   placeColumnsOf,
 } from '@/domain/models/app/forms/form-place-answer-service'
+import { foldRepeatRows } from '@/domain/models/app/forms/form-repeat-service'
 import { collectFieldsInSkippedSteps } from '@/domain/models/app/forms/multi-step-flow'
+import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
+import { serverNow } from '@/domain/models/process-env/dev-clock'
+import { instanceZoneId } from '@/domain/models/process-env/timezone'
 import type { App } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
 
@@ -113,9 +122,36 @@ export const applyMapping = (
 }
 
 /**
+ * The moment a submission is taken at, as a `$now` default reads it: the
+ * engine clock (`SOVRIUM_DEV_CLOCK` on a development server), the instance
+ * zone (`SOVRIUM_TIMEZONE`) and the bound table's columns, keyed by name.
+ */
+export interface SubmitMoment {
+  readonly now: Readonly<Date>
+  readonly zone: string
+  readonly columns: Readonly<Record<string, NowTokenColumn>>
+}
+
+/** The moment a `$now` default is taken at: the engine clock, the instance zone, the bound columns. */
+const submitMomentOf = (
+  app: Readonly<App>,
+  form: Readonly<Form>,
+  env: Readonly<Record<string, string | undefined>>
+): SubmitMoment => ({
+  now: serverNow(env),
+  zone: instanceZoneId(env),
+  columns: nowTokenColumnsOf(
+    findTableByName(app.tables, form.submitTo.table)?.fields ?? [],
+    form.submitTo.mapping
+  ),
+})
+
+/**
  * Resolve a form-field `defaultValue` against a request context. Supports:
  * - `$query.{name}` — URL search-string parameter (string-typed)
- * - `$now` — ISO-8601 timestamp captured at submit time
+ * - `$now` — the engine clock's instant at submit time, written as the field's
+ *   column reads it: a `date` column takes its day in its zone, else the
+ *   instance's (`resolveNowToken`, shared with the render-time prefill)
  * - any other literal value — passed through as-is
  *
  * Returns `undefined` when the reference cannot be resolved (e.g. the query
@@ -133,10 +169,12 @@ export const applyMapping = (
  */
 const resolveDefaultValue = (
   value: string | number | boolean,
-  query: Readonly<Record<string, string>>
+  query: Readonly<Record<string, string>>,
+  moment: SubmitMoment,
+  column: NowTokenColumn | undefined
 ): string | number | boolean | undefined => {
   if (typeof value !== 'string') return value
-  if (value === NOW_TOKEN) return resolveNowToken(new Date())
+  if (value === NOW_TOKEN) return resolveNowToken(moment.now, column, moment.zone)
   const queryMatch = /^\$query\.([a-zA-Z_][a-zA-Z0-9_]*)$/.exec(value)
   if (queryMatch) {
     const key = queryMatch[1]
@@ -182,10 +220,12 @@ export const applyFieldDefaults = (
   {
     query,
     clocks,
+    moment,
     hiddenOverlay = 'always',
   }: {
     readonly query: Readonly<Record<string, string>>
     readonly clocks: ReadonlyArray<string>
+    readonly moment: SubmitMoment
     readonly hiddenOverlay?: HiddenDefaultOverlay | undefined
   }
 ): Readonly<Record<string, unknown>> => {
@@ -204,13 +244,40 @@ export const applyFieldDefaults = (
       // (`submit-form-lookup-defaults.ts`); a visible field's starts the form
       // on its row, and what the submitter sends is what is kept.
       if (typeof field.defaultValue === 'object') return acc
-      const resolved = resolveDefaultValue(field.defaultValue, query)
+      const resolved = resolveDefaultValue(
+        field.defaultValue,
+        query,
+        moment,
+        moment.columns[identifier]
+      )
       if (resolved === undefined) return acc
       return { ...acc, [identifier]: resolved }
     },
     { ...data }
   )
 }
+
+/**
+ * The posted answers, a repeating group's rows read as one list, with the
+ * form's defaults overlaid: a `$now` default reads the engine clock of `env`
+ * (`SOVRIUM_DEV_CLOCK` on a development server), its day counted in the
+ * instance zone for a `date` column.
+ */
+export const answersWithDefaults = (
+  app: Readonly<App>,
+  form: Readonly<Form>,
+  body: Readonly<Record<string, unknown>>,
+  {
+    env,
+    ...options
+  }: Omit<Parameters<typeof applyFieldDefaults>[2], 'moment'> & {
+    readonly env: Readonly<Record<string, string | undefined>>
+  }
+): Readonly<Record<string, unknown>> =>
+  applyFieldDefaults(foldRepeatRows(form, body), form, {
+    ...options,
+    moment: submitMomentOf(app, form, env),
+  })
 
 /**
  * The answers less every value for a field the form declares but does not

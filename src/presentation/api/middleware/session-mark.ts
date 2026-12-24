@@ -242,6 +242,14 @@ export function pageMarkOf(cookieHeader: string | undefined, secret: Buffer): st
   return tokens.length === 0 ? '' : marksOfTokens([...new Set(tokens)].toSorted(), secret)
 }
 
+/**
+ * The mark of the session this request carries, `''` when it carries none: the
+ * mark a page drawn for this request names, so a later request can be checked
+ * against the session a page was drawn for.
+ */
+export const requestSessionMark = (c: Context): string =>
+  pageMarkOf(c.req.header('cookie'), defaultMarkSecret(c))
+
 /** The directive that lets a shared cache keep an answer. */
 const SHARED = /\bpublic\b/i
 

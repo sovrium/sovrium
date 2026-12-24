@@ -116,9 +116,16 @@ export const isTrustedFinalUrl = (url: string): boolean => {
   return parsed !== undefined && (parsed.protocol === 'https:' || isLoopbackHost(parsed.host))
 }
 
+/** The GitHub repository Sovrium is released from: its releases and its security advisories. */
+export const SOVRIUM_GITHUB_REPO = 'sovrium/sovrium'
+
 /** The URL of one asset of the release `version`, served by `host`. */
 export const releaseAssetUrlOn = (host: string, version: string, file: string): string =>
-  `${originFor(host)}/sovrium/sovrium/releases/download/v${version}/${file}`
+  `${originFor(host)}/${SOVRIUM_GITHUB_REPO}/releases/download/v${version}/${file}`
+
+/** The version a `releases/download/v<version>/…` URL names (the inverse of {@link releaseAssetUrlOn}), or undefined. */
+export const versionFromReleaseUrl = (url: string): string | undefined =>
+  /\/releases\/download\/v(\d+\.\d+\.\d+[^/]*)\//.exec(url)?.[1]
 
 /**
  * How long a release download may go without progress before it is abandoned.

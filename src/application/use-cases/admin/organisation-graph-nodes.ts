@@ -16,6 +16,7 @@
  * every edge endpoint drawable.
  */
 
+import { countNoun } from '@/application/use-cases/admin/count-nouns'
 import {
   OPEN_NODE_ID,
   ROLE_NODE_PREFIX,
@@ -84,12 +85,16 @@ export const resourceNodes = (
     ...(target.detail === undefined ? {} : { detail: target.detail }),
   }))
 
-export const personNodes = (rows: readonly DirectoryUserRow[]): readonly ProjectedNode[] =>
+/** A person, by name, their role read as the console names it (« Admin », « Membre »). */
+export const personNodes = (
+  rows: readonly DirectoryUserRow[],
+  labels: ConsoleLabels
+): readonly ProjectedNode[] =>
   rows.map((row) => ({
     id: personNodeId(row.id),
     kind: 'person' as const,
     label: principalLabel(row),
-    detail: principalRole(row),
+    detail: labels.role(principalRole(row)),
   }))
 
 // ─── Vocabulary closure ─────────────────────────────────────────────────────
@@ -175,18 +180,20 @@ export const teamNodes = (
   app: App,
   memberships: readonly OrganizationTeamMembershipRecord[],
   edges: readonly AdminOrganisationGraphEdge[],
-  labels: ConsoleLabels
+  reader: { readonly labels: ConsoleLabels; readonly language: ConsoleLanguage }
 ): readonly ProjectedNode[] =>
   teamNamesOf(app, memberships, edges).map((name) => {
     const members = memberships.filter((membership) => membership.teamName === name).length
     return {
       id: teamNodeId(name),
       kind: 'team' as const,
-      label: labels.group(name),
+      label: reader.labels.group(name),
       // Omitted at zero rather than rendered as "0 members": `detail` may never
       // be the empty string, so absence has exactly one spelling and a count
       // that is not there is not a count of nothing.
-      ...(members === 0 ? {} : { detail: members === 1 ? '1 member' : `${members} members` }),
+      ...(members === 0
+        ? {}
+        : { detail: `${String(members)} ${countNoun('member', members, reader.language)}` }),
     }
   })
 
@@ -220,10 +227,17 @@ export const openNodes = (
  */
 export const agentNodes = (
   agents: readonly AppAgent[],
+  labels: ConsoleLabels,
   language: ConsoleLanguage
 ): readonly ProjectedNode[] =>
   agents.flatMap((agent) => [
-    { id: agentNodeId(agent.name), kind: 'agent' as const, label: agent.name, detail: agent.role },
+    {
+      id: agentNodeId(agent.name),
+      kind: 'agent' as const,
+      label: agent.name,
+      // The role the agent acts as, named as a person's is.
+      detail: labels.role(agent.role),
+    },
     {
       id: agentResourceNodeId(agent.name),
       kind: 'agent-resource' as const,

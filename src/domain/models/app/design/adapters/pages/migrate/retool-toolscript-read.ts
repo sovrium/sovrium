@@ -245,9 +245,10 @@ export const readToolScript = (source: string, limits: RsxLimits = RSX_LIMITS): 
   const tokens = [...source.matchAll(TOKEN)]
   // The tokens are sticky, so together they cover the file from its first
   // character. When they stop short, the expression gave up on a lexeme too
-  // large for the engine (an attribute string of a few hundred thousand
-  // characters): the rest of the file was never read, and is refused rather
-  // than taken as empty.
+  // large for the engine (on Bun 1.5, an attribute string of 8 to 10 million
+  // characters, so only past a raised `maxLength`; Bun 1.4 gave up near a
+  // million): the rest of the file was never read, and is refused rather than
+  // taken as empty.
   const last = tokens.at(-1)
   const read = last === undefined ? 0 : (last.index ?? 0) + last[0].length
   if (read !== source.length) {

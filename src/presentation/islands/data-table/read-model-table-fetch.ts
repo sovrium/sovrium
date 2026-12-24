@@ -70,9 +70,10 @@ export const readModelPageOf =
 /** Read one page of a read model, in the page's batch of reads. */
 export async function runReadModelFetch(
   q: ResolvedQuery,
-  system: DataTableSystemSource
+  system: DataTableSystemSource,
+  signal: AbortSignal
 ): Promise<DataTableFetchResult> {
-  const res = await systemReadDoor(system.endpoint)!(readModelPageAddress(q, system))
+  const res = await systemReadDoor(system.endpoint)!(readModelPageAddress(q, system), signal)
   if (!res.ok) {
     throw new Error(`The server refused this request (${res.status}).`, {
       cause: await failedReadCause(res),

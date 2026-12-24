@@ -18,14 +18,20 @@
 
 import { sendPress } from '../runtime/automation-press-headers'
 import { substituteRecordInBody, substituteResponse } from '../runtime/fetch-action-substitution'
+import type { ActionToast } from '../runtime/toast'
 import type { AutomationAction } from '@/domain/models/app/pages/components/action-operations'
 
-type OutcomeSlot = { readonly toast?: { readonly message?: string; readonly variant?: string } }
+type OutcomeSlot = { readonly toast?: ActionToast }
 
 /** The sheet's automation action, with the server's words for a run that goes on. */
 export type DrawerAutomationAction = AutomationAction & { readonly startedMessage?: string }
 
-type ToastRenderer = (message: string, variant?: string) => void
+type ToastRenderer = (
+  message: string,
+  variant?: string,
+  duration?: number,
+  controls?: ActionToast
+) => void
 
 /** What the sheet knows of the control pressed: its table, the record's id and the control id. */
 interface DrawerPress {
@@ -52,8 +58,9 @@ const pressReferenceOf = (press: DrawerPress | undefined) => {
 const sayOf =
   (renderToast: ToastRenderer, body: unknown) =>
   (slot: OutcomeSlot | undefined): void => {
-    const message = slot?.toast?.message
-    if (message) renderToast(substituteResponse(message, body), slot?.toast?.variant)
+    const toast = slot?.toast
+    if (toast?.message)
+      renderToast(substituteResponse(toast.message, body), toast.variant, toast.duration, toast)
   }
 
 /**

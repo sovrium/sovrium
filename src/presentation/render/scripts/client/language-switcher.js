@@ -383,21 +383,20 @@
     }
   }
 
-  /**
-   * Updates the language switcher UI to reflect current language
-   * Finds the label for currentLanguage and updates DOM element
-   * Also updates the HTML dir attribute for RTL/LTR text direction
-   */
+  /** Shows the current language on the switcher, and sets the page's text direction. */
   function updateUI() {
     const currentLang = languagesConfig.supported.find((lang) => lang.code === currentLanguage)
     const label = currentLang?.label || currentLanguage
     // Use full locale for language-code display (e.g., 'en-US', 'fr-FR')
     const locale = currentLang?.locale || currentLanguage
 
-    // Only update if text content differs from current value to avoid duplication
-    if (currentLanguageEl && currentLanguageEl.textContent !== label) {
-      currentLanguageEl.textContent = label
+    // A trigger drawn to read the code keeps it, named code then label as the server named it.
+    const readsCode = currentLanguageEl?.dataset.triggerLabel
+    const shown = readsCode ? currentLanguage.toUpperCase() : label
+    if (currentLanguageEl && currentLanguageEl.textContent !== shown) {
+      currentLanguageEl.textContent = shown
     }
+    if (readsCode) menuTrigger?.setAttribute('aria-label', `${shown} ${label}`)
 
     if (languageCodeEl && languageCodeEl.textContent !== locale) {
       languageCodeEl.textContent = locale

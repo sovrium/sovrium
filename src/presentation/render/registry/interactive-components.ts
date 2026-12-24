@@ -24,6 +24,7 @@ import {
 import * as Renderers from '../elements'
 import { overlayButtonSchemaFallbacks } from '../elements/button-action-builders'
 import { pageLocaleOf } from '../i18n/page-locale'
+import { pageWeekStartOf } from '../i18n/page-week-start'
 import { alertComponent } from './alert-component'
 import { defaultBadge } from './badge-default-component'
 import { withSizeAndIcon } from './button-icon-parts'
@@ -42,6 +43,7 @@ import {
 import { resolveInterpreterStringOverrides } from './island-child-label'
 import { linkComponent } from './link-component'
 import { searchShellComponents } from './search-shell-components'
+import { timePickerComponent } from './time-picker-component'
 import type { ComponentRegistry, ComponentRenderer } from './component-dispatch-config'
 import type { ComponentOfType } from '@/domain/models/app/pages/components'
 
@@ -207,26 +209,7 @@ export const interactiveComponents: ComponentRegistry = {
   // schema-author intent (top-level `timeFormat`, `min`, `max`, `step`, …)
   // into the native attribute set; no React island is required.
 
-  'time-picker': ({ elementProps, component, rawProps }) => {
-    // `timeFormat`, `minTime`, `maxTime`, `minuteStep` are top-level schema
-    // fields per `time-picker.ts` (siblings of `props`). `minuteStep` is
-    // expressed in MINUTES at the schema layer; the native HTML5 `<input
-    // type="time">` `step` attribute is in SECONDS, so we multiply by 60.
-    const timeFormat = component?.timeFormat
-    const minTime = component?.minTime
-    const maxTime = component?.maxTime
-    const minuteStep = component?.minuteStep
-    const label = rawProps?.['label'] as string | undefined
-    const stepSeconds = typeof minuteStep === 'number' ? minuteStep * 60 : undefined
-    return Renderers.renderTimePicker({
-      props: elementProps,
-      label,
-      timeFormat,
-      minTime,
-      maxTime,
-      stepSeconds,
-    })
-  },
+  'time-picker': timePickerComponent,
 
   'date-picker': ({ elementProps, component, rawProps, currentLang, languages }) => {
     // `dateFormat`, `minDate`, `maxDate`, `datePickerMode` are top-level schema fields
@@ -234,6 +217,7 @@ export const interactiveComponents: ComponentRegistry = {
     // so the SSR placeholder is a button shaped like the hydrated trigger.
     const declared: Partial<ComponentOfType<'date-picker'>> = component ?? {}
     const { dateFormat, minDate, maxDate, datePickerMode } = declared
+    const locale = pageLocaleOf(currentLang, languages)
     const label = rawProps?.['label'] as string | undefined
     const placeholder = rawProps?.['placeholder'] as string | undefined
     const disabled = rawProps?.['disabled'] as boolean | undefined
@@ -248,7 +232,8 @@ export const interactiveComponents: ComponentRegistry = {
       datePickerMode,
       disabled,
       name,
-      locale: pageLocaleOf(currentLang, languages),
+      locale,
+      weekStartsOn: pageWeekStartOf(declared.weekStartsOn, locale),
       uiStrings: resolveInterpreterStringOverrides(['datePicker.'], currentLang, languages),
     }
     const pick = resolveInterpreterString('datePicker.pick', currentLang, languages)
@@ -256,8 +241,8 @@ export const interactiveComponents: ComponentRegistry = {
       props: elementProps,
       islandProps,
       label,
-      // The server-drawn trigger with no label reads the picker's own word, in the page language.
-      placeholder: placeholder ?? (label ? undefined : pick),
+      // With no placeholder, the server-drawn trigger reads the picker's own word, in the page language.
+      placeholder: placeholder || pick,
       disabled,
       // The design-system console's `open` state cell. Drawn from
       // the island's own `DatePickerPopup`, without the island marker and
@@ -411,8 +396,13 @@ export const interactiveComponents: ComponentRegistry = {
     return Renderers.renderCustomHTML(elementProps, content)
   },
 
-  'language-switcher': ({ elementProps, languages, currentLang, designStyles }) =>
-    Renderers.renderLanguageSwitcher(elementProps, languages, currentLang, designStyles),
+  'language-switcher': ({ elementProps, component, languages, currentLang, designStyles }) => {
+    const declared: Partial<ComponentOfType<'language-switcher'>> = component ?? {}
+    return Renderers.renderLanguageSwitcher(elementProps, languages, currentLang, {
+      designStyles,
+      triggerLabel: declared.triggerLabel,
+    })
+  },
 
   // `search-input` / page-scoped `search-input` — the static SSR search shells. Both read
   // top-level schema fields (siblings of `props`); extracted to a sibling

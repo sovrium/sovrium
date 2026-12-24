@@ -20,8 +20,11 @@ import {
   runDetailSchema,
   triggerAcceptedResponseSchema,
   triggerResponseSchema,
+  webhookAcceptedResponseSchema,
   webhookDeduplicatedResponseSchema,
   webhookDefaultResponseSchema,
+  webhookHeldResponseSchema,
+  webhookImmediateResponseSchema,
 } from '@/domain/models/api/automations'
 import { errorResponseSchema } from '@/domain/models/api/error'
 import {
@@ -63,10 +66,12 @@ const routes: readonly RouteSpec[] = [
         'Synchronous run: the run id and status. A `webhook/response` action or `trigger.response` replaces this body with the one it declares. A duplicate of a recent request is dropped and answers `deduplicated: true`, naming no run.'
       ),
       202: effectJsonResponse(
-        Schema.Struct({
-          id: Schema.String,
-        }),
-        'Accepted for asynchronous processing'
+        Schema.Union([
+          webhookAcceptedResponseSchema,
+          webhookImmediateResponseSchema,
+          webhookHeldResponseSchema,
+        ]),
+        'Accepted: with `respondImmediately`, the run id at once; otherwise the run id and status (`queued` or `running`) when the run had not ended within the request budget, or `held` when flood protection holds the start. Read the run at GET /api/automations/runs/{id}'
       ),
       400: errorResponse('Invalid request or validation failed'),
       401: errorResponse('Unauthorized'),

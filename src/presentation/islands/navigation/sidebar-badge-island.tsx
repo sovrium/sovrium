@@ -108,11 +108,13 @@ function useBadgeCount(endpoint: string | undefined, valuePath: string): number 
   useEffect(() => {
     if (endpoint === undefined) return
     let live = true
+    // Its first read stops with the badge: a page left before the count came asks for nothing more.
+    const stop = new AbortController()
     const take = (value: number | undefined): void => {
       // A failed re-read keeps the count shown: only a fresh figure replaces it.
       if (live && value !== undefined) setCount(value)
     }
-    void fetchCount(fetchCoalesced, endpoint, valuePath).then(take)
+    void fetchCount((url) => fetchCoalesced(url, stop.signal), endpoint, valuePath).then(take)
     // A records address names the table it counts; any other names none.
     const table = /^\/api\/tables\/([^/?#]+)/.exec(endpoint)?.[1]
     const figure: DerivedRead = {
@@ -122,6 +124,7 @@ function useBadgeCount(endpoint: string | undefined, valuePath: string): number 
     derivedReads.add(figure)
     return () => {
       live = false
+      stop.abort()
       derivedReads.delete(figure)
     }
   }, [endpoint, valuePath])

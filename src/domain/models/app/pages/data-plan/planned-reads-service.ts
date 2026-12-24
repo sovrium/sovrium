@@ -17,6 +17,7 @@ import {
   sortParam,
   summaryAggregateParam,
 } from '@/domain/models/api/tables/records-read-query'
+import { boardCountsQuery } from './board-counts-service'
 import {
   isReadModelEndpoint,
   readModelSystemSource,
@@ -28,6 +29,12 @@ import type {
   DataTableSummaryItem,
 } from '@/domain/models/app/pages/components/component-types/data/table/schema'
 import type { DataFilter, DataSort } from '@/domain/models/app/pages/components/data-source'
+
+/**
+ * How many reads one page runs at once: its planned reads, and the reads of the
+ * sections the server draws from a source. The next starts when one is answered.
+ */
+export const PAGE_DATA_PLAN_WIDTH = 6
 
 /**
  * The page data plan's cases: for each island that reads at mount, the one GET
@@ -310,13 +317,21 @@ function planChartAggregateRead(inputs: PlannedChartInputs): PlannedRead | undef
 /** What a board is handed that its first read depends on. */
 export interface PlannedBoardInputs {
   readonly dataSource?: PlannedBinding
+  /** Its column axis: what each column's badge counts, server-side. */
+  readonly kanbanGroupBy?: unknown
+  /** Its lane axis, when it has one. */
+  readonly swimlanes?: unknown
+  /** The column field's declared options: without them its columns are bounded. */
+  readonly columnOptions?: unknown
 }
 
 /**
  * A board's cards: the first page of its table's records route (or of the view
  * it is bound to), every card at once, as the largest page the API serves, in
- * its binding's sort and filter. Not planned when a control it is bound to or
- * a system endpoint decides its question.
+ * its binding's sort and filter. Over its table, the read also asks the
+ * database to count each column (`groupBy`), so a badge is the number of
+ * records of its column the reader may read, never the cards held. Not planned
+ * when a control it is bound to or a system endpoint decides its question.
  */
 export function planBoardRead(inputs: PlannedBoardInputs): PlannedRead | undefined {
   return planReadModelRows(inputs.dataSource, 'kanban') ?? planTableBoardRead(inputs)
@@ -334,6 +349,8 @@ function planTableBoardRead(inputs: PlannedBoardInputs): PlannedRead | undefined
     limit: String(MAX_PAGE_SIZE),
     ...param('sort', sortParam(binding?.sort)),
     ...param('filter', gridFilterParam(binding?.filter)),
+    // A view groups by its own declaration: its columns count the cards it answers.
+    ...(view === undefined ? boardCountsQuery(inputs) : undefined),
     ...fieldsQuery(binding),
   })
 }

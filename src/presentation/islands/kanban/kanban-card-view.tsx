@@ -19,6 +19,7 @@ import {
 import { lockedOnRecord } from '@/presentation/design/locks-verdict'
 import {
   resolveCardActivation,
+  resolveCardCurrent,
   resolveCardColors,
   resolveCoverImage,
   resolveDataColor,
@@ -49,6 +50,7 @@ interface CardData {
   readonly dataColor?: string
   readonly cardColors?: OptionChipColors
   readonly coverImageSrc?: string
+  readonly current?: 'page' | undefined
 }
 
 /**
@@ -99,6 +101,7 @@ function resolveCardData(
   if (!card) return {}
   return {
     activate: resolveCardActivation(card.onClick, record, table),
+    current: resolveCardCurrent(card.onClick, record),
     dataColor: resolveDataColor(card, record),
     cardColors: resolveCardColors(card, record, colorFieldColors),
     coverImageSrc: resolveCoverImage(card, record),
@@ -117,12 +120,13 @@ function resolveCardData(
 function buildCardClassName(
   clickable: boolean,
   draggableEnabled: boolean,
-  isDragging: boolean
+  isDragging: boolean,
+  partClass = ''
 ): string {
   const navClass = clickable ? KANBAN_CLICKABLE_CARD_CLASSES : ''
   const dragClass = draggableEnabled ? 'cursor-grab active:cursor-grabbing' : ''
   const ghostClass = isDragging ? computeKanbanDragGhostClasses() : ''
-  return `${computeKanbanCardClasses()} ${navClass} ${dragClass} ${ghostClass}`
+  return `${computeKanbanCardClasses()} ${navClass} ${dragClass} ${ghostClass} ${partClass}`
 }
 
 /**
@@ -191,6 +195,10 @@ interface CardWrapperProps {
   readonly style: CSSProperties
   readonly onClick: (() => void) | undefined
   readonly onKeyDown: ((e: KeyboardEvent<HTMLDivElement>) => void) | undefined
+  /** `'page'` when the card opens the page being read, which the entry's `current` state styles. */
+  readonly current: 'page' | undefined
+  /** The design entry's `card` part, resolved server-side. */
+  readonly partClass: string | undefined
   readonly children: ReactNode
 }
 
@@ -220,6 +228,8 @@ function CardWrapper({
   style,
   onClick,
   onKeyDown,
+  current,
+  partClass,
   children,
 }: CardWrapperProps): ReactElement {
   const navigateProps = clickable ? { role: 'button', tabIndex: 0 } : {}
@@ -251,7 +261,8 @@ function CardWrapper({
       onClick={onClick}
       onKeyDown={keyDownHandler}
       {...navigateProps}
-      className={buildCardClassName(clickable, draggableEnabled, isDragging)}
+      aria-current={current}
+      className={buildCardClassName(clickable, draggableEnabled, isDragging, partClass)}
     >
       <CardStripe colors={cardColors} />
       {children}
@@ -339,6 +350,8 @@ export function KanbanCardView({
       style={style}
       onClick={onClick}
       onKeyDown={onKeyDown}
+      current={data.current}
+      partClass={format.cardClass}
     >
       {renderCardContent(card, record, coverImageSrc)}
     </CardWrapper>

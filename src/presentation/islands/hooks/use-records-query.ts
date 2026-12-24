@@ -11,7 +11,6 @@ import {
   toApiConditions,
   buildSortParam,
   RECORDS_PAGE_SIZE,
-  retryUnlessAnswered,
   fetchTableRecords,
   tablePageAddress,
   tablePageOf,
@@ -143,6 +142,12 @@ export interface PageRequest {
   /** Params a shared-filter publisher contributes beside the filter. */
   readonly extraParams: Readonly<Record<string, string>>
   readonly pageSize: number
+  /**
+   * TanStack's signal for the read in progress, aborted when the view no longer
+   * wants its answer (a new filter, a write read again): every page it sends
+   * is cancelled with it. Never part of the cache key.
+   */
+  readonly signal?: AbortSignal | undefined
 }
 
 /**
@@ -214,24 +219,22 @@ export const buildPageQueryKey = (prefix: string, request: PageRequest): readonl
         request.extraParams,
       ]
 
-/** Fetch page `pageIndex` from whichever binding the request names. */
+/** Fetch page `pageIndex` from whichever binding the request names, until its `signal` aborts. */
 export const fetchRecordsPage = (request: PageRequest, pageIndex: number): Promise<FetchResult> => {
-  const { system, table, view, sortParam, filterParam, extraParams, pageSize } = request
+  const { system, table, sortParam, pageSize } = request
   if (system && readsWholeEnvelope({ ...request, system }, pageIndex)) {
     return fetchWholeEnvelope(system)
   }
   // System source: fetch the read endpoint and normalize its rows envelope.
-  if (system) return fetchSystemEndpoint({ system, pagination: { pageIndex, pageSize }, sortParam })
+  if (system) {
+    return fetchSystemEndpoint(
+      { system, pagination: { pageIndex, pageSize }, sortParam },
+      request.signal
+    )
+  }
   if (!table) return Promise.resolve({ records: [], total: 0 })
-  return fetchTableRecords({
-    table,
-    view,
-    sortParam,
-    filterParam,
-    extraParams,
-    pageIndex,
-    pageSize,
-  })
+  // The request whole, its `signal` with it: spelling each field out again costs every island.
+  return fetchTableRecords({ ...request, table, pageIndex })
 }
 
 /**
@@ -283,8 +286,23 @@ export const recordsQueryKey = (
 ): readonly unknown[] =>
   buildPageQueryKey(`${keyPrefix}-records`, recordsRequest(dataSource, shared, bounded))
 
-/** A view's own reader of its request, in place of the first page (a calendar's every page). */
+/**
+ * A view's own reader of its request, in place of the first page (a timeline's
+ * bounded window, a calendar's period). Its request carries the read's
+ * `signal`, aborted when the answer is no longer wanted: a new filter moves
+ * the view to another question, a write reads it again.
+ */
 export type PageReader = (request: PageRequest) => Promise<FetchResult>
+
+/**
+ * The query function of a records read: the view's own reader, else the first
+ * page, its request carrying TanStack's `signal`, so a read the view no longer
+ * wants is cancelled rather than finished into a stale answer.
+ */
+export const recordsQueryFn =
+  (request: PageRequest, read: PageReader | undefined) =>
+  ({ signal }: { readonly signal?: AbortSignal }): Promise<FetchResult> =>
+    (read ?? ((first: PageRequest) => fetchRecordsPage(first, 0)))({ ...request, signal })
 
 export function useRecordsQuery(
   keyPrefix: string,
@@ -301,8 +319,7 @@ export function useRecordsQuery(
     // Held until a bound channel has been read, so the first request is the
     // filtered one rather than everything followed by a re-fetch.
     enabled: isBound(request) && shared.ready,
-    retry: retryUnlessAnswered,
-    queryFn: (): Promise<FetchResult> => (read ? read(request) : fetchRecordsPage(request, 0)),
+    queryFn: recordsQueryFn(request, read),
     // The page's data block answers the first page when the plan read it.
     ...(read ? {} : seededQueryOptions(firstPageAddress(request, shared.ready), tablePageOf)),
     // A changed key (a filter, a sort) keeps the rows on screen until the new

@@ -47,6 +47,9 @@ Twelve rungs, a closed set, published largest first: `display`, `h1` … `h6`, `
 ```yaml
 design:
   typeScale:
+    families:
+      heading: { family: Inter, fallback: 'system-ui, sans-serif' }
+      body: { family: Inter, fallback: 'system-ui, sans-serif' }
     steps:
       h1:
         size: '2.5rem'

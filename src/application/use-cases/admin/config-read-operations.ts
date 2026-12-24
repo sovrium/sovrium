@@ -34,6 +34,7 @@ import {
 } from '@/application/use-cases/admin/admin-read-operation'
 import { buildEnvVarStatuses } from '@/application/use-cases/admin/config/env-status'
 import { redactAppConfigForReflection } from '@/application/use-cases/admin/config/redact-app-config'
+import { resolveOperatorLanguageOrEnglish } from '@/application/use-cases/admin/operator-language'
 import { AUDIT_ACTIONS } from '@/domain/models/api/admin/audit-log/action-catalog'
 import {
   configSchemaResponseSchema,
@@ -116,9 +117,12 @@ const envList = defineAdminRead<undefined>({
   },
   subject: 'env config response',
   decode: noInput,
-  read: (app) =>
-    Effect.map(ProcessEnv, (env) => {
-      const variables = buildEnvVarStatuses(app, env)
+  // Each place's noun is phrased in the operator's console language.
+  read: (app, _input, request) =>
+    Effect.gen(function* () {
+      // English when the profile cannot be read: the words must not fail the read.
+      const language = yield* resolveOperatorLanguageOrEnglish(request)
+      const variables = buildEnvVarStatuses(app, yield* ProcessEnv, language)
       return answerWithSchema(envConfigResponseSchema, {
         variables,
         // The keys the page's alert names: required and resolved to nothing.

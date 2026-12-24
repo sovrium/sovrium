@@ -37,6 +37,7 @@ import type { Design } from '@/domain/models/app/design'
  * // 123
  * ```
  */
+export function substituteThemeTokens<T>(value: T, design?: Design): T
 export function substituteThemeTokens(value: unknown, design?: Design): unknown {
   if (typeof value !== 'string') {
     return value
@@ -51,7 +52,7 @@ export function substituteThemeTokens(value: unknown, design?: Design): unknown 
   // Supports color names with numbers like gray-100, primary-500, etc.
   return value.replace(/\$design\.[a-z]+(\.[a-z0-9-]+)+/g, (match) => {
     // Extract the path: $design.colors.primary → ['colors', 'primary']
-    const path = match.slice(7).split('.')
+    const path = match.slice('$design.'.length).split('.')
 
     // Navigate through the design object using functional reduce
     const result = path.reduce<unknown>((acc, key) => {

@@ -16,6 +16,7 @@ import { parseServerEnv } from '@/domain/models/process-env/server'
 import { resolveAuthSecret } from '@/infrastructure/auth/auth-secret'
 import { isEmailConfigured } from '@/infrastructure/process/env'
 import {
+  isCrossOriginGuarded,
   isCrossSiteSessionPosture,
   isTransportRelaxed,
 } from '@/infrastructure/process/security-posture'
@@ -26,7 +27,6 @@ import { buildDatabaseHooks } from './auth-database-hooks'
 import { buildAuthEventPlugin } from './auth-event-hooks'
 import { buildAuthHooks } from './auth-request-hooks'
 import { changeEmailMailers } from './change-email-email-handler'
-import { lateApiKeyRevoker } from './credential-lifecycle-hooks'
 import { buildEmailAndPasswordConfig, emailVerificationConfig } from './email-and-password-config'
 import { createEmailHandlers } from './email-handlers'
 import { makeGuestUpgrades, withGuestUpgrades } from './guest-accounts'
@@ -56,10 +56,12 @@ import { validateProviderIdentity } from './provider-proof-gate'
 import { sessionOptionsOf } from './session-database-hooks'
 import { limitedAuthAdapter } from './session-limits-adapter'
 import { buildSessionReplacementPlugin, makeOpenedSessions } from './session-replacement'
+import { lateCredentialMailersOf } from './sign-up-attempt-notice'
 import { buildSocialProviderOffPlugin } from './social-provider-off-guard'
 import { buildSocialProviders } from './social-providers'
 import { buildSsoContext, type SsoPluginContext } from './sso-origins'
 import { authTrustedOrigins } from './trusted-origins'
+import { VERIFICATION_OPTIONS } from './verification-storage'
 import type { AppMetaForOrg, AuthHookContext } from './auth-database-hooks'
 import type { AuthHookPolicies } from '@/application/ports/contracts/auth-hook-policies'
 import type { Auth } from '@/domain/models/app/auth'
@@ -172,7 +174,9 @@ export function buildAdvancedConfig() {
     cookiePrefix: AUTH_COOKIE_PREFIX,
     ipAddress: { ipAddressHeaders: [CLIENT_ADDRESS_HEADER] },
     useSecureCookies: !relaxed,
-    disableCSRFCheck: relaxed,
+    // Better Auth's own origin check stays on wherever the cross-origin guard
+    // is armed: under the desktop app, another 127.0.0.1 port is another site.
+    disableCSRFCheck: !isCrossOriginGuarded(),
     // Every mail Better Auth sends for a request (a sign-in code, a reset
     // link, a verification) goes out after the answer, so the answer takes
     // the same time whether or not the address has an account.
@@ -279,23 +283,46 @@ const mailersOf = (authConfig: Auth | undefined, { appMeta, database }: AuthInst
 const requestAnswerOptions = () => ({
   rateLimit: buildRateLimitConfig(),
   onAPIError: { errorURL: '/api/auth/error' },
+  disabledPaths: [...UNSERVED_AUTH_PATHS],
 })
+
+/**
+ * The library's own routes the server answers 404 to, whoever asks. Its
+ * schema generator stays in the instance (`generateOpenAPISchema`), which the
+ * administrator's auth catalogue (`GET /api/auth/openapi.json`) is drawn from;
+ * only its own unguarded route goes.
+ */
+export const UNSERVED_AUTH_PATHS: readonly string[] = ['/open-api/generate-schema']
+
+/**
+ * The device flow mints its API key through this instance's own server API,
+ * which exists only once `betterAuth` returns: bound late, read per call. It is
+ * bound with only `userId` and `name`, and no headers: the API-key plugin's
+ * server path, which takes the owner from the body and its grant from that
+ * owner's role.
+ */
+const lateDeviceKeyMinter = () => {
+  const bound: { createApiKey?: DeviceKeyMinter } = {}
+  const mint: DeviceKeyMinter = (input) =>
+    bound.createApiKey === undefined ? NO_KEY_MINTER(input) : bound.createApiKey(input)
+  return {
+    mint,
+    bind: (createApiKey: DeviceKeyMinter): void => {
+      bound.createApiKey = createApiKey
+    },
+  }
+}
 
 export function createAuthInstance(authConfig: Auth | undefined, wiring: AuthInstanceWiring) {
   const { policies, appMeta } = wiring
   const hookContext = authHookContextOf(wiring)
   const handlers = mailersOf(authConfig, wiring)
   const addressChange = changeEmailMailers(handlers.verification, authConfig, appMeta)
-  const keys = lateApiKeyRevoker(wiring.database)
-  const emailAndPassword = buildEmailAndPasswordConfig(authConfig, handlers, hookContext, keys)
-
+  const late = lateCredentialMailersOf(authConfig, wiring)
+  const emailAndPassword = buildEmailAndPasswordConfig(authConfig, handlers, hookContext, late)
   const { preBindOrigin: baseURL, baseUrl: declaredBaseUrl } = parseServerEnv(process.env)
   const ssoContext = buildSsoContext(appMeta?.env, baseURL)
-  // The device flow mints its API key through this instance's own server API,
-  // which exists only once `betterAuth` returns: bound late, read per call.
-  const bound: { createApiKey?: DeviceKeyMinter } = {}
-  const mintDeviceKey: DeviceKeyMinter = (input) =>
-    bound.createApiKey === undefined ? NO_KEY_MINTER(input) : bound.createApiKey(input)
+  const deviceKeys = lateDeviceKeyMinter()
 
   const instance = betterAuth({
     // `AUTH_SECRET`, else derived from the root secret: never `undefined`, which
@@ -304,11 +331,11 @@ export function createAuthInstance(authConfig: Auth | undefined, wiring: AuthIns
     baseURL,
     database: authAdapterOf(wiring.database, authConfig, hookContext, ssoContext.envLookup),
     // No modelName options: the Drizzle tables name the actual table names.
-    trustedOrigins: authTrustedOrigins(baseURL, authConfig, ssoContext.envLookup),
+    trustedOrigins: authTrustedOrigins(baseURL, declaredBaseUrl, authConfig, ssoContext.envLookup),
     advanced: buildAdvancedConfig(),
     emailAndPassword,
     emailVerification: emailVerificationConfig(emailAndPassword, addressChange),
-    verification: { disableCleanup: true }, // it swept expired invitations (auth-expired-rows-sweep.ts)
+    verification: VERIFICATION_OPTIONS,
     user: {
       changeEmail: { enabled: true, sendChangeEmailConfirmation: addressChange.confirmation },
       // A social sign-in never joins an account on a domain an identity
@@ -337,7 +364,7 @@ export function createAuthInstance(authConfig: Auth | undefined, wiring: AuthIns
     session: sessionOptionsOf(authConfig),
     plugins: buildAuthPlugins(handlers, authConfig, ssoContext, {
       ...appIdentityExtras(appMeta, wiring.listener),
-      mintDeviceKey,
+      mintDeviceKey: deviceKeys.mint,
       hookContext,
       declaredBaseUrl,
     }),
@@ -347,10 +374,8 @@ export function createAuthInstance(authConfig: Auth | undefined, wiring: AuthIns
     hooks: buildAuthHooks(handlers, authConfig, policies, { hookContext }),
     databaseHooks: buildDatabaseHooks(handlers, authConfig, hookContext),
   })
-  // Only `userId` and `name`, and no headers: the API-key plugin's server path,
-  // which takes the owner from the body and its grant from that owner's role.
-  bound.createApiKey = ({ userId, name }) => instance.api.createApiKey({ body: { userId, name } })
-  if (authConfig?.apiKeys) keys.bind(instance.$context)
+  deviceKeys.bind(({ userId, name }) => instance.api.createApiKey({ body: { userId, name } }))
+  late.bind(instance.$context)
   return instance
 }
 

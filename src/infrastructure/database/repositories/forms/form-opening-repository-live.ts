@@ -13,6 +13,8 @@ import {
   type FormSeenState,
   type QueuedOpeningRunInput,
 } from '@/application/ports/repositories/forms/form-opening-repository'
+import { RunOwner } from '@/application/ports/services/run-owner'
+import { ownedFromNow } from '@/infrastructure/database/automation-run-lease'
 import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
 import { Database } from '@/infrastructure/database/drizzle/layer'
 import { automationRuns as automationRunsPg } from '@/infrastructure/database/drizzle/schema/automation'
@@ -149,7 +151,7 @@ const claimAndQueue = (
 
 export const FormOpeningRepositoryLive = Layer.effect(
   FormOpeningRepository,
-  Effect.map(Database, ({ client: db }) =>
+  Effect.map(Effect.all([Database, RunOwner]), ([{ client: db }, owner]) =>
     FormOpeningRepository.of({
       seenStates: (formNames) => readSeenStates(db, formNames),
       markSeen: (formName, isOpen, at) =>
@@ -187,7 +189,7 @@ export const FormOpeningRepositoryLive = Layer.effect(
         wrap(async () => {
           const claimed = await db
             .update(automationRuns)
-            .set({ status: 'running', startedAt: at })
+            .set({ status: 'running', startedAt: at, ...ownedFromNow(owner.name) })
             .where(and(eq(automationRuns.id, runId), eq(automationRuns.status, 'queued')))
             .returning({ id: automationRuns.id })
           await db.delete(formOpenings).where(eq(formOpenings.openingKey, `${RUN_MARK}${runId}`))

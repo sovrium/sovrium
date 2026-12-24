@@ -143,25 +143,27 @@ const elementRoot = (
  * Collapse one type's block into a per-part class map.
  *
  * Order within a part is `parts` → `elements[<drawn>]` (root only) →
- * `variants[<active>]` → `states[*]`, so a state class is later than the base
+ * `variants[<active>]` (each, in order) → `states[*]`, so a state class is later than the base
  * class it modifies and wins the merge on a same-property conflict — which is
  * what "the hover colour beats the resting colour" has to mean — and a rule
  * about the KIND of element sits under the instance's own variant.
  */
 const collapseParts = (
   style: ComponentStyle,
-  variant: string | undefined,
+  variant: string | readonly string[] | undefined,
   element: string | undefined
 ): Readonly<Record<string, string>> => {
   const base = appendParts(
     appendParts({}, style.parts as Readonly<Record<string, string>> | undefined),
     elementRoot(style, element)
   )
-  const withVariant = appendParts(
-    base,
-    variant === undefined
-      ? undefined
-      : (style.variants?.[variant] as Readonly<Record<string, string>> | undefined)
+  const withVariant = (typeof variant === 'string' ? [variant] : (variant ?? [])).reduce(
+    (accumulator, name) =>
+      appendParts(
+        accumulator,
+        style.variants?.[name] as Readonly<Record<string, string>> | undefined
+      ),
+    base
   )
   const states = style.states as
     Readonly<Record<string, Readonly<Record<string, string>> | undefined>> | undefined
@@ -203,7 +205,8 @@ const layerParts = (
  *
  * @param design - The app's `design` key, if any.
  * @param type - The engine component type being rendered (`button`, `tabs`, …).
- * @param variant - The variant this instance renders in, if the type has one.
+ * @param variant - The variant this instance renders in, if the type has one; several
+ *   (a badge's tone, then its mode) are applied in order, the later winning a conflict.
  * @param classes - This instance's own `classes`, if any.
  * @param element - The element this instance draws, read by `text.elements`.
  * @returns The operator layer, the per-part map, `replace`, and the floor.
@@ -212,7 +215,7 @@ const layerParts = (
 export function resolveComponentStyle(
   design: Design | undefined,
   type: string,
-  variant?: string,
+  variant?: string | readonly string[],
   classes?: ComponentStyle,
   element?: string
 ): ComponentDesignResolution {

@@ -6,7 +6,7 @@
  */
 
 import { useCallback, useMemo, useRef, type ReactElement } from 'react'
-import { Calendar } from '../parts/day-picker'
+import { Calendar, type WeekDay } from '../parts/day-picker'
 import { useInViewPlacement } from '../parts/in-view-placement'
 import { computeDatePopupClasses } from './date-default-classes'
 import { calendarBounds, type DateRange } from './date-format-helpers'
@@ -23,6 +23,8 @@ interface DatePickerPopupProps {
   readonly onDayClick: (day: Date) => void
   /** The page language's BCP 47 locale: the caption, the weekday names and each day's name. */
   readonly locale?: string
+  /** The first day of the week, 0 Sunday to 6 Saturday; the locale's own when absent. */
+  readonly weekStartsOn?: WeekDay | undefined
   /**
    * Draw the panel as a still DEPICTION of the open state rather than as the
    * live popup.
@@ -59,6 +61,7 @@ export function DatePickerPopup({
   rangeValue,
   onDayClick,
   locale,
+  weekStartsOn,
   depicted = false,
 }: DatePickerPopupProps): ReactElement {
   const bounds = useMemo(() => calendarBounds(minDateObj, maxDateObj), [minDateObj, maxDateObj])
@@ -77,11 +80,12 @@ export function DatePickerPopup({
   // a month with one more week is measured again.
   const panel = useRef<HTMLDivElement>(null)
   const placement = useInViewPlacement(panel, viewMonth.getTime())
-  const shared = { lang: locale, month: viewMonth, onMonthChange, disabled: bounds }
+  const shared = { lang: locale, weekStartsOn, month: viewMonth, onMonthChange, disabled: bounds }
   return (
     <div
       ref={panel}
-      style={depicted ? undefined : placement}
+      style={depicted ? undefined : placement.style}
+      data-side={depicted ? undefined : placement.side}
       role={depicted ? undefined : 'dialog'}
       aria-label={depicted ? undefined : (label ?? 'Choose date')}
       data-specimen-open={depicted ? 'true' : undefined}

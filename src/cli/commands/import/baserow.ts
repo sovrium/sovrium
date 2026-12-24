@@ -72,7 +72,7 @@ const membersOf = (input: ImportInput): ReadonlyMap<string, Uint8Array> => {
   const outside = directory.find((entry) => !isFlatName(entry.name))
   if (outside !== undefined) {
     return refuse(
-      `Error: "${input.display}" holds a member outside its root ("${outside.name}"), which a Baserow export never does. Nothing was read.`
+      `Error: "${input.display}" holds a member outside its root ("${outside.name}"), which the import refuses. Nothing was read.`
     )
   }
   const total = directory.reduce((sum, entry) => sum + entry.uncompressedSize, 0)

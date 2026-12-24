@@ -8,9 +8,9 @@
 /**
  * The whole of the shell's rendering, which is four functions.
  *
- * Vanilla, deliberately. The shell's UI is a handful of states with no shared
- * data model; a framework would add a bundle, a build step and a second
- * rendering idiom to a repository that already has one in `src/`.
+ * Vanilla, for the shell's own chrome: a handful of states with no shared data
+ * model. A view that reuses the engine's React components mounts them instead
+ * ([internal ref] A2); this module stays the chrome's.
  *
  * **Nothing here writes `innerHTML`, and nothing ever should.** Text reaches the
  * DOM through `textContent` only. Two of the strings this UI renders do not
@@ -48,6 +48,8 @@ interface Attributes {
   readonly readonly?: boolean
   readonly hidden?: boolean
   readonly 'aria-label'?: string
+  readonly 'aria-describedby'?: string
+  readonly 'aria-busy'?: string
   readonly 'aria-live'?: string
   readonly 'aria-pressed'?: string
   readonly 'data-state'?: string

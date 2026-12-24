@@ -82,6 +82,7 @@ import {
   parseDimensionValue,
   parseDurationValue,
 } from '@/domain/models/app/design/token-value-dtcg-service'
+import { withPaintedPalette } from './role-color-tokens-service'
 import type {
   DesignSystemDocument,
   DesignSystemMode,
@@ -381,7 +382,9 @@ const collectUnmappable = (
  * Build the DTCG document describing the design system this app actually ships.
  *
  * @param app - A decoded app config. There is one position for the design
- *   system, so nothing is mirrored on the way in.
+ *   system, so nothing is mirrored on the way in. It is read as it paints: a
+ *   colour a role defines is a token, and a role's `dark` fills a palette
+ *   colour's missing dark value; usage is read from the roles as written.
  * @param mode - The colour mode the colour group describes; `light` by default.
  * @returns The document, ready to serve as JSON or to project into markdown.
  */
@@ -389,7 +392,7 @@ export function buildDesignSystem(
   app: App,
   mode: DesignSystemMode = 'light'
 ): Readonly<DesignSystemDocument> {
-  const { design } = app
+  const { design } = withPaintedPalette(app)
   const typeScale = design?.typeScale
   const families = typeScale?.families
   const groups = projectTokenGroups(design, design?.colorRoles)

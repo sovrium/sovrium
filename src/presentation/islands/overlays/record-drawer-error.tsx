@@ -5,9 +5,14 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { SHEET_PART_RECIPES } from '@/presentation/design/form-part-classes'
+import { useFormPart } from '../parts/crud-form/form-part-context'
 import { reportStringsOf } from '../parts/report-read'
 import { AlertGlyph, FAILURE_ALERT_CLASS, ReportedFailure } from '../parts/reported-failure'
 import type { ReactElement } from 'react'
+
+/** The line over the fields saying a save was refused: the form's `summary` part over it. */
+const SUMMARY_CLASS = SHEET_PART_RECIPES.summary
 
 /** A refused save answered by a server error the console can name. */
 export interface DrawerFailedRequest {
@@ -34,6 +39,7 @@ export function DrawerError({
   readonly name?: string | undefined
   readonly failedRequest?: DrawerFailedRequest | undefined
 }): ReactElement | undefined {
+  const summaryClass = useFormPart('summary', SUMMARY_CLASS)
   if (!error) return undefined
   if (failedRequest !== undefined) {
     return (
@@ -57,7 +63,7 @@ export function DrawerError({
     <p
       role="alert"
       aria-label={name}
-      className="text-error-fg bg-error-bg border-error-border rounded border p-2 text-sm"
+      className={summaryClass}
     >
       {error}
     </p>

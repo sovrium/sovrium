@@ -9,12 +9,10 @@ import { Context, Data } from 'effect'
 import type { Effect, Option } from 'effect'
 
 /**
- * Error for storage operations.
- *
- * `cause` is the failure it wraps, kept as the OBJECT the driver or the file
- * system raised, never as its text: the code on it is what tells a failure the
- * operator fixes (an unreachable database) from an engine defect. A wrapper that
- * has something to add for a human says it in `message`.
+ * Error for storage operations. `cause` is the failure it wraps, kept as the
+ * OBJECT the driver or the file system raised, never as its text: the code on
+ * it is what tells a failure the operator fixes (an unreachable database) from
+ * an engine defect. A wrapper with something to add for a human uses `message`.
  */
 export class StorageError extends Data.TaggedError('StorageError')<{
   readonly cause: unknown
@@ -229,6 +227,8 @@ export interface AttributedUpload {
   readonly generatedBy?: string
   /** How the write treats a key that already holds something; `replace` when absent. */
   readonly mode?: UploadMode
+  /** The catalog's name when the key carries none (a comment's file); else its last segment. */
+  readonly filename?: string
 }
 
 /**

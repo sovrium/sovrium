@@ -41,10 +41,11 @@ export const AssetPathSchema = Schema.String.pipe(
       "Path of the file relative to the directory that holds the config, written with '/' (e.g. 'templates/invoice.html'). It must stay inside the project: no leading '/', no '..' segment.",
   }),
   Schema.check(
-    Schema.makeFilter((path: string) => isContainedPath(path), {
-      message:
-        "an asset path must be relative to the config directory, use '/', and contain no '..' or empty segment",
-    })
+    Schema.makeFilter(
+      (path: string) =>
+        isContainedPath(path) ||
+        `the asset path ${JSON.stringify(path)} must be relative to the config directory, use '/', and contain no '..' or empty segment. An asset stays inside the app, even when the app lists folders under sharedFolders: copy the file into the app.`
+    )
   )
 )
 

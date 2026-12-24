@@ -5,9 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { Effect } from 'effect'
 import { withoutUnchangedEncrypted } from '@/infrastructure/crypto/field-encrypt'
-import { type DatabaseError, type ValidationError } from '@/infrastructure/database'
 import { givenEntries } from '../mutation-helpers/column-value-encoding'
 import { buildInsertClauses, insertAndResolveRow } from '../mutation-helpers/create-record-helpers'
 import { wrapWriteStatementError } from '../statement/error-handling'
@@ -82,11 +80,9 @@ type InsertClauses = ReturnType<typeof buildInsertClauses>
  * Run the batch INSERT and return the row it wrote, or `undefined` when the
  * statement produced none.
  *
- * The single place the batch INSERT is performed. The two create helpers below
- * call exactly it and differ ONLY in how a failure surfaces — one throws, one
- * fails an Effect — so holding the statement here stops the two spellings from
- * drifting the way the clause BUILDERS once did (the batch copy bound a JS
- * array as a SQL row constructor; both paths now share `buildInsertClauses`).
+ * The single place the batch INSERT is performed. Upsert's create branch calls
+ * it through {@link createSingleRecord}; a batch create inserts many rows per
+ * statement instead (`batch-insert.ts`), through the same clause builder.
  *
  * It delegates to `insertAndResolveRow`, the same helper the single-record
  * create path uses, which is what makes the returned row USABLE on a
@@ -100,11 +96,6 @@ type InsertClauses = ReturnType<typeof buildInsertClauses>
  * to something and either wrote the text "null" into a foreign key or failed on
  * its next request. Upsert's create branch reaches this same helper and was
  * handing back the same unusable id.
- *
- * Clause construction deliberately stays at the call sites: the two helpers
- * place it on opposite sides of their error boundary, so a rejected column name
- * is a raw throw from one and a `ValidationError` from the other. Hoisting it in
- * here would quietly unify that, which is a behaviour change, not a cleanup.
  */
 async function executeInsertReturning(
   on: TransactionOn,
@@ -147,32 +138,6 @@ export async function createSingleRecord(
   } catch (error) {
     throw handleInsertError(error)
   }
-}
-
-/**
- * Effect-based helper to create a single record within a batch operation
- *
- * This is the Effect version of createSingleRecord, used by batchCreateRecords
- * to properly propagate ValidationError through Effect.reduce.
- */
-export function createSingleRecordInBatch(
-  on: TransactionOn,
-  tableName: string,
-  fields: Readonly<Record<string, unknown>>,
-  { arrayColumnTypes, encrypted }: InsertEncoding
-): Effect.Effect<Record<string, unknown> | undefined, DatabaseError | ValidationError> {
-  return Effect.tryPromise({
-    try: async () => {
-      // A record with no column value (only many-to-many links) is still a
-      // row: `buildInsertClauses` inserts it with every column at its default.
-      return await executeInsertReturning(
-        on,
-        tableName,
-        buildInsertClauses(on.dialect.kind, fields, arrayColumnTypes, encrypted)
-      )
-    },
-    catch: handleInsertError,
-  })
 }
 
 /**

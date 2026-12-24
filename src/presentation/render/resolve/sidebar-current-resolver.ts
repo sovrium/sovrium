@@ -174,7 +174,7 @@ function hasSidebarGroups(value: unknown): boolean {
     (Array.isArray(value['groups']) || Array.isArray(value['footer']))
   )
     return true
-  if (isBottomBar(value)) return true
+  if (isNavigationMenu(value)) return true
   return Object.values(value).some(hasSidebarGroups)
 }
 
@@ -185,7 +185,7 @@ function transform(value: unknown, matcher: EntryMatcher): unknown {
   const mapped = Object.fromEntries(
     Object.entries(value).map(([key, child]) => [key, transform(child, matcher)])
   )
-  if (isBottomBar(value)) {
+  if (isNavigationMenu(value)) {
     const best = longestMatch(value['navItems'], matcher)
     return { ...mapped, navItems: markItems(value['navItems'], { ...matcher, best }) }
   }
@@ -228,18 +228,17 @@ function markFooterLinks(footer: readonly unknown[], matcher: EntryMatcher): rea
 }
 
 /**
- * A `navigation-menu` drawn as a phone's tab bar: its tabs are marked by the
- * same rule as a sidebar's entries, so the current one is `aria-current`
- * before, and without, JavaScript.
+ * A `navigation-menu`, in a header or drawn as a phone's tab bar: its links,
+ * those of its panels included, are marked by the same rule as a sidebar's
+ * entries, so the current one is `aria-current` before, and without, JavaScript.
  */
-function isBottomBar(value: Readonly<Record<string, unknown>>): value is Record<string, unknown> & {
+function isNavigationMenu(value: Readonly<Record<string, unknown>>): value is Record<
+  string,
+  unknown
+> & {
   readonly navItems: readonly unknown[]
 } {
-  return (
-    value['type'] === 'navigation-menu' &&
-    value['layout'] === 'bottom-bar' &&
-    Array.isArray(value['navItems'])
-  )
+  return value['type'] === 'navigation-menu' && Array.isArray(value['navItems'])
 }
 
 function markGroups(groups: readonly unknown[], matcher: EntryMatcher): readonly unknown[] {

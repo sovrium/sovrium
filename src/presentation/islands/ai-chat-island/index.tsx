@@ -185,6 +185,7 @@ function AiChat(props: AiChatIslandProps): ReactElement {
         sessionId={chat.sessionId}
         showBranch={chat.showBranch}
         showUsage={props.showUsage === true}
+        speakers={props.speakers}
       />
 
       {status === 'error' && (

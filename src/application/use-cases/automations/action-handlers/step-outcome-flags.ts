@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import type { AttemptClientErrorsField } from '../run/client-error'
 import type { CallRejection } from './call-rejection'
 
 /**
@@ -57,8 +58,9 @@ export interface RunCeilingReached {
   readonly runCeiling?: string
 }
 
-/** The flags of an outcome this module declares, which `ActionOutcome` carries. */
-export interface OutcomeFlags extends StepSkip, RequestRejection, RunCeilingReached {}
+/** The flags of an outcome this module declares or, for a retried step, its attempts' client errors. */
+export interface OutcomeFlags
+  extends StepSkip, RequestRejection, RunCeilingReached, AttemptClientErrorsField {}
 
 /** The step an action runs for: itself, or the step whose script, loop or path called it. */
 export interface StepCallSite {

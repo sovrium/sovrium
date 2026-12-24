@@ -2,11 +2,11 @@
 
 > Run the Sovrium binary as a systemd service behind Caddy for automatic HTTPS, with no Docker.
 
-Run the Sovrium binary on a Linux VPS as a systemd service, behind Caddy for automatic HTTPS.
+Use when the person asks: "install my app on my own Linux server", "run Sovrium as a service with HTTPS", "deploy without Docker".
 
 ## 1. Install the binary
 
-Create a service user and its directory, then install the binary to a fixed path:
+No operation ships for this yet: run these steps on the server. Create a service user and its directory, then install the binary to a fixed path:
 
 ```bash
 sudo useradd --system --home /srv/app --shell /usr/sbin/nologin sovrium
@@ -17,13 +17,9 @@ sudo env SOVRIUM_INSTALL_DIR=/opt/sovrium sh -c \
 
 The binary lands at `/opt/sovrium/bin/sovrium`. Put your config at `/srv/app/app.yaml`.
 
-:::details When a step fails
-
-- **The service fails with `200/CHDIR`**: `useradd --system` creates no home directory. Run the `install -d` line.
-- **sudo refuses `sudo VAR=value …`**: use the `sudo env` form shown.
-- **The binary lands in `~/.sovrium`**: the install script's default. Set `SOVRIUM_INSTALL_DIR`.
-
-:::
+- The service fails with `200/CHDIR`: `useradd --system` creates no home directory. Run the `install -d` line.
+- sudo refuses `sudo VAR=value …`: use the `sudo env` form shown.
+- The binary lands in `~/.sovrium`: the install script's default. Set `SOVRIUM_INSTALL_DIR`.
 
 ## 2. Write the environment file
 
@@ -42,14 +38,10 @@ EOF
 
 There is no secret here. On first start, Sovrium writes its encryption key to `/srv/app/.sovrium/encryption-key`, beside the database. **Back up the key file with the database**: without it, stored credentials cannot be decrypted.
 
-:::details Choices in this file
-
-- **`BASE_URL`** is the `https://` address Caddy serves. A `localhost` value turns off the CSRF origin check and `Secure` cookies.
-- **`TRUSTED_PROXY_HOPS=1`** trusts Caddy's forwarded address, so rate limits count per visitor. Raise it to `2` for a CDN in front of Caddy, no higher.
-- **To manage the key yourself**, add `SOVRIUM_ENCRYPTION_KEY` here before the first start. No key file is written.
-- **The quoted `<<'EOF'`** stops your shell from expanding the content before `sudo` runs.
-
-:::
+- `BASE_URL` is the `https://` address Caddy serves. A `localhost` value turns off the CSRF origin check and `Secure` cookies.
+- `TRUSTED_PROXY_HOPS=1` trusts Caddy's forwarded address, so rate limits count per visitor. Raise it to `2` for a CDN in front of Caddy, no higher.
+- To manage the key yourself, add `SOVRIUM_ENCRYPTION_KEY` here before the first start. No key file is written.
+- The quoted `<<'EOF'` stops your shell from expanding the content before `sudo` runs.
 
 ## 3. Define the unit
 
@@ -102,7 +94,7 @@ app.example.com {
 
 Caddy fetches the certificate on the first request. It fails without working DNS.
 
-## 5. Start and verify
+## Prove it live
 
 ```bash
 sudo systemctl enable --now sovrium && sudo systemctl reload caddy

@@ -46,6 +46,11 @@ export interface HonoAppConfig {
   readonly app: App
   readonly publicDir?: string
   /**
+   * The `public/` folders of the folders the config lists under
+   * `sharedFolders`, in list order, each served after `publicDir`.
+   */
+  readonly sharedPublicDirs?: readonly string[]
+  /**
    * Where the embedded operator console is mounted — one placement, or none.
    *
    * INJECTED by `compose-hono-app.ts` rather than imported by the routes that

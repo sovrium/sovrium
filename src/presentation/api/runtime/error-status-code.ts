@@ -23,6 +23,7 @@ export type ErrorCode =
   | 'RATE_LIMITED'
   | 'INTERNAL_ERROR'
   | 'SERVICE_UNAVAILABLE'
+  | 'GATEWAY_TIMEOUT'
   | 'PASSWORD_BREACHED'
   | 'PASSWORD_CHECK_UNAVAILABLE'
   | 'ALREADY_SIGNED_IN'
@@ -49,6 +50,8 @@ const STATUS_BY_CODE: Readonly<Record<ErrorCode, ContentfulStatusCode>> = {
   RATE_LIMITED: 429,
   INTERNAL_ERROR: 500,
   SERVICE_UNAVAILABLE: 503,
+  // A statement stopped before it finished: the request's deadline answer.
+  GATEWAY_TIMEOUT: 504,
   // A new password the operator's breach list holds, or could not be checked against.
   PASSWORD_BREACHED: 400,
   PASSWORD_CHECK_UNAVAILABLE: 400,

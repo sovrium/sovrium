@@ -28,10 +28,14 @@
  *  - The input's wrapper carries the input group's classes directly, without
  *    the group roles, so a palette has exactly the groups its items form.
  *  - The search and check icons are inline SVG (lucide's paths).
+ *  - A slot the app styles (`design.components.command`) takes its whole class
+ *    list from {@link CommandClassesContext}, merged with the recipe on the
+ *    server, in place of the recipe.
  */
 
 import { Dialog } from '@base-ui/react/dialog'
 import { Command as CommandPrimitive } from 'cmdk'
+import { useContext } from 'react'
 import {
   COMMAND_DIALOG_CLASSES,
   COMMAND_EMPTY_CLASSES,
@@ -47,10 +51,15 @@ import {
   COMMAND_SHORTCUT_CLASSES,
 } from '@/presentation/design/command-default-classes'
 import { computeDialogOverlayClasses } from '@/presentation/design/dialog-default-classes'
+import { CommandClassesContext, type CommandClasses } from './command-classes-context'
 import type { ComponentProps, ReactElement, ReactNode } from 'react'
 
 const join = (...classes: ReadonlyArray<string | false | undefined>): string =>
   classes.filter(Boolean).join(' ')
+
+/** A slot's classes: the app's merged list when it styles the slot, else the recipe. */
+const useSlot = (slot: keyof CommandClasses, recipe: string, className?: string): string =>
+  join(useContext(CommandClassesContext)[slot] ?? recipe, className)
 
 /** The menu: cmdk's root, which filters its items and owns the arrow keys. */
 export function Command({
@@ -98,7 +107,7 @@ export function CommandDialog({
         <Dialog.Popup
           data-slot="dialog-content"
           aria-label={title}
-          className={join(COMMAND_DIALOG_CLASSES, className)}
+          className={useSlot('dialog', COMMAND_DIALOG_CLASSES, className)}
         >
           {children}
         </Dialog.Popup>
@@ -146,7 +155,7 @@ export function CommandInput({
         </span>
         <CommandPrimitive.Input
           data-slot="command-input"
-          className={join(COMMAND_INPUT_CLASSES, className)}
+          className={useSlot('input', COMMAND_INPUT_CLASSES, className)}
           {...props}
         />
       </div>
@@ -192,7 +201,7 @@ export function CommandGroup({
   return (
     <CommandPrimitive.Group
       data-slot="command-group"
-      className={join(COMMAND_GROUP_CLASSES, className)}
+      className={useSlot('group', COMMAND_GROUP_CLASSES, className)}
       {...props}
     />
   )
@@ -223,7 +232,7 @@ export function CommandItem({
   return (
     <CommandPrimitive.Item
       data-slot="command-item"
-      className={join(COMMAND_ITEM_CLASSES, className)}
+      className={useSlot('item', COMMAND_ITEM_CLASSES, className)}
       {...props}
     >
       {children}
@@ -238,7 +247,7 @@ export function CommandShortcut({ className, ...props }: ComponentProps<'span'>)
   return (
     <span
       data-slot="command-shortcut"
-      className={join(COMMAND_SHORTCUT_CLASSES, className)}
+      className={useSlot('shortcut', COMMAND_SHORTCUT_CLASSES, className)}
       {...props}
     />
   )

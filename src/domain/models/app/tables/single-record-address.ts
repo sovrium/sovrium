@@ -5,7 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { tableHasIdColumn } from '@/domain/models/app/tables/searchable-text-columns'
+import { tableHasIdColumn } from '@/domain/models/app/tables/id-column-service'
 
 /**
  * Whether a table's records can be addressed one at a time by a single value.

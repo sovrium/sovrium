@@ -146,6 +146,8 @@ function expandFieldSpecimen(
     },
     trustedContent:
       descriptor.compact === true ? html : `${html}${caption(descriptor.surface, fidelity)}`,
+    // Named, and styled by `design.components`, as the type it was written as.
+    authoredType: 'field-specimen',
   } as Component
 }
 

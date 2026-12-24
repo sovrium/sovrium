@@ -25,17 +25,20 @@
  * child of the same automation waited for one, which deadlocks the moment an
  * automation declares `concurrency.limit: 1`. Background is not unowned: the
  * run is tracked (`background-runs.ts`), and a shutdown finishes it or records
- * it as stopped rather than exiting under it.
+ * it as stopped rather than exiting under it. It waits in its record's line
+ * first, as a write through the records API does: one record's writes start
+ * their automations in the order they were made.
  *
  * Built by the orchestrator (`run-automation.ts`) and handed to every step.
  */
 
 import { Effect } from 'effect'
 import { AutomationFiberBridge } from '@/application/ports/services/automation-fiber-bridge'
+import { KeyedTurns } from '@/application/ports/services/keyed-turns'
 import { SYSTEM_USER_ID } from '@/domain/models/app/auth/guest-session'
 import { mailOriginForChild } from '@/domain/models/app/automations/mail-origin-service'
 import { logError } from '@/infrastructure/logging/logger'
-import { triggerRecordEventAutomations } from '../trigger-record-event'
+import { recordLineOf, triggerRecordEventAutomations } from '../trigger-record-event'
 import { keepEventChainWrite } from './chain-writes-record'
 import { isRecordEventWatched as isWatched, recordEventLoopRefusal } from './record-event-depth'
 import type { CommentEventChannel } from './comment-event-channel'
@@ -115,12 +118,24 @@ export const buildRecordEventChannel = (ctx: ChannelContext): RecordEventChannel
         ...mailOriginOfEvent(ctx),
       })
     )
+    const line = recordLineOf(write)
+    const inLine =
+      line === undefined
+        ? program
+        : Effect.flatMap(
+            Effect.flatMap(KeyedTurns, (turns) => turns.placesInLine([line])),
+            ([place]) => place?.run(program) ?? program
+          )
     // eslint-disable-next-line functional/no-expression-statements -- background dispatch; see the module doc for why the step does not wait
-    ctx.runProgram(AutomationFiberBridge.use((bridge) => bridge.trackBackground(program))).then(
-      () => undefined,
-      (error: unknown) => {
-        logError('[automation:record-event] background dispatch from a step rejected', error)
-      }
-    )
+    ctx
+      .runProgram(
+        AutomationFiberBridge.use((bridge) => bridge.trackBackground('record-event', inLine))
+      )
+      .then(
+        () => undefined,
+        (error: unknown) => {
+          logError('[automation:record-event] background dispatch from a step rejected', error)
+        }
+      )
   },
 })

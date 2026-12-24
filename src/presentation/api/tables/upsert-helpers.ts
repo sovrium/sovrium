@@ -14,38 +14,15 @@ import {
 } from '@/domain/models/app/auth/permission-evaluator-service'
 import { readonlyFieldWriteMessage } from '@/domain/models/app/tables/computed-field-write-validation'
 import { filterReadableFields } from '@/domain/models/app/tables/field-read-filter-service'
-import { findMissingRequiredFieldNames } from '@/domain/models/app/tables/required-fields-validation'
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import { validateFieldWritePermissions } from '@/presentation/api/runtime/field-permission-validator'
 import { forbiddenCreateResponse } from './response-helpers'
 import { resolveAccessRolesFor } from './row-level-guard'
+import { checkRequiredFields } from './upsert-required-fields'
 import { enforceUpsertRowGate, hiddenMatchesOf, unresolvableMergeField } from './upsert-row-gate'
 import type { App } from '@/domain/models/app'
 import type { FieldWriter } from '@/domain/models/app/tables/field-write-permission-service'
 import type { Context } from 'hono'
-
-/**
- * Validate required fields for upsert records
- * Records come from schema in nested format: { fields: {...} }
- *
- * The rule is the shared one (`domain/validators/required-fields`), NOT a local
- * copy, so this route gets the same `default` exemption `POST /records` has. A
- * local copy drifts: a field declared `required: true, default: 'draft'` would
- * create fine through one route and be rejected with `Required field is
- * missing` through this one.
- */
-const missingUpsertFields = (
-  table: NonNullable<App['tables']>[number] | undefined,
-  records: readonly { fields: Record<string, unknown> }[]
-): readonly { record: number; field: string; error: string }[] =>
-  records.flatMap((record, index) =>
-    // Extract fields from nested format
-    findMissingRequiredFieldNames(table, record.fields).map((field: string) => ({
-      record: index,
-      field,
-      error: 'Required field is missing',
-    }))
-  )
 
 /**
  * Check upsert permissions including update permission check
@@ -373,33 +350,6 @@ function checkAllFieldsStripped(config: {
 }
 
 /**
- * Check required field validation
- */
-function checkRequiredFields(
-  table: NonNullable<App['tables']>[number] | undefined,
-  strippedRecords: ReadonlyArray<{ fields: Record<string, unknown> }>,
-  c: Context
-): { success: true } | { success: false; response: Response } {
-  const validationErrors = missingUpsertFields(table, strippedRecords)
-  if (validationErrors.length === 0) {
-    return { success: true }
-  }
-
-  return {
-    success: false,
-    response: c.json(
-      {
-        success: false,
-        message: 'Validation failed: one or more records have invalid data',
-        code: 'VALIDATION_ERROR',
-        details: validationErrors,
-      },
-      400
-    ),
-  }
-}
-
-/**
  * Validate upsert request (permissions and required fields)
  *
  * Upsert behavior for protected fields:
@@ -450,7 +400,11 @@ export const validateUpsertRequest = (config: {
     }
 
     // Validate required fields
-    const requiredCheck = checkRequiredFields(table, strippedRecords, c)
+    const requiredCheck = checkRequiredFields(table, strippedRecords, {
+      c,
+      app,
+      caller: { role: userRole, groups: userGroups },
+    })
     if (!requiredCheck.success) {
       return { success: false as const, response: requiredCheck.response }
     }

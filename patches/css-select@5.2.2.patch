@@ -1,0 +1,12 @@
+diff --git a/lib/esm/index.js b/lib/esm/index.js
+index 7d827a27e47645b4384c9270fae6469ee0c9e35d..20c967e9683c91bd02ca03c39e8b0397631df49e 100644
+--- a/lib/esm/index.js
++++ b/lib/esm/index.js
+@@ -1,4 +1,6 @@
+-import * as DomUtils from "domutils";
++import * as DomUtilsBase from "domutils";
++import { isTag } from "domhandler";
++const DomUtils = { ...DomUtilsBase, isTag };
+ import boolbase from "boolbase";
+ import { compile as compileRaw, compileUnsafe, compileToken, } from "./compile.js";
+ import { getNextSiblings } from "./pseudo-selectors/subselects.js";

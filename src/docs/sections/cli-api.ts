@@ -70,7 +70,7 @@ export const section = defineSection({
       slug: 'cli-lifecycle',
       title: 'Lifecycle Commands',
       description:
-        'Run and control a server with start, stop, restart and reload, which applies an edited config live, plus its lock file and the status file it publishes.',
+        'Run and control a server with start, stop and restart, and the lock file that ties them together.',
       keywords: [
         'sovrium start',
         'sovrium stop',
@@ -93,7 +93,6 @@ export const section = defineSection({
         'US-CLI-STARTING-SERVER-DEGRADED-DATABASE',
         'US-CLI-STARTING-SERVER-LEGACY-HOST-REDIRECT',
         'US-CLI-STARTING-SERVER-RUNTIME-MODES',
-        'US-CLI-STARTING-SERVER-STATUS-FILE',
       ],
     }),
     defineArticle({
@@ -119,7 +118,7 @@ export const section = defineSection({
       slug: 'cli-project',
       title: 'Project Commands',
       description:
-        'Scaffold a project, build it to static files, print its schema, check a config before you ship it, and write the types for a TypeScript config.',
+        'Scaffold a new project with sovrium init, from a blank starter or a template, with or without its demo data.',
       keywords: [
         'sovrium init',
         'sovrium build',
@@ -137,12 +136,9 @@ export const section = defineSection({
       body: cliProjectBody,
       documents: [],
       stories: [
-        'US-CLI-BUILDING-STATIC',
         'US-CLI-CODE-EXAMPLES',
-        'US-CLI-COMMANDS-BUILD',
         'US-CLI-COMMANDS-INIT',
         'US-CLI-COMMANDS-INIT-TEMPLATE-BUNDLE',
-        'US-CLI-COMMANDS-VALIDATE',
         'US-CLI-INIT-COMMAND',
         'US-CLI-SERVING-STATIC-ASSETS-LLMS',
         'US-CLI-SERVING-STATIC-ASSETS-PRECEDENCE',
@@ -175,7 +171,7 @@ export const section = defineSection({
       slug: 'undo-and-reset',
       title: 'Undo and Reset',
       description:
-        'The config history every server keeps: what it records, how `sovrium history` lists, compares and restores it, and the two controls the desktop app adds.',
+        'The config history every server keeps: how `sovrium history` lists and restores it, and the two controls the desktop app adds.',
       keywords: [
         'undo',
         'config history',
@@ -217,7 +213,7 @@ export const section = defineSection({
       slug: 'cli-seed',
       title: 'Seeding Data',
       description:
-        'Load relational sample data from files — natural keys for the links, relative dates that stay current, and three replay modes.',
+        'Load relational sample data from files: natural keys for the links, relative dates that stay current, and three replay modes.',
       keywords: [
         'sovrium seed',
         'sample data',
@@ -232,11 +228,7 @@ export const section = defineSection({
       sidebarLabel: 'Seeding Data',
       body: cliSeedBody,
       documents: [],
-      stories: [
-        'US-CLI-SEEDING-DATA',
-        'US-CLI-SEEDING-DATA-SCOPED-AND-REPEATED-RUNS',
-        'US-CLI-SEEDING-INVITATIONS',
-      ],
+      stories: ['US-CLI-SEEDING-DATA', 'US-CLI-SEEDING-DATA-SCOPED-AND-REPEATED-RUNS'],
     }),
     defineArticle({
       slug: 'cli-advise',
@@ -267,7 +259,7 @@ export const section = defineSection({
       slug: 'cli-flags',
       title: 'Global Flags & Exit Codes',
       description:
-        'Which command each flag belongs to, how an unknown one is rejected, the static-asset fallback, and what the two exit codes mean.',
+        'The flags every command takes, the flags of the server and admin commands, how an unknown flag is rejected, and what the two exit codes mean.',
       keywords: [
         'sovrium',
         'CLI flags',
@@ -287,7 +279,6 @@ export const section = defineSection({
       stories: [
         'US-CLI-CLI-FLAGS',
         'US-CLI-SERVER-LOGGING-STARTUP-OUTPUT',
-        'US-CLI-SERVING-STATIC-ASSETS-CONFIG',
         'US-CLI-STARTING-SERVER-WATCH-DEV-EXPERIENCE',
         'US-CLI-TEMPLATE-CLAUDE-BUNDLE',
       ],

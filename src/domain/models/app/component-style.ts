@@ -106,7 +106,8 @@ export const COMPONENT_STATE_DESCRIPTIONS: Readonly<Record<ComponentState, strin
   active: 'Classes applied while the component is being pressed.',
   disabled: 'Classes applied while the component refuses interaction.',
   open: 'Classes applied while the component is expanded, such as an open menu or dialog trigger.',
-  selected: 'Classes applied while the component is the chosen one among its siblings.',
+  selected:
+    'Classes applied to the item the reader has chosen or is on: the chosen tab, time or record, or the row the arrow keys are on in a list or a command palette.',
   checked: 'Classes applied while a checkbox, radio or switch is on.',
   invalid:
     'Classes applied while the form reports the value as refused (aria-invalid="true"). An empty required field is not invalid until a submission is refused.',

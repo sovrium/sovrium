@@ -83,6 +83,8 @@ export interface DeclaredEnvVar {
   readonly key: string
   /** Required and with no `default`: a host that does not set it cannot boot the app. */
   readonly mustBeSet: boolean
+  /** What the entry says it is for, when it says so. */
+  readonly description?: string
 }
 
 /**
@@ -97,10 +99,22 @@ export const declaredEnvOf = (
   if (!Array.isArray(entries)) return []
   return entries.flatMap((entry: unknown) => {
     if (entry === null || typeof entry !== 'object') return []
-    const { key, required, default: fallback } = entry as Readonly<Record<string, unknown>>
+    const {
+      key,
+      required,
+      default: fallback,
+      description,
+    } = entry as Readonly<Record<string, unknown>>
     if (typeof key !== 'string') return []
     const flag = required === false ? { required: false } : {}
-    return [{ key, mustBeSet: isEnvVarRequired(flag) && fallback === undefined }]
+    const said = typeof description === 'string' && description.trim() !== '' ? description : ''
+    return [
+      {
+        key,
+        mustBeSet: isEnvVarRequired(flag) && fallback === undefined,
+        ...(said === '' ? {} : { description: said.trim() }),
+      },
+    ]
   })
 }
 

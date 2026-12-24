@@ -97,6 +97,8 @@ export interface ServerFactoryConfig {
   readonly port?: number
   readonly hostname?: string
   readonly publicDir?: string
+  /** `--no-publicDir` or `SOVRIUM_PUBLIC_DIR=none`: no static file at all, shared folders' included. */
+  readonly publicDirOptOut?: boolean
   readonly silent?: boolean
   readonly configHash?: string
   readonly configPath?: string

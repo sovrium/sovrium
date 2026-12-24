@@ -9,7 +9,7 @@ import { Result } from 'effect'
 import Handlebars from 'handlebars'
 import { encodeExpressions, ENCODE_VALUE_HELPER } from './encoded-template'
 import { registerHelpers } from './handlebars-helpers'
-import { RENDER_STATE_KEY, type DocumentRenderState } from './helper-documents'
+import { renderStateFrame, type DocumentRenderState } from './helper-documents'
 import { TemplateRefusal } from './helper-encoding'
 import {
   BUILT_IN_HELPERS,
@@ -200,7 +200,7 @@ export const renderDocumentTemplate = (
     const text = compiled(context, {
       ...ENCODED_RENDER_OPTIONS,
       partials: compilePartials(options) as Handlebars.RuntimeOptions['partials'],
-      data: { [RENDER_STATE_KEY]: state },
+      data: renderStateFrame(state),
     })
     const tooLarge = outputRefusal(text, options.maxOutputBytes)
     if (tooLarge !== undefined) return Result.fail(tooLarge)

@@ -35,6 +35,7 @@ import { callRejectionError, readCallRejection } from './call-rejection'
 import { renderArgument } from './code-log-collector'
 import { runSealed } from './code-step-sealed-realm'
 import { sealWorkerScope } from './code-step-worker-seal'
+import { describeError, errorText } from './unhandled-error'
 import type {
   ActionTarget,
   CodeStepData,
@@ -46,10 +47,10 @@ import type {
 /** The worker's side of the message channel. */
 interface WorkerPort {
   readonly postMessage: (message: FromWorker) => void
-  readonly addEventListener: (
-    type: 'message',
-    listener: (event: Readonly<MessageEvent>) => void
-  ) => void
+  readonly addEventListener: {
+    (type: 'message', listener: (event: Readonly<MessageEvent>) => void): void
+    (type: 'error', listener: (event: Readonly<ErrorEvent>) => void): void
+  }
 }
 
 // eslint-disable-next-line sovrium/no-double-assertion -- a worker's global scope is its message port; Bun types `globalThis` as the main thread's
@@ -63,6 +64,25 @@ const pending = new Map<
     readonly reject: (error: Readonly<Error>) => void
   }
 >()
+
+/**
+ * The call each error a script was answered with belongs to, by the error
+ * object itself: a script that throws that object again ends with that call's
+ * error, whatever it did to its text; one that throws an error of its own does
+ * not, even when that error quotes the call's or carries it as its `cause`.
+ */
+const failedCalls = new WeakMap<object, string>()
+
+/** How a step ended by `error` is told to the server: its text, and the call it is the error of. */
+const failedWith = (error: unknown): Extract<FromWorker, { readonly type: 'done' }> => {
+  const failedCall = error instanceof Error ? failedCalls.get(error) : undefined
+  return {
+    type: 'done',
+    ok: false,
+    error: errorText(error),
+    ...(failedCall === undefined ? {} : { failedCall }),
+  }
+}
 
 /** Ask the server to run an action; resolves with its output. */
 const callAction = (
@@ -218,9 +238,13 @@ const settleCall = (message: ToWorker): void => {
   if (message.ok) return waiting.resolve(message.value)
   // The fields of a failed request (`code`, `status`, `headers`) ride on the
   // `Error` the script catches, read back through the same shape check.
-  return waiting.reject(
-    callRejectionError(message.error ?? 'action failed', readCallRejection(message.rejection))
+  const error = callRejectionError(
+    message.error ?? 'action failed',
+    readCallRejection(message.rejection)
   )
+  // eslint-disable-next-line functional/no-expression-statements -- which call the error is the answer of, kept beside it so the script never sees it
+  failedCalls.set(error, message.id)
+  return waiting.reject(error)
 }
 
 /** The start the server created this worker with, or `undefined` when it is not one. */
@@ -273,16 +297,21 @@ const runStep = (start: CodeStepStart | undefined): void => {
     runSealedStep(start)
     return
   }
+  // A call the script started and never awaited, or an error it threw from a
+  // timer, ends the thread outside `execute`: told before the thread goes, as
+  // the same error awaited would be, with its detail for the server's log.
+  port.addEventListener('error', (event) => {
+    const { error }: { readonly error?: unknown } = event
+    // No error came with the event: the thread's own trouble, unless the script threw `undefined`.
+    if (error === undefined && event.message !== 'undefined') return
+    port.postMessage({ ...failedWith(error), unhandled: describeError(error) })
+  })
   execute(start.source, start.data).then(
     (value) => {
       port.postMessage({ type: 'done', ok: true, output: plainOutput(value) })
     },
     (error: unknown) => {
-      port.postMessage({
-        type: 'done',
-        ok: false,
-        error: error instanceof Error ? error.message : String(error),
-      })
+      port.postMessage(failedWith(error))
     }
   )
 }

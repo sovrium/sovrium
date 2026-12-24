@@ -35,21 +35,24 @@
 //! ignores the variables it does not know, so setting them early costs nothing
 //! and means the shell does not need a second release to start honouring them.
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::ffi::OsString;
 use std::io::{Read, Write};
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, Shutdown, SocketAddr, TcpStream};
+use std::net::{IpAddr, Ipv4Addr, Shutdown, SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime};
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 use tauri_plugin_shell::process::{CommandChild, CommandEvent};
+
+use crate::engine_stdin::{EngineStdin, Sent};
 use tauri_plugin_shell::ShellExt;
 
-use crate::nav_guard::LoopbackPort;
+use crate::computer;
+use crate::computer_host;
 use crate::settings::{self, ProjectRef};
 
 /// How many crashes in a row the shell will restart through before it stops and
@@ -92,12 +95,10 @@ pub enum ShellState {
     Starting,
     /// Answering on `port`, at `origin`.
     ///
-    /// `origin` carries the address FAMILY as well as the port, because the
-    /// engine binds one or the other and the shell must not guess: measured on
-    /// macOS 2026-09-22, `sovrium start` listens on `[::1]` only, so
-    /// `http://127.0.0.1:<port>` refuses the connection outright. Deriving the
-    /// URL from the address that actually answered is what makes the window
-    /// find the app on a machine whose loopback resolves differently.
+    /// `origin` is always `http://127.0.0.1:<port>`: the shell starts every
+    /// engine with `SOVRIUM_BIND_HOST=127.0.0.1`, probes that literal only,
+    /// and shows that literal only, so the address the window loads is the one
+    /// the engine bound and no other process can answer in its place.
     Serving { port: u16, origin: String },
     /// Crashed, and about to be restarted. `attempt` counts from 1.
     Restarting { attempt: u32 },
@@ -152,9 +153,17 @@ pub fn read_engine_status(project: &ProjectRef) -> Option<EngineStatus> {
     serde_json::from_str(&raw).ok()
 }
 
+/// The running engine's process handle, shared with the thread that writes
+/// its stdin (`engine_stdin`). That thread holds the lock only while it writes
+/// one frame; [`stop`] takes the handle with `try_lock`, so it never waits on
+/// an engine that stopped reading.
+type ChildSlot = Arc<Mutex<Option<CommandChild>>>;
+
 /// One supervised engine, and everything the shell remembers about it.
 pub struct Supervisor {
-    child: Option<CommandChild>,
+    child: Option<ChildSlot>,
+    /// The queue in front of the engine's stdin, for this spawn.
+    stdin: Option<EngineStdin>,
     pid: Option<u32>,
     exited: Arc<AtomicBool>,
     /// Bumped on every spawn. Every background task captures the generation it
@@ -169,12 +178,17 @@ pub struct Supervisor {
     /// Set for the duration of a deliberate stop, so the exit that follows is
     /// not read as a crash.
     stopping: bool,
+    /// The channel key of the running spawn, for the frames that ride its
+    /// channel beside the `computer` ones (the app pane's sign-in, ADR-092
+    /// A3). Set with the spawn, cleared when it stops or exits.
+    channel_key: Option<computer::ChannelKey>,
 }
 
 impl Default for Supervisor {
     fn default() -> Self {
         Self {
             child: None,
+            stdin: None,
             pid: None,
             exited: Arc::new(AtomicBool::new(true)),
             generation: 0,
@@ -183,6 +197,7 @@ impl Default for Supervisor {
             log: VecDeque::with_capacity(LOG_CAPACITY),
             attempts: 0,
             stopping: false,
+            channel_key: None,
         }
     }
 }
@@ -217,6 +232,11 @@ impl Supervisor {
     pub fn is_running(&self) -> bool {
         self.child.is_some() && !self.exited.load(Ordering::SeqCst)
     }
+
+    /// The generation of the latest spawn (0 before any).
+    pub fn generation(&self) -> u64 {
+        self.generation
+    }
 }
 
 /// The managed state handle.
@@ -230,9 +250,176 @@ fn lock(supervisor: &SharedSupervisor) -> std::sync::MutexGuard<'_, Supervisor> 
     supervisor.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// The current snapshot, for the frontend and for the tray.
+// ---------------------------------------------------------------------------
+// One supervisor per app window
+// ---------------------------------------------------------------------------
+
+/// The label of the window declared in `tauri.conf.json`.
+pub const MAIN_WINDOW: &str = "main";
+
+/// Every spawn of every window takes the next number, so a generation names
+/// one spawn across all windows: a background task holding one finds its own
+/// window's supervisor, and nothing once a newer spawn replaced it.
+static NEXT_GENERATION: AtomicU64 = AtomicU64::new(1);
+
+/// The supervisor of every window, by label: several apps open at once, each
+/// in its own window with its own engine (ADR-092 A1). `main`'s entry is the
+/// managed [`SharedSupervisor`] itself, so every caller written for the one
+/// window keeps reaching it.
+#[derive(Default)]
+pub struct WindowSupervisors(Mutex<HashMap<String, SharedSupervisor>>);
+
+impl WindowSupervisors {
+    /// The registry, holding `main`'s supervisor from the start.
+    pub fn with_main(main: SharedSupervisor) -> Self {
+        Self(Mutex::new(HashMap::from([(MAIN_WINDOW.to_string(), main)])))
+    }
+
+    fn map(&self) -> std::sync::MutexGuard<'_, HashMap<String, SharedSupervisor>> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Claim `project` for window `window`, as one step under the registry's
+    /// lock: the check that no other window holds the app and the record that
+    /// this one does cannot be split by a second call. Answers the label of
+    /// the window that already holds it otherwise.
+    pub fn claim(&self, window: &str, project: &ProjectRef) -> Result<SharedSupervisor, String> {
+        let mut map = self.map();
+        if let Some(other) = pick_by_project(
+            map.iter()
+                .filter(|(label, _)| label.as_str() != window)
+                .map(|(label, sup)| (label.clone(), sup.clone()))
+                .collect(),
+            &project.dir,
+        ) {
+            return Err(other);
+        }
+        let supervisor = map
+            .entry(window.to_string())
+            .or_insert_with(|| Arc::new(Mutex::new(Supervisor::default())))
+            .clone();
+        lock(&supervisor).project = Some(project.clone());
+        Ok(supervisor)
+    }
+
+    /// Run `act` only if no window holds the app in `dir`, under the
+    /// registry's lock: no window can claim the app until `act` is done, so
+    /// what `act` takes away is never an open app's. Answers the label of the
+    /// window that holds it otherwise. `act` must claim nothing and look no
+    /// window up here: it would wait on the lock it runs under.
+    pub fn unless_held<T>(&self, dir: &Path, act: impl FnOnce() -> T) -> Result<T, String> {
+        let map = self.map();
+        let windows = map.iter().map(|(l, sup)| (l.clone(), sup.clone()));
+        match pick_by_project(windows.collect(), dir) {
+            Some(holder) => Err(holder),
+            None => Ok(act()),
+        }
+    }
+}
+
+/// The supervisor of window `window`, if it has one.
+pub fn supervisor_of<R: Runtime>(app: &AppHandle<R>, window: &str) -> Option<SharedSupervisor> {
+    app.try_state::<WindowSupervisors>()?
+        .map()
+        .get(window)
+        .cloned()
+}
+
+/// The supervisor of window `window`, made on first use.
+fn supervisor_or_new<R: Runtime>(app: &AppHandle<R>, window: &str) -> SharedSupervisor {
+    match app.try_state::<WindowSupervisors>() {
+        Some(state) => state
+            .map()
+            .entry(window.to_string())
+            .or_insert_with(|| Arc::new(Mutex::new(Supervisor::default())))
+            .clone(),
+        None => Arc::new(Mutex::new(Supervisor::default())),
+    }
+}
+
+/// Claim `project` for window `window` (see [`WindowSupervisors::claim`]).
+pub fn claim<R: Runtime>(
+    app: &AppHandle<R>,
+    window: &str,
+    project: &ProjectRef,
+) -> Result<SharedSupervisor, String> {
+    match app.try_state::<WindowSupervisors>() {
+        Some(state) => state.claim(window, project),
+        None => Ok(supervisor_or_new(app, window)),
+    }
+}
+
+/// Every window with a supervisor, `main` first.
+pub fn supervised_windows<R: Runtime>(app: &AppHandle<R>) -> Vec<(String, SharedSupervisor)> {
+    let Some(state) = app.try_state::<WindowSupervisors>() else {
+        return Vec::new();
+    };
+    let mut out: Vec<(String, SharedSupervisor)> = state
+        .map()
+        .iter()
+        .map(|(label, sup)| (label.clone(), sup.clone()))
+        .collect();
+    out.sort_by(|a, b| (a.0 != MAIN_WINDOW, &a.0).cmp(&(b.0 != MAIN_WINDOW, &b.0)));
+    out
+}
+
+/// The window whose latest spawn is `generation`, and its supervisor.
+fn by_generation<R: Runtime>(
+    app: &AppHandle<R>,
+    generation: u64,
+) -> Option<(String, SharedSupervisor)> {
+    pick_by_generation(supervised_windows(app), generation)
+}
+
+fn pick_by_generation(
+    windows: Vec<(String, SharedSupervisor)>,
+    generation: u64,
+) -> Option<(String, SharedSupervisor)> {
+    windows
+        .into_iter()
+        .find(|(_, sup)| lock(sup).generation == generation)
+}
+
+/// The window that holds the app in `dir`, if one does: one app, one window.
+pub fn window_of_project<R: Runtime>(app: &AppHandle<R>, dir: &Path) -> Option<String> {
+    pick_by_project(supervised_windows(app), dir)
+}
+
+fn pick_by_project(windows: Vec<(String, SharedSupervisor)>, dir: &Path) -> Option<String> {
+    windows.into_iter().find_map(|(label, sup)| {
+        lock(&sup)
+            .project
+            .as_ref()
+            .is_some_and(|project| crate::apps::same_folder(&project.dir, dir))
+            .then_some(label)
+    })
+}
+
+/// Drop the supervisor of a window that is gone (never `main`'s).
+pub fn forget_window<R: Runtime>(app: &AppHandle<R>, window: &str) {
+    if window == MAIN_WINDOW {
+        return;
+    }
+    if let Some(state) = app.try_state::<WindowSupervisors>() {
+        state.map().remove(window);
+    }
+}
+
+/// The current snapshot of `main`, for the tray and the callers written for
+/// one window.
 pub fn snapshot<R: Runtime>(app: &AppHandle<R>) -> StatePayload {
-    let supervisor = app.state::<SharedSupervisor>();
+    snapshot_in(app, MAIN_WINDOW)
+}
+
+/// The current snapshot of window `window`.
+pub fn snapshot_in<R: Runtime>(app: &AppHandle<R>, window: &str) -> StatePayload {
+    let Some(supervisor) = supervisor_of(app, window) else {
+        return StatePayload {
+            state: ShellState::Idle,
+            project: None,
+            engine: None,
+        };
+    };
     let guard = lock(&supervisor);
     let project = guard.project();
     StatePayload {
@@ -242,16 +429,16 @@ pub fn snapshot<R: Runtime>(app: &AppHandle<R>) -> StatePayload {
     }
 }
 
-fn set_state<R: Runtime>(app: &AppHandle<R>, state: ShellState) {
+fn set_state_in<R: Runtime>(app: &AppHandle<R>, window: &str, state: ShellState) {
     {
-        let supervisor = app.state::<SharedSupervisor>();
+        let supervisor = supervisor_or_new(app, window);
         let mut guard = lock(&supervisor);
         if guard.state == state {
             return;
         }
         guard.state = state;
     }
-    broadcast(app);
+    broadcast_in(app, window);
 }
 
 /// Tell the frontend what changed.
@@ -262,10 +449,23 @@ fn set_state<R: Runtime>(app: &AppHandle<R>, state: ShellState) {
 /// origin nothing at all. The payload names a local path, so this is worth
 /// knowing rather than assuming — if a `remote` block is ever added to that
 /// file, this emit starts leaking it.
-fn broadcast<R: Runtime>(app: &AppHandle<R>) {
-    let payload = snapshot(app);
-    let _ = app.emit(STATE_EVENT, payload);
-    crate::tray::refresh(app);
+///
+/// `main`'s state goes to every webview (the Settings window and the tray read
+/// it); an app window's goes only to that window's panel.
+fn broadcast_in<R: Runtime>(app: &AppHandle<R>, window: &str) {
+    let payload = snapshot_in(app, window);
+    if window == MAIN_WINDOW {
+        let _ = app.emit(STATE_EVENT, payload);
+        crate::tray::refresh(app);
+        // A project change carries its own shortcut, or none: the quick
+        // actions read `main`'s app, so only its changes move the shortcut.
+        // Off this thread: registering posts to the main thread, and a state
+        // change can come from it or from a thread it is waiting on.
+        let for_shortcut = app.clone();
+        std::thread::spawn(move || crate::quick_actions_host::sync_shortcut(&for_shortcut));
+    } else {
+        let _ = app.emit_to(window, STATE_EVENT, payload);
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -277,8 +477,19 @@ fn broadcast<R: Runtime>(app: &AppHandle<R>) {
 /// Built as a plain map, and returned rather than applied, so the whole thing is
 /// testable without spawning anything — the env is the part of this file most
 /// likely to be silently wrong, and the part a running process hides best.
-pub fn engine_env(project: &ProjectRef, port: Option<u16>) -> Vec<(String, String)> {
-    vec![
+///
+/// `computer_access` is the person's per-app switch for the `computer` family
+/// (ADR-115 D1). Off passes `SOVRIUM_COMPUTER_ACCESS=off`; on passes NOTHING,
+/// because on is already the engine's default under the desktop marker, and
+/// writing `on` would override an operator who set `off` in the environment
+/// the shell was launched with. The variable stays the switch's one reader: no
+/// frame of the channel carries it.
+pub fn engine_env(
+    project: &ProjectRef,
+    port: Option<u16>,
+    computer_access: bool,
+) -> Vec<(String, String)> {
+    let mut env = vec![
         // `0` means "let the OS choose", and the shell reads back what it chose
         // from the lock file. Probing for a free port and then passing it is the
         // spelling with a race in it: another process can take the port between
@@ -304,10 +515,38 @@ pub fn engine_env(project: &ProjectRef, port: Option<u16>) -> Vec<(String, Strin
         // a self-updating shell and a self-updating binary inside it would
         // fight, and the shell owns the update (D8).
         ("SOVRIUM_INSTALL_METHOD".into(), "desktop".into()),
+        // The shell decides where its own engine listens: IPv4 loopback, which
+        // the health probe and the nav guard both accept. Pinned rather than
+        // inherited, so a value from the shell's launch environment never
+        // reaches an engine that only starts on loopback.
+        ("SOVRIUM_BIND_HOST".into(), "127.0.0.1".into()),
         // Windows has no SIGTERM. The stop path closes stdin there, and this is
-        // what makes that a clean exit rather than a broken pipe.
+        // what makes that a clean exit rather than a broken pipe. It is also
+        // the channel's "the desktop app is gone" (ADR-115 D4): stdin EOF ends
+        // the engine, and its in-flight `computer` requests with it.
         ("SOVRIUM_SHUTDOWN_ON_STDIN_CLOSE".into(), "1".into()),
-    ]
+    ];
+    if !computer_access {
+        env.push(("SOVRIUM_COMPUTER_ACCESS".into(), "off".into()));
+    }
+    env
+}
+
+/// The prefix of the engine's test seams (`SOVRIUM_TEST_COMPUTER_HOST` and its
+/// kin): an engine bound to loopback honours them, and the desktop always
+/// binds loopback.
+pub const TEST_SEAM_PREFIX: &str = "SOVRIUM_TEST_";
+
+/// The environment the shell was launched with, as the engine inherits it:
+/// every variable but the engine's test seams ([`TEST_SEAM_PREFIX`]). A seam
+/// set in the person's shell, or by whatever launched the app, must not turn
+/// a desktop engine's computer actions into a recorder.
+pub fn inherited_env(
+    vars: impl IntoIterator<Item = (std::ffi::OsString, std::ffi::OsString)>,
+) -> Vec<(std::ffi::OsString, std::ffi::OsString)> {
+    vars.into_iter()
+        .filter(|(name, _)| !name.to_string_lossy().starts_with(TEST_SEAM_PREFIX))
+        .collect()
 }
 
 /// The arguments for `sovrium start`.
@@ -325,24 +564,18 @@ pub fn start_args(project: &ProjectRef) -> Vec<String> {
 // Health
 // ---------------------------------------------------------------------------
 
-/// The loopback addresses a Sovrium instance might have bound, in probe order.
+/// The one address the health probe asks: IPv4 loopback, where `engine_env`
+/// pins every engine the shell starts (`SOVRIUM_BIND_HOST=127.0.0.1`).
 ///
-/// IPv6 first because that is what the engine actually binds on macOS today:
-/// `Bun.serve` with the default `localhost` hostname resolves to `::1` there, so
-/// an IPv4-only probe finds nothing and an IPv4 URL is refused. Both are tried
-/// because the answer is a property of the machine's resolver, not of Sovrium —
-/// a Linux container or a Windows host may well answer on `127.0.0.1` instead,
-/// and a shell that hard-codes either family is broken on half of them.
-const LOOPBACK_ADDRS: [IpAddr; 2] = [
-    IpAddr::V6(Ipv6Addr::LOCALHOST),
-    IpAddr::V4(Ipv4Addr::LOCALHOST),
-];
+/// One address and not a list: an engine pinned to `127.0.0.1` never answers
+/// on `[::1]`, so whatever answers there on the same port number is some other
+/// process, and the window is only ever pointed at the engine it started.
+const LOOPBACK_ADDRS: [IpAddr; 1] = [IpAddr::V4(Ipv4Addr::LOCALHOST)];
 
 /// Turn a bound address into the origin a webview should be pointed at.
 ///
-/// An IPv6 literal needs its brackets — `http://::1:5173/` is not a URL, and the
-/// missing brackets are the kind of mistake that only shows up on the platform
-/// that binds IPv6.
+/// An IPv6 literal needs its brackets — `http://::1:5173/` is not a URL. The
+/// probe asks `127.0.0.1` only, so in practice this is always the IPv4 form.
 pub fn origin_for(addr: IpAddr, port: u16) -> String {
     match addr {
         IpAddr::V4(v4) => format!("http://{v4}:{port}"),
@@ -424,70 +657,137 @@ fn read_lock_port(lock_path: &Path, our_pid: u32, spawned_at: SystemTime) -> Opt
 // Lifecycle
 // ---------------------------------------------------------------------------
 
-/// Start (or restart) the engine for `project`.
-///
-/// Stops whatever is running first — there is exactly one sidecar, and
-/// switching project is stop-then-respawn, so this is the only entry point.
+/// Start (or restart) the engine of window `main` for `project`.
 pub fn start<R: Runtime>(app: &AppHandle<R>, project: ProjectRef) -> Result<(), String> {
-    stop(app);
-    {
-        let supervisor = app.state::<SharedSupervisor>();
-        let mut guard = lock(&supervisor);
-        guard.project = Some(project.clone());
-        guard.attempts = 0;
+    start_in(app, MAIN_WINDOW, project)
+}
+
+/// Start (or restart) the engine of window `window` for `project`.
+///
+/// Stops what that window was running first: switching a window's app is
+/// stop-then-respawn. Each window has its own engine; an app already open in
+/// another window is refused, since two engines on one folder would share
+/// its database and lock file.
+pub fn start_in<R: Runtime>(
+    app: &AppHandle<R>,
+    window: &str,
+    project: ProjectRef,
+) -> Result<(), String> {
+    let supervisor = claim(app, window, &project)
+        .map_err(|_| "This app is already open in another window.".to_string())?;
+    stop_in(app, window);
+    lock(&supervisor).attempts = 0;
+    spawn_engine(app, project.clone())?;
+    // The window's builder, beside its engine: kept across engine restarts,
+    // replaced when the window switches app (`builders.rs`). Not in the
+    // headless self-test, which measures the engine alone.
+    if crate::smoke::config().is_none() {
+        if let Err(message) = crate::builders::ensure_for_window(app, window, &project) {
+            log::warn!("the assistant could not be started: {message}");
+        }
     }
-    spawn_engine(app, project)
+    Ok(())
 }
 
 fn spawn_engine<R: Runtime>(app: &AppHandle<R>, project: ProjectRef) -> Result<(), String> {
+    // No engine is started while Sovrium quits: the quit stops the engines it
+    // finds, and one started after it looked would outlive the app.
+    if quitting() {
+        return Ok(());
+    }
+    // The window that holds this app (set by `start_in` before the spawn, and
+    // kept for a restart); the port preference is `main`'s alone, so two
+    // windows never ask for one port.
+    let window = window_of_project(app, &project.dir).unwrap_or_else(|| MAIN_WINDOW.into());
     let settings = settings::load(app);
-    let env = engine_env(&project, settings.port);
+    let session = computer_host::Session::open(app, &project)?;
+    let port = settings.port.filter(|_| window == MAIN_WINDOW);
+    let env = engine_env(&project, port, session.access_on());
     let args = start_args(&project);
 
+    // Raw output, not the plugin's line mode: line mode reads a line whole
+    // before handing it over, so an engine printing a megabyte with no newline
+    // would cost the shell a megabyte. The splitters below cap a line at the
+    // channel's limit instead (ADR-115 D4).
     let command = app
         .shell()
         .sidecar("sovrium")
         .map_err(|e| format!("The Sovrium engine could not be located: {e}"))?
         .current_dir(&project.dir)
         .args(&args)
-        .envs(env.into_iter().collect::<std::collections::HashMap<_, _>>());
+        .env_clear()
+        .envs(inherited_env(std::env::vars_os()))
+        // The person's passwords and keys for this app, from the keychain:
+        // before the shell's own variables, so none of those is replaced.
+        .envs(crate::app_secrets::engine_secrets(app, &project.dir))
+        .envs(env.into_iter().collect::<std::collections::HashMap<_, _>>())
+        .set_raw_out(true);
 
     let (mut rx, child) = command
         .spawn()
         .map_err(|e| format!("The Sovrium engine could not be started: {e}"))?;
-
     let pid = child.pid();
+    let slot: ChildSlot = Arc::new(Mutex::new(Some(child)));
+    let stdin = EngineStdin::start(stdin_writer(&slot));
+
+    // The first bytes on the engine's stdin, before anything else can be
+    // written there: `hello`, carrying this spawn's key, then the app's folder
+    // grants (ADR-115 D4). An engine that does not speak the protocol reads and
+    // discards them — `sovrium start` keeps stdin flowing only to notice its end.
+    // Queued like every frame, so a slow engine never holds this thread.
+    if stdin.send(session.greeting().into_bytes()) != Sent::Queued {
+        log::warn!("the engine's stdin did not take the channel greeting");
+    }
+
     let spawned_at = SystemTime::now();
     let exited = Arc::new(AtomicBool::new(false));
     let generation = {
-        let supervisor = app.state::<SharedSupervisor>();
+        let supervisor = supervisor_or_new(app, &window);
         let mut guard = lock(&supervisor);
-        guard.generation += 1;
-        guard.child = Some(child);
+        guard.generation = NEXT_GENERATION.fetch_add(1, Ordering::SeqCst);
+        guard.child = Some(slot);
+        guard.stdin = Some(stdin);
         guard.pid = Some(pid);
         guard.exited = exited.clone();
         guard.stopping = false;
         guard.state = ShellState::Starting;
+        guard.channel_key = Some(session.key().clone());
         guard.generation
     };
-    broadcast(app);
-
-    // Pump the engine's output into the ring buffer, and notice the exit.
+    // Pump the engine's output: stdout through the channel (frames are acted
+    // on, everything else is log text, exactly as before the channel existed),
+    // stderr into the ring buffer, and notice the exit.
     let app_for_pump = app.clone();
     let exited_for_pump = exited.clone();
+    let session = std::sync::Arc::new(session);
+    computer_host::attach(app, generation, &session);
     tauri::async_runtime::spawn(async move {
+        let mut out = computer::LineSplitter::new(computer::MAX_LINE_BYTES);
+        let mut err = computer::LineSplitter::new(computer::MAX_LINE_BYTES);
         while let Some(event) = rx.recv().await {
             match event {
                 CommandEvent::Stdout(bytes) => {
-                    record(&app_for_pump, generation, "out", bytes);
+                    for piece in out.push(&bytes) {
+                        computer_host::on_stdout(&app_for_pump, generation, &session, piece);
+                    }
                 }
                 CommandEvent::Stderr(bytes) => {
-                    record(&app_for_pump, generation, "err", bytes);
+                    for piece in err.push(&bytes) {
+                        record_piece(&app_for_pump, generation, "err", piece);
+                    }
                 }
                 CommandEvent::Error(message) => {
-                    record(&app_for_pump, generation, "err", message.into_bytes());
+                    record(&app_for_pump, generation, "err", message);
                 }
                 CommandEvent::Terminated(payload) => {
+                    // What the engine wrote without a final newline is text
+                    // the stream cut off, never a frame.
+                    for piece in out.end() {
+                        record_piece(&app_for_pump, generation, "out", piece);
+                    }
+                    for piece in err.end() {
+                        record_piece(&app_for_pump, generation, "err", piece);
+                    }
                     exited_for_pump.store(true, Ordering::SeqCst);
                     handle_exit(&app_for_pump, generation, payload.code);
                     break;
@@ -496,6 +796,17 @@ fn spawn_engine<R: Runtime>(app: &AppHandle<R>, project: ProjectRef) -> Result<(
             }
         }
     });
+
+    // The quit may have begun while this engine was starting. Either the quit's
+    // stop finds the engine recorded above, or this check sees the quit (the
+    // flag is set before any stop looks); stopping it twice is harmless. After
+    // the pump, so the engine's exit is noticed and the stop need not wait out
+    // its grace period.
+    if quitting() {
+        stop_in(app, &window);
+        return Ok(());
+    }
+    broadcast_in(app, &window);
 
     // Wait for a port, then for an answer. On its own thread because both waits
     // are blocking and neither may hold the supervisor lock.
@@ -508,17 +819,101 @@ fn spawn_engine<R: Runtime>(app: &AppHandle<R>, project: ProjectRef) -> Result<(
     Ok(())
 }
 
-fn record<R: Runtime>(app: &AppHandle<R>, generation: u64, stream: &str, bytes: Vec<u8>) {
-    let line = String::from_utf8_lossy(&bytes).trim_end().to_string();
+/// Keep one line of engine output in the ring buffer.
+pub(crate) fn record<R: Runtime>(app: &AppHandle<R>, generation: u64, stream: &str, line: String) {
+    let line = line.trim_end().to_string();
     if line.is_empty() {
         return;
     }
-    let supervisor = app.state::<SharedSupervisor>();
+    let Some((_, supervisor)) = by_generation(app, generation) else {
+        return;
+    };
     let mut guard = lock(&supervisor);
     if guard.generation != generation {
         return;
     }
     guard.push_log(stream, line);
+}
+
+/// Keep one piece of a split stream: a line as it is, an oversize one as a
+/// note of its size (its bytes were never held, see `computer::LineSplitter`).
+pub(crate) fn record_piece<R: Runtime>(
+    app: &AppHandle<R>,
+    generation: u64,
+    stream: &str,
+    piece: computer::Piece,
+) {
+    match piece {
+        computer::Piece::Line(line) => record(app, generation, stream, line),
+        computer::Piece::Oversize(bytes) => record(
+            app,
+            generation,
+            stream,
+            format!("(a line of {bytes} bytes was too long to keep)"),
+        ),
+    }
+}
+
+/// The writer thread's half of the engine's stdin: write one frame through
+/// the process handle, holding its lock for that frame only.
+fn stdin_writer(slot: &ChildSlot) -> impl FnMut(&[u8]) -> bool + Send + 'static {
+    let slot = Arc::clone(slot);
+    move |frame| {
+        let mut guard = slot.lock().unwrap_or_else(|e| e.into_inner());
+        match guard.as_mut() {
+            Some(child) => child.write(frame).is_ok(),
+            None => false,
+        }
+    }
+}
+
+/// Queue one channel frame for the engine's stdin, if `generation` is still
+/// the running spawn. Answers whether it was queued; the writer thread writes
+/// it after the frames before it (`engine_stdin`).
+///
+/// Never waits on the engine: an engine that stops reading cannot hold the
+/// caller, the supervisor lock or the shell. When its queue fills, the
+/// channel is treated as dead (nothing more is written to that engine, and
+/// its requests fail `computer_unavailable` on its side), and the log says
+/// so once.
+///
+/// The generation check is what keeps a late reply away from a newer engine:
+/// that engine has another key and would drop it anyway, but it should not
+/// have to.
+pub(crate) fn write_to_engine<R: Runtime>(app: &AppHandle<R>, generation: u64, line: &str) -> bool {
+    let sent = {
+        // The window whose latest spawn is `generation`: each window has its
+        // own engine and its own queue.
+        let Some((_, supervisor)) = by_generation(app, generation) else {
+            return false;
+        };
+        let guard = lock(&supervisor);
+        if guard.generation != generation || guard.exited.load(Ordering::SeqCst) {
+            return false;
+        }
+        match guard.stdin.as_ref() {
+            Some(stdin) => stdin.send(line.as_bytes().to_vec()),
+            None => return false,
+        }
+    };
+    match sent {
+        Sent::Queued => true,
+        Sent::Full => {
+            log::warn!(
+                "the engine stopped reading its stdin; the desktop app writes nothing more to it"
+            );
+            record(
+                app,
+                generation,
+                "out",
+                "(computer channel) the engine stopped reading what the desktop app sends; \
+                 nothing more is sent to it until it restarts"
+                    .into(),
+            );
+            false
+        }
+        Sent::Dead => false,
+    }
 }
 
 /// Block until the instance answers, or give up and say so.
@@ -529,11 +924,13 @@ fn await_healthy<R: Runtime>(
     lock_path: PathBuf,
     spawned_at: SystemTime,
 ) {
+    let Some((window, supervisor)) = by_generation(app, generation) else {
+        return;
+    };
     let deadline = Instant::now() + BOOT_TIMEOUT;
     let mut port: Option<u16> = None;
     while Instant::now() < deadline {
         {
-            let supervisor = app.state::<SharedSupervisor>();
             let guard = lock(&supervisor);
             if guard.generation != generation {
                 return; // superseded — a newer spawn owns the window now
@@ -555,15 +952,15 @@ fn await_healthy<R: Runtime>(
     }
 
     let tail = {
-        let supervisor = app.state::<SharedSupervisor>();
         let guard = lock(&supervisor);
         if guard.generation != generation {
             return;
         }
         guard.tail(25)
     };
-    set_state(
+    set_state_in(
         app,
+        &window,
         ShellState::Failed {
             message: match port {
                 Some(p) => format!(
@@ -574,13 +971,15 @@ fn await_healthy<R: Runtime>(
             tail,
         },
     );
-    show_shell(app);
+    show_shell_in(app, &window);
 }
 
 fn become_serving<R: Runtime>(app: &AppHandle<R>, generation: u64, port: u16, addr: IpAddr) {
     let origin = origin_for(addr, port);
-    {
-        let supervisor = app.state::<SharedSupervisor>();
+    let Some((window, supervisor)) = by_generation(app, generation) else {
+        return;
+    };
+    let (project, key) = {
         let mut guard = lock(&supervisor);
         if guard.generation != generation {
             return;
@@ -590,41 +989,55 @@ fn become_serving<R: Runtime>(app: &AppHandle<R>, generation: u64, port: u16, ad
             port,
             origin: origin.clone(),
         };
+        (guard.project.clone(), guard.channel_key.clone())
+    };
+    broadcast_in(app, &window);
+    // The app is shown in the window's pane, signed in (`app_pane.rs`), and
+    // only there: no panel webview ever navigates to the engine's origin.
+    let in_pane = match (project, key) {
+        (Some(project), Some(key)) => crate::app_pane::show_serving(
+            app,
+            &window,
+            crate::app_pane::Serving {
+                project_dir: project.dir,
+                port,
+                key,
+                generation,
+            },
+        ),
+        _ => false,
+    };
+    if !in_pane {
+        open_in_browser_if_chosen(app, &origin);
     }
-    app.state::<LoopbackPort>().set(port);
-    broadcast(app);
-    show_app(app, &origin);
 }
 
 /// A crash, or a clean exit we did not ask for.
 fn handle_exit<R: Runtime>(app: &AppHandle<R>, generation: u64, code: Option<i32>) {
-    let (project, attempt, stopping) = {
-        let supervisor = app.state::<SharedSupervisor>();
+    let Some((window, supervisor)) = by_generation(app, generation) else {
+        return;
+    };
+    let (project, attempt) = {
         let mut guard = lock(&supervisor);
         if guard.generation != generation {
             return;
         }
+        guard.channel_key = None;
         if guard.stopping {
             return; // we asked for this
         }
         guard.attempts += 1;
-        (guard.project.clone(), guard.attempts, guard.stopping)
+        (guard.project.clone(), guard.attempts)
     };
-    if stopping {
-        return;
-    }
-    app.state::<LoopbackPort>().clear();
+    crate::app_pane::engine_stopped(app, &window);
 
     let Some(project) = project else { return };
 
     if attempt > MAX_RESTART_ATTEMPTS {
-        let tail = {
-            let supervisor = app.state::<SharedSupervisor>();
-            let guard = lock(&supervisor);
-            guard.tail(25)
-        };
-        set_state(
+        let tail = lock(&supervisor).tail(25);
+        set_state_in(
             app,
+            &window,
             ShellState::Failed {
                 message: format!(
                     "Sovrium stopped {MAX_RESTART_ATTEMPTS} times in a row{}. The log below is what it said the last time.",
@@ -633,12 +1046,12 @@ fn handle_exit<R: Runtime>(app: &AppHandle<R>, generation: u64, code: Option<i32
                 tail,
             },
         );
-        show_shell(app);
+        show_shell_in(app, &window);
         return;
     }
 
-    set_state(app, ShellState::Restarting { attempt });
-    show_shell(app);
+    set_state_in(app, &window, ShellState::Restarting { attempt });
+    show_shell_in(app, &window);
 
     // Back off 1 s, 2 s, 4 s. A restart that is instant turns a config the
     // engine refuses into a spin, and gives the user no window in which to read
@@ -647,16 +1060,15 @@ fn handle_exit<R: Runtime>(app: &AppHandle<R>, generation: u64, code: Option<i32
     let app_for_retry = app.clone();
     std::thread::spawn(move || {
         std::thread::sleep(delay);
-        {
-            let supervisor = app_for_retry.state::<SharedSupervisor>();
-            let guard = lock(&supervisor);
-            if guard.generation != generation {
-                return;
-            }
+        // Sovrium may have begun quitting while this thread slept: the quit
+        // found no engine to stop here, so none may be started now.
+        if !retry_still_wanted(quitting(), lock(&supervisor).generation, generation) {
+            return;
         }
         if let Err(message) = spawn_engine(&app_for_retry, project) {
-            set_state(
+            set_state_in(
                 &app_for_retry,
+                &window,
                 ShellState::Failed {
                     message,
                     tail: Vec::new(),
@@ -664,6 +1076,13 @@ fn handle_exit<R: Runtime>(app: &AppHandle<R>, generation: u64, code: Option<i32
             );
         }
     });
+}
+
+/// Whether a restart that waited out its back-off should still start an
+/// engine: not while Sovrium quits, and not once a newer spawn (or a stop)
+/// has moved the window on from the generation that crashed.
+fn retry_still_wanted(quitting: bool, current: u64, crashed: u64) -> bool {
+    !quitting && current == crashed
 }
 
 /// Stop the engine: ask, then wait, then insist.
@@ -681,29 +1100,77 @@ fn handle_exit<R: Runtime>(app: &AppHandle<R>, generation: u64, code: Option<i32
 ///
 /// Idempotent, and safe to call when nothing is running.
 pub fn stop<R: Runtime>(app: &AppHandle<R>) {
+    stop_in(app, MAIN_WINDOW);
+}
+
+/// [`stop`], for window `window`'s engine.
+pub fn stop_in<R: Runtime>(app: &AppHandle<R>, window: &str) {
+    let Some(supervisor) = supervisor_of(app, window) else {
+        return;
+    };
     let (child, pid, exited) = {
-        let supervisor = app.state::<SharedSupervisor>();
         let mut guard = lock(&supervisor);
         guard.stopping = true;
+        guard.channel_key = None;
+        // Dropping the queue ends the writer thread after the frame it is
+        // writing, if any; nothing waits for it.
+        guard.stdin = None;
         let child = guard.child.take();
         let pid = guard.pid.take();
         (child, pid, guard.exited.clone())
     };
-    app.state::<LoopbackPort>().clear();
+    crate::app_pane::engine_stopped(app, window);
 
     let (Some(child), Some(pid)) = (child, pid) else {
+        lock(&supervisor).stopping = false;
         return;
     };
     terminate(child, pid, &exited);
 
-    let supervisor = app.state::<SharedSupervisor>();
-    let mut guard = lock(&supervisor);
-    guard.stopping = false;
-    drop(guard);
+    lock(&supervisor).stopping = false;
+}
+
+/// Set once Sovrium is quitting, and never cleared: the process ends.
+static QUITTING: AtomicBool = AtomicBool::new(false);
+
+/// Whether Sovrium is quitting ([`stop_all`] has begun).
+///
+/// The quit runs on the main thread, inside `RunEvent::Exit`, and waits there
+/// for every engine's stop. A stop that asked a webview anything that answers
+/// through the main thread (its address, for one) would wait on that same
+/// thread for ever, and the process would never exit. So nothing a stop does
+/// at quit touches a webview: the windows go with the process.
+pub fn quitting() -> bool {
+    QUITTING.load(Ordering::SeqCst)
+}
+
+/// Stop every window's engine, in parallel: Sovrium is quitting.
+pub fn stop_all<R: Runtime>(app: &AppHandle<R>) {
+    QUITTING.store(true, Ordering::SeqCst);
+    let stopping: Vec<_> = supervised_windows(app)
+        .into_iter()
+        .map(|(window, _)| {
+            let app = app.clone();
+            std::thread::spawn(move || stop_in(&app, &window))
+        })
+        .collect();
+    for handle in stopping {
+        let _ = handle.join();
+    }
+}
+
+/// The process handle, unless the writer thread is inside a write right now
+/// (an engine that stopped reading holds it there): then `None`, never a wait.
+fn take_child(slot: &ChildSlot) -> Option<CommandChild> {
+    match slot.try_lock() {
+        Ok(mut guard) => guard.take(),
+        Err(std::sync::TryLockError::Poisoned(poisoned)) => poisoned.into_inner().take(),
+        Err(std::sync::TryLockError::WouldBlock) => None,
+    }
 }
 
 #[cfg(unix)]
-fn terminate(child: CommandChild, pid: u32, exited: &Arc<AtomicBool>) {
+fn terminate(slot: ChildSlot, pid: u32, exited: &Arc<AtomicBool>) {
     // SAFETY: `kill` with a pid we spawned and a signal number. The pid cannot
     // have been recycled onto another process here, because this shell still
     // holds the child handle — the OS does not reuse a pid whose exit status
@@ -715,16 +1182,32 @@ fn terminate(child: CommandChild, pid: u32, exited: &Arc<AtomicBool>) {
         return;
     }
     log::warn!("the engine did not stop within the grace period; killing pid {pid}");
-    let _ = child.kill();
+    match take_child(&slot) {
+        Some(child) => {
+            let _ = child.kill();
+        }
+        // The writer thread is blocked writing into the engine's stdin: the
+        // engine is alive and not reading. Kill it by pid, as SIGTERM was
+        // sent above and with the same safety; its death ends the write.
+        None if !exited.load(Ordering::SeqCst) => {
+            // SAFETY: as above.
+            unsafe {
+                libc::kill(pid as libc::pid_t, libc::SIGKILL);
+            }
+        }
+        None => {}
+    }
 }
 
 #[cfg(windows)]
-fn terminate(child: CommandChild, pid: u32, exited: &Arc<AtomicBool>) {
+fn terminate(slot: ChildSlot, pid: u32, exited: &Arc<AtomicBool>) {
     // Dropping the child drops its stdin pipe, and a closed stdin is what
     // `SOVRIUM_SHUTDOWN_ON_STDIN_CLOSE=1` turns into a clean exit. This is the
     // only way to close it: `CommandChild` exposes `write` but no way to close
-    // the writer short of dropping the value.
-    drop(child);
+    // the writer short of dropping the value. When the writer thread is inside
+    // a write the engine does not read, the handle cannot be taken without
+    // waiting; the grace period then runs out and `taskkill` ends it.
+    drop(take_child(&slot));
     if wait_for_exit(exited, STOP_GRACE) {
         return;
     }
@@ -749,21 +1232,32 @@ fn wait_for_exit(exited: &Arc<AtomicBool>, grace: Duration) -> bool {
 
 /// Stop, and mark the state as a deliberate pause rather than a failure.
 pub fn pause<R: Runtime>(app: &AppHandle<R>) {
-    stop(app);
-    set_state(app, ShellState::Paused);
-    show_shell(app);
+    pause_in(app, MAIN_WINDOW);
+}
+
+/// [`pause`], for window `window`'s engine.
+pub fn pause_in<R: Runtime>(app: &AppHandle<R>, window: &str) {
+    stop_in(app, window);
+    set_state_in(app, window, ShellState::Paused);
+    show_shell_in(app, window);
 }
 
 /// Start the active project again after a pause or a failure.
 pub fn resume<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
-    let project = {
-        let supervisor = app.state::<SharedSupervisor>();
-        let guard = lock(&supervisor);
-        guard.project.clone()
+    resume_in(app, MAIN_WINDOW)
+}
+
+/// [`resume`], for window `window`'s engine: the app that window holds. Only
+/// `main` falls back to the project the shell opened last.
+pub fn resume_in<R: Runtime>(app: &AppHandle<R>, window: &str) -> Result<(), String> {
+    let held = supervisor_of(app, window).and_then(|sup| lock(&sup).project.clone());
+    let project = match held {
+        Some(project) => Some(project),
+        None if window == MAIN_WINDOW => settings::load(app).active_project,
+        None => None,
     }
-    .or_else(|| settings::load(app).active_project)
     .ok_or_else(|| "No project is open.".to_string())?;
-    start(app, project)
+    start_in(app, window, project)
 }
 
 // ---------------------------------------------------------------------------
@@ -779,47 +1273,37 @@ pub fn resume<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
 #[derive(Debug, Clone)]
 pub struct ShellUrl(pub tauri::Url);
 
-/// Point the main window at the running app — or at the user's browser, if that
-/// is what they asked for.
-fn show_app<R: Runtime>(app: &AppHandle<R>, origin: &str) {
-    let url = format!("{origin}/");
+/// Open the running app in the person's browser when that is what they chose
+/// ("open in browser"). Otherwise nothing: the app is shown in its window's
+/// pane, never in a panel webview.
+pub(crate) fn open_in_browser_if_chosen<R: Runtime>(app: &AppHandle<R>, origin: &str) {
     if settings::load(app).open_in_browser {
         use tauri_plugin_opener::OpenerExt;
-        let _ = app.opener().open_url(url, None::<&str>);
-        return;
-    }
-    let Some(window) = app.get_webview_window("main") else {
-        return;
-    };
-    if let Ok(parsed) = tauri::Url::parse(&url) {
-        let _ = window.navigate(parsed);
+        let _ = app.opener().open_url(format!("{origin}/"), None::<&str>);
     }
 }
 
-/// Send the main window back to the app the engine is serving, if it is
-/// serving one — after the shell borrowed the window for a dialog of its own
-/// (a bundle link's consent dialog) that the user then declined.
-///
-/// Does nothing when "open in browser" is on: the app is already in the
-/// browser, and opening a second tab for a declined link would be a surprise.
+/// Bring the main window back from a dialog of the shell's own (a bundle
+/// link's consent dialog) that the person declined: its page goes back to the
+/// shell's chrome, and the app it holds is shown again in its pane, which the
+/// dialog never touched.
 pub fn return_to_app<R: Runtime>(app: &AppHandle<R>) {
-    let ShellState::Serving { origin, .. } = snapshot(app).state else {
-        return;
-    };
-    if settings::load(app).open_in_browser {
-        return;
-    }
-    if let (Some(window), Ok(parsed)) = (
-        app.get_webview_window("main"),
-        tauri::Url::parse(&format!("{origin}/")),
-    ) {
-        let _ = window.navigate(parsed);
+    show_shell(app);
+}
+
+/// Point window `window` back at the shell's own chrome. Only `main`'s page
+/// is ever borrowed (by a dialog of the shell's); an app window's panel never
+/// leaves the shell's page, so there is nothing to bring back.
+fn show_shell_in<R: Runtime>(app: &AppHandle<R>, window: &str) {
+    if window == MAIN_WINDOW {
+        show_shell(app);
     }
 }
 
 /// Point the main window back at the shell's own chrome.
 pub fn show_shell<R: Runtime>(app: &AppHandle<R>) {
-    let Some(window) = app.get_webview_window("main") else {
+    // The panel's own webview: its window may hold an app pane beside it.
+    let Some(panel) = app.get_webview(MAIN_WINDOW) else {
         return;
     };
     let Some(home) = app.try_state::<ShellUrl>() else {
@@ -827,12 +1311,12 @@ pub fn show_shell<R: Runtime>(app: &AppHandle<R>) {
     };
     // Only navigate if we are away: re-navigating a page the user is already on
     // would throw away whatever they had typed into the gallery.
-    let away = window
+    let away = panel
         .url()
         .map(|current| current.origin() != home.0.origin())
         .unwrap_or(true);
     if away {
-        let _ = window.navigate(home.0.clone());
+        let _ = panel.navigate(home.0.clone());
     }
 }
 
@@ -1004,12 +1488,22 @@ pub fn parse_version(raw: &str) -> String {
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_restart_after_its_back_off_starts_no_engine_while_the_app_quits() {
+        assert!(retry_still_wanted(false, 7, 7));
+        // The app began quitting while the restart slept.
+        assert!(!retry_still_wanted(true, 7, 7));
+        // A newer spawn, or a stop, moved the window on.
+        assert!(!retry_still_wanted(false, 8, 7));
+        assert!(!retry_still_wanted(true, 8, 7));
+    }
+
     fn project() -> ProjectRef {
         ProjectRef::new(PathBuf::from("/tmp/demo"), Some("crm".into()))
     }
 
     fn env_map(port: Option<u16>) -> std::collections::HashMap<String, String> {
-        engine_env(&project(), port).into_iter().collect()
+        engine_env(&project(), port, true).into_iter().collect()
     }
 
     #[test]
@@ -1053,7 +1547,44 @@ mod tests {
                 "{key} must not be in the engine environment"
             );
         }
-        assert_eq!(env.len(), 6, "every variable is accounted for above");
+        assert_eq!(env.len(), 7, "every variable is accounted for above");
+    }
+
+    #[test]
+    fn the_computer_switch_passes_off_and_never_on() {
+        // On is the engine's own default under the desktop marker; writing it
+        // would override an operator's `off` from the inherited environment.
+        assert!(!env_map(None).contains_key("SOVRIUM_COMPUTER_ACCESS"));
+        let off: std::collections::HashMap<String, String> =
+            engine_env(&project(), None, false).into_iter().collect();
+        assert_eq!(off["SOVRIUM_COMPUTER_ACCESS"], "off");
+        assert_eq!(off.len(), 8);
+    }
+
+    #[test]
+    fn the_engine_is_pinned_to_ipv4_loopback() {
+        // Set by the shell, not inherited: `.envs` overrides whatever bind the
+        // shell's own environment carried. 127.0.0.1 is the one address the
+        // probe asks and the nav guard shows, so the window finds the engine.
+        assert_eq!(env_map(None)["SOVRIUM_BIND_HOST"], "127.0.0.1");
+        assert_eq!(LOOPBACK_ADDRS, [IpAddr::V4(Ipv4Addr::LOCALHOST)]);
+    }
+
+    #[test]
+    fn the_engine_never_inherits_a_test_seam() {
+        let os = |s: &str| std::ffi::OsString::from(s);
+        let kept = inherited_env([
+            (os("PATH"), os("/usr/bin")),
+            (os("SOVRIUM_TEST_COMPUTER_HOST"), os("/tmp/seam")),
+            (os("SOVRIUM_TEST_RESOLVE_HOST"), os("x")),
+            (os("SOVRIUM_DATA_DIR"), os("/elsewhere")),
+            (os("HOME"), os("/Users/ada")),
+        ]);
+        let names: Vec<String> = kept
+            .iter()
+            .map(|(n, _)| n.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(names, ["PATH", "SOVRIUM_DATA_DIR", "HOME"]);
     }
 
     #[test]
@@ -1176,11 +1707,10 @@ mod tests {
 
     #[test]
     fn an_ipv6_origin_carries_its_brackets() {
-        // `http://::1:5173/` is not a URL. The missing brackets are the kind of
-        // mistake that only appears on the platform that binds IPv6 — which is
-        // macOS, where the engine measurably does.
+        // `http://::1:5173/` is not a URL. The shell probes IPv4 only today,
+        // but `origin_for` stays correct for either family.
         assert_eq!(
-            origin_for(IpAddr::V6(Ipv6Addr::LOCALHOST), 5173),
+            origin_for(IpAddr::V6(std::net::Ipv6Addr::LOCALHOST), 5173),
             "http://[::1]:5173"
         );
         assert_eq!(
@@ -1190,14 +1720,26 @@ mod tests {
     }
 
     #[test]
-    fn an_ipv6_origin_parses_to_a_host_the_navigation_guard_admits() {
-        // The two halves have to agree: the guard matches on `Url::host_str`,
-        // which serialises an IPv6 literal WITH its brackets, and its allow-list
-        // has to carry the same spelling.
-        let origin = origin_for(IpAddr::V6(Ipv6Addr::LOCALHOST), 5173);
-        let url = tauri::Url::parse(&format!("{origin}/")).expect("parses");
-        assert_eq!(url.host_str(), Some("[::1]"));
-        assert!(crate::nav_guard::may_navigate(&url, Some(5173)));
+    fn the_probe_and_the_guard_use_only_the_engines_ipv4_address() {
+        // The engine is pinned to 127.0.0.1. Something answering HTTP on
+        // `[::1]` at the same port number is another process: the probe does
+        // not take it for the engine, and the app pane does not show it.
+        use std::io::{Read as _, Write as _};
+        use std::net::TcpListener;
+        let Ok(listener) = TcpListener::bind("[::1]:0") else {
+            return; // a machine without IPv6 loopback has nothing to check
+        };
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for mut stream in listener.incoming().take(2).flatten() {
+                let mut buf = [0u8; 256];
+                let _ = stream.read(&mut buf);
+                let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n");
+            }
+        });
+        assert_eq!(probe_http(port, Duration::from_millis(500)), None);
+        let url = tauri::Url::parse(&format!("http://[::1]:{port}/")).expect("parses");
+        assert!(!crate::app_pane::pane_may_navigate(&url, Some(port)));
     }
 
     #[test]
@@ -1247,12 +1789,12 @@ mod tests {
         // screen there, so pin the wire shape.
         let json = serde_json::to_string(&ShellState::Serving {
             port: 5123,
-            origin: "http://[::1]:5123".into(),
+            origin: "http://127.0.0.1:5123".into(),
         })
         .unwrap();
         assert_eq!(
             json,
-            r#"{"kind":"serving","port":5123,"origin":"http://[::1]:5123"}"#
+            r#"{"kind":"serving","port":5123,"origin":"http://127.0.0.1:5123"}"#
         );
         assert_eq!(
             serde_json::to_string(&ShellState::Restarting { attempt: 2 }).unwrap(),
@@ -1261,6 +1803,90 @@ mod tests {
         assert_eq!(
             serde_json::to_string(&ShellState::Idle).unwrap(),
             r#"{"kind":"idle"}"#
+        );
+    }
+
+    fn supervising(project_dir: &str, generation: u64) -> SharedSupervisor {
+        Arc::new(Mutex::new(Supervisor {
+            generation,
+            project: Some(ProjectRef::new(PathBuf::from(project_dir), None)),
+            ..Default::default()
+        }))
+    }
+
+    #[test]
+    fn a_generation_names_one_spawn_across_every_window() {
+        let windows = vec![
+            ("main".to_string(), supervising("/apps/one", 3)),
+            ("app-1".to_string(), supervising("/apps/two", 4)),
+        ];
+        let (label, _) = pick_by_generation(windows.clone(), 4).unwrap();
+        assert_eq!(label, "app-1");
+        assert!(pick_by_generation(windows, 5).is_none());
+    }
+
+    #[test]
+    fn an_app_is_held_by_one_window_found_by_its_folder() {
+        let windows = vec![
+            ("main".to_string(), supervising("/apps/one", 1)),
+            ("app-2".to_string(), supervising("/apps/two", 2)),
+        ];
+        assert_eq!(
+            pick_by_project(windows.clone(), Path::new("/apps/two")).as_deref(),
+            Some("app-2")
+        );
+        assert!(pick_by_project(windows, Path::new("/apps/three")).is_none());
+    }
+
+    #[test]
+    fn generations_are_unique_across_windows() {
+        let a = NEXT_GENERATION.fetch_add(1, Ordering::SeqCst);
+        let b = NEXT_GENERATION.fetch_add(1, Ordering::SeqCst);
+        assert!(b > a && a >= 1);
+    }
+
+    #[test]
+    fn a_new_supervisor_holds_no_channel_key() {
+        assert!(Supervisor::default().channel_key.is_none());
+    }
+
+    #[test]
+    fn two_claims_on_one_folder_leave_one_window_holding_it() {
+        let registry = Arc::new(WindowSupervisors::default());
+        let dir = std::env::temp_dir();
+        let claims: Vec<_> = (1..=8)
+            .map(|n| {
+                let registry = registry.clone();
+                let project = ProjectRef::new(dir.clone(), None);
+                std::thread::spawn(move || registry.claim(&format!("app-{n}"), &project).is_ok())
+            })
+            .collect();
+        let won = claims
+            .into_iter()
+            .map(|t| t.join().unwrap())
+            .filter(|ok| *ok)
+            .count();
+        assert_eq!(won, 1, "exactly one window holds the app");
+        let holders = registry
+            .map()
+            .values()
+            .filter(|sup| lock(sup).project.is_some())
+            .count();
+        assert_eq!(
+            holders, 1,
+            "and exactly one supervisor would start an engine"
+        );
+    }
+
+    #[test]
+    fn a_window_may_claim_again_the_app_it_holds() {
+        let registry = WindowSupervisors::with_main(Arc::new(Mutex::new(Supervisor::default())));
+        let project = ProjectRef::new(PathBuf::from("/apps/one"), None);
+        assert!(registry.claim("main", &project).is_ok());
+        assert!(registry.claim("main", &project).is_ok());
+        assert_eq!(
+            registry.claim("app-1", &project).err().as_deref(),
+            Some("main")
         );
     }
 }

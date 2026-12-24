@@ -18,6 +18,7 @@
  */
 
 import { Tabs } from '@base-ui/react/tabs'
+import { ReadPaused } from '../runtime/read-paused'
 import {
   computeTabClasses,
   computeTabDescriptionClasses,
@@ -30,6 +31,7 @@ import {
   type TabCountLabel,
   type TabCountSource,
 } from './use-tab-count'
+import type { PausedPanel } from './tabs-lazy-panels'
 import type { ReactElement } from 'react'
 
 export interface TabItem {
@@ -87,6 +89,7 @@ function TabTrigger({
   return (
     <Tabs.Tab
       data-slot="tabs-trigger"
+      data-label={label}
       value={tab.id}
       disabled={tab.disabled}
       className={computeTabClasses({ orientation })}
@@ -120,6 +123,32 @@ function isHorizontalTabList(orientation: 'horizontal' | 'vertical'): 'true' | u
   return orientation === 'horizontal' ? 'true' : undefined
 }
 
+/** A panel whose load the instance answered busy: the quiet mark, Retry once refused twice. */
+function PausedTabPanel({
+  tab,
+  className,
+  paused,
+  words,
+}: {
+  readonly tab: TabItem
+  readonly className: string
+  readonly paused: PausedPanel
+  readonly words: Readonly<Record<string, string>> | undefined
+}): ReactElement {
+  return (
+    <Tabs.Panel
+      value={tab.id}
+      className={className}
+    >
+      <ReadPaused
+        paused={words?.['datatable.updatingPaused']}
+        retry={words?.['datatable.retry']}
+        onRetry={paused.onRetry}
+      />
+    </Tabs.Panel>
+  )
+}
+
 /**
  * One tab panel.
  *
@@ -132,19 +161,35 @@ function TabPanel({
   html,
   className,
   pending,
+  kept,
+  paused,
+  words,
 }: {
   readonly tab: TabItem
   readonly html: string
   readonly className: string
   readonly pending: boolean
+  /** Stays in the page while another tab is open (another panel waits out a busy answer). */
+  readonly kept: boolean
+  /** Its load was answered busy: the quiet mark, Retry once refused twice. */
+  readonly paused?: PausedPanel | undefined
+  readonly words?: Readonly<Record<string, string>> | undefined
 }): ReactElement {
+  if (pending && paused !== undefined) {
+    return (
+      <PausedTabPanel
+        tab={tab}
+        className={className}
+        paused={paused}
+        words={words}
+      />
+    )
+  }
   if (pending) {
-    // A panel of an ADDRESSED tab set that has not arrived yet. The bar
-    // reserves a block of height so the page does not jump when the markup
-    // lands, and `aria-busy` says the region is filling rather than empty —
-    // which is what a screen reader needs during the round trip the deferral
-    // costs. A non-addressed tab set never reaches here: its markup was in the
-    // props from the first byte.
+    // A panel of an ADDRESSED tab set that has not arrived yet: the bar keeps
+    // the page from jumping when the markup lands, and `aria-busy` says the
+    // region is filling rather than empty. A non-addressed tab set never
+    // reaches here: its markup was in the props from the first byte.
     return (
       <Tabs.Panel
         value={tab.id}
@@ -159,6 +204,7 @@ function TabPanel({
     <Tabs.Panel
       value={tab.id}
       className={className}
+      keepMounted={kept}
       // PG-04 (PATTERN-REGRESSION): tab content is pre-rendered SSR HTML —
       // either a plain string body or the static markup of a child React
       // component subtree (form, data-table). Injected via
@@ -221,10 +267,13 @@ export function TabPanels(input: {
   readonly items: readonly TabItem[]
   readonly ssrPanels: Readonly<Record<string, string>>
   readonly fetched: Readonly<Record<string, string>>
+  /** The open panel, when its load was answered busy. */
+  readonly paused: PausedPanel | undefined
+  readonly words: Readonly<Record<string, string>> | undefined
   readonly lazyParam: string | undefined
   readonly className: string
 }): ReactElement {
-  const { items, ssrPanels, fetched, lazyParam, className } = input
+  const { items, ssrPanels, fetched, paused, words, lazyParam, className } = input
   const panels = items.map((tab) => {
     const html = tab.content ?? ssrPanels[tab.id] ?? fetched[tab.id] ?? ''
     return (
@@ -234,6 +283,11 @@ export function TabPanels(input: {
         html={html}
         className={className}
         pending={html === '' && lazyParam !== undefined}
+        // While a tab's panel waits out a busy answer, the panels already drawn
+        // stay in the page: a tab opened on a busy app leaves the page as it was.
+        kept={paused !== undefined}
+        paused={paused?.id === tab.id ? paused : undefined}
+        words={words}
       />
     )
   })

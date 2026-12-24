@@ -160,6 +160,8 @@ interface FormGateInput {
   readonly op: 'write' | 'delete'
   /** The change an update proposes — `write.when` is checked on the row as written too. */
   readonly change?: Readonly<Record<string, unknown>>
+  /** Whether the change's many-to-many lists are the whole set to keep, not links to add. */
+  readonly replacesLinks?: boolean
 }
 
 /**
@@ -169,8 +171,8 @@ interface FormGateInput {
 export const formMutationGate = (
   input: FormGateInput
 ): Effect.Effect<Response | undefined, never, TableRepository> => {
-  const { c, table, session, tableName, recordId, guard, op, change } = input
-  const target = { kind: 'record', session, tableName, recordId, change } as const
+  const { c, table, session, tableName, recordId, guard, op, change, replacesLinks } = input
+  const target = { kind: 'record', session, tableName, recordId, change, replacesLinks } as const
   const verdict =
     op === 'write' ? authorizeUpdate(table, guard, target) : authorizeDelete(table, guard, target)
   return Effect.map(verdict, (judged) => mutationResponse(c, judged))

@@ -115,7 +115,7 @@ export function renderToast(
   message: string,
   variant?: string,
   duration?: number,
-  { retry, decorate }: ToastControls = {}
+  { retry, decorate, title }: ToastControls & { readonly title?: string } = {}
 ): void {
   if (typeof document === 'undefined') return
   const container = ensureToasterContainer()
@@ -124,7 +124,7 @@ export function renderToast(
   markToastTiming(toast, { variant, duration })
   applyToastDesign(toast, variant)
   markToastPoliteness(toast, variant)
-  appendToastMessage(toast, message)
+  appendToastMessage(toast, message, title)
   decorate?.(toast)
   if (retry !== undefined) appendToastRetry(toast, retry)
 
@@ -149,6 +149,8 @@ export function renderToast(
  */
 export interface SuccessToast {
   readonly message: string
+  /** A first line, read before the message, already in the page language. */
+  readonly title?: string
   readonly variant?: string
   /**
    * Auto-dismiss delay in milliseconds, per the schema's `toast.duration`.
@@ -161,7 +163,13 @@ export interface SuccessToast {
   readonly duration?: number
 }
 
-/** Render a configured toast object through the shared renderer. */
-export function showSuccessToast(toast: SuccessToast): void {
-  renderToast(toast.message, toast.variant, toast.duration)
+/** An action's `toast` object as an outcome slot carries it: its words may be absent. */
+export type ActionToast = Partial<SuccessToast>
+
+/**
+ * Render a configured toast object, title included, through the shared
+ * renderer; nothing when it declares no words.
+ */
+export function showSuccessToast(toast: ActionToast | undefined): void {
+  if (toast?.message) renderToast(toast.message, toast.variant, toast.duration, toast)
 }

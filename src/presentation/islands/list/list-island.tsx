@@ -17,8 +17,8 @@ import {
 import { ReadingCue } from '../parts/reading-cue'
 import { resolvePageLocale } from '../runtime/page-locale'
 import { ListContinuation } from './list-continuation'
-import { listItemTitleLink, useListRowClick } from './list-row-click'
-import { renderListStatus } from './list-status'
+import { listItemCurrent, listItemTitleLink, useListRowClick } from './list-row-click'
+import { pausedStateOf, renderListStatus } from './list-status'
 import { useListRecords, type ListRecordsDataSource } from './use-list-records'
 import type { FetchResult } from '../hooks/use-records-query'
 import type { SharedFilterPublisherConfig } from '../hooks/use-shared-filter-publisher'
@@ -181,9 +181,12 @@ export default function ListIsland({
   const drawn = maxItems === undefined ? records : records.slice(0, maxItems)
   const onItemEvent = useListRowClick(onRowClick, drawn, dataSource?.table, publishes)
   const titleNode = listItemTitleLink(!read.showsDrawn && itemTemplate?.title && onRowClick)
+  const currentOf = listItemCurrent(onRowClick)
+  const paused = pausedStateOf(read, drawn.length)
 
   const status = renderListStatus({
     ...read,
+    paused: paused !== undefined,
     dataSource,
     onRetry: retry,
     strings: uiStrings,
@@ -201,7 +204,7 @@ export default function ListIsland({
         records: drawn,
         emptyMessage,
         itemTemplate,
-        inputs: { ...rowInputs, onItemEvent, inert: read.showsDrawn, titleNode },
+        inputs: { ...rowInputs, onItemEvent, inert: read.showsDrawn, titleNode, currentOf },
         groupBy,
         uiStrings,
       })}
@@ -213,6 +216,7 @@ export default function ListIsland({
         total={total}
         onLoadMore={fetchMore}
         words={uiStrings}
+        paused={paused}
       />
     </>
   )

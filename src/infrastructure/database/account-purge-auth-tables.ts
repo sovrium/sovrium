@@ -85,6 +85,7 @@ export const PURGED_AUTH_TABLES = [
     column: 'inviter_id',
     reason:
       'Invitations the user SENT, which carry the invitee address alongside the ' +
-      'erased inviter. Cascades; named.',
+      'erased inviter. Cascades; named. Those ADDRESSED to her address go too, ' +
+      'matched lower-cased on `email` (`deleteInvitationsTo`).',
   },
 ] as const

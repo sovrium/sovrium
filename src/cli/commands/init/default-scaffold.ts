@@ -7,14 +7,37 @@
 
 /**
  * `sovrium init` with no template: a starter config named after the directory,
- * the project's `CLAUDE.md`, and under `--typescript` the files that make a
- * typed config check. The strategy is chosen in `init.ts`.
+ * and under `--typescript` the files that make a typed config check. The
+ * strategy is chosen in `init.ts`; the brief and its pointer are written by
+ * the support files every road shares.
+ *
+ * The starter has sign-in, with email and password and nothing else: sign-up
+ * stays closed, so nobody can make an account by themselves, and the first
+ * administrator is the owner (the desktop app's first sign-up, the one-time
+ * claim printed at the first start, or `sovrium admin create`). A page or a
+ * rule for signed-in people therefore works from the first change.
+ *
+ * `--language <code>` writes the starter's description in that language and
+ * declares it as the app's language, so the engine's own home page of an app
+ * with no page reads in it. The description is then the person's to change.
  */
 
 import { writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
-import { CLAUDE_MD_BODY } from '@/cli/commands/init/scaffold-content'
 import { writeConfigTypesFiles } from '@/cli/commands/types'
+
+/** The languages a blank app can be written in: its description, and how the language is named. */
+export const BLANK_APP_LANGUAGES = {
+  en: { description: 'A Sovrium application', locale: 'en-US', label: 'English' },
+  fr: { description: 'Une application Sovrium', locale: 'fr-FR', label: 'Français' },
+} as const
+
+/** A language code `sovrium init --language` writes a blank app in. */
+export type BlankAppLanguage = keyof typeof BLANK_APP_LANGUAGES
+
+/** Whether `code` is a language a blank app can be written in. */
+export const isBlankAppLanguage = (code: string): code is BlankAppLanguage =>
+  Object.hasOwn(BLANK_APP_LANGUAGES, code)
 
 /**
  * Sanitize a directory name into a valid npm package name for use in app.yaml.
@@ -34,8 +57,25 @@ const sanitizeAppName = (dirName: string): string => {
 /**
  * Generate default app.yaml content using the directory name as the app name
  */
-const generateDefaultAppYaml = (appName: string): string =>
-  [`name: ${sanitizeAppName(appName)}`, `description: A Sovrium application`, ''].join('\n')
+const generateDefaultAppYaml = (appName: string, language?: BlankAppLanguage): string =>
+  [
+    `name: ${sanitizeAppName(appName)}`,
+    `description: ${BLANK_APP_LANGUAGES[language ?? 'en'].description}`,
+    ...(language === undefined
+      ? []
+      : [
+          'languages:',
+          `  default: ${language}`,
+          '  supported:',
+          `    - { code: ${language}, locale: ${BLANK_APP_LANGUAGES[language].locale}, label: ${BLANK_APP_LANGUAGES[language].label} }`,
+        ]),
+    '# People sign in with their email and password. Nobody signs up by themselves:',
+    '# the owner makes the accounts, their own first.',
+    'auth:',
+    '  strategies:',
+    '    - type: emailAndPassword',
+    '',
+  ].join('\n')
 
 /**
  * Generate the default `app.ts` for `sovrium init --typescript`.
@@ -53,24 +93,27 @@ const generateDefaultAppYaml = (appName: string): string =>
  * `sanitizeAppName` restricts the name to `[a-z0-9-._~]`, so no quote escaping
  * is required in the emitted single-quoted string.
  */
-const generateDefaultAppTs = (appName: string): string =>
+const generateDefaultAppTs = (appName: string, language?: BlankAppLanguage): string =>
   [
     "import type { AppConfig } from 'sovrium'",
     '',
     'export default {',
     `  name: '${sanitizeAppName(appName)}',`,
-    "  description: 'A Sovrium application',",
+    `  description: '${BLANK_APP_LANGUAGES[language ?? 'en'].description}',`,
+    ...(language === undefined
+      ? []
+      : [
+          `  languages: { default: '${language}', supported: [{ code: '${language}', locale: '${BLANK_APP_LANGUAGES[language].locale}', label: '${BLANK_APP_LANGUAGES[language].label}' }] },`,
+        ]),
+    '  // People sign in with their email and password. Nobody signs up by themselves:',
+    '  // the owner makes the accounts, their own first.',
+    "  auth: { strategies: [{ type: 'emailAndPassword' }] },",
     '} satisfies AppConfig',
     '',
   ].join('\n')
 
 /**
- * Generate `CLAUDE.md` content for a scaffolded sovrium project (title + body).
- */
-export const generateClaudeMd = (appName: string): string => `# ${appName}\n\n${CLAUDE_MD_BODY}`
-
-/**
- * Write scaffold files (the config file + CLAUDE.md) to the target directory.
+ * Write the config file to the target directory.
  *
  * `configFilename` is `app.yaml` by default and `app.ts` under `--typescript`.
  * Exactly ONE of them is written: `DEFAULT_CONFIG_FILENAMES` resolves
@@ -83,14 +126,12 @@ const writeScaffoldFiles = async (
   configContent: string
 ): Promise<string> => {
   const targetPath = join(targetDir, configFilename)
-  const appName = basename(targetDir)
   await writeFile(targetPath, configContent)
-  await writeFile(join(targetDir, 'CLAUDE.md'), generateClaudeMd(appName))
   return targetPath
 }
 
 /**
- * The no-template scaffold: a config file and CLAUDE.md — and,
+ * The no-template scaffold: a config file — and,
  * under `--typescript`, the two files that make the typed config check.
  *
  * `sovrium.d.ts` + `tsconfig.json` are written here rather than left to a
@@ -102,12 +143,17 @@ const writeScaffoldFiles = async (
 export const scaffoldDefault = async (
   targetDir: string,
   appName: string | undefined,
-  typescript: boolean
+  typescript: boolean,
+  language?: BlankAppLanguage
 ): Promise<readonly string[]> => {
   const resolvedName = appName || basename(targetDir)
   const createdPath = typescript
-    ? await writeScaffoldFiles(targetDir, 'app.ts', generateDefaultAppTs(resolvedName))
-    : await writeScaffoldFiles(targetDir, 'app.yaml', generateDefaultAppYaml(resolvedName))
+    ? await writeScaffoldFiles(targetDir, 'app.ts', generateDefaultAppTs(resolvedName, language))
+    : await writeScaffoldFiles(
+        targetDir,
+        'app.yaml',
+        generateDefaultAppYaml(resolvedName, language)
+      )
 
   const typesFiles = typescript ? await writeConfigTypesFiles(targetDir) : undefined
   const typesPaths = typesFiles

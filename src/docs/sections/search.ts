@@ -9,7 +9,9 @@ import { ListDisplaySchema } from '@/domain/models/app/pages/components/componen
 import { CommandPaletteSearchSchema } from '@/domain/models/app/pages/components/component-types/navigation'
 import searchComponentsBody from '@/domain/models/app/pages/search-components.docs.md' with { type: 'file' }
 import searchOverviewBody from '@/domain/models/app/pages/search-overview.docs.md' with { type: 'file' }
+import searchResultListBody from '@/domain/models/app/pages/search-result-list.docs.md' with { type: 'file' }
 import { PaletteSchema } from '@/domain/models/app/palette'
+import paletteCommandBody from '@/domain/models/app/palette/palette-command.docs.md' with { type: 'file' }
 import commandPaletteBody from '@/domain/models/app/palette/palette.docs.md' with { type: 'file' }
 import fullTextSearchBody from '@/domain/models/app/tables/fields/field-types/full-text-search.docs.md' with { type: 'file' }
 import { defineArticle, defineSection } from './define'
@@ -32,7 +34,7 @@ export const section = defineSection({
       slug: 'search-overview',
       title: 'Search Overview',
       description:
-        'The four places a query runs: a bound component, the records endpoint, the ⌘K palette and the static public-page index, and which one a configuration reaches.',
+        'The four places a query runs (a bound component, the records endpoint, the ⌘K palette, the public-page index) and which one a configuration reaches.',
       keywords: [
         'sovrium',
         'search',
@@ -77,7 +79,7 @@ export const section = defineSection({
       slug: 'search-components',
       title: 'Search Components',
       description:
-        'The components that put a search box on a page — `search-input` and its two roles, the `list` result display, and where the ⌘K palette is documented.',
+        "The `search-input` box and its roles: narrowing the components on its channel, searching the app's pages (`scope: page`), or searching records across tables.",
       keywords: [
         'sovrium',
         'search-input',
@@ -93,12 +95,13 @@ export const section = defineSection({
       order: 2620,
       sidebarLabel: 'Search Components',
       body: searchComponentsBody,
-      documents: [ListDisplaySchema],
+      documents: [],
       stories: [
         'US-PAGES-SEARCH-003',
         'US-PAGES-SEARCH-004',
         'US-PAGES-SEARCH-005',
         'US-PAGES-SEARCH-006',
+        'US-PAGES-SEARCH-008',
         'US-PAGES-COMMAND-SEARCH-HARDENING',
         'US-PAGES-PUBLIC-SEARCH-001',
         'US-PAGES-PUBLIC-SEARCH-002',
@@ -113,10 +116,30 @@ export const section = defineSection({
       ],
     }),
     defineArticle({
+      slug: 'search-result-list',
+      title: 'Search Result Lists',
+      description:
+        "The `list` component's `listDisplay`: one item per record from a template, with image, badge, metadata, highlighted matches and load-more.",
+      keywords: [
+        'sovrium',
+        'list',
+        'listDisplay',
+        'itemTemplate',
+        'highlight',
+        'load more',
+        'empty message',
+      ],
+      order: 2625,
+      sidebarLabel: 'Search Result Lists',
+      body: searchResultListBody,
+      documents: [ListDisplaySchema],
+      stories: [],
+    }),
+    defineArticle({
       slug: 'command-palette',
       title: 'Command Palette',
       description:
-        'The ⌘K overlay on every page: what it searches and offers, the `palette` property that switches it off, and the `command` component that places your own.',
+        'The ⌘K overlay Sovrium appends to every page: what it searches and returns to whom, and the `palette` property that switches it off.',
       keywords: [
         'sovrium',
         'command palette',
@@ -131,8 +154,27 @@ export const section = defineSection({
       order: 2630,
       sidebarLabel: 'Command Palette',
       body: commandPaletteBody,
-      documents: [PaletteSchema, CommandPaletteSearchSchema],
+      documents: [PaletteSchema],
       stories: ['US-PAGES-COMMAND-PALETTE'],
+    }),
+    defineArticle({
+      slug: 'palette-command',
+      title: 'Your Own Command Box',
+      description:
+        'Place a `command` component that replaces the ⌘K palette on a page, with quick actions or results from an endpoint of your own.',
+      keywords: [
+        'sovrium',
+        'command',
+        'command palette',
+        'custom search endpoint',
+        'kindLabels',
+        'quick actions',
+      ],
+      order: 2635,
+      sidebarLabel: 'Your Own Command Box',
+      body: paletteCommandBody,
+      documents: [CommandPaletteSearchSchema],
+      stories: [],
     }),
   ],
 })

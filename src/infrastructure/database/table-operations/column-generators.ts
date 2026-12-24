@@ -6,6 +6,7 @@
  */
 
 import { CELL_COLORS_COLUMN, keepsCellColors } from '@/domain/models/app/tables/cell-colors-service'
+import { declaresEngineDate } from '@/domain/models/app/tables/engine-date-name-service'
 import {
   keepsSheetSummaries,
   SHEET_SUMMARIES_COLUMN,
@@ -31,7 +32,7 @@ import type { DatabaseDialect } from '@/domain/models/process-env/database/datab
  *   (see {@link SQLITE_ISO_NOW}). SQLite requires a parenthesised expression
  *   for a non-constant column default.
  */
-const timestampDefaultClause = (dialect: DatabaseDialect): string =>
+export const timestampDefaultClause = (dialect: DatabaseDialect): string =>
   dialect === 'sqlite' ? `DEFAULT (${SQLITE_ISO_NOW})` : 'DEFAULT CURRENT_TIMESTAMP'
 
 /**
@@ -203,7 +204,7 @@ export const needsAutomaticIdColumn = (
  * not UTC.
  *
  */
-const timestampColumnType = (dialect: DatabaseDialect): string =>
+export const timestampColumnType = (dialect: DatabaseDialect): string =>
   dialect === 'sqlite' ? 'TEXT' : 'TIMESTAMPTZ'
 
 /** The `NOT NULL` timestamp column the intrinsic path adds, named `column`. */
@@ -219,7 +220,7 @@ export const generateCreatedAtColumn = (
   table: Table,
   dialect: DatabaseDialect
 ): readonly string[] => {
-  const hasCreatedAtField = table.fields.some((field) => field.name === INTRINSIC_CREATED_AT_COLUMN)
+  const hasCreatedAtField = declaresEngineDate(table.fields, INTRINSIC_CREATED_AT_COLUMN)
   return !hasCreatedAtField ? [intrinsicTimestampColumn(INTRINSIC_CREATED_AT_COLUMN, dialect)] : []
 }
 
@@ -232,7 +233,7 @@ export const generateUpdatedAtColumn = (
   table: Table,
   dialect: DatabaseDialect
 ): readonly string[] => {
-  const hasUpdatedAtField = table.fields.some((field) => field.name === INTRINSIC_UPDATED_AT_COLUMN)
+  const hasUpdatedAtField = declaresEngineDate(table.fields, INTRINSIC_UPDATED_AT_COLUMN)
   return !hasUpdatedAtField ? [intrinsicTimestampColumn(INTRINSIC_UPDATED_AT_COLUMN, dialect)] : []
 }
 
@@ -243,7 +244,7 @@ export const generateDeletedAtColumn = (
   table: Table,
   dialect: DatabaseDialect
 ): readonly string[] => {
-  const hasDeletedAtField = table.fields.some((field) => field.name === INTRINSIC_DELETED_AT_COLUMN)
+  const hasDeletedAtField = declaresEngineDate(table.fields, INTRINSIC_DELETED_AT_COLUMN)
   return !hasDeletedAtField
     ? [`${INTRINSIC_DELETED_AT_COLUMN} ${timestampColumnType(dialect)}`]
     : []

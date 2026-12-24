@@ -55,6 +55,7 @@ const threadProps = (summary: ReplySummaryView, config: ComponentDispatchConfig)
     session,
     threading: resolveTableCommentsConfig(summary.tableName, tables).threading,
     ...(summary.canComment === undefined ? {} : { canComment: summary.canComment }),
+    ...(summary.appName === undefined ? {} : { appName: summary.appName }),
     uiStrings: resolveInterpreterStringOverrides(
       ['comments.', 'form.saving', 'form.deleting'],
       currentLang,
@@ -121,7 +122,9 @@ export function ReplySummary({
     summary.count === 1
       ? word('conversation.reply')
       : fillPlaceholders(word('conversation.replies'), { count: summary.count })
-  const repliers = summary.lastRepliers.map((name) => ({ name, initials: deriveInitials(name) }))
+  const repliers = summary.lastRepliers
+    .filter((name): name is string => name !== null)
+    .map((name) => ({ name, initials: deriveInitials(name) }))
   const when = formatInstant(summary.lastAt, locale)
   const islandProps = {
     label,

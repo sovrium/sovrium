@@ -26,6 +26,8 @@ import type { ComponentDesignResolution } from '@/presentation/design/resolve-co
  *  - `description` — the paragraph under it (`.form-description`);
  *  - `body` — the `<form>` holding the fields;
  *  - `label` — each field's label;
+ *  - `optional` — the word after an optional field's label, in a form that
+ *    marks its optional fields (`display.requiredMark: optional`);
  *  - `input` — each text control and Select (not a box, a radio, a file or a slider);
  *  - `submit` — the submit button, with the button's focus floor after it;
  *  - `error` — the reason the form runtime writes under a field, carried to it
@@ -79,6 +81,9 @@ const PART_TAGS: Readonly<Record<TaggedFormPart, RegExp>> = {
 
 /** A question's wrapper: the class token every question's outermost element carries. */
 const FIELD_TAG = tagWithClassToken('(?:div|fieldset)', 'form-field')
+
+/** The word after an optional field's label; its classes travel with it when the runtime moves it. */
+const OPTIONAL_MARK_TAG = tagWithAttribute('span', 'data-form-optional-mark')
 
 /** The success block a post without JavaScript comes back to. */
 const ENDING_TAG = tagWithAttribute('section', 'data-form-success')
@@ -205,7 +210,12 @@ export const applyFormPartClasses = (
           ),
           input
         )
-  return withEnding(withRuntimeParts(withControls, styles), partClasses(styles, 'ending'))
+  const { optional } = parts
+  const withOptional =
+    optional === undefined || optional === ''
+      ? withControls
+      : withControls.replace(OPTIONAL_MARK_TAG, (tag) => withClasses(tag, optional))
+  return withEnding(withRuntimeParts(withOptional, styles), partClasses(styles, 'ending'))
 }
 
 /** The parts the runtime draws later, carried on the `<form>`: the reason under a question and the banner. */

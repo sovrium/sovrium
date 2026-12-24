@@ -28,16 +28,24 @@
  * deployment deduplicates per process — the caveat the webhook deduplication
  * (`automations/webhook-dedup.ts`) carries too. Each key is scoped to its
  * route, its form or automation and its caller ({@link callerScope}: the
- * signed-in user, else the anonymous visitor's address), so one caller's key
- * never answers another's request. Keys are never logged.
+ * signed-in user, else the anonymous visitor's browser), so one caller's key
+ * never answers another's request; the one exception is a duplicate fired
+ * while the first is still running from a browser that had no id yet, which
+ * shares the first's answer (see {@link IdempotencyStore.admit}). Keys are
+ * never logged.
  */
 
-import { createHash } from 'node:crypto'
 import { Effect } from 'effect'
 import { ApiErrorCode } from '@/domain/models/api/error'
-import { getRequestRateLimitKey } from '@/presentation/api/middleware/client-ip'
 import { errorBody } from './auth-helpers'
 import { FORM_FLASH_COOKIE } from './form-flash'
+import { callerScope, withVisitorCookie } from './idempotency-caller'
+import {
+  fingerprintOf,
+  IDEMPOTENCY_FIELD,
+  readIdempotencyKey,
+  withoutIdempotencyField,
+} from './idempotency-key'
 import type { Context } from 'hono'
 
 /** How long a success holds its key. Fixed: no setting. */
@@ -51,55 +59,6 @@ export const IDEMPOTENCY_MAX_BYTES = 16 * 1024 * 1024
 
 /** An answer larger than this holds no key: a repeat of it is processed again. */
 export const IDEMPOTENCY_MAX_ANSWER_BYTES = 64 * 1024
-
-/** The body field a native form post carries its key in. */
-export const IDEMPOTENCY_FIELD = '_idempotency'
-
-const KEY_PATTERN = /^[A-Za-z0-9_-]{16,128}$/
-
-/** What a request says about its key. */
-export type IdempotencyKeyReading =
-  | { readonly kind: 'absent' }
-  | { readonly kind: 'invalid' }
-  | { readonly kind: 'key'; readonly key: string }
-
-/** The request's key: the header when one is sent, else the body field. */
-export function readIdempotencyKey(
-  header: string | undefined,
-  field: unknown
-): IdempotencyKeyReading {
-  const supplied = header ?? field
-  if (supplied === undefined) return { kind: 'absent' }
-  return typeof supplied === 'string' && KEY_PATTERN.test(supplied)
-    ? { kind: 'key', key: supplied }
-    : { kind: 'invalid' }
-}
-
-/** The body without its key field: what is stored, run and compared. */
-export function withoutIdempotencyField(
-  body: Readonly<Record<string, unknown>>
-): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(body).filter(([name]) => name !== IDEMPOTENCY_FIELD))
-}
-
-/** A value with its object keys sorted and each file reduced to its name, type and size. */
-function canonical(value: unknown): unknown {
-  if (value instanceof File) return { name: value.name, type: value.type, size: value.size }
-  if (Array.isArray(value)) return value.map(canonical)
-  if (value === null || typeof value !== 'object') return value
-  return Object.fromEntries(
-    Object.keys(value)
-      .toSorted()
-      .map((name) => [name, canonical((value as Record<string, unknown>)[name])])
-  )
-}
-
-/** The digest two bodies are compared by: the same values, whatever their order. */
-export function fingerprintOf(body: Readonly<Record<string, unknown>>): string {
-  return createHash('sha256')
-    .update(JSON.stringify(canonical(body)) ?? '')
-    .digest('hex')
-}
 
 /** A success as it was answered, kept to be answered again. */
 export interface ReplayableAnswer {
@@ -134,7 +93,14 @@ export type IdempotencyAdmission =
   | { readonly kind: 'wait'; readonly done: Promise<ReplayableAnswer | undefined> }
 
 export interface IdempotencyStore {
-  readonly admit: (storeKey: string, fingerprint: string) => IdempotencyAdmission
+  /**
+   * What to do with a request under `storeKey`. A request from a browser that
+   * had no id yet also names a `joinKey` (its address): it joins a duplicate
+   * from such a browser still in flight there, and while it runs one may join
+   * it — the fired-twice retry of a client that keeps no cookie. Once settled,
+   * its answer is held under `storeKey` alone.
+   */
+  readonly admit: (storeKey: string, fingerprint: string, joinKey?: string) => IdempotencyAdmission
   /** How many keys are held, settled or in flight. */
   readonly size: () => number
 }
@@ -183,6 +149,40 @@ function makeEntries(limits: StoreLimits) {
   }
 }
 
+type Entries = ReturnType<typeof makeEntries>
+
+/** The in-flight entry of an admitted request, under its key and its join key while it runs. */
+const proceedWith =
+  (entries: Entries, now: () => number) =>
+  (storeKey: string, fingerprint: string, joinKey: string | undefined): IdempotencyAdmission => {
+    let resolve!: (answer: ReplayableAnswer | undefined) => void
+    const done = new Promise<ReplayableAnswer | undefined>((settleWith) => {
+      resolve = settleWith
+    })
+    const inFlight: InFlightEntry = { kind: 'in-flight', fingerprint, done, at: now() }
+    entries.set(storeKey, inFlight)
+    if (joinKey !== undefined) entries.set(joinKey, inFlight)
+    // Only this request's own entry: one evicted or expired while in flight
+    // may since have been replaced by a newer request under the same key.
+    const ownAt = (key: string | undefined): boolean => {
+      const held = key === undefined ? undefined : entries.get(key)
+      return held?.kind === 'in-flight' && held.done === done
+    }
+    return {
+      kind: 'proceed',
+      settle: (answer) => {
+        if (joinKey !== undefined && ownAt(joinKey)) entries.drop(joinKey)
+        if (ownAt(storeKey)) {
+          entries.drop(storeKey)
+          if (answer !== undefined) {
+            entries.set(storeKey, { kind: 'settled', fingerprint, answer, at: now() })
+          }
+        }
+        resolve(answer)
+      },
+    }
+  }
+
 /** A store reading the time from `now`, so a test can move it. */
 export function makeIdempotencyStore(options: {
   readonly now: () => number
@@ -197,34 +197,21 @@ export function makeIdempotencyStore(options: {
     maxKeys: options.maxKeys ?? IDEMPOTENCY_MAX_KEYS,
     maxBytes: options.maxBytes ?? IDEMPOTENCY_MAX_BYTES,
   })
-  const proceed = (storeKey: string, fingerprint: string): IdempotencyAdmission => {
-    let resolve!: (answer: ReplayableAnswer | undefined) => void
-    const done = new Promise<ReplayableAnswer | undefined>((settleWith) => {
-      resolve = settleWith
-    })
-    entries.set(storeKey, { kind: 'in-flight', fingerprint, done, at: now() })
-    return {
-      kind: 'proceed',
-      settle: (answer) => {
-        // Only this request's own entry: one evicted or expired while in flight
-        // may since have been replaced by a newer request under the same key.
-        const own = entries.get(storeKey)
-        if (own?.kind === 'in-flight' && own.done === done) {
-          entries.drop(storeKey)
-          if (answer !== undefined) {
-            entries.set(storeKey, { kind: 'settled', fingerprint, answer, at: now() })
-          }
-        }
-        resolve(answer)
-      },
-    }
-  }
+  const proceed = proceedWith(entries, now)
   return {
     size: entries.size,
-    admit: (storeKey, fingerprint) => {
+    admit: (storeKey, fingerprint, joinKey) => {
+      const joinable = joinKey === undefined ? undefined : entries.get(joinKey)
+      if (
+        joinable?.kind === 'in-flight' &&
+        joinable.fingerprint === fingerprint &&
+        !entries.expired(joinable, now())
+      ) {
+        return { kind: 'wait', done: joinable.done }
+      }
       const entry = entries.get(storeKey)
       if (entry === undefined || entries.expired(entry, now()))
-        return proceed(storeKey, fingerprint)
+        return proceed(storeKey, fingerprint, joinKey)
       if (entry.fingerprint !== fingerprint) return { kind: 'mismatch' }
       return entry.kind === 'settled'
         ? { kind: 'replay', answer: entry.answer }
@@ -238,14 +225,6 @@ const PROCESS_STORE = makeIdempotencyStore({ now: () => Date.now() })
 
 /** A 2xx, or the 303 a native form post is sent on with, holds its key. */
 const holdsKey = (status: number): boolean => (status >= 200 && status < 300) || status === 303
-
-/**
- * The caller a key is scoped to: the signed-in user, else the anonymous
- * visitor's address (the rate-limit key: an IPv6 address widened to its /64),
- * so a key one visitor sent never answers another visitor's request.
- */
-export const callerScope = (c: Context, userId: string | undefined): string =>
-  userId ?? `anonymous@${getRequestRateLimitKey(c)}`
 
 async function capture(response: Response): Promise<ReplayableAnswer> {
   return {
@@ -301,11 +280,15 @@ const runHoldingKey = <E, R>(
 const admitAndRun = <E, R>(
   c: Context,
   store: IdempotencyStore,
-  keyed: { readonly storeKey: string; readonly fingerprint: string },
+  keyed: {
+    readonly storeKey: string
+    readonly fingerprint: string
+    readonly joinKey: string | undefined
+  },
   run: () => Effect.Effect<Response, E, R>
 ): Effect.Effect<Response, E, R> =>
   Effect.suspend((): Effect.Effect<Response, E, R> => {
-    const admission = store.admit(keyed.storeKey, keyed.fingerprint)
+    const admission = store.admit(keyed.storeKey, keyed.fingerprint, keyed.joinKey)
     if (admission.kind === 'replay') return Effect.succeed(replayed(admission.answer))
     if (admission.kind === 'mismatch') {
       return Effect.succeed(
@@ -369,6 +352,17 @@ export const answerOnce = <E, R>(
       )
     }
     const { kind, name, userId } = request.scope
-    const storeKey = `${kind}:${name}:${callerScope(c, userId)}:${reading.key}`
-    return admitAndRun(c, store, { storeKey, fingerprint: fingerprintOf(body) }, () => run(body))
+    const caller = callerScope(c, userId)
+    const keyed = {
+      storeKey: `${kind}:${name}:${caller.scope}:${reading.key}`,
+      fingerprint: fingerprintOf(body),
+      joinKey:
+        caller.joinScope === undefined
+          ? undefined
+          : `${kind}:${name}:${caller.joinScope}:${reading.key}`,
+    }
+    return Effect.map(
+      admitAndRun(c, store, keyed, () => run(body)),
+      (response) => withVisitorCookie(response, caller.setCookie)
+    )
   })

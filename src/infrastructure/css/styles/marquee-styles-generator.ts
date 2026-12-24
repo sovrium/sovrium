@@ -171,11 +171,13 @@ const REDUCED_MOTION = `@media (prefers-reduced-motion: reduce) {
  * there is nothing here to re-resolve per theme.
  */
 export function generateMarqueeStyles(): string {
+  // The rules sit in the components layer, under every utility, so a
+  // `design.components.marquee` entry or a `className` reaching the band's
+  // inner elements wins without `!`. The keyframes are not rules and stay out.
+  const rules = [STRUCTURE, PAUSE_AND_FADE, REDUCED_MOTION].join('\n\n    ')
   return [
     '/* ── Marquee band (US-PAGES-INTERACTIVITY-INTERACTIONS-004) ── */',
     KEYFRAMES,
-    STRUCTURE,
-    PAUSE_AND_FADE,
-    REDUCED_MOTION,
+    `@layer components {\n    ${rules}\n    }`,
   ].join('\n\n    ')
 }

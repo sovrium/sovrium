@@ -14,7 +14,8 @@
 
 import { sql } from 'drizzle-orm'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
-import { claimable, outbox, toCandidate, type OutboxCandidate } from './webhook-outbox-queries'
+import { claimable, toCandidate, type OutboxCandidate } from './webhook-outbox-leases'
+import { outbox } from './webhook-outbox-queries'
 import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
 
 /**

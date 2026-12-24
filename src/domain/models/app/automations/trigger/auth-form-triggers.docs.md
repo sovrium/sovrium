@@ -1,17 +1,20 @@
 # Auth & Form Triggers
 
-> The two triggers a person starts by using your app: authenticating, or submitting a form.
+> Start an automation on a sign-up, a sign-in, a sign-out, a password reset, a verified address or an accepted invitation.
 
-## Auth trigger
+Use when the person asks: "send a welcome email when someone signs up", "tell me when a new member joins", "onboard invited colleagues", "log every sign-in".
 
-An auth trigger fires on a sign-up, a sign-in, an invitation accepted and the other events below.
+## Operation
+
+No operation ships for this yet: edit the config below.
+
+## Config
 
 ```yaml
+auth: { strategies: [{ type: emailAndPassword }] }
 automations:
   - name: welcome-new-user
-    trigger:
-      type: auth
-      events: [signUp]
+    trigger: { type: auth, events: [emailVerified] }
     actions:
       - name: welcome
         type: email
@@ -24,82 +27,26 @@ automations:
 
 <!-- sovrium:options AuthTriggerSchema -->
 
-| Event                | Fires when                                                                                                             | Does not fire when                                                                             |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `signUp`             | An account is created, by any enabled strategy                                                                         | —                                                                                              |
-| `signIn`             | A sign-in way opens a session: a password, a followed magic link, single sign-on, a passkey, a completed second factor | The sign-up form opens its own session; the sign-in is refused; a magic link is only requested |
-| `signOut`            | The person signs out                                                                                                   | A session is revoked, the account is banned, or the session expires                            |
-| `passwordReset`      | A password reset is completed with a valid link                                                                        | A reset is only requested; the link is invalid or expired                                      |
-| `emailVerified`      | The address becomes verified                                                                                           | The account is updated later                                                                   |
-| `invitationAccepted` | An invited person sets their password through their invitation link                                                    | The link is invalid, expired, revoked or already used; the invitation is only sent             |
+## Constraints
 
-Every event hands its actions `{{trigger.data.event}}` and `{{trigger.data.user.*}}` (`id`, `email`, `name`, `role`). It never hands a session, a link token or a password.
-
-:::details When an auth trigger fires twice, or cannot be narrowed
-
+- `signUp`: an account is created, by any enabled strategy.
+- `signIn`: a password, a followed magic link, single sign-on, a passkey or a completed second factor opens a session. Not when the sign-up form opens its own session, a sign-in is refused, or a magic link is only requested.
+- `signOut`: the person signs out. Not when a session is revoked or expires, or the account is banned.
+- `passwordReset`: a reset is completed with a valid link. Not when only requested, or the link is invalid or expired.
+- `emailVerified`: the address becomes verified. Not on a later account update.
+- `invitationAccepted`: an invited person sets a password through the invitation link. Not when the link is invalid, expired, revoked or used, or the invitation is only sent.
+- Every event hands `{{trigger.data.event}}` and `{{trigger.data.user.*}}` (`id`, `email`, `name`, `role`); never a session, a link token or a password.
 - A first sign-in that creates the account (a first magic link or single sign-on) fires both `signUp` and `signIn`.
 - `events` is the only narrowing property. To keep one role, domain or provider, start with a `filter` step.
+- Under `requireEmailVerification: true`, `signUp` fires for an account that cannot sign in yet: send a welcome on `emailVerified` so a mistyped address does not bounce it.
 
-:::
+## Constraints on invitations
 
-### Accepting an invitation
+- Sending an invitation creates the account and fires `signUp`. Accepting fires `emailVerified` (for an unverified address), then `invitationAccepted`, then `signIn`.
+- Onboard on `invitationAccepted`: `signIn` fires again at every sign-in.
+- It adds `{{trigger.data.role}}`, `{{trigger.data.invitedBy.*}}` (`id`, `email`, `name`, empty when unknown) and `{{trigger.data.invitationCreatedAt}}`.
+- On a form being submitted: **Form Submission Trigger**.
 
-Sending an invitation creates the account and fires `signUp`. Accepting it fires `emailVerified` (for an unverified address), then `invitationAccepted`, then `signIn`. Onboard on `invitationAccepted`: `signIn` fires again at every sign-in.
+## Prove it live
 
-It adds `{{trigger.data.role}}`, `{{trigger.data.invitedBy.*}}` (`id`, `email`, `name`, empty when unknown) and `{{trigger.data.invitationCreatedAt}}`.
-
-### `signUp` and `emailVerified` are not interchangeable
-
-Under `requireEmailVerification: true`, `signUp` fires for an account that cannot sign in yet. Send a welcome on `emailVerified` so a mistyped address does not bounce it.
-
-## Form trigger
-
-A form trigger fires when a top-level form is submitted. **Triggers Overview** covers `event: opened`.
-
-```yaml
-forms:
-  - name: contact-request
-
-automations:
-  - name: route-contact-request
-    trigger:
-      type: form
-      form: contact-request
-    actions:
-      - name: createLead
-        type: record
-        operator: create
-        props:
-          table: leads
-          data: { email: '{{trigger.data.email}}' }
-```
-
-<!-- sovrium:options FormTriggerSchema -->
-
-`form` names a declared form, not a page path, so a form on several pages has one trigger. Values arrive at `{{trigger.data.<field>}}`. A signed-in submitter is at `{{trigger.user.*}}`, and the submission's language at `{{trigger.data.meta.language}}`.
-
-:::details When a form trigger is refused or empty
-
-- A `form` naming no declared form fails `sovrium validate`, so a rename cannot silently stop it.
-- An anonymous submitter has no `trigger.user`. A field named `user` lands under `{{trigger.data.*}}`.
-- `meta.language` is empty in an app that declares no languages.
-
-:::
-
-```yaml
-automations:
-  - name: route-access-request
-    trigger: { type: form, form: request-access }
-    actions:
-      - name: tellTheTeam
-        type: email
-        operator: send
-        props:
-          to: ops@example.com
-          subject: 'Access request from {{trigger.user.name}}'
-          body: '{{trigger.user.name}} ({{trigger.user.email}}) asks for access: {{trigger.data.reason}}'
-```
-
-### Which half of the submission to use
-
-The submitter does not wait for the automation. Work that must finish before they see the reply belongs in the form's own `onSuccess`.
+Sign up with a new address and follow the verification link: the run history shows one `welcome-new-user` run and the welcome email arrives.

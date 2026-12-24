@@ -40,6 +40,7 @@ import {
   hasUpdatePermissionForRoles,
 } from '@/domain/models/app/auth/permission-evaluator-service'
 import {
+  engineKeptChatRefusal,
   findForbiddenWriteField,
   gateArgs,
   logMutation,
@@ -91,7 +92,9 @@ const applyCreate = Effect.fnUntraced(function* (
   if (!(yield* admitsChatCreate(writerOf(input), table.name, input.intent.data))) {
     return forbidden(`You may not create this record in "${table.name}".`)
   }
-  const validationError = validateCreateData(table, input.intent.data)
+  const validationError =
+    engineKeptChatRefusal(input, table.name, input.intent.data, 'create') ??
+    validateCreateData(table, input.intent.data)
   if (validationError !== undefined) {
     return invalid(validationError)
   }
@@ -215,6 +218,8 @@ const applyUpdate = Effect.fnUntraced(function* (
   }
   // Field-level write RBAC: deny before the bulk
   // confirmation gate so a forbidden field never reaches a stashed intent.
+  const engineKept = engineKeptChatRefusal(input, table.name, data, 'update')
+  if (engineKept !== undefined) return invalid(engineKept)
   const forbiddenField = findForbiddenWriteField(input, table.name, data)
   if (forbiddenField !== undefined) {
     return forbidden(

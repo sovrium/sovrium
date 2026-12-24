@@ -146,6 +146,10 @@ const unappliedKeys = (item: Node): readonly string[] => [
   ...(opens(item, 'openPrint') ? ['an openPrint action'] : []),
 ]
 
+/** Why a sub-menu row's `key` is refused, naming the row. */
+const subMenuRefusal = (item: Node, key: string): string =>
+  `${menuItemName(item)} inside a sub-menu with ${key}, but a dropdown-menu applies read gates, openImport and openPrint only to its top-level rows; gate the sub-menu's own row in menuItems, which hides or disables the whole sub-menu, or move this row to the top level`
+
 /** A `dropdown-menu`'s sub-menu rows carrying a read gate, an `openImport` or an `openPrint`, refused. */
 const subMenuViolations = (
   node: Node,
@@ -154,12 +158,46 @@ const subMenuViolations = (
 ): readonly string[] =>
   node['type'] === 'dropdown-menu'
     ? subMenuRows(node['menuItems']).flatMap((item) =>
-        keysOf(item).map(
-          (key) =>
-            `${label} declares ${menuItemName(item)} inside a sub-menu with ${key}, but a dropdown-menu applies read gates, openImport and openPrint only to its top-level rows; gate the sub-menu's own row in menuItems, which hides or disables the whole sub-menu, or move this row to the top level`
-        )
+        keysOf(item).map((key) => `${label} declares ${subMenuRefusal(item, key)}`)
       )
     : []
+
+/** The value at a dotted or bracketed `path` of `document`. */
+const valueAt = (document: unknown, segments: readonly string[]): unknown =>
+  segments.reduce<unknown>(
+    (node, segment) =>
+      isRecord(node) || Array.isArray(node) ? (node as Node)[segment] : undefined,
+    document
+  )
+
+/** The `dropdown-menu` holding the sub-menu row at `segments`, when that row sits below its top level. */
+const dropdownOfSubMenuRow = (document: unknown, segments: readonly string[]): Node | undefined => {
+  const menu = segments.lastIndexOf('menuItems')
+  if (menu < 0 || !segments.slice(menu).includes('children')) return undefined
+  const owner = segments.slice(0, segments[menu - 1] === 'props' ? menu - 1 : menu)
+  const component = valueAt(document, owner)
+  return isRecord(component) && component['type'] === 'dropdown-menu' ? component : undefined
+}
+
+/**
+ * The line the decode's unknown-key report adds when the key is a read gate on
+ * a `dropdown-menu` sub-menu row. A sub-menu row decodes as a plain menu row,
+ * which takes no read gate, so the decode refuses the key before the page rule
+ * above can: this names the row and says why, as that rule does. Pure.
+ */
+export const subMenuReadGateKeyHint = (
+  path: string,
+  _discriminant: string | undefined,
+  key: string,
+  node?: { readonly document?: unknown }
+): string | undefined => {
+  if (!(GATE_KEYS as readonly string[]).includes(key)) return undefined
+  const segments: readonly string[] = path.match(/[^.[\]]+/g) ?? []
+  const row = valueAt(node?.document, segments)
+  return dropdownOfSubMenuRow(node?.document, segments) !== undefined && isRecord(row)
+    ? `A dropdown-menu declares ${subMenuRefusal(row, key)}.`
+    : undefined
+}
 
 /** Every row of a menubar's menus (`menus[].items`, at any depth), its `props` included. */
 const menubarRows = (node: Node): readonly Node[] => {

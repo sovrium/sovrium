@@ -10,17 +10,13 @@ import {
   resolveInterpreterStringOverrides,
 } from '@/domain/models/app/languages/translation-resolver'
 import { treeInLanguage } from '@/domain/models/app/pages/component-i18n-service'
-import {
-  computeButtonDefaultClasses,
-  buttonSlotAttributes,
-} from '@/presentation/design/button-default-classes'
-import { computeListLoadMoreClasses } from '@/presentation/design/list-default-classes'
 import { resolveClasses } from '@/presentation/design/resolve-classes'
 import {
   hostClassName,
   hostComponentType,
 } from '@/presentation/render/registry/island-host-attributes'
 import { DRAWN_ITEM_KEY } from '@/presentation/render/resolve/drawn-island-content'
+import { LIST_WINDOW_DRAWN } from '@/presentation/render/resolve/list-window-read'
 import * as Renderers from '../elements'
 import { omitInternalMarkers } from '../props/internal-marker-props'
 import { DrawnListItems } from './drawn-list-items'
@@ -31,8 +27,11 @@ import {
   type EngineLocale,
   type ListDisplayProps,
 } from './list-island-host'
+import { ListRows } from './list-row-context'
+import { renderWindowedList } from './list-window-controls'
 import type { ComponentRenderer, DispatchableComponentType } from './component-dispatch-config'
 import type { ComponentDesignResolution } from '@/presentation/design/resolve-component-classes'
+import type { DrawnListWindow } from '@/presentation/render/resolve/list-window-read'
 import type { ReactElement } from 'react'
 
 /** Stable identity for the search-list SSR placeholder input. */
@@ -45,72 +44,6 @@ const LIST_ERROR_STYLE = {
   border: '1px solid red',
   borderRadius: '4px',
 } as const
-
-/**
- * Renders a load more button.
- *
- * The footer carries the canvas' top rule and centred 8px padding, which is
- * what attaches the control to the list above it rather than leaving it
- * floating under a gap. The control itself reuses the shared button recipe, so
- * a list's "Load More" is the same secondary button as every other secondary
- * button in the app rather than an unstyled UA control. Its `label` is
- * `list.loadMore` in the page language.
- */
-function renderLoadMoreUI(label: string): ReactElement {
-  return (
-    <div className={computeListLoadMoreClasses()}>
-      <button
-        {...buttonSlotAttributes('sm')}
-        type="button"
-        aria-label={label}
-        className={computeButtonDefaultClasses({ variant: 'secondary', size: 'sm' })}
-      >
-        {label}
-      </button>
-    </div>
-  )
-}
-
-/**
- * Renders numbered page navigation
- */
-function renderNumberedPaginationUI(totalPages: number): ReactElement {
-  const pages = Array.from({ length: totalPages }, (_, i) => i + 1)
-  return (
-    <nav aria-label="pagination">
-      {pages.map((p) => (
-        <button
-          key={p}
-          type="button"
-          aria-current={p === 1 ? 'page' : undefined}
-        >
-          {p}
-        </button>
-      ))}
-    </nav>
-  )
-}
-
-/**
- * Renders pagination UI based on pagination style
- */
-function renderPaginationUI(
-  style: string | undefined,
-  pageSize: number,
-  totalCount: number,
-  loadMoreLabel: string
-): ReactElement | undefined {
-  const totalPages = Math.ceil(totalCount / pageSize)
-  if (totalPages <= 1) return undefined
-  if (style === 'loadMore') return renderLoadMoreUI(loadMoreLabel)
-  return renderNumberedPaginationUI(totalPages)
-}
-
-interface ListPaginationProps {
-  readonly pageSize: number | undefined
-  readonly totalCount: number | undefined
-  readonly paginationStyle: string | undefined
-}
 
 /** Builds the serialized island props from the resolved search element props. */
 function buildSearchIslandProps(
@@ -206,29 +139,17 @@ function renderSearchIsland(
 }
 
 /**
- * Extracts and strips internal _dataSource* and _pagination* props
+ * Extracts and strips internal props: a list drawn from its children reads
+ * whether it is bound, and passes no marker on.
  */
 function extractListProps(elementProps: Record<string, unknown>): {
   readonly domProps: Record<string, unknown>
   readonly dataSourceBound: boolean | undefined
-  readonly pagination: ListPaginationProps
 } {
-  const { _dataSourceBound, _paginationPageSize, _paginationTotalCount, _paginationStyle } =
-    elementProps
-  // The destructure above READS the markers this list needs; `domProps` drops
-  // every marker, not just those. A list bound to a data source also carries
-  // `_record`, `_readOnly` and the `_list*` / `_search*` families, and naming
-  // five keys here left the rest of them on the `<ul>`.
+  // `domProps` drops every marker (`_record`, `_readOnly`, the `_list*`,
+  // `_search*` and `_pagination*` families), not only the one read here.
   const domProps = omitInternalMarkers(elementProps)
-  return {
-    domProps,
-    dataSourceBound: _dataSourceBound as boolean | undefined,
-    pagination: {
-      pageSize: _paginationPageSize as number | undefined,
-      totalCount: _paginationTotalCount as number | undefined,
-      paginationStyle: _paginationStyle as string | undefined,
-    },
-  }
+  return { domProps, dataSourceBound: elementProps['_dataSourceBound'] as boolean | undefined }
 }
 
 /**
@@ -248,24 +169,25 @@ function withListPartClasses(
 }
 
 /**
- * Renders the list with optional pagination UI
+ * A list's rows drawn from its children: in its window, with its controls,
+ * when it pages (`list-window-controls.tsx`); else the rows alone. A paged
+ * list given no window (one repeated in each row of another) draws its first
+ * window and no control it could not follow.
  */
-function renderListWithPagination(
-  domProps: Record<string, unknown>,
+function renderChildRows(
+  listProps: Record<string, unknown>,
   renderedChildren: readonly ReactElement[],
-  pagination: ListPaginationProps,
-  loadMoreLabel: string
+  drawnWindow: DrawnListWindow | undefined,
+  locale: EngineLocale
 ): ReactElement {
-  const { pageSize, totalCount, paginationStyle } = pagination
-  const hasPagination = pageSize !== undefined && totalCount !== undefined && totalCount > pageSize
-  const paginationUI = hasPagination
-    ? renderPaginationUI(paginationStyle, pageSize, totalCount, loadMoreLabel)
-    : undefined
-
+  if (drawnWindow !== undefined) {
+    return renderWindowedList(listProps, renderedChildren, drawnWindow, locale)
+  }
   return (
     <div>
-      <ul {...domProps}>{renderedChildren}</ul>
-      {paginationUI}
+      <ul {...listProps}>
+        <ListRows>{renderedChildren}</ListRows>
+      </ul>
     </div>
   )
 }
@@ -313,7 +235,7 @@ export const specialComponents: Partial<Record<DispatchableComponentType, Compon
       return renderSearchIsland(elementProps, { currentLang, languages })
     }
 
-    const { domProps, dataSourceBound, pagination } = extractListProps(elementProps)
+    const { domProps, dataSourceBound } = extractListProps(elementProps)
 
     // One record drawn by the item template: its item, as the mounted list draws one.
     const drawnItem = elementProps[DRAWN_ITEM_KEY] as readonly (readonly string[])[] | undefined
@@ -333,13 +255,9 @@ export const specialComponents: Partial<Record<DispatchableComponentType, Compon
 
     // Render list with children (data-bound or static) when no HTML content string
     if (!content && renderedChildren.length > 0) {
-      const loadMoreLabel = resolveInterpreterString('list.loadMore', currentLang, languages)
-      return renderListWithPagination(
-        withListPartClasses(domProps, designStyles),
-        renderedChildren,
-        pagination,
-        loadMoreLabel
-      )
+      const listProps = withListPartClasses(domProps, designStyles)
+      const drawnWindow = elementProps[LIST_WINDOW_DRAWN] as DrawnListWindow | undefined
+      return renderChildRows(listProps, renderedChildren, drawnWindow, { currentLang, languages })
     }
     // Ensure data-bound lists are visible even when empty (no records in table)
     if (dataSourceBound && !content) {
@@ -354,6 +272,21 @@ export const specialComponents: Partial<Record<DispatchableComponentType, Compon
   // an `li` before substituting record vars, so deleting it would drop every
   // data-bound list row through to the `div` fallback. Admitted deliberately by
   // `SynthesizedOnlyComponentType` in `component-dispatch-config.ts`.
+  // Its children are inside this list item already: an item among them that is
+  // one link is not wrapped in a second (`list-row-context.tsx`).
   li: ({ elementProps, content, renderedChildren }) =>
-    Renderers.renderListItem(elementProps, content, renderedChildren),
+    Renderers.renderListItem(
+      elementProps,
+      content,
+      renderedChildren.length === 0
+        ? renderedChildren
+        : [
+            <ListRows
+              key="rows"
+              inList={false}
+            >
+              {renderedChildren}
+            </ListRows>,
+          ]
+    ),
 }

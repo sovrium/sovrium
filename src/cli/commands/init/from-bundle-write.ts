@@ -17,7 +17,8 @@
  * | In the bundle                       | In the project                        |
  * | ----------------------------------- | ------------------------------------- |
  * | `project/app.json`                  | `app.yaml`, generated from the config |
- * | `project/CLAUDE.md`, `PROMPT.md`    | `CLAUDE.md`, `PROMPT.md` at the root  |
+ * | `project/AGENTS.md`, `CLAUDE.md`,   | the same files at the root, byte for  |
+ * | `PRODUCT.md`, `PROMPT.md`           | byte, in place of the scaffold's own  |
  * | `project/<path>` (declared assets)  | `<path>`                              |
  * | `public/**`, `seed/**`              | `public/**`, `seed/**`                |
  * | `manifest.json`, `manifest.sig`     | nothing                               |
@@ -41,7 +42,6 @@ import { mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { BUNDLE_CONFIG_ENTRY } from '@/application/use-cases/server/bundle-manifest'
 import { PROVENANCE_FILENAME } from '@/cli/commands/init/from-url-provenance'
-import { CLAUDE_MD_BODY } from '@/cli/commands/init/scaffold-content'
 import { renderYamlFragment } from '@/cli/commands/library/wire'
 import { caseCollisions, writtenFileMode } from '@/domain/kernel/identity/bundle-entry-refusal'
 import { refuse, type Step } from './from-bundle-source'
@@ -129,9 +129,6 @@ const writeTree = async (
       bundle.config
     )
   )
-  if (!files.some((file) => file.path === 'CLAUDE.md')) {
-    await writeFile(join(root, 'CLAUDE.md'), `# ${bundle.manifest.app.name}\n\n${CLAUDE_MD_BODY}`)
-  }
   await writeFile(join(root, PROVENANCE_FILENAME), provenance(bundle, host))
 }
 

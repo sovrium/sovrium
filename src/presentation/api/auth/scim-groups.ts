@@ -10,6 +10,7 @@ import { scimGroupRequestSchema, scimPatchRequestSchema } from '@/domain/models/
 import {
   applyMemberChanges,
   isScimRefusal,
+  scimFilterValueRefusal,
   scimMemberChanges,
 } from '@/domain/models/app/auth/scim-service'
 import { answerFailures, runHandlerEffect } from '@/presentation/api/runtime/run-effect'
@@ -108,6 +109,8 @@ const list = (app: App, context: ContextOf) => (c: Context) =>
         const filter = /^\s*displayName\s+eq\s+"([^"]*)"\s*$/i.exec(
           c.req.query('filter') ?? ''
         )?.[1]
+        const tooLong = filter === undefined ? undefined : scimFilterValueRefusal(filter)
+        if (tooLong !== undefined) return scimError(400, tooLong.detail, tooLong.scimType)
         const selected =
           filter === undefined ? groups : groups.filter((group) => group.name === filter)
         const origin = scimOrigin(c)

@@ -13,6 +13,8 @@
 
 import { CONSTRAINT_MESSAGES, type ConstraintViolationClass } from '@/domain/errors/driver-failure'
 import { linkCapacityAnswerMessage, linkCapacityLimitOf } from '@/domain/errors/link-capacity-error'
+import { isStatementStopped } from '@/domain/errors/statement-stopped-error'
+import { isStatementTooLarge } from '@/domain/errors/statement-too-large-error'
 
 /** The codes a value refusal answers with, and a write refused past the record-event depth limit. */
 type ValueRefusalCode =
@@ -255,3 +257,61 @@ export const VALUE_REFUSAL_ANSWERS: Readonly<
 /** A write a trigger the app declared refused: its raised sentence, as the operator wrote it. */
 export const triggerRefusalAnswer = (message: string) =>
   ({ error: 'Validation Error', code: 'VALIDATION_ERROR', message }) as const
+
+/**
+ * A statement stopped before it finished (by the statement timeout, at the
+ * request's deadline, or because its request was abandoned) answers what the
+ * deadline answers: `504`, nothing of the database's own words, and no
+ * `Retry-After`, since asking again would take as long. It is logged as one
+ * warning naming the route (`statement-stopped`), never reported as a fault.
+ */
+const statementStoppedAnswerOf = (
+  error: unknown
+):
+  | {
+      readonly answer: {
+        readonly error: string
+        readonly code: 'GATEWAY_TIMEOUT'
+        readonly message: string
+      }
+      readonly callerSide: 'statement-stopped'
+    }
+  | undefined =>
+  isStatementStopped(error)
+    ? {
+        answer: { error: 'Gateway Timeout', code: 'GATEWAY_TIMEOUT', message: 'Gateway Timeout' },
+        callerSide: 'statement-stopped',
+      }
+    : undefined
+
+/**
+ * A request the database refused, or the engine could not walk, for its size
+ * answers `400 VALIDATION_ERROR`, naming no part of the statement and none of
+ * the database's words. Logged as one warning (`statement-too-large`), since
+ * the caller is the one to change it.
+ */
+const statementTooLargeAnswerOf = (error: unknown) =>
+  isStatementTooLarge(error)
+    ? {
+        answer: {
+          error: TITLES.VALIDATION_ERROR,
+          code: 'VALIDATION_ERROR' as const,
+          message:
+            'The request is too large to answer: send fewer filter conditions, sort fields or field names.',
+        },
+        callerSide: 'statement-too-large' as const,
+      }
+    : undefined
+
+/**
+ * The answer for a statement stopped before it finished, or refused for its
+ * size, else what `otherwise` answers for `error`.
+ */
+export const statementStoppedOr = <A>(
+  error: unknown,
+  otherwise: (error: unknown) => A
+):
+  | A
+  | NonNullable<ReturnType<typeof statementStoppedAnswerOf>>
+  | NonNullable<ReturnType<typeof statementTooLargeAnswerOf>> =>
+  statementStoppedAnswerOf(error) ?? statementTooLargeAnswerOf(error) ?? otherwise(error)

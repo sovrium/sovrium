@@ -23,7 +23,7 @@
  *
  *  - **WebSocket**: a request carrying the standard
  *    `Upgrade: websocket` handshake is upgraded (HTTP 101) and driven by
- *    the `websocket` handler from `hono/bun` (mounted in `server.ts`). The
+ *    the `websocket` handler from `@hono/bun` (mounted in `server.ts`). The
  *    socket is registered as a channel-manager listener and receives live
  *    `insert`/`update`/`delete` change events, a 30s heartbeat ping, and
  *    answers a client `ping` with a `pong`.
@@ -57,11 +57,12 @@ import { runEffectSse } from '@/presentation/api/runtime/effect-sse'
 import { tooManyRequestsResponse } from '@/presentation/api/runtime/rate-limit-response'
 import { requestRealtime, type RequestRealtime } from '@/presentation/api/runtime/request-realtime'
 import { SSE_RESPONSE_HEADERS, enqueueSseMessage } from '@/presentation/api/runtime/sse-stream'
+import { subscriptionBoundsRefusal } from './list-bounds-validation'
 import { orderedDelivery } from './ordered-delivery'
 import { parseSubscriptionFilter, changeEventMatchesFilter } from './subscription-filter'
 import {
   accountStandingOf,
-  readRuleOf,
+  liveReadRuleOf,
   resolveHandshakeGrant,
   recheckGrant,
 } from './subscription-grant'
@@ -306,7 +307,7 @@ const openLiveTransport = (input: LiveTransportInput): Promise<Response> => {
   const { c, app, session, table, grant } = input
   const { plan } = grant
   const tableName = table.name
-  const reads = readRuleOf(table, grant)
+  const reads = liveReadRuleOf(table, grant)
   const links = relationshipFieldNames(table)
   const { channels, connections } = requestRealtime(c)
   const registration = connections.register(session.userId, session.id)
@@ -366,6 +367,8 @@ export async function handleSubscribe(c: Context, app: App): Promise<Response> {
   // or that admits no row — is indistinguishable from a missing table (S1 — 404).
   const grant = await resolveHandshakeGrant(c, session, { userRole, userGroups }, { table, app })
   if (grant?.plan.allowed !== true || grant.rows.kind === 'no-row') return notFoundResponse(c)
+  const overBound = subscriptionBoundsRefusal(c) // before either transport opens
+  if (overBound) return overBound
   const { plan } = grant
 
   // Enforce the per-user concurrent transport-connection

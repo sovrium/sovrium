@@ -66,6 +66,8 @@ export interface FilterBarField {
   readonly label?: string
   readonly kind?: FilterFieldKind
   readonly options?: readonly FilterFieldOption[]
+  /** The operators the server offers on it, from its kind's closed list ({@link operatorsFor}). */
+  readonly operators?: readonly string[]
 }
 
 /** One condition the bar is holding. */
@@ -328,11 +330,15 @@ function toCondition(leaf: unknown): FilterBarCondition | undefined {
 }
 
 /**
- * The conditions a published expression holds — what the bar reads back from
- * the page address to open on the chips it left there. An `or` set is one
- * nested group; anything this bar could not have written yields none.
+ * The conditions a published expression holds, and how they combine — what the
+ * bar reads back from the page address to open on the chips it left there. An
+ * `or` set is one nested group; anything this bar could not have written yields
+ * none, combined by `and`.
  */
-export function parseFilterExpression(expression: string): readonly FilterBarCondition[] {
+export function parseFilterSet(expression: string): {
+  readonly combinator: 'and' | 'or'
+  readonly conditions: readonly FilterBarCondition[]
+} {
   const parsed = ((): unknown => {
     try {
       return JSON.parse(expression) as unknown
@@ -342,8 +348,9 @@ export function parseFilterExpression(expression: string): readonly FilterBarCon
   })()
   const root = (parsed as { readonly and?: readonly unknown[] } | undefined)?.and ?? []
   const nested = (root[0] as { readonly or?: readonly unknown[] } | undefined)?.or
-  return (nested ?? root).flatMap((leaf) => {
+  const conditions = (nested ?? root).flatMap((leaf) => {
     const condition = toCondition(leaf)
     return condition === undefined ? [] : [condition]
   })
+  return { combinator: nested === undefined ? 'and' : 'or', conditions }
 }

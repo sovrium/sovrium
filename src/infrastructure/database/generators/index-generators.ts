@@ -17,7 +17,7 @@ import {
   isRelationshipField,
   isSingleUser,
   LIVE_ROWS_PREDICATE,
-  liveUniqueIndexName,
+  liveUniqueIndexNameOf,
   relationshipFieldCreatesForeignKey,
 } from '../sql/sql-generators'
 import { generateLanguageUniqueIndexes } from '../sql/sql-language-unique-indexes'
@@ -65,7 +65,7 @@ export const generateLiveUniqueIndexes = (
     .filter(isLiveUniqueField(table))
     .map(
       (field) =>
-        `CREATE UNIQUE INDEX IF NOT EXISTS ${liveUniqueIndexName(table.name, field.name)} ON ${tableRef} (${quoteSqlIdentifier(field.name)}) WHERE ${LIVE_ROWS_PREDICATE}`
+        `CREATE UNIQUE INDEX IF NOT EXISTS ${liveUniqueIndexNameOf(table, table.name, field.name)} ON ${tableRef} (${quoteSqlIdentifier(field.name)}) WHERE ${LIVE_ROWS_PREDICATE}`
     )
 }
 

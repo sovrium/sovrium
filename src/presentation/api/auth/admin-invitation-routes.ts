@@ -18,7 +18,10 @@ import {
   buildPostAcceptResponse,
   endCarriedGuestSession,
 } from '@/presentation/api/auth/admin-invitation-accept-response'
-import { requireInviteCaller, resolveBaseURL } from '@/presentation/api/auth/admin-invitation-guard'
+import {
+  invitationLinkBase,
+  requireInviteCaller,
+} from '@/presentation/api/auth/admin-invitation-guard'
 import {
   answerCrash,
   chainAdminInvitationLifecycleRoutes,
@@ -79,12 +82,13 @@ const createInviteUserHandler =
       if (authorized instanceof Response) return authorized
 
       const inviterName = authorized.session.user.name ?? 'An administrator'
+      const baseURL = yield* invitationLinkBase
 
       const result = yield* Effect.provideService(
         issueAdminInvitation({
           authConfig,
           emailHandlers,
-          baseURL: resolveBaseURL(c),
+          baseURL,
           inviterName,
           // The inviter's own role, so the flow can tell a SCOPED inviter (whose
           // tenant the invitee must inherit) from an admin-equivalent one (who has
@@ -378,7 +382,7 @@ export const chainAdminInvitationRoutes = (
     honoApp
       .post('/api/auth/admin/invite-user', inviteHandler)
       .post('/api/auth/admin/accept-invitation', acceptHandler),
-    { authInstance, ...deps, resolveBaseURL, app }
+    { authInstance, ...deps, app }
   )
 
   // Skip the built-in HTML page when the app supplies a custom page at the

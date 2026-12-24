@@ -37,7 +37,7 @@ import {
   resolveUploadBucket,
 } from '@/application/use-cases/buckets/resolve-bucket'
 import { getUserRole } from '@/application/use-cases/tables/user-role'
-import { isChatAttachmentKey } from '@/domain/kernel/identity/storage-key'
+import { isPrivateAttachmentKey } from '@/domain/kernel/identity/storage-key'
 import {
   bucketPermissionNeedsRole,
   isPublicBucketFile,
@@ -259,7 +259,7 @@ function createHandleDeleteBucketFile(app: App) {
           // A chat attachment is deleted with its conversation only, and a file of
           // the signature namespace (evidence or a record's mark) with its own
           // retention, record or signer: here both are absent.
-          if (isChatAttachmentKey(key) || isSignatureNamespaceKey(key)) {
+          if (isPrivateAttachmentKey(key) || isSignatureNamespaceKey(key)) {
             return notFound(c, 'File not found')
           }
 

@@ -34,3 +34,30 @@ export const readUploadedBytes = (file: File) =>
     try: async () => new Uint8Array(await file.arrayBuffer()),
     catch: (cause) => new UploadedFileReadError({ cause }),
   })
+
+/**
+ * A body posted as JSON, or as `multipart/form-data` carrying files under
+ * `fileField`: the JSON value, or the form's text fields (a repeated field as a
+ * list), and the files. Nothing is validated here: the caller decodes `fields`
+ * with its request schema. A body that does not parse reads as none, with no file.
+ */
+export const readJsonOrMultipartBody = async (
+  c: Context,
+  fileField: string
+): Promise<{ readonly fields: unknown; readonly files: readonly File[] }> => {
+  const type = (c.req.header('content-type') ?? '').toLowerCase()
+  if (!type.startsWith('multipart/form-data')) {
+    return { fields: await c.req.json().catch(() => undefined), files: [] }
+  }
+  const form = await c.req.formData().catch(() => undefined)
+  if (form === undefined) return { fields: undefined, files: [] }
+  const files = form.getAll(fileField).filter((value): value is File => value instanceof File)
+  const names = [...new Set(form.keys())].filter((name) => name !== fileField)
+  const fields = Object.fromEntries(
+    names.map((name) => {
+      const values = form.getAll(name).filter((value) => typeof value === 'string')
+      return [name, values.length === 1 ? values[0] : values]
+    })
+  )
+  return { fields, files }
+}

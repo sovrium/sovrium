@@ -27,6 +27,21 @@ const drawsClearControl = (rawProps: RawProps): boolean =>
   rawProps?.['required'] !== true && rawProps?.['_fieldRequired'] !== true
 
 /**
+ * What the control starts on. A list (a combobox holding a set; refused at boot
+ * without `multiple: true`) travels as `defaultValues`, in the order written.
+ * With an `emptyOption` and no `defaultValue` the control rests on that row: its
+ * value is the empty string, as the platform control's first option is.
+ */
+const startingValue = (
+  declared: unknown,
+  emptyOption: unknown
+): { readonly defaultValue?: unknown; readonly defaultValues?: readonly string[] } => {
+  if (Array.isArray(declared)) return { defaultValues: declared.map(String) }
+  const defaultValue = declared ?? (emptyOption === undefined ? undefined : '')
+  return defaultValue === undefined ? {} : { defaultValue }
+}
+
+/**
  * `emptyOption` is folded into `options` HERE rather than in either renderer, so
  * the platform `<select>` and the themed island receive one list and cannot
  * disagree about what is in it — and so the declaration itself never reaches the
@@ -66,11 +81,10 @@ function buildSelectProps(
     // free-form input (typed values not in the option list are accepted).
     searchPlaceholder: pickFromComponent(c, rawProps, 'searchPlaceholder'),
     allowCustomValue: pickFromComponent(c, rawProps, 'allowCustomValue'),
-    // With an `emptyOption` and no `defaultValue` the control rests on that row:
-    // its value is the empty string, as the platform control's first option is.
-    defaultValue:
-      pickFromComponent(c, rawProps, 'defaultValue') ??
-      (pickFromComponent(c, rawProps, 'emptyOption') === undefined ? undefined : ''),
+    ...startingValue(
+      pickFromComponent(c, rawProps, 'defaultValue'),
+      pickFromComponent(c, rawProps, 'emptyOption')
+    ),
     disabled: rawProps?.disabled,
     label: rawProps?.label ?? rawProps?.fieldLabel,
     // A `field` around the select names it by its label (`slot-children.ts`).

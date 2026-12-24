@@ -20,11 +20,16 @@
  */
 
 import { readdir } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
+import { landingPathOf } from '@/infrastructure/config/shared-folders'
+import { namesComparedAt } from '@/infrastructure/filesystem/name-comparison'
 import { readRegularFile } from './config-history-copy'
 import { bytesEqual } from './config-history-versions'
 import { listVersionNames, historyDir } from './config-snapshot-history'
 import { checkDestination, writeSequentially } from './history-restore-write'
+import { isSharedVersionFile, versionListedFolders } from './history-shared-files'
+import { isSameFile } from './mcp-config-write-target'
+import type { ConfigGraphOverlay } from '@/infrastructure/config'
 
 /** A snapshot's walk: its plain files, and what it holds that undo will not copy. */
 interface SnapshotTree {
@@ -54,6 +59,8 @@ export interface RestorableSnapshot {
   readonly directory: string
   /** Project-relative paths whose bytes differ from the snapshot's. */
   readonly files: readonly string[]
+  /** Project-relative paths of every file of the app's own it holds. */
+  readonly held: readonly string[]
   /** The sentence undo refuses with, when it does. */
   readonly refusal?: string
 }
@@ -108,6 +115,24 @@ const refusalOf = async (
 }
 
 /**
+ * The snapshot without its copies of shared files (`shared/<folder>/…` of a
+ * folder its root lists): undo writes the app's own files only, and a shared
+ * file belongs to every app that lists its folder.
+ */
+const withoutSharedCopies = async (
+  directory: string,
+  rootFile: string | undefined,
+  tree: SnapshotTree
+): Promise<SnapshotTree> => {
+  const folders = await versionListedFolders(directory, rootFile)
+  if (folders.length === 0) return tree
+  return {
+    files: tree.files.filter((file) => !isSharedVersionFile(folders, file)),
+    refused: tree.refused.filter((file) => !isSharedVersionFile(folders, file)),
+  }
+}
+
+/**
  * The most recent snapshot whose files DIFFER from what is on disk.
  *
  * The one decision undo has to make: a snapshot holding exactly what is
@@ -116,19 +141,28 @@ const refusalOf = async (
  * is answered with its refusal rather than skipped, so the caller is told why.
  *
  * @param rootDir - The directory the snapshot's relative paths are anchored to
+ * @param dir - The history folder of the app, where its writes keep their versions
  * @public
  */
 export const findRestorableSnapshot = async (
-  rootDir: string
+  rootDir: string,
+  rootFile?: string,
+  dir: string = historyDir()
 ): Promise<RestorableSnapshot | undefined> => {
   // Sequential on purpose: the answer is almost always the first candidate.
-  for (const name of (await listVersionNames()).toReversed()) {
-    const directory = join(historyDir(), name)
-    const tree = await walkSnapshot(directory)
+  for (const name of (await listVersionNames(dir)).toReversed()) {
+    const directory = join(dir, name)
+    const tree = await withoutSharedCopies(directory, rootFile, await walkSnapshot(directory))
     const compared = await compareSnapshot(rootDir, directory, tree.files)
     if (compared.differing.length > 0 || tree.refused.length > 0) {
       const refusal = await refusalOf(rootDir, tree, compared)
-      return { name, directory, files: compared.differing, ...(refusal ? { refusal } : {}) }
+      return {
+        name,
+        directory,
+        files: compared.differing,
+        held: tree.files,
+        ...(refusal ? { refusal } : {}),
+      }
     }
   }
   return undefined
@@ -149,4 +183,31 @@ export const restoreSnapshot = async (
   return outcome.failure === undefined
     ? undefined
     : `Undo stopped part way: ${outcome.failure}. Written: ${outcome.written.join(', ') || 'none'}. Not written: ${outcome.notWritten.join(', ')}.`
+}
+
+/**
+ * The project as the snapshot would leave it, as an overlay: each differing
+ * file's snapshot copy in place of the file it would replace, whichever way the
+ * config names it, nothing for the others. What undo judges before it writes a
+ * byte.
+ *
+ * @public
+ */
+export const snapshotOverlay = async (
+  rootDir: string,
+  snapshot: Readonly<RestorableSnapshot>
+): Promise<ConfigGraphOverlay> => {
+  const copies = await Promise.all(
+    snapshot.files.map(async (file) => {
+      const stored = await readRegularFile(join(snapshot.directory, file))
+      const at = await landingPathOf(resolve(rootDir, file))
+      return {
+        at,
+        compared: await namesComparedAt(dirname(at)),
+        content: stored === undefined ? undefined : new TextDecoder().decode(stored),
+      }
+    })
+  )
+  return (_named, landing) =>
+    copies.find(({ at, compared }) => isSameFile(landing, at, compared))?.content
 }

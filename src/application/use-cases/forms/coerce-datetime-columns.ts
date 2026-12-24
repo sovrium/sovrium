@@ -14,13 +14,15 @@
  * none), so the reading is turned back into an instant on that same clock
  * here — at the offset in force on that day — and an answer submitted
  * untouched stores the instant it started from. An answer that already
- * carries its offset passes through, as does every other column — and so does
- * a reading on a column whose `timeZone` is `local` (only the visitor's
- * browser knows that zone) or that names no real minute: the record write
- * judges those as it always has.
+ * carries its offset passes through, as does every other column, and a
+ * reading that names no real minute: the record write judges those. A column
+ * whose `timeZone` is `local` is read on the operator clock: a form posted
+ * without its script does not know the visitor's zone, and the scripted form
+ * sends the instant its reader meant.
  */
 
 import { zonedWallClockInstant } from '@/domain/kernel/time/zoned-calendar'
+import { LOCAL_ZONE } from '@/domain/kernel/time/zoned-datetime'
 import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
 import { parseSovriumTimezone } from '@/domain/models/process-env/timezone'
 import type { App } from '@/domain/models/app'
@@ -42,7 +44,8 @@ export const boundDatetimeZones = (
       .filter((field) => field.type === 'datetime')
       .map((field) => {
         const declared = (field as { readonly timeZone?: unknown }).timeZone
-        return [field.name, typeof declared === 'string' ? declared : undefined] as const
+        const named = typeof declared === 'string' && declared !== LOCAL_ZONE
+        return [field.name, named ? declared : undefined] as const
       })
   )
   if (zones.size === 0) return new Map()

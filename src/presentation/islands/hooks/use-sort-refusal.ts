@@ -92,6 +92,12 @@ export interface UseSortRefusal {
   readonly onSortingChange: OnChangeFn<SortingState>
   /** Retire the notice — for an explicit refresh, which is also a new question. */
   readonly clearReadError: () => void
+  /**
+   * Ask the refused question again: the sort the failed read carried, put back
+   * (a busy instance's "Retry"), else nothing changes and the caller re-reads.
+   * `true` when a sort was put back.
+   */
+  readonly askRefusedSortAgain: () => boolean
 }
 
 export function useSortRefusal(
@@ -107,6 +113,8 @@ export function useSortRefusal(
   // The sort the failing read carried, read when it fails (the effect below
   // runs on the failure, not on every sort change).
   const liveSorting = useRef<SortingState>(sorting)
+  // The sort the failed read carried, for a Retry that asks it again.
+  const refusedSorting = useRef<SortingState | undefined>(undefined)
   useEffect(() => {
     liveSorting.current = sorting
   }, [sorting])
@@ -124,7 +132,9 @@ export function useSortRefusal(
   useEffect(() => {
     if (!isError) return
     setReadError(error)
-    setRefusedSortColumn(refusedColumn(previousSorting.current, liveSorting.current))
+    const column = refusedColumn(previousSorting.current, liveSorting.current)
+    setRefusedSortColumn(column)
+    refusedSorting.current = column === undefined ? undefined : liveSorting.current
     // Undo the sort this read was carrying. When the failure had nothing to do
     // with a sort — an initial load that simply failed — the snapshot equals the
     // live value and this settles on the same query key; the notice is still the
@@ -137,7 +147,14 @@ export function useSortRefusal(
     setRefusedSortColumn(undefined)
   }, [])
 
-  return { readError, refusedSortColumn, onSortingChange, clearReadError }
+  const askRefusedSortAgain = useCallback((): boolean => {
+    const refused = refusedSorting.current
+    refusedSorting.current = undefined
+    if (refused !== undefined) onSortingChange(refused)
+    return refused !== undefined
+  }, [onSortingChange])
+
+  return { readError, refusedSortColumn, onSortingChange, clearReadError, askRefusedSortAgain }
 }
 
 /** The column a sort change added or re-directed, or `undefined` when none did. */

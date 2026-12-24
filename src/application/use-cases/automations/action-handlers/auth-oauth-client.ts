@@ -48,9 +48,11 @@ export const handleAuthRegisterOAuthClient: ActionHandler = (action, app) =>
   Effect.gen(function* () {
     const props = propsOf(action)
     const name = stringProp(props, 'name').trim()
-    const redirectUri = stringProp(props, 'redirectUri').trim()
+    const renderedRedirectUri = stringProp(props, 'redirectUri')
+    const redirectUri = renderedRedirectUri.trim()
     if (name === '') return failure('auth.registerOAuthClient requires a non-empty `name`')
-    const problem = signInClientRedirectProblem(redirectUri)
+    // Checked as rendered: trimming would hide a trailing line break the parser drops.
+    const problem = signInClientRedirectProblem(renderedRedirectUri)
     if (problem !== undefined) return failure(`auth.registerOAuthClient: redirectUri ${problem}`)
     const registrar = yield* OAuthClientRegistrar
     const client = yield* registrar.register(app.auth, { name, redirectUri })

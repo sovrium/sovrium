@@ -18,7 +18,7 @@
    covered by the future crud-form refactor. */
 
 import { nativeInputTypeOf } from '@/presentation/design/field-control-attributes'
-import { controlDescribedBy } from '@/presentation/design/field-display'
+import { controlDescriptionIds } from '@/presentation/design/field-display'
 import { fieldWidgetOf, type FieldWidget } from '@/presentation/design/field-type-behavior'
 import { readsAsTrue } from '../../runtime/cell-value-semantics'
 import { RecordButton } from '../../runtime/record-button'
@@ -49,6 +49,15 @@ interface FieldInputProps {
   readonly onChange: (name: string, value: string) => void
 }
 
+/**
+ * `aria-describedby` for a text control: its guidance and lock lines, then the
+ * line saying why a submit refused it, when one is drawn; nothing when none is.
+ */
+function describedBy(field: FieldDef, errorId: string | undefined) {
+  const ids = [controlDescriptionIds(field), errorId].filter((id) => id !== undefined)
+  return ids.length === 0 ? {} : { 'aria-describedby': ids.join(' ') }
+}
+
 // Chrome shared with the typed controls lives in `field-chrome-classes` and
 // `field-help-text`.
 // - `CHECKBOX_LABEL_CLASS` / `CHECKBOX_CLASS`: inline checkbox row + accent,
@@ -62,7 +71,12 @@ function TextAreaField({
   value,
   onChange,
   invalid,
-}: FieldInputProps & { readonly field: FieldDef; readonly invalid?: boolean }) {
+  errorId,
+}: FieldInputProps & {
+  readonly field: FieldDef
+  readonly invalid?: boolean
+  readonly errorId?: string | undefined
+}) {
   return (
     <LabelledControl
       key={field.name}
@@ -74,14 +88,14 @@ function TextAreaField({
           name={field.name}
           value={value}
           onChange={(e) => onChange(field.name, e.target.value)}
-          className={TEXTAREA_CLASS}
+          className={field.inputClass ?? TEXTAREA_CLASS}
           {...(field.placeholder && { placeholder: field.placeholder })}
           {...(field.autocomplete && { autoComplete: field.autocomplete })}
           {...(field.readOnly && { readOnly: true })}
           {...(field.disabled && { disabled: true })}
           {...(field.required && { required: true })}
           {...(invalid && { 'aria-invalid': 'true' })}
-          {...controlDescribedBy(field)}
+          {...describedBy(field, errorId)}
         />
       )}
     />
@@ -101,18 +115,31 @@ function TextAreaField({
  * then wrote that phantom untick back.
  */
 function CheckboxField({ field, value, onChange }: FieldInputProps & { readonly field: FieldDef }) {
+  // A `readOnly` box cannot be changed: drawn disabled, its companion posts the stored value.
+  const readOnly = field.readOnly === true
   return (
     <label
       key={field.name}
       className={CHECKBOX_LABEL_CLASS}
     >
+      {/* A natively posted form leaves an unticked box out: its companion says `false`, and a ticked box's own `true`, posted after it, wins. */}
+      {!field.disabled && (
+        <input
+          type="hidden"
+          name={field.name}
+          value={readOnly ? String(readsAsTrue(value)) : 'false'}
+        />
+      )}
       <input
         type="checkbox"
-        name={field.name}
+        {...(!readOnly && { name: field.name, value: 'true' })}
+        {...(field.control === 'switch' && { role: 'switch' })}
         checked={readsAsTrue(value)}
-        onChange={(e) => onChange(field.name, String(e.target.checked))}
+        onChange={(e) => {
+          if (!readOnly) onChange(field.name, String(e.target.checked))
+        }}
         className={CHECKBOX_CLASS}
-        {...(field.disabled && { disabled: true })}
+        {...((field.disabled || readOnly) && { disabled: true })}
       />
       <FieldLabelText field={field} />
     </label>
@@ -125,10 +152,12 @@ function TypedInputField({
   onChange,
   inputType,
   invalid,
+  errorId,
 }: FieldInputProps & {
   readonly field: FieldDef
   readonly inputType: string
   readonly invalid?: boolean
+  readonly errorId?: string | undefined
 }) {
   return (
     <LabelledControl
@@ -142,14 +171,14 @@ function TypedInputField({
           name={field.name}
           value={value}
           onChange={(e) => onChange(field.name, e.target.value)}
-          className={CONTROL_CLASS}
+          className={field.inputClass ?? CONTROL_CLASS}
           {...(field.required && { required: true, 'data-required': 'true' })}
           {...(field.placeholder && { placeholder: field.placeholder })}
           {...(field.autocomplete && { autoComplete: field.autocomplete })}
           {...(field.readOnly && { readOnly: true })}
           {...(field.disabled && { disabled: true })}
           {...(invalid && { 'aria-invalid': 'true' })}
-          {...controlDescribedBy(field)}
+          {...describedBy(field, errorId)}
         />
       )}
     />
@@ -211,10 +240,12 @@ interface FieldRenderArgs {
   readonly uiStrings?: Readonly<Record<string, string>> | undefined
   /** Every value of the form as typed so far: what a link's `selection` reads. */
   readonly values?: Readonly<Record<string, string>>
+  /** The id of the line saying why a submit refused the field, when one is drawn. */
+  readonly errorId?: string | undefined
 }
 
 function renderTypedInputField(args: FieldRenderArgs, inputType: string) {
-  const { field, value, onChange, invalid } = args
+  const { field, value, onChange, invalid, errorId } = args
   return (
     <TypedInputField
       field={field}
@@ -223,6 +254,7 @@ function renderTypedInputField(args: FieldRenderArgs, inputType: string) {
       onChange={onChange}
       inputType={inputType}
       invalid={invalid}
+      errorId={errorId}
     />
   )
 }
@@ -270,13 +302,14 @@ const WIDGET_RENDERERS: Record<FieldWidget, (args: FieldRenderArgs) => React.Rea
       strings={uiStrings}
     />
   ),
-  textarea: ({ field, value, onChange, invalid }) => (
+  textarea: ({ field, value, onChange, invalid, errorId }) => (
     <TextAreaField
       field={field}
       name={field.name}
       value={value}
       onChange={onChange}
       invalid={invalid}
+      errorId={errorId}
     />
   ),
   'record-picker': ({ field, value, onChange, invalid, uiStrings, values }) => (

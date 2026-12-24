@@ -45,17 +45,18 @@ import type { TransactionOn } from '@/infrastructure/database/drizzle/layer'
  */
 function buildPurgeAuditEntry(
   userId: string,
-  erasedEmail: string | undefined
+  erasedEmail: string | undefined,
+  erasedBy: string | undefined
 ): Readonly<AuditLogEntry> {
   return {
     id: crypto.randomUUID(),
     timestamp: new Date().toISOString(),
     action: AUDIT_ACTIONS.ACCOUNT_DELETION_PURGED,
-    actor: {
-      id: null,
-      type: 'system',
-      role: 'system',
-    },
+    // An administrator's removal names her; the sweep and the mailed link are the system's.
+    actor:
+      erasedBy === undefined
+        ? { id: null, type: 'system', role: 'system' }
+        : { id: erasedBy, type: 'user', role: 'admin' },
     resource: { type: 'user', id: userId },
     severity: 'critical',
     result: 'success',
@@ -87,10 +88,11 @@ function buildPurgeAuditEntry(
 export async function settleAuditTrail(
   { tx, dialect }: TransactionOn,
   userId: string,
-  erasedEmail: string | undefined
+  erasedEmail: string | undefined,
+  erasedBy?: string
 ): Promise<void> {
   await shedActorEmailInDbTx(tx, userId)
-  await appendAuditEntryOrFail({ tx, dialect }, buildPurgeAuditEntry(userId, erasedEmail))
+  await appendAuditEntryOrFail({ tx, dialect }, buildPurgeAuditEntry(userId, erasedEmail, erasedBy))
 }
 
 /**

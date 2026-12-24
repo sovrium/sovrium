@@ -56,11 +56,16 @@ import {
   parseInternalListArguments,
   WHERE_VALUE_REFUSAL,
 } from './internal-list-arguments'
+import { ledgerHeldTablesOf, ledgerRecordsOf } from './ledger-records'
 import { withheldLedgerEntry, withWriteOnlyValuesMasked } from './ledger-withholding'
 import { toolFailure, toolSuccess, type McpToolResult } from './tool-call-helpers'
-import type { McpAuditRepository } from '@/application/ports/repositories/mcp/mcp-audit-repository'
+import type {
+  McpAuditRepository,
+  McpToolCallRecord,
+} from '@/application/ports/repositories/mcp/mcp-audit-repository'
 import type { McpInternalsRepository } from '@/application/ports/repositories/mcp/mcp-internals-repository'
 import type { App } from '@/domain/models/app'
+import type { Table } from '@/domain/models/app/tables'
 import type { DomainContext } from '@/infrastructure/logging/request-effect'
 import type { McpCaller } from '@/presentation/api/mcp/auth'
 import type { McpCallerRole } from '@/presentation/api/mcp/caller-tier'
@@ -114,6 +119,8 @@ const insertAuditRow = async (
     readonly inputArgs: Record<string, unknown>
     readonly outcome: DispatchOutcome
     readonly latencyMs: number
+    readonly records: readonly McpToolCallRecord[]
+    readonly heldTables: readonly Table[]
   }
 ): Promise<void> => {
   const write = recordMcpToolCall({
@@ -127,6 +134,8 @@ const insertAuditRow = async (
     errorMessage: entry.outcome.errorMessage,
     errorCode: entry.outcome.errorCode,
     latencyMs: entry.latencyMs,
+    records: entry.records,
+    heldTables: entry.heldTables,
   }).pipe(
     Effect.tapCause((cause) =>
       Effect.sync(() => logError('[mcp-audit] failed to persist tool-call audit row', cause))
@@ -219,6 +228,10 @@ export const auditedToolsCallDispatch = async (
   // from the test (or a follow-up tools/call from a real client) sees the
   // row. The latency cost is a single INSERT against a 10-column table with
   // six indexes — measured in single-digit ms.
+  const records =
+    input.withholdAnswer === true
+      ? []
+      : ledgerRecordsOf(input.app, { ...input, result: settled.outcome.result })
   await insertAuditRow(input.domainContext, {
     callerRole: input.caller.role,
     callerId: identity.callerId,
@@ -228,6 +241,19 @@ export const auditedToolsCallDispatch = async (
     inputArgs: recorded.inputArgs,
     outcome: recorded.outcome,
     latencyMs,
+    // An admin or internal read keeps no value: it lists no record to clear.
+    records,
+    heldTables: ledgerHeldTablesOf(
+      input.app,
+      {
+        toolName: input.toolName,
+        succeeded:
+          settled.outcome.errorMessage === undefined &&
+          settled.outcome.errorCode === undefined &&
+          (settled.outcome.result as { readonly isError?: unknown } | undefined)?.isError !== true,
+      },
+      records
+    ),
   })
 
   if (settled.thrown !== undefined) {

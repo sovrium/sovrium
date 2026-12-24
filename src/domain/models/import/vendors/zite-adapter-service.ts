@@ -78,11 +78,11 @@ const NEVER_IMPORTABLE: CanonicalBase['neverImportable'] = [
   {
     what: 'Zite workflows',
     reason:
-      "Zite workflows are TypeScript code in the app's repository, not database content; the Database API does not expose them.",
+      "Zite workflows are TypeScript code in the app's repository, not database content; Zite's Database API does not return them.",
   },
   {
     what: 'Zite apps',
-    reason: 'A Zite app is generated code with no export a migration can read.',
+    reason: 'The import does not read a Zite app.',
   },
 ]
 

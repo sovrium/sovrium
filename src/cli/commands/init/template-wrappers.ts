@@ -9,9 +9,10 @@
  * The wrapper files rendered beside a template's config from its
  * `template.yaml`, and the one place they are written.
  *
- * A project scaffolded by `sovrium init --template` gets `CLAUDE.md` and
- * `.env.example`, each written only where the project has none, so a file the
- * template checks in, or the user already wrote, wins. A template ships only
+ * A project scaffolded by `sovrium init --template` gets `.env.example`,
+ * written only where the project has none, so a file the template checks in,
+ * or the user already wrote, wins. Its brief and `PRODUCT.md` are written by
+ * the support files every road shares (`init.ts`, `scaffoldSupportFiles`). A template ships only
  * inside the binary; its source is `src/templates/<slug>` of the public
  * repository, and no separate template repository is published.
  *
@@ -24,7 +25,6 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { PUBLIC_README_BODY } from './scaffold-content'
-import { renderTemplateClaudeMd } from './template-claude-md'
 import { renderTemplateEnvExample } from './template-env'
 import { renderTemplateReadme, TEMPLATE_LICENSE_MIT } from './template-mirror'
 import type { TemplateFacts } from './template-facts'
@@ -38,8 +38,7 @@ export interface TemplateWrapperSource {
 }
 
 /**
- * Which wrappers to render. `demo` is false under `init --no-demo`, which drops
- * the manifest's demo line from `CLAUDE.md`. `published` asks for the files of
+ * Which wrappers to render. `demo` is false under `init --no-demo`. `published` asks for the files of
  * the retired per-template repositories as well, which `init` never does;
  * `webFacing` is the catalogue's headless rule, the same one `init` applies when
  * it decides on a `public/`.
@@ -64,7 +63,6 @@ export const renderTemplateWrappers = (
   source: TemplateWrapperSource,
   options: TemplateWrapperOptions
 ): ReadonlyArray<readonly [string, string]> => [
-  ['CLAUDE.md', renderTemplateClaudeMd(source.manifest, source.facts, { demo: options.demo })],
   ['.env.example', renderTemplateEnvExample(source.manifest, source.facts)],
   ...(options.published === undefined
     ? []

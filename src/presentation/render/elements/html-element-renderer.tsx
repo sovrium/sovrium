@@ -24,8 +24,19 @@ export interface ElementProps {
  * Configuration for renderHTMLElement
  */
 export type HTMLElementConfig = {
+  /** `a` is a card or an item served as a link to the page its click opens. */
   readonly type:
-    'div' | 'span' | 'section' | 'header' | 'footer' | 'main' | 'article' | 'aside' | 'nav' | 'ol'
+    | 'div'
+    | 'span'
+    | 'section'
+    | 'header'
+    | 'footer'
+    | 'main'
+    | 'article'
+    | 'aside'
+    | 'nav'
+    | 'ol'
+    | 'a'
   readonly props: ElementProps
   readonly content: string | undefined
   readonly children: readonly React.ReactNode[]

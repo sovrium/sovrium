@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { useContext, type ReactElement, type ReactNode } from 'react'
 import { usableLocale } from '@/domain/kernel/format/usable-locale'
 import {
   computeCommentAuthorClasses,
@@ -13,7 +14,6 @@ import {
   computeCommentBodyColumnClasses,
   computeCommentMediaClasses,
   computeCommentMetaClasses,
-  computeCommentTextClasses,
   computeCommentTimestampClasses,
 } from '@/presentation/design/comments-default-classes'
 import { resolvePageLocale } from '../runtime/page-locale'
@@ -21,11 +21,10 @@ import { PRIMARY_BUTTON, SECONDARY_BUTTON, DESTRUCTIVE_BUTTON } from './comment-
 import { decodeForEdit } from './comment-mention-source'
 import { useMentionString } from './comment-mention-strings'
 import { CommentBodyText } from './comment-mention-text'
-import { useCommentString } from './comment-strings'
+import { CommentAppNameContext, useCommentString } from './comment-strings'
 import { MentionTextarea } from './comment-thread-form'
 import { resolveCommentAuthorName, type CommentRecord } from './comment-thread-types'
 import { useMentionComposer } from './use-mention-composer'
-import type { ReactElement, ReactNode } from 'react'
 
 /**
  * The pieces one comment is drawn from: its row and meta line, and its two
@@ -37,8 +36,8 @@ import type { ReactElement, ReactNode } from 'react'
  * The author's first initial, for the row's avatar circle. Derived from the
  * name already carried in props — the avatar fetches nothing.
  */
-function authorInitial(comment: CommentRecord): string {
-  return resolveCommentAuthorName(comment, 'Anonymous').trim().charAt(0).toUpperCase()
+function authorInitial(comment: CommentRecord, appName: string): string {
+  return resolveCommentAuthorName(comment, 'Anonymous', appName).trim().charAt(0).toUpperCase()
 }
 
 /** 1 for a reply, 0 for a comment on the thread. */
@@ -61,6 +60,7 @@ export function CommentRow({
   readonly children: ReactNode
 }): ReactElement {
   const depth = depthOf(comment)
+  const appName = useContext(CommentAppNameContext)
   return (
     <li
       data-testid={testId}
@@ -84,7 +84,7 @@ export function CommentRow({
             data-slot="avatar-fallback"
             className={computeCommentAvatarFallbackClasses({ depth })}
           >
-            {authorInitial(comment)}
+            {authorInitial(comment, appName)}
           </span>
         </span>
       </div>
@@ -105,9 +105,17 @@ export function CommentMeta({ comment }: { readonly comment: CommentRecord }): R
   // the public-comments specs scope their assertions to.
   const authorName = resolveCommentAuthorName(
     comment,
-    useCommentString('comments.anonymous', 'Anonymous')
+    useCommentString('comments.anonymous', 'Anonymous'),
+    useContext(CommentAppNameContext)
   )
   const created = new Date(comment.createdAt)
+  // A comment not published yet says so: its author and a moderator see it listed beside a count
+  // that leaves it out.
+  const rejected = comment.status === 'rejected'
+  const mark = useCommentString(
+    rejected ? 'comments.turnedDown' : 'comments.awaitingReview',
+    rejected ? 'Turned down' : 'Awaiting review'
+  )
   return (
     <header
       data-slot="item-title"
@@ -120,6 +128,9 @@ export function CommentMeta({ comment }: { readonly comment: CommentRecord }): R
       >
         {created.toLocaleString(usableLocale(resolvePageLocale()))}
       </time>
+      {(rejected || comment.status === 'pending') && (
+        <span className={computeCommentTimestampClasses()}>{mark}</span>
+      )}
     </header>
   )
 }
@@ -276,6 +287,7 @@ export function DeleteModeItem({
   readonly onConfirmDelete: (commentId: string) => Promise<void>
   readonly onSetMode: (mode: ItemMode) => void
 }): ReactElement {
+  const appName = useContext(CommentAppNameContext)
   return (
     <CommentRow
       comment={comment}
@@ -283,11 +295,9 @@ export function DeleteModeItem({
       className={liClassName}
     >
       <CommentMeta comment={comment} />
-      <p className={computeCommentTextClasses()}>
-        <CommentBodyText comment={comment} />
-      </p>
+      <CommentBodyText comment={comment} />
       <DeleteConfirm
-        authorName={resolveCommentAuthorName(comment, 'this author')}
+        authorName={resolveCommentAuthorName(comment, 'this author', appName)}
         isDeleting={isDeleting}
         onConfirm={async () => {
           await onConfirmDelete(comment.id)

@@ -6,6 +6,7 @@
  */
 
 import { refreshDrawn } from './apply-write-drawn'
+import { refreshDerivedReads, writtenAmong, type WrittenThread } from './apply-write-figures'
 import { followRun } from './apply-write-follow'
 import {
   asksBy,
@@ -20,14 +21,7 @@ import {
   type Gone,
 } from './apply-write-rows'
 import { parseReceipt, writeWord, type Receipt } from './apply-write-words'
-import {
-  derivedReads,
-  isOwnMutation,
-  ownWrites,
-  pageReads,
-  rememberOwnMutation,
-  type ReadAddress,
-} from './page-write-state'
+import { isOwnMutation, ownWrites, pageReads, rememberOwnMutation } from './page-write-state'
 import { getPageQueryClient } from './query-client'
 import { renderToast } from './toast'
 import type { CrudSuccessDetail } from './event-bus'
@@ -70,19 +64,17 @@ export interface AppliedWrite {
   readonly deleted?: boolean
   /** Announced on the bus, where the page's navigation heard it (`apply-write-drawn.ts`). */
   readonly announced?: boolean
+  /** A comment write: the thread it changed, whose figures read again. */
+  readonly thread?: WrittenThread | undefined
 }
+
+export { refreshDerivedReads }
 
 /** The tables an answer named as what it read (`reads`), or `undefined` when it named none. */
 const answerReads = (data: unknown): readonly string[] | undefined => {
   const reads = (data as { readonly reads?: unknown } | null | undefined)?.reads
   return Array.isArray(reads) ? (reads as readonly string[]) : undefined
 }
-
-/** The entries of a receipt among `reads`; every one when `reads` is unknown or the receipt incomplete. */
-const writtenAmong = (reads: readonly string[] | undefined, receipt: Receipt) =>
-  reads === undefined || receipt.incomplete === true
-    ? undefined
-    : receipt.tables.filter((entry) => reads.some((table) => same(table, entry.table)))
 
 /** Whether `query` must be read again after `write`; `false` for a query declaring nothing. */
 export function concerns(query: Query, write: AppliedWrite): boolean {
@@ -114,39 +106,16 @@ export function concerns(query: Query, write: AppliedWrite): boolean {
   })
 }
 
-/** A figure's read on a page whose figures do not batch: its credentialed GET. */
-const readAlone: ReadAddress = (address) => fetch(address, { credentials: 'include' })
-
-/**
- * Read again every figure registered outside the query cache that `write`
- * concerns (`page-write-state.ts`), in the same pass as the cached ones, so
- * their reads join the same batch (the page's batched read, when a figure that
- * batches loaded it); an address two figures read is read once.
- */
-export function refreshDerivedReads(
-  write: AppliedWrite,
-  read: ReadAddress = pageReads.batched ?? readAlone
-): Promise<void>[] {
-  const once = new Map<string, Promise<Response>>()
-  const shared = (address: string): Promise<Response> => {
-    const answer = once.get(address) ?? read(address)
-    once.set(address, answer)
-    return answer.then((response) => response.clone())
-  }
-  return [...derivedReads]
-    .filter((figure) => writtenAmong(figure.reads, write.receipt)?.length !== 0)
-    .map((figure) => figure.refresh(shared))
-}
-
 /** Writes applied here lately, so their own announcement on the bus is not applied twice. */
 const applied = new Map<string, number>()
 
 const appliedKey = (table: string, id: string | undefined): string =>
   `${table.toLowerCase()}\u0000${id ?? ''}`
 
-/** Mark what a write names as applied here, so its own announcement is not applied again. */
+/** Mark a write applied here (its announcement is not applied again), when, for `seed-page-data.ts`. */
 const markApplied = (write: AppliedWrite): void => {
-  const now = Date.now()
+  const now = ((globalThis as Record<symbol, unknown>)[Symbol.for('sovrium-answered-at')] =
+    Date.now())
   write.receipt.tables.forEach(({ table, ids }) =>
     [undefined, ...(ids ?? [])].forEach((id) => applied.set(appliedKey(table, id), now))
   )
@@ -191,6 +160,18 @@ export const redrawUnnamed = (
     .catch(() => undefined)
 
 /**
+ * Draw again what the server drew of a write's tables (`apply-write-drawn.ts`);
+ * for a write naming no table, from one read of the page. A comment write naming
+ * no table changed nothing the server drew: only its thread's figures read again.
+ */
+const redrawFor = (write: AppliedWrite): Promise<void>[] => {
+  const unnamed = write.receipt.tables.length === 0
+  if (unnamed && write.thread !== undefined) return []
+  refreshDrawn(write)
+  return unnamed ? [redrawUnnamed(undefined, write)] : []
+}
+
+/**
  * Refresh every element of the page a write concerns, each once: the row lists
  * and figures it declared it reads are read again together (the figures in one
  * batched read). Resolves once they have answered. A receipt whose run is still
@@ -207,7 +188,7 @@ export async function applyWrite(
   // (`navigation/spa-nav-engine.ts`). Then what the server drew of the written
   // tables is drawn again in place (`apply-write-drawn.ts`).
   if (typeof document !== 'undefined') document.dispatchEvent(new Event('sovrium:wrote'))
-  refreshDrawn(write)
+  const drawn = redrawFor(write)
   const gone = removeGone(write.receipt, client)
   const concerned = client
     .getQueryCache()
@@ -226,8 +207,7 @@ export async function applyWrite(
       client.invalidateQueries({ queryKey: query.queryKey, exact: true })
     ),
     ...refreshDerivedReads(write),
-    // A write naming no table: what the server drew is drawn again, from one read of the page.
-    ...(write.receipt.tables.length === 0 ? [redrawUnnamed(undefined, write)] : []),
+    ...drawn,
   ]
   if (write.receipt.pending === true && write.mutationId !== undefined) {
     openPendingWindow(write.mutationId, write.receipt, client)

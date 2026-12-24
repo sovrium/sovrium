@@ -6,15 +6,12 @@
  */
 
 import { Effect } from 'effect'
+import { deleteCommentFiles } from '@/application/use-cases/tables/comment-attachment-programs'
 import { refuseVisitorAsAuthor } from '@/application/use-cases/tables/comment-author-gate'
 import {
   announceCommentChange,
   commentAudienceProgram,
 } from '@/application/use-cases/tables/comment-change-programs'
-import {
-  attachCommentMentions,
-  attachSingleCommentMentions,
-} from '@/application/use-cases/tables/comment-mention-programs'
 import {
   deleteCommentProgram,
   updateCommentProgram,
@@ -38,6 +35,7 @@ import {
   respondWith,
   runHandlerEffect,
 } from '@/presentation/api/runtime/run-effect'
+import { attachCommentBodies, attachSingleCommentBody } from './comment-content-html'
 import {
   checkCommentReadGate,
   notFoundResponse,
@@ -51,6 +49,7 @@ import { isAuthorizationError } from './error-helpers'
 import { validatePaginationParams } from './pagination-validation'
 import type { UpdateCommentRequest } from '@/domain/models/api/tables/comments'
 import type { App } from '@/domain/models/app'
+import type { CommentAddress } from '@/domain/models/app/tables/comment-address-service'
 import type { ValidatedContext } from '@/presentation/api/runtime/effect-validator'
 import type { Context } from 'hono'
 
@@ -99,6 +98,7 @@ const deleteCommentResponse = (c: Context, app: App) =>
       yield* refuseVisitorAsAuthor(session)
       const audience = yield* commentAudienceProgram(session, commentId)
       yield* deleteCommentProgram({ app, session, commentId, tableName: table.name, address })
+      yield* deleteCommentFiles(commentId) // its files go with it, catalogue entry and bytes
       if (audience === undefined) return
       yield* announceCommentChange({
         ...{ appId: app.name, table: table.name, recordId: address.recordId, commentId },
@@ -145,7 +145,7 @@ const getCommentResponse = (c: Context, app: App) =>
         viewerIsAdmin: isAdminEquivalent(userRole, app),
       }).pipe(
         Effect.flatMap((envelope) =>
-          attachSingleCommentMentions({ app, table, recordId: address.recordId, session }, envelope)
+          attachSingleCommentBody({ app, table, recordId: address.recordId, session }, envelope)
         )
       )
     )
@@ -186,6 +186,7 @@ function handleUpdateCommentError(c: Context, error: unknown) {
  */
 const moderationStatusResponse = (input: {
   readonly c: Context
+  readonly address: CommentAddress
   readonly table: NonNullable<App['tables']>[number]
   readonly commentId: string
   readonly status: 'approved' | 'rejected' | 'pending'
@@ -205,8 +206,7 @@ const moderationStatusResponse = (input: {
     const result = yield* Effect.result(
       updateCommentStatusProgram({
         session: input.session,
-        commentId,
-        tableName: table.name,
+        ...{ commentId, tableName: table.name, address: input.address },
         status,
       })
     )
@@ -275,9 +275,7 @@ const updateCommentResponse = (c: ValidatedContext<'json', UpdateCommentRequest>
     // PG-02 moderation: status-only updates go through the admin path.
     if (validated.kind === 'status') {
       return yield* moderationStatusResponse({
-        c,
-        table,
-        commentId,
+        ...{ c, table, commentId, address },
         status: validated.status,
         userRole,
         session,
@@ -299,7 +297,7 @@ const updateCommentResponse = (c: ValidatedContext<'json', UpdateCommentRequest>
           announceCommentEdit({ app, table, recordId: address.recordId, commentId, session })
         ),
         Effect.flatMap((envelope) =>
-          attachSingleCommentMentions({ app, table, recordId: address.recordId, session }, envelope)
+          attachSingleCommentBody({ app, table, recordId: address.recordId, session }, envelope)
         )
       )
     )
@@ -378,7 +376,7 @@ const listCommentsResponse = (c: Context, app: App) =>
         readTracking,
       }).pipe(
         Effect.flatMap((listed) =>
-          attachCommentMentions({ app, table, recordId, session }, listed.comments).pipe(
+          attachCommentBodies({ app, table, recordId, session }, listed.comments).pipe(
             Effect.map((comments) => ({ ...listed, comments }))
           )
         )

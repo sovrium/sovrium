@@ -54,7 +54,7 @@ export function useChartSystemRecords(system: ChartSystemSource | undefined) {
     queryKey: systemEnvelopeQueryKey(system),
     meta: SYSTEM_ENVELOPE_READS,
     enabled: Boolean(system?.endpoint),
-    queryFn: () => fetchSystemEnvelope(system, systemReadDoor(system?.endpoint)),
+    queryFn: ({ signal }) => fetchSystemEnvelope(system, signal, systemReadDoor(system?.endpoint)),
     // The page's data block answers the first read when the plan did.
     ...seededSystemEnvelope(system),
     select: (result: SystemEnvelopeResult): ChartFetchResult => {

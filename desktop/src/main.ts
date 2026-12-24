@@ -19,21 +19,21 @@
  * is the whole reason the local editing loop can be free, so the refusal is a
  * condition of the design rather than a preference about scope.
  *
- * Vanilla TypeScript, deliberately. The shell's UI is a handful of states with
- * no shared data model; a framework would add a bundle, a build step and a
- * second rendering idiom to a repository that already has one in `src/`.
+ * The chrome here is vanilla TypeScript: a handful of states with no shared
+ * data model. Views that reuse the engine's components are React, compiled
+ * from the engine's source ([internal ref] A2): the engine's idiom, not a second one.
  *
- * NOTHING here may import from the engine tree. The shell supervises the binary
- * as a separate process; sharing a module would couple two programs that ship
- * on different cadences and are compiled by different toolchains. The release
- * mirror's closure walker enforces the direction it can see (`src/` reaching
- * into `desktop/` aborts the release); this direction is a rule.
+ * Nothing is loaded from the engine at run time. The shell supervises the
+ * binary as a separate process and the two ship on different cadences, so what
+ * crosses is source at build time, and only the browser-safe modules
+ * `vite-plugin-engine-source.ts` allows. The release mirror's closure walker
+ * enforces the other direction (`src/` reaching into `desktop/` aborts the
+ * release).
  */
 
 import {
   bundlePending,
   onBundle,
-  onDeepLink,
   onStateChange,
   shellSnapshot,
   type BundleImported,
@@ -43,6 +43,10 @@ import {
   type StatePayload,
 } from './bridge'
 import { mustFind } from './dom'
+import { startFrameHub } from './editor/frame-hub'
+import { appsList } from './editor/ipc'
+import type { ListedApp } from './editor/model'
+import type { EditorHandle } from './editor/mount'
 import { loadRecents, renderMainView } from './views/main-view'
 import { loadSettings, renderSettingsView, type Tab } from './views/settings-view'
 
@@ -110,9 +114,56 @@ const signature = (payload: StatePayload): string =>
     payload.engine?.lastReload?.outcome ?? null,
   ])
 
+/** A payload that says it is `ready`; the editor decodes it before it believes it. */
+const saysReady = (payload: unknown): boolean =>
+  typeof payload === 'object' &&
+  payload !== null &&
+  (payload as { readonly type?: unknown }).type === 'ready'
+
+/**
+ * Hand the window to the AI chat editor when it has something to show: the
+ * builder is ready (its `ready` frame), or this window holds no app yet
+ * (`apps_list` marks none `here`: a first launch, or a window opened by "New
+ * app", [internal ref] point 4), which opens Welcome. Otherwise the shell's own
+ * chrome stays. The builder's frames are held from this instant, before
+ * anything is awaited, so a frame emitted while the editor's chunk loads is
+ * not lost.
+ */
+const routeToEditor = (root: HTMLElement, onShown: () => void): void => {
+  const hub = startFrameHub()
+  const hideShell = (): void => {
+    onShown()
+    root.hidden = true
+    root.replaceChildren()
+  }
+  let editor: Promise<EditorHandle> | undefined
+  const load = (firstRun: boolean, apps?: readonly ListedApp[]): Promise<EditorHandle> => {
+    editor ??= import('./editor/mount').then(({ startEditor }) =>
+      startEditor({ hub, firstRun, apps, hideShell })
+    )
+    return editor
+  }
+  hub.subscribe((payload) => {
+    if (saysReady(payload)) void load(false)
+  })
+  void appsList().then(
+    (apps) => {
+      if (!apps.some((app) => app.here))
+        void load(true, apps).then((handle) => handle.firstRun(apps))
+    },
+    // No list means no editor in this window yet: the shell's own chrome stays.
+    () => undefined
+  )
+}
+
 const boot = async (): Promise<void> => {
   const root = mustFind<HTMLElement>('#shell')
   const settingsWindow = isSettingsWindow()
+  let editorShown = false
+  if (!settingsWindow)
+    routeToEditor(root, () => {
+      editorShown = true
+    })
 
   const ui: UiState = {
     payload: FALLBACK,
@@ -128,6 +179,8 @@ const boot = async (): Promise<void> => {
   }
 
   const draw = (): void => {
+    // The editor holds the window: the shell's chrome is not drawn under it.
+    if (editorShown) return
     if (settingsWindow) {
       renderSettingsView(
         {
@@ -233,17 +286,6 @@ const boot = async (): Promise<void> => {
   }, STATUS_POLL_MS)
 
   if (!settingsWindow) {
-    // A confirmed deep link: Rust has already shown the dialog and the user
-    // said yes to the LINK. They have not yet said where, so this only opens
-    // the create form — the folder picker and the write are still ahead.
-    await onDeepLink((intent) => {
-      ui.pendingTemplate = intent.template
-      ui.pendingUrl = intent.url
-      ui.draftName = ''
-      ui.notice = null
-      draw()
-    })
-
     // A `bundle=` link: no native dialog, the one consent dialog is drawn here
     // once the engine has inspected the bundle. Rust holds its state, so it is
     // read on boot too — showing it may have reloaded this page.

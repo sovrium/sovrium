@@ -6,24 +6,25 @@
  */
 
 /**
- * The editable drawer's choice controls: a status or a single-select offered
- * as its declared options, and a `user` field offered as the accounts it may
- * hold, each shown by name — the choices the form offers for the same fields,
- * never a text box holding a value the reader has to know.
+ * The editable drawer's choice control: a status or a single-select offered
+ * as its declared options, each shown by name — the choices the form offers
+ * for the same fields, never a text box holding a value the reader has to know.
+ * (A `user` field is offered the account directory, searched as it is typed:
+ * `record-drawer-user-input.tsx`.)
  *
- * Both are the design system's Select (`parts/choice-select`), one input high:
- * the value written is the option's value (the stored option, or the account
- * id), the text shown is its label. A stored value no choice lists is kept as
- * an option of its own, so opening a drawer never silently rewrites what the
- * record holds.
+ * It is the design system's Select (`parts/choice-select`), one input high:
+ * the value written is the option's stored value, the text shown is its label.
+ * A stored value no choice lists is kept as an option of its own, so opening a
+ * drawer never silently rewrites what the record holds.
  */
 
 import { useCallback, useMemo } from 'react'
 import { ChoiceSelect } from '../parts/choice-select'
 import { useFieldLineIds } from '../parts/crud-form/field-id-scope'
 import { RequiredMark } from '../parts/crud-form/field-label'
-import { useAccountChoices, type DrawerChoice } from './record-drawer-choices'
+import { EntryHeading } from './record-drawer-form-parts'
 import { RefusalLine } from './record-drawer-refusal-line'
+import type { DrawerChoice } from './record-drawer-choices'
 import type { OptionChipPaint } from '@/presentation/design/option-chip-paint'
 import type { CSSProperties, ReactElement, ReactNode } from 'react'
 
@@ -70,7 +71,11 @@ function ChoiceInput({
   indented,
   error,
 }: {
-  readonly field: { readonly name: string; readonly description?: string }
+  readonly field: {
+    readonly name: string
+    readonly description?: string
+    readonly inputClass?: string
+  }
   readonly label: string
   readonly choices: ReadonlyArray<DrawerChoice>
   readonly value: string
@@ -91,7 +96,7 @@ function ChoiceInput({
       onValueChange={change}
       options={options}
       disabled={disabled}
-      {...(indented && { triggerClassName: 'pl-7' })}
+      triggerClassName={indented ? `${field.inputClass ?? ''} pl-7` : field.inputClass}
       {...(error !== undefined && { invalid: true })}
       {...(describedBy === undefined ? {} : { describedBy })}
     />
@@ -114,10 +119,9 @@ function HueDot({ hue }: { readonly hue: CSSProperties | undefined }) {
 }
 
 /**
- * An editable status / single-select entry offered as its options, or a
- * `user` entry offered as the accounts it may hold, named — the form's
- * choices for the same fields. `label` is the entry's heading and `children`
- * its guidance line.
+ * An editable status / single-select entry offered as its options, named —
+ * the form's choices for the same fields. `label` is the entry's heading and
+ * `children` its guidance line.
  */
 export function ChoiceField({
   field,
@@ -144,20 +148,19 @@ export function ChoiceField({
   readonly error?: string | undefined
   readonly children?: ReactNode
 }): ReactElement {
-  const accounts = useAccountChoices(field.type === 'user')
   const hue = chosenHue(field.paints?.[value])
   return (
     <label className="flex flex-col gap-1 text-sm">
-      <span className="text-muted-foreground">
+      <EntryHeading>
         {label}
         <RequiredMark marked={field.requiredMark} />
-      </span>
+      </EntryHeading>
       <span className="relative flex items-center">
         <HueDot hue={hue} />
         <ChoiceInput
           field={field}
           label={label}
-          choices={field.type === 'user' ? accounts : (field.options ?? NO_OPTIONS)}
+          choices={field.options ?? NO_OPTIONS}
           value={value}
           disabled={disabled}
           onChange={onChange}

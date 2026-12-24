@@ -8,7 +8,7 @@
 import { useCallback, useMemo, useRef, type ReactElement } from 'react'
 import { POPUP_SURFACE } from '@/presentation/design/shared-tokens-default-classes'
 import { Calendar } from './day-picker'
-import { useInViewPlacement } from './in-view-placement'
+import { placementAttributes, useInViewPlacement } from './in-view-placement'
 
 /**
  * The calendar a date box opens: the shared day grid in a floating
@@ -32,7 +32,7 @@ export interface DateTextCalendarProps {
   readonly onPick: (day: string) => void
 }
 
-const PANEL_CLASSES = `absolute top-full left-0 z-50 mt-1 max-w-[calc(100vw-2rem)] rounded-lg p-1 shadow-lg ${POPUP_SURFACE}`
+const PANEL_CLASSES = `absolute top-full left-0 z-50 mt-1 mb-1 max-w-[calc(100vw-2rem)] rounded-lg p-1 shadow-lg ${POPUP_SURFACE}`
 
 const pad2 = (n: number): string => String(n).padStart(2, '0')
 
@@ -64,7 +64,7 @@ export default function DateTextCalendar({
   return (
     <div
       ref={panel}
-      style={placement}
+      {...placementAttributes(placement)}
       role="dialog"
       aria-label={label}
       data-slot="popover-content"

@@ -20,8 +20,8 @@ import {
   resolveSessionTemplate,
   restoreInertTemplateValue,
 } from '@/presentation/design/session-template'
-import { nullable, READ_ONCE_QUERY_OPTIONS } from '../runtime/query-client'
-import { fetchSessionUser } from '../runtime/session-resolver'
+import { READ_ONCE_QUERY_OPTIONS } from '../runtime/query-client'
+import { sessionUserFor } from '../runtime/session-resolver'
 import { ConfirmButton } from './dialog-confirm-button'
 import type { ConfirmPress } from './dialog-confirm-action'
 import type { ReactElement } from 'react'
@@ -40,7 +40,7 @@ function useExpectedText(confirmText: string | undefined): string | undefined {
   const bound = confirmText?.includes('$session.') === true
   const { data: user } = useQuery({
     queryKey: ['session-user'],
-    queryFn: nullable(fetchSessionUser),
+    queryFn: ({ signal }) => sessionUserFor(signal),
     enabled: bound,
     ...READ_ONCE_QUERY_OPTIONS,
   })

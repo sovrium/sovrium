@@ -54,11 +54,24 @@ interface OptionListboxProps {
   /** Prefix of each option's id, so the combobox can point at the highlighted one. */
   readonly optionIdPrefix?: string
   /**
+   * Each option's id ends with its value rather than its place, so an id read
+   * before a search answers still names the same candidate after it.
+   */
+  readonly optionIdsByValue?: boolean
+  /** The listbox's own id, for a combobox whose `aria-controls` names it. */
+  readonly id?: string
+  /**
    * The word said while a new search is out (« Searching… »): the list is busy
    * and the word sits under the candidates it keeps meanwhile. An empty list
    * says it in its `emptyLabel` instead.
    */
   readonly searching?: string | undefined
+  /**
+   * The record picker's rows: each carries `data-slot="combobox-item"`, as the
+   * multiple picker's rows do, and these classes in place of its own when the
+   * `item` part is styled (merged over them by the server). Absent elsewhere.
+   */
+  readonly itemClass?: string | undefined
 }
 
 // The row's WELL marks the selection and the weight distinguishes it from a row
@@ -78,12 +91,17 @@ function OptionRow({
   id,
   chosen,
   highlighted,
+  cursor,
   onToggle,
+  itemClass,
 }: {
+  readonly itemClass: string | undefined
   readonly candidate: ListboxCandidate
   readonly id: string | undefined
   readonly chosen: boolean
   readonly highlighted: boolean | undefined
+  /** The keyboard's place in a multi-selectable list: drawn, never announced as selected. */
+  readonly cursor: boolean
   readonly onToggle: (value: string) => void
 }): ReactElement {
   const isSelected = highlighted ?? chosen
@@ -93,7 +111,9 @@ function OptionRow({
       role="option"
       aria-selected={isSelected}
       tabIndex={-1}
-      className={optionClass(isSelected)}
+      {...(cursor && { 'data-highlighted': '' })}
+      {...(itemClass !== undefined && { 'data-slot': 'combobox-item' })}
+      className={itemClass || `${optionClass(isSelected)} data-highlighted:bg-accent`}
       onClick={() => onToggle(candidate.value)}
       onKeyDown={(e) => {
         if (e.key !== 'Enter' && e.key !== ' ') return
@@ -128,13 +148,18 @@ export function OptionListbox({
   multiple,
   activeIndex = -1,
   optionIdPrefix,
+  optionIdsByValue,
+  id,
   searching,
+  itemClass,
 }: OptionListboxProps): ReactElement {
   const highlighting = !multiple && activeIndex >= 0
   return (
     <>
       <OptionList
         {...{ candidates, selected, onToggle, emptyLabel, ariaLabel, multiple, optionIdPrefix }}
+        {...{ optionIdsByValue, id, itemClass }}
+        cursorIndex={multiple ? activeIndex : -1}
         highlightedIndex={highlighting ? activeIndex : undefined}
         busy={searching !== undefined}
       />
@@ -154,14 +179,20 @@ function OptionList({
   ariaLabel,
   multiple,
   optionIdPrefix,
+  optionIdsByValue,
+  id,
   highlightedIndex,
+  cursorIndex,
   busy,
+  itemClass,
 }: Omit<OptionListboxProps, 'activeIndex' | 'searching'> & {
   readonly highlightedIndex: number | undefined
+  readonly cursorIndex: number
   readonly busy: boolean
 }): ReactElement {
   return (
     <ul
+      {...(id !== undefined && { id })}
       role="listbox"
       aria-label={ariaLabel}
       {...(multiple && { 'aria-multiselectable': true })}
@@ -178,10 +209,16 @@ function OptionList({
           <OptionRow
             key={candidate.value}
             candidate={candidate}
-            id={optionIdPrefix === undefined ? undefined : `${optionIdPrefix}-${index}`}
+            id={
+              optionIdPrefix === undefined
+                ? undefined
+                : `${optionIdPrefix}-${optionIdsByValue === true ? candidate.value : index}`
+            }
             chosen={selected.includes(candidate.value)}
             highlighted={highlightedIndex === undefined ? undefined : index === highlightedIndex}
+            cursor={index === cursorIndex}
             onToggle={onToggle}
+            itemClass={itemClass}
           />
         ))
       )}

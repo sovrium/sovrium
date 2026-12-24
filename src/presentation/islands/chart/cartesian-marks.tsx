@@ -45,15 +45,73 @@ export interface CartesianSeries {
   readonly iconNode?: unknown
 }
 
+/** A bar's value written on it: how it is formatted, and whether it sits inside a stack. */
+interface BarLabel {
+  readonly format: (value: number) => string
+  readonly inside: boolean
+}
+
+/**
+ * A value inside a segment reads on any fill: the foreground ink over a halo
+ * of the background, painted under it, so its contrast is the theme's own.
+ */
+const VALUE_HALO = { strokeWidth: 3, strokeLinejoin: 'round', paintOrder: 'stroke' } as const
+
+/** The text of a label: 12 px, about 7 px a character, plus a little air. */
+const LABEL_HEIGHT = 16
+const labelWidth = (text: string): number => text.length * 7 + 4
+
+/**
+ * The value a bar writes: just above its end, over its middle, or for a
+ * stacked segment centred inside it, and only when the segment can hold it.
+ */
+function barValueText(
+  props: BarShapeProps,
+  value: number | undefined,
+  label: BarLabel
+): ReactElement | undefined {
+  if (value === undefined) return undefined
+  const text = label.format(value)
+  const width = Math.max(0, props.width)
+  const height = Math.max(0, props.height)
+  const x = props.x + width / 2
+  if (!label.inside)
+    return (
+      <text
+        x={x}
+        y={props.y - 4}
+        textAnchor="middle"
+        className="fill-foreground text-xs"
+      >
+        {text}
+      </text>
+    )
+  if (height < LABEL_HEIGHT || width < labelWidth(text)) return undefined
+  return (
+    <text
+      x={x}
+      y={props.y + height / 2}
+      textAnchor="middle"
+      dominantBaseline="central"
+      {...VALUE_HALO}
+      className="fill-foreground stroke-background text-xs"
+    >
+      {text}
+    </text>
+  )
+}
+
 /** A bar as a `<rect>` addressable by `data-bar-key`, painted by its row or its series. */
 function barShape(
   field: string,
   color: string,
-  keyOf: (row: CartesianRow) => string
+  keyOf: (row: CartesianRow) => string,
+  label: BarLabel | undefined
 ): (props: BarShapeProps) => ReactElement {
   return function BarMark(props) {
     const row = props.payload as CartesianRow
-    const bar = (
+    const written = label === undefined ? undefined : barValueText(props, row.raw[field], label)
+    const rect = (
       <rect
         x={props.x}
         y={props.y}
@@ -65,6 +123,15 @@ function barShape(
         data-series-field={field}
       />
     )
+    const bar =
+      written === undefined ? (
+        rect
+      ) : (
+        <g>
+          {rect}
+          {written}
+        </g>
+      )
     // A `barColor` tone reads a variable its group declares, so the role it
     // names resolves on the bar and on anything drawn beside it.
     return row.fillStyle === undefined ? bar : <g style={row.fillStyle as CSSProperties}>{bar}</g>
@@ -115,6 +182,8 @@ export interface SeriesMarkContext {
   readonly stackId: string | undefined
   /** A bar's `data-bar-key`: its category alone, or its category and series. */
   readonly barKeyOf: 'category' | 'series'
+  /** `dataLabels` on a bar chart: each bar writes its value, formatted as its tooltip is. */
+  readonly dataLabel?: (value: number) => string
 }
 
 function barMark(series: CartesianSeries, color: string, ctx: SeriesMarkContext): ReactElement {
@@ -129,7 +198,14 @@ function barMark(series: CartesianSeries, color: string, ctx: SeriesMarkContext)
       name={series.label}
       fill={color}
       stackId={ctx.stackId}
-      shape={barShape(series.field, color, keyOf)}
+      shape={barShape(
+        series.field,
+        color,
+        keyOf,
+        ctx.dataLabel === undefined
+          ? undefined
+          : { format: ctx.dataLabel, inside: ctx.stackId !== undefined }
+      )}
       isAnimationActive={false}
     />
   )

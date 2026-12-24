@@ -5,7 +5,11 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { useCallback, useEffect, useRef, type RefObject } from 'react'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import {
+  drawnForHeaders,
+  drawnSessionMark,
+} from '@/presentation/islands/runtime/drawn-session-mark'
 import { arrangementOf } from './kept-arrangement'
 import { startingVisibility, type OpeningLayout } from './use-ui-state'
 import type { SetupContext } from './setup/setup-params'
@@ -24,7 +28,9 @@ import type { DataTableInstance } from './table-features'
  * announced — her arrangement stays for the visit, and her next change sends it
  * again. A visitor's grid, and one with no key (the operator console), has no
  * `viewState` and sends nothing. Per-reader state, like a favourite: not a
- * record write, so nothing is announced to the change feed.
+ * record write, so nothing is announced to the change feed. Every store and
+ * forget names the session the page was drawn for, so a page left open from a
+ * previous reader keeps nothing for the next one (`drawn-session-mark.ts`).
  */
 
 /** How long after the reader's last change her arrangement is stored. */
@@ -133,6 +139,8 @@ export function useKeptViewState(
   const stored = useRef<string | undefined>(arrangement)
   const pending = useRef<PendingStore | undefined>(undefined)
   const openedNow = useOpenedNow(pending)
+  // The session the page was drawn for, read once as the grid starts.
+  const [mark] = useState(drawnSessionMark)
 
   const flush = useCallback(() => {
     const waiting = pending.current
@@ -141,12 +149,12 @@ export function useKeptViewState(
     pending.current = undefined
     stored.current = waiting.arrangement
     const body = JSON.stringify({ state: JSON.parse(waiting.arrangement) as unknown })
-    const headers = { 'Content-Type': 'application/json' }
+    const headers = { 'Content-Type': 'application/json', ...drawnForHeaders(mark) }
     void send(key, { method: 'PUT', headers, body }).then((kept) => {
       // Not kept: the next change sends the whole arrangement again.
       if (!kept && stored.current === waiting.arrangement) stored.current = undefined
     })
-  }, [key])
+  }, [key, mark])
 
   useEffect(() => {
     if (openedNow(ctx.ui.opening)) {
@@ -173,8 +181,8 @@ export function useKeptViewState(
     tableState.setSorting([])
     tableState.setColumnSizing({})
     tableState.setPagination({ pageIndex: 0, pageSize: layout.authorPageSize })
-    void send(key, { method: 'DELETE' })
-  }, [key, ui, params.columnConfig, tableState, layout.authorPageSize])
+    void send(key, { method: 'DELETE', headers: drawnForHeaders(mark) })
+  }, [key, mark, ui, params.columnConfig, tableState, layout.authorPageSize])
 
   return key !== undefined && arrangement !== AUTHOR_ARRANGEMENT ? { onResetView } : {}
 }

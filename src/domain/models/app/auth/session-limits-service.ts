@@ -22,13 +22,15 @@
  *    provider it came through (`signInMethod`, {@link ssoSignInMethod}), and
  *    only such a session is shortened.
  *  - One per account (`single`): ended when the account holds a session opened
- *    after it. An administrator's impersonation is outside this rule both ways:
- *    it neither ends the person's sessions nor is ended by them.
+ *    after it. An administrator's impersonation and the desktop app's own
+ *    session are outside this rule both ways: neither ends the person's other
+ *    sessions nor is ended by them ({@link outsideOneSessionRule}).
  *
  * Without `auth.sessions`, nothing ends a session here: it lives as it always
  * has.
  */
 
+import { DESKTOP_SIGN_IN_METHOD } from './passkeys-service'
 import { ssoProvidersOn, type SsoProviderSettings } from './sso/sso-service'
 
 /** How often, at most, a session's use is recorded: its row's `updatedAt`. */
@@ -182,6 +184,16 @@ export const isImpersonation = (session: Pick<LimitedSession, 'impersonatedBy'>)
   typeof session.impersonatedBy === 'string' && session.impersonatedBy !== ''
 
 /**
+ * Whether one session per account (`single`) leaves the session out, both
+ * ways: an administrator's impersonation, and the desktop app's own session
+ * (which signs someone in only in the process that made it). Such a session is
+ * never ended by a newer one and never counts as the newer one.
+ */
+export const outsideOneSessionRule = (
+  session: Pick<LimitedSession, 'impersonatedBy' | 'signInMethod'>
+): boolean => isImpersonation(session) || session.signInMethod === DESKTOP_SIGN_IN_METHOD
+
+/**
  * Whether the idle or absolute timeout has ended the session at `now`. A
  * timestamp that cannot be read ends it: a limit that cannot be judged holds.
  */
@@ -200,19 +212,19 @@ export const sessionTimedOut = (
 
 /**
  * Whether `single` ends the session because the account holds a session
- * opened after it (`newerOwnSession`). An impersonation is never ended so,
- * and the caller counts none as the newer one.
+ * opened after it (`newerOwnSession`). A session {@link outsideOneSessionRule}
+ * is never ended so, and the caller counts none such as the newer one.
  */
 export const sessionReplaced = (
   limits: SessionLimits,
   session: LimitedSession,
   newerOwnSession: boolean
-): boolean => limits.single && !isImpersonation(session) && newerOwnSession
+): boolean => limits.single && !outsideOneSessionRule(session) && newerOwnSession
 
 /**
  * Whether `limits` have ended the session at `now`: a timeout, or, with
- * `single`, a session of its account opened after it that is not an
- * impersonation (`newerOwnSession`, read by the caller in one question that
+ * `single`, a session of its account opened after it that is not outside the
+ * rule (`newerOwnSession`, read by the caller in one question that
  * asks exactly that, whatever the number of sessions the account holds). The
  * one judgement every road reads a session through: the auth library's
  * session read, an open connection's change, and the realtime re-check.

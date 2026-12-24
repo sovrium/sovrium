@@ -85,7 +85,7 @@ export const BrowserRunActionSchema = Schema.Struct({
     allowedHosts: Schema.Array(BrowserAllowedHostSchema).pipe(
       Schema.annotate({
         description:
-          'Every host the browser may reach during the run: the site, its sign-in provider, the hosts its pages load files from. A request to any other host is blocked, and a private-network address is refused unless the operator allows private outbound calls.',
+          'The hosts the run works on: the site, its sign-in provider, the hosts its pages load files from. On Chrome, the pages a run opens and the requests they make while open go only to these hosts, checked again after each redirect, and a private-network address is refused to them unless the operator allows private outbound calls. On the WebKit of the desktop app, the list holds the pages the run stands on.',
       }),
       Schema.check(Schema.isMinLength(1), Schema.isMaxLength(50))
     ),

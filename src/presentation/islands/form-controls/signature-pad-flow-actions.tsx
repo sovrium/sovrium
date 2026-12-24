@@ -37,6 +37,8 @@ export function ConsentNote({ strings }: { readonly strings: PadStrings }): Reac
 /** What the actions row needs: the mark's state, and what each button does. */
 interface ActionsProps {
   readonly typed: boolean
+  /** The switch's id, which the well names as its description. */
+  readonly toggleId: string
   readonly inked: boolean
   readonly ready: boolean
   readonly saving: boolean
@@ -68,6 +70,7 @@ function SignControls(props: ActionsProps): ReactElement {
       {props.allowTyped && (
         <button
           type="button"
+          id={props.toggleId}
           data-slot="button"
           data-size="sm"
           className={OUTLINE}

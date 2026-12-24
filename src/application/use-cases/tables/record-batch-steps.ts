@@ -162,6 +162,6 @@ export const bulkInput = (scope: BatchScope, kind: WebhookWriteKind = 'write') =
  * it), and never when that unit rolls back.
  */
 export const signalOnceCommitted = <A, E, R>(signal: Effect.Effect<A, E, R>) =>
-  afterCommit(startInTrackedBackground(signal)).pipe(
+  afterCommit(startInTrackedBackground('ai-compute', signal)).pipe(
     Effect.withSpan('tables.bulk-write-signal-once-committed')
   )

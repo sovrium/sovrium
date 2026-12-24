@@ -39,7 +39,7 @@ export const tableNameHistorySql = (
   return dialect === 'postgres'
     ? {
         key: `SELECT COUNT(*) AS n, MAX(version) AS v FROM ${history}`,
-        versions: `SELECT h.version, EXTRACT(EPOCH FROM h.applied_at) * 1000 AS applied_ms FROM ${history} AS h ${kept} ORDER BY h.version, h.id`,
+        versions: `SELECT h.version, EXTRACT(EPOCH FROM h.applied_at) * 1000 AS applied_ms, CAST(h.schema->'authoredTableIds' AS text) AS authored FROM ${history} AS h ${kept} ORDER BY h.version, h.id`,
         tables: `SELECT h.version, t.value->>'id' AS table_id, t.value->>'name' AS table_name
           FROM ${history} AS h CROSS JOIN LATERAL jsonb_array_elements(
             CASE WHEN jsonb_typeof(h.schema->'tables') = 'array' THEN h.schema->'tables' ELSE '[]'::jsonb END
@@ -47,7 +47,7 @@ export const tableNameHistorySql = (
       }
     : {
         key: `SELECT COUNT(*) AS n, MAX(version) AS v FROM ${history}`,
-        versions: `SELECT h.version, h.applied_at AS applied_ms FROM ${history} AS h ${kept} ORDER BY h.version, h.id`,
+        versions: `SELECT h.version, h.applied_at AS applied_ms, CASE WHEN json_valid(h.schema) THEN json_extract(h.schema, '$.authoredTableIds') END AS authored FROM ${history} AS h ${kept} ORDER BY h.version, h.id`,
         tables: `SELECT h.version, json_extract(t.value, '$.id') AS table_id, json_extract(t.value, '$.name') AS table_name
           FROM ${history} AS h, json_each(
             CASE WHEN json_valid(h.schema) AND json_type(h.schema, '$.tables') = 'array'
@@ -68,6 +68,18 @@ export const epochMsOf = (value: unknown): number | undefined => {
   return Number.isFinite(ms) ? ms : undefined
 }
 
+/**
+ * The ids a snapshot says its author wrote (a JSON array, as text or parsed);
+ * `undefined` for a snapshot recorded before it said, read as all written.
+ */
+const authoredIdsOf = (value: unknown): readonly (number | string)[] | undefined => {
+  if (value === null || value === undefined) return undefined
+  const parsed = typeof value === 'string' ? (JSON.parse(value) as unknown) : value
+  return Array.isArray(parsed)
+    ? parsed.filter((id): id is number | string => ['number', 'string'].includes(typeof id))
+    : undefined
+}
+
 /** The snapshots, oldest first, from the rows of the two history reads. */
 export const snapshotsOf = (
   versions: readonly Row[],
@@ -76,6 +88,7 @@ export const snapshotsOf = (
   const byVersion = Map.groupBy(tables, (row) => String(row['version']))
   return versions.map((row) => ({
     appliedAtMs: epochMsOf(row['applied_ms']),
+    ...((ids) => (ids === undefined ? {} : { authoredIds: ids }))(authoredIdsOf(row['authored'])),
     tables: (byVersion.get(String(row['version'])) ?? []).flatMap((table): HistoryTable[] => {
       const name = table['table_name']
       const id = table['table_id']
@@ -87,7 +100,7 @@ export const snapshotsOf = (
 
 /** The reading of `snapshots`, the newest of them being the config the database was migrated to. */
 export const historyOfSnapshots = (snapshots: readonly TableNameSnapshot[]): TableNameHistory =>
-  tableNameHistory(snapshots, snapshots.at(-1)?.tables ?? [])
+  tableNameHistory(snapshots, snapshots.at(-1)?.tables ?? [], snapshots.at(-1)?.authoredIds)
 
 /** The history read last per database client, with the key it was read under. */
 const readings = new WeakMap<object, { readonly key: string; readonly history: TableNameHistory }>()

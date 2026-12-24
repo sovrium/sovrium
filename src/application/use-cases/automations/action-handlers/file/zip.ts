@@ -18,6 +18,11 @@
  * Layout: a sequence of local-file headers + raw data, followed by a
  * central directory and an end-of-central-directory record, exactly per
  * the PKZIP APPNOTE for the STORE (method 0) case.
+ *
+ * `Bun.Archive` writes zip since Bun 1.5.0, but only asynchronously, while every
+ * caller here is synchronous; it takes its entries from an object, which moves
+ * an integer-like name first, and it rewrites names this writer keeps as given.
+ * The tests pin each of those facts.
  */
 
 import { Chunk } from 'effect'

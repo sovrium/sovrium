@@ -13,7 +13,7 @@ import {
 import { storedValuesIn } from '@/domain/models/app/tables/user-list-field-service'
 import { buildSyntheticSession } from '../../build-guest-session'
 import { resolveOwnProps } from '../run-context-resolution'
-import { actionAttributes, findOptionViolationMessage, stringProp } from '../shared'
+import { actionAttributes, findOptionViolationMessage, stringProp, tableProp } from '../shared'
 import { admitAttachments, type AttachmentAdmission } from './attachment-gate'
 import { asRecord, engineKeptItemsOutcome, itemsOf, type BatchProps } from './batch-items'
 import { failed, batchOutcome, runBatchItems } from './batch-loop'
@@ -164,7 +164,7 @@ const createItem = (input: {
 export const handleRecordBatchCreate: ActionHandler = (action, app, automation, runContext) =>
   Effect.gen(function* () {
     const props = resolvedProps(action, runContext)
-    const tableName = stringProp(props, 'table')
+    const tableName = tableProp(props)
     if (!tableName) {
       return { status: 'failure', error: 'record.batchCreate requires a table name' } as const
     }
@@ -317,7 +317,7 @@ const applyUpdateItem = (input: {
 export const handleRecordBatchUpdate: ActionHandler = (action, app, automation, runContext) =>
   Effect.gen(function* () {
     const props = resolvedProps(action, runContext)
-    const tableName = stringProp(props, 'table')
+    const tableName = tableProp(props)
     if (!tableName) {
       return { status: 'failure', error: 'record.batchUpdate requires a table name' } as const
     }
@@ -431,7 +431,7 @@ const createUpsertRow = (input: {
 export const handleRecordBatchUpsert: ActionHandler = (action, app, automation, runContext) =>
   Effect.gen(function* () {
     const props = resolvedProps(action, runContext)
-    const tableName = stringProp(props, 'table')
+    const tableName = tableProp(props)
     if (!tableName) {
       return { status: 'failure', error: 'record.batchUpsert requires a table name' } as const
     }

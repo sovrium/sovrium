@@ -110,7 +110,9 @@ function GraphFigure({
   shapes,
   selectable,
   state,
+  square,
 }: {
+  readonly square: boolean
   readonly lanes: GraphLanesView | undefined
   readonly columns: readonly GraphColumnView[]
   readonly edges: readonly GraphEdgeView[]
@@ -118,7 +120,7 @@ function GraphFigure({
   readonly selectable: boolean
   readonly state: GraphSelectionState
 }): ReactElement {
-  const geometry = useMemo(() => layOutGraph(columns, edges), [columns, edges])
+  const geometry = useMemo(() => layOutGraph(columns, edges, square), [columns, edges, square])
   const laneGeometry = useMemo(
     () => (lanes === undefined ? undefined : layOutGraphLanes(lanes, edges)),
     [lanes, edges]
@@ -216,6 +218,7 @@ export default function GraphIsland(props: GraphIslandProps): ReactElement {
         shapes={shapes}
         selectable={selectable}
         state={state}
+        square={props.square === true}
       />
     </div>
   )

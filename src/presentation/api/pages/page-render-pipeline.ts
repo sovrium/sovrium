@@ -20,8 +20,15 @@
 
 import { Data, Effect } from 'effect'
 import { type Context } from 'hono'
+import { routePath } from 'hono/route'
 import { PageCache, type CachedPage } from '@/application/ports/services/page-cache'
-import { runDomainPromise, runRequestEffect } from '@/infrastructure/logging/request-effect'
+import { withRepeatedWindowsVoided } from '@/domain/models/app/pages/components/component-types/data/list/list-window-service'
+import { PAGE_DATA_PLAN_WIDTH } from '@/domain/models/app/pages/data-plan/planned-reads-service'
+import {
+  runDomainPromise,
+  runRequestEffect,
+  servedRequest,
+} from '@/infrastructure/logging/request-effect'
 import { admittedSigningPage } from '@/presentation/api/middleware/signing-session'
 import {
   pageEndpointReadersOf,
@@ -29,8 +36,14 @@ import {
 } from '@/presentation/api/runtime/page-endpoint-readers'
 import { throwIfPageFaultInjected } from '@/presentation/api/runtime/page-fault-injection'
 import { watchPageRead } from '@/presentation/api/runtime/page-read-failure'
+import {
+  pageReadWidth,
+  widthUntilAnswered,
+  type PageReadWidth,
+} from '@/presentation/api/runtime/page-read-width'
 import { regionsAskedOf, regionsRun } from '@/presentation/api/runtime/region-partial'
 import { requestEnv } from '@/presentation/api/runtime/request-env'
+import { readRequestQueries } from '@/presentation/api/runtime/request-query'
 import { absolutizeSharingImage } from '@/presentation/render/page/sharing-image-address'
 import { resolveRequestBaseUrl } from '../runtime/request-origin'
 import { callerTableReaders } from './caller-table-reader'
@@ -43,7 +56,7 @@ import {
   credentialOf,
   decidePageCache,
 } from './page-cache-decision'
-import { drawWithPlan, planRunInputsOf } from './page-data-plan-run'
+import { drawWithPlan, planRunInputsOf, withReadWidth } from './page-data-plan-run'
 import { answerInParts, sendsInParts } from './page-parts-answer'
 import { resolvePageResult, withReadFailure, type ResolvedPage } from './page-render-result'
 import { tablesReaderReads } from './regions-tables-read'
@@ -87,6 +100,7 @@ export interface PageRequestContext {
   readonly fetchSystemPage?: ReadEndpointPage
   readonly fetchSystemAnswer?: ReadEndpointAnswer
   readonly plannedReadMade?: PlannedReadMade // which planned reads a render draws from
+  readonly readInTurn?: <T>(read: () => Promise<T>) => Promise<T> // its data reads, in the width
   readonly regions?: PageRegions // a request answered with some of the page's regions alone
   /**
    * server-side single-record reader for a page-level `{ system }` binding:
@@ -150,6 +164,8 @@ const requestRenderContext = (
   }
 ): PageRequestContext => ({
   ...reqCtx,
+  // A list's window named twice in the address is no window: the page draws its first.
+  requestQuery: withRepeatedWindowsVoided(reqCtx.requestQuery, readRequestQueries(c)),
   // The page's own API endpoints, read in process as the page's reader.
   fetchSystemRows: readers.endpoints?.fetchSystemRows,
   fetchSystemPage: readers.endpoints?.fetchSystemPage,
@@ -167,17 +183,24 @@ const requestRenderContext = (
 
 /**
  * The request's render context, its own API read in process as the page's
- * reader, and whether the page's own record read failed (answered 503).
+ * reader, whether the page's own record read failed (answered 503), and the
+ * request's one read `width`: every read of its page takes a place in it.
  */
 const watchedRenderContext = (c: Context, config: HonoAppConfig, reqCtx: PageRequestContext) => {
-  const endpoints = pageEndpointReadersOf(c, config, reqCtx.session)
+  const width = pageReadWidth(PAGE_DATA_PLAN_WIDTH)
+  const endpoints = pageEndpointReadersOf(c, config, reqCtx.session, width)
   const pageRead = endpoints && watchPageRead(endpoints.fetchSystemRecord)
   return {
-    renderCtx: requestRenderContext(c, config.app, reqCtx, {
-      endpoints,
-      fetchSystemRecord: pageRead?.read,
-    }),
+    renderCtx: {
+      ...requestRenderContext(c, config.app, reqCtx, {
+        endpoints,
+        fetchSystemRecord: pageRead?.read,
+      }),
+      // The render's own reads of its data take their places in the same width.
+      readInTurn: <T>(read: () => Promise<T>) => width.take(read),
+    },
     readFailed: (): boolean => pageRead?.failed() === true,
+    width,
   }
 }
 
@@ -192,16 +215,18 @@ const partsRequestOf = (
     readonly decision: ReturnType<typeof decidePageCache>
     readonly send: ReturnType<typeof pageSender>
     readonly reqCtx: PageRequestContext
+    readonly width: PageReadWidth
   }
 ): Parameters<typeof answerInParts>[1] => {
-  const { path, renderCtx, readFailed, decision, send, reqCtx } = settled
+  const { path, renderCtx, readFailed, decision, send, reqCtx, width } = settled
   const [{ page }, cacheControl] = [decision.classification, decision.bypassCacheControl]
   return {
     config,
     path,
     context: renderCtx,
     readFailed,
-    inputs: planRunInputsOf(c, config, renderCtx.session, page),
+    inputs: withReadWidth(planRunInputsOf(c, config, renderCtx.session, page), width),
+    width,
     whole: (resolved) => send(resolved, 'bypass', cacheControl),
     refused: () => refusedDataPage(c, page),
     disposition: partsDisposition(config, page, c, { session: reqCtx.session, cacheControl }),
@@ -231,13 +256,27 @@ export async function renderWithCache(
   const asked = regionsAskedOf(c)
   if (asked === 'refused')
     return c.text('Bad Request', 400, { 'Cache-Control': 'private, no-store' })
-  return answerPage(config, path, reqCtx, { c, asked })
+  // The SINGLE-RECORD reader: a page NAMED by its record reads it as the caller, 404 if
+  // none, and is answered 503 when that read failed (`page-read-failure.ts`). Its read
+  // width ends with its answer (a page in parts: with its stream), or once it is gone.
+  const watched = watchedRenderContext(c, config, reqCtx)
+  return widthUntilAnswered(watched.width, servedRequest()?.gone, (handOn) =>
+    answerPage(config, path, reqCtx, { c, asked, watched, handOn })
+  )
+}
+
+/** What a page's answer is drawn with: the request, what it asks, its readers and width. */
+interface AnswerInputs {
+  readonly c: Context
+  readonly asked: RegionsAsked | undefined
+  readonly watched: ReturnType<typeof watchedRenderContext>
+  readonly handOn: () => void
 }
 
 /**
  * `readers` with what a request asks of the page's regions, and its run: the
  * same page, drawn for the same reader through the same plan, never from the
- * page cache and never in parts. Alone only for a signed-in reader. Of the
+ * page cache and never in parts; the regions alone, whoever asks. Of the
  * tables asked, only those she may read count.
  */
 const withRegionsAsked = async (
@@ -247,10 +286,7 @@ const withRegionsAsked = async (
 ) => {
   const regions =
     asked &&
-    regionsRun(
-      { ...asked, tables: await tablesReaderReads(app, asked.tables, readers) },
-      readers.session !== undefined
-    )
+    regionsRun({ ...asked, tables: await tablesReaderReads(app, asked.tables, readers) }, true)
   return { regions, renderCtx: { ...readers, regions: regions?.request } }
 }
 
@@ -268,12 +304,9 @@ async function answerPage(
   config: HonoAppConfig,
   path: string,
   reqCtx: PageRequestContext,
-  { c, asked }: { readonly c: Context; readonly asked: RegionsAsked | undefined }
+  { c, asked, watched: { renderCtx: readers, readFailed, width }, handOn }: AnswerInputs
 ): Promise<Response | undefined> {
   const { app, renderPage } = config
-  // The SINGLE-RECORD reader: a page NAMED by its record reads it as the caller, 404 if
-  // none, and is answered 503 when that read failed (`page-read-failure.ts`).
-  const { renderCtx: readers, readFailed } = watchedRenderContext(c, config, reqCtx)
   const { regions, renderCtx } = await withRegionsAsked(app, asked, readers)
   const decision = cacheDecisionFor(c, config, path, renderCtx)
   // Its own read failed: the page saying so, answered 503 and never stored.
@@ -289,7 +322,7 @@ async function answerPage(
           resolvePageResult(await renderPage(app, path, { ...ctx, plannedReadMade })),
           readFailed()
         ),
-      planRunInputsOf(c, config, ctx.session, decision.classification.page)
+      withReadWidth(planRunInputsOf(c, config, ctx.session, decision.classification.page), width)
     )
   // A signed-in reader's page leaves in parts when one of its sections is not ready in time.
   if (regions !== undefined) return send(await render(renderCtx), 'bypass', 'private, no-store')
@@ -297,7 +330,8 @@ async function answerPage(
     return sendsInParts(c, reqCtx.session, partialInParts(config, decision.classification.page))
       ? answerInParts(
           c,
-          partsRequestOf(c, config, { path, renderCtx, readFailed, decision, send, reqCtx })
+          partsRequestOf(c, config, { path, renderCtx, readFailed, decision, send, reqCtx, width }),
+          handOn
         )
       : send(await render(renderCtx), 'bypass', decision.bypassCacheControl)
 
@@ -354,6 +388,6 @@ export function renderTracedPage(
     Effect.tryPromise({
       try: () => renderWithCache(config, path, reqCtx, c),
       catch: (cause) => new PageRenderError({ cause }),
-    }).pipe(Effect.withSpan('page.render', { attributes: { route: c.req.routePath } }))
+    }).pipe(Effect.withSpan('page.render', { attributes: { route: routePath(c) } }))
   )
 }

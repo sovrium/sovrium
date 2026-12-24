@@ -41,6 +41,7 @@ import { setupDefaultFaviconRoute } from './default-favicon-route'
 import {
   setupBrandMarkRoute,
   setupDesignSystemSampleRoute,
+  setupEngineGlyphRoute,
   setupWebFontRoutes,
 } from './embedded-asset-routes'
 import { setupIslandRoutes } from './island-assets'
@@ -292,21 +293,30 @@ export async function setupHashedEntryRoutes(honoApp: Readonly<Hono>): Promise<R
  * @param honoApp - Hono application instance
  * @param app - Application configuration
  * @param publicDir - Optional directory to serve static files from
+ * @param mounts - The private assets' real paths, and the shared `public/` folders
  * @returns Hono app with static asset routes configured
  */
 export async function setupStaticAssets(
   honoApp: Readonly<Hono>,
   app: App,
   publicDir?: string,
-  privateRealpaths?: ReadonlySet<string>
+  mounts: {
+    /** Real paths of the private assets, never served from a public folder. */
+    readonly privateRealpaths?: ReadonlySet<string>
+    /** Listed shared folders' `public/`, served after `publicDir`. */
+    readonly sharedPublicDirs?: readonly string[]
+  } = {}
 ): Promise<Readonly<Hono>> {
+  const { privateRealpaths, sharedPublicDirs = [] } = mounts
   const withHashed = await setupHashedEntryRoutes(
     setupClientBundleRoute(setupJavaScriptRoutes(setupCSSRoute(honoApp, app)))
   )
   const withEntries = await setupClientChunkRoutes(withHashed, assetCacheControl)
   const withAssets = setupWebFontRoutes(
-    setupBrandMarkRoute(
-      setupDesignSystemSampleRoute(setupIslandRoutes(setupAnalyticsScriptRoute(withEntries, app)))
+    setupEngineGlyphRoute(
+      setupBrandMarkRoute(
+        setupDesignSystemSampleRoute(setupIslandRoutes(setupAnalyticsScriptRoute(withEntries, app)))
+      )
     )
   )
   // `setupPublicDirRoute` is async: it realpath()s the directory once at mount
@@ -317,5 +327,11 @@ export async function setupStaticAssets(
   const withPublic = publicDir
     ? await setupPublicDirRoute(withSearch, publicDir, privateRealpaths)
     : withSearch
-  return setupDefaultFaviconRoute(withPublic, app)
+  // A listed shared folder's `public/` answers only what the app's own did
+  // not: each root is mounted after it, each with its own link rule.
+  const withShared = await sharedPublicDirs.reduce<Promise<Readonly<Hono>>>(
+    async (mounted, directory) => setupPublicDirRoute(await mounted, directory, privateRealpaths),
+    Promise.resolve(withPublic)
+  )
+  return setupDefaultFaviconRoute(withShared, app)
 }

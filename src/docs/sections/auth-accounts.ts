@@ -13,9 +13,9 @@ import authInvitationsBody from '@/domain/models/app/auth/auth-invitations.docs.
 import authOauthServerBody from '@/domain/models/app/auth/auth-oauth-server.docs.md' with { type: 'file' }
 import authSessionsBody from '@/domain/models/app/auth/auth-sessions.docs.md' with { type: 'file' }
 import deviceAuthorizationBody from '@/domain/models/app/auth/device-authorization.docs.md' with { type: 'file' }
-import { AuthInviteLinksSchema } from '@/domain/models/app/auth/invite-links'
 import { AuthSessionsSchema } from '@/domain/models/app/auth/sessions'
 import userManagementBody from '@/domain/models/app/auth/user-management.docs.md' with { type: 'file' }
+import { onboardingArticles } from './auth-onboarding'
 import { defineArticle, defineSection } from './define'
 
 export const authAccounts = defineSection({
@@ -49,7 +49,6 @@ export const authAccounts = defineSection({
       body: authSessionsBody,
       documents: [AuthSessionsSchema],
       stories: [
-        'US-AUTH-ACTIVE-SCOPE-SESSION',
         'US-AUTH-SESSION-MANAGEMENT-SESSION-LIMITS',
         'US-AUTH-SESSION-MANAGEMENT-ADMIN-ROLE-UPDATE',
         'US-AUTH-SESSION-MANAGEMENT-SESSION-INSPECTION-AND-SIGN-OUT',
@@ -60,7 +59,7 @@ export const authAccounts = defineSection({
       slug: 'api-keys',
       title: 'API Keys',
       description:
-        'Self-service API keys — let a signed-in user mint, use and revoke their own long-lived credentials, and authenticate REST requests with the x-api-key header.',
+        'Self-service API keys: let a signed-in user mint, use and revoke their own long-lived credentials, and authenticate REST requests with the x-api-key header.',
       keywords: [
         'sovrium',
         'api keys',
@@ -77,7 +76,7 @@ export const authAccounts = defineSection({
       sidebarLabel: 'API Keys',
       body: apiKeysBody,
       documents: [],
-      stories: ['US-AUTH-API-KEYS', 'US-AUTH-SCOPED-API-KEYS'],
+      stories: ['US-AUTH-API-KEYS'],
     }),
     defineArticle({
       slug: 'device-authorization',
@@ -105,7 +104,7 @@ export const authAccounts = defineSection({
       slug: 'user-management',
       title: 'User Management',
       description:
-        'Provision the first admin from env vars, a one-time token, or the CLI — then create, list, and manage users through the authenticated admin API.',
+        'Create, list and manage users through the admin API: roles, passwords, sessions, impersonation, and what the audit log keeps.',
       keywords: [
         'sovrium',
         'user management',
@@ -126,9 +125,9 @@ export const authAccounts = defineSection({
         'US-ACCOUNT-ACCOUNT-DELETION',
         'US-ACCOUNT-DATA-EXPORT',
         'US-ACCOUNT-ERASURE-COVERAGE',
+        'US-ACCOUNT-ERASURE-FILES',
         'US-ACCOUNT-IMMEDIATE-DELETION',
         'US-ACCOUNT-PENDING-ERASURE',
-        'US-USER-MGMT-ADMIN-BOOTSTRAP',
         'US-USER-MGMT-ADMIN-USER-MANAGEMENT-001',
         'US-USER-MGMT-ADMIN-USER-MANAGEMENT-002',
         'US-USER-MGMT-ADMIN-USER-MANAGEMENT-003',
@@ -136,7 +135,6 @@ export const authAccounts = defineSection({
         'US-USER-MGMT-ADMIN-USER-MANAGEMENT-005',
         'US-USER-MGMT-ADMIN-USER-MANAGEMENT-006',
         'US-USER-MGMT-ADMIN-USER-MANAGEMENT-007',
-        'US-USER-MGMT-PLATFORM-SSO',
         'US-USER-MGMT-ADMIN-USER-MANAGEMENT-008',
         'US-USER-MGMT-ADMIN-USER-MANAGEMENT-009',
         'US-USER-MGMT-ADMIN-USER-MANAGEMENT-010',
@@ -164,11 +162,7 @@ export const authAccounts = defineSection({
       sidebarLabel: 'Invitations',
       body: authInvitationsBody,
       documents: [],
-      stories: [
-        'US-AUTH-INVITATION-LIFECYCLE',
-        'US-AUTH-SCOPED-INVITATIONS',
-        'US-USER-MGMT-ADMIN-INVITATION-FLOW',
-      ],
+      stories: ['US-AUTH-INVITATION-LIFECYCLE', 'US-USER-MGMT-ADMIN-INVITATION-FLOW'],
     }),
     defineArticle({
       slug: 'auth-access-requests',
@@ -188,14 +182,14 @@ export const authAccounts = defineSection({
       order: 7415,
       sidebarLabel: 'Access Requests & Links',
       body: authAccessRequestsBody,
-      documents: [AuthAccessRequestsSchema, AuthInviteLinksSchema],
-      stories: ['US-AUTH-ACCESS-REQUESTS', 'US-AUTH-INVITE-LINKS'],
+      documents: [AuthAccessRequestsSchema],
+      stories: ['US-AUTH-ACCESS-REQUESTS'],
     }),
     defineArticle({
       slug: 'account-avatar',
       title: 'Profile Avatars',
       description:
-        'Let a signed-in user upload their own profile picture — the two endpoints, where the picture is stored, and why the image URL cannot be set by hand.',
+        'Let a signed-in user upload their own profile picture: the two endpoints, where the picture is stored, and why the image URL cannot be set by hand.',
       keywords: [
         'sovrium',
         'avatar',
@@ -216,7 +210,7 @@ export const authAccounts = defineSection({
       slug: 'auth-oauth-server',
       title: 'OAuth Server',
       description:
-        'Use Sovrium as an OAuth 2.1 / OIDC authorization server that issues tokens for downstream apps and MCP clients.',
+        'Sovrium as an OAuth 2.1 and OpenID Connect server: other apps and AI clients sign users in through it, found through one discovery document.',
       keywords: [
         'sovrium',
         'OAuth server',
@@ -234,7 +228,8 @@ export const authAccounts = defineSection({
       sidebarLabel: 'OAuth Server',
       body: authOauthServerBody,
       documents: [],
-      stories: ['US-AUTH-OAUTH-SERVER', 'US-AUTH-OAUTH-SERVER-CONNECTED-APPS'],
+      stories: ['US-AUTH-OAUTH-SERVER'],
     }),
+    ...onboardingArticles,
   ],
 })

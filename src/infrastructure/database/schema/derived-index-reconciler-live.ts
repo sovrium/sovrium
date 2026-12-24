@@ -6,9 +6,10 @@
  */
 
 /**
- * The derived indexes of a PostgreSQL database, reconciled in the background
- * of the server that serves it: one reconciliation at a time, for the life of
- * that server.
+ * The derived indexes of a PostgreSQL database, and the command palette's
+ * search indexes after them (`command-search-fts-concurrent.ts`), reconciled in
+ * the background of the server that serves it: one reconciliation at a time,
+ * for the life of that server.
  *
  * A server starts it once it is listening, so a concurrent build that takes
  * minutes on a large table never holds the start (`derived-indexes-step.ts`
@@ -37,6 +38,11 @@ import {
 } from '@/domain/models/process-env/database/database-dialect'
 import { withBackgroundMaintenanceSlot } from '@/infrastructure/database/sql/postgres-connection-budget'
 import { logDebug } from '@/infrastructure/logging/logger'
+import { resolveTargets } from './command-search-fts'
+import {
+  commandSearchTablesOf,
+  reconcileCommandSearchIndexesConcurrently,
+} from './command-search-fts-concurrent'
 import { derivedIndexWork, reconcileDerivedIndexes } from './derived-indexes-step'
 import type { App } from '@/domain/models/app'
 
@@ -84,7 +90,9 @@ export const makeDerivedIndexReconciler = (
       // What the app reads, not its fields: a field edit that leaves the reads
       // unchanged starts no new reconciliation.
       const reads = derivedIndexWork(app).map(({ relation, wanted }) => [relation, wanted])
-      const key = JSON.stringify([dialectConfig.databaseUrl, reads])
+      // And what the palette searches: a search index the reads leave unchanged.
+      const searched = resolveTargets(commandSearchTablesOf(app))
+      const key = JSON.stringify([dialectConfig.databaseUrl, reads, searched])
       return Semaphore.withPermit(
         turn,
         Effect.gen(function* () {
@@ -115,7 +123,13 @@ export const makeDerivedIndexReconciler = (
 export const DerivedIndexReconcilerLive = Layer.effect(
   DerivedIndexReconciler,
   makeDerivedIndexReconciler((dialectConfig, app) =>
-    withBackgroundMaintenanceSlot(reconcileDerivedIndexes(dialectConfig, app))
+    withBackgroundMaintenanceSlot(
+      reconcileDerivedIndexes(dialectConfig, app).pipe(
+        Effect.andThen(
+          reconcileCommandSearchIndexesConcurrently(dialectConfig, commandSearchTablesOf(app))
+        )
+      )
+    )
   )
 )
 

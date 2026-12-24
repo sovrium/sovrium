@@ -17,13 +17,10 @@
 
 import { Context } from 'effect'
 import { findUserAttributesById } from '@/application/use-cases/auth/find-user-attributes'
-import { buildEffectiveRoles, getUserGroups } from '@/application/use-cases/tables/user-groups'
+import { getUserGroups } from '@/application/use-cases/tables/user-groups'
 import { resolveVouchedAddress, type ClientAddressSettings } from '@/domain/kernel/url/client-ip'
-import { isAdminEquivalent } from '@/domain/models/app'
-import { readableAddress } from '@/domain/models/app/auth/anonymous-sign-in-service'
 import { sessionAdmitsSurface } from '@/domain/models/app/auth/api-key-scope-service'
 import { isBanInForce } from '@/domain/models/app/auth/ban-standing-service'
-import { toGrantingRole } from '@/domain/models/app/auth/roles/granting-role-service'
 import { isSessionBindingValid } from '@/domain/models/app/auth/session-binding-validation'
 import { hasSessionCookie } from '@/domain/models/app/auth/session-cookie'
 import {
@@ -35,6 +32,14 @@ import { logWarning } from '@/infrastructure/logging/logger'
 import { runOnDomain } from '@/infrastructure/server/domain-runtime'
 import { makeAuthHookPolicies } from './auth-hook-policies'
 import { answeredAsVisitor, type SessionFailureLog } from './page-session-failure'
+import {
+  readStampedPageSession,
+  rememberedIn,
+  rememberProvenPageReader,
+  sessionInfoOf,
+  withStoredRole,
+  type SessionUser,
+} from './page-stamped-session'
 import type { SessionCookie } from '@/application/ports/contracts/hono-app-config'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { App } from '@/domain/models/app'
@@ -84,12 +89,6 @@ const isBoundToThisClient = (
   if (isSessionBindingValid(session, current)) return true
   logWarning(`[AUTH] Page session binding validation failed for session ${session.id}`)
   return false
-}
-
-/** The `signInMethod` a session row carries (a Better Auth additional field), when any. */
-const signInMethodOf = (session: object): string | undefined => {
-  const value = (session as { readonly signInMethod?: unknown }).signInMethod
-  return typeof value === 'string' && value !== '' ? value : undefined
 }
 
 type AuthInstance = Readonly<ReturnType<typeof createAuthInstance>>
@@ -196,19 +195,6 @@ const standsHere = (
   return sessionAdmitsSurface(found?.session as UserSession | undefined, 'api')
 }
 
-/** The stored account a session carries, with the columns plugins add at runtime. */
-interface SessionUser {
-  readonly id: string
-  readonly email?: string
-  readonly emailVerified?: boolean
-  readonly name?: string
-  readonly role?: string
-  readonly language?: string | null
-  readonly notifyAutomationAlerts?: boolean
-  readonly notifyWeeklyDigest?: boolean
-  readonly twoFactorEnabled?: boolean | null
-}
-
 /**
  * What one request's session lookup leaves behind, keyed by its own `Headers`
  * object (so it goes with the request): whether its session was refused, and
@@ -219,10 +205,6 @@ interface SessionMemory {
   readonly ended: WeakSet<Headers>
   readonly resolved: WeakMap<Headers, UserSession>
 }
-
-/** A session with its account's stored role beside it, as the page's reads adopt it. */
-const withStoredRole = (session: UserSession, user: SessionUser): UserSession =>
-  typeof user.role === 'string' ? { ...session, storedRole: user.role } : session
 
 /**
  * Builds a getSession callback from an auth instance for page access control.
@@ -248,8 +230,15 @@ export function buildGetSession({
   readonly log?: SessionFailureLog
 }): (headers: Headers) => Promise<SessionInfo | undefined> {
   const settings = decodeClientAddressSettings()
+  const boundHere = (session: UserSession, headers: Headers): boolean =>
+    isBoundToThisClient(session, headers, settings)
   return async (headers) => {
     try {
+      const page = await readStampedPageSession({
+        ...{ authInstance, app, domainContext, headers, boundHere },
+        ...{ ended, resolved, attributesOf: accountAttributesOf },
+      })
+      if (page.vouched) return page.info
       const session = await readBoundSession(authInstance, headers, settings, ended)
       if (!session) return undefined
       // Admin plugin adds `role` to user at runtime (not in base type), and
@@ -259,57 +248,17 @@ export function buildGetSession({
       // Kept for this request's own headers only: the page's reads adopt it
       // (`resolvedSession`), with the stored role read beside it.
       resolved.set(headers, withStoredRole(session.session as UserSession, user))
-      // An absent, empty or undeclared stored role grants nothing — never the
-      // `member` default (the records API judges it the same way).
-      const role = toGrantingRole(user.role, app)
-      // Better Auth admin plugin grants global, unrestricted access to the
-      // app's admin-equivalent role. The Z-1 `$currentUser.isUnrestricted`
-      // flag mirrors that — Z-1.
-      // `isAdminEquivalent` resolves the highest-`level` custom role (e.g.
-      // cloud `operator`, partner `engineer`) and still honors built-in
-      // `admin`, so custom-role apps no longer bounce their superuser to
-      // `/no-access` (WI-5).
-      const isUnrestricted = isAdminEquivalent(role, app)
+      // The very session the stamp read, proven: her reader is remembered from here on.
+      const facts = await rememberProvenPageReader(
+        { domainContext, headers },
+        page.stamped,
+        session
+      )
+      const reading = facts === undefined ? domainContext : rememberedIn(domainContext, facts)
       // Sovrium group memberships — drives group-based page access.
-      const groups = await runOnDomain(domainContext, getUserGroups(user.id))
-      // Effective roles = global Better Auth role + `group:<name>` overlay for
-      // every group the user belongs to. Stamped at hydration time so every
-      // downstream consumer (`checkPageAccess`, …) sees the same set the table-level row-level guard uses — closing
-      // the single-role-vs-effective-roles asymmetry called out in Phase 8.
-      return {
-        userId: user.id,
-        ...(await accountAttributesOf(app, domainContext, user.id)),
-        role,
-        // An account without an address (a guest's, one made by phone): `$user.email` reads nothing.
-        ...(readableAddress(user.email) === null ? {} : { email: user.email }),
-        emailVerified: user.emailVerified === true, // as stored now, read with the session
-        name: user.name,
-        // Carried RAW. A person's stored preference is resolved against the
-        // languages of whichever app is being rendered, never here — see
-        // `SessionInfo.language`. The column is nullable, so a stored NULL, an
-        // empty string and a column never written all collapse to the same
-        // absence: none of them is a language anyone chose.
-        ...(user.language ? { language: user.language } : {}),
-        // The two operator-email preferences, `NOT NULL DEFAULT true`. An absent
-        // key (an envelope composed before the columns existed) is left absent
-        // rather than guessed.
-        ...(typeof user.notifyAutomationAlerts === 'boolean'
-          ? { notifyAutomationAlerts: user.notifyAutomationAlerts }
-          : {}),
-        ...(typeof user.notifyWeeklyDigest === 'boolean'
-          ? { notifyWeeklyDigest: user.notifyWeeklyDigest }
-          : {}),
-        // The two-step switch, on an app that configures it: a column never
-        // written (NULL) reads `false`, so a condition compared with `false`
-        // admits a reader who never enrolled.
-        ...(app.auth?.twoFactor ? { twoFactorEnabled: user.twoFactorEnabled === true } : {}),
-        isUnrestricted,
-        groups,
-        effectiveRoles: buildEffectiveRoles(role, groups),
-        ...(signInMethodOf(session.session) === undefined
-          ? {}
-          : { signInMethod: signInMethodOf(session.session) }),
-      }
+      const groups = await runOnDomain(reading, getUserGroups(user.id))
+      const attributes = await accountAttributesOf(app, reading, user.id)
+      return sessionInfoOf(app, { user, session: session.session, groups, attributes })
     } catch (cause) {
       return answeredAsVisitor({ resolved, headers, log }, cause)
     }

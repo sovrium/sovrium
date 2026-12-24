@@ -21,6 +21,7 @@ import {
   restoreRecord,
   computeAggregations,
   computeGroupedAggregations,
+  readDayWindow,
   readManyToMany,
   readRelatedLabels,
   isFileNamedByAnyRecord,
@@ -58,6 +59,7 @@ export const TableRepositoryLive = layerOverDatabase(TableRepository, {
   computeAggregations: (db, dialect) => (config) => computeAggregations(db, dialect, config),
   computeGroupedAggregations: (db, dialect) => (config) =>
     computeGroupedAggregations(db, dialect, config),
+  readDayWindow: (db, dialect) => (query) => readDayWindow(db, dialect, query),
   readManyToMany: (db, dialect) => (input) => readManyToMany({ client: db, dialect }, input),
   readRelatedLabels: (db, dialect) => (requests) =>
     readRelatedLabels({ client: db, dialect }, requests),

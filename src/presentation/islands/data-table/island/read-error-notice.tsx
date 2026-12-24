@@ -16,6 +16,7 @@ import {
   isSessionEndedRead,
   RateLimitedNotice,
 } from '../../runtime/read-failure'
+import { busySeconds } from '../../runtime/retry-after'
 import { consoleRequestIdOfRead } from '../read-failure-request'
 import { GridStringsContext, useGridString } from './grid-strings'
 
@@ -140,6 +141,35 @@ function LoadFailedNotice({
   )
 }
 
+/**
+ * The quiet mark of a grid the instance answered busy: its rows stay on screen,
+ * its read waits the `Retry-After` it was given, and nothing is an error yet.
+ * With `onRetry` (refused twice), it offers Retry instead of asking again.
+ */
+export function UpdatingPaused({ onRetry }: { readonly onRetry?: () => void }) {
+  const paused = useGridString('datatable.updatingPaused', 'Updating paused')
+  const retry = useGridString('datatable.retry', 'Retry')
+  return (
+    <div
+      role="status"
+      data-read-paused="true"
+      className="text-muted-foreground flex items-center gap-3 py-2 text-sm"
+    >
+      <p>{paused}</p>
+      {onRetry !== undefined && (
+        <button
+          type="button"
+          onClick={onRetry}
+          data-slot="button"
+          className={RETRY_BUTTON_CLASS}
+        >
+          {retry}
+        </button>
+      )}
+    </div>
+  )
+}
+
 /** The read-failure notice above the grid, chosen by the failed read's status. */
 export function ReadErrorNotice({
   error,
@@ -166,6 +196,7 @@ export function ReadErrorNotice({
       })
     }
   }, [sessionEnded, error])
+  if (busySeconds(error) > 0) return <UpdatingPaused onRetry={onRetry} />
   if (isRateLimitedRead(error)) {
     return (
       <RateLimitedNotice

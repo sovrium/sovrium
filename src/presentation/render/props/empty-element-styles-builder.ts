@@ -214,6 +214,9 @@ function displayAlreadyDeclared(config: ElementPropsConfig): boolean {
   return SELF_DISPLAYING_TYPES.has(config.type) || classNameDeclaresDisplay(config.finalClassName)
 }
 
+/** The types that are never empty: an `image` draws its bitmap, a `button` its label or icon. */
+const DRAWS_ITS_OWN_CONTENT: ReadonlySet<string> = new Set(['image', 'button'])
+
 /**
  * Build styles for empty elements (components and grids without content)
  */
@@ -229,7 +232,12 @@ export function buildEmptyElementStyles(config: ElementPropsConfig): Record<stri
   // an INLINE `style="display:…"` beats every class-based display utility, so
   // it defeated `hidden` / `dark:hidden` / `dark:block` here — the dual-image
   // dark/light logo lockup would show BOTH images at once. See the note below.
-  if (config.type === 'image') {
+  //
+  // A `button` is never empty either: it draws its label or its icon, and its
+  // recipe gives it a height. An inline 1px minimum on it was invisible but
+  // unbeatable, so a `design.components.button` entry setting `min-h-*` lost
+  // on every button placed inside a container and won on every other one.
+  if (DRAWS_ITS_OWN_CONTENT.has(config.type)) {
     return config.styleWithShadow && Object.keys(config.styleWithShadow).length > 0
       ? { style: { ...config.styleWithShadow } }
       : {}

@@ -10,11 +10,19 @@ import { withEffectivePrimaryKey } from '@/domain/models/app/tables/record-id-se
 import { recordLanguageOrder } from '@/domain/models/app/tables/translatable-field-service'
 import { stampAiStatusKeys } from '../generators/ai-field-triggers'
 import {
+  isBtreeUniqueField,
+  isLiveUniqueField,
+  liveUniqueIndexName,
   LIVE_ROWS_PREDICATE,
   REFERENCED_KEY_COLUMNS,
+  tableConstraintPrefix,
   type TableWithReferencedKeys,
 } from '../sql/sql-key-constraints'
 import { stampPostgresColumnTypes } from '../sql/sql-postgres-column-types'
+import {
+  SHARED_UNIQUE_NAME_COLUMNS,
+  type TableWithSharedUniqueNames,
+} from '../sql/sql-shared-unique-names'
 import { stampRecordLanguages } from '../sql/sql-translatable-columns'
 import { UNIQUE_INDEXES, type TableWithUniqueIndexes } from '../sql/sql-unique-indexes'
 import type { App } from '@/domain/models/app'
@@ -197,7 +205,43 @@ const normalizeTopLevelUnique = (
  */
 export const applyUniqueDefaults = (tables: readonly Table[]): readonly Table[] => {
   const references = referencedKeysOf(tables)
-  return markReferencedKeyColumns(normalizeTopLevelUnique(tables, references), references)
+  return markSharedUniqueNames(
+    markReferencedKeyColumns(normalizeTopLevelUnique(tables, references), references)
+  )
+}
+
+/**
+ * The index name each single-field uniqueness of `table` derives, with whether
+ * it is a live-rows index (renameable) or a table-level constraint's.
+ */
+const uniqueNamesOf = (
+  table: Table
+): readonly { readonly field: string; readonly name: string; readonly live: boolean }[] =>
+  table.fields.filter(isBtreeUniqueField).map((field) => {
+    const live = isLiveUniqueField(table)(field)
+    const name = live
+      ? liveUniqueIndexName(table.name, field.name)
+      : `${tableConstraintPrefix(table.name)}_${field.name}_key`
+    return { field: field.name, name, live }
+  })
+
+/**
+ * Mark on each table the live-unique fields whose `<table>_<field>_key` another
+ * (table, field) pair of the app derives too (`SHARED_UNIQUE_NAME_COLUMNS`):
+ * such a field is built under `<table>__<field>_key`, so each of the two holds
+ * an index of its own whatever order the tables are declared or were built in.
+ */
+const markSharedUniqueNames = (tables: readonly Table[]): readonly Table[] => {
+  const derived = tables.flatMap(uniqueNamesOf)
+  const counts = Map.groupBy(derived, (entry) => entry.name)
+  return tables.map((t) => {
+    const columns = uniqueNamesOf(t)
+      .filter((entry) => entry.live && (counts.get(entry.name)?.length ?? 0) > 1)
+      .map((entry) => entry.field)
+    if (columns.length === 0) return t
+    const marked: TableWithSharedUniqueNames = { ...t, [SHARED_UNIQUE_NAME_COLUMNS]: columns }
+    return marked
+  })
 }
 
 /**

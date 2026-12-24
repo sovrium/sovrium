@@ -218,12 +218,26 @@ export const isSecondStorageKeySpelling = (
 export const CHAT_ATTACHMENT_KEY_PREFIX = 'ai-chat/'
 
 /**
- * Whether `key` names a chat attachment, in any spelling a storage host could
- * resolve to one — letter case and Unicode composition folded — so a bucket
- * route cannot be pointed at one under a second spelling.
+ * The prefix of every file attached to a comment. Such an object is served
+ * only by its comment's own route
+ * (`GET /api/tables/{table}/records/{record}/comments/{comment}/attachments/{id}`),
+ * to whoever may read the comment, never by a bucket route.
  */
-export const isChatAttachmentKey = (key: string): boolean =>
-  storageKeyCollisionForm(key, { caseInsensitive: true }).startsWith(CHAT_ATTACHMENT_KEY_PREFIX)
+export const COMMENT_ATTACHMENT_KEY_PREFIX = 'record-comments/'
+
+/**
+ * Whether `key` names a chat attachment or a comment's file, in any spelling a
+ * storage host could resolve to one — letter case and Unicode composition
+ * folded — so a bucket route, a signed link or an automation's file step
+ * cannot be pointed at one under a second spelling.
+ */
+export const isPrivateAttachmentKey = (key: string): boolean => {
+  const folded = storageKeyCollisionForm(key, { caseInsensitive: true })
+  return (
+    folded.startsWith(CHAT_ATTACHMENT_KEY_PREFIX) ||
+    folded.startsWith(COMMENT_ATTACHMENT_KEY_PREFIX)
+  )
+}
 
 /**
  * The order an object store lists its keys in: UTF-8 byte order, which is

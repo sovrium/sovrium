@@ -8,8 +8,10 @@
 import { defineLibraryEntry, type LibraryOperations } from '@/library/manifest/define'
 
 /**
- * The starter operation, byte-for-byte the one the generated HubSpot set
- * carries, so installing it again later is a no-op.
+ * The starter operation, written by hand: the library ships no generated
+ * HubSpot set, so this list is the provider's whole operation set and
+ * `library add hubspot/post-v3-objects-contacts` resolves here, a no-op once
+ * the connection is installed.
  */
 const OPERATIONS: LibraryOperations = [
   {
@@ -35,7 +37,7 @@ export const entry = defineLibraryEntry({
     'Authenticated calls to the HubSpot CRM API with the access token of a private app, starting with contact creation.',
   notes: [
     'Create a private app in HubSpot under Settings, Integrations, Private Apps, give it the CRM scopes your automations need (`crm.objects.contacts.write` for the operation installed here) and set its access token as the environment variable. HubSpot reads it as `Authorization: Bearer <token>`.',
-    'The connection ships with `post-v3-objects-contacts`: pass the contact fields in `properties` and an empty `associations` list when the contact is linked to nothing. Add other CRM endpoints with `sovrium library add hubspot/<operation>`.',
+    'The connection ships with `post-v3-objects-contacts`: pass the contact fields in `properties` and an empty `associations` list when the contact is linked to nothing. To call another CRM endpoint, add it yourself to the `operations` list of the connection, with the method, path and parameters HubSpot documents for it.',
   ],
   params: [],
   env: ['HUBSPOT_ACCESS_TOKEN'],

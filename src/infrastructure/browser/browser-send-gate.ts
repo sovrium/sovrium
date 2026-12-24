@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { isAllowedHost } from '@/domain/models/app/automations/actions/browser/browser-host-service'
 import type { BrowserSendGate } from '@/application/ports/services/browser-driver'
 
 /**
@@ -74,10 +75,29 @@ export const decideSend = (request: SendRequest, context: SendContext): SendDeci
 export interface TypedSince {
   readonly secret: number
   readonly plain: number
+  /** The hosts each credential typed belongs to, when it declares them. */
+  readonly hosts?: readonly (readonly string[])[]
 }
+
+/**
+ * Whether a send to `url` goes to a host every credential typed since belongs
+ * to: only there does a sign-in typed from credentials go out unapproved.
+ */
+export const sendsToCredentialHosts = (typed: TypedSince, url: string): boolean =>
+  (typed.hosts ?? []).every((hosts) => isAllowedHost(url, hosts))
 
 /**
  * Whether a gesture's sends flow without approval: every value the agent typed
  * came from `credentials`, and it typed at least one.
  */
 export const isExemptGesture = (typed: TypedSince): boolean => typed.secret > 0 && typed.plain === 0
+
+/**
+ * Whether a top-frame send is held. The page is then mid-way through a
+ * navigation nobody let go, and Chrome answers no script on it (measured: an
+ * evaluation still unanswered after six seconds), so a read or a cover that
+ * needs the page's own script cannot run until a person decides.
+ */
+export const holdsTopDocumentSend = (gate: {
+  readonly held: readonly { readonly topDocument: boolean }[]
+}): boolean => gate.held.some((send) => send.topDocument)

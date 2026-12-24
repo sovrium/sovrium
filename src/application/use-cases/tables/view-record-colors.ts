@@ -226,7 +226,9 @@ export const withViewColors = (
   const { colouring, extras, table, reader, clock } = input
   const rules = colouring.rules.map((rule) => ({
     ...rule,
-    when: viewFiltersForReader(rule.when, reader, clock, table.fields) as ViewColorRule['when'],
+    when: viewFiltersForReader(rule.when, reader, clock, {
+      fields: table.fields,
+    }) as ViewColorRule['when'],
   }))
   const matches = (condition: unknown, values: Readonly<Record<string, unknown>>) =>
     matchesViewFilter(condition, values, table.fields, 'postgres')

@@ -595,6 +595,11 @@ export default {
     'The architecture decision records this app declares, and what each one was about.',
   'admin.decisions.register.region': 'Decision register',
   'admin.decisions.provenance': 'Declared in your config file. Change it there and redeploy.',
+  'admin.glossary.heading': 'Glossary',
+  'admin.glossary.blurb':
+    'The words your app was taught and what each one means. The AI uses them when it changes your app.',
+  'admin.glossary.register.region': 'Glossary register',
+  'admin.glossary.provenance': 'Declared in your config file. Change it there and redeploy.',
   'admin.decisions.one.heading': 'Decision',
   'admin.decisions.one.blurb':
     'One record from the register: the situation, the choice, and what follows from it.',

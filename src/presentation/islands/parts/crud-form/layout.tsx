@@ -14,7 +14,6 @@ import { computeButtonDefaultClasses } from '@/presentation/design/button-defaul
 import {
   computeFieldClasses,
   computeFieldDescriptionClasses,
-  computeFieldErrorClasses,
   computeFieldGroupClasses,
   computeFieldLegendClasses,
   computeFieldLegendHeadingClasses,
@@ -24,9 +23,11 @@ import { fieldWidgetOf } from '@/presentation/design/field-type-behavior'
 import { recordLocked } from '@/presentation/design/locks-verdict'
 import { pendingControlProps } from '@/presentation/design/pending-state'
 import { renderPendingContent } from '@/presentation/design/spinner-mark'
+import { FieldErrorLine } from './field-error-line'
 import { LockReason } from './field-help-text'
 import { type FieldDef, type FormRecordBinding, labelOf, renderField } from './fields'
 import { FormLockNotice } from './form-lock-notice'
+import { useFormPart } from './form-part-context'
 import { LoadedLinkLists } from './loaded-link-lists'
 import { FormRegions } from './main-aside'
 import { columnSections, formAsideOf, type FormAsideLayout } from './main-aside-regions'
@@ -47,11 +48,7 @@ interface RenderProps {
   readonly values: Record<string, string>
   readonly onChange: (name: string, value: string) => void
   readonly fieldError?: { readonly field: string; readonly message: string }
-  /**
-   * The record this form edits, when it edits one. Only a `button` field reads
-   * it — an automation button needs a row to run against, and the button is
-   * drawn on that record (its `disabledWhen` verdict, its `visibleWhen`).
-   */
+  /** The record this form edits: what a `button` field runs against and is drawn on. */
   readonly binding?: FormRecordBinding
   /** The form's interface strings in the page language, keyed by catalogue key; English when absent. */
   readonly uiStrings?: Readonly<Record<string, string>> | undefined
@@ -120,14 +117,15 @@ function ClearControl(props: {
 const isInvalid = (field: FieldDef, props: RenderProps, invalidSet: Set<string>): boolean =>
   invalidSet.has(field.name) || props.fieldError?.field === field.name
 
-/**
- * A visible field, as shadcn/ui's `Field`: its label, control and description,
- * then — when a submit refused it — its error. `data-invalid` marks the whole
- * field so its ink turns destructive with the control's own `aria-invalid`.
- */
+/** The id of the line saying why a submit refused `field`, when one is drawn. */
+const errorIdOf = (field: FieldDef, props: RenderProps): string | undefined =>
+  props.fieldError?.field === field.name ? `${field.name}-field-error` : undefined
+
+/** A visible field as shadcn/ui's `Field`: label, control, help, then the error a submit drew. */
 function renderVisibleField(field: FieldDef, props: RenderProps, invalidSet: Set<string>) {
   const value = props.values[field.name] ?? ''
   const invalid = isInvalid(field, props, invalidSet)
+  const errorId = errorIdOf(field, props)
   return (
     <div
       key={field.name}
@@ -142,6 +140,7 @@ function renderVisibleField(field: FieldDef, props: RenderProps, invalidSet: Set
         ...{ value, values: props.values },
         onChange: props.onChange,
         invalid,
+        errorId,
         uiStrings: props.uiStrings,
         ...(props.binding === undefined ? {} : { binding: props.binding }),
       })}
@@ -160,15 +159,12 @@ function renderVisibleField(field: FieldDef, props: RenderProps, invalidSet: Set
           value="1"
         />
       )}
-      {props.fieldError?.field === field.name && (
-        <span
-          role="alert"
-          data-slot="field-error"
-          className={computeFieldErrorClasses()}
-          data-error={field.name}
-        >
-          {props.fieldError.message}
-        </span>
+      {errorId !== undefined && (
+        <FieldErrorLine
+          id={errorId}
+          field={field.name}
+          message={props.fieldError?.message}
+        />
       )}
     </div>
   )
@@ -291,6 +287,7 @@ function ErrorSummary(props: {
     <div
       data-error-summary
       role="alert"
+      className={useFormPart('summary')}
     >
       {labelOf(matchedField)}: {fieldError.message}
     </div>
@@ -310,7 +307,7 @@ function SubmitButton({
       type="submit"
       data-slot="button"
       data-crud-submit=""
-      className={computeButtonDefaultClasses()}
+      className={useFormPart('submit', computeButtonDefaultClasses())}
       disabled={locked || recordLocked(props.binding?.record) !== undefined}
       {...pendingControlProps(props.state.isPending)}
       {...(props.variant && { 'data-variant': props.variant })}

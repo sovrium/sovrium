@@ -15,6 +15,7 @@ import { buildEffectiveRoles } from '@/application/use-cases/tables/user-groups'
 import { parseJsonOr } from '@/domain/kernel/format/json-text'
 import { isSafeRedirectPath } from '@/domain/kernel/url/redirect-safety'
 import { successResponseSchema } from '@/domain/models/api/common'
+import { MAX_RECORDS_PER_BATCH_CHANGE } from '@/domain/models/api/tables/records'
 import {
   hasDeletePermissionForRoles,
   hasUpdatePermissionForRoles,
@@ -40,7 +41,7 @@ import {
 } from './record-update-guards'
 import { filterAllowedFieldsWithRole } from './record-update-permissions'
 import { getLinkReader } from './relationship-rules'
-import { enforceBulkMutationGate, guardForTable } from './row-level-guard'
+import { enforceBulkMutationGate, guardForTable, passesTableRoleGate } from './row-level-guard'
 import { maskUnreadableUniqueConflict, updatedWrite } from './unique-conflict-mask'
 import type { App } from '@/domain/models/app'
 import type { Context } from 'hono'
@@ -51,6 +52,26 @@ import type { Context } from 'hono'
 function parseJsonField<T>(value: unknown, fallback: T): T {
   if (typeof value !== 'string') return fallback
   return parseJsonOr(value, fallback) as T
+}
+
+/**
+ * A bulk change takes at most as many records as the batch update and delete
+ * take, counted as sent, and is refused whole before any record is read or
+ * locked. A caller the table refuses the change still gets its 404 first,
+ * whatever the count; a table without row-level rules refused her already.
+ */
+const refuseOverBatchCeiling = (input: {
+  readonly c: Context
+  readonly ids: readonly unknown[]
+  readonly table: Parameters<typeof passesTableRoleGate>[0]
+  readonly guard: Parameters<typeof passesTableRoleGate>[2] | undefined
+  readonly op: 'write' | 'delete'
+}): Response | undefined => {
+  const { c, ids, table, guard, op } = input
+  if (ids.length <= MAX_RECORDS_PER_BATCH_CHANGE) return undefined
+  if (guard && !passesTableRoleGate(table, op, guard)) return notFound(c)
+  const message = `Maximum ${MAX_RECORDS_PER_BATCH_CHANGE} records per batch`
+  return c.json({ success: false, message, code: 'BAD_REQUEST' }, 400)
 }
 
 /**
@@ -114,6 +135,8 @@ const formBulkDeleteResponse = (c: Context, app: App) =>
     if (ids.length === 0) {
       return c.json({ success: false, message: 'No records specified', code: 'BAD_REQUEST' }, 400)
     }
+    const overCeiling = refuseOverBatchCeiling({ c, ids, table, guard, op: 'delete' })
+    if (overCeiling) return overCeiling
 
     // Z-3 row-level scoping, then the caller's list of the table.
     const gateError = yield* refuseBulkDeleteRows({ c, app, table, session, tableName, ids, guard })
@@ -215,7 +238,7 @@ const resolveBulkUpdateFields = (input: {
 
 /**
  * The bulk-update REQUEST gates, in order: the table-level update permission
- * (403), the empty-target check (400), the per-field and per-value rules, then
+ * (404), the empty-target and record-count checks (400), the per-field and per-value rules, then
  * the Z-3 row-level gate over every targeted id (404) — which reads each row as
  * it will be written, so it runs on the resolved field map — and last the
  * computed-field refusal (400), so it names a column only to a caller both gates
@@ -261,6 +284,8 @@ const resolveBulkUpdateGates = (input: {
         c.json({ success: false, message: 'No records specified', code: 'BAD_REQUEST' }, 400)
       )
     }
+    const overCeiling = refuseOverBatchCeiling({ c, ids, table, guard, op: 'write' })
+    if (overCeiling) return refusedUpdate(overCeiling)
 
     // Per-FIELD and per-VALUE rules, after the table-level gate so an
     // unauthorized caller is refused before learning anything about the payload.

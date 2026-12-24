@@ -16,6 +16,7 @@ import {
 import { CrudFieldShell } from './crud-field-shell'
 import { attachmentFilenames } from './crud-form-attachment-names'
 import { renderButtonSkeleton } from './crud-form-button-skeleton'
+import { renderCheckboxSkeleton } from './crud-form-checkbox-skeleton'
 import { renderDateSkeleton, renderSelectSkeleton } from './crud-form-choice-skeletons'
 import { isMultiLineField, renderTextareaSkeleton } from './crud-form-textarea-skeleton'
 import {
@@ -37,7 +38,7 @@ export type SkeletonFieldDef = TypedColumnConfig & {
    * The author's `control` over a text column: drawn masked (`password`) or as
    * a multi-line box (`textarea`), the value still saved as the column's text.
    */
-  readonly control?: 'password' | 'textarea'
+  readonly control?: 'password' | 'textarea' | 'switch'
   /** Narrowed to the domain field-type union so the render dispatch is total. */
   readonly type: FieldType
   readonly required?: boolean
@@ -209,10 +210,9 @@ function renderDefaultSkeleton(field: SkeletonFieldDef): ReactElement {
  * box — the fall-through that made a `status` field render as a free-text
  * input and post a value its CHECK constraint rejects.
  *
- * `checkbox` deliberately renders as a plain input: the SSR skeleton is a
- * progressive-enhancement placeholder, and the island swaps in the richer
- * control on hydration. `textarea` goes through the same renderer, which draws
- * it as a real `<textarea>` so its line breaks survive.
+ * `checkbox` renders a real checkbox with a companion `false`, so a form posted
+ * with no script can untick it. `textarea` goes through the default renderer,
+ * which draws it as a real `<textarea>` so its line breaks survive.
  */
 const SKELETON_RENDERERS: Record<
   FieldWidget,
@@ -227,7 +227,7 @@ const SKELETON_RENDERERS: Record<
   'file-single': (field) => renderFileSkeleton(field, false),
   'file-multiple': (field) => renderFileSkeleton(field, true),
   textarea: renderDefaultSkeleton,
-  checkbox: renderDefaultSkeleton,
+  checkbox: (field) => renderCheckboxSkeleton(field, String(field.defaultValue ?? '')),
   text: renderDefaultSkeleton,
   email: renderDefaultSkeleton,
   url: renderDefaultSkeleton,
@@ -340,5 +340,6 @@ export function renderUpdateSkeletonField(
   if (field.type === 'multiple-attachments')
     return renderUpdateFileSkeleton(field, true, record[field.name])
   if (fieldWidgetOf(field.type) === 'date') return renderDateSkeleton(field, currentValue)
+  if (fieldWidgetOf(field.type) === 'checkbox') return renderCheckboxSkeleton(field, currentValue)
   return renderUpdateInputSkeleton(field, currentValue)
 }

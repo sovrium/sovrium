@@ -50,14 +50,18 @@ function buildSortParam(sort: readonly DataSort[] | undefined): string | undefin
 const requestRecords = (
   table: string,
   view: string | undefined,
-  query: Readonly<Record<string, string>>
+  query: Readonly<Record<string, string>>,
+  signal: AbortSignal
 ) =>
   view === undefined
-    ? apiClient.api.tables[':tableId'].records.$get({ param: { tableId: table }, query })
-    : viewsClient.api.tables[':tableId'].views[':viewId'].records.$get({
-        param: { tableId: table, viewId: view },
-        query,
-      })
+    ? apiClient.api.tables[':tableId'].records.$get(
+        { param: { tableId: table }, query },
+        { init: { signal } }
+      )
+    : viewsClient.api.tables[':tableId'].views[':viewId'].records.$get(
+        { param: { tableId: table, viewId: view }, query },
+        { init: { signal } }
+      )
 
 export interface ChartRecordsDataSource extends SharedFilterBindingConfig, LiveRefreshSource {
   readonly table: string
@@ -100,7 +104,7 @@ export function useChartRecords(dataSource: ChartRecordsDataSource | undefined) 
     queryKey,
     meta: figureReads(dataSource),
     enabled: Boolean(dataSource?.table) && shared.ready,
-    queryFn: async (): Promise<ChartFetchResult> => {
+    queryFn: async ({ signal }): Promise<ChartFetchResult> => {
       if (!dataSource?.table) return { records: [] }
 
       const query = {
@@ -111,7 +115,7 @@ export function useChartRecords(dataSource: ChartRecordsDataSource | undefined) 
         ...(filterParam && { filter: filterParam }),
       }
 
-      const res = await requestRecords(dataSource.table, dataSource.view, query)
+      const res = await requestRecords(dataSource.table, dataSource.view, query, signal)
 
       if (!res.ok) {
         const body = await res.text()

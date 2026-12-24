@@ -132,13 +132,14 @@ export function resolveInputDataRecordVars(
   return substituteRecordInInputData(inputData, record, substituteRecordVars)
 }
 
-/** The `data-on-<outcome>-message` / `-variant` pair one outcome's toast declares. */
+/** The `data-on-<outcome>-message` / `-title` / `-variant` attributes one outcome's toast declares. */
 export function outcomeToastAttributes(
   outcome: 'success' | 'error',
-  toast: { message?: string; variant?: string } | undefined
+  toast: { message?: string; title?: string; variant?: string } | undefined
 ): Record<string, string> {
   return {
     ...(toast?.message && { [`data-on-${outcome}-message`]: toast.message }),
+    ...(toast?.title && { [`data-on-${outcome}-title`]: toast.title }),
     ...(toast?.variant && { [`data-on-${outcome}-variant`]: toast.variant }),
   }
 }

@@ -6,6 +6,7 @@
  */
 
 import { withReaderConditions } from '@/application/use-cases/tables/list-filter-for-reader'
+import { filterShapeRefusal } from '@/domain/models/api/tables/list-parameter-bounds'
 import { isGuestSession } from '@/domain/models/app/auth/guest-session'
 import {
   describeUnknownRelativeDate,
@@ -33,6 +34,7 @@ import { requestEnv } from '@/presentation/api/runtime/request-env'
 import { validateFilterParam } from './field-permission-validation'
 import { parseFilterParameter } from './filter-parser'
 import { parseFormulaToFilter } from './formula-parser'
+import { boundRefusal } from './list-bounds-validation'
 import type { FilterStructure } from './row-level-read-helpers'
 import type { App } from '@/domain/models/app'
 import type { Context } from 'hono'
@@ -147,6 +149,9 @@ function parseRequestFilter(c: Context, app: App, tableName: string, param: stri
   const filterByFormula = param === 'filter' ? c.req.query('filterByFormula') : undefined
   if (!filterByFormula) return parseFilterInput(c, app, tableName, param)
   const parsedFormula = parseFormulaToFilter(filterByFormula)
+  // Its length was bounded before it was parsed; its conditions are counted here.
+  const overBound = parsedFormula && filterShapeRefusal('filterByFormula', parsedFormula)
+  if (overBound) return { error: true, response: boundRefusal(c, overBound) }
   return parsedFormula ? { error: false, value: parsedFormula } : { error: true }
 }
 

@@ -91,6 +91,7 @@ export const CALENDAR_DOM_CLASSES = {
   eventTimeClass: 'fc-event-time',
   eventTitleClass: 'fc-event-title',
   moreLinkClass: 'fc-more-link',
+  popoverClass: 'fc-popover',
   dayHeaderClass: (info) => join('fc-col-header-cell', !info.inPopover && dayState(info)),
   dayHeaderInnerClass: 'fc-col-header-cell-cushion',
   dayCellClass: (info) => join(!info.inPopover && 'fc-daygrid-day', dayState(info)),
@@ -114,9 +115,6 @@ export const CALENDAR_DOM_CLASSES = {
 /** A `text-*` utility that sets no colour: a size (with its line height), an alignment, a wrap, a shadow. */
 const TEXT_NOT_COLOUR =
   /^text-(?:(?:xs|sm|base|lg|[2-9]?xl)(?:\/\S+)?|left|center|right|justify|start|end|wrap|nowrap|balance|pretty|ellipsis|clip|shadow(?:-.*)?|\[\d.*\]|[[(]length:.*)$/
-/** A `bg-*` utility that sets no colour: an image, its size, position, repeat, clip or blend. */
-const BG_NOT_COLOUR =
-  /^bg-(?:fixed|local|scroll|clip-.*|origin-.*|blend-.*|repeat.*|no-repeat|auto|cover|contain|center|top.*|bottom.*|left.*|right.*|none|linear-.*|radial.*|conic.*|position-.*|size-.*|\[url\(.*|[[(](?:image|length|position|size):.*)$/
 const BORDER_SHAPE =
   /^border(?:-[xytrblse])?(?:-\d+|-\[[\d.]+[a-z]*\])?$|^border-(?:solid|dashed|dotted|double|none|hidden)$/
 const NOT_EDGE = /^border-(?:collapse|separate|spacing)/
@@ -129,17 +127,16 @@ const utilityOf = (token: string): string =>
 
 /**
  * The properties an `event` part's classes name, as the marks the theme
- * steps back on (`calendar-styles.ts`): `sv-event-fill` for a `bg-*`,
- * `sv-event-ink` for a text colour, `sv-event-edge` for a border width or
- * style, `sv-event-edge-ink` for a border colour. A property no class names
- * keeps the calendar's own drawing, so a border class leaves each event's
- * option fill and ink alone.
+ * steps back on (`calendar-styles.ts`): `sv-event-ink` for a text colour,
+ * `sv-event-edge` for a border width or style, `sv-event-edge-ink` for a
+ * border colour. A fill needs none: the ground is painted in a layer a `bg-*`
+ * utility outranks. A property no class names keeps the calendar's own
+ * drawing, so a border class leaves each event's option fill and ink alone.
  */
 export const eventPartMarks = (classes: string): string => {
   const utilities = classes.split(/\s+/).map(utilityOf)
   const edges = utilities.filter((u) => u.startsWith('border') && !NOT_EDGE.test(u))
   return join(
-    utilities.some((u) => u.startsWith('bg-') && !BG_NOT_COLOUR.test(u)) && 'sv-event-fill',
     utilities.some((u) => u.startsWith('text-') && !TEXT_NOT_COLOUR.test(u)) && 'sv-event-ink',
     edges.some((u) => BORDER_SHAPE.test(u)) && 'sv-event-edge',
     edges.some((u) => !BORDER_SHAPE.test(u)) && 'sv-event-edge-ink'

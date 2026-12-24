@@ -33,7 +33,6 @@ type PageBodyScriptsProps = {
   readonly page: Page
   readonly design: Design | undefined
   readonly languages: Languages | undefined
-  readonly direction: 'ltr' | 'rtl'
   readonly scripts: GroupedScripts
   readonly position: 'start' | 'end'
   /** Rendered-markdown frontmatter for `$frontmatter.*` resolution in i18n meta. */
@@ -82,14 +81,10 @@ function renderScripts(
 function LanguageSwitcherScripts({
   page,
   languages,
-  design,
-  direction,
   frontmatter,
 }: {
   readonly page: Page
   readonly languages: Languages
-  readonly design: Design | undefined
-  readonly direction: 'ltr' | 'rtl'
   readonly frontmatter?: Readonly<Record<string, string>>
 }): ReactElement {
   // Build enriched metadata with i18n translations for all languages
@@ -124,15 +119,6 @@ function LanguageSwitcherScripts({
         windowKey: 'APP_LANGUAGES',
         data: switcherConfig,
         reactKey: 'window-app-languages',
-      })}
-      {/* Expose design config with RTL-aware direction to window for testing/debugging */}
-      {renderWindowConfig({
-        windowKey: 'APP_THEME',
-        data: {
-          ...(design || {}),
-          direction: direction,
-        },
-        reactKey: 'window-app-theme',
       })}
       {/* External script file loaded only when needed (defer ensures DOM is ready) */}
       <ClientEntryScript path="/assets/language-switcher.js" />
@@ -181,10 +167,9 @@ function renderConditionalScripts(config: {
   readonly page: Page
   readonly design: Design | undefined
   readonly languages: Languages | undefined
-  readonly direction: 'ltr' | 'rtl'
   readonly frontmatter?: Readonly<Record<string, string>>
 }): ReactElement {
-  const { page, design, languages, direction, frontmatter } = config
+  const { page, design, languages, frontmatter } = config
   return (
     <>
       <ScrollAnimationScript
@@ -195,8 +180,6 @@ function renderConditionalScripts(config: {
         <LanguageSwitcherScripts
           page={page}
           languages={languages}
-          design={design}
-          direction={direction}
           frontmatter={frontmatter}
         />
       )}
@@ -245,8 +228,12 @@ const autoResizeScript = `!function(){function grow(el){el.style.height='auto';e
  * included, to the page's own address and land on an error page. Pressing
  * the disabled button does nothing, and a button elsewhere that submits the
  * form by selector does nothing either.
+ *
+ * A click on a control inside a clickable box (anything the keyboard reaches,
+ * a label, a summary, an island in a card that leads somewhere) is the
+ * control's: the box's own click is not run for it.
  */
-const clickScript = `!function(){var F=${CLICK_DESTINATION_SOURCE},FOCUSABLE='a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';function disclosures(){return document.querySelectorAll("[data-click-toggle-element][aria-controls]")}function syncDisclosures(){var ts=disclosures();for(var q=0;q<ts.length;q++){var g=document.getElementById(ts[q].getAttribute("aria-controls"));if(g)ts[q].setAttribute("aria-expanded",window.getComputedStyle(g).display==="none"||g.hidden?"false":"true")}}function closeDisclosure(){var a=document.activeElement,ts=disclosures();for(var q=0;q<ts.length;q++){var b=ts[q],g=document.getElementById(b.getAttribute("aria-controls"));if(g&&window.getComputedStyle(g).display!=="none"&&(a===b||g.contains(a))){g.style.display="none";b.setAttribute("aria-expanded","false");b.focus();return!0}}return!1}syncDisclosures();function openModal(id){window.__sovriumOpenModals=window.__sovriumOpenModals||{};window.__sovriumOpenModals[id]=true;var c=document.getElementById(id);if(!c)return;c.style.display="";var d=c.querySelector('[role="dialog"]');if(d){d.removeAttribute("hidden");d.setAttribute("aria-hidden","false");d.focus()}}document.addEventListener("click",function(t){var e=t.target.closest("[data-click-animation], [data-click-navigate], [data-click-open-url], [data-click-scroll-to], [data-click-toggle-element], [data-click-submit-form], [data-click-modal]");if(!e)return;var n=e.getAttribute("data-click-animation"),a=e.getAttribute("data-click-navigate"),c=e.getAttribute("data-click-open-url"),i=e.getAttribute("data-click-open-in-new-tab")==="true",o=e.getAttribute("data-click-scroll-to"),l=e.getAttribute("data-click-toggle-element"),r=e.getAttribute("data-click-submit-form"),m=e.getAttribute("data-click-modal"),s=F(c||a,location.href),d=!!c;if(m){openModal(m)}else if(r){var f=document.querySelector(r),b=f&&f.querySelector("[type=submit]");f&&"FORM"===f.tagName&&!(b&&b.disabled)&&f.requestSubmit()}else if(l){var g=document.querySelector(l);if(g){var h="none"===window.getComputedStyle(g).display;if(h&&g.getAttribute("role")==="dialog"){g.removeAttribute("hidden");g.removeAttribute("aria-hidden")}g.style.display=h?"":"none";if(e.hasAttribute("aria-controls")){e.setAttribute("aria-expanded",h?"true":"false");if(h&&g.getAttribute("role")==="dialog"){var ff=g.querySelector(FOCUSABLE);ff&&ff.focus()}}}}else if(o){var j=document.querySelector(o);j&&j.scrollIntoView({behavior:"smooth",block:"start"})}else if(n&&"none"!==n){var k="animate-click-"+n;if(e.classList.add(k),s){var done=!1;var cb=function(){done||(done=!0,e.classList.remove(k),d&&i?window.open(s,"_blank","noopener,noreferrer"):window.location.href=s)};e.addEventListener("animationend",cb,{once:!0});setTimeout(cb,300)}else{var cb2=function(){e.classList.remove(k)};e.addEventListener("animationend",cb2,{once:!0});setTimeout(cb2,300)}}else s&&(d&&i?window.open(s,"_blank","noopener,noreferrer"):window.location.href=s)});document.addEventListener("keydown",function(e){e.key==="Escape"&&closeDisclosure()})}();`
+const clickScript = `!function(){var F=${CLICK_DESTINATION_SOURCE},FOCUSABLE='a[href],button:not([disabled]),input:not([disabled]),select,textarea,[tabindex]:not([tabindex="-1"])';function disclosures(){return document.querySelectorAll("[data-click-toggle-element][aria-controls]")}function syncDisclosures(){var ts=disclosures();for(var q=0;q<ts.length;q++){var g=document.getElementById(ts[q].getAttribute("aria-controls"));if(g)ts[q].setAttribute("aria-expanded",window.getComputedStyle(g).display==="none"||g.hidden?"false":"true")}}function closeDisclosure(){var a=document.activeElement,ts=disclosures();for(var q=0;q<ts.length;q++){var b=ts[q],g=document.getElementById(b.getAttribute("aria-controls"));if(g&&window.getComputedStyle(g).display!=="none"&&(a===b||g.contains(a))){g.style.display="none";b.setAttribute("aria-expanded","false");b.focus();return!0}}return!1}syncDisclosures();function openModal(id){window.__sovriumOpenModals=window.__sovriumOpenModals||{};window.__sovriumOpenModals[id]=true;var c=document.getElementById(id);if(!c)return;c.style.display="";var d=c.querySelector('[role="dialog"]');if(d){d.removeAttribute("hidden");d.setAttribute("aria-hidden","false");d.focus()}}document.addEventListener("click",function(t){var e=t.target.closest("[data-click-animation],[data-click-navigate],[data-click-open-url],[data-click-scroll-to],[data-click-toggle-element],[data-click-submit-form],[data-click-modal]");if(!e)return;var x=t.target.closest(FOCUSABLE+",label,summary,[data-island]");if(x!==e&&e.contains(x))return;var G=function(k){return e.getAttribute("data-click-"+k)},n=G("animation"),a=G("navigate"),c=G("open-url"),i=G("open-in-new-tab")==="true",o=G("scroll-to"),l=G("toggle-element"),r=G("submit-form"),m=G("modal"),s=F(c||a,location.href),d=!!c;if(m){openModal(m)}else if(r){var f=document.querySelector(r),b=f&&f.querySelector("[type=submit]");f&&"FORM"===f.tagName&&!(b&&b.disabled)&&f.requestSubmit()}else if(l){var g=document.querySelector(l);if(g){var h="none"===window.getComputedStyle(g).display;if(h&&g.getAttribute("role")==="dialog"){g.removeAttribute("hidden");g.removeAttribute("aria-hidden")}g.style.display=h?"":"none";if(e.hasAttribute("aria-controls")){e.setAttribute("aria-expanded",h?"true":"false");if(h&&g.getAttribute("role")==="dialog"){var ff=g.querySelector(FOCUSABLE);ff&&ff.focus()}}}}else if(o){var j=document.querySelector(o);j&&j.scrollIntoView({behavior:"smooth",block:"start"})}else if(n&&"none"!==n){var k="animate-click-"+n;if(e.classList.add(k),s){var done=!1;var cb=function(){done||(done=!0,e.classList.remove(k),d&&i?window.open(s,"_blank","noopener,noreferrer"):window.location.href=s)};e.addEventListener("animationend",cb,{once:!0});setTimeout(cb,300)}else{var cb2=function(){e.classList.remove(k)};e.addEventListener("animationend",cb2,{once:!0});setTimeout(cb2,300)}}else s&&(d&&i?window.open(s,"_blank","noopener,noreferrer"):window.location.href=s)});document.addEventListener("keydown",function(e){e.key==="Escape"&&closeDisclosure()})}();`
 
 /**
  * Design-toggle runtime (SECURITY: Safe - static code, no user input).
@@ -310,16 +297,15 @@ function renderBodyEndScripts(config: {
   readonly page: Page
   readonly design: Design | undefined
   readonly languages: Languages | undefined
-  readonly direction: 'ltr' | 'rtl'
   readonly scripts: GroupedScripts
   readonly frontmatter?: Readonly<Record<string, string>>
   readonly lang?: string
 }): ReactElement {
-  const { page, design, languages, direction, scripts, frontmatter, lang } = config
+  const { page, design, languages, scripts, frontmatter, lang } = config
   return (
     <>
       {renderScripts(scripts.external.bodyEnd, scripts.inline.bodyEnd, 'body-end')}
-      {renderConditionalScripts({ page, design, languages, direction, frontmatter })}
+      {renderConditionalScripts({ page, design, languages, frontmatter })}
       {/* Render APP_CONFIG after inline scripts to merge with any existing values */}
       {page.scripts?.config &&
         renderWindowConfig({
@@ -372,7 +358,6 @@ export function PageBodyScripts({
   page,
   design,
   languages,
-  direction,
   scripts,
   position,
   frontmatter,
@@ -382,5 +367,5 @@ export function PageBodyScripts({
     return renderScripts(scripts.external.bodyStart, scripts.inline.bodyStart, 'body-start')
   }
 
-  return renderBodyEndScripts({ page, design, languages, direction, scripts, frontmatter, lang })
+  return renderBodyEndScripts({ page, design, languages, scripts, frontmatter, lang })
 }

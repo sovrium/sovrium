@@ -6,6 +6,7 @@
  */
 
 import { AI_CHAT_UI_STRINGS } from './interpreter-ui-strings-ai-chat'
+import { BUSY_PAGE_UI_STRINGS } from './interpreter-ui-strings-busy-page'
 import { CONSOLE_UI_STRINGS } from './interpreter-ui-strings-console'
 import { CONTROL_UI_STRINGS } from './interpreter-ui-strings-controls'
 import { FORM_SETTINGS_UI_STRINGS } from './interpreter-ui-strings-form-settings'
@@ -75,6 +76,16 @@ export const COMPONENT_UI_STRINGS: Readonly<Record<string, Readonly<Record<strin
     en: 'Records with a value in the configured date field will appear here.',
     fr: 'Les enregistrements ayant une valeur dans le champ de date configuré s’afficheront ici.',
   },
+  // ---- A timeline past the engine's bound: `{shown}` and `{total}` are numbers ----
+  'timeline.showing': {
+    en: 'Showing {shown} of {total} items',
+    fr: '{shown} éléments affichés sur {total}',
+  },
+  /** Added to the line when the page offers a filter or a search. */
+  'timeline.narrow': {
+    en: 'Narrow the filter to see the rest.',
+    fr: 'Affinez le filtre pour voir les autres.',
+  },
   // ---- A Gantt timeline's words for a screen reader: `{lane}` names a swimlane ----
   'timeline.summary': { en: 'Summary', fr: 'Synthèse' },
   'timeline.summaryOf': { en: 'Summary, {lane}', fr: 'Synthèse, {lane}' },
@@ -128,6 +139,19 @@ export const COMPONENT_UI_STRINGS: Readonly<Record<string, Readonly<Record<strin
   'graph.group': { en: 'Group', fr: 'Groupe' },
   'graph.detail': { en: 'Detail', fr: 'Détail' },
   'graph.reaches': { en: 'Reaches', fr: 'Atteint' },
+
+  // ---- A destructive bulk action with no question of its own: `{action}` is its label ----
+  'datatable.bulkConfirm': {
+    en: '{action} on {count} records?',
+    fr: '{action} sur {count} enregistrements ?',
+  },
+
+  // ---- A two-thumb slider: each thumb named by the slider's `{label}` and its end ----
+  'slider.minimum': { en: '{label}, minimum', fr: '{label}, minimum' },
+  'slider.maximum': { en: '{label}, maximum', fr: '{label}, maximum' },
+
+  // ---- A popover whose first child is not a button: its trigger's word ----
+  'popover.open': { en: 'Open', fr: 'Ouvrir' },
 
   // ---- File upload: the button with no `label`, the drop zone, its limits and refusals ----
   'fileUpload.button': { en: 'Upload file', fr: 'Envoyer un fichier' },
@@ -257,6 +281,7 @@ export const COMPONENT_UI_STRINGS: Readonly<Record<string, Readonly<Record<strin
   /** A conversation's line naming someone writing in it, until they send or stop. */
   'conversation.typing': { en: '{name} is typing', fr: '{name} est en train d’écrire' },
   ...AI_CHAT_UI_STRINGS,
+  ...BUSY_PAGE_UI_STRINGS,
   ...CONTROL_UI_STRINGS,
   ...CONSOLE_UI_STRINGS,
   ...FORM_SETTINGS_UI_STRINGS,

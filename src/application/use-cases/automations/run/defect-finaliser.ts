@@ -34,8 +34,9 @@ import {
 import { describeKeptFailure } from '@/infrastructure/logging/internal-error-report'
 import { logError } from '@/infrastructure/logging/logger'
 import { finaliseRun } from './run-persistence'
+import { rollBackClosedRuns } from './settle-write-journal'
 import type { TriggerData } from '../resolve-trigger-data'
-import type { ExecuteAutomationRunInput } from './types'
+import type { ExecuteAutomationRunInput, ExecutedStep } from './types'
 
 /** What the guard needs to close a run the normal path did not. */
 export interface AdmittedRun {
@@ -55,6 +56,8 @@ export interface AdmittedRun {
   >
   /** Set to `true` by `finaliseAndRelease` once the run's row is finalised. */
   readonly finalised: Ref.Ref<boolean>
+  /** The steps the run settled so far (`runActionsWithTimeout`): the closed run keeps them. */
+  readonly stepsSoFar?: Ref.Ref<readonly ExecutedStep[]>
 }
 
 /**
@@ -86,7 +89,18 @@ const recordDefect = (
     Effect.ignore
   )
 
-/** Close an abandoned run as `failed`. Its slot and canceller go back with the run's scope. */
+/**
+ * Close an abandoned run as `failed`, with the steps it settled. Its slot and canceller
+ * go back with the run's scope.
+ *
+ * Its journal is settled BEFORE its row is closed, never after: a run read as ended has
+ * nothing left to undo. Cut at any instant (a stop's deadline, a SIGKILL, a crash), the run
+ * is either still `running` and held, so the road that closes a run its server left (the
+ * lapse of its hold, the next boot, the stuck-run sweep) closes it and undoes what is left,
+ * or already closed with its journal settled. Each write is undone with the deletion of its
+ * entry in one transaction (`undo-run-writes.ts`), so an undo cut half-way resumes with the
+ * entries it had not reached, and undoes none twice.
+ */
 const closeAbandonedRun = (
   run: AdmittedRun,
   cause: Cause.Cause<unknown>
@@ -104,6 +118,15 @@ const closeAbandonedRun = (
         : `[automation] run ${run.runId} of "${run.name}" stopped with an internal error; closing it as failed`,
       Cause.squash(cause)
     )
+    // Its journal is settled as the restart sweep settles an interrupted run's: undone while
+    // its automation says `onFailure: rollback`, forgotten otherwise; its last journaled write
+    // lands first, even one made on a fiber of its own (a code step's `context.actions`).
+    const unsettled = yield* rollBackClosedRuns(run.source.app, [
+      { id: run.runId, automationName: run.name },
+    ])
+    // A journal that could not be settled (logged there) is left with its run under way:
+    // the road of a server that is gone closes it, never this guard with writes left to undo.
+    if (unsettled.length > 0) return
     yield* finaliseRun({
       runId: run.runId,
       automationId: run.automationId,
@@ -112,7 +135,7 @@ const closeAbandonedRun = (
       triggerData: run.triggerData,
       startedAt: run.admittedAt,
       finishedAt: new Date(),
-      steps: [],
+      steps: run.stepsSoFar === undefined ? [] : yield* Ref.get(run.stepsSoFar),
       userId: run.userId,
       ...(run.startedByHand === true ? { startedByHand: true } : {}),
       ...(run.startedAsGuest === true ? { startedAsGuest: true } : {}),

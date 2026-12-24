@@ -16,9 +16,10 @@ import { quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
 import { readsOnlyStoredColumns } from '@/domain/models/app/tables/lookup-cycle-validation'
 import {
-  generateReverseLookupExpression,
-  generateManyToManyLookupExpression,
   generateForwardLookupExpression,
+  manyToManyLookupValue,
+  reverseLookupValue,
+  type RelatedRead,
 } from './lookup-expressions'
 import { getPhysicalTableName, type LookupFieldInput } from './lookup-field-kinds'
 import { resolveForeignKeyColumn } from './lookup-foreign-key'
@@ -106,36 +107,6 @@ export type LookupContext = {
   readonly allTables: readonly Table[]
 }
 
-/**
- * A lookup through a one-to-many link of its own table: the related rows hold
- * this row's key, the same key a count or a rollup over the link reads
- * (`resolveForeignKeyColumn`), so it is read as a reverse lookup on that key.
- */
-const generateOneToManyLookupExpression = (
-  lookupField: LookupFieldInput,
-  relationshipFieldDef: Fields[number] & { relatedTable: string },
-  context: LookupContext
-): string => {
-  const { relatedTable } = relationshipFieldDef
-  return generateReverseLookupExpression({
-    lookupName: lookupField.name,
-    relationshipField: resolveForeignKeyColumn(
-      relationshipFieldDef as Readonly<Record<string, unknown>>,
-      lookupField.relationshipField,
-      context.parentTableName,
-      context.allTables
-    ),
-    relatedField: lookupField.relatedField,
-    relatedTable,
-    relatedRelation: relationFor(relatedTable, context.actualTableName, {
-      field: lookupField,
-      allTables: context.allTables,
-    }),
-    filters: lookupField.filters,
-    ...context,
-  })
-}
-
 /** A lookup through a link to ONE record: a key column of this table. */
 const generateManyToOneLookupExpression = (
   lookupField: LookupFieldInput,
@@ -163,53 +134,114 @@ const generateManyToOneLookupExpression = (
   })
 }
 
+/**
+ * The road a lookup's link takes, and the related table at its end: the
+ * related table's link back (`reverse`), a junction (`many-to-many`), the key
+ * a related row holds back (`one-to-many`), or a key column of this table
+ * (`many-to-one`). `undefined` when the relationship names no table.
+ */
+export type LookupLink =
+  | { readonly kind: 'reverse'; readonly relatedTable: string }
+  | {
+      readonly kind: 'many-to-many' | 'one-to-many' | 'many-to-one'
+      readonly relatedTable: string
+      readonly relationshipFieldDef: Fields[number] & { relatedTable: string }
+    }
+
+export const lookupLinkOf = (
+  lookupField: LookupFieldInput,
+  context: Pick<LookupContext, 'allFields' | 'actualTableName' | 'allTables'>
+): LookupLink | undefined => {
+  const relationshipFieldDef = context.allFields.find(
+    (f) => f.name === lookupField.relationshipField
+  )
+  // Reverse lookup (relationship field not in current table)
+  if (!relationshipFieldDef || relationshipFieldDef.type !== 'relationship') {
+    const relatedTable =
+      findReverseLookupTable(
+        lookupField.relationshipField,
+        context.actualTableName,
+        context.allTables
+      ) ?? context.actualTableName
+    return { kind: 'reverse', relatedTable }
+  }
+  if (!hasRelatedTable(relationshipFieldDef)) return undefined
+  const kind = isManyToMany(relationshipFieldDef)
+    ? 'many-to-many'
+    : isOneToMany(relationshipFieldDef)
+      ? 'one-to-many'
+      : 'many-to-one'
+  return { kind, relatedTable: relationshipFieldDef.relatedTable, relationshipFieldDef }
+}
+
+/**
+ * A reverse, one-to-many or many-to-many lookup's value, without its column
+ * alias, read over `relatedRelation` (the related table's view or base
+ * table) under `over`'s alias and value when given. `undefined` for a lookup
+ * through a key column of this table, which the caller reads.
+ */
+export const lookupListValue = (
+  lookupField: LookupFieldInput,
+  context: LookupContext,
+  link: LookupLink,
+  over: RelatedRead & { readonly relatedRelation: string }
+): string | undefined => {
+  const { name: lookupName, relationshipField, relatedField, filters } = lookupField
+  if (link.kind === 'reverse') {
+    return reverseLookupValue({
+      lookupName,
+      relationshipField,
+      relatedField,
+      relatedTable: link.relatedTable,
+      filters,
+      ...context,
+      ...over,
+    })
+  }
+  if (link.kind === 'many-to-many') {
+    return manyToManyLookupValue({
+      lookupName,
+      relatedTable: link.relatedTable,
+      relationshipField,
+      relatedField,
+      filters,
+      ...context,
+      ...over,
+    })
+  }
+  if (link.kind === 'one-to-many') {
+    return reverseLookupValue({
+      lookupName,
+      relationshipField: resolveForeignKeyColumn(
+        link.relationshipFieldDef as Readonly<Record<string, unknown>>,
+        relationshipField,
+        context.parentTableName,
+        context.allTables
+      ),
+      relatedField,
+      relatedTable: link.relatedTable,
+      filters,
+      ...context,
+      ...over,
+    })
+  }
+  return undefined
+}
+
 /** Generate lookup column expression for forward, reverse, and many-to-many lookups */
 export const generateLookupExpression = (
   lookupField: LookupFieldInput,
   context: LookupContext
 ): string => {
-  const { allFields, actualTableName, allTables } = context
-  const { name: lookupName, relationshipField, relatedField, filters } = lookupField
-  const relationshipFieldDef = allFields.find((f) => f.name === relationshipField)
-  const read = { field: lookupField, allTables }
-
-  // Reverse lookup (relationship field not in current table)
-  if (!relationshipFieldDef || relationshipFieldDef.type !== 'relationship') {
-    const relatedTable =
-      findReverseLookupTable(relationshipField, actualTableName, allTables) ?? actualTableName
-    return generateReverseLookupExpression({
-      lookupName,
-      relationshipField,
-      relatedField,
-      relatedTable,
-      relatedRelation: relationFor(relatedTable, actualTableName, read),
-      filters,
-      ...context,
-    })
-  }
-
-  // Many-to-many lookup (via junction table)
-  if (isManyToMany(relationshipFieldDef)) {
-    return generateManyToManyLookupExpression({
-      lookupName,
-      relatedTable: relationshipFieldDef.relatedTable,
-      relationshipField,
-      relatedRelation: relationFor(relationshipFieldDef.relatedTable, actualTableName, read),
-      relatedField,
-      filters,
-      ...context,
-    })
-  }
-
-  if (isOneToMany(relationshipFieldDef)) {
-    return generateOneToManyLookupExpression(lookupField, relationshipFieldDef, context)
-  }
-
-  // Forward lookup (many-to-one)
-  if (hasRelatedTable(relationshipFieldDef)) {
-    return generateManyToOneLookupExpression(lookupField, relationshipFieldDef, context)
-  }
-
+  const link = lookupLinkOf(lookupField, context)
   // Fallback: NULL if relationship is invalid
-  return `NULL AS ${lookupName}`
+  if (link === undefined) return `NULL AS ${lookupField.name}`
+  if (link.kind === 'many-to-one') {
+    return generateManyToOneLookupExpression(lookupField, link.relationshipFieldDef, context)
+  }
+  const relatedRelation = relationFor(link.relatedTable, context.actualTableName, {
+    field: lookupField,
+    allTables: context.allTables,
+  })
+  return `${lookupListValue(lookupField, context, link, { relatedRelation }) ?? 'NULL'} AS ${lookupField.name}`
 }

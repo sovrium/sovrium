@@ -19,6 +19,11 @@ import type { changeEmailMailers } from './change-email-email-handler'
 import type { createEmailHandlers } from './email-handlers'
 import type { Auth } from '@/domain/models/app/auth'
 
+/** Mails the owner of an address someone signed up with while it already has an account. */
+export type ExistingSignUpNotice = (account: {
+  readonly user: Readonly<Record<string, unknown>>
+}) => Promise<void>
+
 /**
  * Build email and password configuration from auth config
  */
@@ -26,7 +31,12 @@ export function buildEmailAndPasswordConfig(
   authConfig: Auth | undefined,
   handlers: Readonly<ReturnType<typeof createEmailHandlers>>,
   hookContext?: AuthHookContext,
-  apiKeys: { readonly revoke?: (userId: string) => Promise<unknown> } = {}
+  extras: {
+    /** Revokes the account's API keys on a reset. */
+    readonly revoke?: (userId: string) => Promise<unknown>
+    /** Mails the owner of an address someone signed up with. */
+    readonly existingSignUp?: ExistingSignUpNotice
+  } = {}
 ) {
   // On by default beside a federated provider, which links accounts by address.
   const requireEmailVerification = resolveRequireEmailVerification(authConfig)
@@ -42,10 +52,16 @@ export function buildEmailAndPasswordConfig(
     minPasswordLength: policy.minLength,
     maxPasswordLength: policy.maxLength,
     disableSignUp: !isSignUpOpen(authConfig),
+    // Where addresses are verified, a sign-up with a registered address is
+    // answered as a new one is, and its owner is mailed that someone tried.
+    // Without verification the sign-up says the address is taken (422).
+    ...(requireEmailVerification && extras.existingSignUp !== undefined
+      ? { onExistingUserSignUp: extras.existingSignUp }
+      : {}),
     // Ends the account's OAuth client connections and API keys, then fires the
     // `passwordReset` automations, once a reset has stood.
     onPasswordReset: revokingApiKeysOnReset(
-      apiKeys.revoke,
+      extras.revoke,
       endingOAuthConnectionsOnReset(hookContext?.policies, passwordResetDispatcher(hookContext))
     ),
   }

@@ -42,7 +42,8 @@ export const automationDefinitions = systemTable(
       .$defaultFn(() => new Date())
       .$onUpdate(() => new Date()),
   },
-  (table) => [index('automation_definitions_name_idx').on(table.name)]
+  // One row per automation name: simultaneous first runs insert, and all but one find it.
+  (table) => [uniqueIndex('automation_definitions_name_uidx').on(table.name)]
 )
 
 /**
@@ -212,6 +213,13 @@ export const automationRuns = systemTable(
      */
     writeMark: text('write_mark', { mode: 'json' }),
     /**
+     * While the run is queued or running: the server running it, and until when
+     * it holds it (renewed while it runs). One server runs a SQLite database, so
+     * the sweeps read neither; the columns keep the one shape of both engines.
+     */
+    ownerServer: text('owner_server'),
+    leaseUntil: integer('lease_until', { mode: 'timestamp_ms' }),
+    /**
      * On a read model's kept failure only: what kind of failure it was in which
      * hour (`<kind>|<YYYY-MM-DDTHH>`), unique per read model, so a repeat of it
      * adds to `occurrences` instead of keeping a run of its own. NULL on every
@@ -241,6 +249,8 @@ export const automationRuns = systemTable(
     // retention sweep pages through the held runs oldest first.
     index('automation_runs_automationId_createdAt_idx').on(table.automationId, table.createdAt),
     index('automation_runs_status_createdAt_idx').on(table.status, table.createdAt),
+    // An automation's runs under way, counted per automation.
+    index('automation_runs_automationId_status_idx').on(table.automationId, table.status),
     // A read model's failure of one kind is kept once per hour, whatever the concurrency.
     uniqueIndex('automation_runs_automationId_failureKey_idx').on(
       table.automationId,
@@ -281,7 +291,8 @@ export const automationRunSteps = systemTable(
      * agent's tool calls named. NULL for every other step.
      */
     reads: text('reads', { mode: 'json' }),
-    /** A path or loop step's paths or items, each with the steps run inside, masked. */
+    // A path or loop step's paths or items, each with the steps run inside, masked;
+    // for a retried step, what each attempt shows its run's starter (`attemptClientErrors`).
     nested: text('nested', { mode: 'json' }),
     /**
      * The step's error as a reader who does not read every run is shown it,

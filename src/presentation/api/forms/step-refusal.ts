@@ -34,6 +34,7 @@ import {
   isFieldRequired,
   isFieldVisible,
 } from '@/domain/models/app/forms/form-field-helpers'
+import { readRequestQuery } from '@/presentation/api/runtime/request-query'
 import { resolveFormOptionVisitor, type FormRequestSession } from './access-gate'
 import type { App } from '@/domain/models/app'
 import type { Form, FormField } from '@/domain/models/app/forms'
@@ -171,7 +172,7 @@ export const stepRefusalOf = (
   Effect.gen(function* () {
     const { app, session } = request
     const { body, starting } = yield* stepAnswersOf({
-      ...{ app, form: shown, merged: step.merged, query: c.req.query(), session },
+      ...{ app, form: shown, merged: step.merged, query: readRequestQuery(c), session },
     })
     const reader = { app, lang: c.req.query('lang'), starting }
     return yield* checkRepeatRows(reader, shown, body, { groups: new Set(step.fields) }).pipe(

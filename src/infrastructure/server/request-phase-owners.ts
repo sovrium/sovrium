@@ -25,6 +25,8 @@
  */
 
 import { parsePositiveIntEnv } from '@/domain/models/process-env/positive-int-env'
+import { busyPageSpeakerOf } from '@/infrastructure/server/busy-page'
+import type { BusyPageSpeaker } from '@/domain/models/app/languages/busy-page-words-service'
 
 /** The phase of a request a route bounds itself, in the guard's place. */
 export type OwnedPhase =
@@ -57,15 +59,45 @@ export const requestPhaseOwnerOf = (app: object): RequestPhaseOwner | undefined 
   phaseOwners.get(app)
 
 /**
+ * Whether a request reaches a route that writes its body to storage or a spool
+ * as it arrives, refusing it there (a cap, the quota): such a body takes its
+ * turn on arrival rather than being read ahead of its turn
+ * (`request-body-arrival.ts`), or a refusal would wait for the whole body.
+ */
+export type StreamedBodyRoute = (
+  method: string,
+  path: string,
+  contentType: string | undefined
+) => boolean
+
+const streamedBodyRoutes = new WeakMap<object, StreamedBodyRoute>()
+
+/** Declare on `app` the routes that stream their body; `app` is returned as is. */
+export const declareStreamedBodyRoute = <A extends object>(app: A, route: StreamedBodyRoute): A => {
+  streamedBodyRoutes.set(app, route)
+  return app
+}
+
+/** The routes that stream their body on `app`, or `undefined` when it declared none. */
+export const streamedBodyRouteOf = (app: object): StreamedBodyRoute | undefined =>
+  streamedBodyRoutes.get(app)
+
+/**
  * What a listener serving `app` bounds every request by: the routes that own a
  * phase, and the body ceiling, `API_TIMEOUT_MS`, read here for every request so
- * no route can forget it.
+ * no route can forget it; and how the busy page it answers a page load with in
+ * the app's place picks its words.
  */
 export const listenerDeadlinesOf = (
   app: object
-): { readonly owner: RequestPhaseOwner | undefined; readonly bodyCeilingMs: number } => ({
+): {
+  readonly owner: RequestPhaseOwner | undefined
+  readonly bodyCeilingMs: number
+  readonly speaker: BusyPageSpeaker | undefined
+} => ({
   owner: requestPhaseOwnerOf(app),
   bodyCeilingMs: parsePositiveIntEnv(process.env['API_TIMEOUT_MS']) ?? 30_000,
+  speaker: busyPageSpeakerOf(app),
 })
 
 /** What the guard hands the handler it runs. */
@@ -85,16 +117,20 @@ export interface GuardedHandoff {
    * state of the body, decides it, whichever of the two timers ran first.
    */
   readonly claimApiDeadline: () => boolean
+  /** When the request arrived (`Date.now()`): what the guard counts a silent request from. */
+  readonly arrivedAt: number
 }
 
 /**
  * What the guard puts in the env of the app it runs: `idleCut`, its cut, read
- * by the upload routes (`upload-body.ts`), and `claimApiDeadline`, asked by the
- * `/api/*` deadline (`request-guards.ts`).
+ * by the upload routes (`upload-body.ts`), `claimApiDeadline`, asked by the
+ * `/api/*` deadline (`request-guards.ts`), and `arrivedAt`, from which a page
+ * counts its wait for its reads (`statement-abandonment.ts`).
  */
 export const guardedAppEnvOf = (handoff: GuardedHandoff) => ({
   idleCut: handoff.cutSignal,
   claimApiDeadline: handoff.claimApiDeadline,
+  arrivedAt: handoff.arrivedAt,
 })
 
 /**
@@ -108,4 +144,16 @@ export type BodyState = 'none' | 'arriving' | 'received' | 'over'
 export const routeGoverns = (owned: OwnedPhase | undefined, body: BodyState): boolean => {
   if (owned === undefined) return false
   return owned.phase === 'body' ? body === 'arriving' : body !== 'arriving'
+}
+
+/** The guard's cut in the env of a request it runs (`idleCut`), or `undefined` when none runs it. */
+export const idleCutOf = (c: { readonly env: unknown }): AbortSignal | undefined => {
+  const env = c.env as { readonly idleCut?: unknown } | undefined
+  return env?.idleCut instanceof AbortSignal ? env.idleCut : undefined
+}
+
+/** When a request the guard runs arrived (`arrivedAt`), or `undefined` when none runs it. */
+export const requestArrivedAtOf = (c: { readonly env: unknown }): number | undefined => {
+  const env = c.env as { readonly arrivedAt?: unknown } | undefined
+  return typeof env?.arrivedAt === 'number' ? env.arrivedAt : undefined
 }

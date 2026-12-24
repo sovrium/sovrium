@@ -20,6 +20,15 @@ export const isIntervalDurationConversion = (
   field.type === 'duration' && normalizedExisting === 'interval' && normalizedTarget === 'integer'
 
 /**
+ * The expression turning a legacy `INTERVAL` duration into whole seconds:
+ * PostgreSQL has no cast from `interval` to `integer`, so the value goes
+ * through its epoch, rounded to the whole second. Shared by the in-place
+ * `ALTER COLUMN … TYPE` and the copy of a table rebuild.
+ */
+export const intervalSecondsExpression = (columnName: string): string =>
+  `ROUND(EXTRACT(EPOCH FROM ${columnName}))::INTEGER`
+
+/**
  * The subcommands turning a legacy `INTERVAL` duration column into seconds.
  *
  * PostgreSQL has no cast from `interval` to `integer`, so the value goes
@@ -37,7 +46,7 @@ export const intervalDurationSubcommands = (field: Fields[number], columnName: s
       : ''
   return (
     `ALTER COLUMN ${columnName} DROP DEFAULT, ` +
-    `ALTER COLUMN ${columnName} TYPE INTEGER USING ROUND(EXTRACT(EPOCH FROM ${columnName}))::INTEGER` +
+    `ALTER COLUMN ${columnName} TYPE INTEGER USING ${intervalSecondsExpression(columnName)}` +
     restoreDefault
   )
 }

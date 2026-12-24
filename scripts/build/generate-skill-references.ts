@@ -193,8 +193,9 @@ export const cliVerbRows = (
     if (verb !== undefined) {
       purposes.set(verb, [...(purposes.get(verb) ?? []), purpose])
       synopses.set(verb, [...(synopses.get(verb) ?? []), first])
-    } else if (option !== undefined) {
-      // `help` and `version` dispatch but appear only as the flags they alias.
+    } else if (option !== undefined && !synopses.has(option)) {
+      // `help` and `version` dispatch but appear only as the flags they alias;
+      // a flag spelled like a verb (`--check`, `check`) never overwrites the verb's row.
       purposes.set(option, [purpose])
       synopses.set(option, [`sovrium ${option}`])
     }

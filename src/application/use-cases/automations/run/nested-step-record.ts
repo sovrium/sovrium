@@ -14,10 +14,12 @@
  * items in order, each with the steps executed inside — and those nest further
  * when one is itself a path or a loop. Every value in it was masked when its
  * step record was built (`step-record.ts#buildStep`), exactly as a top-level
- * step's are.
+ * step's are. The same column keeps, beside that tree, what each attempt of a
+ * retried step shows a reader who does not read every run.
  */
 
 import { toApiStepStatus } from './run-status'
+import type { AttemptClientErrorsField } from './client-error'
 import type { ExecutedStep } from './types'
 
 /** One log entry, as a step record keeps it. */
@@ -85,6 +87,14 @@ export const storedNestedOf = (step: ExecutedStep): StoredNested => ({
         })),
       }),
 })
+
+/**
+ * What a step's row keeps of its attempts beside the tree: the error each one
+ * shows a reader who does not read every run (`client-error.ts`). Only a
+ * top-level step runs under a retry policy, so no stored nested step has any.
+ */
+export const storedAttemptErrorsOf = (step: AttemptClientErrorsField): AttemptClientErrorsField =>
+  step.attemptClientErrors === undefined ? {} : { attemptClientErrors: step.attemptClientErrors }
 
 // ─── Reading a stored tree back ──────────────────────────────────────────────
 
@@ -169,6 +179,18 @@ export const readStoredNested = (value: unknown): StoredNested => {
     ...(paths === undefined ? {} : { paths }),
     ...(iterations === undefined ? {} : { iterations }),
   }
+}
+
+/** The client errors of a step's attempts, from its row's `nested` column: none when it kept none. */
+export const readStoredAttemptErrors = (value: unknown): AttemptClientErrorsField => {
+  const shown = asRecord(value)?.['attemptClientErrors']
+  return Array.isArray(shown)
+    ? {
+        attemptClientErrors: shown.map((error: unknown) =>
+          typeof error === 'string' ? error : null
+        ),
+      }
+    : {}
 }
 
 /** The engine status of a stored step. */

@@ -28,6 +28,7 @@ import { dispatch } from '../runtime/event-bus'
 import { isNumericFieldType } from '../runtime/field-value-coercion'
 import { InlineConfirmDialog } from '../runtime/inline-confirm-dialog'
 import { ScaledWord } from '../runtime/scaled-word'
+import { sheetTabParam } from './record-drawer-address'
 import { SHEET_ICON_CONTROL_CLASS, useHeaderActionsSlot } from './record-drawer-header-slot'
 import { toFormValue } from './record-drawer-values'
 import type { RecordDrawerField } from './record-drawer-field'
@@ -38,10 +39,11 @@ const MENU_CLASS =
   'border-border bg-popover absolute top-full right-0 z-50 mt-1 flex min-w-40 flex-col rounded-md border p-1 shadow-md'
 const ITEM_CLASS = 'text-foreground hover:bg-muted rounded px-2 py-1.5 text-left text-sm'
 
-/** The record's own address: this page with `?record=<id>`. */
+/** The record's own address: this page with `?record=<id>`, the page's own parameters kept. */
 const recordAddress = (recordId: string): string => {
   const params = new URLSearchParams(window.location.search)
-  const kept = [...params].filter(([name]) => !['record', 'drawer', 'tab'].includes(name))
+  const dropped = new Set(['record', 'drawer', sheetTabParam()])
+  const kept = [...params].filter(([name]) => !dropped.has(name))
   const query = new URLSearchParams([['record', recordId], ...kept]).toString()
   return `${window.location.origin}${window.location.pathname}?${query}`
 }

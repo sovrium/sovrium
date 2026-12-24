@@ -33,6 +33,10 @@ export const readKeyOfAddress = (address: string): string => {
  * time, so a seeded answer is never older than what a read would have shown.
  */
 
+/** What `page-write-state.ts` keeps under the global key `name`, read without loading it. */
+const shared = <T>(name: string): T | undefined =>
+  (globalThis as typeof globalThis & Record<symbol, T | undefined>)[Symbol.for(name)]
+
 /**
  * How many writes this page has sent: the size of the page's own mutation ids,
  * kept by `page-write-state.ts` under a global key. Read through that key, not
@@ -40,9 +44,7 @@ export const readKeyOfAddress = (address: string): string => {
  * write runtime's state module with it.
  */
 const ownWriteCount = (): number =>
-  (globalThis as typeof globalThis & Record<symbol, ReadonlyMap<string, unknown> | undefined>)[
-    Symbol.for('sovrium-own-writes')
-  ]?.size ?? 0
+  shared<ReadonlyMap<string, unknown>>('sovrium-own-writes')?.size ?? 0
 
 const BLOCK_ID = 'sovrium-page-data'
 
@@ -105,8 +107,21 @@ const currentBlock = (): BlockState => {
   return state
 }
 
+/**
+ * A block seeds nothing once this page sent a write after reading it, once a
+ * write was answered at or after the moment its page was asked for (the
+ * server may have drawn it before the write committed: an Undo pressed while
+ * the list was on its way), or past the query client's stale time. The ask
+ * time is stamped on the region a navigation swapped in
+ * (`navigation/spa-nav-swap.ts`); a page the document opened on, or a refresh
+ * drew, carries none, and the comparison with `NaN` is false.
+ */
 const isSpent = (block: BlockState): boolean =>
-  block.spent || block.writesAt !== ownWriteCount() || Date.now() - block.at > SEED_FRESH_MS
+  block.spent ||
+  block.writesAt !== ownWriteCount() ||
+  (shared<number>('sovrium-answered-at') ?? 0) >=
+    Number(block.element?.closest?.<HTMLElement>('[data-asked]')?.dataset.asked) ||
+  Date.now() - block.at > SEED_FRESH_MS
 
 /** Whether the page shown carries a data block: its plan ran. */
 export const hasPageData = (): boolean => currentBlock().element !== null
@@ -121,6 +136,16 @@ export function seededAnswer(address: string): SeededAnswer | undefined {
   const answer = block.answers.get(readKeyOfAddress(address))
   if (answer === undefined || answer.status < 200 || answer.status >= 300) return undefined
   return { ...answer, at: block.at }
+}
+
+/**
+ * Whether the block of the page shown left out the read of `key` while it may
+ * still seed: no block, a spent one, or any answer it carries (a refusal
+ * included) leaves nothing owed.
+ */
+export const leftOut = (key: string): boolean => {
+  const block = currentBlock()
+  return block.element !== null && !isSpent(block) && !block.answers.has(key)
 }
 
 /** Keys whose carried refusal an island already started from: each answers one read. */

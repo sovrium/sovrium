@@ -222,6 +222,19 @@ export const recordPickerFields = {
       Schema.check(Schema.isInt(), Schema.isGreaterThan(0))
     )
   ),
+  /**
+   * The record, or with `multiple: true` the records, linked when the page
+   * opens, by id. Their names are resolved on the server as the reader before
+   * the page is drawn; an id the reader may not read draws nothing. A list
+   * without `multiple: true` is refused at config load, naming `multiple`.
+   */
+  defaultValue: Schema.optional(
+    Schema.Union([Schema.String, Schema.Array(Schema.String)]).annotate({
+      description:
+        'The record linked when the page opens, by its id; with `multiple: true`, a list of ids. Each is shown by its `displayField`, as if the reader had picked it. An id the reader may not read is left out. A list without `multiple: true` is refused.',
+      examples: ['42', ['12', '31']],
+    })
+  ),
   /** Placeholder shown while nothing is linked — "No company linked" rather than a blank box. */
   placeholder: Schema.optional(
     Schema.String.annotate({

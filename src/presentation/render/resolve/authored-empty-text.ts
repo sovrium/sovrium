@@ -6,6 +6,7 @@
  */
 
 import { isPlainObject } from '@/domain/kernel/config-parsing/plain-object'
+import { WRITTEN_HTML_SOURCE_KEY, writesHtmlSourceInFull } from './written-html-source'
 
 /**
  * Tells a `text` WRITTEN empty from one whose reference RESOLVED to nothing.
@@ -35,25 +36,27 @@ const isEmptyText = (node: Readonly<Record<string, unknown>>): boolean =>
   node['type'] === 'text' && node['content'] === ''
 
 /**
- * `value` with every text written with empty content stamped. Every array and
- * object is descended, so a text in a card slot or a breakpoint is reached as
- * one in `children` is. Identity-preserving: a subtree holding no such text
- * comes back by reference.
+ * `value` with every text written with empty content stamped, and every
+ * `customHTML` naming its file in full (`written-html-source.ts`), in one walk.
+ * Every array and object is descended, so a node in a card slot or a breakpoint
+ * is reached as one in `children` is. Identity-preserving: a subtree holding
+ * neither comes back by reference.
  */
-export function stampAuthoredEmptyTexts<T>(value: T): T {
+export function stampAsWritten<T>(value: T): T {
   if (Array.isArray(value)) {
     const items: readonly unknown[] = value
-    const stamped = items.map((item) => stampAuthoredEmptyTexts(item))
+    const stamped = items.map((item) => stampAsWritten(item))
     return (stamped.some((item, index) => item !== items[index]) ? stamped : value) as T
   }
   if (!isPlainObject(value)) return value
   const node = value
   const entries = Object.entries(node)
-  const stamped = entries.map(([key, child]) => [key, stampAuthoredEmptyTexts(child)] as const)
+  const stamped = entries.map(([key, child]) => [key, stampAsWritten(child)] as const)
   const changed = stamped.some(([, child], index) => child !== entries[index]?.[1])
   // A spread, so a symbol stamp an earlier pass set on the node survives.
   const base = changed ? { ...node, ...Object.fromEntries(stamped) } : node
-  return (isEmptyText(node) ? { ...base, [AUTHORED_EMPTY_KEY]: true } : base) as T
+  if (isEmptyText(node)) return { ...base, [AUTHORED_EMPTY_KEY]: true } as T
+  return (writesHtmlSourceInFull(node) ? { ...base, [WRITTEN_HTML_SOURCE_KEY]: true } : base) as T
 }
 
 /** Whether a node carries the stamp. */

@@ -10,10 +10,7 @@ import {
   type EngineHolding,
 } from '@/domain/models/app/tables/engine-relation-names'
 
-/** The release from which a unique rule under a name already taken is refused. */
-const REFUSED_FROM = '0.50.0'
-
-/** Where a warning says the engine keeps the index. */
+/** Where a refusal says the engine keeps the index. */
 const HELD: Readonly<Record<EngineHolding, string>> = {
   sqlite: 'on SQLite',
   postgres: 'on PostgreSQL',
@@ -43,28 +40,23 @@ const namedRulesOf = (config: unknown): readonly NamedRule[] =>
     })
   })
 
-const warning = (rule: NamedRule, reason: string): { readonly message: string } => ({
-  message:
-    `Table '${rule.table}' unique rule "${rule.name}": ${reason}. Index names are shared by ` +
-    `the whole database, not kept per table, so the rule may not be enforced; it is refused ` +
-    `from ${REFUSED_FROM}. Give the rule a name of its own.`,
-})
+const refusal = (rule: NamedRule, reason: string): string =>
+  `Table '${rule.table}' unique rule "${rule.name}": ${reason}. Index names are shared by ` +
+  `the whole database, not kept per table. Give the rule a name of its own.`
 
 /**
- * One warning per unique rule whose index `name` is already taken (refused
- * from 0.50.0): by an earlier rule, in any table, or by one of the engine's
- * own indexes. Compared with letter case ignored, as SQLite compares index
- * names. Read on the RAW config, before it is decoded, like the other
- * deprecation warnings `sovrium validate`, `start` and `build` print.
+ * One refusal per unique rule whose index `name` is already taken: by an
+ * earlier rule, in any table, or by one of the engine's own indexes. Compared
+ * with letter case ignored, as SQLite compares index names. Read on the config
+ * as written, by the decode's cross-field checks, so `sovrium validate`, a
+ * start and a build refuse it alike, on every engine.
  */
-export const collectUniqueIndexNameWarnings = (
-  config: unknown
-): ReadonlyArray<{ readonly message: string }> => {
+export const collectUniqueIndexNameRefusals = (config: unknown): readonly string[] => {
   const rules = namedRulesOf(config)
   return rules.flatMap((rule, position) => {
     const holding = engineHoldingOf(rule.name)
     if (holding !== undefined) {
-      return [warning(rule, `the engine already keeps an index under that name ${HELD[holding]}`)]
+      return [refusal(rule, `the engine already keeps an index under that name ${HELD[holding]}`)]
     }
     const earlier = rules
       .slice(0, position)
@@ -72,6 +64,6 @@ export const collectUniqueIndexNameWarnings = (
     if (earlier === undefined) return []
     const owner =
       earlier.table === rule.table ? 'another rule of this table' : `table '${earlier.table}'`
-    return [warning(rule, `${owner} already gives its unique rule that index name`)]
+    return [refusal(rule, `${owner} already gives its unique rule that index name`)]
   })
 }

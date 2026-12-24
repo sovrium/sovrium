@@ -15,6 +15,7 @@ import { findUserEmailById } from '@/application/use-cases/auth/find-user-email'
 import { withServedOptionStock } from '@/application/use-cases/forms/submit-form-ledger'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import { resolveRequestBaseUrl } from '@/presentation/api/runtime/request-origin'
+import { readRequestQuery } from '@/presentation/api/runtime/request-query'
 import { formForReader } from '@/presentation/render/forms/form-ref-readers'
 import { offerAnswerCopy } from './answer-copy-request'
 import { asDraftPreview } from './draft-form-gate'
@@ -44,7 +45,7 @@ export const buildPrefillContext = (
   never,
   AuthRepository
 > => {
-  const query = c.req.query() as Record<string, string>
+  const query = readRequestQuery(c)
   // The host the request arrived on: a sharing image is sent as a full address on it.
   const origin = resolveRequestBaseUrl(c)
   const session = getSessionContext(c)

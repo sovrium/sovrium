@@ -43,8 +43,9 @@ export const feedKeyVariable = (feed: ViewFeed): string => feed.key.slice('$env.
 
 /**
  * The key's value, or `undefined` when the variable is unset or blank: then
- * the feed answers 404, as one that was never declared. A variable the app's
- * `env` declares takes its default when the environment leaves it unset.
+ * the feed answers 404, as one that was never declared. Read as every `$env`
+ * reference is: a variable the app's `env` declares, or its default when the
+ * environment leaves it unset, and never the environment itself.
  */
 export const feedKeyValue = (
   feed: ViewFeed,
@@ -52,7 +53,7 @@ export const feedKeyValue = (
   env: Env
 ): string | undefined => {
   const name = feedKeyVariable(feed)
-  const value = buildEnvLookup(app.env, env)[name] ?? env[name] ?? ''
+  const value = buildEnvLookup(app.env, env)[name] ?? ''
   return value === '' ? undefined : value
 }
 

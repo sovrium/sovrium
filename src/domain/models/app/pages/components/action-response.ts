@@ -40,6 +40,14 @@ export const ToastVariantSchema = Schema.Literals([
  * ```
  */
 export const ToastSchema = Schema.Struct({
+  /** A first line, in an element of its own, read before the message. */
+  title: Schema.optional(
+    Schema.String.annotate({
+      description:
+        'A first line drawn in an element of its own and read before the message, such as « Sent. ». A $t: key is translated into the page language.',
+      examples: ['Sent.', '$t:toast.sent'],
+    })
+  ),
   /** Message to display */
   message: Schema.String.annotate({
     description: 'Toast notification message. Supports $variable references.',

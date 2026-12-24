@@ -8,10 +8,9 @@
 import { useMemo } from 'react'
 import { useRecordSelectionToggle } from '../hooks/use-lazy-shared-filter-publisher'
 import { ReadingCue } from '../parts/reading-cue'
-import { BoardContinuation } from './board-continuation'
+import { BoardColumnsLine, BoardContinuation } from './board-continuation'
+import { boardLayoutOf, countsQueryOf } from './board-layout'
 import { buildKanbanDragHandler } from './build-drag-handler'
-import { buildKanbanGrid, type KanbanGrid } from './group-lanes'
-import { groupRecords, withUncategorizedLabel, type KanbanHeaderPaint } from './group-records'
 import { KanbanBoard } from './kanban-board'
 import { KanbanFormatProvider } from './kanban-format-context'
 import { KanbanFailure, KanbanLoading, MissingGroupBy } from './kanban-skeleton'
@@ -20,7 +19,6 @@ import { useKanbanDragGate } from './use-kanban-drag-gate'
 import type { FieldMetaMap } from '../hooks/use-inline-editing'
 import type { SharedFilterPublisherConfig } from '../hooks/use-shared-filter-publisher'
 import type { ViewStrings } from '../parts/view-states'
-import type { TableRecord } from '../runtime/types'
 import type { BoardPagination } from './use-board-window'
 import type {
   KanbanCard,
@@ -101,39 +99,8 @@ export interface KanbanIslandProps {
   readonly fieldMeta?: FieldMetaMap
   /** How each formatted field reads in a card's text, resolved server-side. */
   readonly recordText?: RecordTextFields
-}
-
-/**
- * Build the (lane, column) grid — or nothing at all, for a board that declares
- * no second axis.
- *
- * `undefined` is what the board branches on, so a config with no `swimlanes`
- * key produces exactly the flat column list it always has.
- */
-function resolveGrid(input: {
-  readonly records: readonly TableRecord[]
-  readonly columnField: string
-  readonly columnOptions: readonly string[] | undefined
-  readonly columnPaint: KanbanHeaderPaint
-  readonly swimlanes: KanbanSwimlanes | undefined
-  readonly swimlaneOptions: readonly string[] | undefined
-  readonly swimlaneLabels: Readonly<Record<string, string>> | undefined
-}): KanbanGrid | undefined {
-  const laneField = input.swimlanes?.field
-  if (!laneField) return undefined
-  return buildKanbanGrid({
-    records: input.records,
-    columnField: input.columnField,
-    columnOptions: input.columnOptions,
-    columnPaint: input.columnPaint,
-    laneField,
-    laneOptions: input.swimlaneOptions,
-    laneLabels: input.swimlaneLabels,
-    // Defaults TRUE, matching the column axis: a declared option draws its lane
-    // even when empty, which is what makes `emptyColumnMessage` reachable one
-    // level deeper than a single-axis board needs it.
-    showEmptyLanes: input.swimlanes?.showEmpty !== false,
-  })
+  /** The design entry's `card` part, its states folded in, resolved server-side. */
+  readonly cardClass?: string
 }
 
 /**
@@ -143,6 +110,13 @@ function resolveGrid(input: {
  */
 const columnFieldOf = (groupBy: KanbanGroupBy | undefined): string | undefined =>
   groupBy === undefined ? undefined : (groupBy.field ?? '')
+
+/**
+ * The column `aggregate`, computed over the cards held: drawn only once the
+ * board holds every card its source answers, never as a column's figure.
+ */
+const wholeAggregateOf = (whole: boolean, groupBy: KanbanGroupBy | undefined) =>
+  whole ? groupBy?.aggregate : undefined
 
 /**
  * The placeholder a board renders INSTEAD of itself, or `undefined` when there
@@ -162,25 +136,6 @@ function resolveBoardState(input: {
   return undefined
 }
 
-/** The single-axis columns and, on a two-axis board, the (lane, column) grid. */
-function boardLayoutOf(
-  props: KanbanIslandProps,
-  shown: readonly TableRecord[],
-  columnField: string
-): { readonly columns: ReturnType<typeof groupRecords>; readonly grid: KanbanGrid | undefined } {
-  const { columnOptions, swimlanes, swimlaneOptions, uiStrings } = props
-  const swimlaneLabels = withUncategorizedLabel(props.swimlaneLabels, uiStrings)
-  const columnPaint = {
-    colors: props.columnColors,
-    labels: withUncategorizedLabel(props.columnLabels, uiStrings),
-  }
-  const lanes = { columnOptions, columnPaint, swimlanes, swimlaneOptions, swimlaneLabels }
-  return {
-    columns: groupRecords(shown, columnField, columnOptions, columnPaint),
-    grid: resolveGrid({ records: shown, columnField, ...lanes }),
-  }
-}
-
 /**
  * The board. Its bound table reaches every card through the format context
  * (`format.table`), so a card's `openSheet` names it as a grid row's does and
@@ -190,8 +145,8 @@ function boardLayoutOf(
  */
 export default function KanbanIsland(props: KanbanIslandProps): ReactElement {
   const { dataSource, kanbanGroupBy, swimlanes, card, drag, emptyColumnMessage } = props
-  const { localRecords, setLocalRecords, isLoading, reading, isError, error, shown, continuation } =
-    useBoardRecords(dataSource)
+  const board = useBoardRecords(dataSource, countsQueryOf(props))
+  const { localRecords, setLocalRecords, reading } = board
   const groupByField = columnFieldOf(kanbanGroupBy)
   const laneField = swimlanes?.field
   const laneFields = useMemo(() => [groupByField, laneField], [groupByField, laneField])
@@ -205,20 +160,15 @@ export default function KanbanIsland(props: KanbanIslandProps): ReactElement {
     laneFields,
     recordText,
     select: useRecordSelectionToggle(props.publishes),
-    aggregate: kanbanGroupBy?.aggregate,
+    aggregate: wholeAggregateOf(board.whole, kanbanGroupBy),
+    cardClass: props.cardClass,
   }
 
-  const state = resolveBoardState({
-    groupByField,
-    isLoading,
-    strings: props.uiStrings,
-    isError,
-    error,
-  })
+  const state = resolveBoardState({ ...board, groupByField, strings: props.uiStrings })
   if (state || groupByField === undefined)
     return state ?? <MissingGroupBy strings={props.uiStrings} />
 
-  const { columns, grid } = boardLayoutOf(props, shown, groupByField)
+  const { columns, grid, columnsShown } = boardLayoutOf(props, board, groupByField)
   const handleDragEnd = buildKanbanDragHandler({
     localRecords,
     setLocalRecords,
@@ -242,7 +192,12 @@ export default function KanbanIsland(props: KanbanIslandProps): ReactElement {
         onDragEnd={handleDragEnd}
       />
       <BoardContinuation
-        continuation={continuation}
+        continuation={board.continuation}
+        words={props.uiStrings}
+      />
+      <BoardColumnsLine
+        shown={columnsShown}
+        total={board.groupTotal}
         words={props.uiStrings}
       />
     </KanbanFormatProvider>

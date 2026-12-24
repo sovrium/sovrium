@@ -47,27 +47,57 @@ export function withFragmentOf(arrived: string, asked: string): string {
   return address.href
 }
 
-/** Follow the scroll of the page `shown` names, as the reader moves it. */
+/** Whether the page is scrolled as far down as it goes now. */
+const atFoot = (): boolean =>
+  window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1
+
+/**
+ * Follow the scroll of the page `shown` names, as the reader moves it.
+ *
+ * A page left far down may come back shorter than it was, until its islands
+ * have drawn: the browser then stops the scroll at its foot. That stop is not
+ * the reader's, so it never replaces the place the page was left at, and each
+ * island drawing (`data-island-ready`) takes the page on towards it. Once it
+ * is reached, or the reader scrolls up herself, the page is hers again.
+ */
 export function followScroll(shown: () => string): ScrollMemory {
   const scrolls = new Map<string, number>()
   let moving = false
+  let restoring: { readonly y: number; readonly drawn: MutationObserver } | undefined
+  const stopRestoring = (): void => {
+    restoring?.drawn.disconnect()
+    restoring = undefined
+  }
   window.addEventListener(
     'scroll',
     () => {
-      if (!moving) scrolls.set(shown(), window.scrollY)
+      if (moving) return
+      // Stopped short at the foot of a page still drawing: the place it was left at stays.
+      if (restoring !== undefined && window.scrollY < restoring.y && atFoot()) return
+      stopRestoring()
+      scrolls.set(shown(), window.scrollY)
     },
     { passive: true }
   )
+  const restore = (y: number): void => {
+    stopRestoring()
+    window.scrollTo(0, y)
+    if (window.scrollY >= y) return
+    const drawn = new MutationObserver(() => window.scrollTo(0, y))
+    drawn.observe(document.body, { subtree: true, attributeFilter: ['data-island-ready'] })
+    restoring = { y, drawn }
+  }
   return {
     leave: (push) => {
       if (push && !moving) scrolls.set(shown(), window.scrollY)
+      stopRestoring()
       moving = true
     },
     arrive: (push) => {
       const anchor = push ? anchorOf(window.location.hash) : null
       // The element the address names, at the top of the view, under its own scroll margin.
       if (anchor !== null) anchor.scrollIntoView({ block: 'start' })
-      else window.scrollTo(0, push ? 0 : (scrolls.get(shown()) ?? 0))
+      else restore(push ? 0 : (scrolls.get(shown()) ?? 0))
       moving = false
     },
     settle: () => {

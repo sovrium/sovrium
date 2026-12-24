@@ -183,6 +183,9 @@ export const STATIC_IMPORTS = `@import 'tailwindcss';
     /*---break---
      */
     @custom-variant dark (&:is(.dark *));
+    /* A design entry's chosen-row state, for a row cmdk or Base UI marks
+       chosen, or one marked through ARIA. */
+    @custom-variant selected (&:where([data-selected="true"], [aria-selected="true"]));
     /* @theme static (not plain @theme) so the full red palette is ALWAYS
        emitted to :root by BOTH compile engines. The pure-JS native-free engine
        (binary path) keeps every declared token, while real oxide tree-shakes a

@@ -25,6 +25,7 @@
 import { fieldSubmitIdentifier } from '@/domain/models/app/forms/form-field-helpers'
 import {
   classifyPinSource,
+  readsAddress,
   type PinSource,
 } from '@/domain/models/app/forms/hidden-link-pin-service'
 import type { App } from '@/domain/models/app'
@@ -50,7 +51,7 @@ export const classifyScalarSource = (value: unknown): PinSource =>
  */
 const defaultSourceOf = (value: unknown): PinSource => {
   const source = classifyScalarSource(value)
-  return source.kind === 'query' || source.kind === 'record' ? { kind: 'none' } : source
+  return readsAddress(source) || source.kind === 'record' ? { kind: 'none' } : source
 }
 
 type FieldShape = {
@@ -95,9 +96,9 @@ export const defaultPinnedFieldsOf = (app: App, form: Form): readonly DefaultPin
 export const submittedScalarOf = (value: unknown): string | undefined =>
   isScalar(value) && value !== '' ? String(value) : undefined
 
-/** Whether any of `sources` reads the query string, which the visitor writes. */
+/** Whether any of `sources` reads the query string or the page address, which the visitor writes. */
 export const acceptsAnyValue = (sources: readonly PinSource[]): boolean =>
-  sources.some((source) => source.kind === 'query')
+  sources.some(readsAddress)
 
 /**
  * Every source the form itself names for hidden field `key` — its `prefill`

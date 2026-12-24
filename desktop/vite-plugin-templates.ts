@@ -60,6 +60,12 @@ interface CatalogEntry {
   readonly importFrom?: readonly string[]
   /** Retired template names that now resolve to this one. */
   readonly replaces?: readonly string[]
+  /** What the template does, by need, in English and French; not read here yet. */
+  readonly jobs?: {
+    readonly need?: string
+    readonly en: { readonly name: string; readonly does: string }
+    readonly fr: { readonly name: string; readonly does: string }
+  }
 }
 
 const catalogPath = (): string => {

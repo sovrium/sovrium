@@ -16,24 +16,42 @@
  * entry (the append itself allocating its position and judging the run's two
  * bounds, so branches running at once neither collide nor race the check),
  * writes, then reads the record again and keeps the columns the write
- * changed, as they were and as it left them; a deletion keeps only its stamps
- * and the records its cascade put in the trash, never the record's values. The write and its entry are
+ * changed, as they were and as it left them; for a deletion those are only its
+ * stamps, with the records its cascade put in the trash, never the record's
+ * other values. The write and its entry are
  * separate statements: the write road owns its own transaction. The entry is
  * appended before the write and completed after it, so a server stopping
  * between the two leaves an entry the undo cannot verify, which it leaves as
  * it is (a created record's entry has no id until its write answers).
+ *
+ * A journaled write, once started, is never cancelled (standing rule L7): from
+ * its first read to its entry's completion it is uninterruptible, so a run
+ * stopped meanwhile (a shutdown, a timeout, a cancel) stops only once the
+ * write and its entry settled, never with a statement or a COMMIT still on the
+ * wire. It is also counted in flight on the server's scheduler while it lasts:
+ * a write made from a code step's `context.actions` runs on a fiber of its own,
+ * which the run's stop does not wait for, so the road that undoes an
+ * interrupted run's writes first waits for its last write to settle
+ * (`defect-finaliser.ts`). A write that lands after its undo would otherwise
+ * survive it.
+ *
+ * Each write is fenced by the run's owner in its own transaction (`fenced-run-write.ts`).
  */
 
-import { Cause, Data, Effect } from 'effect'
+import { Cause, Data, Effect, Option } from 'effect'
 import {
   AutomationRunRepository,
   type AutomationRunDatabaseError,
 } from '@/application/ports/repositories/automations/automation-run-repository'
+import { AutomationScheduler } from '@/application/ports/services/automation-scheduler'
+import { RunOwner } from '@/application/ports/services/run-owner'
+import { journalValueText } from '@/domain/models/app/automations/run-write-restamp-service'
 import {
   resolveAutomationUndoBounds,
   undoBytesBoundError,
   undoWritesBoundError,
 } from '@/domain/models/process-env/automation-undo-bounds'
+import { fencedRunWrite, NO_LONGER_OWNED } from './fenced-run-write'
 import type { StepContext } from './types'
 import type {
   RunWriteBounds,
@@ -43,6 +61,7 @@ import type {
   RunWriteTables,
   RunWriteTranslationMemory,
 } from '@/application/ports/repositories/automations/run-write-journal-methods'
+import type { Scope } from 'effect'
 
 /** A record write the journal refused, or could not enter: nothing was written. */
 export class RunWriteJournalRefusal extends Data.TaggedError('RunWriteJournalRefusal')<{
@@ -71,17 +90,13 @@ export interface RunWriteJournal {
   ) => Effect.Effect<A, E | RunWriteJournalRefusal, R>
   /** The journal's position now: what an attempt about to start undoes back to. */
   readonly position: Effect.Effect<number>
-  /** Forget the entries past `afterSeq` (all of them when absent): kept, or undone. */
+  /** Forget the entries past `afterSeq` (all when absent), while this runtime still owns the run. */
   readonly forget: (afterSeq?: number) => Effect.Effect<void>
+  /** The runtime that must still own the run for its writes, or its end's forget, to land. */
+  readonly owner?: string | undefined
   /** The repository behind it, for the undo. */
   readonly store: RunWriteJournalMethods
 }
-
-/** A value as the journal keeps it: JSON, a large integer as text. */
-export const journalText = (value: unknown): string =>
-  JSON.stringify(value === undefined ? null : value, (_key, inner: unknown) =>
-    typeof inner === 'bigint' ? inner.toString() : inner
-  )
 
 const byteLength = (text: string): number => new TextEncoder().encode(text).byteLength
 
@@ -91,7 +106,7 @@ const changedColumns = (
   after: Readonly<Record<string, unknown>>
 ): readonly string[] =>
   [...new Set([...Object.keys(before), ...Object.keys(after)])].filter(
-    (column) => journalText(before[column]) !== journalText(after[column])
+    (column) => journalValueText(before[column]) !== journalValueText(after[column])
   )
 
 const pick = (
@@ -109,10 +124,10 @@ export interface EntryValues {
 
 /**
  * What an entry keeps once its write answered: a create keeps the record as
- * written; an update the changed columns before and after; a deletion only
- * the changed columns after (its deletion stamps), never a copy of the
- * record, since a deleted record comes back only from the trash.
- * `undefined` when the write changed nothing.
+ * written; an update or a deletion the changed columns before and after. A
+ * deletion changes only its stamps, so its entry is never a copy of the record
+ * (a deleted record comes back only from the trash); the stamps it replaced are
+ * what its undo sets back. `undefined` when the write changed nothing.
  */
 export const entryValues = (
   kind: RunWriteKind,
@@ -123,10 +138,7 @@ export const entryValues = (
   if (kind === 'create') return { before: {}, after: { ...after } }
   const changed = changedColumns(before, after)
   if (changed.length === 0) return undefined
-  return {
-    before: kind === 'delete' ? {} : { ...pick(before, changed) },
-    after: { ...pick(after, changed) },
-  }
+  return { before: { ...pick(before, changed) }, after: { ...pick(after, changed) } }
 }
 
 /**
@@ -172,6 +184,12 @@ interface JournalScope {
   readonly runId: string
   readonly tables: RunWriteTables
   readonly bounds: RunWriteBounds
+  /** Counts one write in flight for the caller's scope (the server's scheduler); none, nothing. */
+  readonly holdWrite?: ((runId: string) => Effect.Effect<void, never, Scope.Scope>) | undefined
+  /** The runtime that must still own the run for a write to be made; none, nothing fenced. */
+  readonly owner?: string | undefined
+  /** Stop the run here once a fence found it owned no more (the server's scheduler). */
+  readonly stopRun?: ((runId: string) => Effect.Effect<unknown>) | undefined
 }
 
 /** What a write was before it was made: the record, and a deletion's live cascaded records. */
@@ -220,7 +238,7 @@ const completeEntry = (
         ? []
         : cascadedChildren(input.before.liveChildren, yield* store.readCascadeChildren(at))
     const { translationMemory } = input.target
-    const previous = journalText({
+    const previous = journalValueText({
       ...values,
       ...(children.length === 0 ? {} : { children }),
       ...(translationMemory === undefined ? {} : { translationMemory }),
@@ -250,6 +268,9 @@ const dropEntry = (store: RunWriteJournalMethods, entryId: string): Effect.Effec
     Effect.ignore
   )
 
+/** The refusal of a write whose run its runtime no longer owns (`fenced-run-write.ts`). */
+const lostRefusal = () => new RunWriteJournalRefusal({ message: NO_LONGER_OWNED })
+
 /** Append the entry of a write about to be made, its bounds judged by the append itself. */
 const appendEntry = (
   scope: JournalScope,
@@ -260,11 +281,11 @@ const appendEntry = (
     const { store, runId, bounds } = scope
     const { tableName, recordId, kind } = target
     const kept = kind === 'delete' ? {} : before.record
-    const bytes = byteLength(journalText({ before: kept, after: target.fields ?? kept }))
+    const bytes = byteLength(journalValueText({ before: kept, after: target.fields ?? kept }))
     const entryId = yield* refusedOn(UNAVAILABLE)(
       store.appendRunWrite({
         ...{ runId, tableName, recordId, kind, bytes, bounds },
-        previous: journalText({ before: kept, after: {} }),
+        previous: journalValueText({ before: kept, after: {} }),
       })
     )
     if (entryId !== undefined) return entryId
@@ -274,31 +295,38 @@ const appendEntry = (
     })
   })
 
-/** Enter one write in the run's journal around it (see the module header). */
+/**
+ * Enter one write in the run's journal around it (see the module header):
+ * counted in flight while it lasts, and never cut short once started.
+ */
 const journalAround =
   (scope: JournalScope): RunWriteJournal['around'] =>
   (target, write, idOf) =>
     Effect.gen(function* () {
+      if (scope.holdWrite !== undefined) yield* scope.holdWrite(scope.runId)
       const before = yield* readBefore(scope, target)
       const entryId = yield* appendEntry(scope, target, before)
-      const written = yield* write.pipe(Effect.tapError(() => dropEntry(scope.store, entryId)))
+      const written = yield* fencedRunWrite(scope, write, lostRefusal).pipe(
+        Effect.tapError(() => dropEntry(scope.store, entryId))
+      )
       const writtenId = target.recordId ?? idOf(written)
       if (writtenId !== undefined)
         yield* completeEntry(scope, { entryId, target, recordId: writtenId, before })
       return written
-    })
+    }).pipe(Effect.scoped, Effect.uninterruptible)
 
 /**
- * Delete run `runId`'s journal entries past `afterSeq` (all of them when
- * absent): what every road that ends a run does, kept or undone. A failure is
- * logged and the run goes on.
+ * Delete run `runId`'s journal entries past `afterSeq` (all when absent): what every road
+ * ending a run does. With `owner`, only while that runtime still owns the run: a run closed
+ * or taken elsewhere keeps them for its closer. A failure is logged and the run goes on.
  */
 export const forgetRunWrites = (
   store: Pick<RunWriteJournalMethods, 'clearRunWrites'>,
   runId: string,
-  afterSeq?: number
+  afterSeq?: number,
+  owner?: string
 ): Effect.Effect<void> =>
-  store.clearRunWrites({ runId, ...(afterSeq === undefined ? {} : { afterSeq }) }).pipe(
+  store.clearRunWrites({ runId, ...(afterSeq === undefined ? {} : { afterSeq }), owner }).pipe(
     Effect.tapCause((cause) =>
       Effect.logWarning('Automation run write journal not cleared', Cause.squash(cause))
     ),
@@ -307,14 +335,18 @@ export const forgetRunWrites = (
     Effect.withSpan('automations.forget-run-writes')
   )
 
-/** Build the journal of run `runId` over the app's `tables`, its bounds read from `env`. */
+/**
+ * Build the journal of run `runId` over the app's `tables`, its bounds read from
+ * `env`; `holdWrite`, when given, counts each write in flight (see the module header).
+ */
 export const buildRunWriteJournal = (
   store: RunWriteJournalMethods,
   runId: string,
   env: Readonly<Record<string, string | undefined>>,
-  tables: RunWriteTables
+  over: Pick<JournalScope, 'tables' | 'holdWrite' | 'owner' | 'stopRun'>
 ): RunWriteJournal => {
-  const around = journalAround({ store, runId, tables, bounds: resolveAutomationUndoBounds(env) })
+  const bounds = resolveAutomationUndoBounds(env)
+  const around = journalAround({ ...over, store, runId, bounds })
   return {
     runId,
     around,
@@ -327,7 +359,8 @@ export const buildRunWriteJournal = (
       // attempt wrote is kept by mistake, only an earlier attempt's is undone again.
       Effect.orElseSucceed(() => 0)
     ),
-    forget: (afterSeq) => forgetRunWrites(store, runId, afterSeq),
+    forget: (afterSeq) => forgetRunWrites(store, runId, afterSeq, over.owner),
+    owner: over.owner,
     store,
   }
 }
@@ -346,8 +379,18 @@ export const withWriteJournal = <C extends StepContext>(
     ? Effect.succeed(ctx)
     : Effect.gen(function* () {
         const store = yield* AutomationRunRepository
+        // The server's scheduler counts each write in flight; a caller without one counts nothing.
+        const scheduler = Option.getOrUndefined(yield* Effect.serviceOption(AutomationScheduler))
+        // The runtime's name fences each write; a caller without one fences nothing.
+        const owner = Option.getOrUndefined(yield* Effect.serviceOption(RunOwner))
+        const { processEnv, app } = ctx
         return {
           ...ctx,
-          writeJournal: buildRunWriteJournal(store, runId, ctx.processEnv, ctx.app.tables),
+          writeJournal: buildRunWriteJournal(store, runId, processEnv, {
+            tables: app.tables,
+            holdWrite: scheduler?.holdWrite,
+            owner: owner?.name,
+            stopRun: scheduler?.signalCancellation,
+          }),
         }
       }).pipe(Effect.withSpan('automations.with-write-journal'))

@@ -12,8 +12,8 @@ import {
   withRecordText,
 } from '@/domain/models/app/pages/substitute-record-vars'
 import { restoreInertTemplateValue } from '@/presentation/design/session-template'
-import { nullable, READ_ONCE_QUERY_OPTIONS } from './query-client'
-import { fetchSessionUser, resolveSessionTemplate } from './session-resolver'
+import { READ_ONCE_QUERY_OPTIONS } from './query-client'
+import { resolveSessionTemplate, sessionUserFor } from './session-resolver'
 import type { ConfirmObject } from '@/domain/models/app/pages/components/confirm-gate'
 
 /**
@@ -53,7 +53,7 @@ export function useResolvedMatchValue(
   const needsSession = rawMatch !== undefined && rawMatch.includes('$session.')
   const { data: user } = useQuery({
     queryKey: ['session-user'],
-    queryFn: nullable(fetchSessionUser),
+    queryFn: ({ signal }) => sessionUserFor(signal),
     enabled: needsSession,
     ...READ_ONCE_QUERY_OPTIONS,
   })

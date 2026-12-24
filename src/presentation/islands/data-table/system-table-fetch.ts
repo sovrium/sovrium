@@ -65,7 +65,8 @@ import type { DataTableSystemSource } from '@/domain/models/app/pages/components
 async function readSystemAggregations(
   page: FetchResult,
   request: SystemFetchQuery,
-  q: ResolvedQuery
+  q: ResolvedQuery,
+  signal: AbortSignal | undefined
 ): Promise<SummaryAggregations | undefined> {
   const { summary } = q
   if (!summary || summary.length === 0) return undefined
@@ -79,7 +80,7 @@ async function readSystemAggregations(
   // A refused aggregate read must not take the rows down with it. The page is
   // already fetched and correct, so a failure here falls back to the narrower
   // figure that page supports rather than failing the grid over its footer.
-  const whole = await fetchSystemEndpoint(unwindowed).catch(() => page)
+  const whole = await fetchSystemEndpoint(unwindowed, signal).catch(() => page)
   return computeRowAggregations(whole.records, summary)
 }
 
@@ -92,7 +93,8 @@ async function readSystemAggregations(
  */
 export async function runSystemFetch(
   q: ResolvedQuery,
-  system: DataTableSystemSource
+  system: DataTableSystemSource,
+  signal: AbortSignal | undefined
 ): Promise<DataTableFetchResult> {
   const request: SystemFetchQuery = {
     system,
@@ -103,10 +105,10 @@ export async function runSystemFetch(
     globalFilter: q.globalFilter,
     ...(q.unnumbered === true && { unnumbered: true }),
   }
-  const page = await fetchSystemEndpoint({
-    ...request,
-    ...(q.cursor !== undefined && { cursor: q.cursor }),
-  })
-  const aggregations = await readSystemAggregations(page, request, q)
+  const page = await fetchSystemEndpoint(
+    { ...request, ...(q.cursor !== undefined && { cursor: q.cursor }) },
+    signal
+  )
+  const aggregations = await readSystemAggregations(page, request, q, signal)
   return aggregations === undefined ? page : { ...page, aggregations }
 }

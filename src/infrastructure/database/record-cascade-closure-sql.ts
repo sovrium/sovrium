@@ -112,11 +112,20 @@ export const followCascades = async (input: {
 
 /** One `ON DELETE CASCADE` link to a table: the child table and its column pairs. */
 interface CascadeLink {
+  /** The child table's database name. */
   readonly child: string
+  /** The relation holding its rows and the link: the table, or `<name>_base` behind its view. */
+  readonly relation: string
   readonly pairs: ReadonlyArray<{ readonly childColumn: string; readonly parentColumn: string }>
 }
 
-/** The catalogue rows naming each cascading link to `relation`, one row per column pair. */
+/**
+ * The catalogue rows naming each cascading link to `relation`, one row per
+ * column pair. A table read through a view keeps its rows, and the links to
+ * and from them, in `<name>_base`: a link to that relation is a link to the
+ * table, and a child so stored is named by its table. The suffix counts only
+ * where the view exists: a table may be named that way itself.
+ */
 const cascadeLinkRows = (
   { tx, dialect }: CascadeReader,
   relation: string
@@ -125,17 +134,25 @@ const cascadeLinkRows = (
     ? executeRawOn(
         dialect.kind,
         tx,
-        sql`SELECT m.name AS child, f.id AS link, f.seq AS ord, f."from" AS child_column,
-                   COALESCE(f."to", 'id') AS parent_column
+        sql`SELECT m.name AS relation, f.id AS link, f.seq AS ord, f."from" AS child_column,
+                   COALESCE(f."to", 'id') AS parent_column,
+                   (SELECT v.name FROM sqlite_master v
+                    WHERE v.type = 'view' AND v.name || '_base' = m.name) AS view_name
             FROM sqlite_master m, pragma_foreign_key_list(m.name) f
-            WHERE m.type = 'table' AND f."table" = ${relation} AND upper(f.on_delete) = 'CASCADE'
+            WHERE m.type = 'table' AND upper(f.on_delete) = 'CASCADE'
+              AND (f."table" = ${relation} OR f."table" = (
+                SELECT p.name || '_base' FROM sqlite_master p
+                WHERE p.type = 'view' AND p.name = ${relation}))
             ORDER BY m.name, f.id, f.seq`
       )
     : executeRawOn(
         dialect.kind,
         tx,
-        sql`SELECT cl.relname AS child, con.oid::text AS link, k.ord AS ord,
-                   ca.attname AS child_column, pa.attname AS parent_column
+        sql`SELECT cl.relname AS relation, con.oid::text AS link, k.ord AS ord,
+                   ca.attname AS child_column, pa.attname AS parent_column,
+                   (SELECT v.relname FROM pg_class v
+                    WHERE v.relkind = 'v' AND v.relnamespace = cl.relnamespace
+                      AND v.relname || '_base' = cl.relname) AS view_name
             FROM pg_constraint con
             JOIN pg_class cl ON cl.oid = con.conrelid
             JOIN pg_namespace ns ON ns.oid = cl.relnamespace
@@ -144,7 +161,13 @@ const cascadeLinkRows = (
             JOIN pg_attribute pa ON pa.attrelid = con.confrelid AND pa.attnum = k.parent_att
             WHERE con.contype = 'f' AND con.confdeltype = 'c'
               AND ns.nspname = current_schema()
-              AND con.confrelid = to_regclass(quote_ident(current_schema()) || '.' || quote_ident(${relation}))
+              AND con.confrelid IN (
+                SELECT p.oid FROM pg_class p
+                WHERE p.relnamespace = cl.relnamespace AND p.relkind <> 'v'
+                  AND (p.relname = ${relation} OR p.relname = (
+                    SELECT pv.relname || '_base' FROM pg_class pv
+                    WHERE pv.relkind = 'v' AND pv.relnamespace = p.relnamespace
+                      AND pv.relname = ${relation})))
             ORDER BY cl.relname, con.oid, k.ord`
       )
 
@@ -155,12 +178,17 @@ const cascadeLinksTo = async (
 ): Promise<readonly CascadeLink[]> => {
   const rows = await cascadeLinkRows(on, relation)
   const grouped = rows.reduce<ReadonlyMap<string, CascadeLink>>((acc, row) => {
-    const key = `${String(row['child'])}\u0000${String(row['link'])}`
+    const relationName = String(row['relation'])
+    const key = `${relationName}\u0000${String(row['link'])}`
     const pair = {
       childColumn: String(row['child_column']),
       parentColumn: String(row['parent_column']),
     }
-    const link = acc.get(key) ?? { child: String(row['child']), pairs: [] }
+    const link = acc.get(key) ?? {
+      child: String(row['view_name'] ?? relationName),
+      relation: relationName,
+      pairs: [],
+    }
     return new Map([...acc, [key, { ...link, pairs: [...link.pairs, pair] }]])
   }, new Map())
   return [...grouped.values()]
@@ -194,7 +222,7 @@ const childIdsWhere = async (
     dialect.kind,
     tx,
     sql`SELECT CAST(${CHILD}.${sql.identifier('id')} AS TEXT) AS id
-        FROM ${sql.identifier(link.child)} AS ${CHILD}
+        FROM ${sql.identifier(link.relation)} AS ${CHILD}
         JOIN ${sql.identifier(parent)} AS ${PARENT} ON ${joined}
         WHERE (${where})`
   )
@@ -214,9 +242,8 @@ const cascadedChildren = async (
   wheres: readonly SQL[]
 ): Promise<ReadonlyArray<readonly [string, readonly string[]]>> => {
   const keyed = await inTurn([...(await links(parent))], async (link) => {
-    const hasId = (await getExistingColumnNames(on.dialect.kind, on.tx, link.child, ['id'])).has(
-      'id'
-    )
+    const columns = await getExistingColumnNames(on.dialect.kind, on.tx, link.relation, ['id'])
+    const hasId = columns.has('id')
     if (!hasId) return [link.child, []] as const
     const found = await inTurn([...wheres], (where) => childIdsWhere(on, parent, link, where))
     return [link.child, found.flat()] as const

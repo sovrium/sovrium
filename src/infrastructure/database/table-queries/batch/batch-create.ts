@@ -13,13 +13,14 @@ import { confirmBatchAccounts } from '../mutation-helpers/account-confirmation'
 import { injectCreateAuthorship } from '../mutation-helpers/authorship-helpers'
 import { resolveArrayColumnTypes } from '../mutation-helpers/column-value-encoding'
 import { writeManyToManyLinksInTransaction } from '../mutation-helpers/many-to-many-helpers'
-import { logActivity } from '../query-helpers/activity-log-helpers'
-import { wrapDatabaseError, wrapDatabaseErrorWithValidation } from '../statement/error-handling'
+import { logCommittedRowChanges } from '../query-helpers/activity-log-helpers'
 import {
-  BATCH_FANOUT_CONCURRENCY,
-  createSingleRecordInBatch,
-  insertedRowChanges,
-} from './batch-helpers'
+  wrapDatabaseError,
+  wrapDatabaseErrorWithValidation,
+  wrapWriteStatementError,
+} from '../statement/error-handling'
+import { insertedRowChanges } from './batch-helpers'
+import { insertBatchRows } from './batch-insert'
 import type { BatchCreateLink } from '@/application/ports/repositories/tables/batch-repository'
 import type { AccountReference } from '@/application/ports/repositories/tables/record-write-accounts'
 import type { EncryptedColumns } from '@/domain/models/app/tables/write-only-field-service'
@@ -40,43 +41,23 @@ const batchCreateFailure = (tableName: string): string =>
   `Failed to create batch records in ${tableName}`
 
 /**
- * Inject authorship metadata into every record of the batch.
- *
- * FAN-OUT WIDTH: `BATCH_FANOUT_CONCURRENCY` — one catalog probe per record, so
- * the width is input-size bounded (the caller's batch). Capped rather than left
- * to a raw `Promise.all`; see that constant for why the transaction's single
- * connection makes 2 the right ceiling.
- *
- * ORDER: `Effect.all` preserves array order exactly as `Promise.all` did, which
- * matters — the returned array is fed straight into the INSERT reduce below, so
- * its order is the insertion order.
- *
- * ERRORS: the `catch` reuses the SAME wrapper and message as
- * `batchCreateRecords`'s outer catch, which makes the conversion
- * error-identical. `wrapDatabaseErrorWithValidation` returns a
- * `DatabaseError` / `ValidationError` UNCHANGED when handed one, so a failure
- * raised here passes straight through the outer handler rather than being
- * wrapped twice.
+ * The authorship stamps every record of the batch carries: the table's
+ * `created_by` / `updated_by` columns, probed once for the whole batch — the
+ * records all land in the same table, so one answer serves each of them.
  */
-const injectAuthorshipForBatch = (
+const authorshipForBatch = (
   on: TransactionOn,
   tableName: string,
-  userId: string | undefined,
-  recordsData: readonly Record<string, unknown>[]
-): Effect.Effect<readonly Record<string, unknown>[], DatabaseError | ValidationError> =>
-  Effect.forEach(
-    recordsData,
-    (fields) =>
-      Effect.tryPromise({
-        try: () => injectCreateAuthorship(fields, userId, on, tableName),
-        catch: wrapDatabaseErrorWithValidation(batchCreateFailure(tableName)),
-      }),
-    { concurrency: BATCH_FANOUT_CONCURRENCY }
-  )
+  userId: string | undefined
+): Effect.Effect<Readonly<Record<string, unknown>>, DatabaseError | ValidationError> =>
+  Effect.tryPromise({
+    try: () => injectCreateAuthorship({}, userId, on, tableName),
+    catch: wrapDatabaseErrorWithValidation(batchCreateFailure(tableName)),
+  })
 
 /**
- * Once the batch has committed: log each created record on the activity trail,
- * and report it to the change stream.
+ * Once the batch has committed: report every created record to the change
+ * stream, then log one activity entry per record, in one multi-row INSERT.
  */
 function settleCreatedRecords(
   db: PortableDb,
@@ -86,25 +67,18 @@ function settleCreatedRecords(
 ): Effect.Effect<void> {
   return Effect.gen(function* () {
     // Reported first: its table moves before anything else runs after the commit.
-    yield* reportCommittedRows(insertedRowChanges(tableName)(createdRecords))
-    yield* Effect.forEach(createdRecords, (record) =>
-      logActivity(db, {
-        session,
-        tableName,
-        action: 'create',
-        recordId: String(record.id),
-        changes: { after: record },
-      })
-    ).pipe(Effect.asVoid)
+    const changes = insertedRowChanges(tableName)(createdRecords)
+    yield* reportCommittedRows(changes)
+    yield* logCommittedRowChanges(db, session, changes)
   })
 }
 
 /**
  * Write one created record's many-to-many links on the batch's transaction.
  *
- * Paired with the record at the moment it is created — never by its position
- * in the returned list, which skips a record that had nothing to insert — and
- * on the same transaction, so a link that cannot be written rolls the whole
+ * Paired with the record by its position in the batch — the insert answers
+ * every row at its own position, `undefined` for one that came back empty —
+ * and on the same transaction, so a link that cannot be written rolls the whole
  * batch back rather than leaving its records unlinked.
  */
 const linkCreatedRecord = (
@@ -162,10 +136,10 @@ export const batchCreateRecords =
             }
             yield* confirmBatchAccounts(tx, dialect, written.accounts)
 
-            // Inject authorship metadata for each record — bounded fan-out, see
-            // `injectAuthorshipForBatch`.
+            // The authorship stamps, probed once and carried by every record.
             const on = { tx, dialect }
-            const rows = yield* injectAuthorshipForBatch(on, tableName, session.userId, recordsData)
+            const authorship = yield* authorshipForBatch(on, tableName, session.userId)
+            const rows = recordsData.map((fields) => ({ ...fields, ...authorship }))
 
             // Resolve the encoding for every array-shaped column ONCE for the
             // whole batch. The records all land in the same table, so a single
@@ -178,19 +152,19 @@ export const batchCreateRecords =
               catch: onFailure,
             })
 
-            // Sequential (Effect.forEach's default): one record at a time inside
-            // the transaction, collected in order.
+            // A few multi-row INSERTs for the whole batch (`batch-insert.ts`),
+            // then each created record's links, in order.
             const encoding = { arrayColumnTypes, encrypted: written.encrypted }
-            const created = yield* Effect.forEach(rows, (fields, index) =>
-              createSingleRecordInBatch(on, tableName, fields, encoding).pipe(
-                Effect.tap((record) =>
-                  record === undefined
-                    ? Effect.void
-                    : linkCreatedRecord(on, tableName, record, written.links?.[index] ?? [])
-                )
-              )
+            const created = yield* Effect.tryPromise({
+              try: () => insertBatchRows(on, tableName, rows, encoding),
+              catch: wrapWriteStatementError('Failed to insert a batch record'),
+            })
+            yield* Effect.forEach(created, (record, index) =>
+              record === undefined
+                ? Effect.void
+                : linkCreatedRecord(on, tableName, record, written.links?.[index] ?? [])
             )
-            return created.filter((record) => record !== undefined)
+            return created.filter((record) => record !== undefined).map((record) => ({ ...record }))
           }),
         onFailure
       )

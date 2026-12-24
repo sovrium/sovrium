@@ -126,6 +126,13 @@ export const aiChatFields = {
         'Ends each answer with the number of tokens its turn used, as reported by the AI provider; hovering it splits the count into input and output tokens. Nothing is shown for an answer whose provider reports no usage.',
     })
   ),
+  showNames: Schema.optional(
+    Schema.Boolean.annotate({
+      defaultNote: 'false',
+      description:
+        "Writes who speaks above each turn: the signed-in person's name, and the agent's `embed.title`, else its name.",
+    })
+  ),
   /**
    * The URL query parameter a link may carry the opening words in.
    *

@@ -12,17 +12,51 @@ import type { PasskeysConfig } from './passkeys'
 export const PASSKEY_SIGN_IN_METHOD = 'passkey'
 
 /**
+ * How a session the desktop app asks for on its channel is marked on the
+ * server (the session's `signInMethod`). A session carrying it is left out of
+ * the person's data export, deleted when the channel ends or the server stops,
+ * and deleted at every server boot.
+ */
+export const DESKTOP_SIGN_IN_METHOD = 'desktop'
+
+/**
+ * The sessions the passkey rule lets through: a passkey's, and the desktop
+ * app's own session for the machine's owner, which only that person's own
+ * process on their own computer can ask for.
+ */
+const PASSES_PASSKEY_RULE: ReadonlySet<string> = new Set([
+  PASSKEY_SIGN_IN_METHOD,
+  DESKTOP_SIGN_IN_METHOD,
+])
+
+/**
  * Whether the admin plane must turn this session away because the app requires
  * a passkey for admins (`auth.passkeys.requireForAdmin`) and the session was
- * opened some other way.
+ * opened neither with a passkey nor by the desktop app.
  *
  * Callers ask it AFTER their own admin-tier check: it never admits anyone, it
  * only holds an admin's password session at the door — with the same 404 a
  * non-admin gets — until they sign in again with a passkey. Their password
  * session can still register one, since the passkey routes are not the admin
  * plane.
+ *
+ * `signInMethod` is the one the session read of THIS request answered: that
+ * read hands a desktop session back as no session unless the process that made
+ * it still serves the desktop app, so a desktop mark reaching here is one it
+ * accepted. A sign-in method read off a stored row by any other road is judged
+ * by {@link storedSessionNeedsPasskey} instead.
  */
 export const adminPlaneNeedsPasskey = (
+  app: { readonly auth?: object },
+  signInMethod: string | null | undefined
+): boolean => requiresPasskeyForAdmin(app.auth) && !PASSES_PASSKEY_RULE.has(signInMethod ?? '')
+
+/**
+ * Whether the passkey rule holds a credential whose session's sign-in method
+ * was read straight off the stored row, outside the session read (an OAuth
+ * access token's `sid`): only a passkey's proves itself there.
+ */
+export const storedSessionNeedsPasskey = (
   app: { readonly auth?: object },
   signInMethod: string | null | undefined
 ): boolean => requiresPasskeyForAdmin(app.auth) && signInMethod !== PASSKEY_SIGN_IN_METHOD

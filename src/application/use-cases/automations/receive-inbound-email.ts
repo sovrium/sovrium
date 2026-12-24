@@ -135,31 +135,46 @@ const ledgerRow = (
   senderVerified: isSenderVerified(email, input.trigger.authservId),
 })
 
+/** How a message's run is started: `dispatchAutomationOnce`, or a test's stand-in. */
+export type InboundRunDispatch<R> = (
+  start: Parameters<typeof dispatchAutomationOnce>[0]
+) => Effect.Effect<unknown, never, R>
+
 /**
  * Start the run in a background fiber the server tracks, and wait only until
  * its row lands: the answer names the run, which goes on after it.
  */
-const startRunInBackground = (input: ReceiveInboundEmailInput, triggerData: TriggerData) =>
-  Effect.gen(function* () {
-    const persisted = yield* Deferred.make<string | undefined>()
-    const bridge = yield* AutomationFiberBridge
-    yield* Effect.forkDetach(
-      bridge.trackBackground(
-        dispatchAutomationOnce({
-          automation: input.automation,
-          trigger: input.trigger,
-          app: input.app,
-          triggerData,
-          userId: undefined,
-          onPersisted: (runId) => Deferred.doneUnsafe(persisted, Effect.succeed(runId)),
-        }).pipe(Effect.ensuring(Deferred.succeed(persisted, undefined)))
+export const startRunWith =
+  <R>(dispatch: InboundRunDispatch<R>) =>
+  (
+    input: Pick<ReceiveInboundEmailInput, 'automation' | 'trigger' | 'app'>,
+    triggerData: TriggerData
+  ) =>
+    Effect.gen(function* () {
+      const persisted = yield* Deferred.make<string | undefined>()
+      const bridge = yield* AutomationFiberBridge
+      yield* Effect.forkDetach(
+        bridge.trackBackground(
+          'inbound-email',
+          dispatch({
+            automation: input.automation,
+            trigger: input.trigger,
+            app: input.app,
+            triggerData,
+            userId: undefined,
+            onPersisted: (runId) => Deferred.doneUnsafe(persisted, Effect.succeed(runId)),
+            // No row, no run: the relay is refused and delivers again, so the run happens once.
+            onUnrecorded: () => Deferred.doneUnsafe(persisted, Effect.undefined),
+          }).pipe(Effect.ensuring(Deferred.succeed(persisted, undefined)))
+        )
       )
-    )
-    const runId = yield* Deferred.await(persisted)
-    return runId === undefined
-      ? yield* new InboundEmailRunNotStarted({ automation: input.automation.name })
-      : runId
-  })
+      const runId = yield* Deferred.await(persisted)
+      return runId === undefined
+        ? yield* new InboundEmailRunNotStarted({ automation: input.automation.name })
+        : runId
+    })
+
+const startRunInBackground = startRunWith(dispatchAutomationOnce)
 
 /** Sanitise, store, verify, start the run and name it on the claimed row. */
 const startFromMessage = (

@@ -126,6 +126,20 @@ export const CanonicalFieldSchema = Schema.Struct({
   description: Schema.optional(
     Schema.String.annotate({ description: 'The help text the source attached to the field' })
   ),
+  refusedValue: Schema.optional(
+    Schema.Struct({
+      kind: Schema.Literals(['date', 'datetime', 'time']).annotate({
+        description: 'The type the column would have had',
+      }),
+      value: Schema.String.annotate({ description: 'The first value its field would refuse' }),
+      record: Schema.String.annotate({
+        description: 'The key of the record holding it: `row-<n>` or its `id` value',
+      }),
+    }).annotate({
+      description:
+        'Set when an inferred column is text only because of a value a date, date-time or time field would refuse',
+    })
+  ),
 }).annotate({
   identifier: 'CanonicalField',
   description: 'One field of a source table, in the source’s own words.',
@@ -274,10 +288,10 @@ export const NeverImportableSchema = Schema.Struct({
     description: 'What the source holds, as the source names it',
     examples: ['Airtable automations', 'Airtable Interfaces', 'Zapier Interfaces'],
   }),
-  reason: Schema.String.annotate({ description: 'Why no export or API exposes it' }),
+  reason: Schema.String.annotate({ description: 'Why the import does not read it' }),
 }).annotate({
   identifier: 'NeverImportable',
-  description: 'A part of the source app that no export file and no API exposes.',
+  description: 'A part of the source app the import does not read.',
 })
 
 /** One file bucket of the source, with the objects it holds. */

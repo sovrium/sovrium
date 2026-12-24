@@ -19,6 +19,7 @@ import { dirname, isAbsolute, join, normalize, relative, sep } from 'node:path'
 import { detectFormat } from '@/domain/kernel/config-parsing/format-detection'
 import { parseJsonContent, parseYamlContent } from '@/domain/models/app/app-content-parsing'
 import { readRegularFile } from './config-history-copy'
+import { reachesListedFolder, type ListedFolder } from './history-shared-files'
 
 /**
  * Whether `ref`, written in the version file at `fromFile` (relative to the
@@ -57,17 +58,21 @@ const parseVersionFile = async (directory: string, file: string): Promise<unknow
 
 /**
  * The `$ref`s, as written, that leave the version, across every YAML and JSON
- * file it holds.
+ * file it holds. A `$ref` into a folder of `shared` does not: the version
+ * holds that file under `shared/`.
  *
  * @public
  */
 export const outsideRefs = async (
   directory: string,
-  files: readonly string[]
+  files: readonly string[],
+  shared: readonly ListedFolder[] = []
 ): Promise<readonly string[]> => {
   const found = await Promise.all(
     files.map(async (file) =>
-      refsIn(await parseVersionFile(directory, file)).filter((ref) => !isInsideVersion(ref, file))
+      refsIn(await parseVersionFile(directory, file)).filter(
+        (ref) => !isInsideVersion(ref, file) && !reachesListedFolder(shared, file, ref)
+      )
     )
   )
   return [...new Set(found.flat())]

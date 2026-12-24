@@ -36,6 +36,7 @@ import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as Schedule from 'effect/Schedule'
+import { withNoLazyFetch } from '../git-env'
 import { BUN_CHECK_COMMAND } from '../typescript-check-outcome'
 import { timeoutAwakeOrElse } from './awake-deadline'
 import { isGroupAlive, PROCESS_GROUPS_SUPPORTED, signalGroup, trackGroup } from './process-group'
@@ -96,8 +97,8 @@ export interface CommandOptions {
   readonly timeout?: number
   /** Working directory */
   readonly cwd?: string
-  /** Environment variables */
-  readonly env?: Record<string, string>
+  /** The child's whole environment (default, and when `undefined`: this process's own) */
+  readonly env?: Record<string, string> | undefined
   /** Retry schedule (default: no retry) */
   readonly retry?: Schedule.Schedule<unknown, unknown, never>
   /** Whether to throw on non-zero exit code (default: true) */
@@ -136,6 +137,16 @@ export interface CommandOptions {
    * otherwise.
    */
   readonly inherit?: boolean
+  /**
+   * Give a {@link CommandService.start}ed child a writable stdin pipe
+   * (default: false — the child's stdin is not connected).
+   *
+   * For a child that is SPOKEN TO rather than watched: a stdio server such as
+   * `sovrium mcp`, driven one JSON line at a time by the model-eval harness.
+   * Ignored with `inherit`, which hands the child this terminal's stdin
+   * instead. A caller that sets it owns draining BOTH output pipes.
+   */
+  readonly stdinPipe?: boolean
 }
 
 /**
@@ -262,12 +273,11 @@ export const DEFAULT_RETRY_SCHEDULE: Schedule.Schedule<unknown, unknown, never> 
 export const DEFAULT_KILL_GRACE_MS = 2000
 
 /**
- * Default command options
+ * Default command options. `env` is not one: {@link resolveOptions} reads it per call.
  */
-const defaultOptions: Required<CommandOptions> = {
+const defaultOptions: Omit<Required<CommandOptions>, 'env'> = {
   timeout: 60_000, // 60 seconds
   cwd: process.cwd(),
-  env: getExtendedEnv(),
   // NO retry, and now actually none. This read `Schedule.recurs(1)` — one
   // retry, two attempts (measured; `recurs(N)` means N RETRIES, so `recurs(0)`
   // is the identity and `recurs(1)` already doubles). The comment beside it,
@@ -297,7 +307,33 @@ const defaultOptions: Required<CommandOptions> = {
   shell: false,
   killGraceMs: DEFAULT_KILL_GRACE_MS,
   inherit: false,
+  stdinPipe: false,
 }
+
+/**
+ * The caller's options with every gap filled, field by field.
+ *
+ * Never `{ ...defaultOptions, ...options }`: a key given as `undefined` (the
+ * quality steps pass `env: undefined` when they add no variable) overwrites the
+ * default there, and the spread still types as if it had not. No `env` means
+ * this process's own, and every child, and every git it starts in turn, runs
+ * without lazy fetch (`git-env.ts`).
+ */
+const resolveOptions = (
+  options: CommandOptions = {},
+  defaults: typeof defaultOptions = defaultOptions
+): Required<CommandOptions> => ({
+  timeout: options.timeout ?? defaults.timeout,
+  cwd: options.cwd ?? defaults.cwd,
+  env: withNoLazyFetch(options.env ?? getExtendedEnv()),
+  retry: options.retry ?? defaults.retry,
+  throwOnError: options.throwOnError ?? defaults.throwOnError,
+  verbose: options.verbose ?? defaults.verbose,
+  shell: options.shell ?? defaults.shell,
+  killGraceMs: options.killGraceMs ?? defaults.killGraceMs,
+  inherit: options.inherit ?? defaults.inherit,
+  stdinPipe: options.stdinPipe ?? defaults.stdinPipe,
+})
 
 // ─── Process lifecycle ────────────────────────────────────────────────────────
 
@@ -395,6 +431,7 @@ const acquireChild = (argv: readonly string[], display: string, opts: Required<C
           : bunSpawn([...argv], {
               cwd: opts.cwd,
               env: opts.env,
+              ...(opts.stdinPipe ? { stdin: 'pipe' as const } : {}),
               stdout: 'pipe',
               stderr: 'pipe',
               detached: grouped,
@@ -462,7 +499,7 @@ const runCommand = (
   display: string,
   options?: CommandOptions
 ): Effect.Effect<CommandResult, CommandError> => {
-  const opts = { ...defaultOptions, ...options }
+  const opts = resolveOptions(options)
 
   return Effect.scoped(
     Effect.gen(function* () {
@@ -560,14 +597,14 @@ export const CommandServiceLive = Layer.succeed(
       ),
 
     start: (command: readonly string[], options?: CommandOptions) =>
-      acquireChild(command, command.join(' '), {
-        ...defaultOptions,
+      acquireChild(
+        command,
+        command.join(' '),
         // A long-lived child's streams belong to the operator's terminal by
         // default: nothing here drains a pipe, and an undrained pipe is the
         // 64 KB deadlock this module's header records.
-        inherit: options?.inherit ?? true,
-        ...options,
-      }),
+        resolveOptions(options, { ...defaultOptions, inherit: true })
+      ),
 
     parallel: <E, R>(commands: readonly Effect.Effect<CommandResult, E, R>[]) =>
       Effect.all(commands, { concurrency: 'unbounded' }),

@@ -46,6 +46,14 @@ export class BootstrapTokenRepository extends Context.Service<
       readonly expiresAt: Date
     }) => Effect.Effect<BootstrapToken, BootstrapTokenDatabaseError>
     /**
+     * Delete every row and persist this one, in one transaction: afterwards
+     * exactly one token can be claimed, this one. Hash-only, like `create`.
+     */
+    readonly replaceAll: (input: {
+      readonly tokenHash: string
+      readonly expiresAt: Date
+    }) => Effect.Effect<BootstrapToken, BootstrapTokenDatabaseError>
+    /**
      * The token `tokenHash` names, when it could still be claimed (it exists,
      * is unused and has not expired), WITHOUT spending it; fails as `claim`
      * would otherwise. A claim reads it first, so a request carrying no

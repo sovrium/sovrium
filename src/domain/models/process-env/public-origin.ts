@@ -20,7 +20,7 @@ const baseUrlHost = (env: Env): string | undefined => {
 
 /**
  * The host the deployment is reached at: the host of `BASE_URL`, else the bind
- * host (`SOVRIUM_BIND_HOST`, then the deprecated `HOSTNAME`, then `localhost`).
+ * host (`SOVRIUM_BIND_HOST`, then `localhost`; `HOSTNAME` is not read).
  */
 export const resolvePublicOriginHost = (env: Env): string =>
   baseUrlHost(env) ?? resolveBindHost(env).host

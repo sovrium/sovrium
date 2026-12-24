@@ -67,6 +67,9 @@ export const publishBoundOrigin = (origin: string): void => {
   boundOrigin = normalise(origin)
 }
 
+/** The origin this server bound, once it bound; `undefined` before (no `BASE_URL`, no guess). */
+export const boundServerOrigin = (): string | undefined => boundOrigin
+
 /**
  * The origin to build absolute URLs from, per the policy above.
  *

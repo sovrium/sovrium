@@ -19,6 +19,7 @@ import { mcpHttpToolsMountedIn } from '@/domain/models/process-env/mcp-http-tool
 import { mcpMountPathOf } from '@/domain/models/process-env/mcp-mount-path'
 import { checkTriggerPermission } from '@/presentation/api/agents/agent-trigger-guard'
 import { withChatTurnReads } from '@/presentation/api/agents/chat-reader-rows'
+import { applyChatRateLimit } from '@/presentation/api/agents/chat-request'
 import { agentBoundChatTurn } from '@/presentation/api/agents/chat-routes'
 import {
   summariseMcpTool,
@@ -255,6 +256,9 @@ const agentChatProgram = (c: Context, app: App | undefined) =>
         400
       )
     }
+    // The same per-user limit as `POST /api/ai/chat`: one counter, whichever address.
+    const limited = yield* applyChatRateLimit(c)
+    if ('rejected' in limited) return limited.rejected
     return yield* withChatTurnReads(
       agentBoundChatTurn(c, app, {
         message,

@@ -52,6 +52,7 @@ function NavTopLink({
     <NavigationMenu.Item data-slot="navigation-menu-item">
       <NavigationMenu.Link
         href={item.href ?? '#'}
+        active={item.current === true}
         target={item.target}
         rel={item.rel}
         aria-describedby={item.target === '_blank' ? 'sovrium-new-tab-notice' : undefined}

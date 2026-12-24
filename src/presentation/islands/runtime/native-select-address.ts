@@ -43,8 +43,12 @@ function restoreControl(
 ): void {
   const bindTo = control.getAttribute('data-publishes-bind-to') ?? ''
   const param = control.getAttribute('data-publishes-param') ?? ''
-  const value = search.get(addressKeyOf(bindTo, param))
-  if (value === null || value === control.value) return
+  // A box opens on the address's term cut to the length it accepts, as typing would leave it.
+  const { maxLength } = control as HTMLInputElement
+  const value = search
+    .get(addressKeyOf(bindTo, param))
+    ?.slice(0, maxLength < 0 ? undefined : maxLength)
+  if (value === undefined || value === control.value) return
   // eslint-disable-next-line no-param-reassign -- opening the box on the address's term IS the restore
   if (control instanceof HTMLInputElement) control.value = value
   else {

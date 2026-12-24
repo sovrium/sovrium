@@ -5,7 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState, type KeyboardEvent, type RefObject } from 'react'
 import { parseIso } from '../date-picker/date-format-helpers'
 import { useDismissOnOutsidePointerDown } from '../hooks/use-dismiss-on-outside-pointer-down'
 import { resolvePreset } from './range-presets'
@@ -15,25 +15,6 @@ import type { DateRange } from '../date-picker/date-format-helpers'
 /** The first of the month containing `date`, which is what a calendar view is. */
 function startOfMonth(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), 1)
-}
-
-/**
- * Close the panel on Escape, while it is open and only then.
- *
- * The listener is on `document` rather than on the panel because the panel does
- * not hold focus: a reader who has clicked a day still has focus inside the
- * grid, and one who opened the panel and moved the pointer away has focus on
- * the trigger. A keydown handler bound to either would miss the other.
- */
-function useEscapeToClose(open: boolean, setOpen: (next: boolean) => void): void {
-  useEffect(() => {
-    if (!open) return undefined
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
-  }, [open, setOpen])
 }
 
 /**
@@ -107,6 +88,29 @@ function usePeriodSelection(
 }
 
 /**
+ * Close the panel on Escape and hand the focus back to its trigger, the key
+ * going no further: heard on the control itself (trigger and panel, where the
+ * focus is while it is open), so inside a drawer or a dialog it closes the
+ * panel alone, and the next Escape reaches what the picker sits in.
+ */
+function useEscapeOnControl(
+  open: boolean,
+  setOpen: (next: boolean) => void,
+  containerRef: RefObject<HTMLSpanElement | null>
+): (event: KeyboardEvent) => void {
+  return useCallback(
+    (event: KeyboardEvent) => {
+      if (!open || event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      setOpen(false)
+      containerRef.current?.querySelector<HTMLElement>('[data-date-range-trigger]')?.focus()
+    },
+    [open, setOpen, containerRef]
+  )
+}
+
+/**
  * Everything the picker holds while it is open: the period being chosen, the
  * months it is being chosen in, and whether the panel is showing at all.
  *
@@ -134,7 +138,6 @@ export function useDateRangeState({
   const minDateObj = useMemo(() => parseIso(minDate), [minDate])
   const maxDateObj = useMemo(() => parseIso(maxDate), [maxDate])
 
-  useEscapeToClose(open, setOpen)
   const toggleOpen = useCallback(() => setOpen((previous) => !previous), [])
 
   // Escape was the only way out that did not go back through the trigger, and
@@ -148,6 +151,9 @@ export function useDateRangeState({
   // A preset is a whole period, so choosing one is the end of the choice: the
   // panel closes and the reader is handed back to the trigger, as after Escape,
   // rather than left with a panel over what the period just narrowed.
+  const onKeyDown = useEscapeOnControl(open, setOpen, containerRef)
+  // The control's own element: what counts as inside it, and its Escape.
+  const surface = useMemo(() => ({ ref: containerRef, onKeyDown }), [containerRef, onKeyDown])
   const choosePreset = useCallback(
     (preset: string) => {
       handlePresetClick(preset)
@@ -161,7 +167,7 @@ export function useDateRangeState({
     range,
     pendingStart,
     open,
-    containerRef,
+    surface,
     viewMonth,
     minDateObj,
     maxDateObj,

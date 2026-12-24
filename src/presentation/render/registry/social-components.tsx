@@ -37,10 +37,22 @@ import {
   computeCommentTitleClasses,
 } from '@/presentation/design/comments-default-classes'
 import { InlineScript } from '@/presentation/design/inline-script'
-import { stampedCanComment } from '@/presentation/render/resolve/comment-reader-render-gate'
+import { computeInputDefaultClasses } from '@/presentation/design/input-default-classes'
+import { pageLocaleOf } from '@/presentation/render/i18n/page-locale'
+import { stampedCommentCount } from '@/presentation/render/resolve/comment-count-draw'
+import {
+  stampedAppName,
+  stampedCanComment,
+  stampedGuestForm,
+  stampedSignInHref,
+} from '@/presentation/render/resolve/comment-reader-render-gate'
+import { ThreadAttachControl } from './comment-attach-control'
+import { CommentToolbar } from './comment-toolbar'
 import { GuestCommentFormSkeleton } from './guest-comment-form'
 import { guestFormLabelsOf, type GuestFormLabels } from './guest-comment-labels'
 import { GUEST_COMMENT_FORM_RUNTIME } from './guest-comment-runtime'
+import { mergePrestyle } from './interactive-prestyle-builders'
+import { hostClassName } from './island-host-attributes'
 import {
   buildCommentCountIslandProps,
   buildCommentThreadIslandProps,
@@ -50,6 +62,8 @@ import {
   stringOption,
   resolveCountLabel,
   resolveTableCommentsConfig,
+  type CommentSignInLink,
+  type GuestCommentForm,
 } from './social-components-helpers'
 import type { ComponentRenderer } from './component-dispatch-config'
 import type { ReactElement } from 'react'
@@ -93,16 +107,11 @@ function CommentsSectionHead({
  * SSR comments-section renderer.
  *
  * Emits an accessible section keyed by `data-component="comments"` with the
- * configured empty-state copy. When the bound table has `comments.guestComments:
- * true`, a guest comment form skeleton is rendered inline so the form-visibility
- * specs pass on first paint. When `tableName` + `recordId` are both resolvable
+ * configured empty-state copy. Where the reader's comment rights say so
+ * (`stampedGuestForm`), the guest comment form is drawn inline from the first
+ * paint. When `tableName` + `recordId` are both resolvable
  * the section also emits `data-island="comments"` so the comment-thread
  * island hydrates on top of the SSR fallback.
- */
-/**
- * Render the SSR comments `<section>` from the resolved fields + config.
- * Extracted from `commentsComponent` to keep that renderer under the
- * function-size limit.
  */
 function renderCommentsSection(input: {
   readonly f: ReturnType<typeof resolveCommentsFields>
@@ -112,9 +121,10 @@ function renderCommentsSection(input: {
   readonly sessionName: string | undefined
   readonly sessionEmail: string | undefined
   readonly labels: GuestFormLabels
+  /** The page pass's answer: this reader is drawn the guest form (`drawsGuestForm`). */
+  readonly showGuestForm: boolean
 }): ReactElement {
-  const { f, cfg, elementProps, islandProps, sessionName, sessionEmail } = input
-  const showGuestForm = cfg.guestComments && cfg.commentPermissionAllowsAll
+  const { f, cfg, elementProps, islandProps, sessionName, sessionEmail, showGuestForm } = input
   const testId =
     typeof elementProps['data-testid'] === 'string' ? elementProps['data-testid'] : undefined
   const titleId = f.title === undefined ? undefined : commentsTitleIdOf(f)
@@ -146,7 +156,10 @@ function renderCommentsSection(input: {
       // technology reads a settled region from first paint rather than an
       // unknown one.
       aria-busy="false"
-      className={`comments ${computeCommentThreadClasses()}`}
+      className={mergePrestyle(
+        `comments ${computeCommentThreadClasses()}`,
+        hostClassName(elementProps)
+      )}
     >
       <CommentsSectionHead
         f={f}
@@ -177,11 +190,95 @@ function renderCommentsSection(input: {
  * keeps its own island, its own
  * `data-component="comment-count"` marker and its own resolver.
  */
-/** The write right the page pass stamped on the component, when it stamped one. */
-const canCommentOf = (rawProps: unknown): { readonly canComment?: boolean } => {
-  const canComment = stampedCanComment(rawProps as Readonly<Record<string, unknown>> | undefined)
-  return canComment === undefined ? {} : { canComment }
+/**
+ * The write right and the sign-in link the page pass stamped on the component,
+ * when it stamped them; the link's words are the page language's.
+ */
+const threadRightsOf = (
+  rawProps: unknown,
+  signInLabel: string
+): {
+  readonly canComment?: boolean
+  readonly signIn?: CommentSignInLink
+  readonly appName?: string
+} => {
+  const props = rawProps as Readonly<Record<string, unknown>> | undefined
+  const canComment = stampedCanComment(props)
+  const href = stampedSignInHref(props)
+  const appName = stampedAppName(props)
+  return {
+    ...(canComment === undefined ? {} : { canComment }),
+    ...(appName === undefined ? {} : { appName }),
+    ...(href === undefined ? {} : { signIn: { href, label: signInLabel } }),
+  }
 }
+
+/** The guest form a signed-out reader keeps once the thread hydrates, where she is drawn one. */
+const guestFormOf = (
+  cfg: ReturnType<typeof resolveTableCommentsConfig>,
+  session: unknown,
+  labels: GuestFormLabels,
+  showGuestForm: boolean
+): { readonly guestForm?: GuestCommentForm } =>
+  session === undefined && showGuestForm
+    ? {
+        guestForm: {
+          name: labels.name,
+          email: labels.email,
+          comment: labels.comment,
+          submit: labels.submit,
+          failed: labels.submitFailed,
+          pending: labels.pending,
+          emailRequired: cfg.guestEmailRequired,
+          inputClass: computeInputDefaultClasses(),
+        },
+      }
+    : {}
+
+/**
+ * Whether the reader writes in the thread: one that mounts, not refused the
+ * comment right, and either signed in or a guest the table takes comments from
+ * (`guest`: the rule that draws her the guest form).
+ */
+const mayWrite = (
+  islandProps: string | undefined,
+  writer: { readonly userId: string | undefined; readonly guest: boolean },
+  rawProps: unknown
+): boolean =>
+  islandProps !== undefined &&
+  (writer.userId !== undefined || writer.guest) &&
+  stampedCanComment(rawProps as Readonly<Record<string, unknown>> | undefined) !== false
+
+/**
+ * The thread, and after it the formatting toolbar for a reader who may write
+ * (the rule that draws the box, a guest's included), from the first paint;
+ * beside the thread, since its island's mount replaces what is drawn inside it.
+ */
+const withToolbar = (
+  section: ReactElement,
+  input: {
+    readonly writes: boolean
+    readonly word: (key: string) => string
+    /** The file input, drawn for a signed-in writer (a guest attaches nothing). */
+    readonly attach: ReactElement
+  }
+): ReactElement =>
+  input.writes ? (
+    <>
+      {section}
+      <CommentToolbar
+        words={Object.fromEntries(
+          ['formatting', 'bold', 'italic', 'link', 'bulletedList', 'numberedList'].map((key) => [
+            key,
+            input.word(key),
+          ])
+        )}
+      />
+      {input.attach}
+    </>
+  ) : (
+    section
+  )
 
 export const commentsComponent: ComponentRenderer<'comments'> = (context) => {
   const { component, rawProps, elementProps, tables, session, currentLang, languages } = context
@@ -194,6 +291,9 @@ export const commentsComponent: ComponentRenderer<'comments'> = (context) => {
       resolveTranslationPattern(text, currentLang ?? languages?.default ?? '', languages),
   })
   const cfg = resolveTableCommentsConfig(f.table, tables)
+  const labels = guestFormLabelsOf(currentLang, languages)
+  const showGuestForm = stampedGuestForm(rawProps)
+  const guest = guestFormOf(cfg, session, labels, showGuestForm)
   const islandProps =
     f.table && f.recordId
       ? JSON.stringify(
@@ -202,7 +302,11 @@ export const commentsComponent: ComponentRenderer<'comments'> = (context) => {
             elementProps,
             session,
             threading: cfg.threading,
-            ...canCommentOf(rawProps),
+            ...threadRightsOf(
+              rawProps,
+              resolveInterpreterString('comments.signInToComment', currentLang, languages)
+            ),
+            ...guest,
             uiStrings: resolveInterpreterStringOverrides(
               ['comments.', 'form.saving', 'form.deleting'],
               currentLang,
@@ -216,14 +320,28 @@ export const commentsComponent: ComponentRenderer<'comments'> = (context) => {
   // so the inline guest-form runtime can prefill the visible inputs. The
   // attrs themselves never render user data into the document body — the
   // runtime reads them once and writes the values into the form inputs.
-  return renderCommentsSection({
+  const section = renderCommentsSection({
     f,
     cfg,
     elementProps,
     islandProps,
     sessionName: session?.name,
     sessionEmail: session?.email,
-    labels: guestFormLabelsOf(currentLang, languages),
+    labels,
+    showGuestForm,
+  })
+  return withToolbar(section, {
+    writes: mayWrite(
+      islandProps,
+      { userId: session?.userId, guest: guest.guestForm !== undefined },
+      rawProps
+    ),
+    word: (key) => resolveInterpreterString(`comments.${key}`, currentLang, languages),
+    attach: (
+      <ThreadAttachControl
+        {...{ table: f.table, recordId: f.recordId, currentLang, languages, session }}
+      />
+    ),
   })
 }
 
@@ -231,26 +349,34 @@ export const commentsComponent: ComponentRenderer<'comments'> = (context) => {
  * SSR comment-count renderer.
  *
  * Emits a small inline counter keyed by `data-component="comment-count"`.
- * The label is computed from `format` (with `{count}` substituted) when a
- * non-default format is provided, falling back to `emptyText` when both
- * format and count are at their zero defaults. When `tableName` + `recordId`
- * are both resolvable the span also carries `data-island="comment-count"`
- * so the hydration island swaps the SSR placeholder for the live count.
+ * The number is the record's true total, which the page pass computed and
+ * stamped (`comment-count-draw.ts`); the label is the author's `format` (with
+ * `{count}` substituted) when one is set, else the page language's words for
+ * the number (`resolveCountLabel`); an authored `emptyText` names zero. When
+ * `tableName` + `recordId` are both resolvable the span also carries
+ * `data-island="comment-count"`, and the island starts from the same number.
  */
 export const commentCountComponent: ComponentRenderer<'comments'> = ({
   component,
   rawProps,
   elementProps,
+  currentLang,
+  languages,
 }) => {
-  const f = resolveCommentCountFields(component, rawProps, elementProps)
-  const label = resolveCountLabel(0, f.format, f.emptyText, f.emptyTextWasCustomized)
-  const islandProps = buildCommentCountIslandProps({ fields: f, elementProps })
+  const f = resolveCommentCountFields(component, rawProps, elementProps, {
+    one: resolveInterpreterString('comments.countOne', currentLang, languages),
+    other: resolveInterpreterString('comments.countOther', currentLang, languages),
+    locale: pageLocaleOf(currentLang, languages),
+  })
+  const count = stampedCommentCount(rawProps)
+  const label = resolveCountLabel(count ?? 0, f)
+  const islandProps = buildCommentCountIslandProps({ fields: f, elementProps, count })
   const span: ReactElement = (
     <span
       id={f.id}
       data-component="comment-count"
       data-component-type="comment-count"
-      data-comment-count-format={f.format}
+      data-comment-count-format={typeof f.format === 'string' ? f.format : undefined}
       data-comment-count-table={f.table}
       data-comment-count-record-id={f.recordId}
       data-island={islandProps ? 'comment-count' : undefined}
@@ -259,7 +385,10 @@ export const commentCountComponent: ComponentRenderer<'comments'> = ({
         typeof elementProps['data-testid'] === 'string' ? elementProps['data-testid'] : undefined
       }
       aria-label="Comment count"
-      className="comment-count text-muted-foreground text-xs"
+      className={mergePrestyle(
+        'comment-count text-muted-foreground text-xs',
+        hostClassName(elementProps)
+      )}
     >
       {label}
     </span>

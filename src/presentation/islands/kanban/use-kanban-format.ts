@@ -43,6 +43,8 @@ export interface KanbanFormat {
   readonly select?: (recordId: unknown) => void
   /** The figure each column header prints, `kanbanGroupBy.aggregate`. */
   readonly aggregate?: ColumnAggregate
+  /** The design entry's `card` part, its states folded in, resolved server-side. */
+  readonly cardClass?: string
 }
 
 export const KanbanFormatContext = createContext<KanbanFormat>({

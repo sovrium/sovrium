@@ -6,6 +6,7 @@
  */
 
 import { COMPONENT_UI_STRINGS } from './interpreter-ui-strings-components'
+import { CONSENT_UI_STRINGS } from './interpreter-ui-strings-consent'
 import { EMAIL_UI_STRINGS } from './interpreter-ui-strings-email'
 import { FILTER_BAR_UI_STRINGS } from './interpreter-ui-strings-filter-bar'
 import { FORM_MESSAGE_UI_STRINGS } from './interpreter-ui-strings-form-messages'
@@ -130,6 +131,8 @@ export const INTERPRETER_UI_STRINGS: Readonly<Record<string, Readonly<Record<str
   },
   /** The control that reads a failed grid again. */
   'datatable.retry': { en: 'Retry', fr: 'Réessayer' },
+  /** The instance answered the grid's read busy: its rows stay while it waits to ask again. */
+  'datatable.updatingPaused': { en: 'Updating paused', fr: 'Mise à jour en pause' },
   /** The toggle that draws a row's record under it (`rowExpand.placement: inline`). */
   'datatable.expandRow': { en: 'Show details', fr: 'Afficher le détail' },
   /** In place of Retry when the server refused the grid's search as malformed (400). */
@@ -407,10 +410,6 @@ export const INTERPRETER_UI_STRINGS: Readonly<Record<string, Readonly<Record<str
   'comments.submitReply': { en: 'Submit reply', fr: 'Publier la réponse' },
   'comments.postingReply': { en: 'Posting reply…', fr: 'Publication de la réponse…' },
   'comments.replyEmpty': { en: 'Reply cannot be empty', fr: 'La réponse ne peut pas être vide' },
-  'comments.sort': { en: 'Sort', fr: 'Trier' },
-  'comments.sortLabel': { en: 'Sort comments', fr: 'Trier les commentaires' },
-  'comments.newest': { en: 'Newest first', fr: "Plus récents d'abord" },
-  'comments.oldest': { en: 'Oldest first', fr: "Plus anciens d'abord" },
   'comments.mention.label': { en: 'Mention someone', fr: "Mentionner quelqu'un" },
   'comments.mention.noMatches': { en: 'No matches', fr: 'Aucun résultat' },
   'comments.mention.loading': { en: 'Searching…', fr: 'Recherche…' },
@@ -680,45 +679,7 @@ export const INTERPRETER_UI_STRINGS: Readonly<Record<string, Readonly<Record<str
   'breadcrumb.more': { en: 'More', fr: 'Plus' },
   /** A `theme-toggle`'s accessible name (and text) when the author declares no `label`. */
   'theme.toggle': { en: 'Toggle theme', fr: 'Changer de thème' },
-  /**
-   * A `consent-choice` for `analytics`, when the author declares no text: the
-   * toggle's name, its status while measured, while turned off, while a
-   * browser privacy signal keeps it off, and its message without JavaScript.
-   */
-  'consent.analytics.label': { en: 'Measure my visits', fr: 'Mesurer mes visites' },
-  'consent.analytics.granted': {
-    en: 'Your visits to this site are measured.',
-    fr: 'Vos visites sur ce site sont mesurées.',
-  },
-  'consent.analytics.denied': {
-    en: 'Your visits to this site are not measured.',
-    fr: 'Vos visites sur ce site ne sont pas mesurées.',
-  },
-  'consent.analytics.signal': {
-    en: 'Your browser asks sites not to measure visits, so this site does not.',
-    fr: 'Votre navigateur demande aux sites de ne pas mesurer les visites, ce site ne les mesure donc pas.',
-  },
-  'consent.analytics.noScript': {
-    en: 'JavaScript is off in this browser, so your visits are not measured.',
-    fr: 'JavaScript est désactivé dans ce navigateur, vos visites ne sont donc pas mesurées.',
-  },
-  /** A `consent-choice` for any other purpose, when the author declares no status text. */
-  'consent.purpose.granted': { en: 'On.', fr: 'Activé.' },
-  'consent.purpose.denied': { en: 'Off.', fr: 'Désactivé.' },
-  /** The consent banner's own text. */
-  'consent.banner.title': { en: 'Your privacy choices', fr: 'Vos choix de confidentialité' },
-  'consent.banner.description': {
-    en: 'This site asks before it turns on the services below. If you refuse, they stay off. You can change your mind at any time.',
-    fr: "Ce site vous demande votre accord avant d'activer les services ci-dessous. Si vous refusez, ils restent désactivés. Vous pouvez changer d'avis à tout moment.",
-  },
-  'consent.banner.policyLink': {
-    en: 'Read the privacy policy',
-    fr: 'Lire la politique de confidentialité',
-  },
-  'consent.banner.refuseAll': { en: 'Refuse all', fr: 'Tout refuser' },
-  'consent.banner.acceptAll': { en: 'Accept all', fr: 'Tout accepter' },
-  'consent.banner.saveChoices': { en: 'Save my choices', fr: 'Enregistrer mes choix' },
-  'consent.banner.saved': { en: 'Your choice is saved.', fr: 'Votre choix est enregistré.' },
+  ...CONSENT_UI_STRINGS,
 
   // ---- Command palette: the create-record dialog ----
   /** The dialog's heading and accessible name. */
@@ -787,11 +748,13 @@ export const RETIRED_ENGINE_KEYS: readonly string[] = [
   'datatable.sort.descending',
   // A dialog with no `title` drew this as its name; every dialog is now named by its title.
   'dialog.label',
+  // The filter bar's former commit button: a complete row now applies by itself.
+  'filterBar.apply',
 ]
 
-/** Renamed keys, new name to old: the old override is read while the new is absent, until `until`. */
-export const RENAMED_ENGINE_KEYS: Readonly<Record<string, { from: string; until: string }>> = {
-  'form.notYetOpen': { from: 'forms.notYetOpen', until: '0.50.0' },
+/** Renamed keys, new name to old: an override under the old name is refused, naming the new one. */
+export const RENAMED_ENGINE_KEYS: Readonly<Record<string, { readonly from: string }>> = {
+  'form.notYetOpen': { from: 'forms.notYetOpen' },
 }
 
 /** Platform default language for interpreter strings when none is resolved. */

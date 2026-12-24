@@ -5,14 +5,13 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { Data, Effect } from 'effect'
-import { getUserRole } from '@/application/use-cases/tables/user-role'
+import { Effect } from 'effect'
 import {
   adminUserRoleUpdatedResponseSchema,
   sessionRefreshResponseSchema,
 } from '@/domain/models/api/auth/auth'
-import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
 import { logError } from '@/infrastructure/logging/logger'
+import { requireAdminCaller } from '@/presentation/api/auth/admin-invitation-guard'
 import {
   conflict,
   notFound,
@@ -33,11 +32,6 @@ import type { Context, Hono } from 'hono'
  * not through a custom add-member endpoint. Test fixtures can add members
  * directly via the AuthService infrastructure layer.
  */
-
-/** Better Auth did not answer whose session a request carries. */
-class CallerSessionError extends Data.TaggedError('CallerSessionError')<{
-  readonly cause: unknown
-}> {}
 
 /**
  * Better Auth API interface
@@ -110,28 +104,18 @@ const createSessionRefreshHandler = (authInstance?: unknown) => async (c: Contex
 }
 
 /**
- * Authorize an admin caller.
+ * Authorize an admin caller: the guard every admin invitation door shares
+ * (`requireAdminCaller`), so this route admits exactly who set-role admits
+ * (`isAdminEquivalent`) and holds an admin's password session at the door when
+ * the app requires a passkey for admins, as the rest of the admin plane does.
  *
  * Returns a JSON Response (401/404) when authorization fails, or `undefined`
- * when the caller may proceed. The admit predicate is set-role's own —
- * `isAdminEquivalent`, the app's unrestricted role or the literal `admin` — so
- * this route and set-role admit the same people. The admin tier's other names
- * (`admin-editor`, `admin-viewer`, `operator`) are not admin-equivalent and are
- * refused here, as the admin plane refuses them.
+ * when the caller may proceed.
  */
 const authorizeAdminCaller = (auth: BetterAuthAPI, c: Context, app: AdminRoleResolvable) =>
-  Effect.gen(function* () {
-    const callerSession = yield* Effect.tryPromise({
-      try: () => auth.api.getSession({ headers: c.req.raw.headers }),
-      catch: (cause) => new CallerSessionError({ cause }),
-    })
-    if (!callerSession) return unauthorized(c)
-
-    const callerRole = yield* getUserRole(callerSession.session.userId, app)
-    // S1 anti-enumeration: admin-role denial returns 404 so the existence
-    // of the admin endpoint is not discoverable by non-admin callers.
-    return isAdminEquivalent(callerRole, app) ? undefined : notFound(c)
-  })
+  Effect.map(requireAdminCaller(auth, c, app), (authorized) =>
+    authorized instanceof Response ? authorized : undefined
+  )
 
 /**
  * Parse and validate the role-update request (body + path parameter).

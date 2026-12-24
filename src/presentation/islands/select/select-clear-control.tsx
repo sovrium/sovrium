@@ -6,7 +6,7 @@
  */
 
 import { computeSelectClearClasses } from '../../design/select-default-classes'
-import { XMark } from './select-icons'
+import { XMark } from '../parts/select-icons'
 import { isClearShown, type ClearableValue } from './use-clearable-value'
 import type { ReactElement } from 'react'
 

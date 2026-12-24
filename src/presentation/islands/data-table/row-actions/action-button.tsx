@@ -25,6 +25,7 @@ import { verdictAttributes, withVerdict } from '@/presentation/design/disabled-r
 import { pendingControlProps } from '@/presentation/design/pending-state'
 import { renderPendingContent } from '@/presentation/design/spinner-mark'
 import { computeTableActionButtonClasses } from '@/presentation/design/table-default-classes'
+import { ActionIcon } from '../action-icon'
 import { InlineAccountAction } from './account-action-controls'
 import { isInlineAccountAction } from './account-action-kind'
 import { actionTypeAttr } from './action-type-attr'
@@ -87,7 +88,14 @@ function ActionTriggerButton({
       {...pendingControlProps(pending)}
       onClick={disabledOnRow === undefined ? onClick : undefined}
     >
-      {pending ? renderPendingContent(pendingWord) : action.label}
+      {pending ? (
+        renderPendingContent(pendingWord)
+      ) : (
+        <>
+          <ActionIcon name={action.icon} />
+          {action.label}
+        </>
+      )}
     </button>
   )
   return withVerdict(button, disabledOnRow, reasonId)

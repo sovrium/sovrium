@@ -37,14 +37,6 @@ export const computeCommentThreadClasses = (): string =>
 export const computeCommentTitleClasses = (): string =>
   'border-b border-border px-3 py-2.5 text-base leading-snug font-medium'
 
-/** The sort control's row, right-aligned above the first comment. */
-export const computeCommentSortBarClasses = (): string =>
-  'flex items-center justify-end gap-1.5 border-b border-border px-3 py-2 text-xs text-muted-foreground'
-
-/** The sort `<select>`: a 24px field, it labels the list rather than collecting input. */
-export const computeCommentSortSelectClasses = (): string =>
-  'select-compact inline-flex h-6 w-auto items-center rounded-md border border-input bg-transparent px-2 py-0.5 text-xs text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50'
-
 // ──────────────────────────────────────────────────────────────────────────────
 // ITEMS
 // ──────────────────────────────────────────────────────────────────────────────

@@ -55,6 +55,7 @@
  */
 
 import { isIngestRequest } from '@/infrastructure/logging/ingest-request-scope'
+import { respondingRoutePath, watchRespondingRoute } from '@/infrastructure/server/responding-route'
 import { currentDbQueryCount } from '@/infrastructure/telemetry/db-query-counter'
 import { reportTransaction } from './error-reporter'
 import { withRequestTrace } from './request-trace-context'
@@ -69,8 +70,9 @@ const isStaticAssetPath = (path: string): boolean =>
 
 /**
  * The bare catch-all Hono reports when a request matched no registered route.
- * `routePath` falls back to the wildcard the outermost `use('*')` — this very
- * middleware — is mounted under, so an unmatched request reads as `/*`.
+ * `respondingRoutePath(c)` falls back to the wildcard of the last middleware the
+ * dispatch reached before the not-found handler, so an unmatched request reads
+ * as `/*`.
  *
  * NOT `/api/auth/*` and friends: those are REAL registered route families whose
  * pattern is already bounded, so the check below is an exact match, never a
@@ -99,8 +101,8 @@ const UNMATCHED_TRANSACTION_ROUTE = '/<unmatched>'
  * never `/api/forms/contact/submissions`. One endpoint is one transaction group,
  * so per-endpoint aggregates stay readable however many records exist.
  */
-const transactionRoute = (routePath: string): string =>
-  routePath === UNMATCHED_ROUTE_PATTERN ? UNMATCHED_TRANSACTION_ROUTE : routePath
+const transactionRoute = (route: string): string =>
+  route === UNMATCHED_ROUTE_PATTERN ? UNMATCHED_TRANSACTION_ROUTE : route
 
 /**
  * Whether a request is the health route probed by a load balancer or a
@@ -145,6 +147,7 @@ export const createRequestTraceMiddleware = (
     }
 
     const start = Date.now()
+    watchRespondingRoute(c)
     const { trace } = await withRequestTrace({ sampled, emitTransaction }, async () => {
       await next()
     })
@@ -153,13 +156,13 @@ export const createRequestTraceMiddleware = (
     if (!emitTransaction || isIngestRequest(c.req.raw)) return
 
     // The TEMPLATED route, not `c.req.path`. Read here rather than before
-    // `next()` precisely because `routePath` has by now advanced to the handler
-    // that responded — the same post-`next()` discipline `requestLogger` uses
-    // for the `route` metric label and `runRequestEffect` for the `route` span
-    // attribute. Naming by the concrete path minted a transaction group per
-    // record id, which is unbounded and makes per-endpoint aggregates useless.
+    // `next()` precisely because only now is the handler that responded known —
+    // the same post-`next()` discipline `requestLogger` uses for the `route`
+    // metric label (`runRequestEffect`, inside the handler, reads `routePath(c)`).
+    // Naming by the concrete path minted a transaction group per record id, which
+    // is unbounded and makes per-endpoint aggregates useless.
     reportTransaction({
-      name: `${c.req.method} ${transactionRoute(c.req.routePath)}`,
+      name: `${c.req.method} ${transactionRoute(respondingRoutePath(c))}`,
       startMs: start,
       endMs: Date.now(),
       httpStatus: c.res.status,

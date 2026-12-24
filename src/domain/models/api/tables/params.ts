@@ -106,10 +106,12 @@ const EXPAND_PARAM_DESCRIPTION =
 export const listRecordsQuerySchema = Schema.Struct({
   page: queryString('Page number (1-indexed)'),
   limit: queryString('Items per page'),
-  sort: queryString('Sort expression (e.g. "field:asc,field2:desc")'),
+  sort: queryString(
+    'Sort expression (e.g. "field:asc,field2:desc"). At most 10 fields, each once.'
+  ),
   order: optionalField(Schema.Literals(['asc', 'desc']).annotate({ description: 'Sort order' })),
-  q: queryString('Search query'),
-  fields: queryString('Comma-separated field names to include'),
+  q: queryString('Search query. At most 500 characters.'),
+  fields: queryString('Comma-separated field names to include. At most 200 names, each once.'),
   envelope: optionalField(
     Schema.Literals(['full', 'lean']).annotate({
       description:
@@ -123,11 +125,26 @@ export const listRecordsQuerySchema = Schema.Struct({
   includeDeleted: queryString('Set to "true" to include soft-deleted records'),
   deleted: queryString('Set to "true" to list only soft-deleted records (trash view)'),
   filter: queryString(
-    'Filter expression: a JSON condition tree, `{"and":[…]}` or `{"or":[…]}`, whose leaves are `{"field","operator","value"}`. Operators: equals, notEquals, greaterThan, lessThan, greaterThanOrEqual, lessThanOrEqual, contains, startsWith, endsWith, in, notIn, between (value `[low, high]`, both ends included), and isNull, isNotNull, isEmpty, isNotEmpty, isTrue, isFalse, which take no value. `field:value` is short for one equals condition'
+    'Filter expression: a JSON condition tree, `{"and":[…]}` or `{"or":[…]}`, whose leaves are `{"field","operator","value"}`. Operators: equals, notEquals, greaterThan, lessThan, greaterThanOrEqual, lessThanOrEqual, contains, startsWith, endsWith, in, notIn, between (value `[low, high]`, both ends included), and isNull, isNotNull, isEmpty, isNotEmpty, isTrue, isFalse, which take no value. `field:value` is short for one equals condition. At most 100 conditions, groups 3 levels deep, lists of 500 values, values of 1,000 characters.'
   ),
-  aggregate: queryString('JSON aggregate parameters'),
+  aggregate: queryString('JSON aggregate parameters. At most 20 figures.'),
   groupBy: queryString(
-    'Field name to group records by, or a comma-separated list of fields for nested levels (outermost first). Each named field is permission-checked'
+    'Field name to group records by, or a comma-separated list of fields for nested levels (outermost first). Each named field is permission-checked. At most 3 levels, each a different field.'
+  ),
+  groupLimit: queryString(
+    'With groupBy: answers only the first this many groups of the first level, in the order a list sorts the field (a text field with its capitals ignored, then by its characters, the same on every database; any other field by its value), and `groupTotal`, how many there are; deeper levels keep only the groups inside them. A whole number from 1 to 500'
+  ),
+  dayField: queryString(
+    "With days: a date or date-time field the records are placed on days by, or `start,end` for records spanning days. A record covers each day from its start to its end; an end exactly at midnight covers no day that starts then. Days are cut in the zone the start field reads in. The table's records must carry an id; a date field is placed on the day it stores. Each named field is permission-checked"
+  ),
+  days: queryString(
+    'With dayField: the days to answer, `YYYY-MM-DD/YYYY-MM-DD`, the second excluded, at most 42. Adds `days`, for each day holding a record, its count over every record the caller may read and the ids of the answered records covering it. The answer is one page: `pagination.limit` is the most records it answers for a day, `pagination.total` counts the records covering any of the days, and `offset` is not read'
+  ),
+  dayLimit: queryString(
+    "With days: answers the first this many records of each day, in day order (start, the longer first, then the order the records were created in); without it, the engine's most per day. A whole number of at least 1 and at most the engine's most per day; a larger one is refused with `400`, its message naming that most"
+  ),
+  day: queryString(
+    "With days: answers the records covering this one day, in day order, from `offset`, `limit` of them (at most the engine's most per day, which is also what an absent `limit` answers). `days` then counts this day alone, and `pagination` is a page of the day's list: `total` is the day's count and `hasNextPage` stays true until the day's last record"
   ),
   lang: queryString(LANG_PARAM_DESCRIPTION),
   listBody: queryString(
@@ -161,12 +178,16 @@ export const getRecordQuerySchema = Schema.Struct({
   expand: queryString(EXPAND_PARAM_DESCRIPTION),
 })
 
-/** The list's parameters a view's read takes: all but a link's offered records and `expand`. */
+/**
+ * The list's parameters a view's read takes: all but a link's offered records,
+ * `expand`, and `groupLimit` (a view groups by its own declaration).
+ */
 const {
   expand: _expand,
   offeredFor: _offeredFor,
   recordId: _recordId,
   values: _values,
+  groupLimit: _groupLimit,
   ...viewListFields
 } = listRecordsQuerySchema.fields
 

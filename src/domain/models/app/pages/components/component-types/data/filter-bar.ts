@@ -209,13 +209,13 @@ const FilterBarPublisherSchema = Schema.Struct({
   ),
   /**
    * Mirror the bar's conditions in the page address, as `?<channel>.filter=`,
-   * so a reload or a shared link opens with the same chips. Client-side,
-   * opt-in, and stored nowhere else.
+   * so a shared link opens with the same chips. Opt-in. The address wins over
+   * a signed-in reader's remembered conditions and replaces none of them.
    */
   url: Schema.optional(
     Schema.Boolean.annotate({
       description:
-        'Mirror the bar’s conditions in the page address as ?<channel>.filter=, so a reload or a shared link opens with the same chips. Written in the browser with history.replaceState; nothing is stored per user.',
+        'Mirror the bar’s conditions in the page address as ?<channel>.filter=, so a shared link opens with the same chips. An address carrying conditions opens on them, ahead of a signed-in reader’s own.',
       defaultNote: 'false',
     })
   ),
@@ -313,8 +313,7 @@ export const filterBarFields = {
   combinator: Schema.optional(
     Schema.Literals(['and', 'or']).annotate({
       title: 'Combinator',
-      description:
-        'How the conditions combine (default `and`). The reader can change it when more than one condition is applied.',
+      description: 'How the conditions combine when the bar opens (default `and`).',
     })
   ),
   /**

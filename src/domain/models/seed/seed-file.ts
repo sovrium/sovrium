@@ -23,7 +23,7 @@
  * second layout.
  *
  * ```
- * src/templates/airtable/
+ * src/templates/airtable-alternative/
  *   config/tables/{companies,contacts,deals}.yaml
  *   seed/{companies,contacts,deals}.yaml     <- same names
  *   seed/assets/*.{avif,png}                 <- optional binaries

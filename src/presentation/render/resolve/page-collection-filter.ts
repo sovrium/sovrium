@@ -10,18 +10,27 @@
  * its address names (`page-collection-resolver.ts`). The list, the sitemap and
  * the prev/next neighbours answer the same filter in SQL; this is its twin for
  * the single row, so both read the record and the literals through the
- * table's field types.
+ * table's field types, and a field holding several values by the values it
+ * holds (`held-values.ts`).
  */
 
 import { isEmptyCell } from '@/domain/kernel/matching/empty-value'
-import { filterWithFieldLiterals } from '@/domain/models/app/tables/checkbox-literal-service'
+import { heldComparisonOf, LIST_MEMBERSHIP_TESTS } from '@/domain/kernel/matching/held-values'
+import { heldFieldOf } from '@/domain/models/app/tables/row-rule-held-fields-service'
 import { readStoredValues } from '@/domain/models/app/tables/stored-value-service'
+import { readFilterOf } from '@/domain/models/app/tables/user-list-field-service'
 import type { DataFilter } from '@/domain/models/app/pages/components/data-source'
 
 /** The shape of a declared table the filter reads: its fields' names and types. */
 interface CollectionTable {
   readonly name: string
-  readonly fields?: readonly { readonly name: string; readonly type: string }[]
+  readonly fields?: readonly {
+    readonly name: string
+    readonly type: string
+    readonly allowMultiple?: unknown
+    readonly relatedTable?: unknown
+    readonly relationType?: unknown
+  }[]
 }
 
 /**
@@ -98,24 +107,51 @@ function recordMatchesFilter(record: Record<string, unknown>, filter: DataFilter
   if (expected !== null && typeof expected === 'object' && !Array.isArray(expected)) {
     return false
   }
-  const op = FILTER_OPERATORS[filter.operator]
+  // A condition on a list column was read as membership (`readFilterOf`).
+  const op = FILTER_OPERATORS[filter.operator] ?? LIST_MEMBERSHIP_TESTS[filter.operator]
   return op === undefined ? false : op(record[filter.field], expected)
+}
+
+/**
+ * Whether a condition of `table` compares the links of a many-to-many field,
+ * which are not on the record: only a read of the table answers it.
+ */
+export const comparesLinks = (
+  table: CollectionTable | undefined,
+  { field, operator }: DataFilter
+): boolean =>
+  heldComparisonOf(operator) !== undefined && heldFieldOf(table, field)?.kind === 'links'
+
+/** How a page asks for its record to be judged by the collection's filter. */
+export interface CollectionFilterJudgement {
+  /** A preview: the filter is not applied. */
+  readonly bypassFilter?: boolean
+  /**
+   * The caller asks the visitor's own list about the conditions on many-to-many
+   * links, which the record does not carry (`collection-listed-filter.ts`).
+   */
+  readonly linksJudged?: true
 }
 
 /**
  * Whether the collection's record satisfies every `collection.filter`
  * predicate, both read through the table's field types — a SQLite checkbox
  * `1` against `eq: true`, a PostgreSQL boolean against `eq: 1` — as the list,
- * sitemap and neighbour reads compare them in SQL.
+ * sitemap and neighbour reads compare them in SQL. A condition on many-to-many
+ * links keeps no record here, unless `judgement.linksJudged`.
  */
 export function recordMatchesCollectionFilter(
   record: Readonly<Record<string, unknown>>,
   collection: { readonly table: string; readonly filter?: readonly DataFilter[] | undefined },
-  context: { readonly tables?: readonly CollectionTable[] | undefined } | undefined
+  context: { readonly tables?: readonly CollectionTable[] | undefined } | undefined,
+  judgement?: CollectionFilterJudgement
 ): boolean {
+  if (judgement?.bypassFilter === true) return true
   const table = context?.tables?.find((candidate) => candidate.name === collection.table)
   const typed = readStoredValues(table, record)
-  return filterWithFieldLiterals(collection.filter, table?.fields).every((filter) =>
-    recordMatchesFilter(typed, filter)
+  return readFilterOf(collection.filter, table?.fields).every((filter) =>
+    comparesLinks(table, filter)
+      ? judgement?.linksJudged === true
+      : recordMatchesFilter(typed, filter)
   )
 }

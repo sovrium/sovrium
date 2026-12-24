@@ -214,9 +214,9 @@ const CommandGroupSchema = Schema.Struct({
  * head script captures for either mode. Pre-rendering a `role="dialog"` and a
  * search field (`role="combobox"`) into every page
  * would put two of each into the document for every unrelated selector to
- * resolve. That is also why it carries no engine-owned element to restyle, and
- * so is absent from `ENGINE_COMPONENT_TYPES`: a `design.components` entry for
- * it could only ever be a no-op.
+ * resolve. The overlay it builds is still engine-owned markup, which is why
+ * `design.components.command` reaches it: the panel (`root`), the search box,
+ * the group names, the rows and their keycaps.
  */
 export const commandPaletteFields = {
   ...coreFields,

@@ -10,6 +10,7 @@ import { judgeGroup, type GroupJudgement } from '@/domain/models/app/automations
 import {
   enteredView,
   type ViewDialect,
+  type ViewFields,
 } from '@/domain/models/app/automations/record-view-entry-service'
 import {
   firstMatchingTrigger,
@@ -17,6 +18,7 @@ import {
   type TriggerOfType,
 } from '@/domain/models/app/automations/trigger-entries-service'
 import { transformRecord } from '@/domain/models/app/tables/record-transformer-service'
+import { storedLinksAsLists } from '@/domain/models/app/tables/stored-links-filter-service'
 import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
 import { viewFiltersForReader } from '@/domain/models/app/tables/views/view-read-service'
 import { hydratedFieldIdOf } from './hydrated-field-reference'
@@ -165,6 +167,11 @@ export interface RecordEventMatchInput {
   readonly dialect: ViewDialect
   /** The clock of the write: a relative date in a watched view reads as of it. */
   readonly clock: RelativeDateClock
+  /**
+   * The rows with the linked ids of their many-to-many fields, once read. Until
+   * then a watched view comparing such a field may match, and is judged after.
+   */
+  readonly linkRows?: Pick<RecordConditionRows, 'record' | 'previousRecord'>
 }
 
 /**
@@ -202,7 +209,8 @@ export interface RecordEventMatches {
  * Whether any enabled automation has a record entry the event can start, its
  * `condition` aside: the (tableName, event) tuple and, for an update,
  * `watchFields`. Answered on the event alone, so a table nothing watches costs
- * no expansion of its rows.
+ * no expansion of its rows. A view watched for entries that compares a
+ * many-to-many field may match: its links are read with the expansion.
  */
 export const anyRecordEntryMayMatch = (input: RecordEventMatchInput): boolean =>
   (input.app.automations ?? []).some(
@@ -226,12 +234,13 @@ export const judgeRecordAutomations = (
   input: RecordEventMatchInput,
   conditionRows: RecordConditionRows
 ): RecordEventMatches => {
+  const judgedInput = { ...input, linkRows: conditionRows }
   const each = (input.app.automations ?? []).map((automation): RecordEventMatches => {
     if (!isAutomationOperationallyEnabled(automation, input.pausedNames)) {
       return { matches: [], unjudged: [] }
     }
     const read = triggersOfType(automation, 'record')
-      .filter((entry) => recordEntryGatesPass(entry, input))
+      .filter((entry) => recordEntryGatesPass(entry, judgedInput))
       .reduce<{ readonly trigger?: TriggerOfType<'record'>; readonly unjudged: GroupUnjudged }>(
         (state, entry) => {
           if (state.trigger !== undefined) return state
@@ -258,35 +267,62 @@ export const judgeRecordAutomations = (
   }
 }
 
+/** A row, or one that was not read. */
+type MaybeRow = Readonly<Record<string, unknown>> | undefined
+
+/**
+ * One row as a watched view judges it: its values typed as the records API
+ * types them, and the linked ids of `linkFields` read off `links`. `undefined`
+ * for a row, or for links, that could not be read: they are not "no link".
+ */
+const judgedRow =
+  (
+    { app, tableName }: Pick<RecordEventMatchInput, 'app' | 'tableName'>,
+    linkFields: readonly string[]
+  ) =>
+  (row: MaybeRow, links: MaybeRow): MaybeRow => {
+    const linkLists = linkFields.map((field) => [field, links?.[field]] as const)
+    if (row === undefined || !linkLists.every(([, ids]) => Array.isArray(ids))) return undefined
+    return {
+      ...row,
+      ...(transformRecord(row, { app, tableName }).fields as Readonly<Record<string, unknown>>),
+      ...Object.fromEntries(linkLists),
+    }
+  }
+
 /**
  * Whether the write brought the record into the view an `enter` entry
  * watches: the view's filter judged in memory on the stored row after the
  * write and before it, as the system (no reader, no row rule, no field
- * permission), each read through the records API's own typing first.
+ * permission), each read through the records API's own typing first. A view
+ * comparing a many-to-many field is judged on the linked ids, so it answers
+ * "may match" until `linkRows` carries them.
  */
 const enteredWatchedView = (
   trigger: TriggerOfType<'record'>,
   input: RecordEventMatchInput
 ): boolean => {
   if (trigger.view === undefined || !trigger.events.includes('enter')) return false
-  const { app, tableName, event, record, previousRecord } = input
-  const table = findTableByName(app.tables, tableName)
+  const table = findTableByName(input.app.tables, input.tableName)
   const view = table?.views?.find((candidate) => String(candidate.id) === String(trigger.view))
-  if (view === undefined) return false
-  const typed = (row: Readonly<Record<string, unknown>>) => ({
-    ...row,
-    ...(transformRecord(row, { app, tableName }).fields as Readonly<Record<string, unknown>>),
-  })
-  const before = previousRecord === undefined ? undefined : typed(previousRecord)
-  return enteredView({
-    // `$today` and `$now-1h` read as of the write, as the view would list the record then.
-    filters: viewFiltersForReader(view.filters, undefined, input.clock, table?.fields),
-    event,
-    after: typed(record),
-    before,
-    fields: table?.fields,
-    dialect: input.dialect,
-  })
+  if (table === undefined || view === undefined) return false
+  // `$today` and `$now-1h` read as of the write, as the view would list the record then.
+  const read = storedLinksAsLists(viewFiltersForReader(view.filters, undefined, input.clock, table))
+  return enteredFilteredRows(read, table.fields, input)
+}
+
+/** {@link enteredWatchedView} on the view's filter, read for the write and over linked ids. */
+const enteredFilteredRows = (
+  { filter: filters, linkFields }: ReturnType<typeof storedLinksAsLists>,
+  fields: ViewFields,
+  input: RecordEventMatchInput
+): boolean => {
+  const { event, dialect, linkRows } = input
+  if (linkFields.length > 0 && linkRows === undefined) return event !== 'delete'
+  const judged = judgedRow(input, linkFields)
+  const after = judged(input.record, linkRows?.record)
+  const before = judged(input.previousRecord, linkRows?.previousRecord)
+  return after !== undefined && enteredView({ filters, event, after, before, fields, dialect })
 }
 
 /** Whether one record entry's table, event (or view entry) and `watchFields` gates pass. */

@@ -25,7 +25,7 @@ import {
   type RecordsDataSource,
 } from '../hooks/use-records-query'
 import { usePlannedInfiniteQuery } from '../runtime/planned-query'
-import { retryUnlessRateLimited, tablePageOf } from '../runtime/records-api'
+import { tablePageOf } from '../runtime/records-api'
 import { seededQueryOptions } from '../runtime/seed-page-data'
 import type { LazySharedRequest } from '../hooks/use-lazy-shared-filter'
 import type { TableRecord } from '../runtime/types'
@@ -58,6 +58,8 @@ export interface RecordsPages {
   readonly isLoading: boolean
   readonly isError: boolean
   readonly error: unknown
+  /** The last read's failure, kept while it waits to be asked again (a busy answer). */
+  readonly failureReason: unknown
   /** More rows exist beyond the ones already fetched. */
   readonly hasMore: boolean
   /**
@@ -150,9 +152,10 @@ export function useRecordsPagesQuery(
     queryKey: buildPageQueryKey(`${keyPrefix}-record-pages`, request),
     meta: recordsReads(dataSource),
     enabled: isBound(request) && shared.ready,
-    retry: retryUnlessRateLimited,
     initialPageParam: 0,
-    queryFn: ({ pageParam }): Promise<FetchResult> => fetchRecordsPage(request, pageParam),
+    // The query's signal goes with each page: a question replaced before its answer is given up.
+    queryFn: ({ pageParam, signal }): Promise<FetchResult> =>
+      fetchRecordsPage({ ...request, signal }, pageParam),
     getNextPageParam: nextPageIndex,
     ...settledSeed(drawn),
     // The page's data block answers the first page when the plan read it.
@@ -181,6 +184,7 @@ export function useRecordsPagesQuery(
     isLoading: query.isLoading,
     isError: query.isError,
     error: query.error,
+    failureReason: query.failureReason,
     // Read off the pages shown, placeholder ones included: `hasNextPage` reads
     // only the cached pages, so it says "no more" over the page the server drew.
     hasMore: nextPageIndex(last, pages) !== undefined,

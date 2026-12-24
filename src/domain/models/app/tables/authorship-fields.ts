@@ -35,6 +35,7 @@ interface AuthorshipFieldShape {
 
 /** Minimal structural shape of a table needed for authorship resolution. */
 interface AuthorshipTableShape {
+  readonly id?: number | string | undefined
   readonly name: string
   readonly fields: ReadonlyArray<AuthorshipFieldShape>
 }

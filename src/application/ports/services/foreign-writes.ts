@@ -5,7 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { Context, Effect } from 'effect'
+import { Context, Effect, type Duration } from 'effect'
 
 /**
  * What this process knows of the writes ANOTHER process made to its database.
@@ -22,7 +22,9 @@ import { Context, Effect } from 'effect'
  *  - On PostgreSQL, a listener on `sovrium_writes`: a command's signed notice
  *    moves the tables it names, an `all` notice every table. A heartbeat tells
  *    whether the listener still hears; while it does not, nothing kept may be
- *    served or stored, and on its return every table moves once.
+ *    served or stored. Every table moves once when a notice may have been
+ *    lost (a heartbeat that never came back, a reconnection), never because
+ *    a heartbeat came back late.
  *
  * Neither mechanism is a data statement: the probe reads no row, the heartbeat
  * runs outside every request, so a request's statement count never sees them.
@@ -46,6 +48,16 @@ export interface ForeignWritesShape {
    */
   readonly catchUp: Effect.Effect<ForeignWritesVerdict>
   /**
+   * {@link catchUp}, for a caller that may wait a moment for a verdict. When
+   * the verdict is `unknown` only because the listener's last proof is older
+   * than its window (it listens, its key is read, no reconnection is pending),
+   * it waits for the next proof, at most `within`, and answers then. Every
+   * other verdict is answered at once, every other `unknown` included. It
+   * answers `current` exactly when {@link catchUp} would at that moment: the
+   * wait widens nothing. Never fails; interrupted, it stops waiting.
+   */
+  readonly catchUpWithin: (within: Duration.Duration) => Effect.Effect<ForeignWritesVerdict>
+  /**
    * Wait until this server may take a write, and answer whether it may. A
    * server that shares its database with others first says it is there, and
    * takes its first write only once every other server has had the time to
@@ -65,6 +77,7 @@ export interface ForeignWritesShape {
 export const ForeignWrites = Context.Reference<ForeignWritesShape>('sovrium/ForeignWrites', {
   defaultValue: () => ({
     catchUp: Effect.succeed('unknown' as const),
+    catchUpWithin: () => Effect.succeed('unknown' as const),
     admitWrite: Effect.succeed(true),
   }),
 })

@@ -23,6 +23,7 @@ import tableRowExpandBody from '@/domain/models/app/pages/components/component-t
 import dataTableBody from '@/domain/models/app/pages/components/component-types/data/table/table.docs.md' with { type: 'file' }
 import treeBody from '@/domain/models/app/pages/components/component-types/data/tree/tree.docs.md' with { type: 'file' }
 import { componentType } from './component-directives'
+import { detailArticles } from './data-components-details'
 import { formArticles } from './data-components-forms'
 import { defineArticle, defineSection } from './define'
 
@@ -49,35 +50,21 @@ export const section = defineSection({
       slug: 'data-components',
       title: 'Tables & Filter Bars',
       description:
-        'The data grid, with columns, formats, grouping, summaries and paging, plus the filter-bar that narrows it and everything listening on the same channel.',
+        'The table component: records as a grid a reader sorts, selects and pages through, with the columns you choose and how it is laid out.',
       keywords: ['sovrium', 'data table', 'columns', 'selection', 'bulkActions', 'summary'],
       order: 3400,
       sidebarLabel: 'Tables & Filters',
       body: dataTableBody,
-      documents: [componentType('table'), componentType('filter-bar')],
+      documents: [componentType('table')],
       stories: [
-        'US-DESIGN-SYSTEM-COMPONENT-TYPES-DATA-FILTER-BAR',
-        'US-PAGES-DATA-COMPONENTS-COLUMN-FORMAT-BYTES',
-        'US-PAGES-DATA-COMPONENTS-COLUMN-FORMAT-DURATION',
         'US-PAGES-DATA-COMPONENTS-DATA-TABLE-001',
         'US-PAGES-DATA-COMPONENTS-DATA-TABLE-003',
         'US-PAGES-DATA-COMPONENTS-DATA-TABLE-AI-STATUS',
         'US-PAGES-DATA-COMPONENTS-DATA-TABLE-COLUMN-PRESENTATION',
-        'US-PAGES-DATA-COMPONENTS-DATA-TABLE-COMPOSED-TOOLBAR',
         'US-PAGES-DATA-COMPONENTS-DATA-TABLE-DISPLAY-CONFIG',
-        'US-PAGES-DATA-COMPONENTS-DATA-TABLE-GROUP-SUMMARY',
-        'US-PAGES-DATA-COMPONENTS-DATA-TABLE-NESTED-GROUP',
         'US-PAGES-DATA-COMPONENTS-DATA-TABLE-NO-MATCH',
         'US-PAGES-DATA-COMPONENTS-DATA-TABLE-RECORD-PICKER',
-        'US-PAGES-DATA-COMPONENTS-DATA-TABLE-RELATIVE-TIME',
-        'US-PAGES-DATA-COMPONENTS-DATA-TABLE-ROW-EXPAND',
-        'US-PAGES-DATA-COMPONENTS-DATA-TABLE-SERVER-SEARCH',
-        'US-PAGES-DATA-COMPONENTS-DATA-TABLE-SUMMARY',
-        'US-PAGES-DATA-COMPONENTS-DATA-TABLE-TOOLBAR-CREATE',
-        'US-PAGES-DATA-COMPONENTS-DATA-TABLE-VALUE-LABELS',
-        'US-PAGES-DATA-COMPONENTS-RUNTIME-VIEWS',
         'US-PAGES-DATA-COMPONENTS-SELECT-PUBLISHES',
-        'US-PAGES-DATA-COMPONENTS-VIEW-STATE',
       ],
     }),
     defineArticle({
@@ -106,6 +93,7 @@ export const section = defineSection({
         'US-PAGES-DATA-COMPONENTS-DATA-TABLE-INLINE-SELECT-EDIT',
         'US-PAGES-DATA-COMPONENTS-DATA-TABLE-KEYBOARD-NAV',
         'US-PAGES-DATA-COMPONENTS-DATA-TABLE-LIVE-REFRESH',
+        'US-PAGES-DATA-COMPONENTS-DATA-TABLE-TOOLBAR-CREATE',
         'US-PAGES-INTERACTIVITY-AUTO-SAVE-004',
         'US-PAGES-INTERACTIVITY-AUTO-SAVE-006',
         'US-PAGES-INTERACTIVITY-CLIPBOARD-OPERATIONS-001',
@@ -116,7 +104,7 @@ export const section = defineSection({
       slug: 'data-components-row-actions',
       title: 'Row and Bulk Actions',
       description:
-        'Buttons on every row of a grid, and actions on the rows a reader selects: confirmations, conditions, menus and who sees them.',
+        'Buttons on every row of a grid: confirmations, conditions on the row, a menu, and who sees them.',
       keywords: ['sovrium', 'data table', 'row actions', 'bulkActions', 'selection', 'visibleWhen'],
       order: 3400.5,
       sidebarLabel: 'Row and Bulk Actions',
@@ -133,7 +121,7 @@ export const section = defineSection({
       slug: 'data-components-form-answers',
       title: "A Grid over a Form's Answers",
       description:
-        "One page that lists what any of your forms received, with a column per question — columnsFrom: { form } on a table bound to the form's submissions.",
+        "One page that lists what any of your forms received, with a column per question, from `columnsFrom: { form }` on a table bound to the form's submissions.",
       keywords: ['sovrium', 'data table', 'columnsFrom', 'form submissions', 'reveal', 'inbox'],
       order: 3403,
       sidebarLabel: 'Form Answers in a Grid',
@@ -145,7 +133,7 @@ export const section = defineSection({
       slug: 'data-components-row-expand-inline',
       title: 'Opening a Row Inline',
       description:
-        'rowExpand.placement: inline — the record of a row drawn as one full-width row under it, so the rest of the list stays in sight.',
+        'With `rowExpand.placement: inline`, a row opens its record as one full-width row under it, so the rest of the list stays in sight.',
       keywords: ['sovrium', 'data table', 'rowExpand', 'placement', 'inline', 'expand row'],
       order: 3405,
       sidebarLabel: 'Opening a Row Inline',
@@ -157,7 +145,7 @@ export const section = defineSection({
       slug: 'data-components-lists',
       title: 'Lists',
       description:
-        'The list component — a vertical run of records drawn from a per-record template, with Load More paging.',
+        'The list component: a vertical run of records, each row drawn from a template of a title, a subtitle, an image, a badge and details.',
       keywords: ['sovrium', 'list', 'listDisplay', 'itemTemplate', 'loadMore', 'maxItems'],
       order: 3402,
       sidebarLabel: 'Lists',
@@ -184,7 +172,7 @@ export const section = defineSection({
       slug: 'data-components-boards',
       title: 'Kanban Boards',
       description:
-        'The kanban component — records grouped into columns by a field value, with drag-and-drop between them — and the colour rules the record views share.',
+        'The kanban component: records in columns by a choice field, cards dragged between columns, and what each card shows.',
       keywords: ['sovrium', 'gallery', 'masonry', 'kanban', 'swimlanes', 'drag and drop'],
       order: 3404,
       sidebarLabel: 'Kanban',
@@ -197,13 +185,7 @@ export const section = defineSection({
         'US-PAGES-DATA-COMPONENTS-DATA-KANBAN',
         'US-PAGES-DATA-COMPONENTS-DATA-KANBAN-BADGE-OPTION-LABEL',
         'US-PAGES-DATA-COMPONENTS-DATA-KANBAN-CLICK-WHILE-DRAGGABLE',
-        'US-PAGES-DATA-COMPONENTS-DATA-KANBAN-COLORED-SELECT-GROUP-BY',
-        'US-PAGES-DATA-COMPONENTS-DATA-KANBAN-COLUMN-SIZING',
-        'US-PAGES-DATA-COMPONENTS-DATA-KANBAN-COLUMN-TOTALS-AND-FOOTER-LABELS',
-        'US-PAGES-DATA-COMPONENTS-DATA-KANBAN-DROP-HOOKS',
-        'US-PAGES-DATA-COMPONENTS-DATA-KANBAN-SWIMLANES',
         'US-PAGES-DATA-COMPONENTS-DATA-KANBAN-SYSTEM-READ-ENDPOINT-DATA-SOURCE',
-        'US-PAGES-DATA-COMPONENTS-DATA-TABLE-OPTION-COLORS',
         'US-PAGES-DATA-COMPONENTS-RECORD-DETAIL-VIEW-004',
       ],
     }),
@@ -211,12 +193,12 @@ export const section = defineSection({
       slug: 'data-components-galleries',
       title: 'Galleries',
       description:
-        'The gallery component — a responsive card grid over records, in a uniform grid, a masonry wall or a carousel.',
+        'The gallery component: one card per record in a responsive grid of even rows or a masonry wall, with a cover image.',
       keywords: ['sovrium', 'gallery', 'card grid', 'masonry', 'carousel', 'gridColumns'],
       order: 3406,
       sidebarLabel: 'Galleries',
       body: galleryBody,
-      documents: [componentType('gallery'), componentType('carousel')],
+      documents: [componentType('gallery')],
       stories: [
         'US-PAGES-DATA-COMPONENTS-DATA-GALLERY',
         'US-PAGES-DATA-COMPONENTS-DATA-GALLERY-FEATURED-CARD',
@@ -226,7 +208,7 @@ export const section = defineSection({
     defineArticle({
       slug: 'data-components-calendars',
       title: 'Calendars',
-      description: 'The calendar component — a month, week or day view of date-bearing records.',
+      description: 'The calendar component: a month, week or day view of date-bearing records.',
       keywords: ['sovrium', 'calendar', 'dateField', 'endDateField', 'defaultView', 'month'],
       order: 3407,
       sidebarLabel: 'Calendars',
@@ -235,8 +217,6 @@ export const section = defineSection({
       stories: [
         'US-PAGES-DATA-COMPONENTS-DATA-CALENDAR',
         'US-PAGES-DATA-COMPONENTS-DATA-CALENDAR-ALL-DAY-FIELD',
-        'US-PAGES-DATA-COMPONENTS-DATA-CALENDAR-DAY-MIN-HEIGHT',
-        'US-PAGES-DATA-COMPONENTS-DATA-CALENDAR-EVENT-CHIP-TOOLTIP',
         'US-PAGES-DATA-COMPONENTS-DATA-CALENDAR-SYSTEM-READ-ENDPOINT-DATA-SOURCE',
         'US-PAGES-DATA-COMPONENTS-DATA-CALENDAR-VISIBLE-PERIOD',
       ],
@@ -245,7 +225,7 @@ export const section = defineSection({
       slug: 'data-components-charts',
       title: 'Charts',
       description:
-        'The chart component — six chart types over an aggregate of records, with series, axes, a legend and a tooltip.',
+        'The chart component: six chart types over an aggregate of records, with series, axes, a legend and a tooltip.',
       keywords: ['sovrium', 'chart', 'chartType', 'bar', 'line', 'pie'],
       order: 3408,
       sidebarLabel: 'Charts',
@@ -262,7 +242,6 @@ export const section = defineSection({
         'US-PAGES-DATA-COMPONENTS-DATA-CHART-AGGREGATE-COLOR',
         'US-PAGES-DATA-COMPONENTS-DATA-CHART-EMPTY-STATE-REGION',
         'US-PAGES-DATA-COMPONENTS-DATA-CHART-FIELD-OPTIONS',
-        'US-PAGES-DATA-COMPONENTS-DATA-CHART-PERCENTILES',
         'US-PAGES-DATA-COMPONENTS-DATA-CHART-SHAPES',
       ],
     }),
@@ -270,7 +249,7 @@ export const section = defineSection({
       slug: 'data-components-kpis',
       title: 'KPI Cards',
       description:
-        'The kpi component — a single summary metric, with an optional comparison, sparkline and thresholds.',
+        'The kpi component: a single summary metric, with an optional comparison, sparkline and thresholds.',
       keywords: ['sovrium', 'kpi', 'stat card', 'metric', 'kpiAggregate', 'kpiFormat'],
       order: 3410,
       sidebarLabel: 'KPI Cards',
@@ -289,7 +268,7 @@ export const section = defineSection({
       slug: 'data-components-matrix',
       title: 'The Matrix Grid',
       description:
-        'The matrix component — two sets of graph nodes crossed into a grid whose cells are glyphs, with its accessible twin.',
+        'The matrix component: two sets of graph nodes crossed into a grid whose cells are glyphs, with its accessible twin.',
       keywords: ['sovrium', 'matrix', 'graph', 'nodes', 'edges', 'glyph'],
       order: 3412,
       sidebarLabel: 'Matrix',
@@ -308,23 +287,19 @@ export const section = defineSection({
       slug: 'data-components-spreadsheets',
       title: 'Spreadsheets',
       description:
-        "The spreadsheet component — one record's sheet field edited in place: a formula bar, lettered columns, numbered rows and sheet tabs.",
+        "The spreadsheet component: one record's sheet field edited in place, with a formula bar, lettered columns, numbered rows and sheet tabs.",
       keywords: ['sovrium', 'spreadsheet', 'sheet', 'cells', 'formula bar', 'workbook'],
       order: 3413,
       sidebarLabel: 'Spreadsheets',
       body: spreadsheetBody,
       documents: [componentType('spreadsheet')],
-      stories: [
-        'US-PAGES-DATA-COMPONENTS-SHEET',
-        'US-PAGES-DATA-COMPONENTS-SHEET-CLEAN-UP',
-        'US-PAGES-DATA-COMPONENTS-SHEET-LAYOUT-AND-FIND',
-      ],
+      stories: ['US-PAGES-DATA-COMPONENTS-SHEET', 'US-PAGES-DATA-COMPONENTS-SHEET-LAYOUT-AND-FIND'],
     }),
     defineArticle({
       slug: 'data-components-graph',
       title: 'The Graph Drawing',
       description:
-        'The graph component — nodes laid out in ordered columns or in lanes of chained steps, with the edges running between them.',
+        'The graph component: nodes laid out in ordered columns or in lanes of chained steps, with the edges running between them.',
       keywords: ['sovrium', 'graph', 'node-link', 'layered', 'lanes', 'stations'],
       order: 3414,
       sidebarLabel: 'Graph',
@@ -344,7 +319,7 @@ export const section = defineSection({
       slug: 'data-components-maps',
       title: 'Maps',
       description:
-        'The map component — records drawn as pins at their location, with clustering, a pin card and a list twin; tiles from the operator.',
+        'The map component: records drawn as pins at their location, with clustering, a pin card and a list twin; tiles from the operator.',
       keywords: ['sovrium', 'map', 'geolocation', 'pins', 'locationField', 'MAP_TILES_URL'],
       order: 3415,
       sidebarLabel: 'Maps',
@@ -356,7 +331,7 @@ export const section = defineSection({
       slug: 'data-components-trees',
       title: 'Trees',
       description:
-        'The tree component — the records of one table nested by a relationship to itself, with search, counts and keyboard navigation.',
+        'The tree component: the records of one table nested by a relationship to itself, with search, counts and keyboard navigation.',
       keywords: ['sovrium', 'tree', 'hierarchy', 'parentField', 'folders', 'self relationship'],
       order: 3417,
       sidebarLabel: 'Trees',
@@ -364,6 +339,7 @@ export const section = defineSection({
       documents: [componentType('tree')],
       stories: ['US-PAGES-DATA-COMPONENTS-DATA-TREE-TREE'],
     }),
+    ...detailArticles,
     ...formArticles,
   ],
 })

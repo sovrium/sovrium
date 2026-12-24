@@ -24,6 +24,7 @@ import {
   type ColumnDrop,
   type ViewTopologyStep,
 } from '../schema-migration'
+import { findEmptyColumnDrops } from '../schema-migration/empty-column-drops'
 import { executeSQL, getExistingColumns, tableExists } from '../sql/sql-execution'
 import { generateCreateTableSQL } from '../table-operations'
 import { requiredColumnRefusals } from '../table-operations/required-column-preflight'
@@ -129,6 +130,7 @@ const planExistingTable = (params: {
   readonly hasAuthConfig: boolean
   readonly refusals: readonly string[]
   readonly physical: string
+  readonly emptyColumns: ReadonlySet<string>
 }): { readonly change: TableChange; readonly drops: readonly ColumnDrop[] } => {
   const {
     dialect,
@@ -139,12 +141,15 @@ const planExistingTable = (params: {
     hasAuthConfig,
     refusals,
     physical,
+    emptyColumns,
   } = params
   const named = { table: table.name, relation: physical, refusals }
   const previous = findPreviousTableDefinition(table, tablePrimaryKeyTypes, previousSchema)
-  // As the apply path decides it.
+  // As the apply path decides it. A refused type change is a rebuild on SQLite
+  // only: PostgreSQL runs it in place, and the plan prints those statements.
   const rebuilt = formulaColumnsNeedRebuild(table, existingColumns, previous, dialect)
-  if (needsTableRecreation(table, existingColumns, dialect) || rebuilt || refusals.length > 0) {
+  const refusedRebuild = refusals.length > 0 && dialect === 'sqlite'
+  if (needsTableRecreation(table, existingColumns, dialect) || rebuilt || refusedRebuild) {
     return { change: { ...named, kind: 'recreate', statements: [], unsimulated: true }, drops: [] }
   }
 
@@ -156,6 +161,7 @@ const planExistingTable = (params: {
     tablePrimaryKeyTypes,
     hasAuthConfig,
     physicalTableName: physical,
+    emptyColumns,
   })
 
   const kind = statements.length === 0 ? 'unchanged' : 'alter'
@@ -214,6 +220,8 @@ const planTable = (inputs: TablePlanInputs): Effect.Effect<TableChange, never> =
       hasAuthConfig,
       refusals,
       physical,
+      // Read where the rows are today: a column none of them fills drops without asking.
+      emptyColumns: yield* findEmptyColumnDrops({ ...context, previousSchema }),
     })
     const change = yield* withSqliteDropRebuild({ ...context, drops, change: planned })
     const unique = yield* withUniquePlan({ ...context, change })

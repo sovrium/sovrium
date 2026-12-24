@@ -37,7 +37,10 @@ export function PickerSuggestions({
   picker,
   multiple,
   words,
+  parts,
 }: {
+  /** The open list's part classes (`content`, `item`, `count`), resolved server-side. */
+  readonly parts?: Readonly<Record<string, string>> | undefined
   readonly listboxId: string
   readonly picker: StandalonePicker
   readonly multiple: boolean
@@ -46,8 +49,13 @@ export function PickerSuggestions({
 }): ReactElement {
   const { search } = picker
   return (
-    <div id={listboxId}>
+    <div
+      id={listboxId}
+      data-slot="combobox-content"
+      className={parts?.['content']}
+    >
       <OptionListbox
+        itemClass={parts?.['item'] ?? ''}
         candidates={picker.offered}
         selected={NOTHING_SELECTED}
         onToggle={picker.choose}
@@ -68,6 +76,7 @@ export function PickerSuggestions({
         hasMore={search.hasMore}
         onLoadMore={search.loadMore}
         words={words}
+        className={parts?.['count']}
       />
     </div>
   )

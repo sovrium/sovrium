@@ -15,7 +15,8 @@
  * than one per connection.
  */
 
-import { and, eq, gt, inArray, isNull, max, or } from 'drizzle-orm'
+import { and, eq, gt, inArray, isNull, max, ne, or } from 'drizzle-orm'
+import { DESKTOP_SIGN_IN_METHOD } from '@/domain/models/app/auth/passkeys-service'
 import { sessionEnded, type SessionLimits } from '@/domain/models/app/auth/session-limits-service'
 import {
   authApiKeysTable,
@@ -24,8 +25,9 @@ import {
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 
 /**
- * When each of `userIds` last opened a session that is not an impersonation:
- * one read for the whole batch, whatever the number of sessions they hold.
+ * When each of `userIds` last opened a session that one session per account
+ * counts (neither an impersonation nor the desktop app's own): one read for
+ * the whole batch, whatever the number of sessions they hold.
  */
 const newestOwnSessionsIn = async (
   client: PortableDb,
@@ -36,7 +38,13 @@ const newestOwnSessionsIn = async (
   const rows = await client
     .select({ userId: sessions.userId, newest: max(sessions.createdAt) })
     .from(sessions)
-    .where(and(inArray(sessions.userId, [...userIds]), isNull(sessions.impersonatedBy)))
+    .where(
+      and(
+        inArray(sessions.userId, [...userIds]),
+        isNull(sessions.impersonatedBy),
+        or(isNull(sessions.signInMethod), ne(sessions.signInMethod, DESKTOP_SIGN_IN_METHOD))
+      )
+    )
     .groupBy(sessions.userId)
   return new Map(
     rows.flatMap((row) =>

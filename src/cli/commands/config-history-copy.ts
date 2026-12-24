@@ -35,6 +35,7 @@ import {
   type VersionLabel,
   type VersionRecord,
 } from './config-history-versions'
+import { locateSharedFolders, versionPathOfShared } from './history-shared-files'
 
 /**
  * A path with every symbolic link resolved, or merely made absolute when it
@@ -71,6 +72,10 @@ export const snapshotRelativePath = async (
 export const recordFileOf = (directory: string, name: string): string =>
   join(directory, `${name}.json`)
 
+/** The copy of the values a write after this version dropped, kept beside its record. */
+export const dataCopyFileOf = (directory: string, name: string): string =>
+  join(directory, `${name}.data.json`)
+
 /** One file of a graph as a version holds it: its project-relative path and its bytes. */
 export interface GraphFile {
   readonly inProject: string
@@ -94,7 +99,8 @@ export const readRegularFile = async (path: string): Promise<Uint8Array | undefi
  * copied OUTSIDE the version directory, which is both wrong and destructive;
  * skipping it leaves the version incomplete, a much smaller problem than a copy
  * that escapes. The containment test is the `$ref` jail's own, imported rather
- * than re-typed.
+ * than re-typed. A file in a folder the root lists under `sharedFolders` is
+ * kept under `shared/<folder name>/`.
  *
  * The REAL file is read: a file that is itself a link would otherwise be kept
  * as the link, and a version pointing at the live file holds nothing to go back
@@ -106,9 +112,11 @@ export const readGraphFiles = async (
   files: ReadonlyArray<string>,
   captured?: ReadonlyMap<string, Uint8Array>
 ): Promise<readonly GraphFile[]> => {
+  const folders = await locateSharedFolders(resolve(rootFile), captured)
   const read = await Promise.all(
     [...new Set(files.map((file) => resolve(file)))].map(async (file) => {
-      const inProject = await snapshotRelativePath(rootFile, file)
+      const inProject =
+        (await snapshotRelativePath(rootFile, file)) ?? (await versionPathOfShared(folders, file))
       if (inProject === undefined) return []
       const bytes = captured?.get(file) ?? (await readRegularFile(await realPathOf(file)))
       return bytes === undefined ? [] : [{ inProject, bytes }]

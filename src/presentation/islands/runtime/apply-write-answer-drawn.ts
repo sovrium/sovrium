@@ -97,11 +97,24 @@ const KEPT = '[data-island],[data-confirm-dialog],[role="status"],[role="alert"]
 const redrawable = (part: Element): boolean =>
   part.closest(KEPT) === null && part.querySelector(KEPT) === null && !holdsTyping(part)
 
+/** This page read again: the document, and the headers it was answered with. */
+export interface PageRead {
+  readonly page: Document
+  readonly headers: Headers
+}
+
 /**
- * This page read again, parsed inert (a `<script>` in it never runs), or
- * `undefined`. Past every cache: it is read to see a write that just landed.
+ * This page read again, with the reader's cookies, or `undefined` when it
+ * cannot be had here (the request fails, or the page moved elsewhere). Past
+ * every cache: it is read to see a write that just landed. The one reader of
+ * the page again, for this module and for the navigation's in-place refresh
+ * (`navigation/spa-nav-refresh.ts`).
+ *
+ * SECURITY: the page is server-rendered through the same trusted pipeline as
+ * the document on screen, and `DOMParser` builds it inert: a `<script>` in it
+ * never runs.
  */
-async function readPage(): Promise<Document | undefined> {
+export async function readPageAgain(): Promise<PageRead | undefined> {
   try {
     const response = await fetch(window.location.href, {
       credentials: 'include',
@@ -110,11 +123,14 @@ async function readPage(): Promise<Document | undefined> {
       headers: { Accept: 'text/html' },
     })
     if (!response.ok || response.redirected) return undefined
-    return new DOMParser().parseFromString(await response.text(), 'text/html')
+    const page = new DOMParser().parseFromString(await response.text(), 'text/html')
+    return { page, headers: response.headers }
   } catch {
     return undefined
   }
 }
+
+const readPage = async (): Promise<Document | undefined> => (await readPageAgain())?.page
 
 /**
  * `fresh` in the place of what `live` holds. SECURITY (standing rule S2): the

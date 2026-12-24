@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { isMisdeclaredEngineDate } from '@/domain/models/app/tables/engine-date-name-service'
 import { isUserListField } from '@/domain/models/app/tables/user-list-field-service'
 import { isViewComputedFormula } from '../formula/formula-utils'
 import type { Fields } from '@/domain/models/app/tables/fields'
@@ -185,4 +186,5 @@ export const isPhysicalColumnField = (
   shouldCreateDatabaseColumn(field) &&
   field.type !== 'lookup' &&
   field.type !== 'rollup' &&
+  !isMisdeclaredEngineDate(field) &&
   !isViewComputedFormula(field, allFields)

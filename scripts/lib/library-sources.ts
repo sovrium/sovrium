@@ -20,14 +20,28 @@
  * [internal ref]<provider>/
  *     overrides.yaml   what the generator cannot read off the spec — written by hand
  *     manifest.json    what was fetched, when, its sha256 and its stated licence — written by refresh
- *     <file>           the vendor's specification, byte for byte as fetched
+ *     <file>           the vendor's specification, byte for byte as fetched (committed retrieval only)
+ *     <licenceNotice>  the licence text or notice the vendor's licence requires, when it requires one
  *
+ *   .cache/library-sources/<provider>/<file>   a fetched-at-build specification (gitignored)
  *   src/library/generated/<provider>.json.gz   the operation set the binary ships
  *
  * The sources are NOT shipped: nothing under `[internal ref]` is imported by
  * `src/`, the public mirror copies no part of it, and Prettier is told to leave
  * the vendor files alone (reformatting one would break its sha256). Only the
  * generated set reaches the binary.
+ *
+ * ─── TWO RETRIEVALS (founder ruling, 2026-12-18) ───────────────────────────
+ *
+ * `committed` (the default): the vendor publishes its description under a
+ * licence that allows a copy, so the copy is committed beside its manifest.
+ * `fetched-at-build`: no licence was found, so no copy is committed. The
+ * generator downloads the file from its manifest URL into the gitignored
+ * cache, checks the pinned sha256 and refuses on a mismatch; it never
+ * regenerates from a document that moved. The drift gate needs no network:
+ * when the file is not cached it verifies the committed set's provenance
+ * (source sha256, decoded-overrides digest, generator version) against the
+ * manifest instead of regenerating it.
  *
  * ─── WHY THE OVERRIDES ARE YAML, NOT TYPESCRIPT ────────────────────────────
  *
@@ -40,7 +54,7 @@
  */
 
 import { createHash } from 'node:crypto'
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Schema } from 'effect'
 import { REPO_ROOT } from './drift/walk'
@@ -53,12 +67,22 @@ import { normaliseSpec, type GeneratedOperation, type SkippedOperation } from '.
 export const SOURCES_DIR = join(REPO_ROOT, 'scripts', 'library', 'sources')
 export const GENERATED_DIR = join(REPO_ROOT, 'src', 'library', 'generated')
 
+/** The gitignored cache a fetched-at-build specification is downloaded into. */
+export const CACHE_DIR = join(REPO_ROOT, '.cache', 'library-sources')
+
 export const OVERRIDES_FILE = 'overrides.yaml'
 export const MANIFEST_FILE = 'manifest.json'
 export const GENERATED_EXTENSION = '.json.gz'
 
 /** The format of a generated operation set; bumped on any breaking change of its shape. */
 export const OPERATION_SET_FORMAT = 1
+
+/**
+ * The generator's version, recorded in every set. Bump it in the change that
+ * alters what the generator writes for an unchanged source: the gate then
+ * knows a fetched-at-build set it cannot regenerate offline is stale.
+ */
+export const LIBRARY_GENERATOR_VERSION = 1
 
 export const sourceDir = (provider: string, root = SOURCES_DIR): string => join(root, provider)
 export const generatedPath = (provider: string, root = GENERATED_DIR): string =>
@@ -200,7 +224,92 @@ export interface SourceManifest {
   }[]
   /** Empty when the vendor states no licence anywhere — the open founder question. */
   readonly licence: readonly StatedLicence[]
+  /** How the files reach the generator; `committed` when absent. */
+  readonly retrieval?: Retrieval
+  /** The file beside the manifest carrying the licence text or notice the licence requires. */
+  readonly licenceNotice?: string
+  /** What is known about the licence beyond its name: a conflict, an open question. */
+  readonly licenceNote?: string
 }
+
+export type Retrieval = 'committed' | 'fetched-at-build'
+
+/** The fields of a manifest written by hand, which a refresh carries over. */
+export const HAND_WRITTEN_MANIFEST_KEYS = ['retrieval', 'licenceNotice', 'licenceNote'] as const
+
+export const retrievalOf = (manifest: SourceManifest): Retrieval =>
+  manifest.retrieval ?? 'committed'
+
+/** Where the generator reads one pinned file: beside the manifest, or in the cache. */
+export const pinnedFilePath = (
+  provider: string,
+  file: string,
+  manifest: SourceManifest,
+  root = SOURCES_DIR,
+  cache = CACHE_DIR
+): string =>
+  retrievalOf(manifest) === 'fetched-at-build'
+    ? join(cache, provider, file)
+    : join(sourceDir(provider, root), file)
+
+/** Whether every pinned file of a provider is on disk where the generator reads it. */
+export const sourcesAvailable = (
+  provider: string,
+  manifest: SourceManifest,
+  root = SOURCES_DIR,
+  cache = CACHE_DIR
+): boolean =>
+  manifest.files.every(({ file }) =>
+    existsSync(pinnedFilePath(provider, file, manifest, root, cache))
+  )
+
+/** Download one URL, byte for byte, within a minute. */
+export const fetchBytes = async (url: string): Promise<Uint8Array> => {
+  const response = await fetch(url, { signal: AbortSignal.timeout(60_000) })
+  if (!response.ok) throw new Error(`${url} answered ${response.status}`)
+  return new Uint8Array(await response.arrayBuffer())
+}
+
+/** A fetched-at-build file whose download did not have its pinned sha256. */
+export interface FetchMismatch {
+  readonly file: string
+  readonly url: string
+  readonly pinned: string
+  readonly fetched: string
+}
+
+/**
+ * Put every file of a fetched-at-build provider in the cache, downloading the
+ * ones absent or no longer matching their pin. A download whose sha256 differs
+ * from the pin is NOT cached and is returned: the caller refuses to generate.
+ * A no-op for a committed provider.
+ */
+export const ensureFetchedSources = async (
+  provider: string,
+  root = SOURCES_DIR,
+  cache = CACHE_DIR,
+  download: (url: string) => Promise<Uint8Array> = fetchBytes
+): Promise<readonly FetchMismatch[]> => {
+  const manifest = readManifest(provider, root)
+  if (retrievalOf(manifest) !== 'fetched-at-build') return []
+  mkdirSync(join(cache, provider), { recursive: true })
+  const results = await Promise.all(
+    manifest.files.map(async ({ file, url, sha256: pinned }) => {
+      const path = pinnedFilePath(provider, file, manifest, root, cache)
+      if (existsSync(path) && sha256(readFileSync(path)) === pinned) return []
+      const bytes = await download(url)
+      const fetched = sha256(bytes)
+      if (fetched !== pinned) return [{ file, url, pinned, fetched }]
+      writeFileSync(path, bytes)
+      return []
+    })
+  )
+  return results.flat()
+}
+
+/** The digest of the DECODED overrides, so a comment-only edit does not stale a set. */
+export const overridesDigest = (overrides: ProviderOverrides): string =>
+  sha256(JSON.stringify(overrides))
 
 export const readManifest = (provider: string, root = SOURCES_DIR): SourceManifest =>
   JSON.parse(readFileSync(join(sourceDir(provider, root), MANIFEST_FILE), 'utf8')) as SourceManifest
@@ -260,6 +369,10 @@ export interface OperationSet {
     readonly fetchedOn: string
     readonly licence: readonly StatedLicence[]
     readonly files: readonly { readonly url: string; readonly sha256: string }[]
+    /** {@link LIBRARY_GENERATOR_VERSION} when the set was written. */
+    readonly generator: number
+    /** {@link overridesDigest} of the overrides the set was generated with. */
+    readonly overrides: string
   }
   /** Group → operation names, both sorted. */
   readonly groups: Readonly<Record<string, readonly string[]>>
@@ -278,11 +391,15 @@ export interface GeneratedProvider {
  * Generate one provider from its pinned source. Pure apart from reading the
  * pinned files, so the generator and the drift gate produce the same object.
  */
-export const generateProvider = (provider: string, root = SOURCES_DIR): GeneratedProvider => {
+export const generateProvider = (
+  provider: string,
+  root = SOURCES_DIR,
+  cache = CACHE_DIR
+): GeneratedProvider => {
   const overrides = readOverrides(provider, root)
   const manifest = readManifest(provider, root)
   const specs = overrides.sources.map(({ file }) => {
-    const bytes = readFileSync(join(sourceDir(provider, root), file))
+    const bytes = readFileSync(pinnedFilePath(provider, file, manifest, root, cache))
     return { file, bytes, doc: parseSpec(file, bytes.toString('utf8')) }
   })
   const shaMismatches = specs
@@ -357,6 +474,8 @@ export const generateProvider = (provider: string, root = SOURCES_DIR): Generate
       fetchedOn: manifest.fetchedOn,
       licence: manifest.licence,
       files: manifest.files.map(({ url, sha256: digest }) => ({ url, sha256: digest })),
+      generator: LIBRARY_GENERATOR_VERSION,
+      overrides: overridesDigest(overrides),
     },
     groups: sortedGroups,
     operations: [...normalised.map(({ operation }) => operation)].sort((a, b) =>

@@ -48,6 +48,7 @@ export function SelectField({
           value={value}
           onValueChange={change}
           options={options}
+          triggerClassName={field.inputClass}
           emptyLabel={field.placeholder ?? words?.['select.placeholder'] ?? 'Select...'}
           {...(field.required === true && { required: true })}
           {...(field.disabled === true && { disabled: true })}

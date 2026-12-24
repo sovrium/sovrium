@@ -106,3 +106,34 @@ export const callRejectionError = (
   // eslint-disable-next-line functional/immutable-data -- the fields ride on the one Error a script catches, set once as it is made
   return rejection === undefined ? error : Object.assign(error, rejection)
 }
+
+/** What the engine keeps, on its own side, of a dispatched call that failed. */
+interface FailedCallMark {
+  readonly takenValue: true
+}
+
+/** What a failed action's outcome says of the call that dispatched it. */
+interface FailedCallOutcome {
+  readonly error?: string | undefined
+  readonly rejection?: CallRejection | undefined
+  readonly refusedWrite?: { readonly unique: boolean } | undefined
+}
+
+/**
+ * The error a dispatched call that failed rejects with, on the engine's side:
+ * {@link callRejectionError}, marked when the database refused its write
+ * because another record holds the value. The mark never leaves the engine:
+ * the answer a script gets is built from the message and the fields of
+ * {@link readCallRejection} alone (`actionResult`).
+ */
+export const failedCallError = (outcome: FailedCallOutcome, label: string): Readonly<Error> => {
+  const error = callRejectionError(outcome.error ?? `${label} failed`, outcome.rejection)
+  return outcome.refusedWrite?.unique === true
+    ? // eslint-disable-next-line functional/immutable-data -- the mark is set once, as the error is made
+      Object.assign(error, { takenValue: true } satisfies FailedCallMark)
+    : error
+}
+
+/** Whether `error` is that of a write refused because another record holds the value. */
+export const isTakenValueError = (error: unknown): boolean =>
+  error instanceof Error && (error as Partial<FailedCallMark>).takenValue === true

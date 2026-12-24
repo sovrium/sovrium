@@ -10,13 +10,13 @@ import { Chunk } from 'effect'
 
 /**
  * Minimal, dependency-free ZIP container READER — the counterpart to the
- * STORE-only writer in `file-zip.ts`.
+ * writer in `zip.ts`.
  *
- * ## Why this is a separate module, not an extension of `file-zip.ts`
+ * ## Why this is a separate module, not an extension of `zip.ts`
  *
- * `file-zip.ts` is write-only and emits STORE (method 0) exclusively, because
- * the `file/compress` action controls its own output. Reading a `.xlsx` a USER
- * supplies is a different problem: the container was written by Excel,
+ * `zip.ts` is write-only and emits STORE for the `file/compress` action, which
+ * controls its own output. Reading a `.xlsx` a USER supplies is a different
+ * problem: the container was written by Excel,
  * LibreOffice or a library, all of which DEFLATE (method 8). A reader built and
  * exercised only against Sovrium's own STORE output would never run an inflate
  * and would fail on the first real workbook.
@@ -36,6 +36,16 @@ import { Chunk } from 'effect'
  *    header should not be re-guessed from the payload;
  *  - `node:*` builtins are established in this layer already (`crypto.ts` uses
  *    `node:crypto`, `code.ts` uses `node:vm`).
+ *
+ * ## Why not `Bun.Archive`
+ *
+ * The runtime reads zip since Bun 1.5.0, but its only listing is the inflated
+ * contents, asynchronously, so none of what a caller vets here happens before
+ * a byte is inflated: the declared entry count, the declared sizes, the ratio.
+ * Its own ceiling is 1,032 times the archive and never under 64 MiB, far above
+ * the callers' limits, and it rewrites names (`../x` reads as `x`) that the
+ * callers judge as written. The runtime-reader tests of
+ * `src/infrastructure/ai/docx-text.test.ts` pin each of those facts.
  *
  * ## Failure model
  *

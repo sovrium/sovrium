@@ -6,6 +6,7 @@
  */
 
 import { formatConfigRejection, isConfigRejectedError } from '@/domain/errors/config-rejected'
+import { summariseReload } from '@/domain/models/app/reload-summary-service'
 import {
   formatDuration,
   printJournal,
@@ -17,6 +18,7 @@ import { snapshotConfigGraphIfChanged } from './config-snapshot-history'
 import type { createConfigGraphWatcher } from './config-graph-watcher'
 import type { ReloadFailure, ReloadServerParams, ReloadSuccess } from './reload-server'
 import type { StartOptions } from '@/application/use-cases/server/start-server-options'
+import type { BootCapture } from '@/cli/runtime/boot-graph-capture'
 import type { ReloadKind, ReloadOutcomeLabel } from '@/infrastructure/server/status-file'
 
 /**
@@ -171,9 +173,12 @@ export const commitReload = async (
     readonly reason?: string | undefined
     /** The note `sovrium reload --message` gave, recorded on the version this reload keeps. */
     readonly message?: string | null
+    /** The graph's bytes, read just before the reload loaded it. */
+    readonly capture?: BootCapture | undefined
   }
 ): Promise<void> => {
   const { state } = ctx
+  const summary = summariseReload(state.currentApp, outcome.app)
   state.currentServer = outcome.server
   state.currentApp = outcome.app
   state.currentRawApp = outcome.rawApp
@@ -191,10 +196,15 @@ export const commitReload = async (
   // The snapshot NAME it answers is discarded here and nowhere else: it
   // exists for `_config_write_file`, which reports it back to the AI that
   // asked for the edit. The watcher has nobody to report it to.
-  await snapshotConfigGraphIfChanged(ctx.configFile, outcome.files, {
-    source: 'reload',
-    message: save.message ?? null,
-  })
+  //
+  // The captured bytes, not the disk's: a save landing while this reload was
+  // applied may be refused next, and would be recorded in place of what runs.
+  await snapshotConfigGraphIfChanged(
+    ctx.configFile,
+    outcome.files,
+    { source: 'reload', message: save.message ?? null },
+    { captured: save.capture?.bytes }
+  )
 
   // BEFORE the line below, deliberately. `[watch] Server reloaded` is what a
   // person waits for and what a test harness greps for, so anything that
@@ -218,6 +228,7 @@ export const commitReload = async (
       durationMs: save.durationMs,
       outcome: 'success',
       findings: [],
+      summary,
     },
   })
 

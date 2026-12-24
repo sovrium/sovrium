@@ -38,7 +38,7 @@ import { blockedRequestFailure, httpStatusFailure, requestFailure } from './http
 import { resolvedProps, upsertItem, type GateRequirements } from './record/batch'
 import { asRecord } from './record/batch-items'
 import { errorMessageOf } from './record/filters'
-import { actionAttributes, stringProp } from './shared'
+import { actionAttributes, stringProp, tableProp } from './shared'
 import type { ActionHandler, ActionOutcome, ActionRunContext, AutomationContext } from './shared'
 import type { App, Table } from '@/domain/models/app'
 
@@ -177,7 +177,7 @@ const writeRows = (input: {
 
 /** The plan for a step, or the reason it cannot run. */
 const planOf = (app: App, props: Readonly<Record<string, unknown>>): ImportPlan | string => {
-  const tableName = stringProp(props, 'table')
+  const tableName = tableProp(props)
   const table = findTableByName(app.tables, tableName)
   if (table === undefined) return `calendar.importIcs: table '${tableName}' does not exist`
   const matchField = stringProp(props, 'matchField')

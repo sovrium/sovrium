@@ -15,6 +15,7 @@
 
 import { Effect } from 'effect'
 import { AutomationApprovalRepository } from '@/application/ports/repositories/automations/automation-approval-repository'
+import type { EngineSectionsExport } from './account-export-engine-sections'
 import type { RecordSharesExport } from './account-export-record-shares'
 import type { SignatureExport } from './account-export-signatures'
 import type { SocialExport } from './account-export-social'
@@ -45,7 +46,8 @@ export type AccountExportSocial = SocialExport &
   ApprovalAnswerExport &
   HeldElsewhereExport &
   RecordSharesExport &
-  InboundEmailExport
+  InboundEmailExport &
+  EngineSectionsExport
 
 /** Gather and shape the caller's approval answers, newest first. */
 export const loadApprovalAnswerExport = Effect.fn('account.load-approval-answer-export')(function* (

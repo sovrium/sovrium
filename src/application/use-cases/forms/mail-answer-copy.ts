@@ -120,6 +120,6 @@ export const mailAnswerCopy = (input: AnswerCopyRequest) =>
       whole: true,
     })
     if (granted === 0) return 'unsent' as AnswerCopyOutcome
-    yield* startInTrackedBackground(sendCopy(form.name, copyMessage(input)))
+    yield* startInTrackedBackground('mail', sendCopy(form.name, copyMessage(input)))
     return 'sent' as AnswerCopyOutcome
   }).pipe(Effect.withSpan('forms.mail-answer-copy', { attributes: { form: input.form.name } }))

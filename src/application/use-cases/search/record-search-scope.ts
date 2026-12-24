@@ -18,9 +18,11 @@ import { loadCurrentUserContext } from '@/application/use-cases/tables/permissio
 import { rowRuleScopeOf } from '@/application/use-cases/tables/permissions/row-rule-chain-matches'
 import { readerRowsOf } from '@/application/use-cases/tables/row-read-admission'
 import { tableEffectiveRoles } from '@/application/use-cases/tables/user-groups'
+import { servesNoAuthVisitor } from '@/domain/models/app/auth/anonymous-grant-service'
 import { GUEST_USER_ID } from '@/domain/models/app/auth/guest-session'
+import { SIGNED_OUT_VISITOR_ROLE } from '@/domain/models/app/auth/permission-evaluation'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
-import { judgeVisitorTableReadGrant } from '@/domain/models/app/auth/table-read-grant-service'
+import { effectiveRolesOnTable } from '@/domain/models/app/tables/caller-record-gate-service'
 import {
   admitsNothing,
   buildReadAccessPlan,
@@ -34,6 +36,7 @@ import type { AuthRepository } from '@/application/ports/repositories/auth/auth-
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type { QueryFilterNode } from '@/application/ports/repositories/tables/table-repository'
 import type { App } from '@/domain/models/app'
+import type { RecordSearchReader } from '@/domain/models/app/pages/record-search-box-service'
 import type { CurrentUserContext } from '@/domain/models/app/tables/row-level-evaluator-service'
 import type { RowReadAdmission } from '@/domain/models/app/tables/row-read-admission-service'
 
@@ -125,6 +128,34 @@ const rowContextFor = (
   })
 
 /**
+ * Whether the records search answers `table` for `reader`, by the table read
+ * verdict: a signed-in reader by her role, groups and (on a table with
+ * row-level rules) access assignments; a visitor by what opens to everyone and
+ * the table passwords she typed. The page drawing a records search box asks
+ * the same verdict through `recordSearchTableOpen`
+ * (`record-search-scope.test.ts` pins that both answer alike).
+ */
+export const endpointTableOpen = (
+  app: App,
+  table: NonNullable<App['tables']>[number],
+  reader: RecordSearchReader
+): boolean => {
+  if (table.source !== undefined) return false
+  const { signedIn, unlockedReadPasswords } = reader
+  const caller =
+    signedIn === undefined
+      ? // The role the records route judges a request with no session by: in an app with
+        // sign-in the visitor, whom `authenticated` refuses; without, the `guest` placeholder.
+        {
+          effectiveRoles: [servesNoAuthVisitor(app) ? GUEST_USER_ID : SIGNED_OUT_VISITOR_ROLE],
+          signedOut: true,
+          unlockedReadPasswords,
+        }
+      : { effectiveRoles: effectiveRolesOnTable(table, signedIn), signedOut: false }
+  return judgeTableGrant(table, 'read', { ...caller, allTables: app })._tag === 'Allowed'
+}
+
+/**
  * What a visitor with no session may match in a table of an app with no `auth`
  * block: a table opening `read` to everyone, or whose `readPassword` she typed
  * on a page, under the plan and row-level rule of a reader with no session.
@@ -137,9 +168,8 @@ const visitorScan = (
 ): Effect.Effect<TableScan | undefined, never, DataSourceRepository | AuthRepository> =>
   Effect.gen(function* () {
     const { unlockedReadPasswords } = scope
-    if (judgeVisitorTableReadGrant(table, unlockedReadPasswords, app)._tag !== 'Allowed') {
-      return undefined
-    }
+    // The one predicate the page drawing a records search box asks too.
+    if (!endpointTableOpen(app, table, { unlockedReadPasswords })) return undefined
     return scanOfPlan(
       columns,
       buildReadAccessPlan({
@@ -180,9 +210,9 @@ export const tableScanFor = (
       effectiveRoles: tableEffectiveRoles(table, reader),
       isAuthenticated: true,
     }
-    // The table gate first, so a table she cannot read costs no assignment lookup.
-    const grant = judgeTableGrant(table, 'read', { ...principal, allTables: app, signedOut: false })
-    if (grant._tag !== 'Allowed') return undefined
+    // The table gate first, so a table she cannot read costs no assignment lookup: the one
+    // predicate the page drawing a records search box asks too.
+    if (!endpointTableOpen(app, table, { signedIn: reader })) return undefined
     const rowContext = yield* rowContextFor(app, table, reader)
     const scan = scanOfPlan(
       columns,

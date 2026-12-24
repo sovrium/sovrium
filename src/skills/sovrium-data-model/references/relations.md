@@ -136,6 +136,10 @@ tables:
           onDelete: restrict,
         }
       - { id: 3, name: quantity, label: Quantity, type: integer, required: true }
+  - id: 5
+    name: products
+    fields:
+      - { id: 1, name: name, label: Product, type: single-line-text, required: true }
 ```
 
 Check every option against `sovrium docs config <path>` before you rely on it; the manual shipped in the binary is the authority.

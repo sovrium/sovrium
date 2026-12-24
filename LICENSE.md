@@ -8,26 +8,33 @@
 
 The Licensed Work is Copyright (c) 2025-2026 ESSENTIAL SERVICES.
 
-**Additional Use Grant**: You may use the Licensed Work for any purpose, with the following restrictions:
+**Additional Use Grant**: You may use the Licensed Work for any purpose, including in production and to build, host and sell access to your own applications that run on it, except that you may not make a Competing Offering.
 
-You may not use the Licensed Work to provide a hosted or managed service to third parties where the Licensed Work or a substantial portion of its functionality provides the primary value of such service.
+A "Competing Offering" is a product or service, offered to third parties, that:
+- (a) hosts or manages the Licensed Work to run applications built for or by those third parties;
+- (b) lets those third parties create or modify a configuration of the Licensed Work; or
+- (c) makes the Licensed Work itself available to them as a hosted service, under its own name or another, including by white-labelling or reselling it.
 
-For clarity, "third parties" means individuals or organizations other than you, your employees, your contractors working solely on your behalf, or your wholly-owned subsidiaries.
+An application you build with the Licensed Work and offer to your customers as-is is not a Competing Offering, however many instances of it you run and wherever you run them. Your customers using the features that application provides, including settings it stores as data, is not them modifying a configuration of the Licensed Work. Use of the Licensed Work on a service operated by the Licensor is always permitted.
+
+For clarity, "third parties" means individuals or organizations other than you, your employees, your contractors working solely on your behalf, or your wholly-owned subsidiaries. A "configuration of the Licensed Work" means the files the Licensed Work reads to generate an application (such as `app.yaml` or `app.ts` and the files they include).
 
 Examples of **permitted uses**:
 - Internal business applications for your organization
+- An application you build with the Licensed Work and sell access to, as a subscription or otherwise, whether you run one instance for all your customers or one per customer, on your own infrastructure or on a service operated by the Licensor
 - Client deployments where the client self-hosts and controls the Licensed Work
-- Non-commercial personal projects
+- Any application hosted on a service operated by the Licensor (Sovrium Cloud)
+- Personal projects
 - Educational and research purposes
 - Contributing improvements back to the Licensed Work
 
 Examples of **restricted uses** (require separate commercial license):
-- Offering "Sovrium Cloud Hosting" as a service to customers
-- Embedding Sovrium as the core feature of a SaaS platform offered to third parties
-- Providing managed Sovrium instances to customers as a commercial offering
-- White-labeling Sovrium and selling it as a hosted service
+- Hosting or managing, for your clients, applications built for them or by them, unless the client self-hosts them or they run on a service operated by the Licensor
+- Offering an app builder, configuration editor or assistant that lets your customers create or modify their own Sovrium configurations
+- Offering Sovrium hosting or managed Sovrium instances to customers
+- White-labelling or reselling Sovrium itself as a hosted service
 
-**Change Date**: 2030-12-07 (Four years from this version's release date)
+**Change Date**: 2030-12-24 (Four years from this version's release date)
 
 **Change License**: Apache License, Version 2.0
 
@@ -79,7 +86,7 @@ TO THE EXTENT PERMITTED BY APPLICABLE LAW, THE LICENSED WORK IS PROVIDED ON AN "
 
 ### Can I use Sovrium for free?
 
-**Yes**, for internal business use, personal projects, educational purposes, and non-competing client deployments. See the Additional Use Grant above for details.
+**Yes**. You may run Sovrium in production for any purpose, including to build applications and sell access to them, as long as you do not make a Competing Offering. See the Additional Use Grant above for details.
 
 ### Can I modify and redistribute Sovrium?
 
@@ -88,17 +95,21 @@ TO THE EXTENT PERMITTED BY APPLICABLE LAW, THE LICENSED WORK IS PROVIDED ON AN "
 2. You include this License with all copies
 3. You conspicuously mark any modifications you make
 
+### Can I build a SaaS product with Sovrium and sell it?
+
+**Yes**. If you build an application with Sovrium and sell your customers access to it as-is, you need no commercial license, however many customers you have and however many instances you run, on your own servers or on Sovrium Cloud. Your customers may use everything your application offers; what they may not do is create or modify Sovrium configurations of their own through your service.
+
 ### Can I offer Sovrium as a hosted service to my customers?
 
-**No**, not under this License. That use case requires a separate commercial license. Contact **license@sovrium.com** for commercial licensing.
+**Not as a hosting or app-building platform.** Hosting applications for your clients that were built for them or by them, letting your customers create or modify their own Sovrium configurations, or reselling Sovrium itself as a hosted service requires a separate commercial license. Contact **license@sovrium.com** for commercial licensing. Selling your own application as-is is permitted (see the previous question), and so is anything hosted on Sovrium Cloud.
 
 ### When does Sovrium become fully open source?
 
-On **December 7, 2030** (four years after this version's release), Sovrium automatically converts to **Apache License 2.0**. After that date, all restrictions are lifted.
+On **December 24, 2030** (four years after this version's release), Sovrium automatically converts to **Apache License 2.0**. After that date, all restrictions are lifted.
 
 ### Can I fork Sovrium and compete with it?
 
-You can fork Sovrium for **non-competing purposes**. If your fork becomes a commercial hosted service competing with Sovrium, you need a commercial license or must wait until the Change Date (2030-12-07).
+You can fork Sovrium for **non-competing purposes**. If your fork becomes a Competing Offering, you need a commercial license or must wait until the Change Date (2030-12-24).
 
 ### What if I'm already using Sovrium when the license changes?
 
@@ -108,7 +119,7 @@ Your existing deployment continues to work. When Sovrium becomes Apache 2.0, you
 
 Contact **license@sovrium.com** with details about your use case. We offer flexible licensing for:
 - Managed hosting providers
-- SaaS platforms embedding Sovrium
+- Platforms embedding Sovrium to let their customers build apps
 - OEM/white-label redistributors
 - Organizations needing custom terms
 

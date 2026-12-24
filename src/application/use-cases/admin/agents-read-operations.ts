@@ -50,10 +50,15 @@ import {
   agentConversationsListResponseSchema,
 } from '@/domain/models/api/admin/agents/conversations'
 import { AUDIT_ACTIONS } from '@/domain/models/api/admin/audit-log/action-catalog'
+import {
+  CURSOR_MAX_LENGTH,
+  EXACT_MATCH_MAX_LENGTH,
+} from '@/domain/models/api/text-parameter-bounds'
 import { isConversationSourceAgent } from '@/domain/models/app/agents/agent-identity'
 import { tableLabelsFor } from '@/domain/models/app/auth/readable-name-service'
 import { resolveTranslationPattern } from '@/domain/models/app/languages/translation-resolver'
 import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
+import { withTextBounds } from './admin-read-bounds'
 import { toolLabelOf } from './agent-tool-labels'
 import type { App } from '@/domain/models/app'
 
@@ -214,7 +219,10 @@ const conversationsList = defineAdminRead<ConversationsListRequest>({
     responseDescription: 'One page of conversations',
   },
   subject: 'agent conversation list',
-  decode: decodeConversationsList,
+  decode: withTextBounds(
+    { userId: EXACT_MATCH_MAX_LENGTH, cursor: CURSOR_MAX_LENGTH },
+    decodeConversationsList
+  ),
   read: (_app, input) =>
     input.format === 'csv' ? conversationsCsv(input) : buildAgentConversations(input),
   audit: {

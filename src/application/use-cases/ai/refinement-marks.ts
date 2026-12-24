@@ -26,7 +26,6 @@ import {
   type AiComputeMark,
   type AiComputeMarkPlanner,
 } from '@/application/ports/contracts/ai-compute-marks'
-import { AiService } from '@/application/ports/services/ai-service'
 import { areSourcesEmpty, type AiComputeKind } from '@/domain/models/app/tables/ai-compute-baseline'
 import { isTypedAiValue, storedFormOf } from '@/domain/models/app/tables/ai-typed-value-service'
 import { isAiComputeFieldType } from '@/domain/models/app/tables/fields/field-types/ai/ai-field-types'
@@ -269,21 +268,20 @@ export const planRefinementMarks =
 
 /**
  * Run a write into `tableName` with the marks it owes written in its own
- * transaction. With no AI provider configured nothing refines, so no field is
- * marked `pending`; a value a person wrote is still recorded `skipped`, and an
- * emptied field still loses its status.
+ * transaction. The marks are the same with or without an AI provider: with
+ * none, a field handed a first draft is still marked `pending` in the write's
+ * transaction, as the PostgreSQL trigger marks it, so the very first read after
+ * the write reports it `failed` for want of a provider (`status-projection.ts`),
+ * and the boot resume refines it once a provider is configured.
  */
 export const withRefinementMarks =
   (app: App, tableName: string, incomingOf: IncomingOf, acceptedOf: AcceptedOf = acceptsNothing) =>
-  <A, E, R>(write: Effect.Effect<A, E, R>): Effect.Effect<A, E, R | AiService> =>
-    Effect.flatMap(AiService, (ai) => {
-      const plan = planRefinementMarks(app, tableName, incomingOf, acceptedOf)
-      const marks: AiComputeMarkPlanner = ai.isConfigured()
-        ? plan
-        : (changes) => plan(changes).filter((mark) => mark.status !== 'pending')
-      // A fresh record of the accepted proposals that turned, read by the write's history entry.
-      return write.pipe(
-        Effect.provideService(AiComputeMarkScope, marks),
-        Effect.provideServiceEffect(AiComputeMarkTurns, Ref.make<readonly AiComputeMark[]>([]))
-      )
-    }).pipe(Effect.withSpan('ai-compute.with-refinement-marks', { attributes: { tableName } }))
+  <A, E, R>(write: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> => {
+    const marks: AiComputeMarkPlanner = planRefinementMarks(app, tableName, incomingOf, acceptedOf)
+    // A fresh record of the accepted proposals that turned, read by the write's history entry.
+    return write.pipe(
+      Effect.provideService(AiComputeMarkScope, marks),
+      Effect.provideServiceEffect(AiComputeMarkTurns, Ref.make<readonly AiComputeMark[]>([])),
+      Effect.withSpan('ai-compute.with-refinement-marks', { attributes: { tableName } })
+    )
+  }

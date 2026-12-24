@@ -10,6 +10,7 @@ import { settleChunks, type SendAnswer } from './chunk-retry'
 import { fieldsTheFileMustFill, isSingleChoice, storedChoice } from './field-reading'
 import { csvLines, splitCsvLine } from './parser'
 import type { FieldMetaMap } from '../../hooks/use-inline-editing'
+import type { WriteAnswer } from '../../runtime/apply-write-words'
 import type {
   ColumnMapping,
   CsvSeparator,
@@ -101,30 +102,13 @@ export function buildErrorReportUrl(
 /** The most rows one import call carries; a file is sent in chunks of this size. */
 const IMPORT_CHUNK = 100
 
-/**
- * Send one chunk to the table's import route: its counts when written, the
- * route's reason when it refuses the rows (400 or 409), and nothing for any
- * other answer or a lost connection, which stops the import (`chunk-retry.ts`).
- */
-async function importChunk(
-  tableName: string,
-  records: readonly ValidImportRecord[],
-  strategy: DuplicateStrategy,
-  mergeOn: string | undefined
-): Promise<SendAnswer> {
-  try {
-    const res = await fetch(`/api/tables/${tableName}/records/import`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ records, strategy, ...(mergeOn === undefined ? {} : { mergeOn }) }),
-    })
-    if (res.ok) return (await res.json()) as SendAnswer
-    if (res.status !== 400 && res.status !== 409) return undefined
-    const body = (await res.json().catch(() => ({}))) as { readonly message?: string }
-    return { refused: body.message ?? res.statusText }
-  } catch {
-    return undefined
-  }
+/** What the route's answer to one chunk means to the import, read from the write's answer. */
+const sendAnswerOf = (answer: WriteAnswer): SendAnswer => {
+  const { status, body } = answer
+  if (status !== undefined && status >= 200 && status < 300) return body as SendAnswer
+  if (status !== 400 && status !== 409) return undefined
+  const message = (body as { readonly message?: string } | undefined)?.message
+  return { refused: message ?? (status === 409 ? 'Conflict' : 'Bad Request') }
 }
 
 interface RunImportParams {
@@ -144,7 +128,10 @@ interface RunImportParams {
  * other, and return the combined `ImportResult` (created/updated/skipped/failed
  * + optional error-report URL). A chunk the route refuses is split until each
  * row it accepts is written; a row it refuses, or one never sent because the
- * import stopped, is failed and listed in the error report. The duplicate strategy is applied by the
+ * import stopped, is failed and listed in the error report. The import is one
+ * write of the page (`runtime/apply-write.ts`): every chunk carries its id, and
+ * its answers together refresh every element reading the table, once; the
+ * dialog says its own refusals. The duplicate strategy is applied by the
  * server: `skip` against the records the user may read, `overwrite` as an
  * upsert on the unique field. Without a unique field every row is created.
  */
@@ -155,14 +142,22 @@ export async function runImport(params: RunImportParams): Promise<ImportResult> 
   const chunks = Array.from({ length: Math.ceil(rows.length / IMPORT_CHUNK) }, (_, i) =>
     rows.slice(i * IMPORT_CHUNK, (i + 1) * IMPORT_CHUNK)
   )
-  const settled = await settleChunks(chunks, (sent) =>
-    importChunk(
-      tableName,
-      sent.map(({ record }) => record),
-      strategy,
-      uniqueField
-    )
-  )
+  // The whole import is ONE write of the page, however many chunks carry it: the
+  // elements reading the table read again once, from every chunk's answer.
+  const { beginWrite, combinedAnswer, sendPart } = await import('../../runtime/apply-write')
+  const write = beginWrite({ table: tableName, kind: 'create', quiet: true })
+  let answers: readonly WriteAnswer[] = []
+  const address = `/api/tables/${encodeURIComponent(tableName)}/records/import`
+  // Each chunk is a part of the write: its counts when written, the route's reason
+  // when it refuses the rows (400 or 409), nothing when the import must stop.
+  const settled = await settleChunks(chunks, async (sent) => {
+    const records = sent.map(({ record }) => record)
+    const mergeOn = uniqueField === undefined ? {} : { mergeOn: uniqueField }
+    const answer = await sendPart(address, { records, strategy, ...mergeOn }, write)
+    answers = [...answers, answer]
+    return sendAnswerOf(answer)
+  })
+  await write.settle(combinedAnswer(answers))
   const failed = [
     ...errorRows,
     ...settled.failed.map(({ row, reason }) => ({

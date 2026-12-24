@@ -13,7 +13,9 @@ import {
   SingleLineTextFieldSchema,
   UrlFieldSchema,
 } from '@/domain/models/app/tables/fields/field-types/text'
+import encryptedTextBody from '@/domain/models/app/tables/fields/field-types/text/encrypted-text.docs.md' with { type: 'file' }
 import textFieldsBody from '@/domain/models/app/tables/fields/field-types/text/text.docs.md' with { type: 'file' }
+import translatableTextDataBody from '@/domain/models/app/tables/fields/field-types/text/translatable-text-data.docs.md' with { type: 'file' }
 import translatableTextBody from '@/domain/models/app/tables/fields/field-types/text/translatable-text.docs.md' with { type: 'file' }
 import writeOnlyTextBody from '@/domain/models/app/tables/fields/field-types/text/write-only-text.docs.md' with { type: 'file' }
 import { defineArticle } from './define'
@@ -25,7 +27,7 @@ export const textFieldArticles: readonly DocArticle[] = [
     slug: 'text-fields',
     title: 'Text Fields',
     description:
-      'The six text field types — single-line text, long text, rich text, email, URL and phone number.',
+      'The six text field types: single-line text, long text, rich text, email, URL and phone number.',
     keywords: [
       'sovrium',
       'text fields',
@@ -64,17 +66,22 @@ export const textFieldArticles: readonly DocArticle[] = [
     title: 'Write-Only Text',
     description:
       'Keep a secret, such as a client secret or an API token, in a text field that anyone allowed can write and nobody reads back.',
-    keywords: [
-      'sovrium',
-      'writeOnly',
-      'secret',
-      'encrypted',
-      'revealWriteOnly',
-      'SOVRIUM_ENCRYPTION_KEY',
-    ],
+    keywords: ['sovrium', 'writeOnly', 'secret', 'password', 'revealWriteOnly'],
     order: 2212,
     sidebarLabel: 'Write-Only Text',
     body: writeOnlyTextBody,
+    documents: [],
+    stories: [],
+  }),
+  defineArticle({
+    slug: 'encrypted-text',
+    title: 'Encrypted Text',
+    description:
+      'Encrypt a write-only secret at rest, so backups and direct database access never carry it in plain text.',
+    keywords: ['sovrium', 'encrypted', 'encryption', 'SOVRIUM_ENCRYPTION_KEY', 'encrypt-fields'],
+    order: 2213,
+    sidebarLabel: 'Encrypted Text',
+    body: encryptedTextBody,
     documents: [],
     stories: [],
   }),
@@ -87,6 +94,18 @@ export const textFieldArticles: readonly DocArticle[] = [
     order: 2214,
     sidebarLabel: 'Translatable Text',
     body: translatableTextBody,
+    documents: [],
+    stories: [],
+  }),
+  defineArticle({
+    slug: 'translatable-text-data',
+    title: 'Translated Values in Search, Exports and Changes',
+    description:
+      'How a translatable text field behaves when it is unique, searched, exported, or turned on or off on a table that holds records.',
+    keywords: ['sovrium', 'translatable', 'unique', 'export', 'allowDestructive', 'languages'],
+    order: 2215,
+    sidebarLabel: 'Translated Values',
+    body: translatableTextDataBody,
     documents: [],
     stories: [],
   }),

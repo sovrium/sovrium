@@ -39,6 +39,8 @@ export function selectTriggerProgram(input: {
   readonly onPersisted?: (runId: string) => void
   /** Told once the run holds a slot and runs. */
   readonly onAdmitted?: (runId: string) => void
+  /** Told instead of `onPersisted` when no row was recorded: the run never starts. */
+  readonly onUnrecorded?: () => void
   /** A start a request the app sent to itself asked for (`selfCallOf`), on either program. */
   readonly selfCall?: SelfCallInheritance
 }): Effect.Effect<
@@ -46,7 +48,8 @@ export function selectTriggerProgram(input: {
   RunAutomationError,
   ExecuteAutomationRunRequirements | AutomationPauseRepository
 > {
-  const { name, app, userRole, body, userId, onPersisted, onAdmitted, selfCall } = input
+  const { name, app, userRole, body, userId, onPersisted, onAdmitted, onUnrecorded } = input
+  const { selfCall } = input
   const shared = {
     name,
     app,
@@ -54,6 +57,7 @@ export function selectTriggerProgram(input: {
     ...(userId !== undefined ? { userId } : {}),
     ...(onPersisted === undefined ? {} : { onPersisted }),
     ...(onAdmitted === undefined ? {} : { onAdmitted }),
+    ...(onUnrecorded === undefined ? {} : { onUnrecorded }),
     // The asking run is the relay of either start, whose depths and ledger it shares.
     ...(selfCall === undefined ? {} : { selfCall }),
   }

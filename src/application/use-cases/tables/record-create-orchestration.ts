@@ -260,6 +260,7 @@ function createCheckedRecord<RA>(
       // short-circuits before NOTIFY); a computed field is enqueued on SQLite.
       signalAiCompute: (record) =>
         startInTrackedBackground(
+          'ai-compute',
           signalAiComputeWritePhase({
             app,
             tableName,

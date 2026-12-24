@@ -26,7 +26,8 @@ export class CronScheduler extends Context.Service<
   {
     readonly schedule: (
       cronExpression: string,
-      callback: () => Effect.Effect<void, unknown>,
+      /** Called on each tick with the instant the schedule named, whenever the timer woke. */
+      callback: (tick: Readonly<Date>) => Effect.Effect<void, unknown>,
       options?: {
         readonly jobId?: string
         readonly timezone?: string

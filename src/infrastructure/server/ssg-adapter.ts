@@ -6,9 +6,9 @@
  */
 
 import { join } from 'node:path'
+import { toSSG } from '@hono/bun'
 import { Effect, Data } from 'effect'
-import { toSSG } from 'hono/bun'
-import { defaultExtensionMap } from 'hono/ssg'
+import { defaultExtensionMap, defaultPlugin } from 'hono/ssg'
 import {
   SELF_DISPATCH_ENV_KEY,
   STATIC_BUILD_MARK,
@@ -16,6 +16,7 @@ import {
 import { islandFilesReachedBy } from '@/infrastructure/server/route-setup/island-assets'
 import type { HttpApp } from '@/application/ports/contracts/http-app'
 import type { Hono } from 'hono'
+import type { BeforeRequestHook } from 'hono/ssg'
 
 /**
  * SSG Generation Error - infrastructure layer error
@@ -252,14 +253,16 @@ export const generateStaticSite = (
       // check below, so a page declared under `/api/` is still emitted.
       const declaredPages = new Set(options.pagePaths ?? [])
 
-      // Use Hono's toSSG to generate static files
+      const excludeUndeclaredRoutes: BeforeRequestHook = (req) =>
+        shouldExcludeRoute(new URL(req.url).pathname, declaredPages) ? false : req
+
+      // Use Hono's toSSG to generate static files. Passing `plugins` replaces
+      // Hono's default plugin (which skips every non-200 answer), so it is
+      // listed explicitly after the exclusion hook to keep both behaviours.
       const result = await toSSG(asStaticBuild(hono), {
         dir: outputDir,
         extensionMap: SSG_EXTENSION_MAP,
-        beforeRequestHook: (req) => {
-          const url = new URL(req.url)
-          return shouldExcludeRoute(url.pathname, declaredPages) ? false : req
-        },
+        plugins: [{ beforeRequestHook: excludeUndeclaredRoutes }, defaultPlugin()],
       })
 
       // Check if SSG generation was successful

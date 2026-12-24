@@ -14,6 +14,7 @@ import {
   bucketFileListQuerySchema,
   bucketFileListResponseSchema,
 } from '@/domain/models/api/buckets/files'
+import { CURSOR_MAX_LENGTH } from '@/domain/models/api/text-parameter-bounds'
 import { declaresBucketFileRule } from '@/domain/models/app/buckets/bucket-file-rule-service'
 import { notFound, storageErrorBody } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
@@ -22,6 +23,7 @@ import {
   respondWith,
   runHandlerEffect,
 } from '@/presentation/api/runtime/run-effect'
+import { queryBoundsRefusal } from '@/presentation/api/runtime/text-parameter-refusal'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type {
   AuthDatabaseError,
@@ -38,6 +40,11 @@ import type { Context } from 'hono'
  */
 export const answerFileListing = (c: Context, caller: BucketFileRuleCaller) =>
   Effect.gen(function* () {
+    const overBound = queryBoundsRefusal(c, {
+      prefix: CURSOR_MAX_LENGTH,
+      cursor: CURSOR_MAX_LENGTH,
+    })
+    if (overBound) return overBound
     const query = decodeSafe(bucketFileListQuerySchema)(c.req.query())
     if (!query.success) {
       return c.json(storageErrorBody('Invalid listing query', 'BAD_REQUEST'), 400)

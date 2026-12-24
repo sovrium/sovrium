@@ -30,6 +30,7 @@ import * as Layer from 'effect/Layer'
 import { printStderr } from '@/infrastructure/logging/cli-output'
 import { computeBuildStamp, devStampNotice, isDevStamp } from '@/infrastructure/process/build-stamp'
 import { CommandServiceLive, spawn } from '../lib/effect/command-service'
+import { loadAwareBudgetMs, readMachineLoad } from '../lib/load-aware-budget'
 import { writeBinaryBuildStamp } from './binary-build-stamp'
 import { nativeAddonExternalFlags, verifyCompiledBinary } from './binary-native-addons'
 import {
@@ -86,12 +87,12 @@ const TARGETS: readonly Target[] = [
 const CODEGEN_TIMEOUT_MS = 60_000
 
 /**
- * `generate-css-assets.ts` runs `@tailwindcss/oxide`'s native candidate
- * scanner across the whole `src/` + `apps/*` corpus (~35,700 candidates at
- * last measurement) plus the upstream stylesheet bundle — real work, not a
- * manifest write.
+ * `generate-css-assets.ts` scans the whole `src/` corpus (~88,800 candidates).
+ * Five minutes idle, up to 3x by load per core: GitHub's Intel Mac runner took
+ * about 60 s on green runs, then passed 120 s twice on 2026-12-22. The 900 s cap
+ * stays inside the 45 minutes the shortest macOS build job allows.
  */
-const CSS_ASSETS_TIMEOUT_MS = 120_000
+const CSS_ASSETS_TIMEOUT_MS = loadAwareBudgetMs(300_000, readMachineLoad())
 
 /**
  * `build-runtime-assets.ts` runs `Bun.build` over the client/island entry
@@ -140,6 +141,8 @@ const COMPILE_TIMEOUT_MS = 300_000
 export const BINARY_ENTRY_POINTS: readonly string[] = [
   'src/cli/index.ts',
   'src/application/use-cases/automations/action-handlers/code-step-worker.ts',
+  // The SQLite reader, embedded at `<root>/infrastructure/database/drizzle/sqlite-reader-worker.js`.
+  'src/infrastructure/database/drizzle/sqlite-reader-worker.ts',
 ]
 
 /**
@@ -298,7 +301,7 @@ export const windowsResourceFlags = (
     '--windows-title=Sovrium',
     '--windows-publisher=ESSENTIAL SERVICES',
     `--windows-version=${version}`,
-    '--windows-description=Sovrium — configuration-as-code interpreter',
+    '--windows-description=Sovrium — One config, any app.',
     '--windows-copyright=Copyright (c) 2025-2026 ESSENTIAL SERVICES',
   ]
 }
@@ -333,6 +336,10 @@ const compileBinary = (
       // `--bytecode` needs `--format=esm` because the CLI uses top-level await.
       '--bytecode',
       '--format=esm',
+      // EXPERIMENTAL: drops the Bun and Node APIs nothing calls, 383.6 -> 315.6 MB
+      // on darwin-arm64. [internal ref] holds its evidence and exit conditions;
+      // SOVRIUM_BUILD_NO_TRIM=1 builds untrimmed to rule a trim fault in or out.
+      ...(process.env.SOVRIUM_BUILD_NO_TRIM === '1' ? [] : ['--trim']),
       `--define=__SOVRIUM_VERSION__=${JSON.stringify(version)}`,
       // The version a non-release build stamps on what it writes (the skills
       // payload): `<version>-dev+<sha>` unless HEAD is the `v<version>` tag.

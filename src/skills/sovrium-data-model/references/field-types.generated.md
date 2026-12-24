@@ -82,7 +82,7 @@ Read: `sovrium docs fields/relational-fields`
 
 ## Media fields
 
-Read: `sovrium docs fields/attachment-fields`
+Read: `sovrium docs fields-advanced/attachment-fields`
 
 | Type | What it stores |
 | --- | --- |
@@ -121,7 +121,7 @@ Read: `sovrium docs fields`
 
 ## AI fields
 
-Read: `sovrium docs fields/ai-fields`
+Read: `sovrium docs fields-advanced/ai-fields`
 
 | Type | What it stores |
 | --- | --- |

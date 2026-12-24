@@ -27,6 +27,7 @@ import {
   type ActionOutcome,
 } from '../action-handlers'
 import { buildStepsResultView, resolveOwnProp } from '../action-handlers/run-context-resolution'
+import { isShownToStarter } from '../action-handlers/starter-answer'
 import { authoredReferenceRoots, fillAuthoredReferences } from '../authored-references'
 import { answersNoCaller, readActionIdentity } from './action-identity'
 import {
@@ -152,7 +153,7 @@ const logTakenValueRefusal = (
   outcome: ActionOutcome,
   input: Parameters<typeof dispatchWithRetry>[0]
 ): Effect.Effect<void> =>
-  outcome.refusedWrite?.unique === true && input.automation.startedByHand === true
+  outcome.refusedWrite?.unique === true && isShownToStarter(input.automation)
     ? Effect.sync(() =>
         logWarning('[automations] a hand-started write was refused for a taken value', {
           automation: input.automation.name,

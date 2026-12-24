@@ -10,7 +10,6 @@ import {
   computeCommentActionClasses,
   computeCommentActionsClasses,
   computeCommentItemClasses,
-  computeCommentTextClasses,
   computeCommentTimestampClasses,
 } from '@/presentation/design/comments-default-classes'
 import { CommentRow, CommentMeta, EditModeItem, DeleteModeItem } from './comment-item-parts'
@@ -166,12 +165,12 @@ function ViewModeItem({
       className={liClassName}
     >
       <CommentMeta comment={comment} />
-      <p className={computeCommentTextClasses()}>
-        <CommentBodyText comment={comment} />
-        {isEdited(comment) && (
-          <span className={`ml-2 ${computeCommentTimestampClasses()}`}>(edited)</span>
-        )}
-      </p>
+      <CommentBodyText
+        comment={comment}
+        after={
+          isEdited(comment) && <span className={computeCommentTimestampClasses()}>(edited)</span>
+        }
+      />
       <CommentActions
         canEdit={canEdit}
         canDelete={canDelete}

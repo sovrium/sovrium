@@ -9,5 +9,6 @@
 export { listRecords, computeAggregations, getRecord } from './crud-read'
 export { listTrash } from './crud-trash'
 export { computeGroupedAggregations } from './crud-group'
+export { readDayWindow } from './crud-day-window'
 export { createRecord, updateRecord, deleteRecord, permanentlyDeleteRecord } from './crud-write'
 export { restoreRecord } from './crud-restore'

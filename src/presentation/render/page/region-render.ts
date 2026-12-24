@@ -38,6 +38,7 @@ import { entryAsComponent, keyOf } from '@/presentation/render/resolve/component
 import { someComponentInTree } from '@/presentation/render/resolve/component-template-walker'
 import { drawsOwnRows } from '@/presentation/render/resolve/nested-row-lists'
 import { isSystemRowTemplate } from '@/presentation/render/resolve/system-rows-template-resolver'
+import { isAddressedTabSet } from '@/presentation/render/resolve/tabs-lazy-resolver'
 import type { PageRegions } from '@/application/ports/services/page-regions'
 import type { App } from '@/domain/models/app'
 import type { Components } from '@/domain/models/app/components'
@@ -64,13 +65,17 @@ const bindingReads =
 /**
  * Every component whose rows the server draws is a region, but a conversation
  * frame (`message-scroller`): its island draws it again itself, with the read
- * position the page opened with, so the New marker stays while she reads.
+ * position the page opened with, so the New marker stays while she reads. A
+ * tab set that is an address (`declared` names its query property) is one
+ * too, whatever its panels hold: opening a tab asks for it alone, at the
+ * tab's address, and its open panel is all that is read.
  */
-const rulesFor = (app: App): RegionRules => ({
+const rulesFor = (app: App, declared: ReadonlySet<string>): RegionRules => ({
   isRegion: (node) =>
-    node['type'] !== 'message-scroller' &&
-    (drawsOwnRows(entryAsComponent(node as Parameters<typeof entryAsComponent>[0])) ||
-      isSystemRowTemplate(node)),
+    isAddressedTabSet(node, declared) ||
+    (node['type'] !== 'message-scroller' &&
+      (drawsOwnRows(entryAsComponent(node as Parameters<typeof entryAsComponent>[0])) ||
+        isSystemRowTemplate(node))),
   readsOf: bindingReads(app),
 })
 
@@ -122,7 +127,8 @@ export function pageWithRegions(
   if (request.mounted) return whole
   // A page with one path per language is one page: its regions are named from them all.
   const pattern = typeof page.path === 'string' ? page.path : JSON.stringify(page.path)
-  const { components, regions } = stampRegions(pattern, page.components, rulesFor(app))
+  const declared = new Set(Object.keys(page.query ?? {}))
+  const { components, regions } = stampRegions(pattern, page.components, rulesFor(app, declared))
   const only = request.regions?.only(regions)
   if (regions.length === 0) return whole
   return {

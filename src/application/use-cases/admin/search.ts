@@ -12,23 +12,27 @@
  * the matches GROUPED BY TYPE.
  *
  * Flow:
- *   1. Probe the index freshness ({@link AdminSearchRepository.indexStaleness}).
- *   2. If the index is empty OR older than {@link FRESHNESS_WINDOW_MS}, rebuild
- *      it on demand — reading each entity kind's EXISTING data source (table
- *      records, form submissions, automation runs, users, file names, agent
- *      conversations) AND the live `app.connections[]` config (a secret-free
- *      label), upserting one secret-free row per entity. This is the deliberate
- *      LAZY-rebuild staleness tradeoff documented on the response model: a very
- *      recent mutation can lag by up to the rebuild window.
- *   3. Run the dialect-dispatched full-text query.
- *   4. Project the matched index rows to the S4 allow-list response, grouped by
- *      kind in the canonical order, capped per group.
+ *   1. Records are answered from the per-table word index the engine keeps
+ *      current with every write (`command-search-fts.ts`: triggers on SQLite, a
+ *      GIN expression index on PostgreSQL), through the same per-table search the
+ *      command palette runs. Nothing is copied: a record is findable the moment
+ *      it is written, wherever it sits in its table, and the search does no work
+ *      that grows with a table.
+ *   2. Every other kind is read from `_admin_search_index`. When that index is
+ *      empty or older than {@link FRESHNESS_WINDOW_MS}, it is rebuilt from each
+ *      kind's existing source (form submissions, automation runs, users, file
+ *      names, agent conversations, each read up to a fixed bound) AND the live
+ *      `app.connections[]` config (a secret-free label), one secret-free row per
+ *      entity. A very recent one of these can lag by up to the rebuild window.
+ *   3. Run the dialect-dispatched full-text query over that index.
+ *   4. Project the matches to the S4 allow-list response, grouped by kind in the
+ *      canonical order, capped per group.
  *
  * The application layer owns ALL projection/derivation; only the raw reads (the
- * index probe, rebuild upserts, FTS query) live in the infrastructure
- * repository, reused via {@link AdminSearchRepository}. Connections are indexed
- * HERE from the in-memory config (no DB read), mirroring how the connections
- * admin list derives its secret-free shape.
+ * index probe, rebuild upserts, FTS query, the per-table record search) live in
+ * the infrastructure repositories. Connections are indexed HERE from the
+ * in-memory config (no DB read), mirroring how the connections admin list
+ * derives its secret-free shape.
  */
 
 import { Effect } from 'effect'
@@ -38,6 +42,9 @@ import {
   type AdminSearchIndexHit,
   type AdminSearchUpsertRow,
 } from '@/application/ports/repositories/admin-search-repository'
+import { CommandSearchRepository } from '@/application/ports/repositories/command-search-repository'
+import { typedColumnsOf } from '@/application/use-cases/search/command-search'
+import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
 import {
   adminSearchEntityTypes,
   type AdminSearchEntityType,
@@ -48,8 +55,12 @@ import {
 import { DESIGN_SYSTEM_NAV_CHILDREN } from '@/domain/models/app/admin/admin-data-nav'
 import { resolveTranslationPattern } from '@/domain/models/app/languages/translation-resolver'
 import { isCapabilityMet } from '@/domain/models/app/pages/page-requires'
+import { tableHasIdColumn } from '@/domain/models/app/tables/id-column-service'
+import { searchableTextColumns } from '@/domain/models/app/tables/searchable-text-columns'
+import { isOutsideTable } from '@/domain/models/app/tables/source-service'
 import { defaultLanguageColumnsOf } from '@/domain/models/app/tables/translatable-query-service'
-import { declaresWriteOnly } from '@/domain/models/app/tables/write-only-field-service'
+import { SHARED_POOL_FANOUT_CONCURRENCY } from '@/infrastructure/database/sql/db-effect'
+import type { UncompilableFilterOperatorError } from '@/domain/errors/uncompilable-filter-operator-error'
 import type { App } from '@/domain/models/app'
 import type { PageCapability } from '@/domain/models/app/pages/requires'
 
@@ -75,14 +86,12 @@ export interface AdminSearchProgramResponse {
   readonly groups: readonly GroupEntry[]
 }
 
-/** Field types whose physical columns hold searchable text (mirrors command-search). */
-const TEXT_FIELD_TYPES = new Set(['single-line-text', 'long-text', 'rich-text', 'email', 'url'])
-
 /**
  * The freshness window for the lazy rebuild. The index is rebuilt when it is
- * empty OR its newest row is older than this. Kept short so a record created a
- * moment ago surfaces within the spec's poll budget (the staleness tradeoff is
- * intentional — see the response-model JSDoc).
+ * empty OR its newest row is older than this. Kept short so a submission, run,
+ * account, file or conversation created a moment ago surfaces within the spec's
+ * poll budget (the staleness tradeoff is intentional — see the response-model
+ * JSDoc). Records never wait on it: they are answered from their tables.
  */
 const FRESHNESS_WINDOW_MS = 2000
 
@@ -97,6 +106,15 @@ const PRODUCED_KINDS: readonly AdminSearchEntityType[] = adminSearchEntityTypes.
 )
 
 /**
+ * The kinds the index stores: every produced kind but records, which are
+ * answered from their tables' own word index. A record row an older version
+ * stored is never returned, and the next rebuild deletes it.
+ */
+const INDEXED_KINDS: readonly AdminSearchEntityType[] = PRODUCED_KINDS.filter(
+  (type) => type !== 'record'
+)
+
+/**
  * The kinds rebuilt from the config alone, listed in full on every rebuild:
  * a stored row of one of them that the rebuild did not list (a connection
  * removed from the config, a design-system page no longer served) is deleted.
@@ -107,7 +125,7 @@ const CONFIG_KINDS: readonly AdminSearchEntityType[] = ['connection', 'design-co
  * The kinds whose index row is dated by the moment its entity happened — a
  * submission received, a run started, a file uploaded, a conversation last
  * written, an account created — and so carry `occurredAt`. A config-derived
- * row happened nowhere, and a record row is dated by the rebuild.
+ * row happened nowhere, and a record is dated by the search that found it.
  */
 const SOURCE_TIMED_KINDS: ReadonlySet<AdminSearchEntityType> = new Set([
   'submission',
@@ -221,25 +239,59 @@ export const designSystemRows = (app: App): readonly AdminSearchUpsertRow[] =>
   designConsoleRows(app)
 
 /**
- * The per-table text-column descriptors the rebuild scans for record rows. A
- * translatable column titles a record by its default-language text, never by
- * its language map.
+ * Every record matching `query`, from each table's word index: one bounded
+ * search per table (at most 25 matches each), never a read of the table.
+ * The console reads every row, so no row rule narrows it; a soft-deleted record
+ * is deleted and is not a result. A table held in an outside database, one
+ * with no text field and one with no `id` carry no word index and are skipped.
+ * Each match is titled by its first text value (a translatable field in the
+ * app's default language) and dated by the moment it was found.
  */
-const tableDescriptors = (
-  app: App
-): ReadonlyArray<{
-  readonly displayName: string
-  readonly textColumns: readonly string[]
-  readonly languageColumns: Readonly<Record<string, string>>
-}> =>
-  (app.tables ?? []).map((table) => ({
-    displayName: table.name,
-    textColumns: (table.fields ?? [])
-      // A write-only value is indexed for no one: it would title a result.
-      .filter((field) => TEXT_FIELD_TYPES.has(field.type) && !declaresWriteOnly(field))
-      .map((field) => field.name),
-    languageColumns: defaultLanguageColumnsOf(app, table.name),
-  }))
+const recordHits = (
+  app: App,
+  query: string
+): Effect.Effect<
+  readonly AdminSearchIndexHit[],
+  UncompilableFilterOperatorError,
+  CommandSearchRepository
+> =>
+  Effect.gen(function* () {
+    const records = yield* CommandSearchRepository
+    const now = new Date()
+    const tables = (app.tables ?? []).filter(
+      (table) =>
+        !isOutsideTable(table) &&
+        tableHasIdColumn(table) &&
+        searchableTextColumns(table.fields).length > 0
+    )
+    const perTable = yield* Effect.forEach(
+      tables,
+      (table) =>
+        records
+          .searchTable({
+            physicalTable: sanitizeTableName(table.name),
+            columns: searchableTextColumns(table.fields),
+            languageColumns: defaultLanguageColumnsOf(app, table.name),
+            ...typedColumnsOf(app, table.name),
+            query,
+            excludeDeleted: true,
+            rowFilter: undefined,
+          })
+          .pipe(
+            Effect.map((matches) =>
+              matches.map((match): AdminSearchIndexHit => ({
+                type: 'record',
+                entityId: match.id,
+                title: match.label,
+                href: `/_admin/records/${table.name}?record=${encodeURIComponent(match.id)}`,
+                updatedAt: now,
+              }))
+            )
+          ),
+      { concurrency: SHARED_POOL_FANOUT_CONCURRENCY }
+    )
+    return perTable.flat()
+  }).pipe(Effect.withSpan('admin.search-records'))
 
 /** Whether the index needs a rebuild (empty OR past the freshness window). */
 const isStale = (state: {
@@ -303,25 +355,30 @@ const groupHits = (hits: readonly AdminSearchIndexHit[]): readonly GroupEntry[] 
 export const searchAdminGlobal = (
   app: App,
   rawQuery: string
-): Effect.Effect<AdminSearchProgramResponse, AdminSearchDatabaseError, AdminSearchRepository> =>
+): Effect.Effect<
+  AdminSearchProgramResponse,
+  AdminSearchDatabaseError | UncompilableFilterOperatorError,
+  AdminSearchRepository | CommandSearchRepository
+> =>
   Effect.gen(function* () {
     const query = rawQuery.trim()
     if (query.length === 0) return { query, groups: [] }
 
     const repo = yield* AdminSearchRepository
 
-    // Lazy rebuild: repopulate the index when it is empty or stale.
+    // Lazy rebuild of the non-record kinds: repopulate the index when it is
+    // empty or stale. Records are never copied into it (`recordHits`).
     const staleness = yield* repo.indexStaleness
     if (isStale(staleness)) {
       yield* repo.rebuildIndex({
-        tables: tableDescriptors(app),
         extraRows: [...connectionRows(app), ...designSystemRows(app)],
         formTitles: formTitles(app),
-        producedKinds: PRODUCED_KINDS,
+        producedKinds: INDEXED_KINDS,
         configKinds: CONFIG_KINDS,
       })
     }
 
-    const hits = yield* repo.search(query)
-    return { query, groups: groupHits(hits) }
+    const indexed = (yield* repo.search(query)).filter((hit) => hit.type !== 'record')
+    const records = yield* recordHits(app, query)
+    return { query, groups: groupHits([...records, ...indexed]) }
   }).pipe(Effect.withSpan('admin.search-admin-global'))

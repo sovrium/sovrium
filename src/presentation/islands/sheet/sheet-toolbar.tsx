@@ -14,7 +14,9 @@
  * props (`use-sheet-find.ts`, `use-sheet-format.ts`).
  */
 
-import { lazy, Suspense, type ReactElement } from 'react'
+import { lazy, Suspense, useContext, type ReactElement } from 'react'
+import { SHEET_TOOL_BUTTON } from '@/presentation/design/spreadsheet-default-classes'
+import { SheetDrawnClasses } from './sheet-classes'
 import { SheetHeaderMenu } from './sheet-header-menu'
 import type { SheetWords } from './sheet-words'
 import type { SheetFindOpen } from './use-sheet-find'
@@ -22,10 +24,6 @@ import type { SheetFormat } from './use-sheet-format'
 
 const FindReplace = lazy(() => import('./sheet-find-replace'))
 const FormatDialog = lazy(() => import('./sheet-format-dialog'))
-
-/** base-nova `Button`, `ghost` at `sm`, drawn 32 px tall to match the Formula bar. */
-const TOOL_BUTTON =
-  'inline-flex h-8 shrink-0 items-center justify-center rounded-[min(var(--radius-md),12px)] border border-transparent px-2.5 text-[0.8rem] font-medium whitespace-nowrap outline-none select-none hover:bg-muted hover:text-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50'
 
 /** Find, for every reader; Format, for a writer. */
 export function SheetToolButtons({
@@ -40,12 +38,13 @@ export function SheetToolButtons({
   readonly words: SheetWords
 }): ReactElement {
   const open = format.menu !== undefined
+  const button = useContext(SheetDrawnClasses)?.['button'] ?? SHEET_TOOL_BUTTON
   return (
     <>
       <button
         type="button"
         data-slot="spreadsheet-find"
-        className={TOOL_BUTTON}
+        className={button}
         onClick={find.openFind}
       >
         {words('spreadsheet.find')}
@@ -57,7 +56,7 @@ export function SheetToolButtons({
           data-slot="spreadsheet-format-menu"
           aria-haspopup="menu"
           aria-expanded={open}
-          className={TOOL_BUTTON}
+          className={button}
           onClick={open ? format.closeMenu : format.openMenu}
           onKeyDown={(event) => {
             if (event.key !== 'ArrowDown') return

@@ -48,6 +48,7 @@ import {
 import { breachedPasswordsEnvRefusal } from '@/domain/models/process-env/breached-passwords'
 import { browserBootRefusal, parseBrowserEnv } from '@/domain/models/process-env/browser'
 import { parseCodeReadModelConcurrency } from '@/domain/models/process-env/code-read-model-concurrency'
+import { computerEnvRefusal } from '@/domain/models/process-env/computer'
 import { CORS_ORIGINS_VARIABLE, parseCorsOrigins } from '@/domain/models/process-env/cors'
 import {
   describeDatabaseConnectionRefusal,
@@ -61,6 +62,7 @@ import {
   parseDatabaseReplicaSettings,
   replicaDialectRefusal,
 } from '@/domain/models/process-env/database/database-replica-settings'
+import { sqliteReadersRefusal } from '@/domain/models/process-env/database/sqlite-readers'
 import { parseDevelopmentSeams } from '@/domain/models/process-env/dev-retry-delay'
 import { parseEmailTransport } from '@/domain/models/process-env/email-transport'
 import { formsAudienceRefusal } from '@/domain/models/process-env/forms-audience'
@@ -87,6 +89,7 @@ import { parseTrustedClientIpHeader } from '@/domain/models/process-env/proxy'
 import { parseRateLimitWindowSeconds } from '@/domain/models/process-env/rate-limit-window'
 import { parseRecordsRateLimits } from '@/domain/models/process-env/records-rate-limits'
 import { parseRendererEnv } from '@/domain/models/process-env/renderer'
+import { parseRequestAdmissionBounds } from '@/domain/models/process-env/request-admission'
 import { parseSovriumSearchUrl } from '@/domain/models/process-env/search-service'
 import { parseSecretStore } from '@/domain/models/process-env/secret-store'
 import {
@@ -134,13 +137,12 @@ const refuseWhen = (check: () => string | undefined): Effect.Effect<void, Invali
   )
 
 /**
- * `DATABASE_POOL_MAX` is the instance's whole PostgreSQL footprint: a value
- * that cannot leave the request pool one connection, after the maintenance slot,
- * the AI listeners and one connection per read replica, stops the boot. SQLite
- * has no pool and refuses replicas naming `DATABASE_URL`; a wrong replica
- * setting names its variable, a refused replica URL its position, never itself.
- * Also run by the composition root BEFORE it builds the service layers, so a
- * refused boot opens no connection at all.
+ * `DATABASE_POOL_MAX` is the instance's whole PostgreSQL footprint: a value that
+ * cannot leave the request pool one connection, after the maintenance slot, the AI
+ * listeners and one per read replica, stops the boot. SQLite refuses replicas (naming
+ * `DATABASE_URL`) and a wrong `DATABASE_SQLITE_READERS`; a refused replica URL is named
+ * by its position, never itself. Also run by the composition root BEFORE it builds
+ * the service layers, so a refused boot opens no connection at all.
  */
 export const refuseUndersizedDatabaseBudget = (
   validatedApp: App
@@ -149,8 +151,8 @@ export const refuseUndersizedDatabaseBudget = (
     Effect.flatMap((env) =>
       refuseWhen(() => {
         const { dialect } = parseDatabaseDialectConfig(env)
-        const onSqlite = replicaDialectRefusal(dialect, env)
-        if (onSqlite !== undefined || dialect !== 'postgres') return onSqlite
+        const onSqlite = replicaDialectRefusal(dialect, env) ?? sqliteReadersRefusal(env)
+        if (dialect !== 'postgres') return onSqlite
         const replicas = parseDatabaseReplicaSettings(env)
         if (!replicas.ok) return replicas.message
         const planned = planDatabaseConnections({
@@ -185,16 +187,9 @@ const browserRefusal = (
   return conflict ?? browserHoldRefusals(validatedApp, parsed.config.holdMaxMs)[0]
 }
 
-/** {@link browserRefusal} as the boot refusal. */
-const refuseBrowserMisconfiguration = (
-  validatedApp: App,
-  env: Readonly<Record<string, string | undefined>>
-): Effect.Effect<void, InvalidEnvVarError> => refuseWhen(() => browserRefusal(validatedApp, env))
-
 /**
- * The framing list, the form- and agent-embedding lists, the cross-origin list
- * and the preview token: a
- * malformed origin, a blank list or a short token refuses the start with the
+ * The framing list, the form- and agent-embedding lists, the cross-origin list and the preview
+ * token: a malformed origin, a blank list or a short token refuses the start with the
  * sentence the manual quotes. An empty token is unset, like every other
  * `SOVRIUM_*` variable; the token's refusal never carries the value or its
  * length.
@@ -296,6 +291,7 @@ const parseOperatorEnvVars = (
       parseSovriumAutomationMaxRunSteps(env),
       parseSovriumAutomationMaxStepOutputBytes(env),
       parseCodeReadModelConcurrency(env),
+      parseRequestAdmissionBounds(env),
       parseSovriumAutomationMaxUndoWrites(env),
       parseSovriumAutomationMaxUndoBytes(env),
       parseSovriumAutomationMaxTransferBytes(env),
@@ -366,8 +362,10 @@ export const validateBootEnvironment = (
         Effect.andThen(
           refuseWhen(() => hostActionsBootRefusal(validatedApp, parseSovriumHostActions(env)))
         ),
-        // The browser automation switch: its conflicts with the renderer, and holds past its limit.
-        Effect.andThen(refuseBrowserMisconfiguration(validatedApp, env)),
+        // The computer family's switch and cap; the browser's conflicts with the renderer and holds.
+        Effect.andThen(
+          refuseWhen(() => computerEnvRefusal(env) ?? browserRefusal(validatedApp, env))
+        ),
         Effect.andThen(refusePreviewMisconfiguration(env)),
         // A view feed's key short enough to guess stops the start, naming its variable.
         Effect.andThen(refuseWhen(() => viewFeedKeyRefusal(validatedApp, env))),

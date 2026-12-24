@@ -8,6 +8,7 @@
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { envReferencesIn } from './env-reference-service'
 import { singular } from './env-reference-words-service'
+import { isReservedVariable } from './env-reserved-variables'
 import { storeVariableReadOutside, storeVariableReadOutsideRuns } from './env-store-service'
 import type { EnvPathStep } from './env-reference-words-service'
 
@@ -72,19 +73,24 @@ const entryPart = (key: string, index: number, entry: unknown): PathPart => {
   }
 }
 
+/** The names a string reads, given the objects it sits in, the nearest last. */
+type NamesIn = (text: string, ancestors: readonly unknown[]) => readonly string[]
+
 /**
- * Every `$env.NAME` written anywhere under `value`, in document order.
- * `ancestors` guards a TypeScript config that would point back at itself.
+ * Every variable `namesIn` finds in a string under `value`, in document order:
+ * by default each `$env.NAME` written anywhere. `ancestors` guards a TypeScript
+ * config that would point back at itself.
  */
 const referencesUnder = (
   value: unknown,
   parts: readonly PathPart[],
-  ancestors: readonly unknown[]
+  ancestors: readonly unknown[],
+  namesIn: NamesIn = envReferencesIn
 ): readonly EnvReference[] => {
   if (typeof value === 'string') {
     const location = renderLocation(parts)
     const steps = parts.map((part) => part.step)
-    return envReferencesIn(value).map((name) => ({ location, steps, name }))
+    return namesIn(value, ancestors).map((name) => ({ location, steps, name }))
   }
   if (typeof value !== 'object' || value === null || ancestors.includes(value)) return []
   const lineage = [...ancestors, value]
@@ -93,16 +99,27 @@ const referencesUnder = (
       referencesUnder(
         item,
         [...parts, { text: `[${String(index)}]`, named: false, step: {} }],
-        lineage
+        lineage,
+        namesIn
       )
     )
   }
   return Object.entries(value).flatMap(([key, child]) =>
     Array.isArray(child)
       ? child.flatMap((entry, index) =>
-          referencesUnder(entry, [...parts, entryPart(key, index, entry)], [...lineage, child])
+          referencesUnder(
+            entry,
+            [...parts, entryPart(key, index, entry)],
+            [...lineage, child],
+            namesIn
+          )
         )
-      : referencesUnder(child, [...parts, { text: key, named: false, step: { key } }], lineage)
+      : referencesUnder(
+          child,
+          [...parts, { text: key, named: false, step: { key } }],
+          lineage,
+          namesIn
+        )
   )
 }
 
@@ -143,8 +160,47 @@ export const envReferencePlaceSteps = (
     new Map<string, readonly EnvReferencePlaceSteps[]>()
   )
 
+/** `env.NAME` in a code step's source, with the object `env` is read from, when there is one. */
+const CODE_ENV_READ = /(?<![\w$.])(?:([A-Za-z_$][\w$]*)\.)?env\.([A-Z][A-Z0-9_]*)/g
+
+/** The name a code step gives its context: `execute`'s parameter. */
+const CONTEXT_NAME = /\bexecute\s*\(\s*([A-Za-z_$][\w$]*)/
+
 /**
- * A configuration may reference only the variables it declares.
+ * The variables a code step's source reads as `context.env.NAME`, whatever the
+ * step calls its context, or as `env.NAME`. The `env` of any other object is
+ * not the app's. Nothing for a string that is not a code step's `code`.
+ */
+const codeReadsIn: NamesIn = (text, ancestors) => {
+  const [step, props] = ancestors.slice(-2)
+  const isCode =
+    isRecord(step) && step['type'] === 'code' && isRecord(props) && props['code'] === text
+  if (!isCode) return []
+  const context = CONTEXT_NAME.exec(text)?.[1] ?? 'context'
+  return [...text.matchAll(CODE_ENV_READ)]
+    .filter(([, owner]) => owner === undefined || owner === context)
+    .map(([, , name]) => name ?? '')
+}
+
+/**
+ * The first place that reads a variable the server keeps for itself, or
+ * `undefined`: `$env.NAME` anywhere, and `env.NAME` in a code step. Declaring
+ * one is no read, so whether `app.env` lists it changes nothing.
+ */
+const reservedReadRefusal = (configuration: object): string | undefined => {
+  const reads = [
+    ...referencesUnder(configuration, [], []).map((read) => ({ ...read, as: '$env' })),
+    ...referencesUnder(configuration, [], [], codeReadsIn).map((read) => ({ ...read, as: 'env' })),
+  ]
+  const read = reads.find(({ name }) => isReservedVariable(name))
+  return read === undefined
+    ? undefined
+    : `${read.location} reads ${read.as}.${read.name}, a variable the server keeps for itself — declare a variable under a name of the app's own in app.env, set it to the value the app needs, and read that one`
+}
+
+/**
+ * A configuration may reference only the variables it declares, and none the
+ * server keeps for itself.
  *
  * Every `$env.NAME` resolves through one lookup, and that lookup holds the
  * variables `app.env` declares and nothing else, so a reference to any other
@@ -160,6 +216,9 @@ export const envReferencePlaceSteps = (
  * @returns `true` when every reference is declared, otherwise the first refusal.
  */
 export const validateAllEnvReferences = (app: AppForEnvReferenceValidation): true | string => {
+  // First: "declare it" would be the wrong advice for a reserved name.
+  const reserved = reservedReadRefusal(referencingConfiguration(app))
+  if (reserved !== undefined) return reserved
   const declared = new Set((app.env ?? []).map((variable) => variable.key))
   // The declarations themselves are not references: a `default` is stored as
   // written and never resolved, so `app.env` is the one subtree not walked.
@@ -191,7 +250,7 @@ export const validateAllEnvReferences = (app: AppForEnvReferenceValidation): tru
 
 /**
  * {@link validateAllEnvReferences} over a configuration not yet decoded: its
- * refusal as a list, empty when every reference is declared. For a refusal
+ * refusal as a list, empty when every reference is accepted. For a refusal
  * raised before the decode, so the same run still names an undeclared
  * variable. An `env` that is not a list declares nothing it can read.
  */

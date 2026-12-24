@@ -14,7 +14,7 @@
 import { Effect } from 'effect'
 import { TableRepository } from '@/application/ports/repositories/tables/table-repository'
 import { buildGuestSession } from '../../build-guest-session'
-import { actionAttributes, stringProp } from '../shared'
+import { actionAttributes, tableProp } from '../shared'
 import { runReadAccess, type RunReadAccess } from './caller-gate'
 import { declaredFilterFields, toQueryFilter } from './filter-shape'
 import {
@@ -25,11 +25,11 @@ import {
 } from './filters'
 import { aiStatusesWithRows, buildReadOutput } from './read-output'
 import {
+  filterForRun,
   listForRun,
   READ_REFUSAL,
   readableRows,
   runFieldSets,
-  scopedListFilter,
   type RunFieldSets,
 } from './read-scope'
 import type { StepRequirements } from '../../run/types'
@@ -214,7 +214,7 @@ const listRefusal = (config: {
 export const handleRecordRead: ActionHandler = (action, app, automation) =>
   Effect.gen(function* () {
     const props = (action['props'] as Record<string, unknown> | undefined) ?? {}
-    const tableName = stringProp(props, 'table')
+    const tableName = tableProp(props)
     if (!tableName) {
       return { status: 'failure', error: 'record.read requires a table name' } as const
     }
@@ -260,7 +260,10 @@ const runListQuery = (config: {
     const offset = optionalIntProp(props, 'offset')
     const paginates = limit !== undefined || offset !== undefined
     const sort = sortToPortString(paginates ? withDeterministicTiebreak(sortKeys) : sortKeys)
-    const filter = scopedListFilter(queryFilter, access)
+    const asked = { app, automation, tableName, queryFilter, access }
+    const scoped = yield* filterForRun({ operator: 'record.list', ...asked })
+    if (!scoped.resolved) return scoped.outcome
+    const { filter } = scoped
     if (filter === 'nothing') return yield* buildReadOutput([], config)
     const q = { app, tableName, access, automation, filter, sort, limit, offset }
     const result = yield* Effect.result(listForRun({ ...q, fields }))
@@ -295,7 +298,7 @@ const runListQuery = (config: {
 export const handleRecordList: ActionHandler = (action, app, automation) =>
   Effect.gen(function* () {
     const props = (action['props'] as Record<string, unknown> | undefined) ?? {}
-    const tableName = stringProp(props, 'table')
+    const tableName = tableProp(props)
     if (!tableName) {
       return { status: 'failure', error: 'record.list requires a table name' } as const
     }

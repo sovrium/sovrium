@@ -46,6 +46,7 @@ import {
   narrowsReader,
   relatedReaderFor,
 } from '@/domain/models/app/tables/row-read-admission-service'
+import { withHeldFields } from '@/domain/models/app/tables/row-rule-held-fields-service'
 import { logError } from '@/infrastructure/logging/logger'
 import { readableIdsOf, type PageRead, type RecordGate } from './page-linked-filter'
 import type { DataSourceDb } from './data-source-contracts'
@@ -100,7 +101,7 @@ async function readerContext(
       reader === undefined || rule.scopeTables.length === 0
         ? new Map<string, readonly string[]>()
         : await loadAssignmentsForScopes(reader.userId, rule.scopeTables, at.db)
-    return readerContextOf(reader, assignments)
+    return withHeldFields(readerContextOf(reader, assignments), tableOf(at))
   } catch (error) {
     logError(`[pages] the row rule of ${at.tableName} could not be loaded; no row is shown`, error)
     return undefined
@@ -113,6 +114,10 @@ export interface RowCheckSite {
   readonly tableName: string
   readonly db: DataSourceDb
 }
+
+/** The declaration of the ruled table. */
+const tableOf = (at: RowCheckSite) =>
+  (at.app.tables ?? []).find((candidate) => candidate.name === at.tableName)
 
 /**
  * The in-memory check of a table's row-level rule for one reader — the
@@ -169,8 +174,7 @@ export async function rowClauseOf(
   if (rule.kind === 'none') return { kind: 'no-row' }
   const context = await readerContext(rule, reader, at)
   if (context === undefined) return { kind: 'no-row' }
-  const table = (at.app.tables ?? []).find((candidate) => candidate.name === at.tableName)
-  return rowReadClauseOf(table?.rowLevelPermissions, context)
+  return rowReadClauseOf(tableOf(at)?.rowLevelPermissions, context)
 }
 
 /** The key a lookup's relationship column holds on a row, if any. */

@@ -13,8 +13,8 @@
  * and the three-step stop sequence whose order is a documented contract.
  */
 
-import { Effect } from 'effect'
-import { websocket } from 'hono/bun'
+import { websocket } from '@hono/bun'
+import { Clock, Effect } from 'effect'
 import { ServerCreationError } from '@/domain/errors/server-creation-error'
 import { ServerStopError } from '@/domain/errors/server-stop-error'
 import { confineHost } from '@/domain/kernel/url/request-base-url'
@@ -31,6 +31,7 @@ import {
 } from '@/infrastructure/server/request-originals'
 import { guardedAppEnvOf, listenerDeadlinesOf } from '@/infrastructure/server/request-phase-owners'
 import { compressAnswer } from '@/infrastructure/server/response-compression'
+import { closeOwnRunsWithin, type StopOptions } from '@/infrastructure/server/stop-options'
 import { shutdownTelemetry } from '@/infrastructure/telemetry/telemetry-sink'
 import type { DomainRuntime } from '@/infrastructure/server/domain-runtime'
 import type { InstalledHandler } from '@/infrastructure/server/self-request-handler'
@@ -58,37 +59,21 @@ export const parsePort = (value: string | undefined): number | undefined => {
 const SHUTDOWN_DRAIN_MS = 150
 
 /**
- * How long a stop waits for background automation runs to finish before
- * interrupting them — each interrupted run is then recorded as stopped by the
- * shutdown, so none is left `running`. Short, like the request drain above: a
- * supervisor escalates to SIGKILL soon after SIGTERM (the E2E fixture after
- * 500 ms), and a run killed there is exactly the run left `running` forever.
+ * How long a stop lets background automation runs finish before interrupting
+ * them — each interrupted run is then recorded as stopped by the shutdown, so
+ * none is left `running`. Short, like the request drain above, and counted from
+ * the moment the stop began, not after the drain: the runs keep running while
+ * the socket drains, and the whole stop, closing the interrupted runs included,
+ * must end inside the shutdown watchdog (`SHUTDOWN_WATCHDOG_MS`, 5 s) and a
+ * supervisor's own grace before SIGKILL (`docker stop` 10 s). A run killed there
+ * is left to the road of a crashed server, and its close and its undo only land
+ * after its hold lapses.
  */
 const BACKGROUND_RUN_GRACE_MS = 150
 
-/**
- * What a stop needs to know beyond the socket and the runtime.
- */
-export interface StopOptions {
-  /**
-   * The telemetry teardown itself, injected so a test can observe whether it
-   * was reached. Defaults to the real one. It is a parameter rather than a
-   * `mock.module()` because that call contaminates Bun's module cache for every
-   * other test file in the process (CLAUDE.md).
-   */
-  readonly telemetryShutdown?: () => Promise<void>
-  /**
-   * Where a swallowed teardown failure is reported. Defaults to `logError`.
-   *
-   * It exists for the same reason `telemetryShutdown` does, and only for that
-   * reason: the failure below is absorbed, so the ONLY evidence it happened is
-   * the log line — and a test cannot observe a line written by the module-level
-   * `logError` helper without `mock.module()`, which is banned. Injecting the
-   * sink is what makes "it is logged, with its cause" an assertion rather than
-   * a claim in a comment.
-   */
-  readonly logFailure?: (message: string, cause: unknown) => void
-}
+/** What is left of {@link BACKGROUND_RUN_GRACE_MS} once `elapsedMs` of the stop went by. */
+export const runGraceLeft = (elapsedMs: number): number =>
+  Math.max(0, BACKGROUND_RUN_GRACE_MS - elapsedMs)
 
 /**
  * Create server stop effect: drain the socket, dispose the runtime, flush
@@ -145,6 +130,9 @@ export const createStopEffect = (
 ): Effect.Effect<void, ServerStopError> =>
   Effect.gen(function* () {
     logDebug('[server] stopping...')
+    yield* options.endDesktopSessions ?? Effect.void
+    const stopBegan = yield* Clock.currentTimeMillis
+    const graceLeft = Effect.map(Clock.currentTimeMillis, (now) => runGraceLeft(now - stopBegan))
     // Drain, then force. The race resolves on whichever comes first; the
     // second call closes whatever is left (`closeActiveConnections`).
     //
@@ -158,10 +146,13 @@ export const createStopEffect = (
       try: () => server.stop(true),
       catch: (cause) => new ServerStopError(cause),
     })
+    const { telemetryShutdown = shutdownTelemetry, logFailure = logError } = options
+    // This server's own runs end now or are interrupted, each closed and told once.
+    yield* closeOwnRunsWithin(options, yield* graceLeft, logFailure)
     // A run an automation's write started in the background finishes now, or
     // is interrupted and recorded as stopped — while the services it writes
     // its row through are still up (the chained-run shutdown and cross-automation cycle rule, `background-runs.ts`).
-    yield* drainBackgroundRuns(BACKGROUND_RUN_GRACE_MS)
+    yield* drainBackgroundRuns(yield* graceLeft)
     // The socket is closed; nothing can still be running against these services.
     // `dispose` releases the layer scope — which is what makes a scoped resource
     // reachable at all, since a scope is only useful when something holds it for
@@ -183,7 +174,6 @@ export const createStopEffect = (
     // IS the one that ships logs, so a flush that dies takes the last records of
     // the shutdown with it and leaves no trace in either sink. The log line is
     // that trace, and it goes out over stdout via the sink that is still there.
-    const { telemetryShutdown = shutdownTelemetry, logFailure = logError } = options
     // effect-promise: total -- the `.catch` below handles every rejection and returns `void`, so the thunk cannot reject.
     yield* Effect.promise(() =>
       telemetryShutdown().catch((cause: unknown) => {
@@ -201,11 +191,10 @@ export const createStopEffect = (
  * out of the wrong segment and the SEO routes throw on an unparseable URL, so a
  * client typing a bogus `Host` could turn any route into a 500. The header is
  * judged by the same rule the address resolver applies ({@link confineHost}),
- * applied to the WHOLE value: `confineHost` keeps the first entry of a
- * comma-joined list (a forwarded header's shape), but a `Host` is one host, and
- * `a.example,evil.example/x` reaches Hono as a relative URL exactly as the
- * bare markup does. So the refused hosts are the ones no address would ever be
- * built from, lists included.
+ * to the whole value: a `Host` is one host, and `a.example,evil.example/x`
+ * reaches Hono as a relative URL exactly as the bare markup does. So the
+ * refused hosts are the ones no address would ever be built from, lists
+ * included.
  *
  * A request with no `Host` at all is not malformed — HTTP/1.0 omits it — and is
  * rebuilt on the listener's own address instead ({@link withBindAddressUrl}).
@@ -266,7 +255,7 @@ const malformedHostResponse = (): Response =>
  *
  * `websocket` carries the Records API's real-time transport: the subscribe
  * route upgrades through Hono's `upgradeWebSocket` (`server.upgrade()`), and Bun
- * routes the connection to the `websocket` handler from `hono/bun`. Hono gets
+ * routes the connection to the `websocket` handler from `@hono/bun`. Hono gets
  * Bun's live `server` as `env`, answering for the request Bun received
  * (`request-originals.ts`), so `getConnInfo` reads the client's address.
  * `maxRequestBodySize` (`request-body-ceiling.ts`): Bun refuses more with `413`.

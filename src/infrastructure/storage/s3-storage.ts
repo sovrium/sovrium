@@ -87,7 +87,7 @@ const s3StorageUpload =
     store: OwingStore
   ): StorageService['Service']['upload'] =>
   (key, content, mimeType, target) => {
-    const { bucket, uploadedById, generatedBy, mode } = uploadTargetParts(target)
+    const { bucket, uploadedById, generatedBy, mode, filename } = uploadTargetParts(target)
     const recorded: CatalogWrite = {
       key,
       mimeType,
@@ -96,6 +96,7 @@ const s3StorageUpload =
       bucket,
       uploadedById,
       generatedBy,
+      ...(filename === undefined ? {} : { filename }),
       store: store.identity,
     }
     const params = { client, bucket: s3Bucket, key, content, mimeType }

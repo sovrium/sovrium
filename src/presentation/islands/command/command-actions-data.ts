@@ -138,10 +138,14 @@ export function createTitle(config: PaletteConfig, table: string): string {
  * rate-limited request reads as "nothing found", which is all a palette can
  * honestly say about it.
  */
-export async function fetchCommandMatches(query: string): Promise<readonly CommandMatch[]> {
+export async function fetchCommandMatches(
+  query: string,
+  signal: AbortSignal
+): Promise<readonly CommandMatch[]> {
   try {
     const response = await fetch(`/api/command-search?q=${encodeURIComponent(query)}`, {
       headers: { Accept: 'application/json' },
+      signal,
     })
     if (!response.ok) return []
     const body = (await response.json()) as unknown

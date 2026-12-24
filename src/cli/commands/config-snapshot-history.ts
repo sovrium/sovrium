@@ -73,6 +73,7 @@ import {
   readGraphFiles,
   sweepIncoming,
   readRegularFile,
+  dataCopyFileOf,
   recordFileOf,
   snapshotRelativePath,
   tooLarge,
@@ -90,6 +91,14 @@ import {
   versionNameAt,
   type VersionLabel,
 } from './config-history-versions'
+
+/** Where a snapshot's bytes and its history come from, beyond the graph's files. */
+export interface SnapshotSource {
+  /** Bytes already read, by absolute path, recorded instead of the disk's. */
+  readonly captured?: ReadonlyMap<string, Uint8Array> | undefined
+  /** The history directory; the process's own by default. */
+  readonly dir?: string | undefined
+}
 
 /** The journal tag every history warning is printed under. */
 const HISTORY_TAG = 'history'
@@ -118,8 +127,13 @@ export const historyLimit = (): number => {
   return limit
 }
 
-/** Where the config history is kept: `<dataDir>/history`. */
-export const historyDir = (): string => join(parseDataDir(process.env), 'history')
+/**
+ * Where the config history is kept: `<dataDir>/history`, the data directory
+ * `env` names (the process's own by default; one app's, in the several-apps form).
+ */
+export const historyDir = (
+  env: Readonly<Record<string, string | undefined>> = process.env
+): string => join(parseDataDir(env), 'history')
 
 /**
  * The versions the history keeps, OLDEST first (the names sort
@@ -128,8 +142,8 @@ export const historyDir = (): string => join(parseDataDir(process.env), 'history
  *
  * @public
  */
-export const listVersionNames = async (): Promise<readonly string[]> => {
-  const entries = await readdir(historyDir(), { withFileTypes: true }).catch(() => [])
+export const listVersionNames = async (dir: string = historyDir()): Promise<readonly string[]> => {
+  const entries = await readdir(dir, { withFileTypes: true }).catch(() => [])
   return entries
     .filter((entry) => entry.isDirectory() && isVersionName(entry.name))
     .map((entry) => entry.name)
@@ -164,15 +178,16 @@ const newestBeforeRestore = async (
  */
 export const pruneHistory = async (
   limit: number,
-  protect: ReadonlySet<string> = new Set()
+  protect: ReadonlySet<string> = new Set(),
+  dir: string = historyDir()
 ): Promise<readonly string[]> => {
-  const dir = historyDir()
-  const names = await listVersionNames()
+  const names = await listVersionNames(dir)
   const dropped = planPrune(names, limit, protect, await newestBeforeRestore(dir, names))
   await Promise.all(
     dropped.flatMap((name) => [
       rm(join(dir, name), { recursive: true, force: true }),
       rm(recordFileOf(dir, name), { force: true }),
+      rm(dataCopyFileOf(dir, name), { force: true }),
     ])
   )
   return dropped
@@ -195,9 +210,9 @@ const rootInVersion = async (rootFile: string): Promise<string> =>
 export const writeVersion = async (
   rootFile: string,
   files: readonly GraphFile[],
-  label: VersionLabel
+  label: VersionLabel,
+  dir: string = historyDir()
 ): Promise<string> => {
-  const dir = historyDir()
   await sweepIncoming(dir, Date.now())
   const name = versionNameAt(new Date(), graphHash(files))
   const incoming = join(
@@ -239,20 +254,21 @@ export const writeVersion = async (
  * @param rootFile - The config graph's root file
  * @param files - Every file the graph was read from, root included
  * @param label - Where the version comes from, and the reload's message
- * @param captured - Bytes already read, by absolute path, recorded instead of the disk's
+ * @param from - `captured`: bytes already read, by absolute path, recorded instead
+ *   of the disk's; `dir`: the history directory, the process's own by default
  * @public
  */
 export const snapshotConfigGraph = async (
   rootFile: string,
   files: ReadonlyArray<string>,
   label: VersionLabel,
-  captured?: ReadonlyMap<string, Uint8Array>
+  { captured, dir = historyDir() }: SnapshotSource = {}
 ): Promise<string | undefined> => {
   try {
     const limit = historyLimit()
     if (limit === 0) return undefined
     const graph = await readGraphFiles(rootFile, files, captured)
-    return await recordGraph(rootFile, graph, label, limit)
+    return await recordGraph(rootFile, graph, label, { limit, dir })
   } catch (error) {
     printJournalWarning(
       HISTORY_TAG,
@@ -268,14 +284,14 @@ const recordGraph = async (
   rootFile: string,
   graph: readonly GraphFile[],
   label: VersionLabel,
-  limit: number
+  { limit, dir }: { readonly limit: number; readonly dir: string }
 ): Promise<string | undefined> => {
   if (tooLarge(graph)) {
     printJournalWarning(HISTORY_TAG, HISTORY_SIZE_WARNING)
     return undefined
   }
-  const name = await writeVersion(rootFile, graph, label)
-  await pruneHistory(limit)
+  const name = await writeVersion(rootFile, graph, label, dir)
+  await pruneHistory(limit, new Set(), dir)
   return name
 }
 
@@ -313,8 +329,12 @@ export const recordReplacedFiles = (
  *
  * @public
  */
-export const versionHolds = async (name: string, graph: readonly GraphFile[]): Promise<boolean> => {
-  const directory = join(historyDir(), name)
+export const versionHolds = async (
+  name: string,
+  graph: readonly GraphFile[],
+  dir: string = historyDir()
+): Promise<boolean> => {
+  const directory = join(dir, name)
   const verdicts = await Promise.all(
     graph.map(async ({ inProject, bytes }) =>
       bytesEqual(await readRegularFile(join(directory, inProject)), bytes)
@@ -336,12 +356,12 @@ export const snapshotConfigGraphIfChanged = async (
   rootFile: string,
   files: ReadonlyArray<string>,
   label: VersionLabel,
-  captured?: ReadonlyMap<string, Uint8Array>
+  { captured, dir = historyDir() }: SnapshotSource = {}
 ): Promise<string | undefined> => {
-  const newest = (await listVersionNames()).at(-1)
+  const newest = (await listVersionNames(dir)).at(-1)
   if (newest !== undefined) {
     const graph = await readGraphFiles(rootFile, files, captured).catch(() => [])
-    if (await versionHolds(newest, graph)) return undefined
+    if (await versionHolds(newest, graph, dir)) return undefined
   }
-  return snapshotConfigGraph(rootFile, files, label, captured)
+  return snapshotConfigGraph(rootFile, files, label, { captured, dir })
 }

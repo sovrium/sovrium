@@ -66,7 +66,7 @@ Give a bulk `email/send` a `category` (`newsletter`, `digest`). Sovrium then add
 - A person who left a list by mistake, or asks to come back, is put back with `email/unsuppress` (or an admin's `DELETE /api/admin/email/suppressions`). A bounce or complaint entry needs `force: true`: re-mail such an address only once you know it works.
 - Sovrium adds no unsubscribe link to the body. Write one into the message yourself if your audience expects it, pointing to a page of your app.
 
-Manual: `sovrium docs automation-integrations/automation-email-actions`.
+Manual: `sovrium docs automation-integrations-services/automation-email-lists`, `sovrium docs automation-integrations-services/automation-email-suppression`.
 
 ## Other channels
 

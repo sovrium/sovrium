@@ -168,7 +168,6 @@ export function toSetupParams(props: DataTableIslandProps) {
 export function toPasteParams(
   props: DataTableIslandProps,
   containerRef: React.RefObject<HTMLDivElement | null>,
-  onImported: () => void,
   readOnly: boolean
 ) {
   return {
@@ -177,7 +176,6 @@ export function toPasteParams(
     tableName: props.dataSource.table ?? '',
     tableFields: props.tableFields ?? [],
     fieldMeta: props.fieldMeta,
-    onImported,
     enabled: !readOnly,
   }
 }

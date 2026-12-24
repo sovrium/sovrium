@@ -28,7 +28,12 @@ import {
   buildCurrentUserDefaults,
 } from '@/domain/models/app/tables/authorship-fields'
 import { transformRecords } from '@/domain/models/app/tables/record-transformer-service'
-import { storedFieldsOf, withStoredFields } from './batch-stored-fields'
+import {
+  storedFieldsOf,
+  withEngineDefaults,
+  withStoredFields,
+  withUpsertEngineDefaults,
+} from './batch-stored-fields'
 import { splitBatchUpdateLinks } from './batch-update-links'
 import { encryptedColumnsForWrite } from './encrypted-write-columns'
 import { omitFromWriteEchoWhenReturned } from './hidden-lookup-omission'
@@ -196,10 +201,10 @@ export function batchCreateProgram(config: {
     const writes = recordsData.map((fields) => ({ fields }))
     yield* refuseBatchLinkTargets({ ...{ session, tableName, app, writes }, reader: linkReader })
     // A first signature is checked and stamped, as on a single create.
-    const settled = yield* settleSignatureWrites({
-      ...{ app, tableName, writes },
-    })
-    const stamped = stampBatchCreateRows(session.userId, app, tableName, settled)
+    const settled = yield* settleSignatureWrites({ app, tableName, writes })
+    // A date defaulting to `today` or `now` is filled by the engine, on its clock and day.
+    const defaulted = yield* withEngineDefaults(app, tableName, settled)
+    const stamped = stampBatchCreateRows(session.userId, app, tableName, defaulted)
     const createdRecords = yield* createWithManyToManyLinks({
       ...{ session, tableName, app, recordsData: stamped },
     })
@@ -288,7 +293,7 @@ export function batchDeleteProgram(
   return Effect.gen(function* () {
     const batch = yield* BatchRepository
     const deletedCount = yield* batch.batchDelete(session, tableName, ids, {
-      ...{ permanent, judge, appId: app.name },
+      ...{ permanent, judge, appId: app.name, tables: app.tables },
       erasedForms: formsBookingInto(app.forms, tableName),
     })
     return {
@@ -374,25 +379,20 @@ export function upsertProgram(
     const encrypted = yield* encryptedColumnsForWrite(params.app, tableName, params.recordsData)
     // Both branches are judged before either writes; a matched row is held, as on PATCH.
     const settled = yield* settledUpsertRows(session, tableName, params)
-    const { app } = params
-    const { recordsData, insertOnlyFields } = stampUpsertRows(
-      session.userId,
-      app,
-      tableName,
-      settled
-    )
+    const drafted = yield* withUpsertEngineDefaults(params.app, tableName, params.drafted)
+    const stamped = stampUpsertRows(session.userId, params.app, tableName, settled)
+    const { recordsData, insertOnlyFields } = stamped
     const result = yield* batch.upsert(session, tableName, recordsData, {
       fieldsToMergeOn: params.fieldsToMergeOn,
       insertOnlyFields,
       hiddenIds: params.hiddenIds ?? [],
-      accounts: namedAccounts(app, tableName, recordsData),
-      ...{ judge: params.judge, drafted: params.drafted },
-      ...{ writeOnce: writeOnceColumnsOf(app, tableName), encrypted },
+      accounts: namedAccounts(params.app, tableName, recordsData),
+      ...{ judge: params.judge, drafted },
+      ...{ writeOnce: writeOnceColumnsOf(params.app, tableName), encrypted },
     })
-
     // The records handed back hold no more than the writer's own read of them.
     const echoed = yield* omitFromWriteEchoWhenReturned(params.returnRecords, {
-      ...{ app, tableName, rows: result.records, reader: params.linkReader },
+      ...{ app: params.app, tableName, rows: result.records, reader: params.linkReader },
     })
     const records = transformRecords(echoed, { app: params.app, tableName })
     return { records, created: result.created, updated: result.updated }

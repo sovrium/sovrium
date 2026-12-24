@@ -25,10 +25,13 @@ import type { PickerCreate } from '../use-picker-create'
  * column at all, so it holds the chosen CANDIDATES — label and key together —
  * and never has to look a label up.
  *
- * That is also why linked rows are removed from the offered list rather than
- * toggled in it: a chip already shows what is linked, so re-offering the row
- * would give the reader two places to unlink from and a second pick of the same
- * name would silently remove it.
+ * In the single-link picker, linked rows are removed from the offered list
+ * rather than toggled in it. The several-link picker draws its chips in the
+ * combobox's own field, so its list keeps a linked row, marked chosen, and a
+ * second pick of it unlinks it, as in any combobox holding a set (`listed`).
+ *
+ * Nothing is read until the reader opens the suggestions: the records the
+ * picker starts on came named with the page.
  */
 export interface StandalonePicker {
   /** The records currently linked, in the order they were chosen. */
@@ -37,6 +40,8 @@ export interface StandalonePicker {
   readonly search: CandidateSearch
   /** The candidates to OFFER — the search's, minus what is already linked. */
   readonly offered: readonly ListboxCandidate[]
+  /** The search's candidates, linked ones included, and the create row when one is offered. */
+  readonly listed: readonly ListboxCandidate[]
   /** Whether the suggestions are showing. */
   readonly open: boolean
   /** Whether the link set has reached its declared `maxLinked` ceiling. */
@@ -44,12 +49,16 @@ export interface StandalonePicker {
   /** The related table's own refusal, verbatim, when the last create failed. */
   readonly createError: string | undefined
   readonly openPopup: () => void
+  /** Close the suggestions, as Escape in the search box does. */
+  readonly closePopup: () => void
   /** Type into the search box, which also opens the suggestions. */
   readonly setTerm: (term: string) => void
   /** Take a candidate, or the synthetic create row. */
   readonly choose: (key: string) => void
   /** Drop one link, from a chip's remove button. */
   readonly remove: (key: string) => void
+  /** Take the whole set a combobox holding chips answers, or run its create row. */
+  readonly relink: (next: readonly ListboxCandidate[]) => void
 }
 
 /**
@@ -63,7 +72,8 @@ export interface StandalonePicker {
 function useScopedSearch(
   table: string,
   displayField: string | undefined,
-  scope: CandidateScope
+  scope: CandidateScope,
+  enabled: boolean
 ): CandidateSearch {
   const scopeKey = JSON.stringify(scope)
   const fetchCandidates = useCallback(
@@ -81,7 +91,8 @@ function useScopedSearch(
   return useCandidateSearch(
     fetchCandidates,
     `${table}:${displayField ?? ''}:${scopeKey}`,
-    candidateReads(table, displayField)
+    candidateReads(table, displayField),
+    enabled
   )
 }
 
@@ -159,6 +170,28 @@ function linkActions(args: {
   }
 }
 
+/** The several-link list: every candidate, linked ones included, then the create row. */
+const listedOf = (search: CandidateSearch, create: PickerCreate): readonly ListboxCandidate[] => [
+  // Only an answer to the term typed now: the last term's rows may hold a linked one.
+  ...(search.current === false ? [] : search.candidates),
+  ...create.candidates.filter((entry) => entry.value === CREATE_KEY),
+]
+
+/** Take the set a chips combobox answers: its create row runs, a set past the cap is refused. */
+function relinkTo(
+  next: readonly ListboxCandidate[],
+  args: {
+    readonly atCap: boolean
+    readonly maxLinked: number | undefined
+    readonly runCreate: () => void
+    readonly setLinked: Dispatch<SetStateAction<readonly ListboxCandidate[]>>
+  }
+): void {
+  if (next.some((entry) => entry.value === CREATE_KEY))
+    return args.atCap ? undefined : args.runCreate()
+  if (args.maxLinked === undefined || next.length <= args.maxLinked) args.setLinked(next)
+}
+
 export function useStandalonePicker(args: {
   readonly table: string
   readonly displayField: string | undefined
@@ -166,12 +199,15 @@ export function useStandalonePicker(args: {
   readonly allowCreate: boolean
   readonly multiple: boolean
   readonly maxLinked: number | undefined
+  /** The records the picker starts on, named by the server. */
+  readonly startingLinks: readonly ListboxCandidate[]
 }): StandalonePicker {
   const { table, displayField, scope, allowCreate, multiple, maxLinked } = args
-  const [linked, setLinked] = useState<readonly ListboxCandidate[]>([])
+  const [linked, setLinked] = useState<readonly ListboxCandidate[]>(args.startingLinks)
   const [open, setOpen] = useState(false)
+  const [opened, setOpened] = useState(false) // read once opened, and from then on
 
-  const search = useScopedSearch(table, displayField, scope)
+  const search = useScopedSearch(table, displayField, scope, opened)
 
   const atCap = isAtLinkCap(maxLinked, linked.length)
   const linkedKeys = new Set(linked.map((candidate) => candidate.value))
@@ -180,23 +216,27 @@ export function useStandalonePicker(args: {
   const create = useOfferedCandidates({
     offered,
     search,
-    enabled: !atCap && offered.length === 0,
+    // A chips list keeps its linked rows: one of them is a match, not a reason to create.
+    enabled: !atCap && (multiple ? search.candidates : offered).length === 0,
     ...(allowCreate && displayField !== undefined && { table, displayField }),
   })
 
   const { link, runCreate } = linkActions({ multiple, search, create, setLinked, setOpen })
+  const openPopup = (): void => (setOpened(true), setOpen(true))
 
   return {
     linked,
     search,
     offered: create.candidates,
+    listed: listedOf(search, create),
     open,
     atCap,
     createError: create.error,
-    openPopup: () => setOpen(true),
+    openPopup,
+    closePopup: () => setOpen(false),
     setTerm: (term) => {
       search.setTerm(term)
-      setOpen(true)
+      openPopup()
     },
     choose: (key) => {
       if (atCap) return
@@ -205,5 +245,6 @@ export function useStandalonePicker(args: {
       if (candidate !== undefined) link(candidate)
     },
     remove: (key) => setLinked((current) => current.filter((entry) => entry.value !== key)),
+    relink: (next) => relinkTo(next, { atCap, maxLinked, runCreate, setLinked }),
   }
 }

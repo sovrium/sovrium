@@ -210,8 +210,8 @@ const reportAddressOf = (body: unknown): string | null => {
 }
 
 /** Ask a report read for its address: `'none'` on a 404, `'failed'` on any other miss. */
-const readReportAddress = async (endpoint: string): Promise<ReportRead> => {
-  const response = await readAddress(endpoint, { accept: 'application/json' })
+const readReportAddress = async (endpoint: string, signal: AbortSignal): Promise<ReportRead> => {
+  const response = await readAddress(endpoint, { signal, accept: 'application/json' })
   if (response.status === 404) return { state: 'none' }
   if (!response.ok) return { state: 'failed' }
   const body: unknown = await response.json().catch(() => undefined)
@@ -233,7 +233,7 @@ export function useReportRead(endpoint: string | undefined): ReportRead {
     queryKey: ['report-address', endpoint],
     // A report address is no table's rows: read once, never after a write.
     meta: { reads: [], class: 'derived' },
-    queryFn: () => readReportAddress(endpoint ?? ''),
+    queryFn: ({ signal }) => readReportAddress(endpoint ?? '', signal),
     enabled: endpoint !== undefined,
     retry: false,
     staleTime: Infinity,

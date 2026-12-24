@@ -12,7 +12,10 @@ the change appear, which cannot happen if closing the window kills the server.
 
 | Path                                 | What it is                                                                |
 | ------------------------------------ | ------------------------------------------------------------------------- |
-| `src/`                               | The shell's own UI — plain TypeScript and Vite, no framework              |
+| `src/`                               | The shell's own UI — TypeScript and Vite; React for engine components     |
+| `src/engine-ui.css`                  | The Tailwind entry for the engine components the shell compiles           |
+| `src/harness/`, `harness.html`       | The UI test harness's pages and IPC mock (`--mode harness` builds only)   |
+| `vite-plugin-engine-source.ts`       | `@/` into the engine's `src/`, and the fence on what may come along       |
 | `src-tauri/src/`                     | The Rust side: sidecar supervision, tray, settings, deep links, nav guard |
 | `src-tauri/tauri.conf.json`          | Window, CSP, updater endpoint, and everything the installers carry        |
 | `src-tauri/entitlements.plist`       | The macOS entitlements the engine sidecar needs, JIT included             |
@@ -21,8 +24,66 @@ the change appear, which cannot happen if closing the window kills the server.
 | `src-tauri/windows/hooks.nsh`        | NSIS install hooks                                                        |
 | `package.json`, `bun.lock`           | This directory's own dependencies — it does not share the repository's    |
 
-Nothing here imports from the repository's `src/`. The two trees are built and shipped separately,
-and the shell's brand tokens arrive as a generated CSS file rather than as an import.
+The shell and the engine are built and shipped separately, and nothing is loaded from the engine at
+run time. What crosses is source, at build time: the shell compiles an allow-listed set of the
+engine's browser-safe React components rather than rebuilding them (ADR-092 A2). The shell's design
+tokens and their Tailwind map arrive as generated CSS files (`src/tokens.generated.css`,
+`src/theme.generated.css`, from `bun run build:default-design`), never hand-written.
+
+## Reusing the engine's components
+
+Import an engine component by the engine's own path, exactly as an island does, and load the
+Tailwind entry once from the module that mounts the React view:
+
+```tsx
+import './engine-ui.css'
+import { MessagesView } from '@/presentation/islands/ai-chat-island/messages-view'
+```
+
+`@/` resolves into the repository's `src/` in both the Vite build and `tsc`, and React, Base UI,
+TanStack Query and `class-variance-authority` come from this directory's `node_modules`, pinned to
+the versions the engine resolves, so the shell bundles one React. Three things hold it, and all
+three fail the build rather than the app:
+
+- **The allow-list** (`SHARED_DIRECTORIES`, `SHARED_FILES` in `vite-plugin-engine-source.ts`): the
+  design recipes, `islands/{ai-chat-island,parts,overlays,disclosure,runtime}/`, the wire contracts
+  in `domain/models/api/` and the kernel. A module outside it, reached even transitively, stops the
+  build with its path. Nothing from `infrastructure/`, `application/`, `presentation/api/` or
+  `presentation/render/` can be added: the builder is reached over IPC (ADR-092 D1).
+- **The fence's other rules**, over every engine module the build pulls: no package from the
+  engine's `node_modules` (add it here, pinned, so it is bundled once and attributed in the
+  notices), no Node builtin or `bun` import, no `process.env` or `Bun.*`, and no `fetch`, socket
+  or beacon outside the drain-only `KNOWN_TRANSPORT` list.
+- **The scan list** in `src/engine-ui.css`: Tailwind compiles the classes of the directories its
+  `@source` lines name, which the fence's unit test holds equal to the allow-list. A new view
+  directory of the shell's own gets its `@source` line too.
+
+Adding a directory to the allow-list, a package to `SHARED_PACKAGES`, or a file to
+`KNOWN_TRANSPORT` is a change to `vite-plugin-engine-source.ts`, its `@source` line, and both
+desktop CI path filters; `bun test ./desktop/vite-plugin-engine-source.test.ts` names any you miss.
+
+## The UI test harness
+
+The shell's front end is tested in Chromium with the Rust side replaced by Tauri's `mockIPC`
+(`specs/fixtures/desktop-shell.ts`). `vite build --mode harness` builds `harness.html` (engine
+components on fixture data, one page per row of `PAGES` in `src/harness/main.tsx`) and `index.html`
+with the IPC mock installed first, into `dist-harness/`, which no installer reads. A spec opens a
+page and answers every command from its fixture; an unanswered command rejects, naming itself:
+
+```ts
+import { test } from '@/specs/fixtures/desktop-shell'
+
+test('…', async ({ desktopShell, page }) => {
+  await desktopShell.open({ page: 'messages-view' }) // harness.html#messages-view
+  await desktopShell.open('shell', { responses: { shell_snapshot: {/* … */} } })
+  const calls = await desktopShell.ipcCalls() // [{ cmd, payload }, …]
+})
+```
+
+```bash
+bun install --cwd desktop
+bun test:e2e -- specs/fixtures/self-test/desktop-shell.spec.ts --grep HARNESS-DESKTOP-SHELL
+```
 
 ## Prerequisites
 
@@ -34,7 +95,8 @@ packages; on macOS, the Xcode command-line tools.
 ```bash
 bun install --cwd desktop
 
-# Type-check the UI, build it, and compile the crate against a placeholder sidecar.
+# Type-check the UI and the engine sources it compiles, build it and the UI test harness,
+# run the fence's unit test, and compile the crate against a placeholder sidecar.
 # This is what CI runs; it never produces a bundle.
 bun run desktop:check
 
@@ -71,6 +133,24 @@ the staged engine lacks `allow-jit`:
 codesign --force --options runtime --entitlements desktop/src-tauri/entitlements.plist \
   --sign - desktop/src-tauri/sovrium-aarch64-apple-darwin
 ```
+
+A bundle with only the linker's signature binds no `Info.plist` (`codesign -dv` shows
+`Info.plist=not bound` and an identifier like `sovrium_desktop-<hash>`, not `com.sovrium.desktop`),
+and macOS then refuses its notification authorization with an error and shows no prompt: a `notify`
+step fails and Sovrium never appears under System Settings, Notifications (seen 2026-12-18, ADR-115
+M14). So after an unsigned `bun run tauri build --debug` for macOS, `bun run tauri` signs the
+finished `.app` ad hoc itself, on its outer layer only, and says so:
+
+```bash
+codesign --force --sign - src-tauri/target/debug/bundle/macos/Sovrium.app   # what it runs
+```
+
+It never adds `--deep`: that re-signs the engine inside the bundle without its entitlements, and the
+engine then runs with its JIT off, about seven times slower (ADR-036 A3). Three cases stay as Tauri
+made them: a signed build (`APPLE_SIGNING_IDENTITY` set), a build with `--no-sign` or `--no-bundle`,
+and a bundle whose engine is the placeholder, which is not signed at all and so cannot be sealed
+(the script warns). A `.dmg` made in the same run was packed before the signature and holds the
+unsigned app: open the `.app`, or build the `.dmg` signed.
 
 ## The installers are not signed yet
 

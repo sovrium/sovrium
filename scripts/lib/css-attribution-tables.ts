@@ -104,8 +104,12 @@ export const ISLANDS_BY_TYPE: Readonly<Record<string, readonly string[]>> = {
   'number-input': ['number-input'],
   'input-otp': ['input-otp'],
   'date-picker': ['date-picker'],
+  'time-picker': ['time-picker'],
   'search-input': ['search-input'],
   comments: ['comments', 'comment-count'],
+  // An `audio` or `video` with `controls` draws its player in a `media-player` host.
+  audio: ['media-player'],
+  video: ['media-player'],
   // A `crud` delete button is a `crud-form` host (`crud-delete-button-renderer`),
   // an `openEmailExport` button an `open-email-export` host, and a page AI button
   // (`openAiSummary`, `openAiDrafts`) an `ai-chat` host, whose island draws its panel.

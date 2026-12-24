@@ -6,7 +6,12 @@
  */
 
 import { resolveRecordColor } from '@/domain/kernel/color/record-color'
-import { cardPathClick, openCardDrawer, seekFromCard } from '../runtime/card-click'
+import {
+  cardPathClick,
+  openCardDrawer,
+  opensCurrentPage,
+  seekFromCard,
+} from '../runtime/card-click'
 import { resolveImageSource, substitute } from './card-template'
 import type { TableRecord } from '../runtime/types'
 import type { OptionChipColors } from '@/domain/kernel/color/option-chip-color'
@@ -38,6 +43,19 @@ export function resolveCardActivation(
     return () => seekFromCard(onClick, (template) => substitute(template, record))
   }
   return cardPathClick(substitute(onClick.path, record))
+}
+
+/** `'page'` when the card's `navigate` click opens the page being read, its `aria-current`. */
+export function resolveCardCurrent(
+  onClick: KanbanCard['onClick'],
+  record: TableRecord
+): 'page' | undefined {
+  return onClick &&
+    !('action' in onClick) &&
+    onClick.type !== 'seek' &&
+    opensCurrentPage(substitute(onClick.path, record))
+    ? 'page'
+    : undefined
 }
 
 /** Resolve `colorField` to a stringified value or undefined when missing. */

@@ -93,6 +93,14 @@ export interface EndedRun {
 type FinaliseInput = Parameters<typeof finalisePausableRun>[0]
 
 /**
+ * Whether a run counted for answering its caller does: a caller answered `202`
+ * instead reads the run by its id, so it is kept. A trigger keeping no history
+ * (`none`) keeps no run, whoever was answered; it is counted as before.
+ */
+const callerHasItsAnswer = (run: ExecuteAutomationRunInput): boolean =>
+  run.trigger.history === 'none' || run.callerStillWaits?.() !== false
+
+/**
  * Count the ended run rather than keep it, when its end says so: its row is
  * deleted and the run added to its automation's hour. Answers whether it was
  * counted; `false` leaves the run to be finalised as any other. A failed count
@@ -104,7 +112,7 @@ const countedInsteadOfKept = (
 ): Effect.Effect<boolean, never, AutomationRunRepository | AutomationUnkeptRunRepository> =>
   Effect.gen(function* () {
     const count = countOf(ended.run, ended.state, ended.calls)
-    if (count === undefined) return false
+    if (count === undefined || !callerHasItsAnswer(ended.run)) return false
     const runs = yield* AutomationRunRepository
     // A run its caller waited for hands that caller what it read, in the delete's transaction.
     const { handRefsTo } = ended.run

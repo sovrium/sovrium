@@ -48,6 +48,13 @@
  * A read that FAILED (a server error, the deadline, a cut connection) is not
  * "no data": the section draws its own alert saying it could not be loaded,
  * with Retry, and the rest of the page is drawn (`read-failure-alert.ts`).
+ * A read the page only stopped waiting for (`page-read-wait.ts`) has not
+ * failed: the section is drawn LOADING ({@link ROWS_PENDING_ATTRIBUTE}), and
+ * the page's runtime draws it again from the page once loaded, the page's new
+ * read joining the one still running (`channel-region-refresh.ts`). It carries
+ * its failure state hidden ({@link ROWS_FAILED_ATTRIBUTE}), the alert this
+ * resolver draws for a failed read, which the runtime shows in its place when
+ * the section is still loading after its last try.
  *
  * ─── READ-ONLY ─────────────────────────────────────────────────────────────
  *
@@ -57,8 +64,10 @@
  * owns.
  */
 
+import { isSystemReadFailed } from '@/domain/errors/system-read-failed-error'
 import { ISLAND_COMPONENT_TYPES } from '@/presentation/render/registry/island-component-types'
 import { isListIslandMode } from '@/presentation/render/registry/list-island-mode'
+import { REDRAWN_REGION } from '@/presentation/render/resolve/channel-row-lists'
 import {
   componentField,
   componentFields,
@@ -69,16 +78,30 @@ import {
   type ComponentNode,
 } from '@/presentation/render/resolve/component-rewrite'
 import { expandDataSourceChildren } from '@/presentation/render/resolve/data-source-rows'
-import {
-  orReadFailed,
-  READ_FAILED,
-  readFailureAlert,
-} from '@/presentation/render/resolve/read-failure-alert'
+import { READ_FAILED, readFailureAlert } from '@/presentation/render/resolve/read-failure-alert'
 import { rowsWithText } from '@/presentation/render/resolve/system-record-text'
 import type { ReadEndpointRows } from '@/application/ports/services/page-endpoint-reads'
 import type { Page } from '@/domain/models/app/pages'
 import type { Component } from '@/domain/models/app/pages/components'
 import type { RecordTextContext } from '@/presentation/render/props/record-value-format'
+
+/** Marks a section drawn loading: its read was still running when the page stopped waiting. */
+export const ROWS_PENDING_ATTRIBUTE = 'data-rows-pending'
+
+/**
+ * Marks the failure state a section drawn loading carries, hidden: shown in the
+ * section's place by the page's runtime once its last refill leaves it loading
+ * (`channel-region-refresh.ts`, which names it as it is: an island imports
+ * nothing from a renderer).
+ */
+const ROWS_FAILED_ATTRIBUTE = 'data-rows-failed'
+
+/** A read the page stopped waiting for: still running, so neither rows nor a failure. */
+const READ_PENDING = 'read-pending' as const
+
+/** What a rows read that rejected stands for: still running, failed, or (anything else) no rows. */
+const failedReadOutcome = (error: unknown): typeof READ_PENDING | typeof READ_FAILED | [] =>
+  isSystemReadFailed(error) ? (error.stillReading ? READ_PENDING : READ_FAILED) : []
 
 /** Envelope default, shared with every other rows consumer. */
 const DEFAULT_ROWS_KEY = 'items'
@@ -178,29 +201,53 @@ function withStaticQuery(endpoint: string, query: SystemBinding['query']): strin
  */
 const MAX_TEMPLATE_DEPTH = 2
 
+/** A template's rows, as its read ended: the rows, still running, or failed. */
+const readRows = async (component: Component, { fetchSystemRows }: RowsReader) => {
+  const system = keyOf(componentField(component, 'dataSource'), 'system') as
+    SystemBinding | undefined
+  if (fetchSystemRows === undefined || system === undefined) return []
+  return fetchSystemRows(
+    withStaticQuery(system.endpoint, system.query),
+    system.rowsKey ?? DEFAULT_ROWS_KEY
+  ).catch(failedReadOutcome)
+}
+
+/**
+ * A section whose rows were not read: a read the page stopped waiting for still
+ * runs, so the section is drawn loading, never failed (its alert carried
+ * hidden, for a refill that never comes); a failed read draws the section's
+ * alert, never its empty state: it knows nothing of the rows.
+ */
+function unreadSection(
+  rest: Readonly<Record<string, unknown>>,
+  read: typeof READ_PENDING | typeof READ_FAILED,
+  reader: RowsReader
+): Component {
+  if (read === READ_FAILED)
+    return synthesizedComponent({ ...rest, type: 'container', children: [reader.readFailed()] })
+  const props = { ...(rest['props'] as object | undefined), 'aria-busy': 'true' }
+  const failure = synthesizedComponent({
+    type: 'container',
+    props: { hidden: true, [ROWS_FAILED_ATTRIBUTE]: '' },
+    children: [reader.readFailed()],
+  })
+  return synthesizedComponent({
+    ...rest,
+    props: { ...props, [ROWS_PENDING_ATTRIBUTE]: '', [REDRAWN_REGION]: '' },
+    children: [failure],
+  })
+}
+
 async function expandTemplate(
   component: Component,
   reader: RowsReader,
   depth: number
 ): Promise<Component> {
-  const { fetchSystemRows } = reader
-  const system = keyOf(componentField(component, 'dataSource'), 'system') as
-    SystemBinding | undefined
-  const read =
-    fetchSystemRows === undefined || system === undefined
-      ? []
-      : await orReadFailed(
-          fetchSystemRows(
-            withStaticQuery(system.endpoint, system.query),
-            system.rowsKey ?? DEFAULT_ROWS_KEY
-          )
-        ).catch(() => [])
+  const read = await readRows(component, reader)
 
   const { dataSource: _spent, ...rest } = componentFields(component)
   const unbound = synthesizedComponent(rest)
-  // A failed read draws the section's alert, never its empty state: it knows nothing of the rows.
-  if (read === READ_FAILED)
-    return synthesizedComponent({ ...rest, type: 'container', children: [reader.readFailed()] })
+  if (read === READ_PENDING || read === READ_FAILED) return unreadSection(rest, read, reader)
   const rows = read
 
   // ZERO ROWS RENDER ZERO ROWS — never the template, and a list says its

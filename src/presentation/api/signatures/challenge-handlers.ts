@@ -41,7 +41,7 @@ import {
 } from '@/domain/models/api/signatures/challenge'
 import { logRequestPathAs } from '@/infrastructure/logging/request-log-path'
 import { getRequestRateLimitKey } from '@/presentation/api/middleware/client-ip'
-import { isCrossSite } from '@/presentation/api/middleware/cross-site-request-guard'
+import { isCrossSiteToApp } from '@/presentation/api/middleware/cross-site-request-guard'
 import { signingSessionOf } from '@/presentation/api/middleware/signing-session'
 import { forbidden } from '@/presentation/api/runtime/auth-helpers'
 import { decodeJsonBody } from '@/presentation/api/runtime/request-body'
@@ -52,7 +52,7 @@ import type { Context, MiddlewareHandler, Next } from 'hono'
 
 /** Refuse a signing-session write another site sent, whatever the posture. */
 export const signingCrossSiteGuard: MiddlewareHandler = async (c, next) =>
-  c.req.method !== 'GET' && c.req.method !== 'HEAD' && isCrossSite(c, [])
+  c.req.method !== 'GET' && c.req.method !== 'HEAD' && isCrossSiteToApp(c)
     ? forbidden(c, 'Cross-site request refused')
     : next()
 

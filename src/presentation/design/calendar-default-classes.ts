@@ -23,7 +23,7 @@
  *   - an outline `sm` button, Today;
  *   - the period title;
  *   - a `toggle-group` of outline `sm` items, the views (the toggle strings
- *     are `islands/form-controls/toggle-default-classes.ts`).
+ *     are `design/toggle-default-classes.ts`).
  *
  * The SSR skeleton (`island-calendar-component.tsx`) and the loading state
  * draw their bones inside the same row, so the swap does not move a line.

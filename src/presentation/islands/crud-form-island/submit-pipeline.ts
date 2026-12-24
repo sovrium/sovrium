@@ -6,7 +6,7 @@
  */
 
 import { omitsEmptyValue } from '@/presentation/design/field-type-behavior'
-import { type FieldDef } from '../parts/crud-form/fields'
+import { type FieldDef, labelOf } from '../parts/crud-form/field-def'
 import { showSuccessToast } from '../parts/crud-form/toast'
 import { isMarkedCleared, toWireFields } from '../parts/crud-form/wire-values'
 import { sendPress } from '../runtime/automation-press-headers'
@@ -43,6 +43,20 @@ function findOverLimitField(
   })
 }
 
+/**
+ * The first field holding fewer characters than its `minLength`, judged as an
+ * endpoint form judges it: an empty value is `required`'s to refuse, not this rule's.
+ */
+function findTooShortField(
+  fields: readonly FieldDef[],
+  values: Record<string, string>
+): FieldDef | undefined {
+  return fields.find((f) => {
+    const value = values[f.name] ?? ''
+    return f.minLength !== undefined && value !== '' && value.length < f.minLength
+  })
+}
+
 function resolveFormInputData(
   inputData: Record<string, unknown>,
   values: Record<string, string>
@@ -68,9 +82,20 @@ async function submitAutomationForm(ctx: SubmitContext): Promise<void> {
       ? toWireFields(ctx.fields, ctx.values, ctx.uiStrings)
       : resolveFormInputData(ctx.inputData, ctx.values)
   const response = await sendPress(name, JSON.stringify({ inputData: resolvedInput }))
-  if (!response.ok) {
-    const body = (await response.json().catch(() => ({}))) as { message?: string }
-    throw new Error(body.message ?? 'Automation failed')
+  // A run still going (202) is no answer yet; any other is read. A run that
+  // ended `failed` is a refusal like a refused press: its own status decides,
+  // not the HTTP one, which says only that the run was answered.
+  if (response.ok && response.status === 202) return
+  const body = (await response.json().catch(() => ({}))) as {
+    readonly message?: string
+    readonly status?: unknown
+  }
+  if (!response.ok || body.status === 'failed') {
+    throw new Error(
+      response.ok
+        ? formString(ctx.uiStrings, 'form.operationFailed', 'Operation failed')
+        : (body.message ?? 'Automation failed')
+    )
   }
 }
 
@@ -219,6 +244,23 @@ function blockingFieldState(
       isPending: false,
     }
   }
+  const tooShort = findTooShortField(fields, values)
+  if (tooShort !== undefined) {
+    return {
+      fieldError: {
+        field: tooShort.name,
+        message: formString(
+          uiStrings,
+          'form.tooShortNamed',
+          '{label} must be at least {min} characters'
+        )
+          .replace('{min}', String(tooShort.minLength))
+          .replace('{label}', labelOf(tooShort)),
+      },
+      invalidFields: [tooShort.name],
+      isPending: false,
+    }
+  }
   const overLimit = findOverLimitField(fields, values)
   if (overLimit === undefined) return undefined
   return {
@@ -236,7 +278,7 @@ function blockingFieldState(
 }
 
 function validateCrudInputs(ctx: SubmitContext): boolean {
-  if (ctx.operation !== 'update') return true
+  if (ctx.operation === 'delete') return true
   const blocking = blockingFieldState(ctx.fields, ctx.values, ctx.uiStrings)
   if (blocking === undefined) return true
   ctx.setState(blocking)

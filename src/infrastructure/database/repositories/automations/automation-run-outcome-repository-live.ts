@@ -5,11 +5,13 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, notInArray, or, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm'
+import { Effect } from 'effect'
 import {
   AutomationRunOutcomeDatabaseError,
   AutomationRunOutcomeRepository,
 } from '@/application/ports/repositories/automations/automation-run-outcome-repository'
+import { RunOwner, type RunOwnerShape } from '@/application/ports/services/run-owner'
 import { toFiniteCount } from '@/domain/kernel/sql/count-coercion'
 import {
   FINAL_FAILURE_RUN_STATUSES,
@@ -17,60 +19,41 @@ import {
   STREAK_TERMINAL_RUN_STATUSES,
   type FinalFailure,
 } from '@/domain/models/app/automations/automation-run-outcome-service'
+import { untilHeldElsewhereLapse } from '@/infrastructure/database/automation-run-lease'
+import {
+  closeLapsedRuns,
+  closeOrphans,
+  closeOwnRunsAtStop,
+  closeStuckRuns,
+  nameClosedRuns,
+  ownRunsUnderWay,
+} from '@/infrastructure/database/automation-run-sweeps'
 import { selectStreakRuns } from '@/infrastructure/database/automation-streak-runs'
 import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
 import {
-  layerOverDatabase,
-  type MembersOverDatabase,
+  layerOverDatabaseWith,
+  type MembersOverDatabaseWith,
 } from '@/infrastructure/database/drizzle/layer'
 import {
   automationDefinitions as automationDefinitionsPg,
-  automationDelayedSteps as automationDelayedStepsPg,
   automationRuns as automationRunsPg,
 } from '@/infrastructure/database/drizzle/schema/automation'
 import {
   automationDefinitions as automationDefinitionsSqlite,
-  automationDelayedSteps as automationDelayedStepsSqlite,
   automationRuns as automationRunsSqlite,
 } from '@/infrastructure/database/drizzle/schema-sqlite/automation'
-import { awaitsNoStart } from '@/infrastructure/database/repositories/automations/config-apply-repository-live'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
+import { withPromiseTransaction } from '@/infrastructure/database/transaction'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 
 const automationDefinitions = resolveDialectSchema(
   automationDefinitionsPg,
   automationDefinitionsSqlite
 )
-const automationDelayedSteps = resolveDialectSchema(
-  automationDelayedStepsPg,
-  automationDelayedStepsSqlite
-)
 const automationRuns = resolveDialectSchema(automationRunsPg, automationRunsSqlite)
 
 /** Wrap a DB promise, adapting failures to AutomationRunOutcomeDatabaseError. */
 const wrap = makeDbWrap((cause) => new AutomationRunOutcomeDatabaseError({ cause }))
-
-/** The statuses a previous server can leave behind that nothing will ever finish. */
-const ORPHANABLE_STATUSES = ['running', 'queued']
-
-/**
- * A run predates `instant` when it was TRIGGERED before it: `created_at` is the
- * trigger instant and never moves. Its start is deliberately not read — a run
- * this server created may carry an old `started_at` and is still this server's
- * to finish or to sweep as stuck, never an interruption.
- */
-const predates = (instant: Readonly<Date>) => lt(automationRuns.createdAt, instant)
-
-/**
- * The runs with a delayed step still `waiting`, which a restart must not close.
- * Inert today — nothing writes `automation_delayed_steps` — and kept for the
- * day delayed steps are resumed from the database (see the port).
- */
-const resumableRunIds = (db: PortableDb) =>
-  db
-    .select({ runId: automationDelayedSteps.runId })
-    .from(automationDelayedSteps)
-    .where(eq(automationDelayedSteps.status, 'waiting'))
 
 /** Started after `instant`, or never started and created after it. */
 const startedAfterInstant = (instant: Readonly<Date>) =>
@@ -78,140 +61,6 @@ const startedAfterInstant = (instant: Readonly<Date>) =>
     gt(automationRuns.startedAt, instant),
     and(isNull(automationRuns.startedAt), gt(automationRuns.createdAt, instant))
   )
-
-/** An orphaned row just closed. */
-interface ClosedOrphan {
-  readonly id: string
-  readonly automationId: string
-  readonly triggerName: string | null
-}
-
-/**
- * Close the orphaned rows, answering their ids, automation ids and trigger names.
- * A queued run an opening or a configuration apply still marks is spared: it is started next.
- */
-const closeOrphans = async (db: PortableDb, startedBefore: Readonly<Date>, error: string) => {
-  const resumable = resumableRunIds(db)
-  return (await db
-    .update(automationRuns)
-    .set({ status: 'failed', error, completedAt: new Date() })
-    .where(
-      and(
-        inArray(automationRuns.status, ORPHANABLE_STATUSES),
-        predates(startedBefore),
-        notInArray(automationRuns.id, resumable),
-        awaitsNoStart(db)
-      )
-    )
-    .returning({
-      id: automationRuns.id,
-      automationId: automationRuns.automationId,
-      triggerName: automationRuns.triggerName,
-    })) as ReadonlyArray<ClosedOrphan>
-}
-
-/** Name each closed run by its definition, in one read. */
-const nameClosedRuns = async (db: PortableDb, closed: ReadonlyArray<ClosedOrphan>) => {
-  if (closed.length === 0) return []
-  const definitions = await db
-    .select({ id: automationDefinitions.id, name: automationDefinitions.name })
-    .from(automationDefinitions)
-    .where(
-      inArray(
-        automationDefinitions.id,
-        closed.map((run) => run.automationId)
-      )
-    )
-  const names = new Map(definitions.map((definition) => [definition.id, definition.name]))
-  return closed.map((run) => ({
-    id: run.id,
-    automationName: names.get(run.automationId) ?? '',
-    triggerName: run.triggerName,
-  }))
-}
-
-/** A run's start as a `Date`: `started_at`, or `created_at` when it was never stamped. */
-const startOf = (row: {
-  readonly startedAt: Date | null
-  readonly createdAt: Date | null
-}): Readonly<Date> | undefined =>
-  row.startedAt instanceof Date
-    ? row.startedAt
-    : row.createdAt instanceof Date
-      ? row.createdAt
-      : undefined
-
-/** Close one stuck run, unless it finished meanwhile; answers whether it was closed. */
-const closeStuckRun = async (
-  db: PortableDb,
-  run: { readonly id: string; readonly start: Readonly<Date> },
-  error: string,
-  now: Readonly<Date>
-): Promise<boolean> => {
-  const closed = await db
-    .update(automationRuns)
-    .set({
-      status: 'timed-out',
-      error,
-      completedAt: now as Date,
-      durationMs: Math.max(0, now.getTime() - run.start.getTime()),
-    })
-    .where(and(eq(automationRuns.id, run.id), eq(automationRuns.status, 'running')))
-    .returning({ id: automationRuns.id })
-  return closed.length > 0
-}
-
-/** Find the `running` rows past their automation's cutoff, then close each one. */
-const closeStuckRuns = async (
-  db: PortableDb,
-  input: {
-    readonly cutoffs: ReadonlyArray<{
-      readonly automationName: string
-      readonly startedBefore: Readonly<Date>
-    }>
-    readonly defaultStartedBefore: Readonly<Date>
-    readonly error: string
-  }
-) => {
-  const rows = await db
-    .select({
-      id: automationRuns.id,
-      automationName: automationDefinitions.name,
-      triggerName: automationRuns.triggerName,
-      startedAt: automationRuns.startedAt,
-      createdAt: automationRuns.createdAt,
-    })
-    .from(automationRuns)
-    .innerJoin(automationDefinitions, eq(automationDefinitions.id, automationRuns.automationId))
-    .where(
-      and(eq(automationRuns.status, 'running'), notInArray(automationRuns.id, resumableRunIds(db)))
-    )
-  const cutoffByName = new Map(
-    input.cutoffs.map((cutoff) => [cutoff.automationName, cutoff.startedBefore.getTime()])
-  )
-  const stuck = rows.flatMap((row) => {
-    const start = startOf(row)
-    const cutoff = cutoffByName.get(row.automationName) ?? input.defaultStartedBefore.getTime()
-    return start !== undefined && start.getTime() < cutoff
-      ? [{ id: row.id, automationName: row.automationName, triggerName: row.triggerName, start }]
-      : []
-  })
-  const now = new Date()
-  // One row at a time: a sweep closes a handful of rows at most, and a serial
-  // chain holds one pooled connection rather than one per stuck run.
-  const closed = await stuck.reduce<Promise<ReadonlyArray<(typeof stuck)[number]>>>(
-    async (previous, run) => {
-      const done = await previous
-      return (await closeStuckRun(db, run, input.error, now)) ? [...done, run] : done
-    },
-    Promise.resolve([])
-  )
-  return closed.map((run) => ({
-    id: run.id,
-    automationName: run.automationName,
-    triggerName: run.triggerName,
-  }))
-}
 
 /** Runs created in `[from, to)`. */
 const createdBetween = (from: Readonly<Date>, to: Readonly<Date>) =>
@@ -249,13 +98,65 @@ const tallyRuns = async (db: PortableDb, from: Readonly<Date>, to: Readonly<Date
   }))
 }
 
-export const runOutcomeMembers: MembersOverDatabase<typeof AutomationRunOutcomeRepository> = {
+export const runOutcomeMembers: MembersOverDatabaseWith<
+  typeof AutomationRunOutcomeRepository,
+  RunOwnerShape
+> = {
   failOrphanedRuns:
-    (db) =>
+    (db, dialect, owner) =>
     ({ startedBefore, error }) =>
-      wrap(async () => nameClosedRuns(db, await closeOrphans(db, startedBefore, error))),
+      wrap(async () =>
+        nameClosedRuns(
+          db,
+          await closeOrphans(db, {
+            singleWriter: dialect.sql.singleWriter,
+            startedBefore,
+            error,
+            owner: owner.name,
+          })
+        )
+      ),
 
-  timeOutStuckRuns: (db) => (input) => wrap(() => closeStuckRuns(db, input)),
+  failLapsedRuns:
+    (db, dialect, owner) =>
+    ({ error }) =>
+      wrap(async () =>
+        nameClosedRuns(
+          db,
+          await closeLapsedRuns(db, {
+            singleWriter: dialect.sql.singleWriter,
+            error,
+            owner: owner.name,
+          })
+        )
+      ),
+
+  ownRunsUnderWay: (db) => (input) =>
+    wrap(async () => nameClosedRuns(db, await ownRunsUnderWay(db, input))),
+
+  closeOwnRunsAtStop: (db) => (input) =>
+    withPromiseTransaction(
+      db,
+      (tx) => closeOwnRunsAtStop(tx, input),
+      (cause) => new AutomationRunOutcomeDatabaseError({ cause })
+    ).pipe(
+      Effect.flatMap(({ settled, closed }) =>
+        wrap(async () => ({
+          settled: await nameClosedRuns(db, settled),
+          closed: await nameClosedRuns(db, closed),
+        }))
+      )
+    ),
+
+  untilHeldElsewhereLapse: (db, dialect, owner) =>
+    dialect.sql.singleWriter
+      ? Effect.undefined
+      : wrap(() => untilHeldElsewhereLapse(db, owner.name)),
+
+  timeOutStuckRuns: (db, dialect, owner) => (input) =>
+    wrap(() =>
+      closeStuckRuns(db, { singleWriter: dialect.sql.singleWriter, owner: owner.name }, input)
+    ),
 
   listFinalFailures:
     (db) =>
@@ -377,7 +278,8 @@ export const runOutcomeMembers: MembersOverDatabase<typeof AutomationRunOutcomeR
  * `Date` compares correctly against `timestamptz` on PostgreSQL and against
  * epoch milliseconds on SQLite.
  */
-export const AutomationRunOutcomeRepositoryLive = layerOverDatabase(
+export const AutomationRunOutcomeRepositoryLive = layerOverDatabaseWith(
   AutomationRunOutcomeRepository,
+  RunOwner,
   runOutcomeMembers
 )

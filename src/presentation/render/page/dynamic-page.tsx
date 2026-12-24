@@ -108,7 +108,6 @@ type DynamicPageBodyProps = {
   readonly buckets?: Buckets
   /** App-level `auth.landingPath`. */
   readonly landingPath?: string
-  readonly direction: 'ltr' | 'rtl'
   readonly scripts: ReturnType<typeof groupScriptsByPosition>
   readonly lang: string
   readonly bodyStyle:
@@ -159,7 +158,6 @@ function DynamicPageBody({
   tables,
   buckets,
   landingPath,
-  direction,
   scripts,
   lang,
   bodyStyle,
@@ -188,7 +186,6 @@ function DynamicPageBody({
         page={page}
         design={design}
         languages={languages}
-        direction={direction}
         scripts={scripts}
         position="start"
       />
@@ -231,7 +228,6 @@ function DynamicPageBody({
         page={page}
         design={design}
         languages={languages}
-        direction={direction}
         scripts={scripts}
         position="end"
         lang={lang}
@@ -338,7 +334,6 @@ export function DynamicPage({
         tables={tables}
         buckets={buckets}
         landingPath={landingPath}
-        direction={langConfig.direction}
         scripts={scripts}
         lang={langConfig.lang}
         bodyStyle={metadata.bodyStyle}

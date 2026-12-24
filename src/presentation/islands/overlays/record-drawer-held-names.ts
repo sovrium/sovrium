@@ -16,9 +16,9 @@
  * request more than its frozen chunk count allows.
  *
  * The sheet reads its names there first, so a person held in the field is
- * named however large the directory is; the directory's first page names only
- * a person picked meanwhile, who is not in the loaded record yet. An id
- * neither names stays an id.
+ * named however large the directory is; the picker's answer names only a
+ * person picked meanwhile, who is not in the loaded record yet. An id neither
+ * names stays an id.
  *
  * The loaded record reaches the field's control through
  * {@link LoadedRecordContext}, provided where the sheet draws its record.
@@ -58,10 +58,10 @@ export function heldNamesOf(record: LoadedRecord, field: string): ReadonlyMap<st
   )
 }
 
-/** Each id's name: the loaded record's, else the directory's, else the id itself. */
+/** Each id's name: the loaded record's, else the picker's, else the id itself. */
 export const namesOfPeople = (
   ids: readonly string[],
   held: ReadonlyMap<string, string>,
-  directory: ReadonlyArray<{ readonly value: string; readonly label: string }>
+  picked: ReadonlyArray<{ readonly value: string; readonly label: string }>
 ): readonly string[] =>
-  ids.map((id) => held.get(id) ?? directory.find((account) => account.value === id)?.label ?? id)
+  ids.map((id) => held.get(id) ?? picked.find((account) => account.value === id)?.label ?? id)

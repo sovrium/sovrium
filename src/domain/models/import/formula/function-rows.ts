@@ -188,7 +188,7 @@ export const NO_WEEK_NUMBER =
   "Notion's numbering of weeks is not yet checked against the ISO 8601 week Sovrium reads"
 /** Why Airtable's WEEKNUM is not translated. */
 export const AIRTABLE_WEEK_NUMBER =
-  'Airtable counts weeks from the week holding 1 January, where Sovrium reads the ISO 8601 week'
+  "Sovrium reads the ISO 8601 week, which may number weeks differently from the source's WEEKNUM"
 /** Why a function over the current time is not translated beyond TODAY() and NOW(). */
 export const NO_CLOCK_ARITHMETIC =
   "A duration from now counts elapsed time, which Sovrium's portable date functions do not"
@@ -204,7 +204,7 @@ export const WHEN_WEEKDAY =
 export const WHEN_NO_START = 'It is called with two arguments, without a start position'
 /** Why a Notion date part of a date and time is not translated. */
 export const NOTION_TIME_ZONE =
-  "Notion reads a date and time in the viewer's time zone, which the import cannot know"
+  'A date and time is read in a time zone the import cannot know, so its date parts are not translated'
 
 /** When a date part translates: the field it reads, in UTC. */
 export const WHEN_DATE_FIELD = 'Its argument is a date or a date-and-time field, read in UTC'

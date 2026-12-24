@@ -42,10 +42,10 @@ import {
   withRecordLanguageAddresses,
   type RequestPage,
 } from '@/presentation/render/resolve/page-collection-resolver'
-import { resolvePageQueryProps } from '@/presentation/render/resolve/query-props-resolver'
 import { retryAddressOf } from '@/presentation/render/resolve/read-failure-alert'
 import { resolveReaderReferences } from '@/presentation/render/resolve/reader-reference-pass'
 import { recordLabelsOf } from '@/presentation/render/resolve/record-display-labels'
+import { resolvePickerStartingLinks } from '@/presentation/render/resolve/record-picker-starting-links'
 import {
   callerRecordGateOf,
   readRowsForCaller,
@@ -60,12 +60,12 @@ import {
   stampSessionEnded,
 } from '@/presentation/render/resolve/session-ended-stamp'
 import { resolvePageSigning } from '@/presentation/render/resolve/signing-context-resolver'
-import { resolveTabsLazyPanels } from '@/presentation/render/resolve/tabs-lazy-resolver'
 import { translateReferencedKeys } from '@/presentation/render/resolve/translated-references-resolver'
 import { resolvePageTwoFactorAttempt } from '@/presentation/render/resolve/two-factor-attempt-resolver'
 import { readViewerRowIds } from '@/presentation/render/resolve/viewer-own-rows'
 import { resolvePageWindowProps } from '@/presentation/render/resolve/window-props-resolver'
 import { resolveSidebarState } from '../resolve/sidebar-state-resolver'
+import { withAddressedPanelsOnly } from './closed-tab-panels'
 import { collectionAttachments } from './collection-attachments'
 import { withListedFilter } from './collection-listed-filter'
 import { resolvePageLanguage } from './page-lang-resolver'
@@ -153,12 +153,10 @@ function prepareRequestPage(input: {
     resolvePageRouteParams(
       resolvePageWindowProps(
         resolvePageAppVars(
-          // `resolveTabsLazyPanels` is nested INSIDE the query substitution
-          // rather than run before the chain: it has to see
-          // `defaultTab: '$query.tab'` while the binding is still a binding,
-          // and the pass wrapping it is the one that replaces it with the
-          // resolved value.
-          resolvePageQueryProps(resolveTabsLazyPanels(routeBound), requestQuery),
+          // The query substitution, around which an addressed tab set is
+          // marked (while `defaultTab` is still a binding) and its closed
+          // panels emptied (once it names the open one): they are not read.
+          withAddressedPanelsOnly(routeBound, requestQuery, app.components, session),
           hostApp ?? app,
           requestOrigin,
           { basePath, engineVersion, ...(requestPath !== undefined ? { path: requestPath } : {}) }
@@ -294,10 +292,13 @@ export async function resolveCollectionAndFilter<R = ResolvedRequestPage>(
     ...collectionGateOf(matchedPage, { app, session, db }, unfiltered),
   })
   if (['not-found', 'permission-blocked'].includes(collectionResolution.kind)) return undefined
-  // A sheet the address opens is named by its record in the page sent.
-  const rawPage = await resolveAddressedDrawerTitle(
-    collectionResolution.kind === 'match' ? collectionResolution.page : matchedPage,
-    { app, session, db, requestQuery, lang }
+  // A sheet the address opens is named by its record, a picker's starting records by theirs.
+  const rawPage = await resolvePickerStartingLinks(
+    await resolveAddressedDrawerTitle(
+      collectionResolution.kind === 'match' ? collectionResolution.page : matchedPage,
+      { app, session, db, requestQuery, lang }
+    ),
+    { app, session, db }
   )
   // The record, for an embedded form's `inlinePrefill` `$record.*` (`single` is the parent's).
   const collectionRecord =
@@ -393,7 +394,7 @@ const collectionGateOf = (
   page: Page,
   ctx: { readonly app: App; readonly session: SessionInfo | undefined; readonly db: DataSourceDb },
   previewMode: boolean | undefined
-): CollectionReadGate => {
+): CollectionReadGate & { readonly linksJudged?: true } => {
   const gate = collectionReadGateOf(page, ctx.app, ctx.session, ctx.db)
   return previewMode === true ? gate : withListedFilter(gate, { page, ...ctx })
 }

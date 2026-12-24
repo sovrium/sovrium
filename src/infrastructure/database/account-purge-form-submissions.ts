@@ -35,15 +35,15 @@ export type { ErasedAccount } from './account-purge-bookings'
  * profile) are hard-deleted, with the identifier they hold: they are selected
  * by the ledger ids, so they go while those rows still exist. An event under
  * `audience-only` names no submission and is not matched; a draft never has
- * one.
+ * one. Answers the storage keys of the files on those bookings' comments.
  */
 export async function deleteFormSubmissionsOf(
   { tx, dialect }: TransactionOn,
   userId: string,
   erasedEmail: string | undefined,
   bookings: ErasedBookingScope
-): Promise<void> {
-  await deleteBookingsOf({ tx, dialect }, userId, bookings)
+): Promise<readonly string[]> {
+  const commentFiles = await deleteBookingsOf({ tx, dialect }, userId, bookings)
   const ledger = dialect.sql.systemTableRef('form_submissions')
   const events = dialect.sql.systemTableRef('analytics_events')
   const submissionId = dialect.sql.jsonExtractPath(
@@ -60,10 +60,11 @@ export async function deleteFormSubmissionsOf(
     tx,
     sql`DELETE FROM ${ledger} WHERE submitter_user_id = ${userId}`
   )
-  if (erasedEmail === undefined || erasedEmail === '') return
+  if (erasedEmail === undefined || erasedEmail === '') return commentFiles
   await executeRawOn(
     dialect.kind,
     tx,
     sql`DELETE FROM ${ledger} WHERE status = 'draft' AND guest_email = ${erasedEmail}`
   )
+  return commentFiles
 }

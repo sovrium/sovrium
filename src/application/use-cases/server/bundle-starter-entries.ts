@@ -11,11 +11,13 @@ import { BackupWorkspace } from '@/application/ports/services/backup-workspace'
 
 /**
  * The files that make a project a STARTER, carried when they sit beside the
- * config: `CLAUDE.md`, the brief an AI reads first, and `PROMPT.md`, the first
- * prompt the person gives it. A project without them carries neither, and one
- * a page or an asset already carries is not carried twice.
+ * config: `AGENTS.md`, the brief every AI reads first, the `CLAUDE.md` that
+ * imports it (or, in an older project, holds it), `PRODUCT.md`, what the app is
+ * for, and `PROMPT.md`, the first prompt the person gives it. A project without
+ * them carries none, and one a page or an asset already carries is not carried
+ * twice.
  */
-const STARTER_FILES = ['CLAUDE.md', 'PROMPT.md'] as const
+const STARTER_FILES = ['AGENTS.md', 'CLAUDE.md', 'PRODUCT.md', 'PROMPT.md'] as const
 
 export const collectStarterEntries = Effect.fn('server.collect-starter-entries')(function* (
   configPath: string,

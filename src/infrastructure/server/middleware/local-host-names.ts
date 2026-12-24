@@ -20,7 +20,7 @@
  * that serves nothing here: the platform's not-found answer, drawn without the
  * app. A request with no `Host` (HTTP/1.0) cannot be such a page, and is served.
  *
- * Armed only when the server is strictly local (`isStrictlyLocalOrigin()`): a
+ * Armed only when the server is strictly local (`answersOnlyLocalNames()`): a
  * declared public origin or proxy says which names are expected, and a
  * server on a Unix socket (`SOVRIUM_LISTEN_UNIX`) is reached through a file no
  * web page can open.
@@ -31,14 +31,13 @@
  * the two variables to set and echoes nothing of the request.
  */
 
+import { forwardedEntryByHops } from '@/domain/kernel/url/client-ip'
 import { isLoopbackHostname } from '@/domain/kernel/url/loopback-host'
-import {
-  resolveBindHost,
-  SOVRIUM_LISTEN_UNIX_VAR,
-} from '@/domain/models/process-env/server-lifecycle'
+import { confineForwardedScheme } from '@/domain/kernel/url/request-base-url'
+import { resolveBindHost } from '@/domain/models/process-env/server-lifecycle'
 import { logWarning } from '@/infrastructure/logging/logger'
 import {
-  isStrictlyLocalOrigin,
+  answersOnlyLocalNames,
   resolveCanonicalHost,
 } from '@/infrastructure/process/security-posture'
 import type { Context, MiddlewareHandler } from 'hono'
@@ -67,15 +66,20 @@ export const isMachineName = (name: string, declared: readonly string[]): boolea
   (isLoopbackHostname(name) || name.endsWith('.localhost') || declared.includes(name))
 
 /** The names this server was told it answers to: its bind address and a loopback `BASE_URL`'s host. */
-// The bind host and the unix-socket switch are not on `ServerEnv` yet, so they
-// read the process environment directly until they move there.
+// The bind host is not on `ServerEnv` yet, so it is read from the process
+// environment directly until it moves there.
 const declaredNames = (): readonly string[] =>
   [resolveBindHost(process.env).host, resolveCanonicalHost() ?? '']
     .map((name) => hostNameOf(name))
     .filter((name) => name !== '')
 
+/**
+ * Whether a proxy in front says it received the request over `https`: the
+ * scheme the nearest proxy appended, read by the one forwarded-list rule
+ * ({@link forwardedEntryByHops}) with a single hop, since none is declared.
+ */
 const isForwardedOverHttps = (c: Context): boolean =>
-  (c.req.header('x-forwarded-proto') ?? '').split(',')[0]?.trim().toLowerCase() === 'https'
+  confineForwardedScheme(forwardedEntryByHops(c.req.header('x-forwarded-proto'), 1)) === 'https'
 
 /**
  * The guard, or a pass-through when the server is not strictly local.
@@ -84,8 +88,7 @@ const isForwardedOverHttps = (c: Context): boolean =>
 export const localHostNames = (
   notFound: (c: Context) => Response | Promise<Response>
 ): MiddlewareHandler => {
-  const unixSocket = (process.env[SOVRIUM_LISTEN_UNIX_VAR] ?? '') !== ''
-  if (!isStrictlyLocalOrigin() || unixSocket) return async (_c, next) => next()
+  if (!answersOnlyLocalNames()) return async (_c, next) => next()
   const declared = declaredNames()
   let warned = false
   const warnOnce = (): void => {

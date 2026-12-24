@@ -6,7 +6,9 @@
  */
 
 import { Schema } from 'effect'
+import { COLOR_NAME_HINT, COLOR_NAME_PATTERN } from './colors'
 import { RampValueSchema } from './ramps'
+import { guardedKeyRecord } from './token-value-schemas'
 
 /**
  * A role's value in one colour scheme.
@@ -136,48 +138,34 @@ export const ColorRoleSchema = Schema.Struct({
 )
 
 /**
- * The record KEY is plain `Schema.String`, deliberately — not `ColorNameSchema`.
+ * What each colour role resolves to and is for, keyed by colour name.
  *
- * Effect v4's `Schema.Record` **silently DROPS** an entry whose key fails the
- * key schema. Measured, not assumed: decoding `{ primary: {…}, Primary: {…} }`
- * against a `ColorNameSchema`-keyed record yields `{ primary: {…} }` with no
- * error, under every option combination including `onExcessProperty: 'error'`
- * and `errors: 'all'`. (Value failures still throw; only key failures vanish.)
+ * The record KEY is a plain `Schema.String`, deliberately: Effect v4's
+ * `Schema.Record` silently DROPS an entry whose key fails the key schema, so
+ * an author writing `Brand Ink:` would get a valid configuration with the role
+ * simply gone. `guardedKeyRecord` checks the key shape on the whole record
+ * instead, where a refused key survives to be named, with the palette's own
+ * pattern and message: a role that defines a token writes its name into the
+ * stylesheet, so its name needs the rules a palette name has.
  *
- * For a guidance record that is the worst possible outcome. An author writing
- * `Primary:` or `primaryForeground:` would get `Valid configuration`, ship, and
- * find their guidance simply absent — with nothing anywhere naming the key that
- * disappeared. A pattern check that deletes its own evidence is worse than no
- * check.
- *
- * So the key stays open here and the shape is enforced one level up, in
- * `design-validation.ts`, where a bad key SURVIVES to be named in the error.
- * Nothing is lost: that rule requires the key to resolve to a token actually
- * declared in the palette, which is strictly stronger than matching a
- * kebab-case pattern, and it reports `Primary` by name alongside the tokens
- * that do exist.
+ * A role without a `value` documents a palette colour and must name one
+ * declared in `design.colors`; that cross-key rule is in `design-validation.ts`.
  */
-const ColorRoleKeySchema = Schema.String.annotate({
-  title: 'Colour Name',
-  description:
-    'Name of a colour token declared in the theme palette (kebab-case). Validated against the declared palette at decode time.',
-  examples: ['primary', 'primary-hover', 'error'],
-})
+const COLOR_ROLES_DESCRIPTION =
+  'What each colour is for, keyed by colour name. Answers the question `design.colors` cannot: what is this colour FOR? A role with a `value` defines its colour token; a role without one documents a colour and must name one declared in `design.colors`.'
 
-/**
- * Usage guidance keyed by colour-token name.
- *
- * Keys are cross-validated against `design.colors` at decode time (see
- * `src/domain/models/app/design-validation.ts`): a role documenting a token
- * that does not exist is guidance nobody can act on, and it is almost always a
- * typo in the token name rather than a deliberate placeholder.
- */
-export const ColorRolesSchema = Schema.Record(ColorRoleKeySchema, ColorRoleSchema).pipe(
+export const ColorRolesSchema = guardedKeyRecord(ColorRoleSchema, {
+  path: 'design.colorRoles',
+  pattern: COLOR_NAME_PATTERN,
+  keyHint: COLOR_NAME_HINT,
+  keyTitle: 'Colour Name',
+  keyExamples: ['primary', 'primary-hover', 'error'],
+  description: COLOR_ROLES_DESCRIPTION,
+}).pipe(
   Schema.annotate({
     identifier: 'ColorRoles',
     title: 'Colour Roles',
-    description:
-      "Per-token usage guidance keyed by colour name. Answers the question `theme.colors` cannot: what is this colour FOR? Every key must name a token declared in the app's palette.",
+    description: COLOR_ROLES_DESCRIPTION,
     examples: [
       {
         primary: { usage: 'Primary CTA fill only. Never body text.', pairsWith: 'primary-fg' },

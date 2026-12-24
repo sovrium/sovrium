@@ -123,9 +123,9 @@ export const EMPTY_TALLY: LoopTally = {
 export const failedItemResult = (
   error: string,
   refusedWrite: RefusedWrite | undefined,
-  startedByHand: boolean
+  shownToStarter: boolean
 ): { readonly error: string } => ({
-  error: refusedWrite?.unique === true && startedByHand ? CALLER_REFUSAL : error,
+  error: refusedWrite?.unique === true && shownToStarter ? CALLER_REFUSAL : error,
 })
 
 const asRecord = (value: unknown): Readonly<Record<string, unknown>> =>

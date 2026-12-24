@@ -15,6 +15,7 @@ import {
 } from '@/infrastructure/database/drizzle/dialect-schema'
 import { recordComments as recordCommentsPg } from '@/infrastructure/database/drizzle/schema/record-comments'
 import { recordComments as recordCommentsSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/record-comments'
+import { insertCommentRow } from '../mutation-helpers/comment-insert'
 import { wrapDatabaseError } from '../statement/error-handling'
 import { activeCommentById, visibleCommentsByRecordId } from './comment-query-predicates'
 import {
@@ -24,6 +25,7 @@ import {
 } from './comment-row-transform'
 import { paginate } from './pagination-bounds'
 import type { UserMetadataWithOptionalImage } from '@/application/ports/contracts/user-metadata'
+import type { NewCommentAttachment } from '@/application/ports/repositories/comment-attachment-repository'
 import type { CommentRepository } from '@/application/ports/repositories/comment-repository'
 import type { Session } from '@/infrastructure/auth/better-auth/schema'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
@@ -60,17 +62,22 @@ function buildCommentInsertValues(config: {
   readonly status?: 'approved' | 'pending' | 'rejected'
   /** `'system'`: the app writes it — no author account, no guest identity. */
   readonly actor?: 'session' | 'system'
+  /** The files stored for it, written in the comment's own transaction. */
+  readonly attachments?: readonly NewCommentAttachment[]
 }) {
   const { session, tableId, recordId, content, parentId, guestName, guestEmail, status } = config
   const now = new Date()
   const isGuest = isGuestSession(session.userId)
   return {
-    id: crypto.randomUUID(),
+    // A UUIDv7 grows with every comment this server writes, within one
+    // millisecond too: the list's tie-break on `id` is the order of writing.
+    id: Bun.randomUUIDv7(),
     tableId,
     recordId,
     userId: isGuest || config.actor === 'system' ? null : session.userId,
     guestName: isGuest ? (guestName ?? null) : null,
     guestEmail: isGuest ? (guestEmail ?? null) : null,
+    postedByApp: config.actor === 'system',
     content,
     parentId: parentId ?? null,
     status: status ?? 'approved',
@@ -84,29 +91,13 @@ function buildCommentInsertValues(config: {
  */
 export function createComment(
   db: PortableDb,
-  config: {
-    readonly session: Readonly<Session>
-    readonly tableId: string
-    readonly recordId: string
-    readonly content: string
-    readonly parentId?: string
-    readonly guestName?: string
-    readonly guestEmail?: string
-    readonly status?: 'approved' | 'pending' | 'rejected'
-    readonly actor?: 'session' | 'system'
-  }
+  config: Parameters<typeof buildCommentInsertValues>[0]
 ): ReturnType<(typeof CommentRepository.Service)['create']> {
-  return Effect.tryPromise({
-    try: async () => {
-      const values = buildCommentInsertValues(config)
-      const result = await db.insert(recordComments).values(values).returning()
-
-      if (result.length === 0) {
-        throw new DatabaseError('Failed to create comment')
-      }
-
-      const comment = result[0]!
-      return {
+  return insertCommentRow(db, buildCommentInsertValues(config), config.attachments ?? []).pipe(
+    Effect.flatMap((result) => {
+      const comment = result[0]
+      if (comment === undefined) return Effect.fail(new DatabaseError('Failed to create comment'))
+      return Effect.succeed({
         id: comment.id,
         tableId: comment.tableId,
         recordId: comment.recordId,
@@ -117,10 +108,10 @@ export function createComment(
         createdAt: comment.createdAt,
         guestName: comment.guestName,
         guestEmail: comment.guestEmail,
-      }
-    },
-    catch: wrapDatabaseError('Failed to create comment'),
-  })
+        postedByApp: comment.postedByApp,
+      })
+    })
+  )
 }
 
 /**
@@ -159,6 +150,7 @@ export function getCommentWithUser(
       readonly guestName: string | null
       readonly guestEmail: string | null
       readonly status: 'approved' | 'pending' | 'rejected'
+      readonly postedByApp: boolean
     }
   | undefined,
   DatabaseError

@@ -146,14 +146,18 @@ export function KanbanColumnHeader({
         expanded={expanded}
         onToggle={onToggle}
       />
-      <span
-        data-slot="badge"
-        data-variant="secondary"
-        className={computeKanbanColumnCountClasses()}
-        aria-label={`${column.records.length} records`}
-      >
-        {column.records.length}
-      </span>
+      {/* How many records of the column the reader may read: the server's count, or
+          the cards of a board holding every card its source answers; else no count. */}
+      {column.count === undefined ? undefined : (
+        <span
+          data-slot="badge"
+          data-variant="secondary"
+          className={computeKanbanColumnCountClasses()}
+          aria-label={`${column.count} records`}
+        >
+          {column.count}
+        </span>
+      )}
       <ColumnFigure column={column} />
     </div>
   )

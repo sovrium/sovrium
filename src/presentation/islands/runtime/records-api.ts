@@ -8,6 +8,7 @@
 import { MAX_PAGE_SIZE } from '@/domain/kernel/sql/page-window'
 import { createRecordsClient, createViewRecordsClient } from './rpc-client'
 import { takeSeededRefusal } from './seed-page-data'
+import type { JoinedReads } from './page-write-state'
 import type { TableRecord } from './types'
 import type { DataFilter, DataSort } from '@/domain/models/app/pages/components/data-source'
 
@@ -18,12 +19,12 @@ import type { DataFilter, DataSort } from '@/domain/models/app/pages/components/
  */
 
 // ---------------------------------------------------------------------------
-// API client (singleton)
+// API clients (singletons, shared by every island reading the records API)
 // ---------------------------------------------------------------------------
 
 const apiOrigin = typeof window !== 'undefined' ? window.location.origin : ''
-const apiClient = createRecordsClient(apiOrigin)
-const viewsClient = createViewRecordsClient(apiOrigin)
+export const recordsClient = createRecordsClient(apiOrigin)
+export const viewRecordsClient = createViewRecordsClient(apiOrigin)
 
 // ---------------------------------------------------------------------------
 // Filter / sort param translation
@@ -101,6 +102,8 @@ interface TablePageRequest {
   /** Zero-based; the records API counts pages from one. */
   readonly pageIndex: number
   readonly pageSize: number
+  /** Aborted when the view no longer wants the answer: a new filter, or a write read again. */
+  readonly signal?: AbortSignal | undefined
 }
 
 /**
@@ -128,28 +131,18 @@ export function isRefusedRead(error: unknown): boolean {
   return typeof status === 'number' && REFUSED_READ_STATUSES.has(status)
 }
 
-/**
- * The island QueryClient's two retries, withheld from a read refused with 429:
- * it is not worth asking again before its `Retry-After`, and asking at once
- * only spends the budget and holds the view empty for the length of the
- * backoff. The view offers its own Retry instead (`RateLimitedNotice`). This
- * module keeps its own copy of the rule so the many islands that read through
- * it do not each pay for the notice.
- */
-export const retryUnlessRateLimited = (failureCount: number, error: Error): boolean =>
-  readStatus(error) !== 429 && failureCount < 2
-
-/** {@link retryUnlessRateLimited}, also withheld from a refused read, which is answered, not failed. */
-export const retryUnlessAnswered = (failureCount: number, error: Error): boolean =>
-  !isRefusedRead(error) && retryUnlessRateLimited(failureCount, error)
-
 /** One page of DB-table records, flattened; a `FetchResult` without the system-only keys. */
 export interface TablePage {
   readonly records: readonly TableRecord[]
   readonly total: number
+  /** The answer's `groups`, as sent, when the read asked `groupBy`: its reader parses them. */
+  readonly countedGroups?: unknown
+  /** How many first-level groups there are, when the read bounded them (`groupLimit`). */
+  readonly groupTotal?: number | undefined
+  /** The answer's `days`, as sent, when the read asked `days`: each day's count. */
+  readonly countedDays?: unknown
 }
 
-/** Fetch one page of DB-table records and flatten `record.fields` to the top level. */
 /** The query of one records page, as its GET sends it. */
 const tablePageQuery = ({
   sortParam,
@@ -175,31 +168,36 @@ export const tablePageAddress = (request: TablePageRequest): string => {
   return `${path}?${new URLSearchParams(tablePageQuery(request)).toString()}`
 }
 
+/** A failed read: its status and body, the status (and any `Retry-After`) on its `cause`. */
+const readFailure = (status: number, body: string, retryAfter?: string | null): Error =>
+  new Error(`Failed to fetch records: ${String(status)} ${body}`, {
+    cause: { status, retryAfter },
+  })
+
+/** Fetch one page of DB-table records and flatten `record.fields` to the top level. */
 export async function fetchTableRecords(request: TablePageRequest): Promise<TablePage> {
   const { table, view } = request
   const query = tablePageQuery(request)
   // A refusal the page's data block carries is this read's answer: nothing is sent.
   const refused = takeSeededRefusal(tablePageAddress(request))
-  if (refused !== undefined) {
-    throw new Error(`Failed to fetch records: ${String(refused.status)} ${refused.body}`, {
-      cause: { status: refused.status },
-    })
-  }
+  if (refused !== undefined) throw readFailure(refused.status, refused.body)
 
-  const res =
-    view === undefined
-      ? await apiClient.api.tables[':tableId'].records.$get({ param: { tableId: table }, query })
-      : await viewsClient.api.tables[':tableId'].views[':viewId'].records.$get({
-          param: { tableId: table, viewId: view },
-          query,
-        })
+  const init = { init: { signal: request.signal ?? null } }
+  // The page reading everything again at once (a reconnect): in its one batch.
+  const joined = (globalThis as JoinedReads)[Symbol.for('sovrium-join')]
+  const res = joined
+    ? await joined(tablePageAddress(request), request.signal)
+    : view === undefined
+      ? await recordsClient.api.tables[':tableId'].records.$get(
+          { param: { tableId: table }, query },
+          init
+        )
+      : await viewRecordsClient.api.tables[':tableId'].views[':viewId'].records.$get(
+          { param: { tableId: table, viewId: view }, query },
+          init
+        )
 
-  if (!res.ok) {
-    const body = await res.text()
-    throw new Error(`Failed to fetch records: ${String(res.status)} ${body}`, {
-      cause: { status: res.status, retryAfter: res.headers.get('retry-after') },
-    })
-  }
+  if (!res.ok) throw readFailure(res.status, await res.text(), res.headers.get('retry-after'))
 
   return tablePageOf((await res.json()) as unknown)
 }
@@ -210,6 +208,9 @@ export function tablePageOf(body: unknown): TablePage {
     records?: readonly (TableRecord & { fields?: TableRecord })[]
     total?: number
     pagination?: { total?: number }
+    groups?: unknown
+    groupTotal?: number
+    days?: unknown
   }
 
   // Flatten: merge record.fields into top-level.
@@ -222,5 +223,8 @@ export function tablePageOf(body: unknown): TablePage {
   return {
     records: flatRecords,
     total: json.total ?? json.pagination?.total ?? rawRecords.length,
+    countedGroups: json.groups,
+    groupTotal: json.groupTotal,
+    countedDays: json.days,
   }
 }

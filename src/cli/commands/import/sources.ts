@@ -248,12 +248,12 @@ const readN8n = (input: ImportInput): SourceRead => {
 
 /**
  * An Airtable snapshot: its tables, and its automations named as not yet
- * importable. Only a snapshot is read; Airtable has no base export file.
+ * importable. Only a snapshot is read: the import reads a base only through a fetch.
  */
 const readAirtable = (input: ImportInput): SourceRead => {
   if (input.kind !== 'snapshot') {
     return refuse(
-      `Error: "${input.display}" is not an Airtable snapshot. Airtable has no base export file.\n\n` +
+      `Error: "${input.display}" is not an Airtable snapshot: the import reads an Airtable base only through a fetch.\n\n` +
         '  Fetch the base first with `sovrium import fetch airtable:<baseId>`.'
     )
   }
@@ -287,11 +287,11 @@ const readWebflow = (input: ImportInput): SourceRead | undefined => {
     : undefined
 }
 
-/** A Zite database snapshot; Zite has no export file, so only a fetch is read. */
+/** A Zite database snapshot: the import reads a Zite database only through a fetch. */
 const readZite = (input: ImportInput): SourceRead => {
   if (input.kind !== 'snapshot') {
     return refuse(
-      `Error: "${input.display}" is not a Zite snapshot. Zite has no database export file.\n\n` +
+      `Error: "${input.display}" is not a Zite snapshot: the import reads a Zite database only through a fetch.\n\n` +
         '  Fetch the database first with `sovrium import fetch zite:<databaseId>`.'
     )
   }

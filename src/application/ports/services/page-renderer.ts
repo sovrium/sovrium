@@ -137,8 +137,7 @@ export type ReadQueryMasks = (
 ) => Promise<readonly LookupReadMask[]>
 
 /**
- * Sign a download address for one stored file, for the caller of this request.
- *
+ * Sign a download address for one stored file, for the caller of this request:
  * `scope: 'record'` — the file is an attachment of a record the page has
  * already read for her, so the record's own gates have answered; `'bucket'` —
  * a fixed file the page names, which she may preview only where the bucket's
@@ -272,6 +271,7 @@ export class PageRenderer extends Context.Service<
         readonly fetchSystemPage?: ReadEndpointPage // with the total: a view-bound list's first page
         readonly fetchSystemAnswer?: ReadEndpointAnswer // a read's whole answer: a KPI's aggregate
         readonly plannedReadMade?: PlannedReadMade // the planned reads it may draw from (`page-endpoint-reads.ts`)
+        readonly readInTurn?: <T>(read: () => Promise<T>) => Promise<T> // a data read, in the width
         readonly sections?: PageAnswerRequests['sections'] // sent in parts (`page-sections.ts`)
         readonly regions?: PageAnswerRequests['regions'] // some regions alone (`page-regions.ts`)
         /**

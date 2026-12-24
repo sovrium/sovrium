@@ -5,6 +5,8 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { pageWeekStartOf } from '../i18n/page-week-start'
+import { standInClass } from './island-form-props'
 import { hostComponentType } from './island-host-attributes'
 import type { ComponentRegistry, ComponentRenderer } from './component-dispatch-config'
 import type { ComponentOfType } from '@/domain/models/app/pages/components'
@@ -18,14 +20,15 @@ const ISLAND_KEYS = [
   'disabled',
   'months',
   'captionLayout',
-  'weekStartsOn',
   'name',
 ] as const
 
 /**
  * `calendar` — the host of the day grid island. The grid is drawn in the
  * browser; the server hands it the page language's locale, read from
- * `languages`, so the caption and the weekday names are in that language.
+ * `languages`, so the caption and the weekday names are in that language,
+ * and the first day of its week, so every day grid of the page agrees on it
+ * whatever the browser's own week data.
  *
  * Source: src/domain/models/app/pages/components/component-types/form-controls/day-calendar.ts
  */
@@ -37,11 +40,13 @@ const dayCalendarComponent: ComponentRenderer<'calendar'> = ({
 }) => {
   const source: Partial<ComponentOfType<'calendar'>> = component ?? {}
   const language = languages?.supported.find((entry) => entry.code === currentLang)
+  const locale = language?.locale ?? currentLang ?? 'en-US'
   const props = {
     ...Object.fromEntries(
       ISLAND_KEYS.flatMap((key) => (source[key] === undefined ? [] : [[key, source[key]]]))
     ),
-    locale: language?.locale ?? currentLang ?? 'en-US',
+    locale,
+    weekStartsOn: pageWeekStartOf(source.weekStartsOn, locale),
     className: elementProps['className'],
   }
   return (
@@ -54,7 +59,7 @@ const dayCalendarComponent: ComponentRenderer<'calendar'> = ({
     >
       <div
         aria-hidden="true"
-        className="bg-muted h-72 w-64 animate-pulse rounded-lg"
+        className={standInClass(elementProps, 'bg-muted h-72 w-64 animate-pulse rounded-lg')}
       />
     </div>
   )

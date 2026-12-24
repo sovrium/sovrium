@@ -10,6 +10,7 @@ import { quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
 import { withKeptCellColorsColumn } from '@/domain/models/app/tables/cell-colors-service'
 import { getPhysicalTableName } from '../lookup/lookup-view-generators'
 import { runTableDdl } from '../schema/config-sql-statements'
+import { retypedColumnConversions } from '../schema-migration/column-type-conversion'
 import { executeSQL, SQLExecutionError, type TransactionLike } from '../sql/sql-execution'
 import { sqliteTranslatableCopyExpressions } from '../sql/sql-translatable-columns'
 import { type TableDdlOptions } from './create-table-sql'
@@ -110,15 +111,46 @@ export const copyDataAndResetSequences = (
       `INSERT INTO ${tempTableName} (${columnList}) SELECT ${selectList} FROM ${physicalTableName}`
     )
 
-    // Reset SERIAL sequences to max value + 1 to avoid conflicts
+    // Carry each id counter past the largest id it ever issued, not the largest
+    // id left: an id is never issued twice, even one deleted for good.
+    if (tx.dialect === 'sqlite')
+      return yield* carrySqliteSequence(tx, physicalTableName, tempTableName)
     const serialColumns = commonColumns.filter((col) =>
       newColumnInfo.get(col)?.columnDefault?.includes('nextval')
     )
     yield* Effect.forEach(serialColumns, (col) =>
       executeSQL(
         tx,
-        `SELECT setval(pg_get_serial_sequence('${tempTableName}', '${col}'), COALESCE((SELECT MAX(${quoteSqlIdentifier(col)}) FROM ${tempTableName}), 1), true)`
+        `SELECT setval(pg_get_serial_sequence('${tempTableName}', '${col}'), GREATEST(COALESCE((SELECT MAX(${quoteSqlIdentifier(col)}) FROM ${tempTableName}), 1), COALESCE(pg_sequence_last_value(pg_get_serial_sequence('${physicalTableName}', '${col}')::regclass), 1)), true)`
       )
+    )
+  })
+
+/**
+ * SQLite: give `to` the `AUTOINCREMENT` counter of `from` when it is higher.
+ * The copy leaves `to`'s counter at the largest id copied, so the id of a
+ * record deleted for good would be issued again.
+ */
+const carrySqliteSequence = (
+  tx: TransactionLike,
+  from: string,
+  to: string
+): Effect.Effect<void, SQLExecutionError> =>
+  Effect.gen(function* () {
+    const kept = yield* executeSQL(
+      tx,
+      `SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sqlite_sequence'`
+    )
+    if (kept.length === 0) return
+    yield* executeSQL(
+      tx,
+      `UPDATE sqlite_sequence SET seq = (SELECT MAX(seq) FROM sqlite_sequence WHERE name IN ($1, $2)) WHERE name = $2`,
+      [from, to]
+    )
+    yield* executeSQL(
+      tx,
+      `INSERT INTO sqlite_sequence (name, seq) SELECT $2, seq FROM sqlite_sequence WHERE name = $1 AND NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = $2)`,
+      [from, to]
     )
   })
 
@@ -262,6 +294,39 @@ const guardEmptyCopy = (
   })
 
 /**
+ * The columns a rebuild copies: every column the two tables share, as it is
+ * when its type is unchanged, and on PostgreSQL through its conversion when it
+ * changed (`retyped`, by name). SQLite stores any value in any column.
+ */
+const columnsToCopy = (
+  params: TableDdlOptions & {
+    readonly tx: TransactionLike
+    readonly table: Table
+    readonly existingColumns: ReadonlyMap<
+      string,
+      { dataType: string; isNullable: string; columnDefault: string | null }
+    >
+    readonly newColumnInfo: ReadonlyMap<string, NewColumnInfo>
+  }
+) => {
+  const { tx, table, existingColumns, newColumnInfo } = params
+  const retyped =
+    tx.dialect === 'sqlite'
+      ? undefined
+      : retypedColumnConversions({
+          fields: table.fields,
+          existingColumns,
+          newColumns: newColumnInfo,
+          tablePrimaryKeyTypes: params.tablePrimaryKeyTypes,
+        })
+  const commonColumns = [
+    ...getCompatibleColumns(existingColumns, newColumnInfo, tx.dialect),
+    ...(retyped?.keys() ?? []),
+  ]
+  return { retyped, commonColumns }
+}
+
+/**
  * Recreate table with data preservation when schema changes are incompatible with ALTER TABLE
  * Used when primary key type changes or other incompatible schema modifications occur
  *
@@ -303,17 +368,19 @@ export const recreateTableWithDataEffect = (
     })
     yield* runTableDdl(tx, table, [createTableSQL])
 
-    // Get new table column info and copy compatible data
+    // Copy every column the two tables share: as it is when its type is
+    // unchanged, through its conversion when it changed (PostgreSQL).
     const newColumnInfo = yield* fetchColumnInfo(tx, tempTableName)
-    const commonColumns = getCompatibleColumns(existingColumns, newColumnInfo, tx.dialect)
+    const { retyped, commonColumns } = columnsToCopy({ ...options, newColumnInfo })
     if (commonColumns.length === 0) yield* guardEmptyCopy(tx, table.name, physicalTableName)
+    const copyConversions = conversions ?? retyped
     yield* copyDataAndResetSequences({
       tx,
       tempTableName,
       physicalTableName,
       commonColumns,
       newColumnInfo,
-      ...(conversions === undefined ? {} : { conversions }),
+      ...(copyConversions === undefined ? {} : { conversions: copyConversions }),
     })
 
     // Finalize by dropping old table and renaming temp table

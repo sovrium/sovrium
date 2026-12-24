@@ -21,7 +21,7 @@ Every option of the `design` block — palette, ramps and roles, type, space, sh
 | `sovrium docs config design.colors` | object | The app's named colour literals. Distinct from `design.ramps` (ordered ladders) and `design.colorRoles` (what a role resolves to). |
 | `sovrium docs config design.darkColors` | object | Dark-scheme overrides for `design.colors`, keyed identically. Declared with no `colorScheme`, the app follows the visitor's system scheme. |
 | `sovrium docs config design.ramps` | object | The app's colour ramps: ordered lightness ladders whose steps roles refer to by name. Distinct from `theme.colors`, which is an unordered palette of author tokens. |
-| `sovrium docs config design.colorRoles` | object | Per-token usage guidance keyed by colour name. Answers the question `theme.colors` cannot: what is this colour FOR? Every key must name a token declared in the app's palette. |
+| `sovrium docs config design.colorRoles` | object | What each colour is for, keyed by colour name. Answers the question `design.colors` cannot: what is this colour FOR? A role with a `value` defines its colour token; a role without one documents a colour and must name one declared in `design.colors`. |
 | `sovrium docs config design.typeScale` | object | The app's type foundation: `families` (the faces) and `steps` (the ordered ladder). |
 | `sovrium docs config design.typeScale.families` | object | The app's faces, keyed by role: `body` sets running text, `title` sets headings, `mono` sets code, and `sans` replaces the default sans that `--font-sans` and the `font-sans` utility name. Declaring `body` leaves `sans` alone. Any other key adds a `font-<key>` utility. |
 | `sovrium docs config design.typeScale.steps` | object | The app's ordered type ladder. Each declared step emits CSS custom properties (`--text-{step}` and its `--line-height` / `--font-weight` / `--letter-spacing` modifiers). |
@@ -317,6 +317,7 @@ One row per component type. Every type takes the options listed for `design.comp
 | `sovrium docs config design.components.consent-choice` | object | Classes an operator adds to one engine component type: per part, per variant, per state, and whether to replace Sovrium's recipe or layer over it |
 | `sovrium docs config design.components.backlinks` | object | Classes an operator adds to one engine component type: per part, per variant, per state, and whether to replace Sovrium's recipe or layer over it |
 | `sovrium docs config design.components.breadcrumb` | object | Classes an operator adds to one engine component type: per part, per variant, per state, and whether to replace Sovrium's recipe or layer over it |
+| `sovrium docs config design.components.command` | object | Classes an operator adds to one engine component type: per part, per variant, per state, and whether to replace Sovrium's recipe or layer over it |
 | `sovrium docs config design.components.dropdown-menu` | object | Classes an operator adds to one engine component type: per part, per variant, per state, and whether to replace Sovrium's recipe or layer over it |
 | `sovrium docs config design.components.context-menu` | object | Classes an operator adds to one engine component type: per part, per variant, per state, and whether to replace Sovrium's recipe or layer over it |
 | `sovrium docs config design.components.menubar` | object | Classes an operator adds to one engine component type: per part, per variant, per state, and whether to replace Sovrium's recipe or layer over it |
@@ -378,7 +379,7 @@ One row per component type. Every type takes the options listed for `design.comp
 | `sovrium docs config design.components.button.states.active` | object | Classes applied while the component is being pressed. |
 | `sovrium docs config design.components.button.states.disabled` | object | Classes applied while the component refuses interaction. |
 | `sovrium docs config design.components.button.states.open` | object | Classes applied while the component is expanded, such as an open menu or dialog trigger. |
-| `sovrium docs config design.components.button.states.selected` | object | Classes applied while the component is the chosen one among its siblings. |
+| `sovrium docs config design.components.button.states.selected` | object | Classes applied to the item the reader has chosen or is on: the chosen tab, time or record, or the row the arrow keys are on in a list or a command palette. |
 | `sovrium docs config design.components.button.states.checked` | object | Classes applied while a checkbox, radio or switch is on. |
 | `sovrium docs config design.components.button.states.invalid` | object | Classes applied while the form reports the value as refused (aria-invalid="true"). An empty required field is not invalid until a submission is refused. |
 | `sovrium docs config design.components.button.states.current` | object | Classes applied to the entry that points at the page being read — the current link of a sidebar, a navigation menu or a breadcrumb. |

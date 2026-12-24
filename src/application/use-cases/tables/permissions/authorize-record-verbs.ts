@@ -202,6 +202,8 @@ export type MutationTarget =
       readonly recordId: string
       /** The change an update proposes — `write.when` is checked on the row as written too. */
       readonly change?: Row
+      /** Whether the change's many-to-many lists are the whole set to keep, not links to add. */
+      readonly replacesLinks?: boolean
       /** The app, for a door whose read of the row refuses a table no single id addresses. */
       readonly app?: App
     }
@@ -258,6 +260,7 @@ const authorizeRecordMutation = (
       // Judged as the records API reads the row (SQLite `1`/`0` read as booleans).
       existing: readStoredValues(table, row),
       change: target.change,
+      replacesLinks: target.replacesLinks === true,
       ctx: caller.current,
     })
     if (!admitted) return NOT_FOUND

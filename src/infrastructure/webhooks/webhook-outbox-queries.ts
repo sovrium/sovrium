@@ -10,15 +10,12 @@
  * committed record write owes) and `system.webhook_outbox_subjects` (the users
  * each delivery names).
  *
- * Rows are written by {@link recordCommittedDeliveries} INSIDE the write's
- * transaction, and moved through their life by the delivery engine
- * (`record-webhook-dispatcher-live.ts`): claimed with a lease, attempted, then
- * `delivered`, parked until `next_attempt_at`, or `dead`.
- *
- * Every claim is a compare-and-set on `status = 'pending'`, a due
- * `next_attempt_at` and an expired (or absent) lease, so two processes — or
- * the minute sweep and a write's own attempt — never deliver the same row at
- * the same time, and a parked retry is never attempted before its backoff.
+ * Rows are written by {@link recordCommittedDeliveries} INSIDE the write's transaction, and
+ * moved by the delivery engine (`record-webhook-dispatcher-live.ts`): claimed with a lease,
+ * attempted, then `delivered`, parked until `next_attempt_at`, or `dead`. Every claim is a
+ * compare-and-set on `status = 'pending'`, a due `next_attempt_at` and an expired (or absent)
+ * lease, so two processes (or the minute sweep and a write's own attempt) never deliver the
+ * same row at once, and a parked retry is never attempted before its backoff.
  */
 
 import { sql, type SQL } from 'drizzle-orm'
@@ -29,6 +26,7 @@ import {
   type AiComputeMark,
 } from '@/application/ports/contracts/ai-compute-marks'
 import { RefinementRequester } from '@/application/ports/contracts/refinement-requester'
+import { RunWriteFence } from '@/application/ports/contracts/run-write-fence'
 import { TriggerSecrets } from '@/application/ports/contracts/trigger-secrets'
 import { WebhookOutboxScope } from '@/application/ports/services/record-webhook-dispatcher'
 import { stopOnceAnswered, WriteContext } from '@/application/ports/services/write-context'
@@ -36,32 +34,20 @@ import { DatabaseError, type PortableTx } from '@/infrastructure/database'
 import { recordAiComputeMarks } from '@/infrastructure/database/ai-compute-status-sql'
 import { stampRefinementRequester } from '@/infrastructure/database/ai-compute-trigger-payload'
 import { stopCommitOnceAnswered } from '@/infrastructure/database/answered-commit'
+import { fenceRunWrite, fenceRunWriteIn } from '@/infrastructure/database/automation-run-lease'
 import { stampTriggerSecrets } from '@/infrastructure/database/secret-settings'
 import {
   recordPendingSignatureEvidence,
   SignatureEvidenceScope,
 } from '@/infrastructure/database/signature-evidence-queries'
-import { type RawSqlRunner } from '@/infrastructure/database/sql/dialect-execute'
-import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
+import { executeRawOn, type RawSqlRunner } from '@/infrastructure/database/sql/dialect-execute'
 import { withPromiseTransaction, withTransaction } from '@/infrastructure/database/transaction'
 import type { CommittedRowChange } from '@/application/ports/services/record-change-feed'
 import type {
   PlannedDelivery,
-  RecordWebhookEvent,
   WebhookOutboxScopeShape,
 } from '@/application/ports/services/record-webhook-dispatcher'
 import type { DatabaseService, Dialect } from '@/infrastructure/database/drizzle/layer'
-
-/** An outbox row, as the delivery engine reads it. */
-export interface OutboxRow {
-  readonly id: string
-  readonly tableName: string
-  readonly webhookName: string
-  readonly event: RecordWebhookEvent
-  readonly recordId: string
-  readonly payload: Readonly<Record<string, unknown>>
-  readonly attemptCount: number
-}
 
 export const outbox = (dialect: Dialect): SQL => dialect.sql.systemTableRef('webhook_outbox')
 export const subjects = (dialect: Dialect): SQL =>
@@ -117,9 +103,8 @@ const insertSubjects = async (
 /**
  * Record the deliveries `changes` owe, on the write's own transaction `tx`.
  * Resolves to the ids recorded — none outside an outbox scope, which is how a
- * seed, a backup restore and a silenced import record nothing.
- *
- * Run inside a table repository's transaction body by the two helpers below.
+ * seed, a backup restore and a silenced import record nothing. Run inside a
+ * table repository's transaction body by the two helpers below.
  */
 const recordCommittedDeliveries = async (
   tx: Readonly<RawSqlRunner>,
@@ -147,6 +132,13 @@ const reportTurnedMarks = (turned: readonly AiComputeMark[]): Effect.Effect<void
       : Ref.update(turns, (held) => [...held, ...turned])
   )
 
+/** What a write runs last on its transaction, knowing the accepted proposals that turned. */
+type BeforeCommit<T> = (
+  tx: Readonly<PortableTx>,
+  result: T,
+  turned: readonly AiComputeMark[]
+) => Promise<void>
+
 /**
  * `withPromiseTransaction` for a repository write whose body is a Promise: the
  * deliveries the rows it committed owe — `changesOf` names them, the same rows
@@ -154,12 +146,14 @@ const reportTurnedMarks = (turned: readonly AiComputeMark[]): Effect.Effect<void
  * transaction, as the outbox scope in effect plans them, and handed to the
  * scope once it commits. The evidence of a signature the write stores is
  * written there too (`signature-evidence-queries.ts`): a signature is never
- * committed without its evidence.
+ * committed without its evidence. A run's journaled write is fenced first (`fenceRunWriteIn`);
+ * `beforeCommit` runs last on the transaction, knowing the accepted proposals that turned.
  */
 export const tryTransactionWithOutbox = <T, E>(input: {
   readonly database: DatabaseService
   readonly transaction: (tx: Readonly<PortableTx>) => Promise<T>
   readonly changesOf: (result: T) => readonly CommittedRowChange[]
+  readonly beforeCommit?: BeforeCommit<T>
   readonly catch: (error: unknown) => E
 }): Effect.Effect<T, E> =>
   Effect.gen(function* () {
@@ -168,11 +162,13 @@ export const tryTransactionWithOutbox = <T, E>(input: {
     const requester = yield* RefinementRequester
     const secrets = yield* TriggerSecrets
     const marks = yield* AiComputeMarkScope
+    const fence = yield* RunWriteFence
     const { answered } = yield* WriteContext
     const { client, dialect } = input.database
     const { result, recorded, turned } = yield* withPromiseTransaction(
       client,
       async (tx) => {
+        await fenceRunWriteIn(tx, dialect, fence)
         await stampRefinementRequester(tx, dialect.kind, requester)
         await stampTriggerSecrets(tx, dialect.kind, secrets)
         const written = await input.transaction(tx)
@@ -180,6 +176,7 @@ export const tryTransactionWithOutbox = <T, E>(input: {
         const turnedMarks = await recordAiComputeMarks(tx, dialect, marks(changes))
         await recordPendingSignatureEvidence(tx, dialect, evidence, changes)
         const deliveryIds = await recordCommittedDeliveries(tx, dialect, scope, changes)
+        await input.beforeCommit?.(tx, written, turnedMarks)
         stopCommitOnceAnswered(answered)
         return { result: written, recorded: { changes, deliveryIds }, turned: turnedMarks }
       },
@@ -191,14 +188,60 @@ export const tryTransactionWithOutbox = <T, E>(input: {
   })
 
 /**
+ * What an Effect-bodied write records on its transaction once its body ran: the
+ * AI marks its changes turn, the evidence of a signature it stores (the batch
+ * roads write none today; one that ever does keeps its evidence here), the
+ * webhook deliveries it owes, then `finish`, knowing the marks that turned.
+ */
+const recordWrite = (
+  on: { readonly tx: Readonly<PortableTx>; readonly dialect: Dialect },
+  scopes: {
+    readonly marks: Effect.Success<typeof AiComputeMarkScope>
+    readonly evidence: Effect.Success<typeof SignatureEvidenceScope>
+    readonly scope: WebhookOutboxScopeShape
+  },
+  changes: readonly CommittedRowChange[],
+  finish: (turned: readonly AiComputeMark[]) => Promise<void>
+): Effect.Effect<
+  { readonly turned: readonly AiComputeMark[]; readonly deliveryIds: readonly string[] },
+  DatabaseError
+> =>
+  Effect.gen(function* () {
+    const { tx, dialect } = on
+    const turned = yield* Effect.tryPromise({
+      try: () => recordAiComputeMarks(tx, dialect, scopes.marks(changes)),
+      catch: (cause) => new DatabaseError('Failed to mark the AI fields of a write', cause),
+    })
+    yield* Effect.tryPromise({
+      try: () => recordPendingSignatureEvidence(tx, dialect, scopes.evidence, changes),
+      catch: (cause) =>
+        new DatabaseError('Failed to record the signature evidence of a write', cause),
+    })
+    const deliveryIds = yield* Effect.tryPromise({
+      try: () => recordCommittedDeliveries(tx, dialect, scopes.scope, changes),
+      catch: (cause) =>
+        new DatabaseError('Failed to record the webhook deliveries of a write', cause),
+    })
+    yield* Effect.tryPromise({
+      try: () => finish(turned),
+      catch: (cause) => new DatabaseError('Failed to finish a write on its transaction', cause),
+    })
+    return { turned, deliveryIds }
+  })
+
+/**
  * `withTransaction(client, body, onFailure)` for a repository write whose body is
  * an Effect, with the deliveries its committed rows owe, and the evidence of a
- * signature it stores, recorded on the same transaction (see
- * {@link tryTransactionWithOutbox}). A failure to record is
+ * signature it stores, recorded on the same transaction, then `beforeCommit`
+ * (see {@link tryTransactionWithOutbox}). A failure to record is
  * the write's own failure: the transaction rolls back with it.
  */
 export const withOutboxTransaction =
-  <C>(database: DatabaseService, changesOf: (result: C) => readonly CommittedRowChange[]) =>
+  <C>(
+    database: DatabaseService,
+    changesOf: (result: C) => readonly CommittedRowChange[],
+    beforeCommit?: BeforeCommit<C>
+  ) =>
   <A extends C, E, R, E2>(
     body: (tx: Readonly<PortableTx>) => Effect.Effect<A, E, R>,
     onTransactionFailure: (error: unknown) => E2
@@ -213,6 +256,7 @@ export const withOutboxTransaction =
         database.client,
         (tx) =>
           Effect.gen(function* () {
+            yield* fenceRunWrite(tx, database.dialect)
             yield* Effect.tryPromise({
               try: () => stampRefinementRequester(tx, database.dialect.kind, requester),
               catch: (cause) => new DatabaseError('Failed to name the requester of a write', cause),
@@ -223,21 +267,12 @@ export const withOutboxTransaction =
             })
             const written = yield* body(tx)
             const changes = changesOf(written)
-            const turned = yield* Effect.tryPromise({
-              try: () => recordAiComputeMarks(tx, database.dialect, marks(changes)),
-              catch: (cause) => new DatabaseError('Failed to mark the AI fields of a write', cause),
-            })
-            // The batch roads write no signature today; one that ever does keeps its evidence here.
-            yield* Effect.tryPromise({
-              try: () => recordPendingSignatureEvidence(tx, database.dialect, evidence, changes),
-              catch: (cause) =>
-                new DatabaseError('Failed to record the signature evidence of a write', cause),
-            })
-            const deliveryIds = yield* Effect.tryPromise({
-              try: () => recordCommittedDeliveries(tx, database.dialect, scope, changes),
-              catch: (cause) =>
-                new DatabaseError('Failed to record the webhook deliveries of a write', cause),
-            })
+            const { turned, deliveryIds } = yield* recordWrite(
+              { tx, dialect: database.dialect },
+              { marks, evidence, scope },
+              changes,
+              (turnedMarks) => beforeCommit?.(tx, written, turnedMarks) ?? Promise.resolve()
+            )
             yield* stopOnceAnswered
             return { result: written, recorded: { changes, deliveryIds }, turned }
           }),
@@ -247,149 +282,3 @@ export const withOutboxTransaction =
       yield* reportTurnedMarks(turned)
       return result
     })
-
-const asNumber = (value: unknown): number => (typeof value === 'number' ? value : Number(value))
-
-const asPayload = (value: unknown): Readonly<Record<string, unknown>> => {
-  if (typeof value === 'string') return JSON.parse(value) as Readonly<Record<string, unknown>>
-  return (value ?? {}) as Readonly<Record<string, unknown>>
-}
-
-const toOutboxRow = (row: Readonly<Record<string, unknown>>): OutboxRow => ({
-  id: String(row['id']),
-  tableName: String(row['table_name']),
-  webhookName: String(row['webhook_name']),
-  event: String(row['event']) as RecordWebhookEvent,
-  recordId: String(row['record_id']),
-  payload: asPayload(row['payload']),
-  attemptCount: asNumber(row['attempt_count'] ?? 0),
-})
-
-/**
- * The claim guard: still pending, due, and nobody holds a live lease on it. A
- * fresh delivery is due at once (`next_attempt_at` is its write's instant); a
- * parked one only once its backoff ran out.
- */
-export const claimable = (dialect: Dialect, now: number): SQL =>
-  sql`status = 'pending' AND next_attempt_at <= ${instant(dialect, now)}
-      AND (locked_until IS NULL OR locked_until < ${instant(dialect, now)})`
-
-/** A delivery about to be claimed: enough to know whose in-flight bound it waits on. */
-export interface OutboxCandidate {
-  readonly id: string
-  readonly tableName: string
-  readonly webhookName: string
-}
-
-export const toCandidate = (row: Readonly<Record<string, unknown>>): OutboxCandidate => ({
-  id: String(row['id']),
-  tableName: String(row['table_name']),
-  webhookName: String(row['webhook_name']),
-})
-
-/**
- * The named deliveries that can be claimed now. Nothing is claimed here: a
- * delivery is claimed only once its webhook's in-flight bound admits it
- * ({@link claimDelivery}), so a lease never runs out while it waits its turn.
- */
-export const listClaimableDeliveries = async (
-  { client, dialect }: DatabaseService,
-  ids: readonly string[]
-): Promise<readonly OutboxCandidate[]> => {
-  if (ids.length === 0) return []
-  const idList = sql.join(
-    ids.map((id) => sql`${id}`),
-    sql`, `
-  )
-  const rows = await executeRawOn(
-    dialect.kind,
-    client,
-    sql`SELECT id, table_name, webhook_name FROM ${outbox(dialect)}
-         WHERE id IN (${idList}) AND ${claimable(dialect, Date.now())}`
-  )
-  return rows.map(toCandidate)
-}
-
-/**
- * Claim one delivery for `leaseMs`: a compare-and-set, so it resolves to the
- * row only for the one caller that took it — `undefined` when another process
- * holds it, it settled, or it is parked until later.
- */
-export const claimDelivery = async (
-  { client, dialect }: DatabaseService,
-  id: string,
-  leaseMs: number
-): Promise<OutboxRow | undefined> => {
-  const now = Date.now()
-  const rows = await executeRawOn(
-    dialect.kind,
-    client,
-    sql`UPDATE ${outbox(dialect)} SET locked_until = ${instant(dialect, now + leaseMs)}
-         WHERE id = ${id} AND ${claimable(dialect, now)}
-         RETURNING id, table_name, webhook_name, event, record_id, payload, attempt_count`
-  )
-  const row = rows[0]
-  return row === undefined ? undefined : toOutboxRow(row)
-}
-
-/** Hold the lease on a delivery that is about to be retried in-process. */
-export const extendLease = async (
-  { client, dialect }: DatabaseService,
-  id: string,
-  untilMs: number
-): Promise<void> => {
-  await executeRawOn(
-    dialect.kind,
-    client,
-    sql`UPDATE ${outbox(dialect)} SET locked_until = ${instant(dialect, untilMs)} WHERE id = ${id}`
-  )
-}
-
-/** The outcome of the last attempt, kept on the row. */
-export interface AttemptRecord {
-  readonly attemptCount: number
-  readonly httpStatus: number | undefined
-  readonly error: string | undefined
-}
-
-/**
- * Settle a delivery as `delivered` or `dead`. SQL NULL is the JS `null`
- * literal in a Drizzle template (`undefined` binds nothing).
- */
-export const settleDelivery = async (
-  { client, dialect }: DatabaseService,
-  id: string,
-  status: 'delivered' | 'dead',
-  attempt: AttemptRecord
-): Promise<void> => {
-  const now = Date.now()
-  await executeRawOn(
-    dialect.kind,
-    client,
-    sql`UPDATE ${outbox(dialect)}
-           SET status = ${status}, attempt_count = ${attempt.attemptCount},
-               last_http_status = ${attempt.httpStatus ?? null},
-               last_error = ${attempt.error ?? null},
-               settled_at = ${instant(dialect, now)}, locked_until = NULL
-         WHERE id = ${id}`
-  )
-}
-
-/** Park a delivery until `nextAttemptAtMs`, releasing its lease. */
-export const parkDelivery = async (
-  { client, dialect }: DatabaseService,
-  id: string,
-  nextAttemptAtMs: number,
-  attempt: AttemptRecord
-): Promise<void> => {
-  await executeRawOn(
-    dialect.kind,
-    client,
-    sql`UPDATE ${outbox(dialect)}
-           SET attempt_count = ${attempt.attemptCount},
-               last_http_status = ${attempt.httpStatus ?? null},
-               last_error = ${attempt.error ?? null},
-               next_attempt_at = ${instant(dialect, nextAttemptAtMs)}, locked_until = NULL
-         WHERE id = ${id}`
-  )
-}

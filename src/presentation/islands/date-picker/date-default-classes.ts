@@ -75,7 +75,7 @@ const RADIUS_LG = `rounded-[${v('radius-lg', T.radiusLg)}]`
  * `range-panel.tsx`, which stacks its preset column and hides its second month
  * below `md` so the cap is never the thing doing the work.
  */
-const POPUP_LAYOUT = 'absolute left-0 top-full z-50 mt-1 max-w-[calc(100vw-2rem)] p-1'
+const POPUP_LAYOUT = 'absolute left-0 top-full z-50 mt-1 mb-1 max-w-[calc(100vw-2rem)] p-1'
 
 /**
  * The same panel, drawn IN FLOW — the layout a still DEPICTION of the open

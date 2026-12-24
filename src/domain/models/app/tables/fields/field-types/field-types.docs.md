@@ -2,19 +2,42 @@
 
 > Every field type a table column can declare, grouped into nine categories, and the base properties all of them share.
 
-A table's `fields` array declares its columns. Every field shares the same base properties, and its `type` adds the rest.
+Use when the person asks: "add a detail to my clients", "what kinds of information can I keep?", "make the email mandatory", "no two products with the same code", "call this column Company".
+
+## Operation
+
+`add_field` adds one detail to a kind of thing the app has; `add_entities` adds kinds of thing with their details. A `kind` is written as one field type:
+
+| `kind`    | Type               | `kind`        | Type            | `kind`      | Type           |
+| --------- | ------------------ | ------------- | --------------- | ----------- | -------------- |
+| text      | `single-line-text` | date          | `date`          | email       | `email`        |
+| long-text | `long-text`        | date-and-time | `datetime`      | phone       | `phone-number` |
+| number    | `decimal`          | yes-no        | `checkbox`      | web-address | `url`          |
+| money     | `currency`         | choice        | `single-select` | person      | `user`         |
+| percent   | `percentage`       | choices       | `multi-select`  | link        | `relationship` |
+
+```bash
+sovrium op add_field --json '{"entity": "Clients", "name": "Company", "kind": "text", "required": true}'
+```
+
+Every other type has no operation yet: edit the config below.
+
+## Config
 
 ```yaml
 tables:
   - name: clients
     fields:
-      - { id: 1, name: company, type: single-line-text, required: true }
-      - { id: 2, name: revenue, type: currency, currency: EUR }
+      - { id: 1, name: company, type: single-line-text, required: true, label: Company }
+      - { id: 2, name: vat_number, type: single-line-text, unique: true }
+      - { id: 3, name: revenue, type: currency, currency: EUR }
 ```
 
-## The categories
+<!-- sovrium:options BaseFieldSchema -->
 
-`sovrium schema` prints the exact list a binary accepts. This table groups every type:
+### Every type, by category
+
+`sovrium schema` prints the exact list a binary accepts.
 
 | Category      | Field types                                                                                          |
 | ------------- | ---------------------------------------------------------------------------------------------------- |
@@ -28,36 +51,14 @@ tables:
 | Advanced      | `formula`, `count`, `autonumber`, `button`, `json`, `array`, `sheet`, `geolocation`, `color`, `code` |
 | AI            | `ai-generate`, `ai-summary`, `ai-categorize`, `ai-extract`, `ai-sentiment`, `ai-tag`, `ai-translate` |
 
-A type decides the database column, its constraint and what filters and aggregations can do. A phone number is text, and a duration is stored in seconds.
+## Constraints
 
-:::details Changing a field's type
-
-- A property of another type is refused when the config is decoded. Remove it, or change `type`.
+- A type decides the database column, its constraint, and what filters and aggregations can do. A phone number is text; a duration is stored in seconds.
+- Refused when the config is decoded: a property of another type. Remove it, or change `type`.
 - Changing `type` on a table that holds data is a migration. Changing `label`, the order or most type options is not.
+- A field needs no `id`.
+- In a multi-language app a `label` may be a `$t:` key: the grid header, the form label and the record drawer show it in the page's language, unless they declare their own. With `translations: { fr: { clients.company: Société } }` and `label: '$t:clients.company'`, `/fr/clients` reads « Société ».
 
-:::
+## Prove it live
 
-## A translated field label
-
-In a multi-language app, a field's `label` may be a `$t:` key. The grid's column header, the form label and the record drawer's label show it in the page's language, unless they declare their own.
-
-```yaml
-languages:
-  default: en
-  supported:
-    - { code: en, locale: en-US, label: English }
-    - { code: fr, locale: fr-FR, label: Français }
-  translations:
-    en: { clients.company: Company }
-    fr: { clients.company: Société }
-tables:
-  - name: clients
-    fields:
-      - { name: company, type: single-line-text, label: '$t:clients.company' }
-```
-
-At `/fr/clients` the column reads « Société ». At `/clients` it reads "Company".
-
-## Base field properties
-
-<!-- sovrium:options BaseFieldSchema -->
+`sovrium op where_is --json '{"query": "company"}'` answers `found`, naming Clients and the page that shows it.

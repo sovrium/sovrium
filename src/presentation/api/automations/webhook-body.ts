@@ -6,13 +6,11 @@
  */
 
 import { parseJsonText } from '@/domain/kernel/format/json-text'
+import { isJsonMediaType, mediaTypeOf } from '@/domain/kernel/format/media-type'
 
-/** The media type of a `Content-Type` value, lower-cased, its parameters dropped. */
-const mediaTypeOf = (contentType: string | undefined): string =>
-  (contentType ?? '').split(';')[0]?.trim().toLowerCase() ?? ''
-
-const isJsonMediaType = (mediaType: string): boolean =>
-  mediaType === 'application/json' || mediaType.endsWith('+json')
+/** Whether the request sent no `Content-Type` at all (absent, or blank). */
+const sentNoContentType = (contentType: string | undefined): boolean =>
+  (contentType ?? '').trim() === ''
 
 /** What a run reads of an uploaded file part: never its bytes. */
 interface FilePart {
@@ -75,7 +73,8 @@ const decodeMultipartParts = async (
  *   is not valid JSON reads as no body, as it always has;
  * - `application/x-www-form-urlencoded` (any `charset`): its decoded fields;
  * - `multipart/form-data`: read by {@link readWebhookBody}, from the bytes;
- * - anything else: parsed when it is JSON, else the raw text.
+ * - anything else, a value naming no single media type included: parsed when
+ *   it is JSON, else the raw text.
  *
  * An empty body is no body. Signature checks never read this value: they run
  * over the raw bytes before it is decoded.
@@ -84,7 +83,7 @@ export const decodeWebhookBody = (raw: string, contentType: string | undefined):
   if (raw === '') return undefined
   const mediaType = mediaTypeOf(contentType)
   if (mediaType === 'application/x-www-form-urlencoded') return decodeFormFields(raw)
-  if (mediaType === '' || isJsonMediaType(mediaType)) return parseJsonText(raw)
+  if (sentNoContentType(contentType) || isJsonMediaType(mediaType)) return parseJsonText(raw)
   return parseJsonText(raw) ?? raw
 }
 

@@ -9,16 +9,18 @@
  * The days a calendar reads its events for: the period it draws, never the
  * first records of its table.
  *
- * A calendar reads every event that touches the days on screen, and reads
- * again when its reader moves to days it has not read. The window it opens on
- * is known before FullCalendar mounts (the month around today, with the days
- * of the neighbouring months a month grid shows), so the first read is the
- * right one; a period inside the window read so far reads nothing new.
+ * The period it opens on is known before FullCalendar mounts (today's month
+ * grid, week or day in the page's zone), so the first read is the right one,
+ * and each move to other days is one read of those days. The server places
+ * the records on the days and counts each day (`?dayField=`, `?days=`): a
+ * month grid asks each day's first events and the true count of the rest; a
+ * week or a day, which draws every timed event, asks them all.
  */
 
 import { useCallback, useState } from 'react'
 import { localDay } from './calendar-period'
 import { toZonedWallClock } from './calendar-zone'
+import type { CalendarView } from '@/domain/models/app/pages/components/component-types/data/calendar/schema'
 
 /** A run of days, as `YYYY-MM-DD`, `end` excluded. */
 export interface ReadWindow {
@@ -33,14 +35,18 @@ const shiftDay = (day: string, days: number): string => {
   return moved.toISOString().slice(0, 10)
 }
 
+/** The Monday on or before `day`: the calendar's weeks start on Monday. */
+const mondayOf = (day: string): string =>
+  shiftDay(day, -((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7))
+
 /**
- * The window a calendar opens on, from today's day in the page's zone: the
- * month around it, from the week before its first day to six weeks after it,
- * which holds a month grid, the week and the day of today alike.
+ * The days `view` draws around `today`: the day, its week, or the six weeks
+ * of its month grid, from the Monday on or before the first.
  */
-export const openingWindow = (today: string): ReadWindow => {
-  const first = `${today.slice(0, 8)}01`
-  return { start: shiftDay(first, -7), end: shiftDay(first, 42) }
+export const openingWindow = (today: string, view: CalendarView = 'month'): ReadWindow => {
+  if (view === 'day') return { start: today, end: shiftDay(today, 1) }
+  const start = mondayOf(view === 'week' ? today : `${today.slice(0, 8)}01`)
+  return { start, end: shiftDay(start, view === 'week' ? 7 : 42) }
 }
 
 /** The days FullCalendar draws, as it reports them on `datesSet` (local-midnight dates). */
@@ -49,43 +55,23 @@ export const drawnWindow = (start: Readonly<Date>, end: Readonly<Date>): ReadWin
   end: localDay(end),
 })
 
-/** The window to read once `drawn` is on screen: the one read so far when it holds `drawn`. */
-export const nextWindow = (read: ReadWindow, drawn: ReadWindow): ReadWindow =>
-  read.start <= drawn.start && drawn.end <= read.end ? read : drawn
+/** Whether `window` is a month grid's, whose days show their first events only. */
+export const isMonthGrid = (window: ReadWindow): boolean => shiftDay(window.start, 7) < window.end
 
 /**
- * The records-API conditions of the events touching `window`: starting before
- * its end, and starting in it or ending in it. A day either side is read too,
- * so an instant stored in another zone than the reader's is never missed.
+ * The records-API params reading `window` by `dateField` (and `endDateField`):
+ * with `perDay`, each day's first `perDay` events and every day's count.
  */
-export const windowConditions = (
+export const dayWindowParams = (
   window: ReadWindow,
   dateField: string,
-  endDateField: string | undefined
-): Readonly<Record<string, unknown>> => {
-  const from = shiftDay(window.start, -1)
-  const until = shiftDay(window.end, 1)
-  const startsIn = { field: dateField, operator: 'greaterThanOrEqual', value: from }
-  return {
-    and: [
-      { field: dateField, operator: 'lessThan', value: until },
-      endDateField === undefined
-        ? startsIn
-        : {
-            or: [startsIn, { field: endDateField, operator: 'greaterThanOrEqual', value: from }],
-          },
-    ],
-  }
-}
-
-/** A records-API `filter` param with `conditions` added to what it already asks. */
-export const withConditions = (
-  filterParam: string | undefined,
-  conditions: Readonly<Record<string, unknown>>
-): string =>
-  JSON.stringify(
-    filterParam === undefined ? conditions : { and: [JSON.parse(filterParam), conditions] }
-  )
+  endDateField: string | undefined,
+  perDay: number | undefined
+): Readonly<Record<string, string>> => ({
+  dayField: endDateField === undefined ? dateField : `${dateField},${endDateField}`,
+  days: `${window.start}/${window.end}`,
+  ...(perDay === undefined ? {} : { dayLimit: String(perDay) }),
+})
 
 /** Today's day in `zone`, the page's (the day FullCalendar opens on), else the browser's. */
 const todayIn = (zone: string | undefined): string =>
@@ -94,16 +80,20 @@ const todayIn = (zone: string | undefined): string =>
 
 /**
  * The window a calendar reads, and the handler FullCalendar's `datesSet`
- * reports the days it draws to: it opens on {@link openingWindow} and moves
- * only when the reader reaches days it has not read.
+ * reports the days it draws to: it opens on {@link openingWindow} and follows
+ * the days drawn, the same window kept while they do not change.
  */
-export function useReadWindow(pageZone: string | undefined): {
+export function useReadWindow(
+  pageZone: string | undefined,
+  view: CalendarView | undefined
+): {
   readonly window: ReadWindow
   readonly onDrawn: (drawn: ReadWindow) => void
 } {
-  const [window, setWindow] = useState(() => openingWindow(todayIn(pageZone)))
+  const [window, setWindow] = useState(() => openingWindow(todayIn(pageZone), view))
   const onDrawn = useCallback(
-    (drawn: ReadWindow) => setWindow((read) => nextWindow(read, drawn)),
+    (drawn: ReadWindow) =>
+      setWindow((read) => (read.start === drawn.start && read.end === drawn.end ? read : drawn)),
     []
   )
   return { window, onDrawn }

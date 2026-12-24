@@ -23,6 +23,7 @@ import { signThenUploadAnswers } from '@/presentation/api/forms/signed-answer-up
 import { mergeStepDraftIntoBody } from '@/presentation/api/forms/step-handlers'
 import { getRequestStoredIp } from '@/presentation/api/middleware/client-ip'
 import { pageWriteLanguage } from '@/presentation/api/runtime/page-write-language'
+import { readRequestQuery } from '@/presentation/api/runtime/request-query'
 import { settleSubmission } from './accepted-submission'
 import { answerCopyFor, takeAnswerCopyRequest } from './answer-copy-request'
 import { bookingAttemptCeiling } from './booking-gate'
@@ -167,7 +168,7 @@ const submitAndAnswer = (config: Readonly<RunSubmitProgramConfig>) =>
     const userAgent = c.req.header('user-agent')
     // An embedded form posts to `?surface=embed` (`buildFormAttributes`); the
     // program reads that marker off the query (`splitSubmissionSurface`).
-    const query = c.req.query() as Record<string, string>
+    const query = readRequestQuery(c)
     // S5: hash-on-write at the route boundary, so the raw IP never crosses
     // into the application layer or persistence. A request without an IP
     // hashes the empty string, so the ledger column stays populated and

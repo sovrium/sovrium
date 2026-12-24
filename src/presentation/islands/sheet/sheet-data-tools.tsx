@@ -13,16 +13,14 @@
  * (`use-sheet-data-tools.ts` holds what they do).
  */
 
-import { lazy, Suspense, type KeyboardEvent, type ReactElement } from 'react'
+import { lazy, Suspense, useContext, type KeyboardEvent, type ReactElement } from 'react'
+import { SHEET_TOOL_BUTTON } from '@/presentation/design/spreadsheet-default-classes'
+import { SheetDrawnClasses } from './sheet-classes'
 import { SheetHeaderMenu } from './sheet-header-menu'
 import { readCell, readRange, type SheetDataTools } from './use-sheet-data-tools'
 import type { SheetWords } from './sheet-words'
 
 const CleanUpDialog = lazy(() => import('./sheet-clean-up-dialog'))
-
-/** base-nova `Button`, `ghost` at `sm`, drawn 32 px tall to match the Formula bar. */
-const DATA_BUTTON =
-  'inline-flex h-8 shrink-0 items-center justify-center rounded-[min(var(--radius-md),12px)] border border-transparent px-2.5 text-[0.8rem] font-medium whitespace-nowrap outline-none select-none hover:bg-muted hover:text-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50'
 
 /** The keys that open a menu besides Enter and Space, which press the button. */
 const opensMenu = (event: KeyboardEvent<HTMLElement>): boolean =>
@@ -46,7 +44,7 @@ export function SheetDataButton({
       data-slot="spreadsheet-data-menu"
       aria-haspopup="menu"
       aria-expanded={open}
-      className={DATA_BUTTON}
+      className={useContext(SheetDrawnClasses)?.['button'] ?? SHEET_TOOL_BUTTON}
       onClick={open ? tools.closeMenu : tools.openMenu}
       onKeyDown={(event) => {
         if (!opensMenu(event)) return

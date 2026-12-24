@@ -6,12 +6,40 @@
  */
 
 import { useState } from 'react'
-import { recordValueText } from '@/presentation/design/field-type-behavior'
+import {
+  fromLocalInputValue,
+  LOCAL_ZONE,
+  toLocalInputValue,
+} from '@/domain/kernel/time/zoned-datetime'
+import { fieldWidgetOf, recordValueText } from '@/presentation/design/field-type-behavior'
 import { readResponseToken } from '../hooks/use-save-tokens'
 import { useUpdateRecord, useDeleteRecord } from '../hooks/use-table-mutations'
+import { operatorZone } from '../parts/crud-form/field-def'
 import { type FieldDef } from '../parts/crud-form/fields'
 import { clearMarkOf, isMarkedCleared } from '../parts/crud-form/wire-values'
 import { type CrudFormIslandProps, type FormState, type SubmitContext } from './types'
+
+/**
+ * What the reader left in the server's skeleton, read the way the island holds
+ * it. A checkbox's captured `value` is the constant it posts, never its state,
+ * so the record decides. A date-and-time reading is a wall clock in the
+ * field's zone: the one the skeleton drew means the stored instant, a typed
+ * one is turned into the instant it names.
+ */
+function capturedValue(
+  field: FieldDef,
+  captured: string | undefined,
+  recordValue: string
+): string | undefined {
+  const widget = fieldWidgetOf(field.type)
+  if (captured === undefined || widget === 'checkbox') return undefined
+  if (widget !== 'datetime') return captured
+  // The zone the skeleton drew it in: a `local` column's too is the operator's.
+  const declared = field.timeZone === LOCAL_ZONE ? undefined : field.timeZone
+  const zone = declared ?? operatorZone() ?? LOCAL_ZONE
+  if (captured === toLocalInputValue(recordValue, zone)) return recordValue
+  return fromLocalInputValue(captured, zone) ?? captured
+}
 
 function buildInitialValues(
   fields: readonly FieldDef[],
@@ -21,13 +49,13 @@ function buildInitialValues(
   return Object.fromEntries(
     fields.map((f) => {
       const fromRecord = record?.[f.name]
-      const fromInitial = initialValues?.[f.name]
       const fallbackDefault = f.defaultValue !== undefined ? String(f.defaultValue) : ''
       // Object/array record values (e.g. JSONB attachment metadata
       // `{ name, url, size }`) must be JSON-serialised, not coerced via
       // `String()` (which would yield "[object Object]") so the file-field
       // island can re-parse the existing attachment in edit mode (FORM-037).
       const recordValue = recordValueText(fromRecord)
+      const fromInitial = capturedValue(f, initialValues?.[f.name], recordValue)
       // Initial values (from URL/external) > the edited record > the field's default
       const value = fromInitial ?? (recordValue !== '' ? recordValue : fallbackDefault)
       return [f.name, value]

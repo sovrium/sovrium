@@ -24,6 +24,7 @@ import {
 } from '@/infrastructure/database/schema/word-search-ddl'
 import { generateSqlConditionFragment } from '../filter-operators'
 import { validateColumnName } from '../statement/validation'
+import { isTypoSearchLeaf, typoSearchConditionOn } from './typo-search-fragments'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
 import type { Dialect } from '@/infrastructure/database/drizzle/layer'
 import type { SQL } from 'drizzle-orm'
@@ -46,8 +47,8 @@ interface WordSearchLeaf {
   readonly value: WordSearchValue
 }
 
-/** Whether a filter node is a word-search leaf. */
-export const isWordSearchLeaf = (node: unknown): node is WordSearchLeaf => {
+/** Whether a filter node is a word-search leaf of the exact search. */
+const isExactWordSearchLeaf = (node: unknown): node is WordSearchLeaf => {
   if (typeof node !== 'object' || node === null) return false
   const candidate = node as Readonly<Record<string, unknown>>
   return (
@@ -56,6 +57,12 @@ export const isWordSearchLeaf = (node: unknown): node is WordSearchLeaf => {
     isWordSearchValue(candidate['value'])
   )
 }
+
+/** Whether a filter node is a search leaf the WHERE builder renders here: exact or one-edit. */
+export const isWordSearchLeaf = (
+  node: unknown
+): node is WordSearchLeaf | Parameters<typeof typoSearchConditionOn>[1] =>
+  isExactWordSearchLeaf(node) || isTypoSearchLeaf(node)
 
 /** The FTS5 mirror a table's word search reads (SQLite). */
 const mirrorOf = (value: WordSearchValue): string =>
@@ -68,8 +75,9 @@ const mirrorOf = (value: WordSearchValue): string =>
  */
 export const wordSearchConditionOn = (
   dialect: DatabaseDialect,
-  leaf: WordSearchLeaf
+  leaf: WordSearchLeaf | Parameters<typeof typoSearchConditionOn>[1]
 ): Readonly<SQL> => {
+  if (isTypoSearchLeaf(leaf)) return typoSearchConditionOn(dialect, leaf)
   const { field, value } = leaf
   if (dialect === 'sqlite' && !value.mirrored) {
     return generateSqlConditionFragment(dialect, field, 'contains', value.query)
@@ -89,7 +97,9 @@ export const wordSearchConditionOn = (
 /** Every word-search leaf of a filter tree, depth first. */
 const wordSearchLeavesOf = (nodes: readonly unknown[]): readonly WordSearchLeaf[] =>
   nodes.flatMap((node): readonly WordSearchLeaf[] => {
-    if (isWordSearchLeaf(node)) return [node]
+    // A second try has no relevance score: it keeps the list's own order.
+    if (isExactWordSearchLeaf(node)) return [node]
+    if (isTypoSearchLeaf(node)) return []
     if (typeof node !== 'object' || node === null) return []
     const group = node as { readonly and?: unknown; readonly or?: unknown }
     const children = Array.isArray(group.and) ? group.and : Array.isArray(group.or) ? group.or : []

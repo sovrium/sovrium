@@ -105,6 +105,8 @@ export interface ComponentDispatchConfig<
    */
   readonly landingPath?: string
   readonly routeParams?: RouteParams
+  /** Where the component sits in the page (`0.1.2`): an id built from it is the same in every render root. */
+  readonly placePath?: string
   /**
    * Request session. When present,
    * forwarded to island prop-builders so client-side islands gate

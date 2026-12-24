@@ -15,6 +15,7 @@
 
 import { isHeadlessEntry } from './templates-catalog'
 import type { TemplateCatalog } from './templates-catalog'
+import type { TEMPLATE_NEEDS } from './templates-needs'
 
 /** The public Sovrium repository, whose tree holds every template the binary embeds. */
 const SOVRIUM_REPOSITORY = 'https://github.com/sovrium/sovrium'
@@ -30,11 +31,27 @@ const SOVRIUM_REPOSITORY = 'https://github.com/sovrium/sovrium'
 export const templateRepositoryUrl = (slug: string, version: string): string =>
   `${SOVRIUM_REPOSITORY}/tree/v${version}/src/templates/${slug}`
 
+/** A template's plain name and one sentence on what it does, in one language. */
+export interface TemplateJobWords {
+  readonly name: string
+  readonly does: string
+}
+
 /**
- * One row of the `--json` document: exactly these ten keys, every one always
+ * What a template does for a person choosing by need: the need it answers, or
+ * `null` when it is not offered by need, and its words in English and French.
+ */
+export interface TemplateJobsRow {
+  readonly need: (typeof TEMPLATE_NEEDS)[number] | null
+  readonly en: TemplateJobWords
+  readonly fr: TemplateJobWords
+}
+
+/**
+ * One row of the `--json` document: exactly these eleven keys, every one always
  * present. A key the catalogue entry leaves out is written as its empty value
- * (`archetype: null`, `importFrom: []`, `replaces: []`), so a consumer never
- * tests for a missing key.
+ * (`archetype: null`, `importFrom: []`, `replaces: []`, `jobs.need: null`), so
+ * a consumer never tests for a missing key.
  */
 export interface TemplatesDocumentRow {
   readonly slug: string
@@ -47,6 +64,7 @@ export interface TemplatesDocumentRow {
   readonly archetype: string | null
   readonly importFrom: readonly string[]
   readonly replaces: readonly string[]
+  readonly jobs: TemplateJobsRow
 }
 
 /** The `--json` document. `schemaVersion` moves only when a key is removed or changes meaning. */
@@ -76,6 +94,7 @@ export const buildTemplatesDocument = (
     archetype: entry.archetype ?? null,
     importFrom: entry.importFrom ?? [],
     replaces: entry.replaces ?? [],
+    jobs: { need: entry.jobs.need ?? null, en: entry.jobs.en, fr: entry.jobs.fr },
   })),
 })
 

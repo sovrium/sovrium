@@ -56,7 +56,7 @@ export const recordBoot = async (
   const files =
     bytes !== undefined && bytes.size > 0 ? [...bytes.keys()] : await walkedGraphFiles(configFile)
   try {
-    await snapshotConfigGraphIfChanged(configFile, files, { source: 'boot' }, bytes)
+    await snapshotConfigGraphIfChanged(configFile, files, { source: 'boot' }, { captured: bytes })
   } finally {
     // The server runs for as long as it runs; the config's bytes need not.
     if (capture !== undefined) capture.bytes = undefined

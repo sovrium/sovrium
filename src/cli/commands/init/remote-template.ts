@@ -21,9 +21,9 @@
  * system `tar` on PATH), then copied with
  * init's additive rules: an existing file is never clobbered (`--force`
  * clobbers `app.yaml` only) and `.git/` never lands. A repository may ship its
- * own `CLAUDE.md`, README and deploy manifests, so nothing is overwritten
- * here — CLAUDE.md is generated only when the template ships none. The agent skills come from the binary,
- * never from the template tree.
+ * own `AGENTS.md`, `CLAUDE.md`, README and deploy manifests, so nothing is
+ * overwritten here; the brief, its pointer and the agent skills come from the
+ * binary afterwards, add-only, as on every road (`init.ts`).
  *
  * A template is somebody else's project, and it may contain code: an `app.ts`
  * program at its root, or an automation's `code` step in its config. Either
@@ -35,7 +35,7 @@
  * `SOVRIUM_TEMPLATE_HOST` overrides the origin for tests only.
  */
 
-import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
 import {
@@ -45,7 +45,6 @@ import {
   refuseCode,
   type CodeSites,
 } from '@/cli/commands/init/code-notice'
-import { CLAUDE_MD_BODY } from '@/cli/commands/init/scaffold-content'
 import { stopCommand } from '@/cli/runtime/run-command'
 import { validateOutboundUrl } from '@/infrastructure/egress/validate-outbound-url'
 import { withFetchTimeout } from '@/infrastructure/egress/with-fetch-timeout'
@@ -254,12 +253,6 @@ export const scaffoldFromRemoteTemplate = async (
       printStderr(
         `Warning: ${refSpec.owner}/${refSpec.repo} has no app.yaml or app.ts at its root — is it a Sovrium template?`
       )
-    }
-
-    // A repository may ship a project CLAUDE.md of its own; generate one only
-    // when the remote template carries none (additive, like everything else).
-    if (!(await Bun.file(join(targetDir, 'CLAUDE.md')).exists())) {
-      await writeFile(join(targetDir, 'CLAUDE.md'), `# ${refSpec.repo}\n\n${CLAUDE_MD_BODY}`)
     }
 
     printLine(

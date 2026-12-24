@@ -14,6 +14,10 @@ const DEFAULT_UPLOAD_LIMIT_BYTES = 100 * 1024 * 1024
 /** The `/api/*` body limit when `API_BODY_LIMIT_BYTES` is unset (1 MiB). */
 const DEFAULT_API_BODY_LIMIT_BYTES = 1024 * 1024
 
+/** `API_BODY_LIMIT_BYTES`, or 1 MiB: the largest body a route that takes no file accepts. */
+export const apiBodyLimitBytes = (env: Readonly<Record<string, string | undefined>>): number =>
+  parsePositiveIntEnv(env['API_BODY_LIMIT_BYTES']) ?? DEFAULT_API_BODY_LIMIT_BYTES
+
 /** Room for a multipart envelope around the largest file the deployment accepts. */
 const MULTIPART_ENVELOPE_BYTES = 1024 * 1024
 
@@ -59,7 +63,6 @@ export const resolveMaxRequestBodySize = (
     globalUploadLimit,
     ...(app.buckets ?? []).map((bucket) => bucket.maxFileSize ?? 0)
   )
-  const apiBodyLimit =
-    parsePositiveIntEnv(env['API_BODY_LIMIT_BYTES']) ?? DEFAULT_API_BODY_LIMIT_BYTES
+  const apiBodyLimit = apiBodyLimitBytes(env)
   return Math.max(largestUpload + MULTIPART_ENVELOPE_BYTES, apiBodyLimit, LISTENER_FLOOR_BYTES)
 }

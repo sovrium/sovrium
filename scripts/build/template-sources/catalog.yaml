@@ -9,23 +9,23 @@
 
 order:
   - hello-world
-  - airtable
-  - baserow
-  - google-sheets
-  - zite
-  - typeform
-  - tally
-  - google-forms
-  - jotform
-  - fillout
-  - microsoft-forms
-  - zapier
-  - make
-  - n8n
-  - notion
-  - webflow
-  - supabase
-  - retool
+  - airtable-alternative
+  - baserow-alternative
+  - google-sheets-alternative
+  - zite-alternative
+  - typeform-alternative
+  - tally-alternative
+  - google-forms-alternative
+  - jotform-alternative
+  - fillout-alternative
+  - microsoft-forms-alternative
+  - zapier-alternative
+  - make-alternative
+  - n8n-alternative
+  - notion-alternative
+  - webflow-alternative
+  - supabase-alternative
+  - retool-alternative
 
 handWritten:
   hello-world:
@@ -33,5 +33,12 @@ handWritten:
     description: 'The one-page starter: the first page after sovrium init.'
     category: 'starter'
     topics: ['sovrium', 'template', 'self-hosted', 'starter']
+    jobs:
+      en:
+        name: 'Blank page'
+        does: 'Start from one page, with nothing else yet.'
+      fr:
+        name: 'Page vierge'
+        does: 'Pars d’une seule page, sans rien d’autre pour l’instant.'
 
 requireFetchOwners: true

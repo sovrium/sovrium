@@ -38,18 +38,11 @@ import type { OptionChipColors } from '@/domain/kernel/color/option-chip-color'
 import type { ReactElement } from 'react'
 
 /**
- * Fallback palette for a `colorField` whose options declare no colour of their
- * own — the platform chart series, so a timeline and a chart of the same data
- * categorise it in the same hues instead of two unrelated sets.
- *
- * These are LITERAL hexes rather than `var(--chart-N)`, and that is forced
- * rather than chosen: every entry is fed to `deriveOptionChipColors`, which
- * computes a WCAG-AA foreground and a border by parsing the value as
- * `#RRGGBB`. It returns `undefined` for anything it cannot parse, so a `var()`
- * here would not fall back to the token — it would silently drop the colour
- * from every bar. Keep these in step with `--chart-1..5`.
+ * Nothing to fall back on: the server hands every option of the `colorField`
+ * its colour (`resolveRecordViewOptionColors`), the declared one or the
+ * design's chart colour of its place in the option list.
  */
-const COLOR_PALETTE = ['#d4d4d4', '#737373', '#525252', '#404040', '#262626'] as const
+const NO_FALLBACK: readonly string[] = []
 
 /**
  * Resolve each distinct `colorField` value to its painted fill/foreground/border.
@@ -57,9 +50,8 @@ const COLOR_PALETTE = ['#d4d4d4', '#737373', '#525252', '#404040', '#262626'] as
  * Previously this assigned palette entries by FIRST-APPEARANCE ORDER over the
  * items actually rendered, which made a bar's colour a function of the record
  * SET: deleting an unrelated row shifted every value after it by one hue. Each
- * value is now resolved independently — the author's declared option colour
- * when there is one, otherwise a hash of the value — so nothing on screen can
- * move a colour that is not its own.
+ * value now reads the colour the server resolved for its option, so nothing on
+ * screen can move a colour that is not its own.
  */
 function buildColorMap(
   items: readonly TimelineItem[],
@@ -70,7 +62,7 @@ function buildColorMap(
   )
   return new Map(
     Array.from(distinct).flatMap((value) => {
-      const colors = resolveRecordColor(value, optionColors, COLOR_PALETTE)
+      const colors = resolveRecordColor(value, optionColors, NO_FALLBACK)
       return colors ? [[value, colors] as const] : []
     })
   )

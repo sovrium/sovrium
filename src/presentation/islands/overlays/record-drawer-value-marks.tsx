@@ -58,8 +58,18 @@ export function OptionBadge({
  * The initials are drawn by CSS from `data-initials`, not as text, so a control
  * named by its content (the sheet's people picker) shows exactly the names its
  * accessible name holds, never "AO Ama Owusu" against "Ama Owusu".
+ *
+ * A chip `separated` from the next one ends its name with a comma only a
+ * screen reader hears: CSS content with nothing to draw and "," as its
+ * alternative text, inline so the name reads "Ines Moreau, Malo Garnier".
  */
-export function UserChip({ name }: { readonly name: string }): ReactElement {
+export function UserChip({
+  name,
+  separated = false,
+}: {
+  readonly name: string
+  readonly separated?: boolean
+}): ReactElement {
   return (
     <span className={computeUserPillClasses()}>
       <span
@@ -68,7 +78,15 @@ export function UserChip({ name }: { readonly name: string }): ReactElement {
         data-initials={deriveInitials(name) || '?'}
         className={`${computeUserAvatarClasses()} before:content-[attr(data-initials)]`}
       />
-      <span className={computeUserNameClasses()}>{name}</span>
+      <span
+        className={
+          separated
+            ? `${computeUserNameClasses()} after:content-[''_/_',']`
+            : computeUserNameClasses()
+        }
+      >
+        {name}
+      </span>
     </span>
   )
 }

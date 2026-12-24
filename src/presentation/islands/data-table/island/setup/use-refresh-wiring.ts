@@ -9,6 +9,7 @@ import { settledReadState } from '@/domain/models/app/pages/read-state-gate-serv
 import { useReadState } from '../../../hooks/use-read-state'
 import { usePageConnectionStatus } from '../../../hooks/use-realtime-subscription'
 import { useGridRefresh, useSortRefusal } from '../../../hooks/use-sort-refusal'
+import { busySeconds } from '../../../runtime/retry-after'
 import { useGridRefreshChannels } from '../use-refresh-channels'
 import type { SetupContext } from './setup-params'
 import type { EffectiveLayout } from './use-effective-layout'
@@ -35,6 +36,13 @@ export function useRefreshWiring(
   const sortRefusal = useSortRefusal(records.query.isError, records.query.error, layout.tableState)
 
   const handleRefresh = useGridRefresh(ctx.queryClient, queryKey, sortRefusal.clearReadError)
+  // A busy instance's Retry asks the refused sort again; any other Retry re-reads.
+  const retryRead = (): void => {
+    if (!sortRefusal.askRefusedSortAgain()) handleRefresh()
+  }
+  // The instance answered the read busy: the rows stay, its wait runs, the grid says so.
+  const paused =
+    busySeconds(records.query.failureReason) > 0 || busySeconds(sortRefusal.readError) > 0
 
   // An engine write naming the grid (`sovrium:refetch`, by component id or
   // endpoint). Any other write of the page, and another person's change to the
@@ -60,5 +68,5 @@ export function useRefreshWiring(
   const pageConnection = usePageConnectionStatus()
   const connectionStatus = ctx.isSystemSource ? undefined : pageConnection
 
-  return { sortRefusal, handleRefresh, connectionStatus, queryKey }
+  return { sortRefusal, handleRefresh, retryRead, paused, connectionStatus, queryKey }
 }

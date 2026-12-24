@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { LIST_FIELDS_MAX_NAMES } from '@/domain/models/api/tables/list-parameter-bounds'
 import { scopedTokensIn } from '@/domain/models/app/pages/substitute-record-vars'
 
 /**
@@ -55,9 +56,15 @@ export function drawnFieldsOf(
   return drawn.length === 0 ? undefined : drawn
 }
 
-/** The `fields` parameter of a read asking `fields`, or `undefined` for every field. */
+/**
+ * The `fields` parameter of a read asking `fields`, or `undefined` for every
+ * field: also when it would name more fields than a list request takes, so the
+ * page reads every field instead of sending a selection over the limit.
+ */
 export const fieldsParamOf = (fields: readonly string[] | undefined): string | undefined =>
-  fields === undefined || fields.length === 0 ? undefined : fields.join(',')
+  fields === undefined || fields.length === 0 || fields.length > LIST_FIELDS_MAX_NAMES
+    ? undefined
+    : fields.join(',')
 
 /** The parts of a grid's config whose fields its rows draw. */
 export interface GridDrawnConfig {

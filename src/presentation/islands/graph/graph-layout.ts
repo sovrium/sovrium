@@ -115,6 +115,17 @@ const linkPath = ({ source, target }: Segment): string => {
   return `M${x0},${y0}C${middle},${y0},${middle},${y1},${x1},${y1}`
 }
 
+/**
+ * The square edge generator, for a design whose base corner is 0: across to
+ * the middle of the run, down or up to the target's height, then across again,
+ * turning at right angles.
+ */
+const rightAnglePath = ({ source, target }: Segment): string => {
+  const middle = coordinate((source.x + target.x) / 2)
+  const [x0, y0, x1, y1] = [source.x, source.y, target.x, target.y].map(coordinate)
+  return `M${x0},${y0}H${middle}V${y1}H${x1}`
+}
+
 /** Lay one column's bands out from `top`, returning the bands and the height used. */
 const placeColumn = (
   column: GraphColumnView,
@@ -173,29 +184,34 @@ const nodeIndex = (columns: readonly PlacedColumn[]): ReadonlyMap<string, Placed
  */
 const placeEdges = (
   edges: readonly GraphEdgeView[],
-  nodes: ReadonlyMap<string, PlacedNode>
+  nodes: ReadonlyMap<string, PlacedNode>,
+  square: boolean
 ): readonly PlacedEdge[] =>
   edges.flatMap((edge) => {
     const from = nodes.get(edge.from)
     const to = nodes.get(edge.to)
     if (from === undefined || to === undefined) return []
-    const path = linkPath({
+    const path = (square ? rightAnglePath : linkPath)({
       source: { x: from.x + COLUMN_WIDTH, y: from.y + NODE_HEIGHT / 2 },
       target: { x: to.x, y: to.y + NODE_HEIGHT / 2 },
     })
     return [{ ...edge, path }]
   })
 
-/** Place every column, then every edge, and size the canvas to hold them. */
+/**
+ * Place every column, then every edge, and size the canvas to hold them.
+ * `square` draws the edges in right angles, for a design with square corners.
+ */
 export const layOutGraph = (
   columns: readonly GraphColumnView[],
-  edges: readonly GraphEdgeView[]
+  edges: readonly GraphEdgeView[],
+  square = false
 ): GraphGeometry => {
   const placements = columns.map((column, index) => placeColumn(column, index))
   const placed = placements.map((entry) => entry.placed)
   return {
     columns: placed,
-    edges: placeEdges(edges, nodeIndex(placed)),
+    edges: placeEdges(edges, nodeIndex(placed), square),
     width: Math.max(
       COLUMN_WIDTH,
       columns.length * COLUMN_WIDTH + Math.max(0, columns.length - 1) * COLUMN_GAP

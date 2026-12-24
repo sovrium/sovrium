@@ -18,4 +18,12 @@ export interface CalendarPartClasses {
   readonly dayNumber?: string
   readonly columnHeader?: string
   readonly toolbar?: string
+  /**
+   * The toolbar's period arrows, its Today button and its view switch, each
+   * with its type's `design.components` entry over its recipe, resolved on the
+   * server; absent when the app gives that type no entry.
+   */
+  readonly arrow?: string
+  readonly today?: string
+  readonly viewGroup?: string
 }

@@ -16,10 +16,10 @@
  * a whole number of days (`timeline-resize-compute.ts`) through ONE records-API
  * update, so the usual permission, field rules, automations and webhooks
  * apply. The bar repaints at the saved day at once; a refused write puts it
- * back.
+ * back and says why.
  */
 
-import { createContext, useCallback, useMemo, useState } from 'react'
+import { createContext, useCallback, useMemo } from 'react'
 import { resizedValue, type ResizeEdge } from './timeline-resize-compute'
 import { useTimelineRecords } from './use-timeline-records'
 import type { RecordsDataSource } from '../hooks/use-records-query'
@@ -35,33 +35,21 @@ export interface TimelineResize {
 
 export const TimelineResizeContext = createContext<TimelineResize | undefined>(undefined)
 
-type Overrides = Readonly<Record<string, Readonly<Record<string, string>>>>
-
-/** One records-API update; `true` when it was saved. */
+/**
+ * One records-API update, through the page's write (`runtime/apply-write.ts`),
+ * loaded on the first resize: it moves the bar in every list holding the record,
+ * this timeline's included, at once; every other element reading the table
+ * shows the new date from the write's own answer, and a refusal is put back
+ * everywhere and said in an alert. A runtime that failed to load changed nothing.
+ */
 async function saveDates(
   table: string,
   id: string,
   patch: Readonly<Record<string, string>>
-): Promise<boolean> {
-  try {
-    const res = await fetch(
-      `/api/tables/${encodeURIComponent(table)}/records/${encodeURIComponent(id)}`,
-      {
-        method: 'PATCH',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(patch),
-      }
-    )
-    return res.ok
-  } catch {
-    return false
-  }
+): Promise<void> {
+  const { updateRecord } = await import('../runtime/apply-write')
+  await updateRecord(table, id, patch)
 }
-
-/** `overrides` without the entry of `id`. */
-const without = (overrides: Overrides, id: string): Overrides =>
-  Object.fromEntries(Object.entries(overrides).filter(([key]) => key !== id))
 
 /** A record's two dates, as the resize arithmetic reads them. */
 const datesOf = (record: TableRecord, startField?: string, endField?: string) => ({
@@ -70,8 +58,8 @@ const datesOf = (record: TableRecord, startField?: string, endField?: string) =>
 })
 
 /**
- * The records with every saved-or-saving resize applied, and the resize
- * wiring for the bars — `undefined` when the reader may move neither date.
+ * The records, as the page's write keeps them, and the resize wiring for the
+ * bars — `undefined` when the reader may move neither date.
  */
 function useTimelineResize(args: {
   readonly records: readonly TableRecord[]
@@ -83,16 +71,7 @@ function useTimelineResize(args: {
   readonly records: readonly TableRecord[]
   readonly resize: TimelineResize | undefined
 } {
-  const { table, startField, endField, resizeFields } = args
-  const [overrides, setOverrides] = useState<Overrides>({})
-  const records = useMemo(
-    () =>
-      args.records.map((record) => {
-        const override = overrides[String(record['id'])]
-        return override === undefined ? record : { ...record, ...override }
-      }),
-    [args.records, overrides]
-  )
+  const { records, table, startField, endField, resizeFields } = args
   const commit = useCallback(
     (item: TimelineItem, edge: ResizeEdge, days: number) => {
       const field = edge === 'end' ? endField : startField
@@ -100,13 +79,9 @@ function useTimelineResize(args: {
       if (table === undefined || field === undefined || record === undefined) return
       const value = resizedValue({ edge, days, ...datesOf(record, startField, endField) })
       if (value === undefined) return
-      const patch = { ...overrides[item.id], [field]: value }
-      setOverrides((current) => ({ ...current, [item.id]: patch }))
-      void saveDates(table, item.id, { [field]: value }).then((saved) => {
-        if (!saved) setOverrides((current) => without(current, item.id))
-      })
+      void saveDates(table, item.id, { [field]: value }).catch(() => undefined)
     },
-    [records, overrides, table, startField, endField]
+    [records, table, startField, endField]
   )
   const startMovable = startField !== undefined && (resizeFields ?? []).includes(startField)
   const endMovable = endField !== undefined && (resizeFields ?? []).includes(endField)
@@ -132,9 +107,11 @@ export function useTimelineData(
     readonly startField: string | undefined
     readonly endField: string | undefined
     readonly resizeFields: readonly string[] | undefined
+    /** The lane field, whose groups the server counts over every record. */
+    readonly laneField: string | undefined
   }
 ) {
-  const query = useTimelineRecords(dataSource)
+  const query = useTimelineRecords(dataSource, fields)
   const resized = useTimelineResize({
     records: query.data?.records ?? NO_RECORDS,
     table: dataSource?.table,

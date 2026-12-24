@@ -306,15 +306,19 @@ export interface DataSourceDb extends ViewStateReads, InProcessApiReads {
    */
   readonly readCommentSummaries?: (
     table: { readonly id?: number | string | undefined; readonly name: string },
-    recordIds: readonly string[]
+    recordIds: readonly string[],
+    /** `counts`: how many only, no names and no date (a count, an empty-thread check). */
+    read?: 'counts'
   ) => Promise<ReadonlyMap<string, CommentSummaryFacts>>
 }
 
 /** The reply summary of one record. */
 export interface CommentSummaryFacts {
   readonly count: number
-  /** The last people who replied, most recent first, each once, at most three. */
-  readonly lastRepliers: readonly string[]
+  /** The last people who replied, most recent first, each once, at most three; `null` is the app. */
+  readonly lastRepliers: readonly (string | null)[]
+  /** The app's name, which signs the comments it wrote; stamped by the page's comment gate. */
+  readonly appName?: string
   readonly lastAt: string
 }
 

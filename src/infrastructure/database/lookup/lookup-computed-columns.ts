@@ -15,6 +15,7 @@
 import { quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
 import { aggregateSourceOf, type AggregateSource } from './lookup-aggregate-source'
+import { relatedValueOf, type RelatedRead } from './lookup-expressions'
 import {
   isCountField,
   isLookupField,
@@ -43,7 +44,7 @@ import type { DatabaseDialect } from '@/domain/models/process-env/database/datab
  * interchangeable, and conflating them is how foreign-key inference silently
  * finds nothing.
  */
-interface ComputedFieldContext {
+export interface ComputedFieldContext {
   readonly dialect: DatabaseDialect
   readonly tableAlias: string
   readonly parentTableName: string
@@ -57,27 +58,28 @@ interface ComputedFieldContext {
  * `undefined` when the relationship field is missing or names no table.
  */
 const computedSourceOf = (
-  computedFieldName: string,
-  relationshipField: string,
+  field: Parameters<typeof readsOnlyStoredColumns>[0] & {
+    readonly name: string
+    readonly relationshipField: string
+  },
   context: ComputedFieldContext,
-  field?: Parameters<typeof readsOnlyStoredColumns>[0]
+  over?: BaseRelatedRead
 ):
   | { readonly relatedTable: string; readonly alias: string; readonly source: AggregateSource }
   | undefined => {
   const { parentTableName } = context
+  const { name: computedFieldName, relationshipField } = field
   const def = context.allFields.find((f) => f.name === relationshipField)
   if (!def || def.type !== 'relationship' || !hasRelatedTable(def)) return undefined
   const { relatedTable } = def
-  const alias = relatedAliasOf(relatedTable, computedFieldName)
+  const alias = over?.alias ?? relatedAliasOf(relatedTable, computedFieldName)
   const source = aggregateSourceOf({
     relationshipFieldDef: def as Readonly<Record<string, unknown>>,
     relationshipFieldName: relationshipField,
     relatedTable,
-    relatedRelation: relationFor(
-      relatedTable,
-      parentTableName,
-      field === undefined ? undefined : { field, allTables: context.allTables }
-    ),
+    relatedRelation:
+      over?.relatedRelation ??
+      relationFor(relatedTable, parentTableName, { field, allTables: context.allTables }),
     alias,
     computedFieldName,
     tableAlias: context.tableAlias,
@@ -88,28 +90,45 @@ const computedSourceOf = (
 }
 
 /**
- * Generate rollup column expression with aggregation
+ * A rollup or count read over the related table's BASE rows
+ * (`lookup-base-read.ts`): the relation it reads, the alias, unique in the
+ * statement, and — for a rollup — the value it aggregates from each row.
  */
-const generateRollupExpression = (
-  rollupField: Fields[number] & {
-    readonly type: 'rollup'
-    readonly relationshipField: string
-    readonly relatedField: string
-    readonly aggregation: string
-    readonly filters?: ViewFilterNode
-  },
-  context: ComputedFieldContext
+export type BaseRelatedRead = RelatedRead & { readonly relatedRelation: string }
+
+type RollupFieldInput = Fields[number] & {
+  readonly type: 'rollup'
+  readonly relationshipField: string
+  readonly relatedField: string
+  readonly aggregation: string
+  readonly filters?: ViewFilterNode
+}
+
+type CountFieldInput = Fields[number] & {
+  readonly type: 'count'
+  readonly relationshipField: string
+  readonly filters?: ViewFilterNode
+}
+
+/**
+ * A rollup's value, without its column alias: its aggregation over the live
+ * linked rows that pass its `filters`, the aggregation's empty value when none.
+ */
+export const rollupValue = (
+  rollupField: RollupFieldInput,
+  context: ComputedFieldContext,
+  over?: BaseRelatedRead
 ): string => {
-  const { name: rollupName, relationshipField, relatedField, aggregation, filters } = rollupField
+  const { relatedField, aggregation, filters } = rollupField
   const defaultValue = getDefaultValueForAggregation(context.dialect, aggregation)
-  const computed = computedSourceOf(rollupName, relationshipField, context, rollupField)
-  if (computed === undefined) return `${defaultValue} AS ${rollupName}`
+  const computed = computedSourceOf(rollupField, context, over)
+  if (computed === undefined) return defaultValue
   const { relatedTable, alias, source } = computed
 
   const aggregationExpr = mapAggregationToSql(
     context.dialect,
     aggregation,
-    `${alias}.${quoteSqlIdentifier(relatedField)}`
+    relatedValueOf(over ?? {}, alias, relatedField)
   )
   // Soft-deleted child rows must NOT contribute to the aggregate — a devoted /
   // trashed related record is logically gone (soft-delete-by-default: every app
@@ -126,31 +145,35 @@ const generateRollupExpression = (
     ...(filterCondition ? [filterCondition] : []),
   ].join(' AND ')
 
-  // Reads the related table's VIEW (created after every base table exists).
+  // Reads `relationFor`'s relation (the related VIEW, created after every base
+  // table exists, unless only stored columns are read), or `over`'s base table.
   return `COALESCE(
     (SELECT ${aggregationExpr}
      FROM ${source.from}
      WHERE ${whereClause}),
     ${defaultValue}
-  ) AS ${rollupName}`
+  )`
 }
 
-/**
- * Generate count column expression with optional filtering
- * Counts linked records from a relationship field, with optional conditions
- */
-const generateCountExpression = (
-  countField: Fields[number] & {
-    readonly type: 'count'
-    readonly relationshipField: string
-    readonly filters?: ViewFilterNode
-  },
+/** Generate rollup column expression with aggregation */
+const generateRollupExpression = (
+  rollupField: RollupFieldInput,
   context: ComputedFieldContext
+): string => `${rollupValue(rollupField, context)} AS ${rollupField.name}`
+
+/**
+ * A count's value, without its column alias: the live linked rows that pass
+ * its `filters`, 0 when none does.
+ */
+export const countValue = (
+  countField: CountFieldInput,
+  context: ComputedFieldContext,
+  over?: BaseRelatedRead
 ): string => {
-  const { name: countName, relationshipField, filters } = countField
+  const { filters } = countField
   // A count must reference a valid relationship field of the same table.
-  const computed = computedSourceOf(countName, relationshipField, context, countField)
-  if (computed === undefined) return `0 AS ${countName}`
+  const computed = computedSourceOf(countField, context, over)
+  if (computed === undefined) return '0'
   const { relatedTable, alias, source } = computed
 
   // Soft-deleted child rows must NOT be counted — a devoted / trashed related
@@ -177,8 +200,17 @@ const generateCountExpression = (
      FROM ${source.from}
      WHERE ${whereClause}),
     0
-  ) AS ${countName}`
+  )`
 }
+
+/**
+ * Generate count column expression with optional filtering
+ * Counts linked records from a relationship field, with optional conditions
+ */
+const generateCountExpression = (
+  countField: CountFieldInput,
+  context: ComputedFieldContext
+): string => `${countValue(countField, context)} AS ${countField.name}`
 
 /**
  * Build JOIN clauses for forward lookups (a link to ONE record: neither
@@ -186,11 +218,15 @@ const generateCountExpression = (
  */
 export const buildForwardLookupJoins = (
   lookupFields: readonly LookupFieldInput[],
-  allFields: readonly Fields[number][],
-  currentTable: string,
-  allTables: readonly Table[] = []
+  table: Pick<Table, 'name' | 'fields'>,
+  allTables: readonly Table[] = [],
+  onBase: ReadonlyMap<string, unknown> = new Map()
 ): string => {
+  const { fields: allFields, name: currentTable } = table
   const forwardLookups = lookupFields.filter((field) => {
+    // A filtered lookup reads its row in its own subquery, under its own alias:
+    // a join for it would read the related relation for nothing.
+    if (onBase.has(field.name) || field.filters !== undefined) return false
     const relationshipFieldDef = allFields.find((f) => f.name === field.relationshipField)
     return (
       relationshipFieldDef &&
@@ -222,12 +258,15 @@ export const buildForwardLookupJoins = (
  * The view's SELECT list: `base.*` plus one expression per computed field.
  *
  * `base.*` always leads so every stored column stays addressable; the computed
- * columns are appended in lookup / rollup / count order.
+ * columns are appended in lookup / rollup / count order. A field `onBase`
+ * names is the value given there, computed over base tables
+ * (`lookup-base-read.ts`); every other one reads the related views.
  */
 export const buildComputedSelectClause = (
   table: Table,
   allTables: readonly Table[],
-  dialect: DatabaseDialect
+  dialect: DatabaseDialect,
+  onBase: ReadonlyMap<string, string> = new Map()
 ): string => {
   const lookupContext = {
     dialect,
@@ -245,10 +284,23 @@ export const buildComputedSelectClause = (
     allTables,
   } as const
 
+  const column =
+    <F extends Fields[number]>(generate: (field: F) => string) =>
+    (field: F): string => {
+      const value = onBase.get(field.name)
+      return value === undefined ? generate(field) : `${value} AS ${quoteSqlIdentifier(field.name)}`
+    }
+
   return [
     'base.*',
-    ...table.fields.filter(isLookupField).map((f) => generateLookupExpression(f, lookupContext)),
-    ...table.fields.filter(isRollupField).map((f) => generateRollupExpression(f, computedContext)),
-    ...table.fields.filter(isCountField).map((f) => generateCountExpression(f, computedContext)),
+    ...table.fields
+      .filter(isLookupField)
+      .map(column((f) => generateLookupExpression(f, lookupContext))),
+    ...table.fields
+      .filter(isRollupField)
+      .map(column((f) => generateRollupExpression(f, computedContext))),
+    ...table.fields
+      .filter(isCountField)
+      .map(column((f) => generateCountExpression(f, computedContext))),
   ].join(',\n    ')
 }

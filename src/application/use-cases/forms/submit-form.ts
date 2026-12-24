@@ -205,15 +205,15 @@ const prepareAnswers = (
       starting,
     })
 
-    // A link must name a row the form offers, and a hidden link or account only
-    // what the server would have put in it for this submitter — both answered
-    // like a missing row.
+    // A hidden link or account holds only what the server would have put in it
+    // for this submitter, judged first, whatever its record; a visible link
+    // must name a row the form offers. Both are answered like a missing row.
     const links = { app, form: filled, mapped, visitor, submitterUserId }
     const missing = refuseAsMissingRow(missingRowSentence(config, filled))
+    yield* findUnpinnedHiddenField(links).pipe(Effect.flatMap(missing))
     yield* findUnofferedLinkField(links).pipe(Effect.flatMap(missing))
     // A repeating group's link answers are judged as a question's, row by row.
     yield* findUnofferedRepeatLink(links).pipe(Effect.flatMap(missing))
-    yield* findUnpinnedHiddenField(links).pipe(Effect.flatMap(missing))
     yield* refuseUnofferedSourceChoice(links, refusalSentence(config, filled))
     return { surface, mapped }
   })

@@ -15,6 +15,7 @@ import { toApiConditions } from '../runtime/records-api'
 import { withSharedFilter } from '../runtime/shared-filter-param'
 import { runSystemFetch } from './system-table-fetch'
 import type { FetchResult } from '../hooks/use-system-source-fetch'
+import type { JoinedReads } from '../runtime/page-write-state'
 import type { TableRecord } from '../runtime/types'
 import type { SummaryAggregations } from './summary-aggregate'
 import type {
@@ -178,9 +179,13 @@ function nextPageCursor(q: FetchQuery, pageLength: number, total: number): strin
  * the view's records route, which takes the same query and answers the same
  * envelope.
  */
-function requestRecordsPage(fetchQuery: FetchQuery, headers: RequestHeaders | undefined) {
+function requestRecordsPage(
+  fetchQuery: FetchQuery,
+  headers: RequestHeaders | undefined,
+  signal?: AbortSignal
+) {
   const query = buildRecordsQuery(fetchQuery)
-  const options = headers && { headers }
+  const options = { ...(headers && { headers }), ...(signal && { init: { signal } }) }
   return fetchQuery.view === undefined
     ? apiClient.api.tables[':tableId'].records.$get(
         { param: { tableId: fetchQuery.table }, query },
@@ -243,13 +248,16 @@ export function tablePageOf(body: unknown, fetchQuery: FetchQuery): DataTableFet
 async function fetchTableRecords(
   fetchQuery: FetchQuery,
   headers: RequestHeaders | undefined,
-  viaBatch: boolean
+  viaBatch: boolean,
+  signal?: AbortSignal
 ): Promise<DataTableFetchResult> {
   // A planned first page the page's data block left out goes in the page's one
-  // batch; every other read is its own GET.
-  const res = viaBatch
-    ? await fetchBatchedRead(recordsPageAddress(fetchQuery))
-    : await requestRecordsPage(fetchQuery, headers)
+  // batch, as does every read of a page reading all it shows again at once (a
+  // reconnect); every other read is its own GET. Either gives up on `signal`.
+  const res =
+    viaBatch || (globalThis as JoinedReads)[Symbol.for('sovrium-join')]
+      ? await fetchBatchedRead(recordsPageAddress(fetchQuery), signal)
+      : await requestRecordsPage(fetchQuery, headers, signal)
 
   // The status travels on `cause` and chooses what the grid says; of the body
   // only a 5xx's request id is read (nothing else in it is for the reader).
@@ -313,13 +321,15 @@ export const recordsReadAddress = (q: ResolvedQuery): string | undefined =>
  * SQL, one reduced in the browser — so the footer downstream reads one shape and
  * neither binding needs a special case of its own. `headers` go with a
  * DB-table read only: the one a page is read ahead with (`runtime/read-ahead.ts`).
+ * `signal` gives a DB-table read up: its query lost its reader.
  */
 export function runDataTableFetch(
   q: ResolvedQuery,
   headers?: RequestHeaders,
-  viaBatch = false
+  viaBatch = false,
+  signal?: AbortSignal
 ): Promise<DataTableFetchResult> {
   return q.system
-    ? runSystemFetch(q, q.system)
-    : fetchTableRecords(recordsQueryOf(q), headers, viaBatch)
+    ? runSystemFetch(q, q.system, signal)
+    : fetchTableRecords(recordsQueryOf(q), headers, viaBatch, signal)
 }

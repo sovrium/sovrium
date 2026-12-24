@@ -6,6 +6,7 @@
  */
 
 import { computeFormControlClasses } from '@/presentation/design/form-layout-classes'
+import { RECORD_PICKER_COUNT_CLASSES } from '@/presentation/design/record-picker-default-classes'
 import {
   SEARCH_BY_ID_LABEL,
   candidateCountLabel,
@@ -14,7 +15,11 @@ import {
   loadMoreCountLabel,
 } from '../../runtime/picker-contract'
 import type { ListboxCandidate } from '../option-listbox'
+import type { StandalonePicker } from './use-standalone-picker'
 import type { ReactElement } from 'react'
+
+/** The longest term a picker sends: the 500 characters a records list accepts for `q`. */
+const PICKER_TERM_MAX_LENGTH = 500
 
 /**
  * The parts of the standalone record picker that hold no state.
@@ -40,36 +45,36 @@ const CONTROL_CLASS = computeFormControlClasses()
  */
 export function PickerSearchRow({
   listboxId,
-  term,
-  expanded,
+  picker,
   hasDisplayField,
   searchLabel,
-  onTerm,
-  onOpen,
 }: {
   readonly listboxId: string
-  readonly term: string
-  readonly expanded: boolean
+  /** The term, the open state, and opening and closing (Escape) the suggestions. */
+  readonly picker: Pick<
+    StandalonePicker,
+    'search' | 'open' | 'setTerm' | 'openPopup' | 'closePopup'
+  >
   readonly hasDisplayField: boolean
   /** The search's name in the page language, when it differs from the English below. */
   readonly searchLabel?: string | undefined
-  readonly onTerm: (next: string) => void
-  readonly onOpen: () => void
 }): ReactElement {
   return (
     <>
       <input
         type="text"
         role="combobox"
-        aria-expanded={expanded}
+        aria-expanded={picker.open}
         aria-autocomplete="list"
         aria-controls={listboxId}
         aria-label={searchLabel ?? (hasDisplayField ? 'Search records' : SEARCH_BY_ID_LABEL)}
         autoComplete="off"
-        value={term}
+        value={picker.search.term}
+        maxLength={PICKER_TERM_MAX_LENGTH}
         className={`${CONTROL_CLASS} w-full`}
-        onChange={(event) => onTerm(event.target.value)}
-        onFocus={onOpen}
+        onChange={(event) => picker.setTerm(event.target.value)}
+        onFocus={picker.openPopup}
+        onKeyDown={(event) => event.key === 'Escape' && picker.closePopup()}
       />
       {!hasDisplayField && (
         <span className="text-muted-foreground text-sm">{searchLabel ?? SEARCH_BY_ID_LABEL}</span>
@@ -93,7 +98,10 @@ export function CandidateFooter({
   hasMore,
   onLoadMore,
   words,
+  className,
 }: {
+  /** The `count` part of `design.components.record-picker`. */
+  readonly className?: string | undefined
   readonly shown: number
   readonly total: number | undefined
   readonly hasMore: boolean
@@ -118,7 +126,10 @@ export function CandidateFooter({
   }
   if (total === undefined) return undefined
   return (
-    <span className="text-muted-foreground block py-1 text-sm">
+    <span
+      data-slot="record-picker-count"
+      className={className ?? RECORD_PICKER_COUNT_CLASSES}
+    >
       {candidateCountLabel(shown, total, words)}
     </span>
   )

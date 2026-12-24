@@ -5,37 +5,43 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { splitMentionMarkup } from '@/domain/models/app/tables/comment-mention-markup-service'
-import { mentionLabel } from './comment-mention-source'
-import { useMentionString } from './comment-mention-strings'
+import { lazy, Suspense, type ReactElement, type ReactNode } from 'react'
+import { computeCommentTextClasses } from '@/presentation/design/comments-default-classes'
 import type { CommentRecord } from './comment-thread-types'
-import type { ReactElement } from 'react'
+
+/** A comment's files, drawn by a chunk of their own: a thread without files loads none of it. */
+const CommentAttachments = lazy(() => import('./comment-attachments'))
 
 /**
- * A comment body with its mentions rendered as names.
- *
- * Every run — text and mention alike — is a React text child, so a body can
- * never inject markup into the page (S2); nothing here builds an HTML string.
- * A segment's position in an immutable body is its only identity, hence the
- * index key.
+ * A comment's text: the formatted text the server rendered from its Markdown,
+ * mentions named for this reader, through the one sanitizer (`contentHtml`).
+ * The thread parses no markup of its own; where no formatted text came, the
+ * content is drawn as plain text. `after` follows the text (the edited mark),
+ * then come the comment's files.
  */
-export function CommentBodyText({ comment }: { readonly comment: CommentRecord }): ReactElement {
-  const labelFor = mentionLabel(comment, useMentionString('unknownUser'))
+export function CommentBodyText({
+  comment,
+  after,
+}: {
+  readonly comment: CommentRecord
+  readonly after?: ReactNode
+}): ReactElement {
   return (
-    <>
-      {splitMentionMarkup(comment.content).map((segment, index) =>
-        segment.kind === 'text' ? (
-          segment.text
-        ) : (
-          <span
-            key={index}
-            data-comment-mention=""
-            className="font-medium"
-          >
-            {labelFor(segment.id)}
-          </span>
-        )
+    <div className={computeCommentTextClasses()}>
+      {comment.contentHtml === undefined ? (
+        <p>{comment.content}</p>
+      ) : (
+        <div
+          // eslint-disable-next-line sovrium/require-sanitized-html, react-perf/jsx-no-new-object-as-prop -- markup is the server's `sanitizeRichTextHTML` output (the comment profile), carried as `contentHtml`; the browser does not ship the sanitizer
+          dangerouslySetInnerHTML={{ __html: comment.contentHtml }}
+        />
       )}
-    </>
+      {after}
+      {comment.attachments?.length ? (
+        <Suspense>
+          <CommentAttachments files={comment.attachments} />
+        </Suspense>
+      ) : undefined}
+    </div>
   )
 }

@@ -31,6 +31,7 @@ import { transformRecord } from '@/domain/models/app/tables/record-transformer-s
 import { languageMergesIn } from '@/domain/models/app/tables/translatable-write-service'
 import { storedValuesIn } from '@/domain/models/app/tables/user-list-field-service'
 import { applyAuthorshipOverrides } from './authorship-overrides'
+import { storedFieldsOf, withEngineDefaults } from './batch-stored-fields'
 import { cellColorsBlock } from './cell-colors-block'
 import { encryptedColumnsForWrite } from './encrypted-write-columns'
 import { omitFromWriteEcho, writeEchoReaderOf } from './hidden-lookup-omission'
@@ -46,7 +47,10 @@ import type { LinkReader } from './linked-row-visibility'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
-import type { InTransactionRuleJudge } from '@/application/ports/repositories/tables/in-transaction-rule-judge'
+import type {
+  InTransactionDrafts,
+  InTransactionRuleJudge,
+} from '@/application/ports/repositories/tables/in-transaction-rule-judge'
 import type { TableReadError } from '@/application/ports/repositories/tables/table-repository'
 import type {
   BusinessRuleViolationError,
@@ -176,9 +180,10 @@ export function createRecordProgram(config: CreateRecordConfig): CreatedEchoProg
 /* eslint-enable functional/prefer-immutable-types -- the two overload signatures end here */
 export function createRecordProgram(config: CreateRecordConfig & { readonly echo?: false }) {
   const { tableName, app } = config
-  const stored = storedValuesIn(app?.tables, tableName, config.fields)
-  const fields = languageMergesIn(app, tableName, stored)
-  const created = insertNewRecord(config, fields)
+  // A date defaulting to `today` or `now` is filled by the engine, on its clock and day.
+  const created = Effect.flatMap(withEngineDefaults(app, tableName, [config.fields]), ([fields]) =>
+    insertNewRecord(config, storedFieldsOf(fields ?? config.fields, app, tableName))
+  )
   const answer =
     config.echo === false
       ? Effect.map(created, (row) => ({ id: String(row.id) }))
@@ -197,6 +202,7 @@ interface BaseRecordUpdate {
   readonly acceptedProposals?: readonly string[]
   readonly linkLists?: 'replace'
   readonly judge?: InTransactionRuleJudge | undefined
+  readonly draftsOn?: InTransactionDrafts | undefined
 }
 
 /** How the base-row write of an update fails, a business rule's refusal included. */
@@ -268,7 +274,7 @@ const resolveUpdatedBaseRecord = (
     if (!writesRow && (yield* repo.getRecord(session, tableName, recordId)) === null) return {}
 
     const unlinks = yield* removedLinksOf({ ...params, tableName, recordId, reader, m2mSpecs })
-    const { expectedUpdatedAt, auditContext, acceptedProposals, judge } = params
+    const { expectedUpdatedAt, auditContext, acceptedProposals } = params
     return yield* repo.updateRecord(session, tableName, recordId, {
       ...{ fields: baseWithAuthorship, app: params.app, links, unlinks },
       ...{ writeOnce: writeOnceColumnsOf(app, tableName), encrypted },
@@ -276,9 +282,18 @@ const resolveUpdatedBaseRecord = (
       ...(expectedUpdatedAt === undefined ? {} : { expectedUpdatedAt }),
       ...(auditContext === undefined ? {} : { auditContext }),
       ...(acceptedProposals === undefined ? {} : { acceptedProposals }),
-      ...(judge === undefined ? {} : { judge }),
+      ...onTheTransactionRow(params),
     })
   })
+
+/** What the write runs on the row its transaction read: the table's rules, and its drafts. */
+const onTheTransactionRow = ({
+  judge,
+  draftsOn,
+}: Pick<BaseRecordUpdate, 'judge' | 'draftsOn'>) => ({
+  ...(judge === undefined ? {} : { judge }),
+  ...(draftsOn === undefined ? {} : { draftsOn }),
+})
 
 /** What an update writes, and who the record it hands back is read as. */
 interface UpdateRecordParams {
@@ -313,6 +328,8 @@ interface UpdateRecordParams {
   readonly origin?: string
   /** The table's business rules, judged inside the write on the row as it stands there. */
   readonly judge?: InTransactionRuleJudge | undefined
+  /** Values the write adds once its transaction read the row (SQLite AI drafts), stored as written. */
+  readonly draftsOn?: InTransactionDrafts | undefined
 }
 
 export function updateRecordProgram(
@@ -325,13 +342,15 @@ export function updateRecordProgram(
     yield* refuseWhenNoSingleIdAddress(params.app, tableName)
 
     // The base row, with the many-to-many split and junction write (apart for the complexity cap)
+    const storedForm = (fields: Readonly<Record<string, unknown>>) =>
+      languageMergesIn(params.app, tableName, storedValuesIn(params.app?.tables, tableName, fields))
+    const { draftsOn } = params
     const written = yield* resolveUpdatedBaseRecord(session, tableName, recordId, {
       ...params,
-      fields: languageMergesIn(
-        params.app,
-        tableName,
-        storedValuesIn(params.app?.tables, tableName, params.fields)
-      ),
+      fields: storedForm(params.fields),
+      draftsOn:
+        draftsOn &&
+        ((row: Readonly<Record<string, unknown>> | undefined) => storedForm(draftsOn(row))),
     })
 
     // Pure m2m PATCH against a missing row: surface empty so the route 404s.

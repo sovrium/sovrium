@@ -270,7 +270,7 @@ export function resolveFormStartingValues(
       return [[key, f.defaultValue] as const]
     })
   )
-  const columns = prefillColumnsOf(app.tables, form.submitTo.table)
+  const columns = prefillColumnsOf(app.tables, form.submitTo.table, form.submitTo.mapping)
   return resolveFormPrefill({ ...fieldDefaults, ...(prefill ?? {}) }, { ...prefillCtx, columns })
 }
 

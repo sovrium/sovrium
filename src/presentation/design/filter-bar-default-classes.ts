@@ -65,34 +65,35 @@ export const FILTER_BAR_ADD_CLASSES = computePartButtonClasses({ variant: 'outli
 export const FILTER_BAR_ANCHOR_CLASSES = 'relative inline-flex'
 
 /** Where the popover sits: under the add control, at its start edge. */
-export const FILTER_BAR_POPOVER_PLACEMENT_CLASSES = 'absolute top-full left-0 mt-1'
+export const FILTER_BAR_POPOVER_PLACEMENT_CLASSES = 'absolute top-full left-0 mt-1 mb-1'
 
-/** The builder's rows inside the popover. */
-export const FILTER_BAR_BUILDER_ROW_CLASSES = 'flex flex-wrap items-center gap-1'
+/** The rows panel on the popover surface: as wide as a row needs, never wider than the screen. */
+export const FILTER_BAR_ROWS_PANEL_WIDTH_CLASSES = 'w-[min(36rem,calc(100vw-1rem))]'
 
-/**
- * A field or operator option: a small toggle, muted until pressed, on the
- * popover's `muted` hover; the field row in the medium weight.
- */
-export const computeFilterBarOptionClasses = ({
-  active,
-  strong = false,
-}: {
-  readonly active: boolean
-  readonly strong?: boolean
-}): string =>
-  [
-    'inline-flex h-7 items-center rounded-md px-2 text-[0.8rem] outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-    active
-      ? 'bg-muted text-foreground'
-      : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-    strong ? 'font-medium' : '',
-  ]
-    .filter(Boolean)
-    .join(' ')
+/** The rows, one under the other, then the panel's footer. */
+export const FILTER_BAR_ROWS_CLASSES = 'flex flex-col gap-2'
 
-/** The value control — a text box or a `<select>` — on shadcn/ui's `Input`. */
-export const FILTER_BAR_VALUE_CONTROL_CLASSES = computeInputDefaultClasses()
+/** One condition's row: its words and controls, wrapping on a narrow screen. */
+export const FILTER_BAR_ROW_GROUP_CLASSES = 'flex flex-wrap items-center gap-1.5'
 
-/** The builder's Apply button: the default `sm` button, ending the builder. */
-export const FILTER_BAR_APPLY_CLASSES = `${computePartButtonClasses({ variant: 'default', size: 'sm' })} self-end`
+/** A row's lead: the « and / or » of the set from the second row, kept as a blank on the first. */
+export const FILTER_BAR_ROW_LEAD_CLASSES =
+  'shrink-0 grow-0 basis-14 text-[0.8rem] text-muted-foreground'
+
+/** The « and / or » choice on the second row, in the lead's width. */
+export const FILTER_BAR_COMBINE_CLASSES = `${computeInputDefaultClasses()} shrink-0 grow-0 basis-14 px-1.5`
+
+/** A row's select or value box, on shadcn/ui's `Input`, sharing the row's width. */
+export const FILTER_BAR_VALUE_CONTROL_CLASSES = `${computeInputDefaultClasses()} grow basis-28`
+
+/** « Add a condition », under the last row: an outline `sm` button. */
+export const FILTER_BAR_ADD_ROW_CLASSES = computePartButtonClasses({
+  variant: 'outline',
+  size: 'sm',
+})
+
+/** « Reset filters », in the panel's footer: a ghost `sm` button. */
+export const FILTER_BAR_RESET_CLASSES = computePartButtonClasses({ variant: 'ghost', size: 'sm' })
+
+/** The panel's footer: Add a condition at the start, Reset filters at the end. */
+export const FILTER_BAR_ROWS_FOOTER_CLASSES = 'flex flex-wrap items-center justify-between gap-2'

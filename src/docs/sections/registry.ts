@@ -5,26 +5,43 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { section as admin } from './admin'
+import {
+  admin,
+  adminAnalyticsDesign,
+  auth,
+  authAccounts,
+  authOauthProvider,
+  authTwoFactorSso,
+  automationConnectionTypes,
+  automations,
+} from './account-groups'
 import { agents, ai } from './agents'
 import { section as appSchema } from './app-schema'
-import { auth } from './auth'
 import { authAccess } from './auth-access'
-import { authAccounts } from './auth-accounts'
 import { automationActions } from './automation-actions'
+import {
+  automationInboundEmail,
+  automationIntegrationsData,
+  automationIntegrationsServices,
+  automationStepsFlow,
+  automationStepsSystems,
+  automationTemplates,
+} from './automation-groups'
 import { automationIntegrations } from './automation-integrations'
 import { automationTriggers } from './automation-triggers'
-import { automations } from './automations'
 import { section as cliApi } from './cli-api'
 import { cliMigration } from './cli-api-import'
 import { cliShip } from './cli-api-operate'
+import { cliMaintenance, cliMigrationTools, cliProjects, cliToolsMore } from './cli-groups'
 import { cliTools } from './cli-reference'
-import { section as components } from './components'
-import { componentsPresentation } from './components-presentation'
 import { componentsMore } from './components-primitives'
+import {
+  configEnvData,
+  configEnvServer,
+  configEnvServices,
+  configurationMore,
+} from './config-groups'
 import { configuration } from './configuration'
-import { section as dataComponents } from './data-components'
-import { section as fields } from './fields'
 import { section as formControls } from './form-controls'
 import { formFields, forms } from './forms'
 import { formDelivery, formLogic } from './forms-behaviour'
@@ -33,18 +50,46 @@ import { section as guidesBuild } from './guides-build'
 import { section as guidesDeploy } from './guides-deploy'
 import { section as guidesIntegrations } from './guides-integrations'
 import { section as guidesOps } from './guides-ops'
+import { upgrade048, upgradeEarlier } from './guides-ops-groups'
 import { mcp } from './mcp'
+import { mcpServerAccess, mcpServerTools } from './mcp-groups'
 import { section as operations } from './operations'
-import { section as pages } from './pages'
+import { operationsPerformancePrivacy, operationsSecurityLimits } from './operations-groups'
+import {
+  components,
+  componentsFeedbackButtons,
+  componentsNavigationOverlays,
+  componentsPresentation,
+  componentsSidebar,
+  dataComponents,
+  dataComponentsForms,
+  dataComponentsVisual,
+  designTools,
+  pages,
+  pagesSourcesBehaviour,
+  theming,
+} from './pages-groups'
 import { section as pagesSeo } from './pages-seo'
 import { platformApis } from './platform-apis'
-import { records } from './records'
 import { section as search } from './search'
 import { signatures } from './signatures'
-import { buckets, fileAccess, files, images } from './storage'
-import { tables } from './tables'
+import { buckets, fileAccess, images } from './storage'
+import { files } from './storage-files'
+import {
+  fields,
+  fieldsAdvanced,
+  records,
+  recordsExportsAi,
+  recordsHistoryRealtime,
+  recordsQueries,
+  tableAccess,
+  tableRulesAndLifecycle,
+  tables,
+} from './tables-groups'
 import { tablesPostgres } from './tables-postgres'
-import { section as theming } from './theming'
+import { useCasesAccess, useCasesData } from './use-cases'
+import { useCasesPages } from './use-cases-pages'
+import { useCasesAutomations, useCasesForms } from './use-cases-workflows'
 import type { DocSection } from './define'
 
 /**
@@ -57,9 +102,13 @@ import type { DocSection } from './define'
  */
 export const SECTIONS: readonly DocSection[] = [
   cliApi,
+  cliProjects,
+  cliMaintenance,
   cliShip,
   cliMigration,
+  cliMigrationTools,
   cliTools,
+  cliToolsMore,
   fields,
   components,
   componentsPresentation,
@@ -68,10 +117,19 @@ export const SECTIONS: readonly DocSection[] = [
   formControls,
   getStarted,
   operations,
+  operationsPerformancePrivacy,
+  operationsSecurityLimits,
+  useCasesData,
+  useCasesPages,
+  useCasesAccess,
+  useCasesAutomations,
+  useCasesForms,
   guidesBuild,
   guidesDeploy,
   guidesIntegrations,
   guidesOps,
+  upgrade048,
+  upgradeEarlier,
   pages,
   pagesSeo,
   theming,
@@ -85,10 +143,18 @@ export const SECTIONS: readonly DocSection[] = [
   automationTriggers,
   automationActions,
   automationIntegrations,
+  automationTemplates,
+  automationInboundEmail,
+  automationStepsFlow,
+  automationStepsSystems,
+  automationIntegrationsData,
+  automationIntegrationsServices,
   signatures,
   ai,
   agents,
   mcp,
+  mcpServerTools,
+  mcpServerAccess,
   auth,
   authAccess,
   authAccounts,
@@ -99,7 +165,28 @@ export const SECTIONS: readonly DocSection[] = [
   appSchema,
   admin,
   configuration,
+  configurationMore,
+  configEnvServer,
+  configEnvData,
+  configEnvServices,
   records,
   search,
   platformApis,
+  componentsSidebar,
+  componentsNavigationOverlays,
+  componentsFeedbackButtons,
+  dataComponentsVisual,
+  dataComponentsForms,
+  designTools,
+  pagesSourcesBehaviour,
+  tableAccess,
+  tableRulesAndLifecycle,
+  fieldsAdvanced,
+  recordsQueries,
+  recordsHistoryRealtime,
+  recordsExportsAi,
+  authTwoFactorSso,
+  authOauthProvider,
+  adminAnalyticsDesign,
+  automationConnectionTypes,
 ].toSorted((a, b) => a.order - b.order)

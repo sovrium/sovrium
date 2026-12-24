@@ -119,6 +119,7 @@ type DynamicSignalId =
   | 'twoFactorCode'
   | 'itemList'
   | 'boundRead'
+  | 'comments'
 
 /** Whether a node is a form checking a two-step code. */
 const isTwoFactorCodeForm = (node: Readonly<Record<string, unknown>>): boolean => {
@@ -281,6 +282,13 @@ const DYNAMIC_PAGE_SIGNALS: readonly {
     id: 'boundRead',
     trips: (page, placed) => someRenderedNode(page.components ?? [], placed, readsBoundRows),
   },
+  // A comment thread or count is drawn from the record's comments, read per
+  // request: the count's figure, and whether a thread hidden while empty shows.
+  {
+    id: 'comments',
+    trips: (page, placed) =>
+      someRenderedNode(page.components ?? [], placed, (node) => node['type'] === 'comments'),
+  },
 ]
 
 /**
@@ -350,6 +358,7 @@ const RECORD_BACKED_SIGNALS: ReadonlySet<DynamicSignalId> = new Set<DynamicSigna
   'session',
   'itemList',
   'boundRead',
+  'comments',
 ])
 
 /**

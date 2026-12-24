@@ -7,19 +7,19 @@
 
 import { useId, type ReactElement } from 'react'
 import {
+  fromLocalInputValue,
+  LOCAL_ZONE,
+  toLocalInputValue,
+} from '@/domain/kernel/time/zoned-datetime'
+import {
   numericAdornmentOf,
   numericInputAttributes,
 } from '@/presentation/design/field-control-attributes'
 import { controlDescribedBy } from '@/presentation/design/field-display'
 import { computeFormFieldLabelClasses } from '@/presentation/design/form-layout-classes'
-import {
-  fromLocalInputValue,
-  LOCAL_ZONE,
-  toLocalInputValue,
-} from '@/presentation/design/zoned-datetime'
 import { RatingScale } from '../rating-scale'
 import { CONTROL_CLASS, LABEL_CLASS } from './field-chrome-classes'
-import { type FieldDef, labelOf } from './field-def'
+import { type FieldDef, labelOf, operatorZone } from './field-def'
 import { FieldHelpText } from './field-help-text'
 import { FieldLabelText, LabelledControl } from './field-label'
 import { FieldShell, PickerControl, ReadOnlyPicker } from './record-picker-chrome'
@@ -60,7 +60,7 @@ function NativeInput(props: {
       name={field.name}
       value={props.value}
       onChange={(e) => props.onInput(e.target.value)}
-      className={CONTROL_CLASS}
+      className={field.inputClass ?? CONTROL_CLASS}
       {...props.attributes}
       {...(field.required && { required: true, 'data-required': 'true' })}
       {...(field.placeholder && { placeholder: field.placeholder })}
@@ -134,23 +134,35 @@ export function NumberField({ field, value, onChange, invalid }: TypedFieldProps
 
 /**
  * A `datetime` column: a date-and-time input showing the wall-clock reading in
- * the column's `timeZone`, and holding the ISO instant that reading means — the
- * same conversion the data table's cell editor makes.
+ * the column's `timeZone`, else the operator zone the page was served with
+ * (`<html data-timezone>`), never the browser's by accident; and holding the
+ * ISO instant that reading means. A natively posted form sends that instant
+ * after the reading, and the route keeps the last value, so a save carries the
+ * zone and one that leaves the field alone stores the same instant.
  */
 export function DateTimeField({ field, value, onChange, invalid }: TypedFieldProps): ReactElement {
-  const zone = field.timeZone ?? LOCAL_ZONE
+  const zone = field.timeZone ?? operatorZone() ?? LOCAL_ZONE
   return (
     <LabelledTypedControl
       field={field}
       control={(id) => (
-        <NativeInput
-          field={field}
-          type="datetime-local"
-          value={toLocalInputValue(value, zone)}
-          onInput={(raw) => onChange(field.name, fromLocalInputValue(raw, zone) ?? '')}
-          id={id}
-          {...(invalid !== undefined && { invalid })}
-        />
+        <>
+          <NativeInput
+            field={field}
+            type="datetime-local"
+            value={toLocalInputValue(value, zone)}
+            onInput={(raw) => onChange(field.name, fromLocalInputValue(raw, zone) ?? '')}
+            id={id}
+            {...(invalid !== undefined && { invalid })}
+          />
+          {!field.disabled && (
+            <input
+              type="hidden"
+              name={field.name}
+              value={value}
+            />
+          )}
+        </>
       )}
     />
   )

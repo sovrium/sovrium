@@ -95,12 +95,14 @@ export const languageValueDdlOn = (
  * Every value of a translatable column on `dialect`, joined by spaces, in no
  * particular order: the text a search reads, so a word of any language finds
  * the record. Only the values — never the language codes the map is keyed by.
- * NULL when the map holds no value.
+ * NULL when the map holds no value. On SQLite the column is read in a query of
+ * its own, so a field named as one of `json_each`'s columns (`value`, `type`)
+ * is still the record's.
  */
 export const allLanguagesTextSqlOn = (dialect: DatabaseDialect, column: string): SQL => {
   const identifier = sql.identifier(column)
   return dialect === 'sqlite'
-    ? sql`(SELECT group_concat(value, ' ') FROM json_each(${identifier}))`
+    ? sql`(SELECT group_concat(e.value, ' ') FROM (SELECT ${identifier} AS held) AS l, json_each(l.held) AS e)`
     : sql`(SELECT string_agg(value, ' ') FROM jsonb_each_text(${identifier}))`
 }
 

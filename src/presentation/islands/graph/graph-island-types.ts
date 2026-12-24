@@ -128,4 +128,6 @@ export interface GraphIslandProps {
   /** Absent: the drawing is not selectable. */
   readonly selection?: GraphSelectionConfig
   readonly publishes?: GraphPublishesConfig
+  /** Set by the server when the design's base corner is 0: edges turn at right angles. */
+  readonly square?: boolean
 }

@@ -9,7 +9,7 @@
  * The rows a reader's lookup leaves admit: the related rows of a
  * `<relationship>.<column>` chain, and the rows whose many-to-many field holds
  * the value of a `contains` (read from the link table, on the ruled table or
- * one relationship away).
+ * one relationship away), or satisfies its `eq`, `neq` or `in`.
  *
  * A row rule may read one many-to-one relationship deep (see
  * `row-rule-chain-service.ts`). Each such leaf is answered here once per
@@ -35,6 +35,7 @@ import {
 import {
   resolvePredicateValue,
   type CurrentUserContext,
+  type ReaderFacts,
 } from '@/domain/models/app/tables/row-level-evaluator-service'
 import {
   chainLeafKey,
@@ -42,7 +43,12 @@ import {
   lookupLeavesOf,
   resolveRowRuleChain,
 } from '@/domain/models/app/tables/row-rule-chain-service'
-import { isUserListField } from '@/domain/models/app/tables/user-list-field-service'
+import { withHeldFields } from '@/domain/models/app/tables/row-rule-held-fields-service'
+import { withStoredLinksConditions } from '@/domain/models/app/tables/stored-links-filter-service'
+import {
+  isUserListField,
+  withListMembershipConditions,
+} from '@/domain/models/app/tables/user-list-field-service'
 import { logError } from '@/infrastructure/logging'
 import { fieldLinkTable } from '../many-to-many-fields'
 import type { DataFilter } from '@/domain/models/app/pages/components/data-source'
@@ -76,6 +82,10 @@ export const rowRuleScopeOf = (
       }
     : undefined
 
+/** The declaration of one table of the scope. */
+const tableNamed = (scope: RowRuleScope, name: string): ScopeTable | undefined =>
+  [scope.table, ...scope.tables].find((table) => table.name === name)
+
 /** The table and column a lookup leaf reads: the related table of a chain, or the ruled table. */
 const holderOf = (
   leaf: RowLevelPredicate,
@@ -99,9 +109,9 @@ const membershipIds = (
   scope: RowRuleScope
 ): Effect.Effect<readonly unknown[] | undefined, DataSourceDatabaseError, DataSourceRepository> =>
   Effect.gen(function* () {
-    const field = [scope.table, ...scope.tables]
-      .find((table) => table.name === holder.table)
-      ?.fields.find((candidate) => candidate.name === holder.column)
+    const field = tableNamed(scope, holder.table)?.fields.find(
+      (candidate) => candidate.name === holder.column
+    )
     const values: readonly unknown[] = Array.isArray(value) ? value : [value]
     const repo = yield* DataSourceRepository
     if (isUserListField(field)) {
@@ -125,18 +135,29 @@ const membershipIds = (
     })
   })
 
-/** The ids of the rows a column leaf of a chain admits: the related rows whose column satisfies it. */
+/**
+ * The ids of the rows of `holder.table` whose column satisfies a leaf: the
+ * related rows of a chain, or the ruled rows of a many-to-many comparison. A
+ * column holding several values is compared by the values it holds, its links
+ * as stored.
+ */
 const columnIds = (
   leaf: RowLevelPredicate,
   holder: { readonly table: string; readonly column: string },
-  value: NonNullable<ReturnType<typeof resolvePredicateValue>>
+  value: NonNullable<ReturnType<typeof resolvePredicateValue>>,
+  scope: RowRuleScope
 ): Effect.Effect<readonly unknown[], DataSourceDatabaseError, DataSourceRepository> =>
   Effect.gen(function* () {
-    const filter = {
+    const written = {
       field: holder.column,
       operator: leaf.operator,
       value: leaf.operator === 'in' && !Array.isArray(value) ? [value] : value,
     } as DataFilter
+    const table = tableNamed(scope, holder.table)
+    const filter =
+      table === undefined
+        ? written
+        : withListMembershipConditions(withStoredLinksConditions(written, table), table.fields)
     const repo = yield* DataSourceRepository
     const rows = yield* repo.fetchRecords(holder.table, {
       fields: ['id'],
@@ -159,7 +180,7 @@ const admittedIds = (
     const lookup =
       leaf.operator === 'contains'
         ? membershipIds(holder, value, scope)
-        : columnIds(leaf, holder, value)
+        : columnIds(leaf, holder, value, scope)
     return yield* lookup.pipe(
       Effect.tapCause((cause) =>
         Effect.sync(() =>
@@ -178,34 +199,36 @@ const ruleWhens = (rlp: RowLevelPermissions | undefined) =>
   rlp === undefined ? [] : [rlp.read?.when, rlp.write?.when, rlp.create?.when, rlp.delete?.when]
 
 /**
- * `ctx` with the related rows each lookup leaf of `whens` admits — a table's
- * row rules, or its business rules (`ruleWhensOf`). Unchanged when the
- * predicates hold no lookup leaf, or when no `scope` was given.
+ * `ctx` knowing which fields of the ruled table hold several values, with the
+ * rows each lookup leaf of `whens` admits — a table's row rules, or its business
+ * rules (`ruleWhensOf`). Without a `scope` neither is known, and a rule
+ * comparing a field admits no row.
  */
 export const withWhenMatches = (
-  ctx: CurrentUserContext,
+  ctx: ReaderFacts,
   whens: ReadonlyArray<RowLevelWhen | undefined>,
   scope: RowRuleScope | undefined
 ): Effect.Effect<CurrentUserContext, never, DataSourceRepository> =>
   Effect.gen(function* () {
-    const leaves = whens.flatMap((when) => lookupLeavesOf(when))
-    if (leaves.length === 0 || scope === undefined) return ctx
+    const known = withHeldFields(ctx, scope?.table)
+    if (scope === undefined) return known
+    const leaves = whens.flatMap((when) => lookupLeavesOf(when, scope.table))
+    if (leaves.length === 0) return known
     const unique = [...new Map(leaves.map((leaf) => [chainLeafKey(leaf), leaf])).values()]
     const entries = yield* Effect.forEach(unique, (leaf) =>
-      admittedIds(leaf, ctx, scope).pipe(Effect.map((ids) => [chainLeafKey(leaf), ids] as const))
+      admittedIds(leaf, known, scope).pipe(Effect.map((ids) => [chainLeafKey(leaf), ids] as const))
     )
-    const known = entries.filter(
+    const answered = entries.filter(
       (entry): entry is readonly [string, readonly unknown[]] => entry[1] !== undefined
     )
-    return { ...ctx, chainMatches: new Map([...(ctx.chainMatches ?? []), ...known]) }
+    return { ...known, chainMatches: new Map([...(ctx.chainMatches ?? []), ...answered]) }
   }).pipe(Effect.withSpan('tables.load-lookup-leaf-matches'))
 
 /**
- * `ctx` with the related rows each chain leaf of `rlp` admits. Unchanged when
- * the rules hold no chain, or when no `scope` was given.
+ * {@link withWhenMatches} for the four row rules of a table.
  */
 export const withChainMatches = (
-  ctx: CurrentUserContext,
+  ctx: ReaderFacts,
   rlp: RowLevelPermissions | undefined,
   scope: RowRuleScope | undefined
 ): Effect.Effect<CurrentUserContext, never, DataSourceRepository> =>

@@ -22,14 +22,15 @@ import type { DocArticle } from './define'
  * file), so the CLI groups stay short enough to scan.
  *
  * Their orders are one contiguous block (1450–1457): the overview first, then
- * tables, automations and forms, then pages.
+ * tables, automations and forms, then pages. Each per-tool page split out of
+ * these sits right after its parent, in `cli-api-import-detail.ts`.
  */
 export const importCliArticles: readonly DocArticle[] = [
   defineArticle({
     slug: 'cli-import',
     title: 'Migrating From Another Tool',
     description:
-      'Move tables, records, automations and forms out of another tool, with one read-only fetch and one offline conversion you can preview and repeat.',
+      'Move tables, records, automations, forms and pages out of another tool, with one read-only fetch and one offline conversion you can preview and repeat.',
     keywords: [
       'sovrium import',
       'migration',
@@ -43,23 +44,14 @@ export const importCliArticles: readonly DocArticle[] = [
     sidebarLabel: 'Migrating From Another Tool',
     body: cliImportBody,
     documents: [],
-    stories: ['US-CLI-IMPORT-DATA', 'US-CLI-IMPORT-FETCH'],
+    stories: [],
   }),
   defineArticle({
     slug: 'cli-import-tables',
     title: 'Migrating Tables and Records',
     description:
-      'What each table source maps, degrades and reports, and how CSV, XLSX, Google Sheets and Zapier Tables are typed from their values.',
-    keywords: [
-      'sovrium import',
-      'CSV',
-      'XLSX',
-      'Google Sheets',
-      'Zapier Tables',
-      'GOOGLE_TOKEN',
-      'spreadsheet',
-      'type inference',
-    ],
+      'Turn a CSV or XLSX file into a typed table and seed records, each column typed from its values, and fix a date the seed refuses.',
+    keywords: ['sovrium import', 'CSV', 'XLSX', 'spreadsheet', 'type inference', 'invalid date'],
     order: 1451,
     sidebarLabel: 'Import: Tables and Records',
     body: cliImportTablesBody,
@@ -68,46 +60,39 @@ export const importCliArticles: readonly DocArticle[] = [
   }),
   defineArticle({
     slug: 'cli-import-airtable-notion',
-    title: 'Migrating From Airtable and Notion',
+    title: 'Migrating From Airtable',
     description:
-      'Fetch an Airtable base or a Notion database read-only, then convert it into typed tables, links, formulas and seed files.',
+      'Fetch an Airtable base read-only, then convert it into typed tables, links, formulas and seed files.',
     keywords: [
       'sovrium import',
       'Airtable',
-      'Notion',
       'AIRTABLE_TOKEN',
-      'NOTION_TOKEN',
       'formulas',
       'linked records',
+      'rollups',
     ],
     order: 1452,
-    sidebarLabel: 'Import: Airtable and Notion',
+    sidebarLabel: 'Import: Airtable',
     body: cliImportAirtableNotionBody,
     documents: [],
     stories: [],
   }),
   defineArticle({
     slug: 'cli-import-databases',
-    title: 'Migrating From Baserow, Retool Database, Supabase, Webflow CMS and Zite',
+    title: 'Migrating From Supabase',
     description:
-      "Bring a Baserow workspace or database, a Retool Database, a Supabase project, a Webflow site's CMS collections or a Zite database across.",
+      'Bring a Supabase project across: its tables and rows, row-level security as permissions, its users and its storage buckets.',
     keywords: [
       'sovrium import',
-      'Baserow',
-      'Retool Database',
       'Supabase',
       'row-level security',
       'SUPABASE_DB_URL',
+      'SUPABASE_URL',
       'SUPABASE_SERVICE_ROLE_KEY',
-      'Webflow CMS',
-      'Zite',
-      'BASEROW_TOKEN',
-      'RETOOL_DB_URL',
-      'WEBFLOW_TOKEN',
-      'ZITE_TOKEN',
+      'storage buckets',
     ],
     order: 1453,
-    sidebarLabel: 'Import: Baserow, Retool, Supabase, Webflow, Zite',
+    sidebarLabel: 'Import: Supabase',
     body: cliImportDatabasesBody,
     documents: [],
     stories: ['US-CLI-IMPORT-SUPABASE'],
@@ -116,7 +101,7 @@ export const importCliArticles: readonly DocArticle[] = [
     slug: 'cli-import-automations',
     title: 'Migrating Automations',
     description:
-      'Turn n8n workflows, Make scenarios, Baserow workflows and Webflow form webhooks into disabled Sovrium automations.',
+      'Turn n8n workflows, Make scenarios, Zapier Zaps, Retool workflows, Baserow workflows and Webflow form webhooks into disabled Sovrium automations.',
     keywords: [
       'sovrium import',
       'n8n',
@@ -139,7 +124,7 @@ export const importCliArticles: readonly DocArticle[] = [
     slug: 'cli-import-forms',
     title: 'Migrating Forms',
     description:
-      'Bring a Typeform, Tally, Fillout or Webflow form across with its past responses, and see what every form source maps.',
+      'Bring a form across with its past responses: what its questions, pages, branching, hidden fields and thank-you screen become.',
     keywords: [
       'sovrium import',
       'forms migration',

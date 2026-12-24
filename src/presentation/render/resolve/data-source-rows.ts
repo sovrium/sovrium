@@ -17,6 +17,7 @@
  * `expandDataSourceChildren` just built.
  */
 
+import { listPaging } from '@/domain/models/app/pages/components/component-types/data/list/list-paging-service'
 import {
   substituteRecordVars,
   withRecordText,
@@ -192,11 +193,11 @@ export function expandDataSourceChildren(
  * server-side records query runs for this binding.
  */
 function buildListIslandProps(component: Component, app?: App): Record<string, unknown> {
-  const listDisplay = componentField(component, 'listDisplay')
+  const { binding, display: listDisplay } = listPaging(component) // an appending `pagination` pages it
   return {
     ...(component.props ?? {}),
     _listIslandMode: true,
-    _listDataSource: JSON.stringify(componentField(component, 'dataSource')),
+    _listDataSource: JSON.stringify(binding),
     _listInputs: JSON.stringify(resolveListIslandInputs(component, app)),
     // Kept an OBJECT, not a JSON string: the props pass that resolves `$t:`
     // walks nested objects but reads a string whole, so a serialised

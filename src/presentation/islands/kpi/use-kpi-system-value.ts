@@ -143,7 +143,7 @@ export function useKpiSystemValue(system: KpiSystemSource | undefined) {
     enabled: Boolean(system?.endpoint),
     // The page's data block answers the first read when the plan did.
     ...seededSystemEnvelope(system),
-    queryFn: () => fetchSystemEnvelope(system, systemReadDoor(system?.endpoint)),
+    queryFn: ({ signal }) => fetchSystemEnvelope(system, signal, systemReadDoor(system?.endpoint)),
     // Per-tile derivation off the SHARED cached envelope — no extra fetch. The
     // resolve logic (valueTemplate interpolation, valuePath scalar coercion,
     // missing/denied → neutral) is byte-identical to the pre-dedup behavior.

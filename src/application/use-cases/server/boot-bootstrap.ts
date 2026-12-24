@@ -18,8 +18,9 @@ import {
   type BootstrapTokenBootContext,
 } from '@/application/use-cases/auth/bootstrap-token'
 import { warnStoredReservedAccounts } from '@/application/use-cases/auth/reserved-account-warning'
-import type { StartServerRequirements } from './start-server-options'
+import { isDesktopSessionArmed } from '@/domain/models/process-env/desktop-session'
 import type { BootstrapTokenRepository } from '@/application/ports/repositories/auth/bootstrap-token-repository'
+import type { AccountProvisioner } from '@/application/ports/services/account-provisioner'
 import type { App } from '@/domain/models/app'
 import type { Logger } from '@/infrastructure/logging/logger'
 import type { Context } from 'effect'
@@ -67,7 +68,8 @@ const userTableIsEmpty = (): Effect.Effect<boolean, never, AuthRepository> =>
  * banner is the single canonical surface).
  *
  * Returns `undefined` when no token was generated (env-var bootstrap is in
- * play, a user already exists, or no auth is configured).
+ * play, a user already exists, no auth is configured, or the armed desktop
+ * app asks for its own token over its channel).
  */
 const runBootstrapTokenFlow = (
   app: Readonly<{ readonly auth?: unknown }>
@@ -81,9 +83,12 @@ const runBootstrapTokenFlow = (
     if (!app.auth) return undefined
 
     const empty = yield* userTableIsEmpty()
+    const env = yield* ProcessEnv
     const ctx: BootstrapTokenBootContext = {
-      hasAuthAdminEmailEnv: Boolean((yield* ProcessEnv)['AUTH_ADMIN_EMAIL']),
+      hasAuthAdminEmailEnv: Boolean(env['AUTH_ADMIN_EMAIL']),
       userTableIsEmpty: empty,
+      // Under the armed desktop marker the desktop asks for a token over its channel.
+      desktopAsks: isDesktopSessionArmed(env),
     }
 
     const result = yield* generateBootstrapTokenIfNeeded(ctx).pipe(
@@ -130,16 +135,28 @@ const formatBootstrapError = (error: Readonly<{ readonly message: string }>): st
 /** "No token was generated" — the union member, not a throwaway void. */
 const NO_BOOTSTRAP_TOKEN: string | undefined = undefined
 
+/**
+ * The first administrator from the environment, then the one-time token. A
+ * `--watch` reload (`reload`) leaves the token state exactly as it is: it
+ * prints no banner, so a token it minted would never be seen, and the token
+ * the start printed, or the desktop asked for, stays claimable.
+ */
 export const bootstrapAdminAndToken = (
   validatedApp: App,
-  logger: Context.Service.Shape<typeof Logger>
-): Effect.Effect<string | undefined, never, StartServerRequirements> =>
+  logger: Context.Service.Shape<typeof Logger>,
+  boot: { readonly reload: boolean } = { reload: false }
+): Effect.Effect<
+  string | undefined,
+  never,
+  AccountProvisioner | AuthRepository | BootstrapTokenRepository | Logger
+> =>
   Effect.gen(function* () {
     // A stored account under an id the server reserves, named by its id alone.
     yield* warnStoredReservedAccounts
     yield* bootstrapAdmin(validatedApp).pipe(
       Effect.catch((error) => logger.warn(`Admin bootstrap error: ${formatBootstrapError(error)}`))
     )
+    if (boot.reload) return NO_BOOTSTRAP_TOKEN
     return yield* runBootstrapTokenFlow(validatedApp).pipe(
       Effect.catch((error) => {
         const { cause } = error

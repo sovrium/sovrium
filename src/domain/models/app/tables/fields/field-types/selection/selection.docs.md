@@ -2,89 +2,65 @@
 
 > The four selection field types: checkbox, single-select, multi-select and status.
 
-Four field types let a record choose from a fixed list. Each also takes the base field properties every type shares.
+Use when the person asks: "add a status to orders: new, paid, shipped", "tag each article with topics", "a yes/no for whether the client is active", "colour the priorities", "track each deal's stage".
 
-| Type            | Stores                                          |
-| --------------- | ----------------------------------------------- |
-| `checkbox`      | A boolean true/false value.                     |
-| `single-select` | One option chosen from a predefined list.       |
-| `multi-select`  | Multiple options chosen from a predefined list. |
-| `status`        | One option, named as a workflow state.          |
+## Operation
 
-## Option grammar
+`add_field` with `kind` `yes-no` (a `checkbox`), `choice` (a `single-select`) or `choices` (a `multi-select`), giving `choices` for the last two:
 
-`single-select`, `multi-select` and `status` share one grammar for `options`. Every option is **either a bare string, or an object**, and the two forms mix freely in the same list.
-
-| Form                        | Use it when                                                                        |
-| --------------------------- | ---------------------------------------------------------------------------------- |
-| `Draft`                     | The stored value is also the display label, and needs no colour.                   |
-| `{ value, label?, color? }` | The option needs a display label, a translation key, a colour, or any combination. |
-
-| Key     | Description                                                                                                                     |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `value` | Required. The value stored in the database and enforced by the column constraint. Values must be unique across the option list. |
-| `label` | Optional display text. May be a `$t:` translation key. Defaults to `value`.                                                     |
-| `color` | Optional hex code `#RRGGBB` painted as the option's chip fill.                                                                  |
-
-```yaml
-options:
-  - Draft # bare string
-  - { value: review, label: In review }
-  - { value: published, label: '$t:statusPublished', color: '#10B981' }
+```bash
+sovrium op add_field --json '{"entity": "Orders", "name": "Status", "kind": "choice", "choices": ["New", "Paid", "Shipped"]}'
 ```
 
-Only `value` is stored. Renaming a `label` or `color` is safe, while renaming a `value` is a migration.
+No operation adds a `status` field, a colour or a label: edit the config below.
 
-## `checkbox`
-
-A true or false value, stored as a real boolean.
-
-<!-- sovrium:options CheckboxFieldSchema -->
+## Config
 
 ```yaml
 - { id: 1, name: is_active, type: checkbox, default: true }
+- {
+    id: 2,
+    name: priority,
+    type: single-select,
+    options: [{ value: low, color: '#94a3b8' }, { value: high, color: '#ef4444' }],
+  }
+- { id: 3, name: tags, type: multi-select, options: [design, engineering, sales] }
+- id: 4
+  name: stage
+  type: status # a single-select that boards and view colours pick as the workflow field
+  options:
+    - Draft # a bare string: stored value and label
+    - { value: doing, label: In progress, color: '#f59e0b' }
+    - { value: done, label: '$t:stage.done', color: '#10b981' }
 ```
 
-## `single-select`
+### `checkbox`
 
-One option from the list. A value outside it is refused on every write, the API included.
+<!-- sovrium:options CheckboxFieldSchema -->
+
+### `single-select`
 
 <!-- sovrium:options SingleSelectFieldSchema -->
 
-```yaml
-- id: 2
-  name: priority
-  type: single-select
-  options:
-    - { value: low, color: '#94a3b8' }
-    - { value: high, color: '#ef4444' }
-```
-
-## `multi-select`
-
-Several options from the list.
+### `multi-select`
 
 <!-- sovrium:options MultiSelectFieldSchema -->
 
-```yaml
-- id: 3
-  name: tags
-  type: multi-select
-  options: [design, engineering, sales]
-```
-
-## `status`
-
-One option, named as a workflow state. It works like a `single-select`, and boards and view colours pick it as the workflow field.
+### `status`
 
 <!-- sovrium:options StatusFieldSchema -->
 
-```yaml
-- id: 4
-  name: stage
-  type: status
-  options:
-    - { value: todo, label: To do }
-    - { value: doing, label: In progress, color: '#f59e0b' }
-    - { value: done, label: Done, color: '#10b981' }
-```
+## Constraints
+
+- `single-select`, `multi-select` and `status` share one `options` grammar: each option is a bare string or `{ value, label?, color? }`, and the two forms mix in one list.
+- `value` is required and stored in the database; values must be unique in the list.
+- `label` is the display text, `value` by default. It may be a `$t:` translation key.
+- `color` is a `#RRGGBB` hex code painted as the option's chip fill.
+- Only `value` is stored: changing a `label` or `color` is safe; renaming a `value` is a migration.
+- Refused on every write, the API included: a `single-select` or `status` value outside its options.
+- A `checkbox` stores a real boolean.
+- A board's columns come from a `single-select` or `status`; `add_page` with `pattern: board` needs one first.
+
+## Prove it live
+
+`sovrium op where_is --json '{"query": "status"}'` answers `found` on Orders, and writing `"Lost"` to it answers `400`.

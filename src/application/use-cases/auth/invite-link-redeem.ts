@@ -278,6 +278,7 @@ export const askThroughInviteLink = Effect.fn('auth.ask-through-invite-link')(fu
   }
   // Answered now; the address's account is read only by the work, afterwards.
   yield* startInTrackedBackground(
+    'mail',
     answerAddressAfterwards({
       app: input.app,
       judged,

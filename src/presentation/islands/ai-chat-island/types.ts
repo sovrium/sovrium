@@ -90,6 +90,15 @@ export interface AiChatIslandProps {
   /** When true, each answer ends with the number of tokens its turn used. */
   readonly showUsage?: boolean
   /**
+   * Who speaks, resolved by the server: each turn is named by its speaker, and
+   * `shown` (the name's classes) writes the name above the turn.
+   */
+  readonly speakers?: {
+    readonly reader?: string
+    readonly agent?: string
+    readonly shown?: string
+  }
+  /**
    * The engine-written words of the panel, already resolved to the page's
    * language server-side. The renderer always sends them, so the island ships
    * no second copy in English.

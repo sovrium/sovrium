@@ -19,7 +19,9 @@
  * what its trigger's history level keeps (`run/run-history-drop.ts`).
  *
  * The timeout counts from admission, which is when `started_at` is written,
- * so a run that waited long for a concurrency slot is never swept early.
+ * so a run that waited long for a concurrency slot is never swept early. On a
+ * PostgreSQL database other servers share, a run another live server holds is
+ * that server's to sweep (`infrastructure/database/automation-run-lease.ts`).
  *
  * Run every five minutes by `register-stuck-run-sweep.ts`, and on demand by
  * the token-gated `POST /api/internal/automations/reap-interrupted`.

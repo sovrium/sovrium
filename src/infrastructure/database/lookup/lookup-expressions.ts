@@ -19,53 +19,74 @@ import type { ViewFilterNode } from '@/domain/models/app/tables/views/filters'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
 
 /**
+ * How a computed field reads its related rows when it is built over BASE
+ * tables (`lookup-base-read.ts`): the alias it reads them under, unique in the
+ * statement, and the value it copies from each, computed from the related
+ * row's stored columns. Omitted, the related field is a column of the related
+ * relation, read under the field's own alias.
+ */
+export type RelatedRead = {
+  readonly alias?: string
+  readonly readValue?: (alias: string) => string
+}
+
+/** The value a computed field copies from the related row read under `alias`. */
+export const relatedValueOf = (read: RelatedRead, alias: string, relatedField: string): string =>
+  read.readValue === undefined
+    ? `${alias}.${quoteSqlIdentifier(relatedField)}`
+    : read.readValue(alias)
+
+/**
  * Configuration for lookup expression generation
  */
-export type LookupExpressionConfig = Pick<RelatedFilterScope, 'allTables'> & {
-  readonly dialect: DatabaseDialect
-  readonly lookupName: string
-  readonly relationshipField: string
-  readonly relatedField: string
-  readonly relatedTable: string
-  /** The relation read for the related rows: its stored rows when only stored columns are read. */
-  readonly relatedRelation?: string
-  readonly filters: ViewFilterNode | undefined
-  readonly tableAlias: string
-  readonly actualTableName: string
-}
+export type LookupExpressionConfig = RelatedRead &
+  Pick<RelatedFilterScope, 'allTables'> & {
+    readonly dialect: DatabaseDialect
+    readonly lookupName: string
+    readonly relationshipField: string
+    readonly relatedField: string
+    readonly relatedTable: string
+    /** The relation read for the related rows: its stored rows when only stored columns are read. */
+    readonly relatedRelation?: string
+    readonly filters: ViewFilterNode | undefined
+    readonly tableAlias: string
+    readonly actualTableName: string
+  }
 
 /**
  * Configuration for many-to-many lookup expression
  */
-export type ManyToManyLookupConfig = Pick<RelatedFilterScope, 'allTables'> & {
-  readonly dialect: DatabaseDialect
-  readonly lookupName: string
-  readonly relatedTable: string
-  /** The many-to-many field the lookup reads through, and its table's fields (its link table's name depends on them). */
-  readonly relationshipField: string
-  readonly allFields: LinkSourceTable['fields']
-  /** The relation read for the related rows — the related table's base table when it is this table. */
-  readonly relatedRelation?: string
-  readonly relatedField: string
-  readonly filters: ViewFilterNode | undefined
-  readonly tableAlias: string
-  readonly actualTableName: string
-}
+export type ManyToManyLookupConfig = RelatedRead &
+  Pick<RelatedFilterScope, 'allTables'> & {
+    readonly dialect: DatabaseDialect
+    readonly lookupName: string
+    readonly relatedTable: string
+    /** The many-to-many field the lookup reads through, and its table's fields (its link table's name depends on them). */
+    readonly relationshipField: string
+    readonly allFields: LinkSourceTable['fields']
+    /** The relation read for the related rows — the related table's base table when it is this table. */
+    readonly relatedRelation?: string
+    readonly relatedField: string
+    readonly filters: ViewFilterNode | undefined
+    readonly tableAlias: string
+    readonly actualTableName: string
+  }
 
 /**
  * Configuration for forward lookup expression
  */
-export type ForwardLookupConfig = Pick<RelatedFilterScope, 'allTables'> & {
-  readonly dialect: DatabaseDialect
-  readonly lookupName: string
-  readonly relationshipField: string
-  readonly relatedTable: string
-  /** The relation read for the related row — the related table's base table when it is this table. */
-  readonly relatedRelation?: string
-  readonly relatedField: string
-  readonly filters: ViewFilterNode | undefined
-  readonly tableAlias: string
-}
+export type ForwardLookupConfig = RelatedRead &
+  Pick<RelatedFilterScope, 'allTables'> & {
+    readonly dialect: DatabaseDialect
+    readonly lookupName: string
+    readonly relationshipField: string
+    readonly relatedTable: string
+    /** The relation read for the related row — the related table's base table when it is this table. */
+    readonly relatedRelation?: string
+    readonly relatedField: string
+    readonly filters: ViewFilterNode | undefined
+    readonly tableAlias: string
+  }
 
 /**
  * A lookup through a link to MANY records copies the field of every linked
@@ -90,37 +111,39 @@ const filterConditionsOf = (
 }
 
 /**
- * Generate reverse lookup expression (one-to-many)
+ * A reverse lookup's value (one-to-many), without its column alias.
  */
-export const generateReverseLookupExpression = (config: LookupExpressionConfig): string => {
+export const reverseLookupValue = (config: LookupExpressionConfig): string => {
   const { lookupName, relationshipField, relatedField, relatedTable, filters, tableAlias } = config
 
-  const alias = relatedAliasOf(relatedTable, lookupName)
+  const alias = config.alias ?? relatedAliasOf(relatedTable, lookupName)
+  const value = relatedValueOf(config, alias, relatedField)
   const baseCondition = `${alias}.${quoteSqlIdentifier(relationshipField)} = ${tableAlias}.id`
   const filterConditions = filterConditionsOf(config.dialect, filters, alias, config)
   const whereConditions = [baseCondition, notTrashed(alias), ...filterConditions]
   const whereClause = whereConditions.join(' AND ')
 
   return `(
-    SELECT ${stringAggExpression(config.dialect, `${alias}.${quoteSqlIdentifier(relatedField)}`, ', ', `${alias}.${quoteSqlIdentifier(relatedField)}`)}
+    SELECT ${stringAggExpression(config.dialect, value, ', ', value)}
     FROM ${config.relatedRelation ?? relationNameOf(relatedTable)} AS ${alias}
     WHERE ${whereClause}
-  ) AS ${lookupName}`
+  )`
 }
 
 /**
- * Generate many-to-many lookup expression (through junction table)
+ * A many-to-many lookup's value (through its junction table), without its column alias.
  */
-export const generateManyToManyLookupExpression = (config: ManyToManyLookupConfig): string => {
+export const manyToManyLookupValue = (config: ManyToManyLookupConfig): string => {
   const { lookupName, relatedTable, relatedField, filters, tableAlias, actualTableName } = config
-  const alias = relatedAliasOf(relatedTable, lookupName)
+  const alias = config.alias ?? relatedAliasOf(relatedTable, lookupName)
+  const value = relatedValueOf(config, alias, relatedField)
   const junctionTable = relationNameOf(
     generateJunctionTableName(
       { name: actualTableName, fields: config.allFields },
       { name: config.relationshipField, relatedTable }
     )
   )
-  const junctionAlias = `junction_${lookupName}`
+  const junctionAlias = config.alias === undefined ? `junction_${lookupName}` : `${config.alias}_j`
   const [foreignKeyInJunction, relatedForeignKeyInJunction] = junctionKeyColumns(
     actualTableName,
     relatedTable
@@ -133,27 +156,47 @@ export const generateManyToManyLookupExpression = (config: ManyToManyLookupConfi
   const whereClause = whereConditions.join(' AND ')
 
   return `(
-    SELECT ${stringAggExpression(config.dialect, `${alias}.${quoteSqlIdentifier(relatedField)}`, ', ', `${alias}.${quoteSqlIdentifier(relatedField)}`)}
+    SELECT ${stringAggExpression(config.dialect, value, ', ', value)}
     FROM ${junctionTable} AS ${junctionAlias}
     INNER JOIN ${config.relatedRelation ?? relationNameOf(relatedTable)} AS ${alias} ON ${joinCondition}
     WHERE ${whereClause}
-  ) AS ${lookupName}`
+  )`
 }
+
+/**
+ * A forward lookup (many-to-one) narrowed by its own `filters`: the related
+ * row under the key, when it passes them. Like the view always has, it reads
+ * the row whatever its trash state: only the unfiltered lookup joins live rows.
+ */
+export const filteredForwardLookupValue = (
+  config: ForwardLookupConfig,
+  whereClause: string
+): string => {
+  const { lookupName, relationshipField, relatedTable, relatedField, tableAlias } = config
+  const alias = config.alias ?? relatedAliasOf(relatedTable, lookupName)
+  return `(
+      SELECT ${relatedValueOf(config, alias, relatedField)}
+      FROM ${config.relatedRelation ?? relationNameOf(relatedTable)} AS ${alias}
+      WHERE ${alias}.id = ${tableAlias}.${quoteSqlIdentifier(relationshipField)} AND ${whereClause}
+    )`
+}
+
+/** A forward lookup's `filters` as one WHERE fragment over `alias`, or `undefined`. */
+export const forwardLookupFilter = (
+  config: ForwardLookupConfig,
+  alias: string
+): string | undefined => compileRelationalFilter(config.dialect, config.filters, alias, config)
 
 /**
  * Generate forward lookup expression (many-to-one)
  */
 export const generateForwardLookupExpression = (config: ForwardLookupConfig): string => {
-  const { lookupName, relationshipField, relatedTable, relatedField, filters, tableAlias } = config
+  const { lookupName, relatedTable, relatedField } = config
   const alias = relatedAliasOf(relatedTable, lookupName)
 
-  const whereClause = compileRelationalFilter(config.dialect, filters, alias, config)
+  const whereClause = forwardLookupFilter(config, alias)
   if (whereClause !== undefined) {
-    return `(
-      SELECT ${alias}.${quoteSqlIdentifier(relatedField)}
-      FROM ${config.relatedRelation ?? relationNameOf(relatedTable)} AS ${alias}
-      WHERE ${alias}.id = ${tableAlias}.${quoteSqlIdentifier(relationshipField)} AND ${whereClause}
-    ) AS ${lookupName}`
+    return `${filteredForwardLookupValue(config, whereClause)} AS ${lookupName}`
   }
 
   // Direct column reference via LEFT JOIN (handled in main VIEW SELECT)

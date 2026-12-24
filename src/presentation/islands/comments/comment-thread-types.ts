@@ -14,6 +14,8 @@
  * types directly (layer boundary).
  */
 
+import type { CommentGuestFieldsWords } from '@/presentation/design/comment-guest-fields'
+
 export interface CommentUser {
   readonly id: string
   readonly name?: string
@@ -32,6 +34,8 @@ export interface CommentRecord {
    */
   readonly parentCommentId: string | null
   readonly content: string
+  /** The content as the server's sanitised formatted text, mentions named for this reader. */
+  readonly contentHtml?: string
   readonly createdAt: string
   readonly updatedAt: string
   readonly user?: CommentUser
@@ -42,12 +46,27 @@ export interface CommentRecord {
    * of the wire type — it is reader-private.
    */
   readonly guestName?: string | null
+  /** Its moderation status: `approved`, or `pending` / `rejected` for its author and moderators. */
+  readonly status?: string
   /**
    * The people the body's `@[<user id>]` markup names, resolved server-side
    * among the record's readers. A token absent from this list renders as the
    * unknown-user placeholder.
    */
   readonly mentions?: ReadonlyArray<{ readonly id: string; readonly name: string }>
+  /** `true` on a comment the app itself wrote: it is signed with the app's name. */
+  readonly postedByApp?: boolean
+  /** The files attached to it, in the order attached; absent when it has none. */
+  readonly attachments?: ReadonlyArray<CommentAttachment>
+}
+
+/** A file attached to a comment, as the server lists it. */
+export interface CommentAttachment {
+  readonly id: string
+  readonly name: string
+  readonly type: string
+  readonly size: number
+  readonly url: string
 }
 
 export interface CommentsListResponse {
@@ -64,6 +83,8 @@ export interface CommentsListResponse {
 
 export interface CommentCreateResponse {
   readonly comment: CommentRecord
+  /** `pending` when the comment waits for review before it is listed. */
+  readonly status?: string
 }
 
 export interface CommentThreadIslandProps {
@@ -74,6 +95,12 @@ export interface CommentThreadIslandProps {
   readonly paginationStyle: 'loadMore' | 'numbered'
   readonly placeholder: string
   readonly emptyText: string
+  /**
+   * What the reader typed into the server-drawn form before the thread
+   * mounted, by field name (`islands/runtime/pre-mount-input.ts`): the mount
+   * hands it back so nothing typed is lost.
+   */
+  readonly initialValues?: Readonly<Record<string, string>>
   /** The thread's heading, redrawn with the server's id so it still names the host section. */
   readonly title?: string
   readonly titleId?: string
@@ -105,7 +132,29 @@ export interface CommentThreadIslandProps {
    * sent only where they differ from English — absent on an English page.
    */
   readonly uiStrings?: Readonly<Record<string, string>>
+  /**
+   * The sign-in link, as the server wrote it: the app's sign-in page
+   * (`auth.loginPage`) with the page's path as `callbackURL`, and its words.
+   */
+  readonly signIn?: { readonly href: string; readonly label: string }
+  /**
+   * The guest form a signed-out reader keeps where the table takes guest
+   * comments: its words in the page language, and whether email is asked.
+   */
+  readonly guestForm?: CommentGuestFieldsWords & {
+    readonly submit: string
+    readonly failed: string
+    readonly pending: string
+  }
+  /** The app's name (`$app.label`), which a comment the app wrote is signed with. */
+  readonly appName?: string
   readonly 'data-testid'?: string
+}
+
+/** A guest's name and email, sent with her comment. */
+export interface GuestIdentity {
+  readonly guestName: string
+  readonly guestEmail: string
 }
 
 export function isEdited(comment: CommentRecord): boolean {
@@ -121,8 +170,13 @@ export function isEdited(comment: CommentRecord): boolean {
  * carries `guestName` (with `userId: null`); otherwise fall back to the
  * authenticated user's name, then the supplied floor (the visible
  * `'Anonymous'` label in the thread, or a softer phrase like `'this author'`
- * in confirmation copy).
+ * in confirmation copy). A comment the app wrote reads the app's name.
  */
-export function resolveCommentAuthorName(comment: CommentRecord, fallback: string): string {
+export function resolveCommentAuthorName(
+  comment: CommentRecord,
+  fallback: string,
+  appName?: string
+): string {
+  if (comment.postedByApp === true && appName) return appName
   return comment.guestName ?? comment.user?.name ?? fallback
 }

@@ -8,7 +8,13 @@
 import { Effect } from 'effect'
 import { buildUpdateAuthorshipOverrides } from '@/domain/models/app/tables/authorship-fields'
 import { buildSyntheticSession } from '../../build-guest-session'
-import { actionAttributes, findOptionViolationMessage, recordProp, stringProp } from '../shared'
+import {
+  actionAttributes,
+  findOptionViolationMessage,
+  recordProp,
+  stringProp,
+  tableProp,
+} from '../shared'
 import { admitAttachments } from './attachment-gate'
 import {
   callerRefusal,
@@ -59,7 +65,7 @@ export const resolveRunAsActor = (
 export const handleRecordCreate: ActionHandler = (action, app, automation, runContext) =>
   Effect.gen(function* () {
     const props = (action['props'] as Record<string, unknown> | undefined) ?? {}
-    const tableName = stringProp(props, 'table')
+    const tableName = tableProp(props)
     const fields = recordProp(props, 'data') ?? recordProp(props, 'fields') ?? {}
 
     if (!tableName) {
@@ -118,7 +124,7 @@ export const handleRecordCreate: ActionHandler = (action, app, automation, runCo
 export const handleRecordUpdate: ActionHandler = (action, app, automation, runContext) =>
   Effect.gen(function* () {
     const props = (action['props'] as Record<string, unknown> | undefined) ?? {}
-    const tableName = stringProp(props, 'table')
+    const tableName = tableProp(props)
     const data = recordProp(props, 'data') ?? recordProp(props, 'fields') ?? {}
     const id = stringProp(props, 'id')
 
@@ -257,7 +263,7 @@ const namesDeleteTargets = (
 export const handleRecordDelete: ActionHandler = (action, app, automation, runContext) =>
   Effect.gen(function* () {
     const props = (action['props'] as Record<string, unknown> | undefined) ?? {}
-    const tableName = stringProp(props, 'table')
+    const tableName = tableProp(props)
     if (!tableName) {
       return { status: 'failure', error: 'record.delete requires a table name' } as const
     }

@@ -63,6 +63,12 @@ export interface FingerprintNeeds {
   readonly scoped: readonly RowLevelPermissions[]
   /** The tables whose rows a record grant opens (`auth.scopeTables`). */
   readonly scopeTables: readonly string[]
+  /**
+   * Whether the config may make an answer depend on WHICH account reads it,
+   * beyond the facts above: it names `$currentUser`, or declares a bucket
+   * whose download condition may name a file's owner.
+   */
+  readonly namesTheReader: boolean
 }
 
 const rulesOf = (rules: RowLevelPermissions) => [
@@ -75,6 +81,9 @@ const rulesOf = (rules: RowLevelPermissions) => [
 /** Her address as a rule names it: `$currentUser.email`, or `{ kind: 'scalar', name: 'email' }`. */
 const NAMES_HER_ADDRESS =
   /user\.email|"kind":"scalar","name":"email"|"name":"email","kind":"scalar"/i
+
+/** `$currentUser` in any spelling an author may carry over: the reader, named. */
+const NAMES_THE_READER = /currentuser|current_user/i
 
 /**
  * The facts `app`'s config can read about a caller. A pure reading of the
@@ -97,6 +106,7 @@ export const fingerprintNeedsOf = (app: App): FingerprintNeeds => {
       (rules) => rulesOf(rules).flatMap(assignmentScopeKeysOfRule).length > 0
     ),
     scopeTables,
+    namesTheReader: NAMES_THE_READER.test(text) || (app.buckets ?? []).length > 0,
   }
 }
 
@@ -204,16 +214,47 @@ const SIGNED_OUT_FACTS = (caller: FingerprintCaller): FingerprintFacts => ({
  * The fingerprint of `caller` on an app whose config reads `needs` about her:
  * one text, equal for two requests only when the evaluator would read the same
  * facts about both.
+ *
+ * It names her account unless `account` is `false`, which only a caller that
+ * has established that no answer can depend on WHICH account reads it
+ * ({@link answersMayNameTheAccount}) may pass: two people of the same role and
+ * the same groups then read alike. The answers kept between writes always name
+ * it.
  */
 export const permissionFingerprintOf = Effect.fn('tables.permission-fingerprint')(function* (
   caller: FingerprintCaller,
-  needs: FingerprintNeeds
+  needs: FingerprintNeeds,
+  options: { readonly account?: boolean } = {}
 ) {
   const signedOut = isGuestSession(caller.userId)
   const facts = signedOut ? SIGNED_OUT_FACTS(caller) : yield* fingerprintFactsOf(caller, needs)
-  return JSON.stringify([
-    signedOut ? 'visitor' : `user:${caller.userId}`,
-    facts,
-    [...(caller.request ?? [])],
-  ])
+  const who = options.account === false ? 'user' : `user:${caller.userId}`
+  return JSON.stringify([signedOut ? 'visitor' : who, facts, [...(caller.request ?? [])]])
 })
+
+/** Whether the config reads any fact about a caller beyond her role and her groups. */
+export const readsCallerFacts = (needs: FingerprintNeeds): boolean =>
+  needs.accessRoles ||
+  needs.email ||
+  needs.attributes ||
+  needs.scoped.length > 0 ||
+  needs.scopeTables.length > 0
+
+/**
+ * Whether an answer to the read `readKey`, on an app whose config reads
+ * `needs`, may depend on which account reads it, beyond her role and her
+ * groups: a fact the config reads about her ({@link readsCallerFacts}), a
+ * rule, filter or view naming `$currentUser` or a bucket
+ * ({@link FingerprintNeeds.namesTheReader}), or a read naming her. In doubt,
+ * it may. The config is read once per app (its `needs`), never per read.
+ */
+export const answersMayNameTheAccount = (needs: FingerprintNeeds, readKey: string): boolean =>
+  readsCallerFacts(needs) || needs.namesTheReader || NAMES_THE_READER.test(decodedReadKey(readKey))
+
+const decodedReadKey = (readKey: string): string => {
+  try {
+    return decodeURIComponent(readKey)
+  } catch {
+    return readKey
+  }
+}

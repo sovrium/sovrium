@@ -26,8 +26,6 @@ const FOOTER_CLASS =
   'border-border bg-background sticky bottom-0 -mx-4 -mb-4 mt-auto flex items-center gap-2 border-t px-4 py-3'
 const CANCEL_CLASS =
   'border-border text-foreground hover:bg-muted text-sm rounded border px-4 py-2 font-medium'
-const SAVE_CLASS =
-  'bg-primary text-primary-foreground text-sm rounded px-4 py-2 font-medium disabled:cursor-not-allowed'
 
 type Stamps = { readonly at: string; readonly by?: string }
 
@@ -110,7 +108,7 @@ export function SheetFooter({
             loading={loading}
             unchanged={unchanged}
             onSave={save.run}
-            className={SAVE_CLASS}
+            inFooter
           />
         )}
       </div>

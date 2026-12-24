@@ -135,6 +135,7 @@ export default {
   // the record's own identifier, and the derived trail prints an unlabelled
   // segment verbatim — which is precisely what should name the document.
   'admin.crumb.decisions': 'Decisions',
+  'admin.crumb.glossary': 'Glossary',
   'admin.crumb.footprint': 'Footprint',
 
   // ── Document titles ─────────────────────────────────────────────────────
@@ -181,6 +182,7 @@ export default {
   'admin.meta.templates': '$app.label — Templates',
   'admin.meta.footprint': '$app.label — Footprint',
   'admin.meta.decisions': '$app.label — Decisions',
+  'admin.meta.glossary': '$app.label — Glossary',
   'admin.meta.decision': '$app.label — Decision',
   'admin.meta.login': '$app.label — Sign in',
   'admin.meta.forgotPassword': '$app.label — Forgot password',

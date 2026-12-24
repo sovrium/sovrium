@@ -35,7 +35,7 @@ import { resolveFilePreviews } from '@/presentation/render/resolve/file-preview-
 import { resolveFilterBarFieldsFrom } from '@/presentation/render/resolve/filter-bar-fields-from-resolver'
 import { resolveGraphs } from '@/presentation/render/resolve/graph-resolver'
 import { tablesEnvelopeReaderFor } from '@/presentation/render/resolve/graph-tables-envelope'
-import { withKeptViewStates } from '@/presentation/render/resolve/kept-view-state-pass'
+import { withKeptReaderState } from '@/presentation/render/resolve/kept-filter-bar-pass'
 import { resolveMatrixGraphs } from '@/presentation/render/resolve/matrix-graph-resolver'
 import { resolvePageParentRecord } from '@/presentation/render/resolve/page-parent-resolver'
 import { applyPageLevelRecordBinding } from '@/presentation/render/resolve/page-system-record-binding'
@@ -52,7 +52,7 @@ import {
 } from '@/presentation/render/resolve/specimen-subject-resolver'
 import { resolveSheets } from '@/presentation/render/resolve/spreadsheet-document-resolver'
 import { applyPageComponentFilters, gatePageComponents } from './page-component-filters'
-import { resolvePageLanguage } from './page-lang-resolver'
+import { resolvePageLanguage, resolvePageLocale } from './page-lang-resolver'
 import type {
   ReadEndpointRecord,
   ReadEndpointRows,
@@ -292,10 +292,10 @@ async function applyRowScopedPasses(
   }
   const folded = await foldCodeContentFrom(withRowFields, input.fetchSystemRows)
   const localize = componentLocalizerFor(page, input)
-  const tables = tablesEnvelopeReaderFor(input)
+  const tables = tablesEnvelopeReaderFor({ ...input, locale: resolvePageLocale(page, input) })
   const withMatrices = await resolveMatrixGraphs(folded, input.fetchSystemRecord, localize, tables)
   const graphed = await resolveGraphs(withMatrices, input.fetchSystemRecord, localize, tables)
-  return narrowChannelRowLists(graphed, input.requestQuery, { tables: input.app.tables })
+  return narrowChannelRowLists(graphed, input.requestQuery, input)
 }
 
 /**
@@ -422,9 +422,8 @@ async function resolveSections(
   const withSystemRows = await expandBoundRowTemplates(withSelectOptions, input, db)
   if ('unauthorized' in withSystemRows) return withSystemRows
 
-  const rowScoped = await withKeptViewStates(
-    await applyRowScopedPasses(withSystemRows, routeParams, input, specimens.templates),
-    input
+  const rowScoped = await withKeptReaderState(withSystemRows, input, (page) =>
+    applyRowScopedPasses(page, routeParams, input, specimens.templates)
   )
   const resolved = await resolvePageDataSources(rowScoped, app, routeParams, {
     session,

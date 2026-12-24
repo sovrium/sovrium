@@ -47,8 +47,8 @@ export const DateTimeFieldSchema = BaseFieldSchema.pipe(
       Schema.String.pipe(
         Schema.annotate({
           description:
-            "Default datetime value: an ISO 8601 instant, or a date and time written in the field's `format` (or `dateFormat` preset), which is stored as the instant it names. `now` (or `$now`) is filled by the server when the record is written; a sheet leaves the field empty until then. Any other text is kept as written, and `sovrium validate` and the start warn of it.",
-          examples: ['2025-01-01T00:00:00Z', 'now', '$now'],
+            "Default datetime value: an ISO 8601 instant, or a date and time written in the field's `format` (or `dateFormat` preset), which is stored as the instant it names. `now` (or `$now`) is filled by the server when the record is written; a sheet leaves the field empty until then. `today` (or `$today`) is the start of the day the record is written. Any other text is kept as written, and `sovrium validate` and the start warn of it.",
+          examples: ['2025-01-01T00:00:00Z', 'now', '$now', 'today'],
         })
       )
     ),

@@ -16,6 +16,10 @@ import {
   navPanelId,
 } from '@/presentation/design/navigation-menu-default-classes'
 import { describeNewTab } from '@/presentation/design/new-tab-attributes'
+import {
+  CURRENT_ENTRY_KEY,
+  CURRENT_SECTION_KEY,
+} from '@/presentation/render/resolve/sidebar-current-resolver'
 import type { MenuPanelPartClasses } from './menu-panel-parts'
 import type { BadgeVariant } from '@/presentation/design/badge-default-classes'
 
@@ -34,6 +38,41 @@ export type SsrNavItem = {
 
 /** A panel entry as the served page draws it: a link to a destination. */
 type SsrNavChild = SsrNavItem & { readonly description?: string }
+
+/**
+ * Whether the server pass marked this link the page being read
+ * (`CURRENT_ENTRY_KEY`, `sidebar-current-resolver.ts`).
+ */
+export const isCurrentNavLink = (item: SsrNavItem): boolean =>
+  typeof item === 'object' && item !== null && Reflect.get(item, CURRENT_ENTRY_KEY) === true
+
+/** The server pass's private marks, which never reach the island's props. */
+const PRIVATE_MARKS: ReadonlySet<string> = new Set([CURRENT_ENTRY_KEY, CURRENT_SECTION_KEY])
+
+/** One link as the island reads it: the server's mark as `current`, under no private key. */
+const islandNavLink = <T extends SsrNavItem>(item: T): T => {
+  const rest = Object.fromEntries(
+    Object.entries(item).filter(([key]) => !PRIVATE_MARKS.has(key))
+  ) as T
+  return isCurrentNavLink(item) ? { ...rest, current: true } : rest
+}
+
+/** The menu's items as the island reads them: each link, and each panel link, with its mark. */
+export const islandNavItems = (items: readonly SsrNavItem[]): readonly SsrNavItem[] =>
+  items.map((item) =>
+    typeof item !== 'object' || item === null
+      ? item
+      : islandNavLink({
+          ...item,
+          ...(item.children === undefined
+            ? {}
+            : { children: (item.children as readonly SsrNavItem[]).map(islandNavLink) }),
+        })
+  )
+
+/** The page-being-read mark a link carries: `aria-current` and Base UI's `data-active`. */
+const currentMark = (item: SsrNavItem) =>
+  isCurrentNavLink(item) ? { 'aria-current': 'page' as const, 'data-active': '' } : {}
 
 /**
  * The panel of an item with children, as the served page draws it: a native
@@ -63,6 +102,7 @@ function renderSsrNavPanel(
             target={link.target}
             rel={link.rel}
             {...describeNewTab(link.target)}
+            {...currentMark(link)}
             data-slot="navigation-menu-link"
             className={cn(computeNavMenuChildLinkClasses(), parts.itemClassName)}
           >
@@ -125,6 +165,7 @@ export function renderSsrNavItem(
       target={item.target}
       rel={item.rel}
       {...describeNewTab(item.target)}
+      {...currentMark(item)}
       data-slot="navigation-menu-link"
       className={computeNavMenuTriggerClasses(triggerClassName)}
     >

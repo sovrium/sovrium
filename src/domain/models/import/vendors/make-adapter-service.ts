@@ -88,7 +88,7 @@ const intervalOf = (seconds: number): string | undefined => {
 const NO_SCHEDULE: Trigger = {
   kind: 'unknown',
   sourceType: 'scheduling',
-  raw: 'The blueprint file holds no schedule: Make keeps it with the scenario, not in the export.',
+  raw: 'The blueprint file holds no schedule, so the automation starts by hand until one is set.',
 }
 
 /** A schedule as the interval wording the mapper reads, when Make states it plainly. */

@@ -196,6 +196,7 @@ async function handleManualTrigger(c: Context, app: App) {
                 userId: session?.userId,
                 onPersisted: progress.persisted,
                 onAdmitted: progress.admitted,
+                onUnrecorded: progress.unrecorded,
                 // A start a request the app sent to itself asked for records the asking
                 // run, and hands it the refs of the answer it keeps, as a webhook does.
                 ...selfCallOf(c, { answered: true }),

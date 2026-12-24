@@ -78,7 +78,9 @@ import {
   formsSubmissionsListResponseSchema,
   formSubmissionSchema,
 } from '@/domain/models/api/admin/forms'
+import { SEARCH_TERM_MAX_LENGTH } from '@/domain/models/api/search-term'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
+import { withTextBounds } from './admin-read-bounds'
 import type {
   AdminReadOperation,
   AdminReadOutcome,
@@ -117,7 +119,10 @@ const formsList = defineAdminRead<FormsListRequest>({
     responseDescription: 'One page of forms',
   },
   subject: 'forms list',
-  decode: (raw) => ({ _tag: 'Ok', input: decodeFormsList(raw) }),
+  decode: withTextBounds({ search: SEARCH_TERM_MAX_LENGTH }, (raw) => ({
+    _tag: 'Ok',
+    input: decodeFormsList(raw),
+  })),
   read: readFormsList,
   audit: { action: AUDIT_ACTIONS.FORM_LIST_QUERIED, resourceId: (app) => app.name },
 })

@@ -102,16 +102,17 @@ const deleteWebhookDeliveriesAbout = async (
  * Step 0 of the erasure: the automation runs that read what it reaches keep
  * their steps and lose every value (`account-purge-runs.ts`), and the webhook
  * deliveries about her go. Both read `records` — collected before anything
- * below deletes or empties them.
+ * below deletes or empties them. Answers `records`, for the steps after it.
  */
 export const scrubWhatErasureReaches = async (
   { tx, dialect }: TransactionOn,
   userId: string,
   records: ErasedRecords
-): Promise<void> => {
+): Promise<ErasedRecords> => {
   // A frozen record never refuses the erasure: its waiting requests close first.
   await closeRequestsOnErasedRecords({ tx, dialect }, records)
   await discardHeldRunsOfErased({ tx, dialect }, userId, records)
   await scrubRunsReading({ tx, dialect }, records)
   await deleteWebhookDeliveriesAbout({ tx, dialect }, userId, records)
+  return records
 }

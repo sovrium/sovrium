@@ -7,6 +7,7 @@
 
 import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { sameIdSet } from '@/domain/kernel/matching/same-id-set'
+import { fromLocalInputValue, LOCAL_ZONE } from '@/domain/kernel/time/zoned-datetime'
 import type { Table } from '@/domain/models/app'
 
 /**
@@ -69,15 +70,60 @@ const storesEmpty = (field: TableField): boolean => {
   return STORES_EMPTY_STRING.has(field.type)
 }
 
+/** What a posted checkbox means: a ticked box posts `on` (or its value), an unticked one its companion `false`. */
+const CHECKBOX_WORDS: ReadonlyMap<string, boolean> = new Map([
+  ['on', true],
+  ['true', true],
+  ['1', true],
+  ['off', false],
+  ['false', false],
+  ['0', false],
+])
+
+/**
+ * A checkbox column's posted word as a boolean, on both engines: SQLite would
+ * otherwise store the text `on`. An empty or unknown word is untouched.
+ */
+const checkboxValue = (value: string): boolean | undefined =>
+  CHECKBOX_WORDS.get(value.trim().toLowerCase())
+
+/** A value that names its own zone: a `Z` or an offset after the time. */
+const CARRIES_ZONE = /(?:Z|[+-]\d{2}:?\d{2})$/i
+
+/**
+ * A `datetime` column's posted reading as an instant. A zoneless reading is the
+ * wall clock the form drew it on: the column's `timeZone`, else the operator
+ * zone, which a `local` zone means on the server. A value naming its zone is
+ * taken as it is.
+ */
+const datetimeValue = (field: TableField, value: string, operatorZone: string): string => {
+  const reading = value.trim()
+  if (CARRIES_ZONE.test(reading)) return reading
+  const declared = (field as { readonly timeZone?: string }).timeZone
+  const zone = declared === undefined || declared === LOCAL_ZONE ? operatorZone : declared
+  return fromLocalInputValue(reading, zone) ?? reading
+}
+
 /**
  * One posted value as the write should see it: `undefined` when the control was
  * left untouched and the stored value must stay as it is.
  */
-const normalizeValue = (field: TableField | undefined, value: unknown): unknown => {
+const normalizeValue = (
+  field: TableField | undefined,
+  value: unknown,
+  operatorZone: string
+): unknown => {
   if (isEmptyFile(value)) return undefined
   if (Array.isArray(value)) return postedList(value)
   if (field === undefined || typeof value !== 'string') return value
+  if (field.type === 'checkbox') return checkboxValue(value)
   if (value.trim() === '' && (!storesEmpty(field) || isWriteOnly(field))) return undefined
+  return filledValue(field, value, operatorZone)
+}
+
+/** A posted value that is not empty, as its column stores it. */
+const filledValue = (field: TableField, value: string, operatorZone: string): unknown => {
+  if (field.type === 'datetime') return datetimeValue(field, value, operatorZone)
   if (holdsList(field)) return parseLinkList(value.trim())
   // A form-encoded body ends every line of a multi-line box with CRLF, whatever
   // the reader typed; the column keeps the line ends a JSON write would send.
@@ -216,10 +262,13 @@ const leftAsLoaded = (
  *
  * A write-only field is set or replaced, never emptied, through a form: an
  * empty value and a clear mark for one both leave the stored value as it is.
+ * A date and time is read on the clock the form drew it on (`operatorZone`
+ * where the column declares none).
  */
 export function normalizeFormUpdateFields(
   table: Pick<Table, 'fields'> | undefined,
-  posted: Readonly<Record<string, unknown>>
+  posted: Readonly<Record<string, unknown>>,
+  operatorZone = 'UTC'
 ): Record<string, unknown> {
   const declared = new Set((table?.fields ?? []).map((field) => field.name))
   const fieldOf = (name: string) => table?.fields.find((field) => field.name === name)
@@ -231,7 +280,7 @@ export function normalizeFormUpdateFields(
       .filter(([name]) => !isMarker(name, declared))
       .map(([name, value]): readonly [string, unknown] => [
         name,
-        normalizeValue(fieldOf(name), value),
+        normalizeValue(fieldOf(name), value, operatorZone),
       ])
       .filter(([name, value]) => value !== undefined && !leftAsLoaded(fieldOf(name), value, posted))
   )

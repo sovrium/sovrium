@@ -36,6 +36,9 @@ const unauthorizedResponse = (c: GuardContext) =>
 
 const notFoundResponse = (c: GuardContext) => notFound(c, 'Not Found')
 
+/** What an admitted answer that declares no caching is sent with: kept by her browser alone, and asked again. */
+const ADMIN_ONLY_CACHING = 'private, no-cache'
+
 /**
  * The role lookup, bound to this request's domain runtime. Lazily imported so
  * mounting the routes initialises no database.
@@ -80,6 +83,9 @@ export function createAdminGuard(
       if (tier === 'anonymous') return unauthorizedResponse(c)
       if (tier === 'non-admin') return notFoundResponse(c)
       await next()
+      // An admin's own answer, naming the address she reached: never kept for anyone else.
+      if (!c.res.headers.has('Cache-Control'))
+        c.res.headers.set('Cache-Control', ADMIN_ONLY_CACHING)
     } catch (error) {
       logError('[OpenAPI Auth] Session check error', error)
       return unauthorizedResponse(c)

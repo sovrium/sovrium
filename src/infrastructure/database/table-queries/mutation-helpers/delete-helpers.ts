@@ -15,6 +15,10 @@ import {
   forgetCascadedActivityValues,
   forgetRecordActivityValues,
 } from '@/infrastructure/database/record-activity-values-sql'
+import {
+  forgetRecordComments,
+  type CommentedTables,
+} from '@/infrastructure/database/record-comments-memory-sql'
 import { forgetRecordTranslations } from '@/infrastructure/database/record-translation-memory-sql'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { columnExists } from '@/infrastructure/database/sql/dialect-introspection'
@@ -274,25 +278,37 @@ export async function executeSoftDelete(
   }
 }
 
+/** What a delete for good did, and the storage keys of the comment files whose bytes it owes. */
+export interface HardDeleteOutcome {
+  readonly success: boolean
+  readonly commentFiles: readonly string[]
+}
+
 /**
  * Execute hard delete operation
  * Promise-based for transaction use. `appId`: the app the record belongs to,
- * which keys the delete of its AI-field statuses on the status table's index.
+ * which keys the delete of its AI-field statuses on the status table's index;
+ * `tables`: the app's, which say how the record's comments name its table. The
+ * caller settles `commentFiles` once the transaction committed.
  */
 export async function executeHardDelete(
   { tx, dialect }: TransactionOn,
   tableName: string,
   recordId: string,
-  scope: { readonly appId: string; readonly erasedForms?: readonly string[] | undefined }
-): Promise<boolean> {
-  const { appId, erasedForms } = scope
+  scope: {
+    readonly appId: string
+    readonly tables: CommentedTables
+    readonly erasedForms?: readonly string[] | undefined
+  }
+): Promise<HardDeleteOutcome> {
+  const { appId, tables, erasedForms } = scope
   try {
     const tableIdent = tableIdentifier(tableName)
     // An erasure no declared trigger may stop: not on this table, nor on one
     // whose link to the record the database empties.
     await markUpkeep(dialect.kind, tx)
     // The records the database deletes with it are read while they still exist.
-    await forgetCascadedActivityValues(tx, dialect, tableName, { ids: [recordId] })
+    const cascaded = await forgetCascadedActivityValues(tx, dialect, tableName, { ids: [recordId] })
     const result = await executeRawOn(
       dialect.kind,
       tx,
@@ -304,7 +320,9 @@ export async function executeHardDelete(
     await forgetRecordTranslations(tx, dialect, { tableName }, removed)
     await forgetRecordActivityValues(tx, dialect, { tableName }, removed)
     await forgetBookingLinks(tx, dialect, { tableName, erasedForms }, removed)
-    return result.length > 0
+    const comments = { tables, tableName, cascaded }
+    const commentFiles = await forgetRecordComments({ tx, dialect }, comments, removed)
+    return { success: result.length > 0, commentFiles }
   } catch (error) {
     throw new DatabaseError(`Failed to delete record ${recordId} from ${tableName}`, error)
   }

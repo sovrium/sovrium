@@ -7,7 +7,8 @@
 
 /**
  * The fields of a calendar's table that hold a CALENDAR DAY rather than an
- * instant: a `date` field that does not also record a time.
+ * instant: every `date` field, `includeTime` or not (its column holds a day on
+ * both engines, and the server places it on that day).
  *
  * The calendar island receives records, never the field schema, and a day
  * reaches it as a midnight timestamp on PostgreSQL — indistinguishable from a
@@ -22,12 +23,7 @@ import type { Tables } from '@/domain/models/app/tables'
 
 /** The names of `table`'s day-valued fields. */
 function resolveDateOnlyFields(table: Tables[number]): readonly string[] {
-  return table.fields
-    .filter((field) => {
-      const declared = field as { readonly type: string; readonly includeTime?: boolean }
-      return declared.type === 'date' && declared.includeTime !== true
-    })
-    .map((field) => field.name)
+  return table.fields.filter((field) => field.type === 'date').map((field) => field.name)
 }
 
 /**

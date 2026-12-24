@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { cmdkDialogStubPlugin } from './cmdk-dialog-stub-plugin'
 import type { BunPlugin } from 'bun'
 
 /**
@@ -30,8 +31,12 @@ import type { BunPlugin } from 'bun'
  * to the newest top-level copy is safe.
  *
  * Applied in BOTH island-bundle build paths:
- *   - dev/runtime build   → `server/route-setup/static-assets.ts`
+ *   - dev/runtime build   → `server/route-setup/island-assets.ts`
  * - packaging/binary → `[internal ref]`
+ *
+ * Because every island build already passes this plugin, it also carries
+ * {@link cmdkDialogStubPlugin}, which drops cmdk's unused Radix dialog from the
+ * bundle: one plugin keeps the two build paths from drifting apart.
  */
 export const codemirrorDedupePlugin: BunPlugin = {
   name: 'codemirror-single-instance',
@@ -42,5 +47,6 @@ export const codemirrorDedupePlugin: BunPlugin = {
       // top-level copy under the project's `node_modules`.
       path: Bun.resolveSync(args.path, import.meta.dir),
     }))
+    cmdkDialogStubPlugin.setup(build)
   },
 }

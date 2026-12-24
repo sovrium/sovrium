@@ -130,7 +130,23 @@ export interface RecordWriteAnnouncement {
    * when one of the rows passes her row rule; it names the table and nothing else.
    */
   readonly asResync?: boolean | undefined
+  /**
+   * A write of an automation's run: merged with the other writes of the
+   * burst it belongs to before anything is published, so a page hears of many
+   * runs in a few frames, never one per record (see {@link AnnouncedAsBursts}).
+   */
+  readonly burst?: boolean | undefined
 }
+
+/**
+ * Whether the record writes in scope are announced as part of a burst: `true`
+ * inside an automation's run, whose writes the feed merges with those of the
+ * other runs of the moment; `false` everywhere else, where a write is told at
+ * once.
+ */
+export const AnnouncedAsBursts = Context.Reference<boolean>('sovrium/AnnouncedAsBursts', {
+  defaultValue: () => false,
+})
 
 /** The publish side of the change stream, as the application sees it. */
 export interface RecordChangeFeedShape {

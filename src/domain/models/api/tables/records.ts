@@ -183,6 +183,12 @@ export const batchCreateRecordsRequestSchema = Schema.Struct({
 })
 
 /**
+ * The most records one batch update, batch delete or upsert may name, on every
+ * door that takes one: the records API's batch routes and a page's bulk change.
+ */
+export const MAX_RECORDS_PER_BATCH_CHANGE = 100
+
+/**
  * Batch update records request schema
  *
  * Requires nested format: { id: string, fields: {...} }
@@ -211,7 +217,9 @@ export const batchUpdateRecordsRequestSchema = Schema.Struct({
     .pipe(
       Schema.check(
         Schema.isMinLength(1).annotate({ message: 'At least one record is required' }),
-        Schema.isMaxLength(100).annotate({ message: 'Maximum 100 records per batch' })
+        Schema.isMaxLength(MAX_RECORDS_PER_BATCH_CHANGE).annotate({
+          message: `Maximum ${MAX_RECORDS_PER_BATCH_CHANGE} records per batch`,
+        })
       )
     ),
   returnRecords: Schema.Boolean.annotate({
@@ -244,7 +252,9 @@ export const batchDeleteRecordsRequestSchema = Schema.Struct({
     .pipe(
       Schema.check(
         Schema.isMinLength(1).annotate({ message: 'At least one ID is required' }),
-        Schema.isMaxLength(100).annotate({ message: 'Maximum 100 IDs per batch' })
+        Schema.isMaxLength(MAX_RECORDS_PER_BATCH_CHANGE).annotate({
+          message: `Maximum ${MAX_RECORDS_PER_BATCH_CHANGE} IDs per batch`,
+        })
       )
     ),
   permanent: optionalField(
@@ -313,7 +323,9 @@ export const upsertRecordsRequestSchema = preprocessed(
       .pipe(
         Schema.check(
           Schema.isMinLength(1).annotate({ message: 'At least one record is required' }),
-          Schema.isMaxLength(100).annotate({ message: 'Maximum 100 records per batch' })
+          Schema.isMaxLength(MAX_RECORDS_PER_BATCH_CHANGE).annotate({
+            message: `Maximum ${MAX_RECORDS_PER_BATCH_CHANGE} records per batch`,
+          })
         )
       ),
     fieldsToMergeOn: Schema.Array(

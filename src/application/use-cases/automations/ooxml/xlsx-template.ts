@@ -102,11 +102,17 @@ const readRows = (sheetData: string, shared: ReadonlyArray<string>): ReadonlyArr
     })),
   }))
 
-/** The value a dotted path names: from the loop item first (`this.` names it), then from data. */
+/**
+ * The value a dotted path names: from the loop item first (`this.` names it), then from data.
+ * Own fields only, as `lookupPath` reads them: a name the value does not hold is `undefined`.
+ */
 const lookup = (path: string, data: Raw, item: unknown): unknown => {
   const [head, ...rest] = path.split('.')
   const from = (root: unknown, keys: ReadonlyArray<string>): unknown =>
-    keys.reduce<unknown>((value, key) => (isRecord(value) ? value[key] : undefined), root)
+    keys.reduce<unknown>(
+      (value, key) => (isRecord(value) && Object.hasOwn(value, key) ? value[key] : undefined),
+      root
+    )
   if (head === 'this') return from(item, rest)
   const fromItem = item === undefined ? undefined : from(item, [head ?? '', ...rest])
   return fromItem ?? from(data, [head ?? '', ...rest])

@@ -7,7 +7,7 @@
 
 import { Cause, Data, Effect } from 'effect'
 import { trackBackgroundRun } from '@/infrastructure/automations/background-runs'
-import { logError } from '@/infrastructure/logging/logger'
+import { logError, logWarning } from '@/infrastructure/logging/logger'
 
 /** A background auth task (a sign-in link, a sign-in code, a reset mail) that failed. */
 export class AuthBackgroundTaskError extends Data.TaggedError('AuthBackgroundTaskError')<{
@@ -40,13 +40,22 @@ const unwrapTaskCause = (error: unknown): unknown =>
  * `advanced.backgroundTasks.handler`; the sign-in link sender does the same.
  *
  * The task is held as a tracked background run, so a stopping server waits
- * for a mail on its way out rather than cutting it off.
+ * for a mail on its way out, and cuts it off only once its grace is spent.
+ * It is forked, never run as a promise: an interruption passes through
+ * `Effect.ignore`, and a promise nobody awaits would turn it into an unhandled
+ * rejection, which ends the process as a crash.
  */
 export const runAuthTaskInBackground = (task: Promise<unknown>): void => {
-  void Effect.runPromise(
+  Effect.runFork(
     trackBackgroundRun(
+      'auth-task',
       awaitAuthTask(task).pipe(
         Effect.withSpan('auth.background-task'),
+        Effect.onInterrupt(() =>
+          Effect.sync(() => {
+            logWarning('[auth] a background auth task was cut off by the server stopping')
+          })
+        ),
         Effect.tapCause((cause) =>
           Effect.sync(() => {
             logError('[auth] a background auth task failed', unwrapTaskCause(Cause.squash(cause)))

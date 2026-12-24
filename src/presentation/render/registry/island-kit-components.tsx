@@ -48,15 +48,23 @@
 
 import { renderToStaticMarkup } from 'react-dom/server'
 import { resolveInterpreterStringOverrides } from '@/domain/models/app/languages/translation-resolver'
-import { buildFilterExpression } from '@/presentation/design/filter-expression'
+import {
+  FILTER_BAR_ADD_CLASSES,
+  FILTER_BAR_ADD_ROW_CLASSES,
+  FILTER_BAR_RESET_CLASSES,
+} from '@/presentation/design/filter-bar-default-classes'
+import { buildFilterExpression, operatorsFor } from '@/presentation/design/filter-expression'
 import { StaticMarkup } from '@/presentation/design/static-markup'
+import { engineDrawnClassesProp } from '@/presentation/render/props/engine-drawn-classes'
 import { hostComponentType } from '@/presentation/render/registry/island-host-attributes'
 import { keyOf } from '@/presentation/render/resolve/component-rewrite'
+import { KEPT_FILTER_PROP } from '@/presentation/render/resolve/kept-filter-bar-pass'
 import {
   isOpenSpecimen,
   openDateRangePanelElement,
 } from '@/presentation/render/resolve/open-specimen-markup'
 import { pageLocaleOf } from '../i18n/page-locale'
+import { pageWeekStartOf } from '../i18n/page-week-start'
 import { IslandSkeleton } from './island-kit-skeleton'
 import type { ComponentRegistry, ComponentRenderer } from './component-dispatch-config'
 import type { FilterBarCondition, FilterBarField } from '@/presentation/design/filter-expression'
@@ -167,9 +175,11 @@ const dateRangePickerComponent: ComponentRenderer<'date-range-picker'> = ({
   languages,
 }) => {
   const c = component
+  const locale = pageLocaleOf(currentLang, languages)
   const props = defined({
     uiStrings: resolveInterpreterStringOverrides(['dateRangePicker.'], currentLang, languages),
-    locale: pageLocaleOf(currentLang, languages),
+    locale,
+    weekStartsOn: pageWeekStartOf(c?.weekStartsOn, locale),
     label: pick(c, rawProps, 'label'),
     name: pick(c, rawProps, 'name'),
     value: pick(c, rawProps, 'value'),
@@ -235,6 +245,25 @@ const openingExpression = (conditions: unknown, fields: unknown, combinator: unk
     combinator === 'or' ? 'or' : 'and'
   )
 
+/** The buttons the bar and its rows panel draw, each styled by the button entry. */
+const FILTER_BAR_PRIMITIVES = {
+  add: { type: 'button', variant: 'outline', recipe: FILTER_BAR_ADD_CLASSES },
+  addRow: { type: 'button', variant: 'outline', recipe: FILTER_BAR_ADD_ROW_CLASSES },
+  reset: { type: 'button', variant: 'ghost', recipe: FILTER_BAR_RESET_CLASSES },
+} as const
+
+/**
+ * The fields a bar offers, each with the operators its kind offers: the closed
+ * list is the server's, handed to the rows the reader builds.
+ */
+const withOfferedOperators = (fields: unknown): unknown =>
+  Array.isArray(fields)
+    ? (fields as readonly FilterBarField[]).map((field) => ({
+        ...field,
+        operators: operatorsFor(field),
+      }))
+    : fields
+
 /**
  * `filter-bar` — and its SSR placeholder publishes, which no other placeholder
  * here does.
@@ -258,6 +287,7 @@ const filterBarComponent: ComponentRenderer<'filter-bar'> = ({
   elementProps,
   currentLang,
   languages,
+  design,
 }) => {
   const c = component
   const publishes = pick(c, rawProps, 'publishes')
@@ -267,14 +297,18 @@ const filterBarComponent: ComponentRenderer<'filter-bar'> = ({
     // for; the island only ever needs the string.
     bindTo: keyOf(publishes, 'bindTo'),
     url: keyOf(publishes, 'url'),
-    fields: pick(c, rawProps, 'fields'),
+    fields: withOfferedOperators(pick(c, rawProps, 'fields')),
     conditions: pick(c, rawProps, 'conditions'),
     combinator: pick(c, rawProps, 'combinator'),
     allowAdd: pick(c, rawProps, 'allowAdd'),
+    // The key her edits are kept under, and the set Reset filters brings back
+    // (`kept-filter-bar-pass.ts`); absent for a visitor on a bar opening as declared.
+    kept: keyOf(c, KEPT_FILTER_PROP),
     // Present only for a reader shown presence: `gatePresenceChoices` drops it otherwise.
     online: c?.online,
-    // The add control and chip names in the page language, where they differ from English.
+    // The bar's words in the page language, where they differ from English.
     uiStrings: resolveInterpreterStringOverrides(['filterBar.'], currentLang, languages),
+    ...engineDrawnClassesProp(design, FILTER_BAR_PRIMITIVES),
   })
   const marker = markerOf(elementProps)
   return (

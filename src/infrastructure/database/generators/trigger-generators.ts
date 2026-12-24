@@ -8,6 +8,7 @@
 import { quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
 import { CELL_COLORS_COLUMN, keepsCellColors } from '@/domain/models/app/tables/cell-colors-service'
+import { declaresEngineDate } from '@/domain/models/app/tables/engine-date-name-service'
 import { SQLITE_ISO_NOW } from '@/infrastructure/database/sql/dialect-ddl'
 import type { Table } from '@/domain/models/app/tables'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
@@ -49,7 +50,7 @@ export const generateCreatedAtTriggers = (
   if (dialect === 'sqlite') return []
 
   const createdAtFields = table.fields.filter((field) => field.type === 'created-at')
-  const hasCreatedAtField = table.fields.some((field) => field.name === 'created_at')
+  const hasCreatedAtField = declaresEngineDate(table.fields, 'created_at')
 
   // Collect all created_at field names
   const fieldNames = [
@@ -212,6 +213,18 @@ EXECUTE FUNCTION set_updated_by()`,
 }
 
 /**
+ * The columns the update stamp writes: every `updated-at` field, plus the
+ * intrinsic `updated_at` unless an `updated-at` field already takes that name.
+ * A field named `updated_at` of another type is the engine's date: stamped too.
+ */
+export const updatedAtStampColumns = (table: Pick<Table, 'fields'>): readonly string[] => {
+  const declared = table.fields
+    .filter((field) => field.type === 'updated-at')
+    .map((field) => field.name)
+  return declared.includes('updated_at') ? declared : [...declared, 'updated_at']
+}
+
+/**
  * Generate triggers to automatically set/update updated-at fields on INSERT/UPDATE
  * Includes intrinsic updated_at column if not explicitly defined
  */
@@ -219,15 +232,7 @@ export const generateUpdatedAtTriggers = (
   table: Table,
   dialect: DatabaseDialect
 ): readonly string[] => {
-  const updatedAtFields = table.fields.filter((field) => field.type === 'updated-at')
-  const hasUpdatedAtField = table.fields.some((field) => field.name === 'updated_at')
-
-  // Collect all updated_at field names
-  const fieldNames = [
-    ...updatedAtFields.map((f) => f.name),
-    // Include intrinsic updated_at column if not explicitly defined
-    ...(!hasUpdatedAtField ? ['updated_at'] : []),
-  ]
+  const fieldNames = updatedAtStampColumns(table)
 
   if (fieldNames.length === 0) return []
 

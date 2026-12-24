@@ -23,10 +23,14 @@
 
 import { rowPassesRule } from '@/domain/models/app/tables/row-level-write-decision-service'
 import { carryExemptRoles } from '@/domain/models/app/tables/row-rule-exemption-service'
+import { withHeldFields } from '@/domain/models/app/tables/row-rule-held-fields-service'
 import type { Bucket } from './bucket'
 import type { BucketFileRules } from './permissions'
 import type { RowLevelPermissions } from '@/domain/models/app/tables/permissions'
-import type { CurrentUserContext } from '@/domain/models/app/tables/row-level-evaluator-service'
+import type {
+  CurrentUserContext,
+  ReaderFacts,
+} from '@/domain/models/app/tables/row-level-evaluator-service'
 
 /** An action a bucket file condition narrows. */
 export type BucketFileRuleAction = keyof BucketFileRules
@@ -64,6 +68,10 @@ export const bucketFileRuleRecord = (
   key: facts.key,
   mimeType: facts.mimeType,
 })
+
+/** `ctx` for a file condition: every fact it may name holds one value. */
+export const bucketFileRuleContext = (ctx: ReaderFacts): CurrentUserContext =>
+  withHeldFields(ctx, { fields: [] })
 
 /** Whether `bucket` states a condition for `action`. */
 export const declaresBucketFileRule = (bucket: Bucket, action: BucketFileRuleAction): boolean =>

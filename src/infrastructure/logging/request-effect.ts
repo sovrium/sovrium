@@ -48,5 +48,18 @@ export {
 export type { DomainContext, DomainServices } from '@/infrastructure/server/domain-runtime'
 // The scope a page's draw runs in, so its reads of a table reach the request's kept answers.
 export { withKeptPageRows } from '@/infrastructure/server/cache/kept-reads-scope'
+// What the identity stamp vouched for a page's reader, and the scope her draw reads it in.
+export {
+  pageReaderFactsOf,
+  withPageReaderFacts,
+} from '@/infrastructure/server/cache/page-reader-memory'
 export { isApiPath } from '@/infrastructure/server/api-error-envelope'
 export { runRequestEffect } from '@/infrastructure/server/run-request-effect'
+// Whether the reader of the request being served left, its program interrupted for it; the
+// stop of its reads at its deadline, which the `/api/*` deadline calls; and the request as its
+// page draw reads it (whether anyone still waits for it, whether its reads were abandoned).
+export {
+  readerLeft,
+  servedRequest,
+  stopStatementsAtDeadline,
+} from '@/infrastructure/server/middleware/statement-abandonment'

@@ -10,10 +10,11 @@
  * Regenerate: `bun run build:default-design`
  *
  * Why this file exists at all: the shell is a separate program with its own
- * bundler and may not import from `src/`, so it cannot reach the token modules
- * the engine's own islands read. Without a generated copy the window around an
- * app would be a different colour from the app inside it, and the drift would
- * be invisible until someone looked at both at once.
+ * bundler. It compiles an allow-listed set of the engine's recipes from source
+ * (ADR-092 A2), but not the engine's stylesheet, so the values those recipes
+ * name arrive here. Without a generated copy the window around an app would be
+ * a different colour from the app inside it, and the drift would be invisible
+ * until someone looked at both at once.
  */
 
 :root {

@@ -6,6 +6,7 @@
  */
 
 import { Schema } from 'effect'
+import { isProjectFilePathCheck } from '../../../page-file-path'
 import { contentFields } from '../modules/content'
 import { coreFields } from '../modules/core'
 import { i18nFields } from '../modules/i18n'
@@ -25,7 +26,7 @@ export const customHtmlFields = {
   htmlSrc: Schema.optional(
     Schema.String.annotate({
       description:
-        'Path to external .html file (alternative to inline content property for customHTML)',
-    })
+        "HTML file to embed in place of `content`, such as 'widgets/booking.html'. Relative to the folder that holds the config, and inside it: no leading '/', no '..' segment.",
+    }).check(isProjectFilePathCheck)
   ),
 } as const

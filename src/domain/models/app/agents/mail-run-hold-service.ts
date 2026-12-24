@@ -52,6 +52,15 @@ const HELD_ON_MAIL_RUN: Readonly<Record<AgentAction, boolean>> = {
   'browser.use': true,
   'manual.search': false,
   'manual.read': false,
+  'computer.list': false,
+  'computer.read': false,
+  'computer.search': false,
+  'computer.notify': false,
+  'computer.write': true,
+  'computer.move': true,
+  'computer.copy': true,
+  'computer.open': true,
+  'computer.clipboard': true,
 }
 
 /** The actions an email trigger's `agentAllow` may let run at once. */

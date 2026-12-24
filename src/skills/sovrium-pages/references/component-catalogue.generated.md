@@ -23,7 +23,7 @@ Every component type a page can place (115), by category, with what it is for. R
 
 ## Interactive
 
-Read: `sovrium docs components-presentation/interactive-components`
+Read: `sovrium docs components-feedback-buttons/interactive-components`
 
 | Type | What it is for |
 | --- | --- |
@@ -148,7 +148,7 @@ Read: `sovrium docs components-presentation/display-components`
 
 ## Navigation
 
-Read: `sovrium docs components-presentation/navigation-components`
+Read: `sovrium docs components-navigation-overlays/navigation-components`
 
 | Type | What it is for |
 | --- | --- |
@@ -164,7 +164,7 @@ Read: `sovrium docs components-presentation/navigation-components`
 
 ## Overlays
 
-Read: `sovrium docs components-presentation/overlay-components`
+Read: `sovrium docs components-navigation-overlays/overlay-components`
 
 | Type | What it is for |
 | --- | --- |
@@ -179,7 +179,7 @@ Read: `sovrium docs components-presentation/overlay-components`
 
 ## Feedback
 
-Read: `sovrium docs components-presentation/feedback-components`
+Read: `sovrium docs components-feedback-buttons/feedback-components`
 
 | Type | What it is for |
 | --- | --- |

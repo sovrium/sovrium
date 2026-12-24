@@ -35,6 +35,7 @@ import {
   rulesNameCurrentUser,
   signedOutContext,
   type CurrentUserContext,
+  type ReaderFacts,
 } from '@/domain/models/app/tables/row-level-evaluator-service'
 import { SHARED_POOL_FANOUT_CONCURRENCY } from '@/infrastructure/database/sql/db-effect'
 import { logError } from '@/infrastructure/logging'
@@ -85,7 +86,8 @@ export const loadCurrentUserContext = (
       ? { ...known, attributes: yield* findUserAttributesById(session.userId) }
       : known
     // A rule reading through a relationship (`app_ref.created_by`) needs the
-    // related rows it admits; without `scope` such a rule admits no row.
+    // related rows it admits; without `scope` it admits no row, nor does a rule
+    // comparing a field, which may hold several values.
     return yield* withChainMatches(ctx, rlp, scope)
   }).pipe(Effect.withSpan('tables.load-current-user-context'))
 
@@ -98,7 +100,7 @@ export const loadCurrentUserContext = (
 export const loadContextWithKnownEmail = (
   session: SessionProjection,
   rlp: RowLevelPermissions | undefined
-): Effect.Effect<CurrentUserContext, never, DataSourceRepository> =>
+): Effect.Effect<ReaderFacts, never, DataSourceRepository> =>
   Effect.gen(function* () {
     if (isGuestSession(session.userId)) return signedOutContext(session.userId, session.role)
     const repo = yield* DataSourceRepository
@@ -161,7 +163,7 @@ export const loadContextWithKnownEmail = (
 export const loadContextsWithKnownEmails = (
   readers: readonly SessionProjection[],
   rlp: RowLevelPermissions | undefined
-): Effect.Effect<ReadonlyMap<string, CurrentUserContext>, never, DataSourceRepository> =>
+): Effect.Effect<ReadonlyMap<string, ReaderFacts>, never, DataSourceRepository> =>
   Effect.gen(function* () {
     const repo = yield* DataSourceRepository
     const signedIn = readers.filter((reader) => !isGuestSession(reader.userId))
@@ -185,7 +187,7 @@ export const loadContextsWithKnownEmails = (
         ),
       { concurrency: SHARED_POOL_FANOUT_CONCURRENCY }
     )
-    const contextOf = (reader: SessionProjection): CurrentUserContext =>
+    const contextOf = (reader: SessionProjection): ReaderFacts =>
       isGuestSession(reader.userId)
         ? signedOutContext(reader.userId, reader.role)
         : {

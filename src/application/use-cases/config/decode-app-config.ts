@@ -51,6 +51,7 @@ import {
 } from '@/domain/models/app/app-config-report-service'
 import { collectDecodeProblems } from '@/domain/models/app/app-excess-property-report'
 import { runAppSemanticChecks } from '@/domain/models/app/app-semantic-checks'
+import { collectBrowserActionNotices } from '@/domain/models/app/automations/actions/browser/browser-notice-validation'
 import { collectSupersededDesignNotices } from '@/domain/models/app/design/superseded-notices'
 import { undeclaredEnvReferenceRefusals } from '@/domain/models/app/env-reference-validation'
 import { expandQuestionReferences } from '@/domain/models/app/forms/form-question-ref-service'
@@ -381,6 +382,7 @@ export const decodeAppConfigObject = (
       // id, and only the document as written shows what the author spelled.
       ...collectImplicitFieldIdNotices(parsed),
       ...collectEngineKeyNotices(decoded.success.languages, decoded.success.forms),
+      ...collectBrowserActionNotices(parsed),
     ],
   }
 }

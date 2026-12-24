@@ -21,7 +21,10 @@
  *   `CREATE INDEX CONCURRENTLY`, so a large table stays writable;
  * - **drops** each `sovrium_…` index no longer wanted, one holding a wanted
  *   name over other columns, and one PostgreSQL marked invalid after a failed
- *   build; the same reconciliation builds the wanted ones again.
+ *   build; the same reconciliation builds the wanted ones again;
+ * - **leaves** a PostgreSQL table another session is building an index on to
+ *   that session (`index-build-in-progress.ts`): another server of the
+ *   deployment starting at the same time.
  *
  * It touches no index it did not name. A statement that fails is logged with
  * its cause and never stops the start: the table is read without that index,
@@ -61,8 +64,12 @@ import { postgresClientOptions } from '@/infrastructure/database/sql/postgres-cl
 import { logDebug } from '@/infrastructure/logging/logger'
 import { getPhysicalTableName } from '../lookup/lookup-view-generators'
 import { openSqliteDdlDatabase } from '../sql/dialect-ddl'
+import { indexBuildInProgress, waitForIndexBuilds } from './index-build-in-progress'
 import type { App } from '@/domain/models/app'
 import type { Table } from '@/domain/models/app/tables'
+
+/** The prefix of every warning this reconciliation logs. */
+const LABEL = '[derived-indexes]'
 
 /** One index of a table, as the catalogue lists it. */
 export interface CatalogIndex {
@@ -120,7 +127,7 @@ export const planDerivedIndexes = (
  * the reconciliation is interrupted: the PostgreSQL runner then cancels the
  * statement on the database rather than leaving it to run unawaited.
  */
-type Runner = (
+export type Runner = (
   statement: string,
   params?: readonly unknown[],
   signal?: AbortSignal
@@ -228,6 +235,7 @@ const runLogged = (run: Runner, statement: string, params?: readonly unknown[]) 
     Effect.orElseSucceed(() => undefined)
   )
 
+/** Reconcile one table; `true` when another session builds an index on it, left to it. */
 const reconcileTable = (run: Runner, work: TableWork, postgres: boolean) =>
   Effect.gen(function* () {
     const catalog = yield* Effect.tryPromise({
@@ -247,8 +255,13 @@ const reconcileTable = (run: Runner, work: TableWork, postgres: boolean) =>
       // effect-swallow: without the catalogue nothing can be adopted or dropped safely, so the table is left as it is until the next start; the app works without its derived indexes.
       Effect.orElseSucceed(() => undefined)
     )
-    if (catalog === undefined) return
+    if (catalog === undefined) return false
+    // A table with nothing to do is never waited on, whoever builds on it.
     const plan = planDerivedIndexes(catalog, work.wanted, engineMadeFor(work))
+    const idle = plan.drops.length === 0 && plan.creates.length === 0
+    const building =
+      postgres && !idle ? yield* indexBuildInProgress(run, work.relation, LABEL) : false
+    if (building !== false) return building === true
     yield* Effect.forEach(plan.drops, (name) => runLogged(run, dropStatement(name, postgres)), {
       discard: true,
     })
@@ -264,6 +277,7 @@ const reconcileTable = (run: Runner, work: TableWork, postgres: boolean) =>
         created: plan.creates.map((index) => index.name).join(', '),
       })
     }
+    return false
   })
 
 /**
@@ -277,7 +291,19 @@ export const reconcileTables = (
   work: readonly TableWork[],
   postgres: boolean
 ): Effect.Effect<void> =>
-  Effect.forEach(work, (table) => reconcileTable(run, table, postgres), { discard: true })
+  Effect.forEach(work, (table) => reconcileTable(run, table, postgres)).pipe(
+    // A table another session was building on is read again once that build ends.
+    Effect.flatMap((leftToAnother) =>
+      Effect.forEach(
+        work.filter((_, position) => leftToAnother[position] === true),
+        (table) =>
+          waitForIndexBuilds(run, table.relation, LABEL).pipe(
+            Effect.andThen(reconcileTable(run, table, postgres))
+          ),
+        { discard: true }
+      )
+    )
+  )
 
 /**
  * Seconds a stopping reconciliation gives its PostgreSQL client to close once
@@ -287,7 +313,7 @@ export const reconcileTables = (
 const CLOSE_TIMEOUT_SECONDS = 5
 
 /** A short-lived connection to the database, closed once the work is done. */
-const withRunner = <A, E>(
+export const withRunner = <A, E>(
   dialectConfig: Readonly<DatabaseDialectConfig>,
   use: (run: Runner) => Effect.Effect<A, E>
 ) => {

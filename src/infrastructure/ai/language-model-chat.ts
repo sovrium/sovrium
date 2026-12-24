@@ -48,6 +48,7 @@ import {
   EgressPolicy,
   STREAM_HEADERS_TIMEOUT_MS,
 } from '@/infrastructure/egress/bounded-http-client'
+import { providerErrorBody } from '@/infrastructure/egress/provider-error-body'
 import { callOptions, toPrompt } from './language-model-prompt'
 import { createThinkTagSplitter, splitThinkTags, type SplitPiece } from './think-tag-splitter'
 import type * as Response from 'effect/ai/Response'
@@ -175,7 +176,7 @@ export const toPortError = (error: AiError.AiError, timeoutMs: number): PortAiEr
     const { status } = http.response
     return new AiProviderError({
       statusCode: status,
-      message: `AI provider returned HTTP ${String(status)}: ${(http.body ?? '').slice(0, 200)}`,
+      message: `AI provider returned HTTP ${String(status)}: ${providerErrorBody(http.body ?? '')}`,
       cause: error,
     })
   }

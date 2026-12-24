@@ -5,8 +5,10 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { isAbsolute, resolve } from 'node:path'
 import { escapeHtmlAttribute } from '@/domain/kernel/sanitize/html-escaping'
+import { readFilledHtmlFile, readPageFile } from '@/infrastructure/markdown/page-files'
+import { getContentBaseDir } from '@/presentation/render/resolve/content-base-dir'
+import { WRITTEN_HTML_SOURCE_KEY } from '@/presentation/render/resolve/written-html-source'
 import type {
   ComponentReference,
   SimpleComponentReference,
@@ -39,31 +41,12 @@ import type { Component } from '@/domain/models/app/pages/components'
  *     the top level only — see `resolveCustomHtmlComponent` for why we do
  *     not honour `props.htmlSrc`.
  *
- * Path resolution: paths are resolved against `process.cwd()` (the project
- * root the CLI was invoked from), matching the convention used by the CLI
- * for loading config files.
+ * Path resolution: a path is written from the project folder, like every page
+ * file (`getContentBaseDir`), and is judged as it reads here, once filled from
+ * the page address. A path filled by a value names an HTML file only; one
+ * written in full in the config (`written-html-source.ts`) names any file of the
+ * project's content.
  */
-
-/**
- * Read a file from disk under the project root.
- *
- * Returns `undefined` on any I/O failure — the caller decides what to render
- * as the fallback. We deliberately do NOT throw: a missing custom-HTML file
- * must not 500 the entire page.
- *
- * Uses `Bun.file().text()` which is the SSR-safe primitive on the Bun
- * runtime Sovrium targets.
- */
-async function readHtmlFile(path: string): Promise<string | undefined> {
-  try {
-    const absolutePath = isAbsolute(path) ? path : resolve(process.cwd(), path)
-    const file = Bun.file(absolutePath)
-    if (!(await file.exists())) return undefined
-    return await file.text()
-  } catch {
-    return undefined
-  }
-}
 
 /**
  * Resolve `htmlSrc` for a single `customHTML` component into `content`.
@@ -80,10 +63,15 @@ async function readHtmlFile(path: string): Promise<string | undefined> {
 async function resolveCustomHtmlComponent(component: Component): Promise<Component> {
   if (component.type !== 'customHTML') return component
 
-  const { htmlSrc } = component as { htmlSrc?: string }
+  const {
+    htmlSrc,
+    [WRITTEN_HTML_SOURCE_KEY]: written,
+    ...restComponent
+  } = component as Component & { htmlSrc?: string; [WRITTEN_HTML_SOURCE_KEY]?: true }
   if (!htmlSrc) return component
 
-  const fileContent = await readHtmlFile(htmlSrc)
+  const read = written === true ? readPageFile : readFilledHtmlFile
+  const fileContent = await read(getContentBaseDir(), htmlSrc)
 
   // Build the next component:
   //   - htmlSrc takes precedence over inline `content` (per AC #009).
@@ -97,13 +85,9 @@ async function resolveCustomHtmlComponent(component: Component): Promise<Compone
       ? fileContent
       : `<!-- customHTML: failed to load ${escapedSrc} -->\n<span data-custom-html-error="true">External HTML file not available: ${escapedSrc}</span>`
 
-  // Strip htmlSrc from the top level so it does not leak as an unknown
-  // HTML attribute via the prop-builder pipeline (React would warn about
-  // `htmlsrc="..."` on the wrapper div).
-  const { htmlSrc: _omitTop, ...restComponent } = component as Component & {
-    htmlSrc?: string
-  }
-
+  // `htmlSrc` is left out so it does not leak as an unknown HTML attribute via
+  // the prop-builder pipeline (React would warn about `htmlsrc="..."` on the
+  // wrapper div).
   return {
     ...restComponent,
     content: nextContent,

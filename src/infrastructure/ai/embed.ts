@@ -8,6 +8,7 @@
 import { Effect } from 'effect'
 import { AiProviderError } from '@/application/ports/services/ai-service'
 import { egressRetrySchedule, isRetryableHttpStatus } from '@/infrastructure/egress/egress-retry'
+import { providerErrorBody } from '@/infrastructure/egress/provider-error-body'
 import { withFetchTimeout } from '@/infrastructure/egress/with-fetch-timeout'
 import type {
   AiProviderFailure as AiError,
@@ -119,7 +120,7 @@ export const embedOpenAi = (
           const body = await response.text().catch(() => '')
           throw new AiProviderError({
             statusCode: response.status,
-            message: `AI provider returned HTTP ${String(response.status)}: ${body.slice(0, 200)}`,
+            message: `AI provider returned HTTP ${String(response.status)}: ${providerErrorBody(body)}`,
           })
         }
         const payload = (await response.json()) as OpenAiEmbeddingPayload
@@ -164,7 +165,7 @@ export const embedOllama = (
           const body = await response.text().catch(() => '')
           throw new AiProviderError({
             statusCode: response.status,
-            message: `AI provider returned HTTP ${String(response.status)}: ${body.slice(0, 200)}`,
+            message: `AI provider returned HTTP ${String(response.status)}: ${providerErrorBody(body)}`,
           })
         }
         const payload = (await response.json()) as OllamaEmbeddingPayload

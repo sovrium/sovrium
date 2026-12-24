@@ -8,10 +8,15 @@
 import { type Hono } from 'hono'
 import { requestedPath } from '@/domain/kernel/url/requested-path'
 import { listFeedPaths } from '@/domain/models/app/pages/rss-feed-builder'
+import { answersOnlyLocalNames } from '@/infrastructure/process/security-posture'
+import { hostScopedCacheControl } from '@/presentation/api/runtime/host-scoped-caching'
 import { answerRenderFailure } from '@/presentation/api/runtime/render-failure-answer'
 import { resolveRequestBaseUrl } from '@/presentation/api/runtime/request-origin'
 import { queryMasksReader } from './caller-table-reader'
 import type { HonoAppConfig } from '../../../application/ports/contracts/hono-app-config'
+
+/** A feed is shareable for five minutes, unless its links name the request's host. */
+const FEED_CACHE_CONTROL = 'public, max-age=300'
 
 /**
  * Setup the RSS endpoints: `/feed.xml`, and every address a page names with
@@ -39,7 +44,9 @@ export function setupRssFeedRoute(honoApp: Readonly<Hono>, config: HonoAppConfig
           if (xml === undefined) return notFound()
           return c.body(xml, 200, {
             'Content-Type': 'application/rss+xml; charset=utf-8',
-            'Cache-Control': 'public, max-age=300',
+            'Cache-Control': hostScopedCacheControl(c, FEED_CACHE_CONTROL, {
+              answersOnlyLocalNames: answersOnlyLocalNames(),
+            }),
           })
         } catch (error) {
           return answerRenderFailure(c, error, (requestId) =>

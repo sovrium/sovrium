@@ -87,11 +87,30 @@ export const SearchIndexSchema = Schema.Literals(['public', 'session']).annotate
 })
 
 /** What a `search-input` searches. */
-export const SearchScopeSchema = Schema.Literal('page').annotate({
+export const SearchScopeSchema = Schema.Literals(['page', 'records']).annotate({
   title: 'Search Scope',
   description:
-    "What the input searches: 'page' hydrates the page-search shell against the prebuilt index and renders its own results. To narrow the data components on the page instead, leave scope out and declare publishes.",
+    "What the input searches and shows below itself: 'page' searches the app's pages (see index); 'records' searches the records of the tables it names in `tables`, and lists what it finds grouped by table, in the order of `tables`. To narrow the data components on the page instead, leave scope out and declare publishes.",
 })
+
+/** The most tables one records-scope box searches: one read per table, per query. */
+export const SEARCH_INPUT_MAX_TABLES = 10
+
+/** The tables a records-scope `search-input` searches, in the order their groups are shown. */
+export const SearchTablesSchema = Schema.Array(
+  Schema.String.pipe(
+    Schema.annotate({ description: 'The name of a table the app declares' }),
+    Schema.check(Schema.isMinLength(1))
+  )
+).pipe(
+  Schema.annotate({
+    title: 'Search Tables',
+    description:
+      "The tables a 'records' box searches, by name, and the order their result groups are shown in. Each group is headed by the table's own plural label, in the page's language. A reader sees a group only for a table she may read that holds a match she may read; a table she may not read is never shown nor named. At most 10. Required under scope: records; ignored otherwise.",
+    examples: [['guides', 'questions']],
+  }),
+  Schema.check(Schema.isMinLength(1), Schema.isMaxLength(SEARCH_INPUT_MAX_TABLES))
+)
 
 export const searchInputFields = {
   ...coreFields,
@@ -112,6 +131,8 @@ export const searchInputFields = {
   publishes: Schema.optional(SharedFilterParamPublisherSchema),
   /** Which pages a page-scope box searches. Read under `scope: page`; omitted means `public`. */
   index: Schema.optional(SearchIndexSchema),
+  /** Which tables a records-scope box searches, in group order. Required under `scope: records`. */
+  tables: Schema.optional(SearchTablesSchema),
   /** Placeholder text. Also readable from `props.placeholder`. */
   placeholder: Schema.optional(
     Schema.String.annotate({

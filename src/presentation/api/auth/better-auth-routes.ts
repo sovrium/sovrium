@@ -7,6 +7,7 @@
 
 import { type Hono } from 'hono'
 import { claimFor, claimsDomains } from '@/domain/models/app/auth/domains-service'
+import { resolveRequireEmailVerification } from '@/domain/models/app/auth/sign-up-service'
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import { chainAccessRequestRoutes } from './access-request-routes'
 import { chainAccountListRoutes } from './account-lists-routes'
@@ -45,6 +46,17 @@ import type { App } from '@/domain/models/app'
 import type { createAuthInstance } from '@/infrastructure/auth/better-auth/auth'
 import type { createEmailHandlers } from '@/infrastructure/auth/better-auth/email-handlers'
 import type { AuthRuntime } from '@/infrastructure/auth/better-auth/server-runtime'
+
+/**
+ * Which sign-ups mail the address they name, and so draw on its send budget:
+ * every one where the app verifies addresses (a new address gets its
+ * verification link, a registered one the notice that someone tried), else a
+ * claimed domain's (a link to choose a password). `undefined`: none.
+ */
+const signUpDrawsOnSendBudget = (auth: App['auth']): ((address: string) => boolean) | undefined => {
+  if (resolveRequireEmailVerification(auth)) return () => true
+  return claimsDomains(auth) ? (address) => claimFor(auth, address) !== undefined : undefined
+}
 
 /**
  * RFC 7662 token introspection, held to the token's connection.
@@ -192,7 +204,7 @@ export function setupAuthRoutes(
   const appWithAuthRateLimit = applyMetadataClientBudgetMiddleware(
     applyAuthAddressBudgetMiddleware(
       applyAuthRateLimitMiddleware(appWithAdminRateLimit),
-      claimsDomains(app?.auth) ? (address) => claimFor(app?.auth, address) !== undefined : undefined
+      signUpDrawsOnSendBudget(app?.auth)
     )
   )
 

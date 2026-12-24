@@ -29,7 +29,7 @@ import {
 import { getBaseTableName } from '@/infrastructure/database/lookup/lookup-view-generators'
 import { type RawSqlRunner } from '@/infrastructure/database/sql/dialect-execute'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
-import { liveUniqueIndexName } from '@/infrastructure/database/sql/sql-key-constraints'
+import { isLiveUniqueIndexName } from '@/infrastructure/database/sql/sql-shared-unique-names'
 import { languageValueSqlOn } from '@/infrastructure/database/sql/translatable-value-sql'
 import { databaseTableName, tableIdentifier } from '../statement/validation'
 import type { Dialect } from '@/infrastructure/database/drizzle/layer'
@@ -77,7 +77,7 @@ const targetOf = (dialect: Dialect, row: Record<string, unknown>): UniqueTarget 
   const rel = String(row['rel'])
   const { col } = row
   if (typeof col === 'string') {
-    return name === liveUniqueIndexName(rel, col)
+    return isLiveUniqueIndexName(name, rel, col)
       ? { value: (alias) => sql`${sql.identifier(alias)}.${sql.identifier(col)}`, label: col }
       : undefined
   }

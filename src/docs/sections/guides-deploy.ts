@@ -29,7 +29,7 @@ export const section = defineSection({
       slug: 'deploy-docker',
       title: 'Deploy Sovrium with Docker',
       description:
-        'Run a Sovrium app as a Docker container — the image, the secrets, and the volume that makes state persist.',
+        'Run a Sovrium app as a Docker container: the image, the secrets, and the volume that makes state persist.',
       keywords: [
         'sovrium',
         'deploy docker',

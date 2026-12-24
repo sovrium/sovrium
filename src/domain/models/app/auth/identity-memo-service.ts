@@ -19,9 +19,13 @@
  *  - the session has not expired and is not due for the refresh the auth
  *    library would make, which changes with time, not with a write;
  *  - the session was not opened through a single sign-on provider, whose
- *    standing is judged by the provider settings where the library reads it.
+ *    standing is judged by the provider settings where the library reads it;
+ *  - the session is not the desktop app's, which signs someone in only while
+ *    the process that made it serves the desktop app: the library's read
+ *    judges that on every request, so such a session is never answered here.
  */
 
+import { DESKTOP_SIGN_IN_METHOD } from './passkeys-service'
 import { ssoProviderOfSession } from './session-limits-service'
 
 /** How long anything learned about a reader may be used, whatever else holds. */
@@ -79,7 +83,27 @@ export const rememberedIdentityStands = (
   now - remembered.rememberedAt >= 0 &&
   current.expiresAt > now &&
   !sessionRefreshDue(current.expiresAt, window, now) &&
-  ssoProviderOfSession(current) === undefined
+  ssoProviderOfSession(current) === undefined &&
+  current.signInMethod !== DESKTOP_SIGN_IN_METHOD
+
+/**
+ * The moment (epoch milliseconds, exclusive) until which what was learned for
+ * `remembered`, standing for `current` now, keeps standing while the stamp does
+ * not move: the first of its ceiling, the session's expiry and the refresh the
+ * auth library would make. Only time moves it; a write moves the stamp.
+ */
+export const rememberedIdentityStandsUntil = (
+  remembered: Pick<RememberedIdentity, 'rememberedAt'>,
+  current: Pick<CurrentSession, 'expiresAt'>,
+  window: RefreshWindow
+): number =>
+  Math.min(
+    remembered.rememberedAt + IDENTITY_MEMO_CEILING_MS,
+    current.expiresAt,
+    window.refreshes
+      ? current.expiresAt - window.expiresInSeconds * 1000 + window.updateAgeSeconds * 1000
+      : Number.POSITIVE_INFINITY
+  )
 
 /** A session cookie as the auth library reads it: the signed value, and the token it signs. */
 export interface SessionCredential {

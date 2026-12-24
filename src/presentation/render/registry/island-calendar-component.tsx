@@ -5,13 +5,17 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { computePartButtonClasses } from '@/presentation/design/button-variant-classes'
 import { computeCalendarToolbarClasses } from '@/presentation/design/calendar-default-classes'
 import { declaredCalendarPartClasses } from '@/presentation/design/calendar-part-class-resolution'
+import { computeToggleGroupClasses } from '@/presentation/design/toggle-default-classes'
+import { engineDrawnClasses } from '@/presentation/render/props/engine-drawn-classes'
 import { hostClassName, namedHost } from '@/presentation/render/registry/island-host-attributes'
 import { calendarDayFloorAttributes } from './calendar-day-floor'
 import { islandLoadingLabel, islandUiStrings } from './island-loading-label'
 import { islandFallback, specimenEmpty } from './specimen-island-states'
 import type { ComponentRenderer } from './component-dispatch-config'
+import type { Design } from '@/domain/models/app/design'
 import type { PartClassMap } from '@/domain/models/app/design/component-parts'
 import type { ReactElement } from 'react'
 
@@ -23,10 +27,11 @@ import type { ReactElement } from 'react'
  */
 function extractCalendarProps(
   elementProps: Record<string, unknown>,
-  parts: PartClassMap | undefined
+  parts: PartClassMap | undefined,
+  design: Design | undefined
 ): Record<string, unknown> {
   return {
-    ...declaredCalendarPartClasses(parts),
+    ...calendarClassesOf(parts, design),
     dataSource: elementProps.dataSource,
     dateField: elementProps.dateField,
     endDateField: elementProps.endDateField,
@@ -47,6 +52,33 @@ function extractCalendarProps(
     // The channel the calendar publishes the event a reader selects on.
     publishes: elementProps.publishes,
   }
+}
+
+/** The buttons and the toggle group the toolbar draws, each styled by its type's entry. */
+const TOOLBAR_PRIMITIVES = {
+  arrow: {
+    type: 'button',
+    variant: 'outline',
+    recipe: computePartButtonClasses({ variant: 'outline', size: 'icon-sm' }),
+  },
+  today: {
+    type: 'button',
+    variant: 'outline',
+    recipe: computePartButtonClasses({ variant: 'outline', size: 'sm' }),
+  },
+  viewGroup: { type: 'toggle-group', recipe: computeToggleGroupClasses() },
+} as const
+
+/** The calendar's part classes, and its toolbar's primitives', under one payload key. */
+const calendarClassesOf = (
+  parts: PartClassMap | undefined,
+  design: Design | undefined
+): { readonly calendarClasses?: Readonly<Record<string, string>> } => {
+  const classes = {
+    ...declaredCalendarPartClasses(parts).calendarClasses,
+    ...engineDrawnClasses(design, TOOLBAR_PRIMITIVES),
+  }
+  return Object.keys(classes).length === 0 ? {} : { calendarClasses: classes }
 }
 
 /** One pulsing bone of the skeleton: shadcn/ui's `Skeleton`. */
@@ -127,12 +159,13 @@ const calendarView = (defaultView: unknown): string =>
 export const islandCalendarComponent: ComponentRenderer = ({
   elementProps,
   designStyles,
+  design,
   currentLang,
   languages,
 }) => {
   const loading = islandLoadingLabel('calendar.loading', currentLang, languages)
   const islandProps = {
-    ...extractCalendarProps(elementProps, designStyles?.parts),
+    ...extractCalendarProps(elementProps, designStyles?.parts, design),
     uiStrings: islandUiStrings('calendar', currentLang, languages),
   }
   const propsJson = JSON.stringify(islandProps)

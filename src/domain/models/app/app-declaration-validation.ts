@@ -28,6 +28,7 @@ import { validateAllLinkRules } from './links/links-validation'
 import { validateAllQrCodePayloads } from './links/qr-code-validation'
 import { validateDomainClaimLanding } from './pages/claim-landing-validation'
 import { validateAllComboboxChips } from './pages/combobox-chips-validation'
+import { validateAllDefaultValueLists } from './pages/default-value-list-validation'
 import { validatePageAddresses } from './pages/localized-path-validation'
 import { validateAllPageAccessGroups } from './pages/page-access-validation'
 import { validateAllSelectEmptyOptions } from './pages/select-empty-option-validation'
@@ -111,7 +112,8 @@ const validateSelectDeclarations = (
   app: Parameters<typeof validateAllSelectOptionSources>[0] &
     Parameters<typeof validateAllNativeSelects>[0] &
     Parameters<typeof validateAllSelectEmptyOptions>[0] &
-    Parameters<typeof validateAllComboboxChips>[0]
+    Parameters<typeof validateAllComboboxChips>[0] &
+    Parameters<typeof validateAllDefaultValueLists>[0]
 ): true | string => {
   const optionSourceError = validateAllSelectOptionSources(app)
   if (optionSourceError !== true) return optionSourceError
@@ -119,7 +121,9 @@ const validateSelectDeclarations = (
   if (nativeError !== true) return nativeError
   const emptyOptionError = validateAllSelectEmptyOptions(app)
   if (emptyOptionError !== true) return emptyOptionError
-  return validateAllComboboxChips(app)
+  const chipsError = validateAllComboboxChips(app)
+  if (chipsError !== true) return chipsError
+  return validateAllDefaultValueLists(app)
 }
 
 /**

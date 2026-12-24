@@ -42,6 +42,7 @@ axes:
       cli: The sovrium command-line interface
       design: The design key of an app (tokens, fonts, appearance)
       design-system: The shipped component library and its exports
+      desktop: The free desktop app (its window, chat editor and app pane)
       ecoconception: Opt-in low-footprint operating posture
       footprint: Measured resource and carbon footprint reporting
       forms: Public forms, submissions and their notifications
@@ -57,13 +58,11 @@ axes:
       templates: The starter apps that sovrium init scaffolds
       theming: Themes, light and dark mode
       user-management: Users, roles, groups and invitations
-      desktop: The free desktop app
       docs: The manual shipped in the binary and sovrium docs
       toolchain: Build, release, packaging and repository tooling
     # Values with no directory of their own in the specification suite. Each
     # says why it is a domain anyway.
     extras:
-      desktop: The desktop shell is tested by its own build workflow, not by the specification suite.
       docs: The manual is held by documentation gates rather than by behaviour specs.
       toolchain: Build, release and repository tooling are proved by their own gates, not by app behaviour.
     # Directories of the specification suite that are test harness, not product

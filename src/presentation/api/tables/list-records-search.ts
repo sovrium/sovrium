@@ -5,24 +5,14 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { Effect } from 'effect'
 import {
-  filterReadableFields,
-  maskedFieldNamesFor,
-} from '@/domain/models/app/tables/field-read-filter-service'
-import { searchTermColumnsOf } from '@/domain/models/app/tables/page-search-service'
-import {
-  EVERY_LANGUAGE,
-  translatableFieldNamesOf,
-  translatedCondition,
-} from '@/domain/models/app/tables/translatable-query-service'
-import {
-  WORD_SEARCH_OPERATOR,
-  wordSearchFields,
-  wordSearchValue,
-} from '@/domain/models/app/tables/word-search-service'
-import type { FilterStructure } from './row-level-read-helpers'
+  exactSearchCondition,
+  readableSearchColumns,
+  typoSearchCondition,
+} from '@/domain/models/app/tables/record-search-filter-service'
+import type { FilterNode, FilterStructure } from './row-level-read-helpers'
 import type { App, Table } from '@/domain/models/app'
-import type { PermissionCaller } from '@/domain/models/app/auth/permission-evaluation'
 import type { Context } from 'hono'
 
 /**
@@ -42,21 +32,6 @@ import type { Context } from 'hono'
  * targets too (`SEARCH_TERM_FIELD_TYPES`), so both answer the same rows.
  */
 
-/** The `columns` this caller may read, in their given order. */
-const readableColumns = (
-  app: App,
-  tableName: string,
-  caller: PermissionCaller,
-  columns: readonly string[]
-): readonly string[] => {
-  if (columns.length === 0) return []
-  const probe = Object.fromEntries(columns.map((name) => [name, '']))
-  const readable = filterReadableFields({ app, tableName, caller, record: probe })
-  // A field she reads masked is never searched by its stored text for her.
-  const masked = maskedFieldNamesFor(app, tableName, [caller])
-  return columns.filter((name) => name in readable && !masked.has(name))
-}
-
 export interface SearchFilterInput {
   readonly c: Context
   readonly app: App
@@ -65,6 +40,11 @@ export interface SearchFilterInput {
   /** The caller's groups: a field read grant may name a group. */
   readonly userGroups: readonly string[]
   readonly table: Table | undefined
+  /**
+   * The second try of a search that found nothing: one typo tolerated per word
+   * (`typoSearchCondition`). Absent, the exact search.
+   */
+  readonly secondTry?: boolean
 }
 
 /**
@@ -114,28 +94,54 @@ export const buildSearchFilter = (
   const caller = { role: userRole, groups: input.userGroups }
   const visible = (columns: readonly string[]): readonly string[] =>
     shown === undefined
-      ? readableColumns(app, tableName, caller, columns)
+      ? readableSearchColumns(app, tableName, caller, columns)
       : columns.filter((name) => shown.has(name))
-  const declared = wordSearchFields(table)
-  if (table !== undefined && declared.length > 0) {
-    // A table declaring `fullTextSearch` fields is searched by word on those
-    // fields only: OR-ing the substring scan of the others back in
-    // would turn every query into the full scan the index exists to remove.
-    const value = wordSearchValue(table, term)
-    return {
-      and: [
-        {
-          or: visible(declared).map((field) => ({ field, operator: WORD_SEARCH_OPERATOR, value })),
-        },
-      ],
-    }
-  }
-  const columns = visible(searchTermColumnsOf(table))
-  // A translatable field is searched in every language it holds.
-  const translatable = translatableFieldNamesOf(app, tableName)
-  const condition = (field: string) =>
-    translatable.has(field)
-      ? translatedCondition(field, { operator: 'contains', value: term }, EVERY_LANGUAGE)
-      : { field, operator: 'contains', value: term }
-  return { and: [{ or: columns.map(condition) }] }
+  if (table === undefined) return { and: [{ or: [] }] }
+  const search = { app, table, term, visible }
+  const condition =
+    input.secondTry === true ? typoSearchCondition(search) : exactSearchCondition(search)
+  return condition === undefined ? undefined : { and: [condition as FilterNode] }
 }
+
+/**
+ * Whether a list answer with no record earns a search's second try: it was a
+ * search, and its term and table allow one. The second try is one more list
+ * read, made only then: a search that found something costs nothing more.
+ */
+export const earnsSecondTry = (input: SearchFilterInput, total: number): boolean => {
+  if (total !== 0 || input.table === undefined) return false
+  const term = readSearchTerm(input.c)
+  if (term === undefined) return false
+  return (
+    typoSearchCondition({
+      app: input.app,
+      table: input.table,
+      term,
+      visible: (columns) => columns,
+    }) !== undefined
+  )
+}
+
+/**
+ * `first`, the exact search's answer, or — when it holds no record and earns a
+ * second try — the answer of the same list read under the second try's filter
+ * (`retried`, the request prepared again with one typo tolerated per word).
+ */
+export const withSecondTry = <
+  A extends { readonly pagination?: { readonly total?: number } },
+  E,
+  R,
+>(
+  first: Effect.Effect<A, E, R>,
+  retry: {
+    readonly searching: SearchFilterInput
+    readonly read: (filter: FilterStructure) => Effect.Effect<A, E, R>
+    readonly retried: () => { readonly type: string; readonly finalFilter?: FilterStructure }
+  }
+): Effect.Effect<A, E, R> =>
+  Effect.flatMap(first, (answer) => {
+    if (!earnsSecondTry(retry.searching, answer.pagination?.total ?? -1))
+      return Effect.succeed(answer)
+    const again = retry.retried()
+    return again.type === 'ready' ? retry.read(again.finalFilter) : Effect.succeed(answer)
+  })

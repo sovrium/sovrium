@@ -11,7 +11,10 @@
  * [internal ref] D4 enumerates what this surface holds rather than describing it,
  * because a described scope drifts toward the next plausible field: the project
  * to open, the project folder, the port, the "connect your AI" instructions,
- * undo, reset-to-template, and the log view. That list is the whole of this
+ * undo, reset-to-template, and the log view; [internal ref] D1 adds the open app's
+ * switch over what it does on this computer, D5 its folders, and W5 its quick
+ * actions (which of its hand-started actions sit in Sovrium's menu, and one
+ * keyboard shortcut). That list is the whole of this
  * file, and adding to it is an ADR decision rather than a UI one.
  *
  * What it does NOT hold is anything from the app's own config — no table, no
@@ -63,7 +66,10 @@ import {
   project as projectCopy,
 } from '../copy'
 import { copyText, h, render } from '../dom'
+import { computerAccessPanel } from './computer-access'
+import { computerFoldersPanel } from './computer-folders'
 import { engineIsDown, engineVerdict } from './engine-verdict'
+import { quickActionsPanel } from './quick-actions'
 
 type Tab = 'project' | 'ai' | 'logs' | 'advanced'
 
@@ -261,6 +267,11 @@ const projectTab = (context: SettingsContext, payload: StatePayload): HTMLElemen
             )
       )
     ),
+    // The app's own switch sits with the app, ahead of the settings that hold
+    // for every project on this machine.
+    computerAccessPanel({ payload, setNotice: context.setNotice, refresh: context.refresh }),
+    computerFoldersPanel({ payload, setNotice: context.setNotice, refresh: context.refresh }),
+    quickActionsPanel({ payload, setNotice: context.setNotice, refresh: context.refresh }),
     h(
       'section',
       { class: 'panel' },

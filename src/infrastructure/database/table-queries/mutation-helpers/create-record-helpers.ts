@@ -135,7 +135,8 @@ export function buildInsertClauses(
  *     `rowid`: within this write transaction SQLite serializes writers and the
  *     rowid grows, so the just-inserted base row is the last one — for an
  *     integer key the rowid IS the id, and a text key's random value has no
- *     order of its own.
+ *     order of its own. That id and the row of the view are read in ONE
+ *     statement.
  *
  * Returns `undefined` when the id cannot be resolved so the caller falls back
  * to the raw `RETURNING *` row (no regression for the plain-table path, which
@@ -145,11 +146,21 @@ async function resolveViewBackedInsertRow(
   { tx, dialect: { kind: dialect } }: TransactionOn,
   tableName: string
 ): Promise<Record<string, unknown> | undefined> {
-  const idQuery =
-    dialect === 'postgres'
-      ? sql`SELECT current_setting(${INSERTED_ID_SETTING}, true) AS id`
-      : sql`SELECT id FROM ${tableIdentifier(getBaseTableName(tableName))} ORDER BY rowid DESC LIMIT 1`
-  const idRows = await executeRawOn(dialect, tx, idQuery)
+  if (dialect === 'sqlite') {
+    // One read: the row of the view whose id is the last base row's.
+    const lastInserted = sql`SELECT id FROM ${tableIdentifier(getBaseTableName(tableName))} ORDER BY rowid DESC LIMIT 1`
+    const rows = await executeRawOn(
+      dialect,
+      tx,
+      sql`SELECT * FROM ${tableIdentifier(tableName)} WHERE id = (${lastInserted}) LIMIT 1`
+    )
+    return rows[0]
+  }
+  const idRows = await executeRawOn(
+    dialect,
+    tx,
+    sql`SELECT current_setting(${INSERTED_ID_SETTING}, true) AS id`
+  )
   const newId = idRows[0]?.id
   // A custom setting once set in a session reads `''`, not NULL, outside the transaction that set it.
   if (newId === null || newId === undefined || newId === '') return undefined
@@ -167,7 +178,14 @@ async function resolveViewBackedInsertRow(
  * The alias holds a dot, which no stored column name can (a column name is
  * `[a-z0-9_]` only), so it never shadows a field of the table.
  */
-const INSERTED_ID_COLUMN = INSERTED_ID_SETTING
+export const INSERTED_ID_COLUMN = INSERTED_ID_SETTING
+
+/**
+ * PostgreSQL's `RETURNING` for an INSERT, single or multi-row: every column,
+ * and the id the view trigger recorded as {@link INSERTED_ID_COLUMN}, evaluated
+ * per row after the trigger ran (on a plain table, a stale or empty value).
+ */
+export const POSTGRES_INSERT_RETURNING = sql`*, current_setting(${INSERTED_ID_SETTING}, true) AS ${sql.identifier(INSERTED_ID_COLUMN)}`
 
 /**
  * PostgreSQL: the row a view-backed insert created, read back from the view.
@@ -219,11 +237,7 @@ export async function insertAndResolveRow(
       ? sql`DEFAULT VALUES`
       : sql`(${columnsClause}) VALUES (${valuesClause})`
   const isPostgres = dialect.kind !== 'sqlite'
-  // Evaluated per row after the view's trigger ran, so it reads the id that
-  // trigger recorded — or a stale or empty value on a plain table.
-  const returning = isPostgres
-    ? sql`*, current_setting(${INSERTED_ID_SETTING}, true) AS ${sql.identifier(INSERTED_ID_COLUMN)}`
-    : sql`*`
+  const returning = isPostgres ? POSTGRES_INSERT_RETURNING : sql`*`
   const insertResult = await executeRawOn(
     dialect.kind,
     tx,

@@ -50,13 +50,17 @@ const idValue = (recordId: string): string | number =>
 async function fetchLinked(
   section: LinkedFromSection,
   recordId: string,
-  limit: number
+  limit: number,
+  signal: AbortSignal
 ): Promise<{ readonly rows: readonly Row[]; readonly total: number }> {
   const condition = { field: section.field, operator: 'equals', value: idValue(recordId) }
-  const res = await records.api.tables[':tableId'].records.$get({
-    param: { tableId: encodeURIComponent(section.table) },
-    query: { limit: String(limit), filter: JSON.stringify({ and: [condition] }) },
-  })
+  const res = await records.api.tables[':tableId'].records.$get(
+    {
+      param: { tableId: encodeURIComponent(section.table) },
+      query: { limit: String(limit), filter: JSON.stringify({ and: [condition] }) },
+    },
+    { init: { signal } }
+  )
   if (!res.ok) return { rows: [], total: 0 }
   const body = (await res.json()) as {
     readonly records?: readonly (Row & { readonly fields?: Row })[]
@@ -82,7 +86,7 @@ function LinkedSection({
     queryKey: ['record-drawer', 'linked-from', section.table, section.field, recordId],
     // A count and a first few: read again after a write of the linking table.
     meta: { reads: [section.table], class: 'derived' },
-    queryFn: () => fetchLinked(section, recordId, limit),
+    queryFn: ({ signal }) => fetchLinked(section, recordId, limit, signal),
     retry: false,
     refetchOnWindowFocus: false,
   })

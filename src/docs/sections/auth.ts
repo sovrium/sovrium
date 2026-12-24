@@ -26,12 +26,9 @@ import authSocialOauthBody from '@/domain/models/app/auth/auth-social-oauth.docs
 import authStrategiesBody from '@/domain/models/app/auth/auth-strategies.docs.md' with { type: 'file' }
 import authTwoFactorPagesBody from '@/domain/models/app/auth/auth-two-factor-pages.docs.md' with { type: 'file' }
 import authTwoFactorBody from '@/domain/models/app/auth/auth-two-factor.docs.md' with { type: 'file' }
-import {
-  AnonymousStrategySchema,
-  PhoneStrategySchema,
-  WalletStrategySchema,
-} from '@/domain/models/app/auth/strategies/strategy'
+import { PhoneStrategySchema } from '@/domain/models/app/auth/strategies/strategy'
 import { enterpriseArticles } from './auth-enterprise'
+import { signInArticles } from './auth-sign-in'
 import { defineArticle, defineSection } from './define'
 
 export const auth = defineSection({
@@ -81,18 +78,14 @@ export const auth = defineSection({
       order: 7010,
       sidebarLabel: 'Strategies Overview',
       body: authStrategiesBody,
-      documents: [AuthStrategySchema, AnonymousStrategySchema],
-      stories: [
-        'US-AUTH-AUTH-STRATEGIES',
-        'US-AUTH-SECURITY-ENFORCEMENT',
-        'US-AUTH-ANONYMOUS-SIGN-IN',
-      ],
+      documents: [AuthStrategySchema],
+      stories: ['US-AUTH-AUTH-STRATEGIES', 'US-AUTH-SECURITY-ENFORCEMENT'],
     }),
     defineArticle({
       slug: 'auth-email-password',
       title: 'Email & Password',
       description:
-        'The emailAndPassword strategy — password length, email verification, automatic sign-in after sign-up, and refusing passwords found in a breach list.',
+        'The emailAndPassword strategy: password length, email verification, automatic sign-in after sign-up, and refusing passwords found in a breach list.',
       keywords: [
         'sovrium',
         'emailAndPassword',
@@ -118,7 +111,7 @@ export const auth = defineSection({
       slug: 'auth-passwordless',
       title: 'Magic Link & Email OTP',
       description:
-        'The two passwordless flows — the magicLink strategy with its expiry, and email-OTP, which is enabled by defining a template rather than by a strategy entry.',
+        'The two passwordless flows: the magicLink strategy with its expiry, and email-OTP, which is enabled by defining a template rather than by a strategy entry.',
       keywords: [
         'sovrium',
         'magic link',
@@ -155,14 +148,14 @@ export const auth = defineSection({
       order: 7015,
       sidebarLabel: 'Phone & Wallet',
       body: authPhoneWalletBody,
-      documents: [PhoneStrategySchema, WalletStrategySchema],
-      stories: ['US-AUTH-PHONE-SIGN-IN', 'US-AUTH-WALLET-SIGN-IN'],
+      documents: [PhoneStrategySchema],
+      stories: ['US-AUTH-PHONE-SIGN-IN'],
     }),
     defineArticle({
       slug: 'auth-social-oauth',
       title: 'Social & OAuth Providers',
       description:
-        'The oauth strategy — nineteen social sign-in providers, what each says about an address, where their credentials live, and how callbacks are derived.',
+        'The oauth strategy: nineteen social sign-in providers, what each says about an address, where their credentials live, and how callbacks are derived.',
       keywords: [
         'sovrium',
         'oauth strategy',
@@ -232,7 +225,7 @@ export const auth = defineSection({
       slug: 'auth-email-templates',
       title: 'Email Templates',
       description:
-        'Customize the subject and body of every authentication email — the eight templates, their $variable substitutions, and the one whose presence enables a flow.',
+        'Customize the subject and body of every authentication email: the eight templates, their $variable substitutions, and the one whose presence enables a flow.',
       keywords: [
         'sovrium',
         'emailTemplates',
@@ -296,6 +289,7 @@ export const auth = defineSection({
       documents: [],
       stories: [],
     }),
+    ...signInArticles,
     ...enterpriseArticles,
   ],
 })

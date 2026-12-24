@@ -12,7 +12,8 @@ import {
   computeKpiValueClasses,
   KPI_HEADER_CLASSES,
 } from '@/presentation/design/kpi-default-classes'
-import { hostClassName, namedHost } from '@/presentation/render/registry/island-host-attributes'
+import { mergeCardSurface } from '@/presentation/render/registry/interactive-prestyle-builders'
+import { authoredClassName, namedHost } from '@/presentation/render/registry/island-host-attributes'
 import { READ_WITHHELD_MARKER } from '@/presentation/render/resolve/withheld-component'
 import type { ReactElement } from 'react'
 
@@ -35,7 +36,7 @@ export function withheldKpiCard(elementProps: Record<string, unknown>): ReactEle
       data-kpi-state="withheld"
       data-testid={elementProps['data-testid'] as string | undefined}
       {...CARD_SLOT_ATTRIBUTES}
-      className={hostClassName(elementProps, computeKpiCardClasses())}
+      className={mergeCardSurface(computeKpiCardClasses(), authoredClassName(elementProps))}
     >
       <div
         data-slot="card-header"

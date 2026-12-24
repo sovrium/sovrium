@@ -56,6 +56,7 @@ import {
   validateDataSourcePrereqs,
   withShareGroups,
 } from './read-plan-gates'
+import { withRecordSearchTables } from './record-search-box-tables'
 import { bindRouteParams } from './route-param-binding'
 import { stampRowsForReader } from './row-caller-stamp'
 import { withSsoProviders } from './sso-provider-stamp'
@@ -100,7 +101,9 @@ async function resolveComponent(
   // `:placeholder` (`system.param`) and any `$param.<name>` filter value —
   // BEFORE the island short-circuit below serialises `dataSource` for the
   // client, which would otherwise hand the island a literal `:group`.
-  const bound = bindAuthSource(item as Component, app, session, db.viewerIdentity)
+  // A records search box names only the tables the search answers this reader.
+  const searched = withRecordSearchTables(item as Component, { ...ctx, ...db })
+  const bound = bindAuthSource(searched, app, session, db.viewerIdentity)
   // A reader outside the table's export audience copies and prints nothing of it.
   // A card template's bound components answer the read gate before its island is stamped.
   const component = withGatedTemplateLists(
@@ -362,6 +365,8 @@ export async function resolvePageDataSources(
   // Account lists and account forms are bound (or withheld) at every depth
   // before any island stamp serialises a binding for the browser.
   const accountBound = bindAuthSourcesInTree(components, app, ctx.session, ctx.db.viewerIdentity)
+  // Every read a component makes takes its place in the page request's one read
+  // width, at the read itself (`withReadsInTurn`, `page/page-data-reader.ts`), never here.
   const resolvedComponents = await Promise.all(
     accountBound.map((item) => resolveComponent(item, componentCtx))
   )

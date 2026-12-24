@@ -50,15 +50,35 @@ export function useRemoteChange(table: string | undefined, id: unknown): boolean
   return table !== undefined && remote.marked.has(remoteKey(table, id))
 }
 
-/** A row's marks while its save is unanswered: its attributes and its word. */
-export function useRowWriteMarks(table: string | undefined, id: unknown) {
+/** What the grid says of an auto-saved cell edit: where its save status says « Saving… », and the row edited. */
+interface SavingSaid {
+  readonly autoSave?: { readonly savingSaid?: 'cell' | 'table' | undefined } | undefined
+  readonly editingCell?: { readonly rowId: string | number } | undefined
+}
+
+/**
+ * Whether an auto-saved table's save status says « Saving… » for the row
+ * `id`: for the whole table, or in the cell being edited on that row.
+ */
+const statusSaysSaving = (said: SavingSaid | undefined, id: unknown): boolean => {
+  const where = said?.autoSave?.savingSaid
+  const edited = String(said?.editingCell?.rowId) === String(id)
+  return where === 'table' || (where === 'cell' && edited)
+}
+
+/**
+ * A row's marks while its save is unanswered: its attributes and its word.
+ * The row stays busy while an auto-saved table's save status speaks for it,
+ * but draws no word of its own then: one save, one « Saving… ».
+ */
+export function useRowWriteMarks(table: string | undefined, id: unknown, said?: SavingSaid) {
   const pending = usePendingRecord(table, id)
   // Someone else's change, marked a moment and silent for assistive technology.
   const remote = useRemoteChange(table, id) ? ({ 'data-remote-change': 'true' } as const) : {}
   return pending
     ? {
         attrs: { 'aria-busy': true, 'data-pending': 'true', ...remote } as const,
-        word: writeWord('write.saving'),
+        word: statusSaysSaving(said, id) ? undefined : writeWord('write.saving'),
       }
     : { attrs: remote, word: undefined }
 }

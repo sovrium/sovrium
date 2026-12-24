@@ -30,12 +30,14 @@ import { join } from 'node:path'
 import { Effect, Layer } from 'effect'
 import { SeedResetError } from '@/application/ports/repositories/seed/seed-reset-repository'
 import { readResetHostAdmins, resetAppData } from '@/application/use-cases/seed/reset-app-data'
+import { withSeedComments } from '@/application/use-cases/seed/seed-comments-plan'
 import { seedTablesOf } from '@/application/use-cases/seed/seed-config'
 import { buildSeedPlan } from '@/application/use-cases/seed/seed-plan'
 import { resolveProjectRoot } from '@/cli/commands/option-parsing'
 import { writeRun } from '@/cli/commands/seed'
 import { resolvePasswordPolicy } from '@/domain/models/app/auth/password-policy'
 import { parseSovriumDevClock } from '@/domain/models/process-env/dev-clock'
+import { instanceZoneId } from '@/domain/models/process-env/timezone'
 import { pinRunAtToDay, withholdInvitationLinks } from '@/domain/models/seed'
 import { seedPasswordRefusals } from '@/domain/models/seed/seed-password-policy'
 import { DatabaseUnownedLive } from '@/infrastructure/database/drizzle/layer'
@@ -85,7 +87,7 @@ const seedDirOf = async (configPath: string | undefined): Promise<string | undef
 /** What the folder holds: nothing at all when there is no folder. */
 const loadFolder = async (seedDir: string | undefined) => {
   if (seedDir === undefined) {
-    return { files: [], accounts: [] as readonly SeedAccount[], accountsFile: false }
+    return { files: [], accounts: [] as readonly SeedAccount[], comments: [], accountsFile: false }
   }
   const loaded = await loadSeedFiles(seedDir, true)
   return loaded.ok ? loaded : refusal(`seed files could not be read:\n${indent(loaded.errors)}`)
@@ -187,14 +189,20 @@ const planOf = (
   folder: Awaited<ReturnType<typeof loadFolder>>,
   request: AppSelfSeedRequest
 ): SeedPlan => {
-  const planned = buildSeedPlan({
-    app,
-    files: folder.files,
-    mode: request.mode === 'reset' ? 'replace' : request.mode,
-    requestedTables: request.tables ?? [],
-    runAt: runAtOf(request.today),
-    createdAt: parseSovriumDevClock(Bun.env),
-  })
+  const runAt = runAtOf(request.today)
+  const planned = withSeedComments(
+    buildSeedPlan({
+      app,
+      files: folder.files,
+      mode: request.mode === 'reset' ? 'replace' : request.mode,
+      requestedTables: request.tables ?? [],
+      runAt,
+      zone: instanceZoneId(Bun.env),
+      createdAt: parseSovriumDevClock(Bun.env),
+    }),
+    folder.comments,
+    runAt
+  )
   return planned.ok ? planned.plan : refusal(`seed data was refused:\n${indent(planned.errors)}`)
 }
 

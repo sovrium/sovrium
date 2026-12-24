@@ -5,7 +5,11 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { hasSessionCookie } from '@/domain/models/app/auth/session-cookie'
+import {
+  carriesCredentialHeader,
+  carriesOneSessionCookieOnly,
+  hasSessionCookie,
+} from '@/domain/models/app/auth/session-cookie'
 import type { Context } from 'hono'
 
 /**
@@ -21,18 +25,25 @@ import type { Context } from 'hono'
  * `advanced.cookiePrefix` to (`session-cookie.ts`), so the name the server
  * sets and the name recognised here cannot drift apart.
  *
- * ONE predicate for two decisions that must agree: `authMiddleware` skips the
- * lookup when it is false, and the per-address ceiling counts a page, `.md`
- * twin or console request only when it is true — the requests that can cause
- * a lookup are exactly the ones counted.
+ * ONE predicate ({@link carriesCredentialHeader}) for decisions that must
+ * agree: `authMiddleware` skips the lookup when it is false, the per-address
+ * ceiling counts a page, `.md` twin or console request only when it is true —
+ * the requests that can cause a lookup are exactly the ones counted — and the
+ * instance's admission ranks a request carrying none with page loads.
  */
 
 const present = (value: string | undefined): boolean => (value ?? '') !== ''
 
 export const carriesCredential = (c: Context): boolean =>
-  hasSessionCookie(c.req.header('cookie')) ||
-  present(c.req.header('authorization')) ||
-  present(c.req.header('x-api-key'))
+  carriesCredentialHeader((name) => c.req.header(name))
+
+/**
+ * Whether the request is carried by ONE session cookie and nothing else: a
+ * person's browser, never a key, a bearer token or a request carrying two
+ * session cookies ({@link carriesOneSessionCookieOnly}).
+ */
+export const presentsOneSessionCookieOnly = (c: Context): boolean =>
+  carriesOneSessionCookieOnly((name) => c.req.header(name))
 
 /**
  * Whether the request's ONLY credential is an API key: an `x-api-key`, and

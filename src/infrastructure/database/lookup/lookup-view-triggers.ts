@@ -6,6 +6,10 @@
  */
 
 import { quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
+import {
+  declaresEngineDate,
+  isMisdeclaredEngineDate,
+} from '@/domain/models/app/tables/engine-date-name-service'
 import { INTRINSIC_CREATED_AT_COLUMN } from '@/domain/models/app/tables/system-fields'
 import { SQLITE_ISO_NOW } from '../sql/dialect-ddl'
 import { getColumnDefaultExpression } from '../sql/sql-column-generators'
@@ -88,6 +92,8 @@ const isBaseColumnField = (field: Fields[number]): boolean => {
   // count, one-to-many and many-to-many relationships are covered here too.
   if (!shouldCreateDatabaseColumn(field)) return false
   if (field.type === 'lookup' || field.type === 'rollup' || field.type === 'formula') return false
+  // A field named after an engine date with another type is the engine's column, kept as it is.
+  if (isMisdeclaredEngineDate(field)) return false
   return field.name !== 'id'
 }
 
@@ -132,7 +138,7 @@ export const getBaseFields = (table: Table): readonly string[] =>
  */
 export const getUpdateBaseFields = (table: Table): readonly string[] => {
   const baseFields = getBaseFields(table)
-  const declaresDeletedAt = table.fields.some((field) => field.name === 'deleted_at')
+  const declaresDeletedAt = declaresEngineDate(table.fields, 'deleted_at')
   return declaresDeletedAt ? baseFields : [...baseFields, 'deleted_at']
 }
 
@@ -173,7 +179,7 @@ export const getInsertCreatedAtColumn = (
   table: Table,
   dialect: DatabaseDialect
 ): { readonly fields: readonly string[]; readonly values: readonly string[] } => {
-  if (table.fields.some((field) => field.name === INTRINSIC_CREATED_AT_COLUMN)) {
+  if (declaresEngineDate(table.fields, INTRINSIC_CREATED_AT_COLUMN)) {
     return { fields: [], values: [] }
   }
   const fallback = dialect === 'sqlite' ? `(${SQLITE_ISO_NOW})` : 'CURRENT_TIMESTAMP'

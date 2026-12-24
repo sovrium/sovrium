@@ -107,16 +107,30 @@ export function applyToastDesign(toast: Element, variant?: string): void {
 }
 
 /**
- * Give the toast its message node.
+ * One part of the toast, `toast-<part>`, with the classes the page's
+ * `design.components.toast` gives that part (written on `<html>` by the server).
+ */
+const appendToastPart = (toast: Element, part: string, text = ''): Element => {
+  const span = document.createElement('span')
+  span.setAttribute('data-slot', `toast-${part}`)
+  const classes = pageToastAttribute(`class-${part}`)
+  if (classes) span.setAttribute('class', classes)
+  span.textContent = text
+  return toast.appendChild(span)
+}
+
+/**
+ * Give the toast its text: the tone's icon (painted by the stylesheet for a
+ * status tone, and hidden from assistive technology), then the title when it
+ * has one, so the title is read first, then the message.
  *
  * Appended rather than assigned to `textContent`, so a caller may add a control
  * beside it without the two texts merging into one unreadable string.
  */
-export function appendToastMessage(toast: Element, message: string): void {
-  const span = document.createElement('span')
-  span.setAttribute('data-toast-message', '')
-  span.textContent = message
-  toast.appendChild(span)
+export function appendToastMessage(toast: Element, message: string, title?: string): void {
+  appendToastPart(toast, 'icon').setAttribute('aria-hidden', 'true')
+  if (title) appendToastPart(toast, 'title', title)
+  appendToastPart(toast, 'description', message).setAttribute('data-toast-message', '')
 }
 
 /**

@@ -12,11 +12,17 @@
  * (`automation-run-write-undo.ts`), in one transaction.
  */
 
-import { and, desc, eq, gt, sql } from 'drizzle-orm'
+import { and, desc, eq, gt, isNull, lt, notInArray, or, sql } from 'drizzle-orm'
+import { Effect } from 'effect'
 import {
   AutomationRunDatabaseError,
   type AutomationRunRepository,
 } from '@/application/ports/repositories/automations/automation-run-repository'
+import { UNFINISHED_RUN_STATUSES } from '@/domain/models/app/automations/trigger/trigger-history-service'
+import {
+  fenceRunWriteIn,
+  RunNoLongerOwnedError,
+} from '@/infrastructure/database/automation-run-lease'
 import {
   readCascadeChildren,
   readFaithfulRecord,
@@ -24,20 +30,32 @@ import {
 } from '@/infrastructure/database/automation-run-write-relation'
 import { undoRecordWriteIn } from '@/infrastructure/database/automation-run-write-undo'
 import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
+import {
+  automationDefinitions as definitionsPg,
+  automationRuns as runsPg,
+} from '@/infrastructure/database/drizzle/schema/automation'
 import { automationRunWrites as runWritesPg } from '@/infrastructure/database/drizzle/schema/automation-run-writes'
+import {
+  automationDefinitions as definitionsSqlite,
+  automationRuns as runsSqlite,
+} from '@/infrastructure/database/drizzle/schema-sqlite/automation'
 import { automationRunWrites as runWritesSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/automation-run-writes'
+import { settleCommentFiles } from '@/infrastructure/database/record-comments-memory-sql'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { isUniqueConstraintViolation } from '@/infrastructure/database/table-queries/mutation-helpers/create-record-helpers'
 import { withPromiseTransaction } from '@/infrastructure/database/transaction'
+import { logDebug } from '@/infrastructure/logging/logger'
 import type {
   RunWriteBounds,
   RunWriteKind,
 } from '@/application/ports/repositories/automations/run-write-journal-methods'
-import type { PortableDb } from '@/infrastructure/database/drizzle/db'
+import type { PortableDb, PortableTx } from '@/infrastructure/database/drizzle/db'
 import type { Dialect, MembersOverDatabase } from '@/infrastructure/database/drizzle/layer'
 
 const writes = resolveDialectSchema(runWritesPg, runWritesSqlite)
+const runs = resolveDialectSchema(runsPg, runsSqlite)
+const definitions = resolveDialectSchema(definitionsPg, definitionsSqlite)
 
 const wrap = makeDbWrap((cause) => new AutomationRunDatabaseError({ cause }))
 
@@ -46,6 +64,24 @@ type Members = MembersOverDatabase<typeof AutomationRunRepository>
 /** The entries of one run past a position (all of them when absent). */
 const ofRun = (runId: string, afterSeq: number | undefined) =>
   and(eq(writes.runId, runId), ...(afterSeq === undefined ? [] : [gt(writes.seq, afterSeq)]))
+
+/**
+ * Whether run `runId` is still `owner`'s, read by the journaled writes' own
+ * fence as the transaction's first statement (`fenceRunWriteIn`).
+ */
+const stillOwnedIn = async (
+  tx: Readonly<PortableTx>,
+  dialect: Dialect,
+  run: { readonly runId: string; readonly owner: string }
+): Promise<boolean> => {
+  try {
+    await fenceRunWriteIn(tx, dialect, { ...run, noteLost: () => undefined })
+    return true
+  } catch (error) {
+    if (error instanceof RunNoLongerOwnedError) return false
+    throw error
+  }
+}
 
 /** The kind as stored, read back as one of the three. */
 const toKind = (kind: string): RunWriteKind =>
@@ -116,6 +152,7 @@ const appendWithRetry = async (
 /** The members of the run repository this module implements. */
 export const runWriteJournalMembers: Pick<
   Members,
+  | 'endedRunsOwingUndo'
   | 'runWriteTotals'
   | 'appendRunWrite'
   | 'completeRunWrite'
@@ -126,6 +163,28 @@ export const runWriteJournalMembers: Pick<
   | 'readCascadeChildren'
   | 'undoRecordWrite'
 > = {
+  // One statement, whose cost follows the journal, never the run history: only runs
+  // under way or paused keep entries. On PostgreSQL, a sequential scan of the journal,
+  // each entry's run found by its primary key (memoised per run).
+  endedRunsOwingUndo: (db) => (input) =>
+    wrap(async () => {
+      const closedBefore = input?.closedBefore
+      const rows = await db
+        .selectDistinct({ id: runs.id, automationName: definitions.name, status: runs.status })
+        .from(writes)
+        .innerJoin(runs, eq(runs.id, writes.runId))
+        .innerJoin(definitions, eq(definitions.id, runs.automationId))
+        .where(
+          and(
+            notInArray(runs.status, [...UNFINISHED_RUN_STATUSES]),
+            closedBefore === undefined
+              ? undefined
+              : or(isNull(runs.completedAt), lt(runs.completedAt, closedBefore))
+          )
+        )
+      return rows
+    }),
+
   runWriteTotals: (db) => (runId) =>
     wrap(async () => {
       const rows = await db
@@ -181,10 +240,27 @@ export const runWriteJournalMembers: Pick<
       }))
     }),
 
-  clearRunWrites: (db) => (input) =>
-    wrap(async () => {
-      await db.delete(writes).where(ofRun(input.runId, input.afterSeq))
-    }),
+  clearRunWrites: (db, dialect) => (input) => {
+    const { owner } = input
+    if (owner === undefined)
+      return wrap(async () => {
+        await db.delete(writes).where(ofRun(input.runId, input.afterSeq))
+      })
+    return withPromiseTransaction(
+      db,
+      async (tx) => {
+        if (!(await stillOwnedIn(tx, dialect, { runId: input.runId, owner }))) {
+          // Kept on purpose: the road that took the run undoes it, or a later sweep does.
+          logDebug('[automation] write journal kept: this server no longer owns the run', {
+            'automation.run.id': input.runId,
+          })
+          return
+        }
+        await tx.delete(writes).where(ofRun(input.runId, input.afterSeq))
+      },
+      (cause) => new AutomationRunDatabaseError({ cause })
+    )
+  },
 
   readStoredRecord: (db, dialect) => (input) =>
     wrap(async () => {
@@ -203,9 +279,13 @@ export const runWriteJournalMembers: Pick<
     ),
 
   undoRecordWrite: (db, dialect) => (input) =>
-    withPromiseTransaction(
-      db,
-      (tx) => undoRecordWriteIn(tx, dialect, input),
-      (cause) => new AutomationRunDatabaseError({ cause })
-    ),
+    Effect.gen(function* () {
+      const { commentFiles = [], ...result } = yield* withPromiseTransaction(
+        db,
+        (tx) => undoRecordWriteIn(tx, dialect, input),
+        (cause) => new AutomationRunDatabaseError({ cause })
+      )
+      yield* settleCommentFiles({ client: db, dialect }, commentFiles)
+      return result
+    }),
 }

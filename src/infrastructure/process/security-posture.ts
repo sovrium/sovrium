@@ -25,6 +25,8 @@
  *   |                                 |          | targets (narrow)                      |
  *   | `BASE_URL` / `SOVRIUM_BIND_HOST`| loopback | canonical origin / bind host —        |
  *   |                                 |          | drives transport-relax + CORS         |
+ *   | `TRUSTED_PROXY_HOPS` above 0    | none     | a proxy faces the public: never       |
+ *   |                                 |          | transport-relaxed                     |
  *
  * `src/domain/models/process-env/dev-mode.ts` stays a PURE predicate layer (takes the env
  * value as a parameter). This module is the env-READING layer: it inspects
@@ -43,6 +45,7 @@
 import { isLoopbackHostname } from '@/domain/kernel/url/loopback-host'
 import { parseUrl } from '@/domain/kernel/url/parse-url'
 import { isBehindDeclaredProxy } from '@/domain/kernel/url/request-base-url'
+import { isDesktopEnv } from '@/domain/models/process-env/browser'
 import { parseCorsEnvConfig, parseCorsOrigins } from '@/domain/models/process-env/cors'
 import {
   listsPrivateOutboundHost,
@@ -52,7 +55,10 @@ import {
 } from '@/domain/models/process-env/private-outbound-hosts'
 import { resolveTrustedProxyHops } from '@/domain/models/process-env/proxy'
 import { declaredBaseUrl } from '@/domain/models/process-env/server'
-import { resolveBindHost } from '@/domain/models/process-env/server-lifecycle'
+import {
+  resolveBindHost,
+  SOVRIUM_LISTEN_UNIX_VAR,
+} from '@/domain/models/process-env/server-lifecycle'
 
 const env = process.env as Record<string, string | undefined>
 
@@ -184,7 +190,7 @@ export const resolveCanonicalHost = (): string | undefined => parseHostFromUrl(d
  * Precedence (the declared public origin first):
  *   1. the host of a configured `BASE_URL` canonical origin,
  *   2. `bindHost` (the `ServerConfig.hostname` the socket actually bound),
- *   3. `SOVRIUM_BIND_HOST`, then the deprecated `HOSTNAME` (`resolveBindHost`),
+ *   3. `SOVRIUM_BIND_HOST` (`resolveBindHost`; `HOSTNAME` is not read),
  *   4. `localhost` (the dev default).
  *
  * `BASE_URL` outranks the bind because it is what browsers reach: behind a
@@ -203,15 +209,6 @@ const parseHostFromUrl = (rawUrl: string | undefined): string | undefined => {
   if (rawUrl === undefined || rawUrl === '') return undefined
   return parseUrl(rawUrl)?.hostname
 }
-
-/**
- * Transport posture is RELAXED (insecure cookies allowed, CSRF off) when the
- * deployment binds loopback OR the master opt-out is set. A non-loopback
- * `BASE_URL`/`SOVRIUM_BIND_HOST` → NOT relaxed (the secure default): secure cookies +
- * CSRF enforced.
- */
-export const isTransportRelaxed = (): boolean =>
-  isInsecureOptOut() || isLoopbackHost(resolveBindHostname())
 
 /**
  * Whether the canonical origin is reachable from elsewhere: the host of
@@ -237,6 +234,36 @@ export const isStrictlyLocalOrigin = (): boolean =>
   isLoopbackHost(resolveBindHostname()) && !isBehindDeclaredProxy(resolveTrustedProxyHops(env))
 
 /**
+ * Whether the server answers only the names of its own machine: strictly local
+ * ({@link isStrictlyLocalOrigin}) and listening on a port, not a Unix socket a
+ * proxy fronts. Every other server answers whatever host a request names. The
+ * host guard (`local-host-names.ts`) arms on this, and a page that prints the
+ * request's address is sent private on every other server with no `BASE_URL`.
+ */
+export const answersOnlyLocalNames = (): boolean =>
+  isStrictlyLocalOrigin() && (env[SOVRIUM_LISTEN_UNIX_VAR] ?? '') === ''
+
+/**
+ * Transport posture is RELAXED (insecure cookies allowed, CSRF off) when the
+ * server is reachable by its operator alone ({@link isStrictlyLocalOrigin}) OR
+ * the master opt-out is set. A non-loopback `BASE_URL`/`SOVRIUM_BIND_HOST`, or
+ * a declared reverse proxy (`TRUSTED_PROXY_HOPS` above 0) whatever the bind,
+ * is NOT relaxed (the secure default): secure cookies + CSRF enforced. A proxy
+ * faces the public, so it is never the developer's own machine.
+ */
+export const isTransportRelaxed = (): boolean => isInsecureOptOut() || isStrictlyLocalOrigin()
+
+/**
+ * Whether a cookie-bearing request from another origin is refused (the
+ * cross-site guard) and a loopback origin on another port is not reflected in
+ * CORS. Armed on a secure posture, and on loopback too under the desktop
+ * marker: cookies ignore the port, so every app the
+ * desktop app runs on `127.0.0.1` would otherwise receive the others' pages'
+ * requests with its own session cookie.
+ */
+export const isCrossOriginGuarded = (): boolean => !isTransportRelaxed() || isDesktopEnv(env)
+
+/**
  * The app's canonical origin (scheme, host and port of `BASE_URL`), or
  * `undefined` when it is unset or not a URL.
  */
@@ -248,10 +275,12 @@ export const resolveCanonicalOrigin = (): string | undefined => {
 
 /**
  * The origins `SOVRIUM_CORS_ORIGINS` lists, normalised as a browser writes
- * them in `Origin`; none when it is unset. A malformed value never reaches
+ * them in `Origin`; none when it is unset, and none under the desktop app,
+ * whose engine serves only its own window. A malformed value never reaches
  * here: the boot check refuses it before the port binds.
  */
 export const resolveCorsOrigins = (): readonly string[] => {
+  if (isDesktopEnv(env)) return []
   const parsed = parseCorsOrigins(parseCorsEnvConfig(env).origins)
   return parsed._tag === 'Origins' ? parsed.origins : []
 }

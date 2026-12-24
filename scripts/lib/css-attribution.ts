@@ -136,7 +136,10 @@ export * from './css-attribution-registry'
  * default design's flat view (a duplicate of the generated theme layer, which
  * stays scanned), the `sovrium library` catalogue (copied into an author's
  * config, where `collectAppCandidates` finds it), the in-binary manual and
- * Agent Skills payloads (markdown rendered by nothing here), a booted
+ * Agent Skills payloads (markdown rendered by nothing here), the manual's
+ * section manifests (`src/docs/`: slugs, titles and descriptions, never a class
+ * name, yet a new slug such as `grid` or `hidden` once staled the generated
+ * file as a "candidate"), a booted
  * preview's data directory, the console's Claude Design reference (export
  * data and a prototype, never rendered by the binary), and the co-located unit tests.
  */
@@ -148,6 +151,7 @@ export const SCAN_NEGATIONS: readonly string[] = [
   'infrastructure/assets/embedded-skills.generated.ts',
   'domain/models/app/design/default-design.generated.ts',
   'library/**',
+  'docs/**',
   'admin/design/**',
   '**/.sovrium/**',
   '**/.sovrium-wt/**',

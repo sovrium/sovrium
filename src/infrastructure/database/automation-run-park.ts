@@ -16,6 +16,7 @@
  */
 
 import { and, asc, eq, isNotNull, lte, notInArray } from 'drizzle-orm'
+import { ownedFromNow } from '@/infrastructure/database/automation-run-lease'
 import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
 import {
   automationDefinitions as automationDefinitionsPg,
@@ -85,21 +86,22 @@ export const hasWaitingDelayRuns = async (db: PortableDb): Promise<boolean> => {
 }
 
 /**
- * Move one due `waiting-delay` run to `running`, answering its resume cursor —
- * or `undefined` when another caller claimed it first, it was cancelled, or
- * its time has not come. The cursor stays on the row until the run is
- * finalised, which clears it.
+ * Move one due `waiting-delay` run to `running`, owned by `owner`, answering its
+ * resume cursor — or `undefined` when another caller claimed it first, it was
+ * cancelled, or its time has not come. The cursor stays on the row until the run
+ * is finalised, which clears it.
  */
 export const claimDelayedRun = async (
   db: PortableDb,
   input: {
     readonly id: string
     readonly now: Readonly<Date>
+    readonly owner: string
   }
 ): Promise<{ readonly cursor: unknown } | undefined> => {
   const [claimed] = await db
     .update(automationRuns)
-    .set({ status: 'running', resumeAt: null })
+    .set({ status: 'running', resumeAt: null, ...ownedFromNow(input.owner) })
     .where(
       and(
         eq(automationRuns.id, input.id),

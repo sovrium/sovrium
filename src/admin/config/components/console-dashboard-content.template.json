@@ -1030,7 +1030,12 @@
                 {
                   "type": "text",
                   "element": "span",
-                  "content": " s3"
+                  "content": " "
+                },
+                {
+                  "type": "text",
+                  "element": "span",
+                  "content": "$t:admin.welcome.sub.s3"
                 }
               ]
             }
@@ -1243,14 +1248,14 @@
                             {
                               "type": "text",
                               "element": "span",
-                              "content": "$t:admin.welcome.sub.fields"
+                              "content": "$record.fieldsNoun"
                             }
                           ]
                         },
                         {
                           "type": "text",
                           "element": "span",
-                          "content": "$t:admin.common.tables"
+                          "content": "$record.tablesNoun"
                         },
                         {
                           "type": "kpi",
@@ -1346,7 +1351,7 @@
                         {
                           "type": "text",
                           "element": "span",
-                          "content": "$t:admin.common.automations"
+                          "content": "$record.automationsNoun"
                         },
                         {
                           "type": "kpi",
@@ -1398,7 +1403,7 @@
                         {
                           "type": "text",
                           "element": "span",
-                          "content": "$t:admin.common.forms"
+                          "content": "$record.formsNoun"
                         },
                         {
                           "type": "kpi",
@@ -1479,7 +1484,7 @@
                         {
                           "type": "text",
                           "element": "span",
-                          "content": "$t:admin.common.agents"
+                          "content": "$record.agentsNoun"
                         },
                         {
                           "type": "kpi",
@@ -1532,7 +1537,7 @@
                           "type": "container",
                           "element": "div",
                           "props": {
-                            "className": "order-last basis-full truncate text-sm text-muted-foreground"
+                            "className": "order-last basis-full text-sm text-muted-foreground"
                           },
                           "children": [
                             {
@@ -1563,7 +1568,17 @@
                             {
                               "type": "text",
                               "element": "span",
-                              "content": " s3 · + "
+                              "content": " "
+                            },
+                            {
+                              "type": "text",
+                              "element": "span",
+                              "content": "$t:admin.welcome.sub.s3"
+                            },
+                            {
+                              "type": "text",
+                              "element": "span",
+                              "content": " · + "
                             },
                             {
                               "type": "text",
@@ -1585,7 +1600,7 @@
                         {
                           "type": "text",
                           "element": "span",
-                          "content": "$t:admin.common.buckets"
+                          "content": "$record.bucketsNoun"
                         },
                         {
                           "type": "kpi",
@@ -1654,7 +1669,7 @@
                             {
                               "type": "text",
                               "element": "span",
-                              "content": "$t:admin.welcome.sub.banned"
+                              "content": "$record.bannedNoun"
                             }
                           ]
                         },
@@ -1719,7 +1734,7 @@
                         {
                           "type": "text",
                           "element": "span",
-                          "content": "$t:admin.common.pages"
+                          "content": "$record.pagesNoun"
                         },
                         {
                           "type": "kpi",
@@ -1812,7 +1827,7 @@
                         {
                           "type": "text",
                           "element": "span",
-                          "content": "$t:admin.common.links"
+                          "content": "$record.linksNoun"
                         },
                         {
                           "type": "kpi",
@@ -1895,14 +1910,14 @@
                             {
                               "type": "text",
                               "element": "span",
-                              "content": "$t:admin.welcome.sub.teams"
+                              "content": "$record.teamsNoun"
                             }
                           ]
                         },
                         {
                           "type": "text",
                           "element": "span",
-                          "content": "$t:admin.common.roles"
+                          "content": "$record.rolesNoun"
                         },
                         {
                           "type": "kpi",

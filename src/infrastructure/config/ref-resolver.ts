@@ -16,7 +16,11 @@
 import { dirname, resolve } from 'node:path'
 import { detectFormat } from '@/domain/kernel/config-parsing/format-detection'
 import { isFileRefValue } from '@/domain/kernel/config-parsing/ref-value-kind'
-import { findProjectJailEscape } from '@/domain/models/process-env/desktop'
+import { sharedFolderOf } from '@/domain/kernel/config-parsing/shared-folder-rules'
+import { isPathWithin, parseProjectDirJail } from '@/domain/models/process-env/desktop'
+import { readLanding } from './landing-read'
+import { assertReadable, landingPathOf } from './shared-folders'
+import type { ConfigConfinement } from './shared-folders'
 
 /**
  * Check if a value is a file include: an object with exactly one key "$ref"
@@ -35,7 +39,9 @@ const isRefObject = (value: unknown): value is { readonly $ref: string } => {
 }
 
 /**
- * Stand-in bytes for one file of the graph, keyed by ABSOLUTE path.
+ * Stand-in bytes for one file of the graph, asked with its ABSOLUTE path as the
+ * config names it and its `landing`, the real path it is read from: a graph may
+ * name one file several ways, and only the landing says which file it is.
  *
  * Returning `undefined` means "read this one from disk", so an overlay that
  * knows about one file leaves every other file of the graph untouched.
@@ -49,7 +55,22 @@ const isRefObject = (value: unknown): value is { readonly $ref: string } => {
  *
  * @public
  */
-export type ConfigGraphOverlay = (absolutePath: string) => string | undefined
+export type ConfigGraphOverlay = (absolutePath: string, landing: string) => string | undefined
+
+/**
+ * A caller's own rule on where a `$ref` may point, asked with the path as the
+ * config names it, its `landing`, the real path that would be read, and the
+ * real path of the shared folder holding it, when one does. Before the file
+ * is opened, it throws to refuse (the load fails with that error), or answers
+ * `left-out`: the config is then read without that `$ref`, file unopened.
+ *
+ * @public
+ */
+export type ConfigRefAdmission = (
+  absolutePath: string,
+  landing: string,
+  sharedRoot?: string
+) => Promise<'left-out' | undefined>
 
 /**
  * A `$ref` names a file that does not exist (yet).
@@ -78,19 +99,17 @@ export class MissingRefFileError extends Error {
  */
 const loadReferencedFile = async (
   refPath: string,
+  landing: string,
   overlay: ConfigGraphOverlay | undefined
 ): Promise<unknown> => {
-  const standIn = overlay?.(refPath)
-  const file = Bun.file(refPath)
   // An overlaid file need not exist yet: a candidate is judged on its bytes,
   // and a write that creates a partial has none on disk to check for.
-  const exists = standIn !== undefined || (await file.exists())
+  const content = overlay?.(refPath, landing) ?? (await readLanding(landing, `$ref ${refPath}`))
 
-  if (!exists) {
+  if (content === undefined) {
     throw new MissingRefFileError(refPath)
   }
 
-  const content = standIn ?? (await file.text())
   const format = detectFormat(refPath)
 
   try {
@@ -173,6 +192,61 @@ export const collectRefSources = (data: unknown, baseDir: string): ReadonlyMap<s
 interface ResolvedNode {
   readonly value: unknown
   readonly files: ReadonlyArray<string>
+  /** A `$ref` the caller's rule left out: the node holding it is made without it. */
+  readonly leftOut?: true
+}
+
+/** What one resolution carries down the graph: what {@link resolveRefsWithSources} takes. */
+export interface ResolveContext {
+  /** Stand-ins for files not yet on disk. */
+  readonly overlay?: ConfigGraphOverlay | undefined
+  /** What the root's `sharedFolders` lets the graph read. */
+  readonly confinement?: ConfigConfinement | undefined
+  /** The environment naming the project jail; the process's own when absent. */
+  readonly env?: Readonly<Record<string, string | undefined>> | undefined
+  /** Asked of every `$ref` before its file is opened. */
+  readonly admitRef?: ConfigRefAdmission | undefined
+}
+
+/** The project folder a supervisor declared, as named and at its real path. */
+interface ProjectJail {
+  readonly root: string
+  readonly realRoot: string
+}
+
+/** What one resolution carries down the graph, once its project folder is known. */
+interface ResolveState extends ResolveContext {
+  readonly jail: ProjectJail | undefined
+}
+
+/**
+ * The declared project folder, taken ONCE per resolution at its real path.
+ *
+ * The engine runs in the project folder: a reference resolved from
+ * `process.cwd()` carries the folder's real path (`/private/var/…` on macOS)
+ * while the declared root may name it through a link (`/var/…`), and the same
+ * folder is no escape. Inert unless something declared a root: see
+ * `parseProjectDirJail`.
+ */
+const stateOf = async (context: ResolveContext): Promise<ResolveState> => {
+  const root = parseProjectDirJail(context.env ?? process.env)
+  return {
+    ...context,
+    jail: root === undefined ? undefined : { root, realRoot: await landingPathOf(root) },
+  }
+}
+
+/**
+ * The declared project root a reference leaves, judged where both really land:
+ * a path that reads as inside the project but leads out of it is outside.
+ */
+const projectJailEscape = (
+  refPath: string,
+  landing: string,
+  jail: ProjectJail | undefined
+): { readonly root: string; readonly escaped: string } | undefined => {
+  if (jail === undefined || isPathWithin(jail.realRoot, landing)) return undefined
+  return { root: jail.root, escaped: refPath }
 }
 
 /**
@@ -182,11 +256,21 @@ interface ResolvedNode {
 const followRef = async (
   refPath: string,
   visited: ReadonlySet<string>,
-  overlay: ConfigGraphOverlay | undefined
+  context: ResolveState
 ): Promise<ResolvedNode> => {
+  const { overlay, confinement } = context
   if (visited.has(refPath)) {
     throw new Error(`Circular $ref detected: ${refPath}`)
   }
+
+  // Every check below judges the real path the reference lands on, and that
+  // same path is the one opened: what is read is what was judged.
+  const landing = await landingPathOf(refPath)
+
+  // An app that lists shared folders may read its own folder and those, and
+  // nothing else, in every command. Checked before the file is opened: a `../`
+  // or a link that leaves a listed folder is outside it.
+  if (confinement !== undefined) await assertReadable(confinement, refPath, landing)
 
   // The project directory is a jail for the WHOLE config graph, not just its
   // root. That containment is what lets a supervising shell hand a folder to
@@ -194,19 +278,24 @@ const followRef = async (
   // reaching out of the project would otherwise read any file the engine's own
   // user can read. Checked before the file is opened, so a refused reference
   // never discloses so much as its existence.
-  //
-  // Inert unless something declared a root: see `parseProjectDirJail`.
-  const escape = findProjectJailEscape(refPath, process.env)
-  if (escape) {
+  const escape = projectJailEscape(refPath, landing, context.jail)
+  // A folder the root config lists is part of the project the jail guards.
+  const shared =
+    confinement === undefined ? undefined : sharedFolderOf(confinement.folders, landing)
+  if (escape && shared === undefined) {
     throw new Error(
       `$ref resolves outside the project directory: ${escape.escaped}\n` +
         `The project directory is ${escape.root}, and the whole config graph must stay inside it.`
     )
   }
 
+  if ((await context.admitRef?.(refPath, landing, shared?.root)) === 'left-out') {
+    return { value: undefined, files: [], leftOut: true }
+  }
+
   const newVisited = new Set([...visited, refPath])
-  const loaded = await loadReferencedFile(refPath, overlay)
-  const nested = await resolveNode(loaded, dirname(refPath), newVisited, overlay).catch(
+  const loaded = await loadReferencedFile(refPath, landing, overlay)
+  const nested = await resolveNode(loaded, dirname(refPath), newVisited, context).catch(
     (error: unknown) => {
       // The file that named the missing one is the other file the author may
       // save next (to rename the reference rather than create its target).
@@ -215,14 +304,14 @@ const followRef = async (
         : error
     }
   )
-  return { value: nested.value, files: [refPath, ...nested.files] }
+  return { ...nested, files: [refPath, ...nested.files] }
 }
 
 const resolveNode = async (
   data: unknown,
   baseDir: string,
   visited: ReadonlySet<string>,
-  overlay?: ConfigGraphOverlay | undefined
+  context: ResolveState
 ): Promise<ResolvedNode> => {
   if (data === null || data === undefined || typeof data !== 'object') {
     return { value: data, files: [] }
@@ -231,15 +320,15 @@ const resolveNode = async (
   // Top-level $ref object (e.g. an array element that is itself `{ $ref: "..." }`)
   // The referenced file's content replaces this node verbatim — no splicing.
   if (isRefObject(data)) {
-    return followRef(resolve(baseDir, data.$ref), visited, overlay)
+    return followRef(resolve(baseDir, data.$ref), visited, context)
   }
 
   if (Array.isArray(data)) {
     const items = await Promise.all(
-      data.map((item) => resolveNode(item, baseDir, visited, overlay))
+      data.map((item) => resolveNode(item, baseDir, visited, context))
     )
     return {
-      value: items.map((item) => item.value),
+      value: items.filter((item) => item.leftOut !== true).map((item) => item.value),
       files: items.flatMap((item) => item.files),
     }
   }
@@ -250,14 +339,18 @@ const resolveNode = async (
   const resolvedEntries = await Promise.all(
     entries.map(async ([key, value]): Promise<readonly [string, ResolvedNode]> => {
       const resolved = isRefObject(value)
-        ? await followRef(resolve(baseDir, value.$ref), visited, overlay)
-        : await resolveNode(value, baseDir, visited, overlay)
+        ? await followRef(resolve(baseDir, value.$ref), visited, context)
+        : await resolveNode(value, baseDir, visited, context)
       return [key, resolved] as const
     })
   )
 
   return {
-    value: Object.fromEntries(resolvedEntries.map(([key, node]) => [key, node.value] as const)),
+    value: Object.fromEntries(
+      resolvedEntries
+        .filter(([, node]) => node.leftOut !== true)
+        .map(([key, node]) => [key, node.value] as const)
+    ),
     files: resolvedEntries.flatMap(([, node]) => node.files),
   }
 }
@@ -265,8 +358,10 @@ const resolveNode = async (
 export const resolveRefs = async (
   data: unknown,
   baseDir: string,
-  visited: ReadonlySet<string> = new Set()
-): Promise<unknown> => (await resolveNode(data, baseDir, visited)).value
+  visited: ReadonlySet<string> = new Set(),
+  confinement?: ConfigConfinement | undefined
+): Promise<unknown> =>
+  (await resolveNode(data, baseDir, visited, await stateOf({ confinement }))).value
 
 /**
  * The result of {@link resolveRefsWithSources}: the fully resolved document
@@ -290,8 +385,8 @@ export interface ResolvedRefs {
 export const resolveRefsWithSources = async (
   data: unknown,
   baseDir: string,
-  overlay?: ConfigGraphOverlay | undefined
+  options: ResolveContext = {}
 ): Promise<ResolvedRefs> => {
-  const node = await resolveNode(data, baseDir, new Set(), overlay)
+  const node = await resolveNode(data, baseDir, new Set(), await stateOf(options))
   return { resolved: node.value, files: [...new Set(node.files)] }
 }

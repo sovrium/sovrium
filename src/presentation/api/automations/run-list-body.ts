@@ -13,6 +13,10 @@
 import { judgedRunOf } from '@/application/use-cases/automations/judged-run'
 import { withHandedValuesMasked } from '@/application/use-cases/automations/run/handed-values'
 import { withWriteOnlyValuesMasked } from '@/application/use-cases/automations/run/write-only-values'
+import {
+  EXACT_MATCH_MAX_LENGTH,
+  textParametersRefusal,
+} from '@/domain/models/api/text-parameter-bounds'
 import { redactRunTriggerData } from '@/domain/models/app/automations/trigger/webhook-credential-headers-service'
 import {
   runTriggerOf,
@@ -144,13 +148,34 @@ export const readPageParam = (raw: string | undefined, fallback: number): number
   return Number.isFinite(parsed) && parsed >= 1 ? parsed : fallback
 }
 
-/** The `GET /api/automations/runs` query parameters, numbers parsed. */
+/** The most runs one page holds; a list asked without `pageSize` is its first page of as many. */
+export const RUNS_PAGE_MAX_SIZE = 100
+
+/** Why a runs page asks more runs than a page holds, or `undefined`. */
+export const runsPageSizeRefusal = (pageSize: number): string | undefined =>
+  pageSize > RUNS_PAGE_MAX_SIZE
+    ? `Invalid pageSize: a page holds at most ${String(RUNS_PAGE_MAX_SIZE)} runs.`
+    : undefined
+
+/** Why a runs list's automation, status or trigger filter is longer than an exact match takes. */
+export const runsFilterRefusal = (c: Context): string | undefined =>
+  textParametersRefusal((name) => c.req.query(name), {
+    automationName: EXACT_MATCH_MAX_LENGTH,
+    status: EXACT_MATCH_MAX_LENGTH,
+    triggerName: EXACT_MATCH_MAX_LENGTH,
+  })
+
+/**
+ * The `GET /api/automations/runs` query parameters, numbers parsed. The list
+ * is always paged: without `page` it answers the first, without `pageSize` a
+ * page of {@link RUNS_PAGE_MAX_SIZE}.
+ */
 export const readListRunsQuery = (c: Context) => {
   return {
     automationName: c.req.query('automationName'),
     status: c.req.query('status'),
     triggerName: c.req.query('triggerName'),
-    page: readPageParam(c.req.query('page'), 1),
-    pageSize: readPageParam(c.req.query('pageSize'), DEFAULT_RUNS_PAGE_SIZE),
+    page: readPageParam(c.req.query('page'), 1) ?? 1,
+    pageSize: readPageParam(c.req.query('pageSize'), DEFAULT_RUNS_PAGE_SIZE) ?? RUNS_PAGE_MAX_SIZE,
   }
 }

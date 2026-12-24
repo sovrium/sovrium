@@ -13,6 +13,8 @@
  * `command-help.ts`, which sits at its line ceiling; `COMMAND_HELP` there still
  * owns the lookup.
  */
+import { CHECK_HELP_TEXT } from './check-help'
+
 export const DOCS_HELP_TEXT = [
   'Usage: sovrium docs [address] [options]',
   '       sovrium docs <subcommand> <argument> [options]',
@@ -161,7 +163,7 @@ export const TEMPLATES_HELP_TEXT = [
   'Examples:',
   '  sovrium templates                             # Every template, by category',
   "  sovrium templates --json | jq -r '.templates[].slug'",
-  '  sovrium init my-app --template airtable       # Then scaffold one',
+  '  sovrium init my-app --template airtable-alternative  # Then scaffold one',
 ].join('\n')
 
 export const HISTORY_HELP_TEXT = [
@@ -211,6 +213,33 @@ export const HISTORY_HELP_TEXT = [
   '  sovrium reload --message "Add the invoices table"',
 ].join('\n')
 
+/** `sovrium add --help`: the optional resources, read from the binary, installed one at a time. */
+const ADD_HELP_TEXT = [
+  'Usage: sovrium add [<resource>] [--list] [--json] [--dry-run]',
+  '',
+  'Install one optional resource into the current project: a skill into',
+  '.agents/skills/ and .claude/skills/, or an MCP server into .mcp.json. None is',
+  'installed by default. With no name, print the catalogue.',
+  '',
+  'Options:',
+  '  --list                        Print the catalogue: id, name, licence and when it helps',
+  '  --json                        With --list: the catalogue as a JSON array',
+  '  --dry-run                     Say what would be written, from where, and write nothing',
+  '  --help, -h                    Show this help message',
+  '',
+  'Exit codes:',
+  '  0                             Listed, installed, or already there',
+  '  1                             Unknown name, not a project, a server or file of yours',
+  '                                in the way, or a download that failed its check;',
+  '                                nothing was written',
+  '  2                             Bad usage',
+  '',
+  'Examples:',
+  '  sovrium add --list',
+  '  sovrium add playwright',
+  '  sovrium add impeccable --dry-run',
+].join('\n')
+
 /** The reference verbs' help, spread into `COMMAND_HELP` in `command-help.ts`. */
 export const REFERENCE_HELP: Readonly<Record<string, string>> = {
   docs: DOCS_HELP_TEXT,
@@ -219,4 +248,6 @@ export const REFERENCE_HELP: Readonly<Record<string, string>> = {
   library: LIBRARY_HELP_TEXT,
   templates: TEMPLATES_HELP_TEXT,
   history: HISTORY_HELP_TEXT,
+  add: ADD_HELP_TEXT,
+  check: CHECK_HELP_TEXT,
 }

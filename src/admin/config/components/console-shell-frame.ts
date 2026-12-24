@@ -562,6 +562,14 @@ export const consoleShellFrame: TemplateNodeEncoded = {
               },
             },
             {
+              label: '$t:admin.crumb.glossary',
+              href: '/glossary',
+              icon: 'book-open',
+              props: {
+                'data-testid': 'data-nav-glossary',
+              },
+            },
+            {
               label: '$t:admin.crumb.footprint',
               href: '/footprint',
               icon: 'leaf',

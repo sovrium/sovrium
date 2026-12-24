@@ -33,6 +33,7 @@
  *  - an embedded agent only reads what anyone may read (`embed-validation.ts`).
  */
 
+import { validateComputerAgents } from './computer-agent-validation'
 import { validateEmbeddedAgents } from './embed-validation'
 import { validateAgentMemberAllowances } from './limits-validation'
 
@@ -198,6 +199,7 @@ export const validateAllAgentApprovalRules = (app: LooseAppForApproval): string 
     validateAgentRolesExist(agents, roleNames) ??
     validateAgentToolTables(agents, app) ??
     validateEmbeddedAgents(app) ??
+    validateComputerAgents(app) ??
     validateAllApprovalBlocks(agents, roleNames)
 
   return error ?? true

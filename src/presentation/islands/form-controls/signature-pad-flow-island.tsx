@@ -16,7 +16,7 @@
  * the well and the actions.
  */
 
-import { useState, type ReactElement } from 'react'
+import { useId, useState, type ReactElement } from 'react'
 import { postFlowDecline, postFlowSignature } from './signature-flow-requests'
 import { ConsentNote, DeclineForm, ErrorLine, FlowActions } from './signature-pad-flow-actions'
 import { DeclinedReading, DocumentRow, VerifyBlock } from './signature-pad-flow-parts'
@@ -59,6 +59,7 @@ async function declineWith(outcome: Outcome, reason: string) {
 function SigningStep(props: FlowPadProps & { mark: Mark; outcome: Outcome; code: Code }) {
   const { mark, outcome, code } = props
   const s = props.uiStrings
+  const toggleId = useId()
   return (
     <>
       {code.channel !== undefined && (
@@ -73,6 +74,7 @@ function SigningStep(props: FlowPadProps & { mark: Mark; outcome: Outcome; code:
       <SignatureInput
         {...{ typed: mark.typed, name: mark.name, setName: mark.setName }}
         canvasRef={mark.canvasRef}
+        toggleId={props.allowTyped ? toggleId : undefined}
         height={props.height}
         strings={s}
       />
@@ -85,6 +87,7 @@ function SigningStep(props: FlowPadProps & { mark: Mark; outcome: Outcome; code:
       <ConsentNote strings={s} />
       <FlowActions
         {...{ typed: mark.typed, inked: mark.inked, allowTyped: props.allowTyped, strings: s }}
+        toggleId={toggleId}
         ready={mark.ready && code.complete}
         saving={outcome.busy === 'sign'}
         onDecline={() => outcome.setPhase({ kind: 'decline' })}

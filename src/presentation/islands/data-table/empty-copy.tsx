@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { computeTableToolbarButtonClasses } from '@/presentation/design/table-default-classes'
 import { useGridString } from './island/grid-strings'
 import type { ReactNode } from 'react'
 
@@ -33,5 +34,26 @@ export function EmptyCopy({
         {guidance}
       </p>
     </>
+  )
+}
+
+/**
+ * The next step an empty grid offers a reader who may create: a button named
+ * as the record sheet's create heading is (« New supplier », else « New
+ * record »), resolved on the server. It opens the trailing row, not a dialog.
+ */
+export function FirstRecordButton({ onOpen }: { readonly onOpen: () => void }): ReactNode {
+  const label = useGridString('datatable.newRecord', 'New record')
+  return (
+    <p className="mt-3">
+      <button
+        type="button"
+        data-slot="button"
+        onClick={onOpen}
+        className={computeTableToolbarButtonClasses()}
+      >
+        {label}
+      </button>
+    </p>
   )
 }

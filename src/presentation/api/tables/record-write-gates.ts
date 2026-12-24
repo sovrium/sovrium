@@ -84,6 +84,8 @@ interface UpdateGateInput {
   readonly guard: RowLevelGuardContext | undefined
   /** The change the update proposes — `write.when` is checked on the row as written too. */
   readonly change: Readonly<Record<string, unknown>>
+  /** Whether the change's many-to-many lists are the whole set to keep, not links to add. */
+  readonly replacesLinks?: boolean
 }
 
 const updateGateAndPredicate = (
@@ -121,6 +123,7 @@ const updateGateAndPredicate = (
     guard,
     op: 'write',
     change,
+    ...(input.replacesLinks === undefined ? {} : { replacesLinks: input.replacesLinks }),
   })
 }
 
@@ -192,6 +195,8 @@ export const formUpdateAuth = (input: {
           guard,
           op: 'write',
           change,
+          // The form posts the whole list each link picker holds.
+          replacesLinks: true,
         })
       }
       const permissionCheck = checkTableUpdatePermissionWithRole(

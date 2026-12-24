@@ -45,7 +45,7 @@ const isSubmissionsPage = (path: string, formId: string): boolean =>
 const PASSWORD = 'Password'
 
 const NOT_EXPOSED =
-  "Webflow's Forms API does not expose a field's required flag, options, validation or the form's conditional logic: the form is imported as one page of text, email, phone and number fields. Set them by hand."
+  "Webflow's Forms API does not return a field's required flag, options, validation or the form's conditional logic: the form is imported as one page of text, email, phone and number fields. Set them by hand."
 
 const PASSWORD_DROPPED =
   'A Password field is never imported: neither the field nor any answer it received.'

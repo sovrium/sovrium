@@ -13,7 +13,7 @@
 
 import { Effect } from 'effect'
 import { buildSyntheticSession } from '../../build-guest-session'
-import { actionAttributes, numberProp, stringProp } from '../shared'
+import { actionAttributes, numberProp, tableProp } from '../shared'
 import { resolvedProps, type GateRequirements } from './batch'
 import { asRecord, type BatchProps } from './batch-items'
 import {
@@ -24,7 +24,7 @@ import {
   writerActorOf,
 } from './caller-gate'
 import { deleteAndAnnounce, recordEventLoopRefusal } from './events'
-import { declaredFilterFields, extractIdFromFilter } from './filter-shape'
+import { extractIdFromFilter } from './filter-shape'
 import { errorMessageOf, resolveIdsByFilter } from './filters'
 import { starterTargetIds, type StarterTargets } from './starter-targets'
 import type { ActionHandler, ActionRunContext, AutomationContext } from '../shared'
@@ -65,8 +65,7 @@ const resolveTargetIds = (input: {
     if (access.kind === 'scoped') {
       return yield* starterTargetIds({ app, automation, tableName, filter, access })
     }
-    const declared = declaredFilterFields(app, tableName)
-    return { refused: false, ids: yield* resolveIdsByFilter(tableName, filter, declared) } as const
+    return { refused: false, ids: yield* resolveIdsByFilter(app, tableName, filter) } as const
   })
 
 /**
@@ -198,7 +197,7 @@ const REFUSED_DELETE = {
 export const handleRecordBatchDelete: ActionHandler = (action, app, automation, runContext) =>
   Effect.gen(function* () {
     const props = resolvedProps(action, runContext)
-    const tableName = stringProp(props, 'table')
+    const tableName = tableProp(props)
     if (!tableName) {
       return { status: 'failure', error: 'record.batchDelete requires a table name' } as const
     }

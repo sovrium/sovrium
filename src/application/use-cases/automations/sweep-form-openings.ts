@@ -244,7 +244,7 @@ const startClaimedRun = (app: App, enabled: (name: string) => boolean) => (run: 
       queuedOpening: { queuedAt: run.queuedAt },
     }).pipe(Effect.asVoid)
     const bridge = yield* AutomationFiberBridge
-    yield* Effect.forkDetach(bridge.trackBackground(execution))
+    yield* Effect.forkDetach(bridge.trackBackground('form-opening', execution))
   }).pipe(
     Effect.tapCause((cause) =>
       Effect.sync(() => logError('[form-openings] an opening run failed to start', cause))

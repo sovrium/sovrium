@@ -6,43 +6,44 @@
  */
 
 /**
- * Retired template names, read from the catalogue's `replaces` lists.
+ * The names `--template` accepts, and the old template repository addresses.
  *
- * When a template is retired, the template that takes it over lists the old
- * name in its `replaces`, and for one minor version `init --template <old>`
- * scaffolds the successor with a notice. Nothing else holds the map: every
- * function here inverts the lists of the catalogue it is handed, so
- * `sovrium templates --json` and `init` can never disagree on it. The old
+ * A `--template` name is a live slug of the catalogue it is handed, so
+ * `sovrium templates --json` and `init` can never disagree on it, or a name in
+ * a template's list of former names: a name it shipped under before a rename,
+ * which still opens it, with a notice, until the next minor release. A name in
+ * a `replaces` list is retired and opens nothing. The old
  * `sovrium/<name>-template` repository addresses are read here too, as local
  * aliases of the embedded templates. Pure, so the unit tests drive it with a
  * fixture catalogue.
  */
 
-import type { TemplateCatalog, TemplateCatalogEntry } from '@/cli/commands/templates-catalog'
-
-/** A name `--template` resolved to: the slug to scaffold, and the retired name it came from. */
-export interface ResolvedTemplateSlug {
-  readonly slug: string
-  readonly replaced?: string
-}
-
-/** The first entry, in gallery order, whose `replaces` holds `name`. */
-const successorOf = (catalog: TemplateCatalog, name: string): string | undefined =>
-  Object.entries(catalog).find(([, entry]) => entry.replaces?.includes(name) === true)?.[0]
+import type { TemplateCatalog } from '@/cli/commands/templates-catalog'
 
 /**
- * The template a `--template` name opens. A live slug wins, so a name is never
- * redirected while its own template still ships; otherwise the template whose
- * `replaces` holds the name, with `replaced` set. `undefined` for a name no
- * entry knows.
+ * A name `--template` resolved to: the slug to scaffold, and `renamedFrom`
+ * when the name was a former name of that template.
+ */
+export interface ResolvedTemplateSlug {
+  readonly slug: string
+  readonly renamedFrom?: string
+}
+
+/** The template whose former names include `name`, or `undefined`. */
+const renamedTemplate = (catalog: TemplateCatalog, name: string): string | undefined =>
+  Object.entries(catalog).find(([, entry]) => entry.formerly?.includes(name) === true)?.[0]
+
+/**
+ * The template a `--template` name opens: a live slug, a former name's
+ * template (with `renamedFrom`), or `undefined` for a name no entry answers to.
  */
 export const resolveTemplateSlug = (
   catalog: TemplateCatalog,
   name: string
 ): ResolvedTemplateSlug | undefined => {
   if (Object.hasOwn(catalog, name)) return { slug: name }
-  const successor = successorOf(catalog, name)
-  return successor === undefined ? undefined : { slug: successor, replaced: name }
+  const renamed = renamedTemplate(catalog, name)
+  return renamed === undefined ? undefined : { slug: renamed, renamedFrom: name }
 }
 
 /**
@@ -57,10 +58,11 @@ const OLD_REPOSITORY_RE =
  *
  * Those repositories were copies of the templates this binary embeds, and they
  * are gone, so the address is read as a LOCAL alias: `init` scaffolds the
- * embedded template and never reaches the network. `name` is what `init`
- * resolves next (a retired name still prints its rename notice there) and
- * `slug` the template it opens. `undefined` for any other address, another
- * owner, or a name no template answers to: those stay remote references.
+ * embedded template and never reaches the network. `name` is the name in the
+ * address and `slug` the template it opens: the same for a live slug, the
+ * renamed template for a former name. `undefined` for any other address,
+ * another owner, or a name no template answers to (a retired one included):
+ * those stay remote references.
  */
 export const aliasForRepository = (
   catalog: TemplateCatalog,
@@ -72,19 +74,12 @@ export const aliasForRepository = (
   return resolved === undefined ? undefined : { name, slug: resolved.slug }
 }
 
+/** The line `init` prints when a former name opened the template that now carries it. */
+export const renderRenameNotice = (former: string, slug: string): string =>
+  `"${former}" is now named "${slug}", so this scaffolds ${slug}. ` +
+  `Use --template ${slug}: the old name stops working at the next minor release.`
+
 /** The line `init` prints when an old repository address opened the bundled template. */
 export const renderRepositoryHint = (slug: string): string =>
   `The template repositories were removed, so this scaffolds the bundled ${slug} template ` +
   `with no download: use --template ${slug}.`
-
-/**
- * The notice `init` prints when a retired name opened its successor: both
- * names, the successor's title, and that the old name goes away.
- */
-export const renderAliasNotice = (
-  replaced: string,
-  slug: string,
-  entry: Pick<TemplateCatalogEntry, 'name'> | undefined
-): string =>
-  `Template "${replaced}" was renamed "${slug}"${entry === undefined ? '' : ` (${entry.name})`}. ` +
-  `Scaffolding ${slug}; the old name is removed in the next minor release.`

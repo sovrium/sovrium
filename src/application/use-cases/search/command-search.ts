@@ -29,7 +29,7 @@ import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 
 /** The columns of `tableName` a `postgres.columns` entry types, as the search reads them. */
-const typedColumnsOf = (
+export const typedColumnsOf = (
   app: App,
   tableName: string
 ): { readonly castColumns?: readonly string[] } => {
@@ -124,7 +124,7 @@ const collectComponentDataSources = (
  * the per-record URL is produced by substituting the record id at request
  * time.
  */
-const buildDetailPathMap = (app: App): ReadonlyMap<string, string> => {
+export const buildDetailPathMap = (app: App): ReadonlyMap<string, string> => {
   const entries = (app.pages ?? []).flatMap((page) => {
     const componentSources = (page.components ?? []).flatMap((component) =>
       collectComponentDataSources(component)
@@ -146,7 +146,7 @@ const buildDetailPathMap = (app: App): ReadonlyMap<string, string> => {
  * detail page path's first `:param` segment. Returns `undefined` when no
  * detail page is bound to the table or the path has no dynamic segment.
  */
-const resolveDetailPath = (
+export const resolveDetailPath = (
   detailPathMap: ReadonlyMap<string, string>,
   tableName: string,
   recordId: string

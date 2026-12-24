@@ -25,7 +25,12 @@ import {
   timeAxisElement,
   valueAxisElement,
 } from './cartesian-axes'
-import { seriesMark, type CartesianMark, type CartesianSeries } from './cartesian-marks'
+import {
+  seriesMark,
+  type CartesianMark,
+  type CartesianSeries,
+  type SeriesMarkContext,
+} from './cartesian-marks'
 import {
   drawnRows,
   fieldOfDrawnKey,
@@ -38,6 +43,7 @@ import { formatTooltipText } from './chart-format'
 import { ChartFrame, type ChartFrameLegend } from './chart-frame'
 import { toggleHidden, type LegendPosition } from './chart-series-shared'
 import { useChartShape } from './chart-shape'
+import { ChartValueTable } from './chart-value-table'
 import type { ChartConfig, ChartTooltipLine, ChartTooltipRow } from '../parts/chart-primitives'
 import type { ChartTooltipConfig } from './chart-canvas-types'
 import type { ValueAxisScale } from './value-axis'
@@ -70,6 +76,8 @@ export interface CartesianChartProps {
   readonly accessibleName: string
   /** `xAxis.scale: time` — each category key is an instant, placed at its time. */
   readonly timeScale?: boolean
+  /** `dataLabels: true` on a bar chart: each bar writes its value. */
+  readonly dataLabels?: boolean
 }
 
 /** One callout row: the `format` line when declared, else the entry's name and value. */
@@ -220,6 +228,14 @@ function categoryAxisOf(props: CartesianChartProps, rows: readonly CartesianRowI
     : categoryAxisElement(props.categoryLabel, props.xTitle)
 }
 
+/** How each series is drawn: its stack, its bar keys and, on a bar chart, its written values. */
+const markContext = (props: CartesianChartProps, stacked: boolean): SeriesMarkContext => ({
+  singlePoint: props.rows.length === 1,
+  stackId: stacked ? 'stack' : undefined,
+  barKeyOf: props.barKeyOf,
+  ...(props.mark === 'bar' && props.dataLabels === true ? { dataLabel: props.valueLabel } : {}),
+})
+
 export function CartesianChart(props: CartesianChartProps): ReactElement {
   const { mark, rows, series } = props
   const { shown, hidden, toggle } = useShownSeries(series)
@@ -238,37 +254,41 @@ export function CartesianChart(props: CartesianChartProps): ReactElement {
   const { height } = useChartShape()
   const content = useTooltipContent(tooltip, props)
   const legend = useFrameLegend(props, hidden, toggle)
-  const ctx = {
-    singlePoint: rows.length === 1,
-    stackId: stacked ? 'stack' : undefined,
-    barKeyOf: props.barKeyOf,
-  }
+  const ctx = markContext(props, stacked)
   return (
-    <ChartFrame
-      config={props.config}
-      legend={strip ? undefined : legend}
-      height={height}
-    >
-      <ComposedChart
-        data={data}
-        margin={marginOf(strip, height)}
-        barCategoryGap="20%"
-        barGap={0}
-        role="img"
-        aria-label={name}
+    <>
+      <ChartFrame
+        config={props.config}
+        legend={strip ? undefined : legend}
+        height={height}
       >
-        {props.gridLines === true && !strip ? gridElement() : undefined}
-        {strip ? undefined : categoryAxisOf(props, rows)}
-        {strip ? undefined : valueAxisElement(axis, props.valueLabel, props.yTitle)}
-        {tooltip === undefined ? undefined : (
-          <ChartTooltip
-            cursor={false}
-            isAnimationActive={false}
-            content={content}
-          />
-        )}
-        {shown.map((s) => seriesMark(s, mark, ctx))}
-      </ComposedChart>
-    </ChartFrame>
+        <ComposedChart
+          data={data}
+          margin={marginOf(strip, height)}
+          barCategoryGap="20%"
+          barGap={0}
+          role="img"
+          aria-label={name}
+        >
+          {props.gridLines === true && !strip ? gridElement() : undefined}
+          {strip ? undefined : categoryAxisOf(props, rows)}
+          {strip ? undefined : valueAxisElement(axis, props.valueLabel, props.yTitle)}
+          {tooltip === undefined ? undefined : (
+            <ChartTooltip
+              cursor={false}
+              isAnimationActive={false}
+              content={content}
+            />
+          )}
+          {shown.map((s) => seriesMark(s, mark, ctx))}
+        </ComposedChart>
+      </ChartFrame>
+      {mark === 'scatter' ? undefined : (
+        <ChartValueTable
+          {...{ name, rows, series: shown }}
+          {...{ categoryLabel: props.categoryLabel, valueLabel: props.valueLabel }}
+        />
+      )}
+    </>
   )
 }

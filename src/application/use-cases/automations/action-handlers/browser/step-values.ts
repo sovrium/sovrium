@@ -36,6 +36,23 @@ export interface StepValueScope {
 /** Whether a written value reads an environment variable. */
 export const readsEnv = (value: string): boolean => value.includes('$env.')
 
+/** `$env.NAME`, wherever a written value names it. */
+const ENV_REFERENCE = /\$env\.([A-Z][A-Z0-9_]*)/g
+
+/**
+ * The environment values a written value is filled in from, as the run holds
+ * them: the secret parts of what is typed, so a picture covers each one the
+ * page shows alone. Empty where nothing is filled in.
+ */
+export const envValuesOf = (scope: StepValueScope, text: string): readonly string[] => {
+  const { runContext } = scope
+  if (runContext === undefined) return []
+  if (runContext.propsFinal === true && runContext.handlerFills !== true) return []
+  return [...new Set([...text.matchAll(ENV_REFERENCE)].map(([, name]) => name ?? ''))]
+    .map((name) => runContext.envLookup[name] ?? '')
+    .filter((value) => value !== '')
+}
+
 /** Fill in one written value. */
 export const fillValue = (scope: StepValueScope, text: string): string => {
   const { runContext } = scope

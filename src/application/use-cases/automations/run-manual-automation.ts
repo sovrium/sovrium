@@ -17,6 +17,7 @@ import { triggerOfType } from '@/domain/models/app/automations/trigger-entries-s
 import { defaultActionHandlers, type ActionHandler, type ActionKey } from './action-handlers'
 import { judgePress } from './judge-press'
 import { loadPausedAutomationNames } from './paused-automation-names'
+import { handedSignals } from './run/follower-signals'
 import { manualRevealOf, withCallerLedger } from './run/manual-reveal'
 import {
   executeAutomationRun,
@@ -150,6 +151,8 @@ export interface RunManualAutomationOptions {
   readonly onPersisted?: (runId: string) => void
   /** Told the run's id once it holds a slot and runs (`ExecuteAutomationRunInput.onAdmitted`). */
   readonly onAdmitted?: (runId: string) => void
+  /** Told instead of `onPersisted` when no row was recorded (`ExecuteAutomationRunInput`). */
+  readonly onUnrecorded?: () => void
   /**
    * A start a request the app sent to itself asked for: the asking run's
    * depths, the asking run as its relay, and the asking chain's write-only
@@ -181,6 +184,7 @@ export const runManualAutomation = ({
   overMcp = false,
   onPersisted,
   onAdmitted,
+  onUnrecorded,
   selfCall,
 }: RunManualAutomationOptions): Effect.Effect<
   RunAutomationResult,
@@ -224,7 +228,6 @@ export const runManualAutomation = ({
       // A manual trigger is always a person's gesture: its record actions write as them.
       startedByHand: true,
       ...handStartInheritance(trigger, { userId, overMcp, selfCall }),
-      ...(onPersisted === undefined ? {} : { onPersisted }),
-      ...(onAdmitted === undefined ? {} : { onAdmitted }),
+      ...handedSignals({ onPersisted, onAdmitted, onUnrecorded }),
     })
   }).pipe(Effect.withSpan('automations.run-manual-automation'))

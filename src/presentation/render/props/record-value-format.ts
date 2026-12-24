@@ -289,6 +289,19 @@ const labelTextOf = (record: Readonly<Record<string, unknown>>): readonly [strin
 }
 
 /**
+ * `<user field>.name` for each `user` field this reader has a label for: the
+ * account's name, the same label the bare field prints. A field hidden from
+ * the reader carries no label, so its `.name` prints nothing either.
+ */
+const accountNameTextOf = (
+  record: Readonly<Record<string, unknown>>,
+  isUserField: (fieldName: string) => boolean
+): readonly [string, string][] =>
+  labelTextOf(record).flatMap(([field, text]): readonly [string, string][] =>
+    isUserField(field) ? [[`${field}.name`, text]] : []
+  )
+
+/**
  * The text one `_display` label reads as: a label as it is, a to-many link's
  * labels joined, nothing for an empty list or anything else.
  */
@@ -334,7 +347,12 @@ export const pageRecordOf = (
     if (value === undefined || value === null || field === undefined) return []
     return [[fieldName, formatRecordText(value, field, context.locale, now)] as const]
   })
-  const text = [...recordTextEntriesOf(stored), ...formatted, ...labelTextOf(stored)]
+  const text = [
+    ...recordTextEntriesOf(stored),
+    ...formatted,
+    ...labelTextOf(stored),
+    ...accountNameTextOf(stored, (fieldName) => plan.get(fieldName)?.type === 'user'),
+  ]
   const moments =
     table === undefined
       ? undefined

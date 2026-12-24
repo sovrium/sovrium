@@ -77,3 +77,23 @@ export const symlinkFindings = async (
     .toSorted()
     .map((path) => ({ state: 'symlink' as const, path }))
 }
+
+/**
+ * Whether `[internal ref]` and `.agents/skills` are one folder under two names:
+ * both exist and resolve to the same directory inside the project. The run then
+ * writes that folder once, under one record, so two records never race into
+ * one file.
+ */
+export const sharesOneSkillsFolder = async (projectDir: string): Promise<boolean> => {
+  const project = await realpath(projectDir).catch(() => resolve(projectDir))
+  const [claude, agents] = await Promise.all(
+    [join('.claude', 'skills'), join('.agents', 'skills')].map(async (segment) =>
+      realpath(join(projectDir, segment)).catch(() => undefined)
+    )
+  )
+  return claude !== undefined && claude === agents && isInside(project, claude)
+}
+
+/** The one line a run over a shared skills folder prints, naming both names. */
+export const SHARED_SKILLS_FOLDER_LINE =
+  '.claude/skills links to .agents/skills: one folder, so the skills were written there once, with one record.'

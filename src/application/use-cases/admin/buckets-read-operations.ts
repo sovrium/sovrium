@@ -65,11 +65,18 @@ import {
   resolvePeriodWindow,
   type PeriodPreset,
 } from '@/domain/models/api/admin/envelope/period-preset'
+import { SEARCH_TERM_MAX_LENGTH } from '@/domain/models/api/search-term'
+import {
+  CURSOR_MAX_LENGTH,
+  MIME_TYPE_MAX_LENGTH,
+  recordBoundsRefusal,
+} from '@/domain/models/api/text-parameter-bounds'
 import {
   bucketIdForName,
   declaredBucketNames,
   SYSTEM_BUCKET_ID,
 } from '@/domain/models/app/buckets/bucket-identity'
+import { boundRefusalInput } from './admin-read-bounds'
 import type { AdminReadOperation } from '@/application/use-cases/admin/admin-read-operation'
 import type { BucketFilesInput } from '@/application/use-cases/admin/bucket-files'
 import type { App } from '@/domain/models/app'
@@ -241,6 +248,13 @@ const bucketsOverview = defineAdminRead<PeriodPreset>({
 
 type BucketFilesRequest = Omit<BucketFilesInput, 'app' | 'language'>
 
+/** The cursor a file list takes, its mimeType filter and its search: each read from its text alone. */
+const BUCKET_FILES_QUERY_BOUNDS = {
+  cursor: CURSOR_MAX_LENGTH,
+  type: MIME_TYPE_MAX_LENGTH,
+  q: SEARCH_TERM_MAX_LENGTH,
+} as const
+
 /**
  * Decode one bucket's file-list request. A name the app does not expose is
  * not found BEFORE the query is read, so a malformed query on an unknown bucket
@@ -254,6 +268,8 @@ const decodeBucketFiles = (raw: Readonly<Record<string, unknown>>, app: App) => 
   if (typeof bucket !== 'string' || !declaredBucketNames(app.buckets).includes(bucket)) {
     return { _tag: 'NotFound' } as const
   }
+  const overBound = recordBoundsRefusal(raw, BUCKET_FILES_QUERY_BOUNDS)
+  if (overBound !== undefined) return boundRefusalInput(overBound)
   const sortSpec = parseSortSpec(typeof raw['sort'] === 'string' ? raw['sort'] : undefined)
   return Option.match(
     Schema.decodeUnknownOption(bucketFilesQuerySchema)({

@@ -1,3 +1,557 @@
+## [0.51.0](https://github.com/sovrium/sovrium/compare/v0.50.0...v0.51.0) (2026-12-23)
+
+### BREAKING CHANGES
+
+- **server**: stop reading HOSTNAME as the bind address and keep the desktop app's engine on loopback
+- **mcp**: answer the schema root as an index and read large config files in parts
+- **automations**: a browser agent credential is typed only on the hosts it belongs to
+- **automations**: the browser agent never reads the page a credential is typed into
+- **languages**: refuse an interface text override under the old name sovrium.forms.notYetOpen
+- **tables**: refuse a view or computed-field filter value that is not a relative date
+- **links**: refuse a short-link destination that leaves the site as a path
+- **pages**: refuse a filled value placed where page HTML reads it as code
+- **automations**: refuse action templates that reach each other through $ref
+- **tables**: refuse a control condition on a write-only field's own value
+- **pages**: refuse a component's single binding whose param its view leaves out
+- **tables**: refuse a table or view stored under an engine name on every engine
+- **tables**: refuse a unique rule whose index name is already taken
+
+### Features
+
+- **ai**: say where a held change can be allowed, and let component templates describe
+- **ai**: ask before a whole-file write changes anything that runs or sends by itself
+- **ai**: ask before a whole-file write adds or changes an automation
+- **ai**: give the app's description with the builder's instructions
+- **ai**: hold every new step that sends a run's data outside the app
+- **ai**: clean choice labels and keep the refused call in its example
+- **ai**: read conditions as text, the operations' common words, and unique on add_field
+- **ai**: offer the readings of an unclear change as choices the person taps
+- **ai**: accept a colour word for the app's main colour
+- **ai**: change one setting or remove a part through the edit operations
+- **ai**: widen the words the edit operations take
+- **admin**: read an app's glossary from GET /api/admin/glossary
+- **cli**: follow an import with sovrium import --ci, one JSON event per line
+- **cli**: say what a reload changed, in the app's words, in status.json
+- **cli**: keep the keys an app declares with sovrium secret set, list and remove
+- **cli**: list the desktop's edit operations within 4 KB, and keep the whole-file tools with MCP_CONFIG_WRITE=files
+- **cli**: bring back a removed detail's values when an acknowledged removal is undone
+- **ai**: ask before an automation emails records to an outside address
+- **ai**: remember a word or a rule of the business in one call
+- **cli**: `sovrium init --language fr` writes a new app's own text in that language
+- **desktop**: make and change an app by chatting with an AI in the desktop app
+- **desktop**: wire the AI chat editor to the builder
+- **cli**: add the desktop app's builder command for one app window
+- **mcp**: show a figure or a chart of an app's records through add_summary
+- **agents**: give agents computer search and clipboard tools
+- **automations**: find, print, copy to the clipboard and read the machine's state
+- **cli**: check who can see and change what, as one role or a visitor
+- **mcp**: have the app do one thing by itself through add_automation
+- **mcp**: each kind of thing added to an app gets its own list page
+- **config**: refuse glossary words that stand for nothing in the app
+- **config**: find and rename things by the business's own words
+- **agents**: let an unattended agent list, read and file in granted folders, behind guards
+- **automations**: start a run when a file finishes arriving in a granted folder
+- **cli**: scaffold an AGENTS.md brief every AI tool reads, with the skills in both folders
+- **templates**: name the tool templates <tool>-alternative
+- **automations**: work with files in folders the person chose, and open documents on screen
+- **mcp**: serve every app from one sovrium mcp connection
+- **cli**: install an optional AI tool with sovrium add
+- **automations**: notify and keep awake on the computer Sovrium runs on
+- **docs**: find the manual page from a person's own words
+- **cli**: change an app through typed edit operations
+- **pages**: search several tables from one box, results grouped by table
+- **tables**: find a record when the search has one typo per word
+- **pages**: every raised toast shows its title and its tone's icon
+- **pages**: draw Sovrium's own player for audio and video with controls
+- **pages**: a toast takes a title, and a status toast shows its icon
+- **pages**: draw the icon of a row action and a bulk action
+- **pages**: ask before a destructive bulk action runs
+- **pages**: let a slider pick a range with a pair default
+- **pages**: say who speaks in each turn of an AI chat
+- **pages**: write values on a bar chart's bars with dataLabels
+- **pages**: offer a consent choice as two buttons, grant and refuse
+- **cli**: remember whether the development panel was closed
+- **pages**: let the language menu's button read the language code
+- **pages**: draw a bulk action in the weight its author names
+- **pages**: draw an icon beside each file preview tool
+- **auth**: let a sign-in client registered on a loopback http address sign in
+- **tables**: open a comment's files to a share recipient where the comment opens
+- **account**: list each comment's files in the personal data export
+- **pages**: attach files to a comment from the comment box
+- **tables**: attach files to a comment through the records API
+- **pages**: serve the comment formatting toolbar to guests who may comment
+- **pages**: serve a formatting toolbar with the comment box
+- **pages**: draw comments as formatted text from their Markdown
+- **design**: style the command palette from design.components.command
+- **pages**: remember a signed-in reader's filter-bar conditions
+- **pages**: build filter-bar conditions as rows
+- **pages**: mark a comment awaiting review or turned down in its thread
+- **design**: mark the list row and board card that open the page being read
+- **design**: a record picker's open list takes the content, item and count parts
+- **design**: tabs, toggle-group items and toggles carry their label in data-label
+- **pages**: oldest-first comment threads read like a conversation
+- **pages**: open a list of the allowed times under a time picker
+- **cli**: seed comment threads from seed/comments.yaml
+- **pages**: start a record picker on its default records, named with the page
+- **pages**: draw a multiple record picker's links as chips inside its search box
+- **pages**: word a comment count per plural form
+- **forms**: mark a form's optional fields instead of its required ones
+- **pages**: start a multiple combobox from a list of values
+- **cli**: copy the public files of shared folders into a static build
+- **mcp**: read shared config folders and never write into them
+- **cli**: keep shared config files in the config history
+- **cli**: back up the shared files an app reads, and check them on restore
+- **server**: serve and bundle the public files of shared folders
+- **cli**: bundle an app that reads config from shared folders
+- **server**: answer 503 with Retry-After at once past the server's capacity, serve a reader's own action and page loads first, and show a busy page that reloads by itself
+- **server**: stop an API request's database statements when its deadline passes, answer 504 GATEWAY_TIMEOUT, and count stopped and timed-out statements on /api/metrics
+- **cli**: report a release status with security advisories, add `sovrium update --check`
+
+### Bug Fixes
+
+- **cli**: a config version recorded on a reload holds what the server applied
+- **automations**: an attempt or a loop item that fails on a database statement keeps none of its values
+- **automations**: an error a code step's script does not handle reads as its own message
+- **automations**: answer a page press in an app with no sign-in like any refused write
+- **auth**: keep the groups another account is in to administrators
+- **automations**: show a script's refused write to its starter as any refused write
+- **cli**: an unknown flag is named by its name alone
+- **cli**: a value on --check, --dry-run, --help or --version never lets the command act
+- **automations**: show each attempt of a retried run to its starter as the run's detail does
+- **account**: erase a booking from the table it was made in
+- **automations**: fail a record step whose filter leaves out nothing
+- **account**: erasing an account removes the comments on the records it deletes
+- **automations**: read a many-to-many filter of a record step through its links
+- **automations**: press only named keys for a browser agent
+- **forms**: fill a form from its page's record by the links the page shows
+- **pages**: read a row rule on a field holding several values in feeds and not-found pages
+- **realtime**: judge an open connection again when the rows its read rule looks up change
+- **pages**: filter a collection by each value a field holds
+- **design**: draw a page's records under a row rule on a field holding several people
+- **account**: take an erased person out of a list of people whatever its field is called
+- **tables**: on SQLite, read a list or translated field whatever its name is
+- **tables**: a record deleted for good takes its comments and their files
+- **comments**: moderate a comment through its own record
+- **permissions**: judge a row rule on a field holding several values by the values it holds
+- **tables**: compare a field holding several values by the values it holds
+- **mcp**: declare assets from the project's ordinary folders only
+- **pages**: fill the path of a custom HTML block with HTML files only
+- **pages**: read page files from the app's ordinary folders only
+- **mcp**: keep every part of the config an edit operation does not read
+- **templates**: name the cookies the survey sets and how to change a cookie choice
+- **mcp**: keep the config tools out of names starting with a dot
+- **auth**: answer group and member management by the account and the way it signed in
+- **automations**: fail a browser fill when the page changes before anything is typed
+- **auth**: stop the server cleanly while a sign-in email is still being sent
+- **mcp**: keep one root config per app, and config apart from protected folders
+- **database**: answer reads during a slow function call on a small connection pool
+- **automations**: hold every browser step to its allowed hosts on the desktop app
+- **mcp**: judge every file a config write or an undo reaches by where it really is
+- **tables**: take comments from signed-out visitors only where a table opens `comment` to everyone
+- **automations**: check where each browser step ends on the desktop app's built-in browser
+- **mcp**: judge a config write by the file it opens
+- **env**: refuse a config that reads an address holding the server's login
+- **cli**: a manual page found through a guessed word must be about the other words too
+- **env**: keep the server's own variables out of a config's reach
+- **automations**: read only the fields a value itself holds in templates
+- **ai**: end the request when a page asks for a kind of thing in an app that tracks nothing
+- **ai**: tell the person sign-in is already on whenever a sign-in page is asked for
+- **pages**: read a page's HTML and Markdown files from the project folder only
+- **ai**: send an added automation's email only to one address or an email detail
+- **ai**: keep refusal reasons whole and read French page kinds and dates
+- **ai**: show only whole calls, refuse unfit defaults, hold every way out of the app
+- **ai**: change nothing more in a builder request once something cannot be done
+- **ai**: ask before removing a kind of thing, and read two more call shapes
+- **ai**: carry out an edit call that has one reading, and refuse a condition that can never hold
+- **ai**: answer edit refusals with the next step a small model can take
+- **ai**: make every edit-operation refusal hand the assistant its next step
+- **ai**: answer out of reach when an automation would post to Slack or Teams
+- **mcp**: keep the config tools named after the app while a file its config references is missing
+- **ai**: answer a page the app already has with its address instead of making a duplicate
+- **ai**: hand over a working call when choices are asked of a plain detail
+- **config**: read a project's root config where it really lands in the config tools
+- **api**: refuse a combined Content-Type on JSON routes
+- **config**: judge the root config file by where it really lands
+- **config**: follow a relative link target from the folder it really sits in
+- **config**: judge a config reference by where it really lands
+- **database**: keep AI fields refining on PostgreSQL after the database connection drops
+- **cli**: `sovrium dev` also asks for a development password of your own when it is served through a Unix socket, behind a declared proxy or at a public `BASE_URL`.
+- **auth**: a new start replaces the previous one-time administrator token
+- **cli**: stop a corrected word from making a docs search easier to answer
+- **cli**: ask for a dev password of your own when serving off loopback
+- **tables**: key a reader's own shared read by her full permissions on apps with row rules
+- **automations**: hold every step that names a table to the app's own tables
+- **agents**: refuse a tool call whose table is not text
+- **desktop**: open the app only at the one local address the desktop starts it on
+- **desktop**: keep the desktop app's engine on loopback
+- **cli**: run connection-bound steps in automations test on a database no server has started on
+- **mcp**: hand over the rename call when a name holds one the app has
+- **mcp**: hand over the next call where a detail was asked the long way
+- **import**: state only verified API facts in the form import reasons
+- **import**: state only verified API facts about other tools in the import report
+- **library**: stop listing HubSpot and Pennylane API operations
+- **mcp**: keep stdio MCP answers within 4,096 bytes and answer unserved tools as tool errors
+- **admin**: stop an ended session from redirecting to sign-in twice
+- **mcp**: stop two config writes sent at once from overwriting each other
+- **mcp**: ask before a config write drops a column from a table that allows destructive changes
+- **tables**: name the field and its range when a whole number does not fit its PostgreSQL column
+- **pages**: hold a page's late read for its island whenever it settles
+- **tables**: hand a page's late read to its own island on apps with row rules
+- **automations**: the browser agent never goes back to a page it typed a credential into
+- **automations**: browser secret checks ignore case, and self-healing names elements as the agent does
+- **tables**: decide AI refinement and overrides from the record as the update applies it
+- **automations**: a browser secret follows only a request that carries it, and names leave out hidden text
+- **automations**: values a browser agent goal inserts reach the model as data
+- **tables**: take at most 100 records in a bulk change from a page
+- **automations**: the browser agent presses only named keys, and only Enter, Tab or Escape in a field holding a secret
+- **automations**: start an update automation once when a batch update meets a computed-field write
+- **automations**: a browser agent run ended for a credential already written keeps none of what followed it
+- **automations**: a browser agent's locator matches the page as its model reads it throughout
+- **automations**: find an update's own row change under any spelling of the record id
+- **automations**: start an update automation only for the fields its write changed
+- **automations**: three corrections to how browser steps and the agent report failures
+- **automations**: compare a credential with everything the browser agent wrote before typing it
+- **automations**: the browser agent's locators match the page as its model reads it
+- **automations**: the browser agent no longer points at elements with a CSS selector
+- **automations**: compare the origins the browser committed before handing a carried value to a page
+- **automations**: check a browser agent's address as the browser reads its host
+- **automations**: give a browser agent the page as screen readers get it
+- **automations**: keep typed secrets out of a browser action's run history
+- **automations**: keep a typed secret hidden on the page the run's own gesture opened
+- **automations**: find an element outside components before looking inside them
+- **automations**: never try a self-healing suggestion that holds a typed secret
+- **automations**: show a browser agent the text it typed as it typed it
+- **automations**: end a browser agent run when a call writes a typed secret
+- **pages**: hold no batch for a read the page carried or can no longer seed
+- **server**: count a channel as listened on only by the subscription in use
+- **automations**: hide a typed secret in an address however the browser encoded it
+- **automations**: click a component inside a same-origin frame without waiting for it to uncover
+- **automations**: list the fields of a component nested in another component to the browser agent
+- **automations**: hide a typed secret split over several elements in the page description
+- **pages**: send a page's late reads in one batch after load, even on a slow device
+- **server**: trust the write listener only once its write channel has re-listened
+- **server**: keep cached answers when a PostgreSQL heartbeat is only late
+- **automations**: find fields inside a component's open shadow root
+- **automations**: hide a typed secret wherever the page description shows it
+- **automations**: describe a page whose content is placed out of flow to the browser agent
+- **automations**: refuse sign-in client steps behind a start anyone can make
+- **automations**: join the boxes of one form inside components or named by form=
+- **automations**: type a credential only on the page its field was marked on
+- **automations**: cover a secret spread over separately wrapped fields in screenshots
+- **automations**: compare a typed field's value on the engine's side
+- **pages**: state the bounds each thumb of a range slider can reach
+- **pages**: start a calendar's week on the day the server reads from the page language
+- **pages**: refuse a one-thumb slider given the range publisher
+- **pages**: name a chat reader with no account name You, never by email
+- **pages**: close only the date-range picker's panel on Escape
+- **auth**: refuse sign-in client addresses no browser returns to as written
+- **pages**: make chart values readable on any fill and give them to screen readers
+- **pages**: make a file preview's Rotate one switch
+- **pages**: keep what a reader typed before the comment thread loaded
+- **tables**: keep a record's comment count out of every cache
+- **tables**: refuse a comment file without a usable name
+- **tables**: serve one cached thumbnail per comment image
+- **tables**: refuse a comment's files at once when the upload room is full
+- **automations**: keep screenshot covers of grouped fields with a hidden or box field among them
+- **tables**: answer a saved comment as created when a later step fails
+- **automations**: confirm the page's document before a browser screenshot searches it for a typed secret
+- **cli**: remove a dropped table's comment files when migrate drops it
+- **automations**: cover a secret typed inside a longer value when a page shows it alone
+- **automations**: cover a typed secret shown across several elements or fields in browser screenshots
+- **tables**: open a comment's file only where its thread opens
+- **pages**: page through a list drawn from its own rows by its address
+- **pages**: draw the graph with the design's corner
+- **pages**: start the date pickers' week where the page language does
+- **tables**: admit a comment's files like a form's uploads
+- **automations**: cover typed secrets inside open shadow roots in browser screenshots
+- **automations**: cover every field and text that holds a typed secret in browser screenshots
+- **automations**: alert the operators when a run cannot start because its history cannot be written
+- **automations**: keep a browser agent's page state consistent around held submissions
+- **automations**: pause a browser agent on a held form submission without a five-second stall
+- **design**: let a design entry's classes win on the record picker's list, rows and count
+- **auth**: hold a SCIM list filter to a value of 256 characters
+- **analytics**: hold the events list filters to 256 characters
+- **automations**: hold the runs list filters to 256 characters
+- **tables**: hold the remaining record read parameters to written lengths
+- **search**: refuse a command or page search term over 200 characters
+- **admin**: hold the console's reads and the people directory to written lengths
+- **pages**: read a page address within the limits of the list it narrows
+- **api**: accept the declared public address on booking links, the chat widget and signing
+- **pages**: keep a reader's view state only for the account the page was drawn for
+- **automations**: answer the automation runs list a page at a time
+- **pages**: stop a search box at the term its list accepts
+- **tables**: hold every records list parameter to a written length
+- **tables**: hold a live subscription to the limits of the list it reads
+- **tables**: answer 400 to a records list request over its documented limits
+- **design**: a focused control no longer shows a band of the page background
+- **pages**: read a record's comment counts again from the server after a comment is written
+- **pages**: uncoloured calendar and timeline options take the design's chart colours
+- **pages**: answer a record's published comment count by its own route
+- **templates**: give each mailed link of the fillout template its own key, valid for one form
+- **templates**: let a referee or a candidate answer the fillout template's mailed forms without an account
+- **pages**: follow a comment thread live when its keys are written under props
+- **pages**: treat a page drawing comments as reading record data
+- **pages**: drop a comment deleted elsewhere from an oldest-first thread scrolled up
+- **automations**: sign the app's comment with its name in a conversation's reply summary and sheet
+- **pages**: draw an item outside a list as a block, not a bare list item
+- **pages**: page an item-template list by its binding's pagination
+- **tables**: keep comments in the order they were written
+- **automations**: sign a comment the app writes with the app's name
+- **pages**: draw the true comment count in the page and follow the thread's writes
+- **pages**: warn about every data component a card leaves out
+- **templates**: ship the microsoft-forms equipment request video
+- **templates**: ship the fillout application form's cafés video
+- **pages**: draw a slider at its value before its script loads
+- **pages**: refuse a too-short field in the page language
+- **pages**: give generated ids from the component's place in the page
+- **pages**: open a private bucket's file from the record sheet by its signed link
+- **pages**: let a select's own trigger classes set its height
+- **templates**: ship the tally waitlist's tour video
+- **migrations**: name the field when PostgreSQL refuses an in-place type change over a value it cannot convert
+- **pages**: warn about a card template holding a data component, and draw the card without it
+- **design**: give a record-bound form and the record sheet every form part
+- **design**: let a card, KPI or event calendar entry win without !
+- **design**: tint an alert by its alertVariant
+- **migrations**: keep a retyped column's values when PostgreSQL rebuilds a table, and plan only what PostgreSQL will run
+- **pages**: keep a record sheet's Previous and Next on the grid as it changes
+- **pages**: draw a template placed by reference in a board or gallery card
+- **pages**: fill top-level link and image addresses on a collection page
+- **pages**: say « Saving… » once for a cell edit on an auto-saved table
+- **pages**: print the account's name for a user field's `.name` reference
+- **pages**: fill design colour references in props, styles and text
+- **pages**: edit grid datetime cells on the operator clock, not the browser's
+- **pages**: fill a template's sharing tags by the same token rule as its body
+- **pages**: keep a long breadcrumb on one line on a phone
+- **pages**: end a chip cut by its column in an ellipsis and name its full value
+- **admin**: word the console's counts and labels in the reader's language
+- **pages**: step through the grid when a record sheet opens from its address
+- **pages**: offer the first record from an empty table's empty state
+- **design**: let a component entry win over the engine's placement styles without `!`
+- **design**: mark the side a date picker's and a filter bar's panel opened on
+- **design**: paint the colour token a colour role with a value defines
+- **tables**: end a right-aligned column's header label where its figures end
+- **email**: bound table cell spans in email bodies
+- **pages**: hold a clicked mailto or tel address to the contact address rule
+- **pages**: keep the page when a menu sign-out does not go through
+- **pages**: count media and custom markup in a clickable card as its own controls
+- **pages**: serve a card or item that navigates on click as a link
+- **pages**: open a menu row's children as a sub-menu
+- **pages**: mark the navigation menu link of the page being read
+- **pages**: keep each resizable's panes its own and stack a vertical one
+- **pages**: name a popover's trigger by its button and keep every other child in the panel
+- **pages**: point keyboard signers to the typed name and give a drop zone one tab stop
+- **pages**: keep a custom HTML table's caption and cell headers
+- **pages**: tell a guest whose comment awaits moderation so, rather than listing it
+- **design**: paint a form control's design entry before its script loads
+- **pages**: read "Pick a date" on a date picker whose placeholder is empty
+- **pages**: show a comment thread's sign-in link and failed-post sentence in the page language
+- **search**: repair a cut-off palette index when sovrium migrate runs on PostgreSQL
+- **tables**: leave a derived index another server is building to that server
+- **design**: style the buttons, toggle group and menus drawn inside a calendar, a filter bar and a spreadsheet
+- **design**: style the inputs of a record-bound page form and of the record sheet with the form's input part
+- **design**: draw a field specimen as a field specimen, styled by its entry
+- **design**: put the progress and skeleton entries on their roots
+- **design**: put the comments entry on the root of a comments thread and a comment count
+- **design**: apply a badge's and an alert's variant entry, and the default variant's to an instance with none
+- **instance**: name the entry and its owner when an instance purge cannot remove it
+- **search**: build the command palette index on PostgreSQL after the server answers
+- **pages**: render a page for a signed-in visitor arriving from another site's link
+- **pages**: keep the guest form on a record's comment thread and send sign-in to the app's page
+- **pages**: make the default comment count agree with its number
+- **pages**: say a matrix cell's multi-select operations as a list in words
+- **pages**: show one thing on a date picker's button
+- **pages**: start a slider given a pair at the pair's first number
+- **forms**: read a date and time sent with no zone for a local column on the operator clock
+- **pages**: store a decimal an auto-saving form saves to the last digit
+- **forms**: keep a record's own dates when a hosted form or booking link writes it
+- **migrations**: never issue a deleted record's id again after a table is rebuilt
+- **forms**: accept in a hidden account filled from the page address any account of the app
+- **pages**: store a date and time typed on a clock-change day at the offset in force at that reading
+- **ai**: clear the arguments and answers of MCP tool calls logged before the upgrade
+- **forms**: accept in a hidden link filled from the address only a record the submitter may read
+- **cli**: remove the files of tables dropped by migrate --allow-destructive
+- **pages**: show an automation's follow-up writes on the page that started it
+- **ai**: clear MCP tool-call trail entries of records deleted for good, and keep the trail one year
+- **tables**: keep a field named created_at, updated_at or deleted_at as the record's own date
+- **pages**: keep a page's own tab in the address when a record sheet opens
+- **pages**: keep an edit form's date and time on its zone, not the browser's
+- **pages**: ask before a create sheet drops what was typed
+- **forms**: accept a hidden link filled from the page address
+- **records**: write an update's activity entry in the update's own transaction
+- **forms**: let an edit form untick a checkbox without a script
+- **forms**: treat a failed automation run as a refused form submit
+- **tables**: give each unique field its own index when two names collide
+- **pages**: stop an auto-saving form from writing values it only displayed
+- **signatures**: keep a request on its table when a table without an id is replaced
+- **tables**: keep a cast's type unqualified when a field shares its name
+- **server**: warn at start when a Unix-socket server has no public address
+- **api**: send the admin-only API reference as private
+- **forms**: keep form pages off shared caches when no base address is declared
+- **auth**: delete an erased account's pending sign-in links
+- **auth**: compare an origin's scheme as well as its host
+- **pages**: send address-bearing pages and feeds as private when no base address is declared
+- **server**: read the forwarded host and scheme by the declared proxy hops
+- **auth**: build an invitation's link from the configured server address
+- **automations**: answer a start failure, not an accepted run, when the run could not be recorded
+- **automations**: keep a run's records unwritten when its request was answered with a timeout before the run was accepted
+- **automations**: answer a slow synchronous webhook with its run instead of a timeout
+- **cli**: send a GitHub token only to GitHub when checking for updates
+- **tables**: trim spaces around a legacy SQLite date before the start rewrite reads it
+- **tables**: rewrite a legacy SQLite date at start only when the date rule keeps it
+- **server**: serve no shared public file when static serving is switched off
+- **assets**: name the refused asset path when it leaves the app
+- **tables**: rewrite a legacy SQLite time at start exactly as a write stores it
+- **cli**: keep an imported date and time of a year below 100 in its year
+- **tables**: leave a legacy SQLite date and time as stored when the start would round or misread it
+- **account**: erase the AI-field statuses and translation memory of erased records
+- **tables**: rewrite a legacy SQLite date and time at start only when it names a real moment
+- **cli**: name the value that made an imported date, date-time or time column text
+- **cli**: type an imported date, date-time or time column only when its field keeps every value
+- **tables**: refuse a time that names no time of day
+- **tables**: refuse a boolean, an object or a list written to a date or a date and time
+- **cli**: keep an imported column as text when a value is not a real date and time
+- **tables**: refuse a date and time that names no real moment
+- **server**: refuse a Host header that names no valid address
+- **automations**: close a stalled run when a one-at-a-time automation gives its slot to the next run
+- **tables**: report an AI field failed from the first read on SQLite with no provider
+- **server**: refuse a Host header whose port is out of range
+- **automations**: give back a record a failed run wrote and then deleted as it was before the run
+- **automations**: finish undoing a failed run's record changes after a server stops mid-undo
+- **automations**: undo every write of a record when a failed run's undo is resumed
+- **automations**: keep a one-at-a-time automation from starting a second run while the first is still writing
+- **pages**: keep a figure card's height when its figure replaces the loading placeholder
+- **tables**: refuse a date written with a clock time that does not exist
+- **database**: keep the write listener connected on servers that end idle sessions
+- **cli**: make sovrium seed judge record values the way a write does
+- **tables**: start a datetime defaulting to today at midnight in its zone
+- **tables**: read a date written as midnight UTC, a month name or a one-digit day, and refuse numbers
+- **api**: name no time zone for a date in the display answer, even one declaring a timeZone
+- **pages**: draw a slow server-drawn list loading, then fill it in
+- **tables**: file an upserted record's default date on the operator's day
+- **api**: name no time zone in a date's display answer
+- **tables**: file a date on the operator's day and store a day in a date column
+- **realtime**: apply other people's changes in the order they arrive
+- **auth**: stop signing a token on every session lookup
+- **server**: let a page whose data is slow arrive before the idle guard answers it
+- **server**: answer a page load cut by the idle guard with the busy page
+- **automations**: answer 409 when a cancel loses the race to the run's own end
+- **automations**: hold a concurrency limit of 1 across every server sharing the database
+- **automations**: close a stopped server's runs promptly and stop a run another server took
+- **pages**: keep the page when a tab opens on a busy app
+- **automations**: a run stopped by a graceful shutdown keeps its completed steps and undoes its writes
+- **automations**: a starting server no longer fails the runs another server is still working on
+- **forms**: date a respondent's earlier submissions on the operator's day
+- **tables**: show a stored date as its own day in every time zone
+- **forms**: fill a date field with the day of the operator's time zone
+- **pages**: reconnect a page that gave up when the network or its tab comes back
+- **automations**: start a record's automations in the order its writes were made
+- **pages**: draw at most three overlapping events side by side in a week or day view
+- **pages**: draw a month day's popover as an opaque list that fits the window
+- **tables**: describe the answer itself in the pagination of a calendar day window
+- **pages**: show a "+N more" for each busy day in week, day and agenda views
+- **tables**: bound every calendar day window and give its days one order
+- **pages**: read a board's counts again whenever its own change cannot be counted in place
+- **pages**: move a board's column counts with the reader's own changes
+- **pages**: count another person's new record once when the page hands it over again
+- **pages**: place another person's new records on a board without reading it again
+- **forms**: say how long to wait when a sending is answered busy
+- **server**: rank webhooks, relayed mail, telemetry and MCP calls by what they are
+- **islands**: show a paused list and offer a retry
+- **pages**: read a list again when a write was answered while its page was on the way
+- **pages**: keep a spreadsheet open while it saves on its own record page
+- **tables**: a relationship's label never names a record in the trash
+- **tables**: a relationship's label follows the reader's data-protection rules
+- **server**: answer the listed origins' CORS ahead of the address ceiling and the busy line
+- **server**: count a signed-in write off the API at the address ceiling ahead of the line
+- **tables**: leave a group untitled when its key names no record the reader may read
+- **automations**: drop a minimal-history run's trigger data in the write that ends it
+- **islands**: ask a busy list, record or page of rows again only once
+- **pages**: title board columns and timeline lanes by the linked record's label
+- **pages**: leave records with no start date out of a timeline's read and count
+- **tables**: order the first groups of a bounded grouping as a list sorts the field
+- **server**: give API timing only to callers with a credential
+- **server**: serve a form's submissions export with the other exports under load
+- **server**: keep visitors behind signed-in people and answer an address's excess before the busy line
+- **islands**: cap the wait before a busy read is asked again below the browser timer's limit
+- **tables**: count an empty value and a missing one as one group when a grouping is bounded
+- **pages**: separate the people a field holds with commas in its button's name
+- **server**: admit files off the API like a page load, and keep the busy page's Try again on this site
+- **pages**: bound large boards and timelines, and show only true counts
+- **pages**: name a people field's button by the field and the people it holds, and open it as a dialog with a searchable list
+- **automations**: count a scheduled tick skipped because its claim could not be recorded
+- **pages**: count a kanban column from the server alone, and read a timeline's pages without recopying them
+- **admin-console**: find every record in the console search, however large its table
+- **pages**: draw every lane and bar of a timeline, past its first page
+- **pages**: count every record of a kanban column in its header badge
+- **account**: erase an account fully from every door and export everything erasure deletes
+- **auth**: end connected clients when signing out of other devices
+- **auth**: store one-time links and codes hashed and answer sign-ups alike
+- **auth**: ask for the second factor when email verification signs the person in
+- **auth**: hold role changes, invitations and account lists behind the admin passkey
+- **auth**: keep the organisation's member and invitation reads to administrators
+- **server**: stay strict behind a declared proxy and warn on a weak AUTH_SECRET
+- **auth**: warn when auth.defaultRole makes every new account an admin
+- **ai**: count a named agent's chat against the per-user chat limit
+- **agents**: refuse a manual scheduled run to a role below the agent's
+- **agents**: run an approved agent call with the requester's permissions
+- **cli**: keep the release check's output printable and its reads bounded
+- **pages**: a user field in the record drawer finds any account by name
+- **tables**: a paste and an import into a grid refresh every element of the page
+- **pages**: calendar, timeline, gallery and spreadsheet writes refresh the rest of the page
+- **forms**: keep a signed-out visitor's idempotency keys to her own browser
+- **automations**: judge a webhook's caller before its method
+- **tables**: refuse a hidden field on an outside table as a field it does not have
+- **tables**: never name a missing required field its writer may not read
+- **tables**: answer a view query on a field outside the view like any unknown field
+- **automations**: show a retried run's attempts to its starter with the run's own error
+- **cli**: say only superseded-index needs --database in sovrium advise
+- **automations**: run a schedule once per tick across servers sharing a PostgreSQL database
+- **automations**: keep one definition per automation when its first runs start together
+- **automations**: never show a run as ended without the steps it ran
+- **cli**: count every startup release check toward the daily limit
+
+### Performance Improvements
+
+- **islands**: drop cmdk's unused dialog from the command menu
+- **pages**: read the lists nested in a list's rows once when they filter on a number
+- **pages**: store a reader's view state without a second session read
+- **pages**: read every comment count of a page together
+- **design**: compile only the component entries an app can draw, and stop copying the design into every page
+- **pages**: resolve a page's reader in one statement through the identity stamp
+- **tables**: keep a signed-in reader's own sorts and filters like her page's reads
+- **pages**: bound how long a page waits for a chart's or a board's read
+- **pages**: stop holding a page for a read that only feeds a chart or a board
+- **server**: answer readers of a failed shared read without one computation each
+- **server**: keep the read a page arrived without, so its grid joins it
+- **server**: stop the reads of a request the idle guard answered, whatever the statement timeout
+- **pages**: stop a superseded island read in the browser
+- **server**: stop a page's reads once nobody waits for it
+- **pages**: read every list again in one request after a reconnect
+- **server**: share identical reads of one record too, through one wrapper of the kept reads
+- **automations**: overlap the automations of a batch's records
+- **automations**: announce an automation's writes to open pages as merged bursts
+- **server**: answer identical reads already on their way with one computation
+- **pages**: bound every read of a page by one width of six
+- **automations**: look an automation up once, and start a run in one write
+- **tables**: count only the asked day when reading one day of a calendar period
+- **server**: let a freed set-aside SQLite reader slot take a held read
+- **pages**: spread reconnects per page and read a page once after it reconnects
+- **pages**: opening a tab asks the server for that tab set alone
+- **pages**: the closed panels of a tab set that is an address are not read
+- **pages**: a page starts at most six of its section reads at once
+- **server**: read a grouping of several levels and a calendar period beside the server on SQLite
+- **server**: answer an abandoned SQLite read at once and set its reader aside
+- **server**: run SQLite reads on read-only connections beside the server
+- **tables**: compute figures of a table keyed on several columns from its stored rows
+- **pages**: read a calendar period in one request, each day counted by the database
+- **tables**: sum a rollup for a summary or a figure without reading every record's related rows
+- **tables**: read only the rows a list shows from a table with lookups and rollups
+- **automations**: keep a bulk write's reading of the automation pauses for at most 30 seconds
+- **tables**: answer a SQLite single update from its own RETURNING row
+- **automations**: read the automation pauses once per batch of record events
+- **tables**: create a batch of records in a few statements instead of a few per record
+- **tables**: read a lookup from the linked tables directly
+
 ## [0.50.0](https://github.com/sovrium/sovrium/compare/v0.49.0...v0.50.0) (2026-12-07)
 
 ### Features

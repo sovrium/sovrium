@@ -344,7 +344,7 @@ interface RawChannel {
 }
 
 /**
- * Send the command a TERM signal. ssh2 1.17's `signal()` sends nothing once
+ * Send the command a TERM signal. ssh2's `signal()` (1.17 and 2.0) sends nothing once
  * the session's input is closed, which it always is here (the input is
  * written and closed at once); the protocol (RFC 4254, 6.9) allows a signal
  * on a session whose input is closed, so the request goes to ssh2's protocol

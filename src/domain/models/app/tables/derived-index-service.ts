@@ -6,8 +6,8 @@
  */
 
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
+import { tableHasIdColumn } from './id-column-service'
 import { DEFAULT_RETENTION_FIELD } from './retention-validation'
-import { tableHasIdColumn } from './searchable-text-columns'
 
 /**
  * The indexes the engine derives for a table from how the app reads it.

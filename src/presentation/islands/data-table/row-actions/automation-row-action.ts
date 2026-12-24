@@ -9,8 +9,9 @@ import { runSuccessOutcome, toastShownAhead } from '../../runtime/action-outcome
 import { sendPress } from '../../runtime/automation-press-headers'
 import { applyFetchSuccessEffects } from '../../runtime/fetch-action-effects'
 import { substituteRecord, substituteRecordInBody } from '../../runtime/fetch-action-substitution'
+import type { ActionToast } from '../../runtime/toast'
 
-type OutcomeToast = { readonly toast?: { readonly message?: string; readonly variant?: string } }
+type OutcomeToast = { readonly toast?: ActionToast }
 
 /**
  * A success slot: its toast, where it goes next (`$record.*` from the row),
@@ -37,7 +38,12 @@ export type AutomationRowAction = {
   readonly press?: { readonly table: string; readonly recordId: string; readonly control: string }
 }
 
-type ToastRenderer = (message: string, variant?: string) => void
+type ToastRenderer = (
+  message: string,
+  variant?: string,
+  duration?: number,
+  controls?: ActionToast
+) => void
 
 /** Where the success goes next, its `$record.*` filled from the row pressed. */
 function rowNavigate(
@@ -91,7 +97,8 @@ export async function runAutomationRowAction(
   origin?: Element
 ): Promise<boolean> {
   const show = (slot: OutcomeToast | undefined): void => {
-    if (slot?.toast?.message) renderToast(slot.toast.message, slot.toast.variant)
+    const toast = slot?.toast
+    if (toast?.message) renderToast(toast.message, toast.variant, toast.duration, toast)
   }
   const awaitRun = action.await === true
   if (!awaitRun) show(action.onSuccess)

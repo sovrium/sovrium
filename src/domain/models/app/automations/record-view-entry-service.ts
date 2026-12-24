@@ -33,9 +33,15 @@
  *   written for, as the database reads the literal as a date;
  * - `isEmpty` / `isNotEmpty` read `''`, `'[]'` and `'{}'` (an empty list or
  *   object, as SQLite's text spells it) as empty;
- * - a checkbox's literal (`1`, `'true'`) is read as the field's yes or no.
+ * - a checkbox's literal (`1`, `'true'`) is read as the field's yes or no;
+ * - a field holding several values (a multi-select, a `user` field holding
+ *   several people, a many-to-many link) is compared by what it holds
+ *   (`held-values.ts`), under the two membership operators the shared filter
+ *   walkers rewrite `equals`, `in`, `notEquals` and `notIn` into. A
+ *   many-to-many reads the linked ids the caller sets on the row, as no column
+ *   holds them.
  *
- * `fields` (the watched table's) carries the two type readings; without it a
+ * `fields` (the watched table's) carries the type readings; without it a
  * literal is compared as written.
  *
  * A filter naming `$currentUser`, a view built from SQL, and a filter on a
@@ -44,6 +50,7 @@
  * ({@link viewEntryRefusal}). Pure.
  */
 
+import { LIST_MEMBERSHIP_TESTS } from '@/domain/kernel/matching/held-values'
 import { namesCurrentUser } from '@/domain/models/app/current-user-mention'
 import { COMPARATORS } from './comparison-operators'
 
@@ -231,6 +238,7 @@ const judgeOf = (
 ): ((value: unknown, expected: unknown) => boolean) | undefined => {
   if (type !== undefined && TEXT_STORED_TYPES.has(type) && Object.hasOwn(TEXT_ORDERED, operator))
     return TEXT_ORDERED[operator]
+  if (Object.hasOwn(LIST_MEMBERSHIP_TESTS, operator)) return LIST_MEMBERSHIP_TESTS[operator]
   const judges = VIEW_FILTER_JUDGES[dialect]
   return Object.hasOwn(judges, operator) ? judges[operator] : undefined
 }

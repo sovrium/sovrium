@@ -34,6 +34,7 @@ type FetchToastResponse = {
   type?: 'toast'
   // Absent from an `onError` that answers with `status` instead of a toast.
   message?: string
+  title?: string
   variant?: string
   duration?: number
   actionLabel?: string
@@ -54,6 +55,7 @@ export function dispatchToastResponse(
 ): void {
   if (response?.message === undefined) return
   showToast(substituteResponse(response.message, body), {
+    title: response.title,
     variant: response.variant,
     duration: response.duration,
     actionLabel: response.actionLabel,

@@ -20,27 +20,23 @@ interface UsePasteStateParams {
   readonly tableFields: readonly string[]
   /** Field metadata (types) used to drop type-mismatched cells on import. */
   readonly fieldMeta?: FieldMetaMap
-  /** Called after a successful batch create so the table can refresh. */
-  readonly onImported?: () => void
 }
 
 /**
  * Owns the paste-preview dialog's reactive state: the input state (parsed
  * payload + mappings, via {@link usePasteInputState}), the in-flight flag, and
- * the post-import toast (via {@link usePasteToast}).
+ * the post-import toast (via {@link usePasteToast}). The paste is a write of
+ * the page, so every element reading the table, this grid included, shows the
+ * new records from its answer; a refused paste is said by the write and shows
+ * no toast here.
  *
  * Lives in a `.ts` module (no JSX) so `useCallback` here is exempt from the
  * island JSX lint rules. The handlers are stable so the dialog presenter does
  * not re-allocate them per render.
  */
-export function usePasteState({
-  tableName,
-  tableFields,
-  fieldMeta,
-  onImported,
-}: UsePasteStateParams) {
+export function usePasteState({ tableName, tableFields, fieldMeta }: UsePasteStateParams) {
   const input = usePasteInputState(tableFields)
-  const toastState = usePasteToast({ tableName, onImported })
+  const toastState = usePasteToast({ tableName })
   const [isPasting, setIsPasting] = useState(false)
   const strings = useContext(GridStringsContext)
 
@@ -56,14 +52,15 @@ export function usePasteState({
       setIsPasting(true)
       try {
         const result = await batchCreatePastedRecords(tableName, records)
-        onImported?.()
         input.close()
-        toastState.show({ created: result.created, recordIds: result.recordIds })
+        if (result.created > 0) {
+          toastState.show({ created: result.created, recordIds: result.recordIds })
+        }
       } finally {
         setIsPasting(false)
       }
     })()
-  }, [input, fieldMeta, tableName, onImported, toastState, strings])
+  }, [input, fieldMeta, tableName, toastState, strings])
 
   return {
     parsed: input.parsed,

@@ -54,7 +54,7 @@ import {
   sortTablesByDependencies,
 } from './schema-dependency-sorting'
 import { createAllViews } from './schema-view-steps'
-import { dropObsoleteOwnTables, type OutsideTablesOption } from './stored-table-turned-outside'
+import { dropObsoleteOwnTables, type DropStepOptions } from './stored-table-turned-outside'
 import { ensureUserAccessTable } from './user-access-table'
 import { ensureWebhookDeliveriesTable } from './webhook-deliveries-table'
 import type { App } from '@/domain/models/app'
@@ -284,8 +284,7 @@ const reconcileRelationSet = (
  * `sovrium migrate --allow-destructive` is the only caller that sets
  * `allowDestructive`.
  */
-export interface SchemaInitOptions extends OutsideTablesOption {
-  readonly allowDestructive?: boolean
+export interface SchemaInitOptions extends DropStepOptions {
   /**
    * The ids the author WROTE, as `decodeAppConfigObject` returned them beside
    * the config: only a name change under one of these is a rename. Omitted, no
@@ -395,6 +394,6 @@ export const executeMigrationSteps = (
     yield* approvalLocks.install(tx, app) // Step 11.8: the locks, after every row rewrite
 
     // Steps 12-13: Record migration and store checksum
-    yield* recordMigration(tx, app)
+    yield* recordMigration(tx, app, options.authoredTableIds ?? NO_AUTHORED_TABLE_IDS)
     yield* storeSchemaChecksum(tx, app)
   })

@@ -50,8 +50,8 @@ const sparklineQuery = (
   ...(view === undefined ? {} : { view }),
 })
 
-const fetchSeries = async (address: string) => {
-  const res = await fetchBatchedRead(address)
+const fetchSeries = async (address: string, signal: AbortSignal) => {
+  const res = await fetchBatchedRead(address, signal)
   if (!res.ok) {
     throw new Error(`Failed to aggregate records: ${String(res.status)}`, {
       cause: { status: res.status },
@@ -79,7 +79,7 @@ export function useKpiSparkline(
     meta: figureReads(dataSource),
     enabled: address !== undefined,
     retry: retryFaultsOnly,
-    queryFn: () => fetchSeries(address ?? ''),
+    queryFn: ({ signal }) => fetchSeries(address ?? '', signal),
     // The page's data block answers the series when the plan did.
     ...seededQueryOptions(address, seriesOf),
   })

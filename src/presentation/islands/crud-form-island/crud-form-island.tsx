@@ -5,8 +5,9 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { useCallback } from 'react'
+import { useCallback, useMemo } from 'react'
 import { DeleteView } from '../parts/crud-delete-view'
+import { FormPartsContext, withInputClasses } from '../parts/crud-form/form-part-context'
 import { CreateUpdateForm } from './create-update-form'
 import { formString } from './form-strings'
 import { useCrudFormState } from './state'
@@ -19,7 +20,15 @@ const countChanges = (filled: Record<string, string>, values: Record<string, str
     (name) => (filled[name] ?? '') !== (values[name] ?? '')
   ).length
 
-export default function CrudFormIsland(props: CrudFormIslandProps) {
+/** The island's props with each field carrying its control's finished classes. */
+const useFieldsWithParts = (props: CrudFormIslandProps): CrudFormIslandProps =>
+  useMemo(
+    () => ({ ...props, fields: withInputClasses(props.fields, props.formParts?.inputs) }),
+    [props]
+  )
+
+export default function CrudFormIsland(raw: CrudFormIslandProps) {
+  const props = useFieldsWithParts(raw)
   const { values, filled, state, ctx, handleFieldChange, discardChanges } = useCrudFormState(props)
 
   const onDelete = useCallback(() => {
@@ -51,14 +60,16 @@ export default function CrudFormIsland(props: CrudFormIslandProps) {
   }
 
   return (
-    <CreateUpdateForm
-      island={props}
-      values={values}
-      state={state}
-      ctx={ctx}
-      onFieldChange={handleFieldChange}
-      changes={props.stickyActions === true ? countChanges(filled, values) : undefined}
-      onDiscard={discardChanges}
-    />
+    <FormPartsContext value={props.formParts}>
+      <CreateUpdateForm
+        island={props}
+        values={values}
+        state={state}
+        ctx={ctx}
+        onFieldChange={handleFieldChange}
+        changes={props.stickyActions === true ? countChanges(filled, values) : undefined}
+        onDiscard={discardChanges}
+      />
+    </FormPartsContext>
   )
 }

@@ -60,25 +60,28 @@ export const makeSqliteForeignWrites = (source: DataVersionSource): ForeignWrite
     },
     catch: (cause) => new DataVersionReadError({ cause }),
   })
+  const catchUp = probe.pipe(
+    Effect.timeout(PROBE_TIMEOUT),
+    Effect.map((value): ForeignWritesVerdict => {
+      if (seen.value !== value) {
+        seen.value = value
+        bumpWholeDatabase()
+      }
+      return 'current'
+    }),
+    // Logged with its cause, then answered as "cannot tell": read live, keep nothing.
+    Effect.tapCause((cause) =>
+      Effect.sync(() => logError('[foreign-writes] PRAGMA data_version could not be read', cause))
+    ),
+    Effect.catchCause(() => Effect.succeed<ForeignWritesVerdict>('unknown')),
+    Effect.withSpan('cache.foreign-writes-probe')
+  )
   return {
     // One process holds the file's writes: nothing to wait for.
     admitWrite: Effect.succeed(true),
-    catchUp: probe.pipe(
-      Effect.timeout(PROBE_TIMEOUT),
-      Effect.map((value): ForeignWritesVerdict => {
-        if (seen.value !== value) {
-          seen.value = value
-          bumpWholeDatabase()
-        }
-        return 'current'
-      }),
-      // Logged with its cause, then answered as "cannot tell": read live, keep nothing.
-      Effect.tapCause((cause) =>
-        Effect.sync(() => logError('[foreign-writes] PRAGMA data_version could not be read', cause))
-      ),
-      Effect.catchCause(() => Effect.succeed<ForeignWritesVerdict>('unknown')),
-      Effect.withSpan('cache.foreign-writes-probe')
-    ),
+    catchUp,
+    // The probe has no proof that ages: its verdict is told at once, never waited for.
+    catchUpWithin: () => catchUp,
   }
 }
 

@@ -59,11 +59,13 @@
  * still blank pre-load registers no edit and silently reverts on arrival.)
  */
 
+import { FormPartsContext } from '../parts/crud-form/form-part-context'
 import { DrawerBody } from './record-drawer-body'
 import { DatePickerWordsContext } from './record-drawer-date-words'
 import { DiscardQuestion } from './record-drawer-discard-guard'
 import { withShareButton } from './record-drawer-share-header'
 import { DialogSurface, RegionSurface } from './record-drawer-surfaces'
+import { useSheetFormParts } from './use-record-drawer-form-parts'
 import { useRecordSheet } from './use-record-drawer-sheet'
 import type { DrawerAction } from './record-drawer-actions'
 import type { RecordDrawerField } from './record-drawer-field'
@@ -74,6 +76,7 @@ import type { RelatedSlotProps } from './record-drawer-related-slot'
 import type { ShareWords } from './record-drawer-share'
 import type { SystemDetailSource } from '@/domain/models/app/pages/components/system-detail-source'
 import type { RecordTextFields } from '@/domain/models/app/tables/record-text-service'
+import type { FormParts } from '@/presentation/design/form-part-classes'
 import type { ReactElement } from 'react'
 
 export interface RecordDrawerIslandProps extends RelatedSlotProps, DrawerNavigationProps {
@@ -99,6 +102,8 @@ export interface RecordDrawerIslandProps extends RelatedSlotProps, DrawerNavigat
    * list from the bound table's field schema when the author declares none.
    */
   readonly recordFields?: ReadonlyArray<RecordDrawerField>
+  /** `design.components.form`'s parts the sheet's form draws, sent once for the sheet. */
+  readonly formParts?: FormParts
   /** Footer action slot (CAP-1) — fires against the loaded record at click time. */
   readonly actions?: ReadonlyArray<DrawerAction>
   /**
@@ -177,7 +182,8 @@ function resolveDrawerLabels(props: RecordDrawerIslandProps): {
 }
 
 /** Record-drawer island — the schema-derived record-detail/edit drawer. */
-export default function RecordDrawerIsland(props: RecordDrawerIslandProps): ReactElement | null {
+export default function RecordDrawerIsland(raw: RecordDrawerIslandProps): ReactElement | null {
+  const props = useSheetFormParts(raw)
   const labels = resolveDrawerLabels(props)
   const sheet = useRecordSheet(props, labels)
   const surface = {
@@ -188,18 +194,20 @@ export default function RecordDrawerIsland(props: RecordDrawerIslandProps): Reac
       ...{ creating: sheet.drawer.creating, label: sheet.title, closeLabel: labels.close },
     }),
     body: (
-      <DatePickerWordsContext.Provider value={props.builtInLabels?.datePicker}>
-        <DrawerBody
-          props={props}
-          labels={labels}
-          sheet={sheet}
-        />
-        <DiscardQuestion
-          guard={sheet.leave}
-          title={sheet.title}
-          words={props.builtInLabels?.discardQuestion}
-        />
-      </DatePickerWordsContext.Provider>
+      <FormPartsContext value={props.formParts}>
+        <DatePickerWordsContext.Provider value={props.builtInLabels?.datePicker}>
+          <DrawerBody
+            props={props}
+            labels={labels}
+            sheet={sheet}
+          />
+          <DiscardQuestion
+            guard={sheet.leave}
+            title={sheet.title}
+            words={props.builtInLabels?.discardQuestion}
+          />
+        </DatePickerWordsContext.Provider>
+      </FormPartsContext>
     ),
     closeLabel: labels.close,
     open: sheet.drawer.open,

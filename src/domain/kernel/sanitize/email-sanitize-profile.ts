@@ -124,8 +124,10 @@ export const emailOptionsFrom = (
   // A quote in text stays escaped as the template escaped it, so markup from
   // data reads as text in the source too (`&lt;a href=&quot;…`), not only on screen.
   textFilter: (text) => text.replace(/"/g, '&quot;'),
-  // A link leaves the message without handing the opener a reference to it.
+  // The rich-text profile's own (a list's start, a cell span bounded 1 to 100),
+  // and a link leaves the message without handing the opener a reference to it.
   transformTags: {
+    ...richText.transformTags,
     a: (tagName, attribs) => ({
       tagName,
       attribs: { ...attribs, rel: 'noopener noreferrer' },

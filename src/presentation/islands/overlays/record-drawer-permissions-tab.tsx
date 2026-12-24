@@ -31,9 +31,13 @@ interface AccessRow {
   readonly condition?: string
 }
 
-async function fetchMatrix(table: string, recordId: string): Promise<readonly AccessRow[]> {
+async function fetchMatrix(
+  table: string,
+  recordId: string,
+  signal: AbortSignal
+): Promise<readonly AccessRow[]> {
   const path = `/api/admin/tables/${encodeURIComponent(table)}/records/${encodeURIComponent(recordId)}/access`
-  const res = await readAddress(path)
+  const res = await readAddress(path, { signal })
   if (!res.ok) return []
   const body = (await res.json()) as { roles?: AccessRow[]; grants?: AccessRow[] }
   return [...(body.roles ?? []), ...(body.grants ?? [])]
@@ -131,7 +135,7 @@ export function PermissionsPanel({
     queryKey: ['record-drawer', 'permissions', table, recordId],
     // Read when the tab opens, as before: no write of the page reads it again.
     meta: { reads: [], class: 'derived' },
-    queryFn: () => fetchMatrix(table, recordId),
+    queryFn: ({ signal }) => fetchMatrix(table, recordId, signal),
     retry: false,
     refetchOnWindowFocus: false,
   })

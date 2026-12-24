@@ -6,13 +6,13 @@
  */
 
 import { sql, type SQL } from 'drizzle-orm'
+import { Effect } from 'effect'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
 import { formsBookingInto } from '@/domain/models/app/forms/form-appointment-slot-service'
 import { rowAsItStood } from '@/domain/models/app/tables/realtime-announcement-service'
 import {
   retentionCutoff,
   tableRetentionPlans,
-  type RetentionCutoff,
   type TableRetentionPlan,
 } from '@/domain/models/app/tables/retention-service'
 import { forgetAiComputeStatuses } from '@/infrastructure/database/ai-compute-status-sql'
@@ -28,9 +28,14 @@ import {
   forgetCascadedActivityValues,
   forgetRecordActivityValues,
 } from '@/infrastructure/database/record-activity-values-sql'
+import {
+  forgetRecordComments,
+  settleCommentFiles,
+} from '@/infrastructure/database/record-comments-memory-sql'
 import { forgetRecordTranslations } from '@/infrastructure/database/record-translation-memory-sql'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { tableIdentifier } from '@/infrastructure/database/table-queries/statement/validation'
+import { isExpired, isHeld } from '@/infrastructure/database/table-retention-predicates'
 import { pruneTemplateRuns } from '@/infrastructure/database/template-run-retention'
 import { logInfo } from '@/infrastructure/logging/logger'
 import { resolveOperatorTimezone } from '@/infrastructure/process/operator-timezone'
@@ -38,8 +43,6 @@ import { publishRecordChanges } from '@/infrastructure/realtime/record-change-pu
 import { bumpWriteGenerations } from '@/infrastructure/server/cache/write-generations'
 import type { App } from '@/domain/models/app'
 import type { DatabaseService, Dialect } from '@/infrastructure/database/drizzle/layer'
-
-type Runner = Parameters<typeof executeRawOn>[1]
 
 type Row = Readonly<Record<string, unknown>>
 
@@ -88,53 +91,6 @@ const SWEPT_RECORD_ERROR =
 /** Rows one statement deletes — Directus's figure, far under either engine's parameter limit. */
 const BATCH_SIZE = 500
 
-/** A row's age is past the window. */
-const isExpired = (dialect: Dialect, plan: TableRetentionPlan, cutoff: RetentionCutoff): SQL => {
-  const column = sql.identifier(plan.column)
-  if (plan.compare === 'day') {
-    return dialect.kind === 'sqlite'
-      ? sql`date(${column}) < ${cutoff.day}`
-      : sql`${column} < CAST(${cutoff.day} AS date)`
-  }
-  const instant = cutoff.instant.toISOString()
-  return dialect.kind === 'sqlite'
-    ? sql`julianday(${column}) < julianday(${instant})`
-    : sql`${column} < CAST(${instant} AS timestamptz)`
-}
-
-/** The relationships of other tables that hold a row of `tableName` with `onDelete: restrict`. */
-const restrictingLinks = (
-  app: App,
-  tableName: string
-): readonly { readonly table: string; readonly field: string }[] =>
-  (app.tables ?? []).flatMap((table) =>
-    table.name === tableName
-      ? []
-      : table.fields.flatMap((field) =>
-          field.type === 'relationship' &&
-          'relatedTable' in field &&
-          field.relatedTable === tableName &&
-          'onDelete' in field &&
-          field.onDelete === 'restrict'
-            ? [{ table: table.name, field: field.name }]
-            : []
-        )
-  )
-
-/** A row of `tableName` another table still points at through a `restrict` link. */
-const isHeld = (app: App, tableName: string): SQL | undefined => {
-  const links = restrictingLinks(app, tableName)
-  if (links.length === 0) return undefined
-  const self = tableIdentifier(tableName)
-  return sql.join(
-    links.map((link) => {
-      const child = tableIdentifier(link.table)
-      return sql`EXISTS (SELECT 1 FROM ${child} WHERE ${child}.${sql.identifier(link.field)} = ${self}.${sql.identifier('id')})`
-    }),
-    sql` OR `
-  )
-}
-
 /** The ids of the next batch of rows that can go, after `afterId` in id order. */
 const nextBatch = async (
   database: DatabaseService,
@@ -171,7 +127,7 @@ interface RetentionTarget {
  */
 const cancelRequestsOnSweptRecords = async (
   dialect: Dialect,
-  tx: Runner,
+  tx: Parameters<typeof executeRawOn>[1],
   tableName: string,
   ids: readonly unknown[]
 ): Promise<void> => {
@@ -233,18 +189,24 @@ const announceSwept = ({ app, tableName }: RetentionTarget, removed: readonly Ro
   })
 }
 
-/** Delete these rows, in one READ WRITE transaction, as an engine write; answers the rows that went. */
+/** The rows one transaction deleted, and the storage keys of their comments' files. */
+interface SweptRows {
+  readonly rows: readonly Row[]
+  readonly commentFiles: readonly string[]
+}
+
+/** Delete these rows, in one READ WRITE transaction, as an engine write; answers what went. */
 const deleteRows = async (
   database: DatabaseService,
   { app, tableName, erasedForms }: RetentionTarget,
   ids: readonly unknown[]
-): Promise<readonly Row[]> => {
+): Promise<SweptRows> => {
   const { dialect } = database
   const appId = app.name
-  const deleted = await inReadWriteTransaction(database, (tx) =>
+  return inReadWriteTransaction(database, (tx) =>
     asEngineWrite(dialect.kind, tx, sanitizeTableName(tableName), async () => {
       // The records the database deletes with them are read while they still exist.
-      await forgetCascadedActivityValues(tx, dialect, tableName, { ids })
+      const cascaded = await forgetCascadedActivityValues(tx, dialect, tableName, { ids })
       const rows = await executeRawOn(
         dialect.kind,
         tx,
@@ -260,10 +222,10 @@ const deleteRows = async (
       await forgetRecordActivityValues(tx, dialect, { tableName }, removed)
       await forgetBookingLinks(tx, dialect, { tableName, erasedForms }, removed)
       await cancelRequestsOnSweptRecords(dialect, tx, tableName, removed)
-      return rows
+      const comments = { tables: app.tables, tableName, cascaded }
+      return { rows, commentFiles: await forgetRecordComments({ tx, dialect }, comments, removed) }
     })
   )
-  return deleted
 }
 
 /**
@@ -278,9 +240,10 @@ const deleteBatch = async (
 ): Promise<{ readonly deleted: number; readonly kept: number }> => {
   const { tableName } = target
   try {
-    const removed = await deleteRows(database, target, ids)
-    announceSwept(target, removed)
-    return { deleted: removed.length, kept: 0 }
+    const { rows, commentFiles } = await deleteRows(database, target, ids)
+    announceSwept(target, rows)
+    await Effect.runPromise(settleCommentFiles(database, commentFiles))
+    return { deleted: rows.length, kept: 0 }
   } catch (error) {
     // A read-only refusal is not a constraint: retrying row by row would count
     // every row as kept and hide the one failure this sweep must report.
@@ -296,12 +259,17 @@ const deleteBatch = async (
         }
       })
     )
-    const removed = outcomes.flatMap((rows) => rows ?? [])
+    const swept = outcomes.flatMap((outcome) => outcome ?? [])
     // The rows that went one by one are still one batch: announced together.
-    announceSwept(target, removed)
+    announceSwept(
+      target,
+      swept.flatMap(({ rows }) => rows)
+    )
+    const keys = swept.flatMap(({ commentFiles }) => commentFiles)
+    await Effect.runPromise(settleCommentFiles(database, keys))
     return {
-      deleted: outcomes.filter((rows) => rows !== undefined && rows.length > 0).length,
-      kept: outcomes.filter((rows) => rows === undefined).length,
+      deleted: swept.filter(({ rows }) => rows.length > 0).length,
+      kept: outcomes.length - swept.length,
     }
   }
 }

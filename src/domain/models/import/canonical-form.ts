@@ -231,7 +231,7 @@ export const CanonicalFormSchema = Schema.Struct({
   notExposed: Schema.optional(
     Schema.Array(Schema.String).annotate({
       description:
-        "What the tool's API does not expose about the form (pages, logic, calculation formulas), each reported",
+        "What the import could not read about the form from the tool's API (pages, logic, calculation formulas), each reported",
     })
   ),
   thankYou: Schema.optional(
@@ -245,7 +245,7 @@ export const CanonicalFormSchema = Schema.Struct({
   ),
   definitionInferred: Schema.Boolean.annotate({
     description:
-      'True when the tool exposes no form definition and the questions were inferred from the response columns (Microsoft Forms)',
+      'True when the import read no form definition and inferred the questions from the response columns (Microsoft Forms)',
   }),
   boundTable: Schema.optional(
     Schema.String.annotate({

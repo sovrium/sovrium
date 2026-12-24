@@ -5,11 +5,10 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { stat } from 'node:fs/promises'
-import { isAbsolute, resolve } from 'node:path'
 import { buildContentDirEditUrl } from '@/domain/models/app/pages/content-dir-edit-url'
 import { deriveContentDirSlugFromRouteParams } from '@/domain/models/app/pages/content-dir-slug'
 import { parseSovriumTimezone } from '@/domain/models/process-env/timezone'
+import { pageFileModifiedAt } from '@/infrastructure/markdown/page-files'
 import {
   resolveDocsRootCrumb,
   type DocsRootCrumb,
@@ -68,21 +67,6 @@ const formatHumanDate = (input: string | Date, lang?: string): string | undefine
 }
 
 /**
- * Read the modification time of a content file, resolved against the same
- * content base-dir anchor as {@link readMarkdownFile}. Returns `undefined` on
- * any I/O failure (the last-updated stamp then simply does not render).
- */
-const statMtime = async (path: string): Promise<Date | undefined> => {
-  try {
-    const absolutePath = isAbsolute(path) ? path : resolve(getContentBaseDir(), path)
-    const stats = await stat(absolutePath)
-    return stats.mtime
-  } catch {
-    return undefined
-  }
-}
-
-/**
  * Resolve the on-disk content-file path for the last-updated mtime fallback.
  * Mirrors the source-selection order the resolver uses: a `contentDir` file
  * (`${directory}/${slug}.md`) first, then `markdown.file`, then the page-level
@@ -126,7 +110,8 @@ export async function resolveLastUpdated(
   }
   const filePath = resolveContentFilePath(page, routeParams)
   if (filePath === undefined) return undefined
-  const mtime = await statMtime(filePath)
+  // `undefined` when there is no such file: the stamp then simply does not render.
+  const mtime = await pageFileModifiedAt(getContentBaseDir(), filePath)
   return mtime === undefined ? undefined : formatHumanDate(mtime, currentLang)
 }
 

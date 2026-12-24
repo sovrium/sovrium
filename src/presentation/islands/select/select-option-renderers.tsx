@@ -5,20 +5,14 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { Combobox } from '@base-ui/react/combobox'
 import { Select } from '@base-ui/react/select'
 import {
-  computeComboboxEmptyClasses,
-  computeComboboxItemClasses,
-  computeComboboxListClasses,
-  computeComboboxPopupClasses,
   computeSelectGroupLabelClasses,
   computeSelectItemClasses,
   computeSelectItemIndicatorClasses,
   computeSelectItemTextClasses,
-  computeSelectPositionerClasses,
 } from '../../design/select-default-classes'
-import { CheckMark } from './select-icons'
+import { CheckMark } from '../parts/select-icons'
 import type { OptionItem } from './select-island-types'
 import type { ReactElement } from 'react'
 
@@ -94,69 +88,5 @@ export function SelectOptions({
         )
       )}
     </>
-  )
-}
-
-/** shadcn/ui `ComboboxItem`: `data-slot="combobox-item"` and the check pinned to its end. */
-export function ComboboxItemRenderer(item: OptionItem): ReactElement {
-  return (
-    <Combobox.Item
-      key={item.value}
-      value={item}
-      disabled={item.disabled}
-      className={computeComboboxItemClasses()}
-      data-slot="combobox-item"
-      data-value={item.value}
-    >
-      {item.label}
-      <Combobox.ItemIndicator className={computeSelectItemIndicatorClasses()}>
-        <CheckMark />
-      </Combobox.ItemIndicator>
-    </Combobox.Item>
-  )
-}
-
-export function ComboboxPopupContent({
-  emptyLabel = 'No results',
-}: {
-  /** What a search that matched nothing says, in the page language (`select.noResults`). */
-  readonly emptyLabel?: string
-}): ReactElement {
-  return (
-    <Combobox.Portal>
-      {/*
-       * `align` defaults to `'center'`, which opens a list narrower than its
-       * control in the middle of it. The searchable half is the same control
-       * as the plain one and opens on the same edge. (`Combobox.Positioner`
-       * has no `alignItemWithTrigger` — it never overlapped its anchor — so
-       * the edge is the only thing to correct here.) `positionMethod` is the
-       * plain half's reason too: an absolutely-positioned popup opening below
-       * the fold grows the document it was portalled into.
-       */}
-      <Combobox.Positioner
-        className={computeSelectPositionerClasses()}
-        sideOffset={6}
-        positionMethod="fixed"
-        align="start"
-      >
-        <Combobox.Popup
-          className={computeComboboxPopupClasses()}
-          data-slot="combobox-content"
-        >
-          <Combobox.Empty
-            className={computeComboboxEmptyClasses()}
-            data-slot="combobox-empty"
-          >
-            {emptyLabel}
-          </Combobox.Empty>
-          <Combobox.List
-            className={computeComboboxListClasses()}
-            data-slot="combobox-list"
-          >
-            {ComboboxItemRenderer}
-          </Combobox.List>
-        </Combobox.Popup>
-      </Combobox.Positioner>
-    </Combobox.Portal>
   )
 }

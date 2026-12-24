@@ -116,11 +116,15 @@ export function withResolvedMenuItemIcons(menuItems: unknown): unknown {
   if (!Array.isArray(menuItems)) return menuItems
   return menuItems.map((item) => {
     if (!item || typeof item !== 'object' || Array.isArray(item)) return item
-    const { icon } = item as { readonly icon?: unknown }
-    if (typeof icon !== 'string' || icon.length === 0) return item
+    const { icon, children } = item as { readonly icon?: unknown; readonly children?: unknown }
+    // A sub-menu's rows draw their icons too.
+    const row = Array.isArray(children)
+      ? { ...item, children: withResolvedMenuItemIcons(children) }
+      : item
+    if (typeof icon !== 'string' || icon.length === 0) return row
     const iconNode = resolveLucideIconNode(icon)
-    if (iconNode === undefined) return item
-    return { ...item, iconNode }
+    if (iconNode === undefined) return row
+    return { ...row, iconNode }
   })
 }
 

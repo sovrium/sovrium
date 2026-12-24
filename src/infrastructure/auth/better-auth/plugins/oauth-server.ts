@@ -25,6 +25,7 @@ import { buildOauthAnonymousRegistrationPlugin } from './oauth-anonymous-registr
 import { buildOauthClientMetadataBoundsPlugin } from './oauth-client-metadata-bounds'
 import { buildOauthConsoleScopePlugin } from './oauth-console-scope'
 import { buildOauthGrantStandingPlugin } from './oauth-grant-standing'
+import { buildOauthLoopbackSignInClientPlugin } from './oauth-loopback-sign-in-client'
 import { buildOauthUnservedMcpResourcePlugin } from './oauth-unserved-mcp-resource'
 import type { AuthHookPolicies } from '@/application/ports/contracts/auth-hook-policies'
 import type { Auth } from '@/domain/models/app/auth'
@@ -136,7 +137,16 @@ export const buildOauthServerPlugin = (
     // exposed through the `/.well-known/jwks.json` endpoint. Without this
     // plugin oauth-provider throws `BetterAuthError("jwt_config")` at first
     // use (see `node_modules/@better-auth/oauth-provider/dist/utils-*.mjs`).
-    jwt(),
+    //
+    // `disableSettingJwtHeader`: by default the plugin signs a JWT of the user
+    // after EVERY session lookup (`/get-session`, which the engine's own
+    // `api.getSession` takes too) and sets it as a `set-auth-jwt` header that
+    // nothing here reads. That cost a key read and a signature per lookup, and
+    // on a fresh database it minted the signing key INSIDE the first signed-in
+    // reads, one insert per concurrent request: a write that kept those reads
+    // from ever being stopped (a write started is never cancelled). Keys are
+    // now minted only where a token is issued or the JWKS is published.
+    jwt({ disableSettingJwtHeader: true }),
     mcp({
       // ────────────────────────────────────────────────────────────────────
       // MCP protected resource (RFC 8707 / RFC 9728)
@@ -267,6 +277,8 @@ export const buildOauthServerPlugin = (
     ...(toolsServed ? [] : [buildOauthUnservedMcpResourcePlugin(mcpResourceIdentifier())]),
     // `console` is granted only when an authorisation request names it.
     buildOauthConsoleScopePlugin(),
+    // A sign-in client registered on a loopback http address returns to that exact address.
+    buildOauthLoopbackSignInClientPlugin(),
     // What a client says about itself is bounded wherever it registers.
     buildOauthClientMetadataBoundsPlugin(),
     // Open registration: one budget for the whole server, and a mark the sweep deletes by.

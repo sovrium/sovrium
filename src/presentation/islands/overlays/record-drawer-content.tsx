@@ -31,8 +31,13 @@
  */
 
 import { useState } from 'react'
+import {
+  SHEET_FOOTER_SUBMIT_RECIPE,
+  SHEET_PART_RECIPES,
+} from '@/presentation/design/form-part-classes'
 import { pendingControlProps } from '@/presentation/design/pending-state'
 import { renderPendingContent } from '@/presentation/design/spinner-mark'
+import { useFormPart } from '../parts/crud-form/form-part-context'
 import { DrawerActions, type DrawerAction } from './record-drawer-actions'
 import { RecordDrawerChildren } from './record-drawer-children'
 import {
@@ -48,18 +53,18 @@ import {
 import { entryProps } from './record-drawer-entry-field'
 import { DrawerError, type DrawerFailedRequest } from './record-drawer-error'
 import { isStructured, readsAsValueOn } from './record-drawer-field'
+import { DrawerFieldList } from './record-drawer-form-parts'
 import { DrawerLockNotice } from './record-drawer-lock-notice'
 import { TranslatableFieldInput } from './record-drawer-translatable-input'
 import { useUploadsInFlight } from './record-drawer-uploads'
 import { readRecordPath } from './record-drawer-visibility'
 import type { RecordDrawerField, Values, RawRecord } from './record-drawer-field'
 import type { DrawerBuiltInLabels } from './record-drawer-labels'
-import type { ReactElement, ReactNode } from 'react'
+import type { ReactElement } from 'react'
 
 const NO_ACTIONS: ReadonlyArray<DrawerAction> = []
 
-const SAVE_CLASS =
-  'bg-primary text-primary-foreground text-sm mt-2 self-start rounded px-4 py-2 disabled:cursor-not-allowed'
+const SAVE_CLASS = SHEET_PART_RECIPES.submit
 
 // ──────────────────────────────────────────────────────────────────────────────
 // CAP-1 — footer action slot
@@ -185,6 +190,7 @@ function EditableField({
           onChange={onChange}
           error={error}
           values={values}
+          stored={record[field.name]}
         />
       ) : (
         <TranslatableFieldInput
@@ -257,29 +263,6 @@ function DrawerField({
 }
 
 /**
- * The fields' container. A read-only drawer lists its fields as ONE
- * description list — each heading a term, each value its detail; an editable
- * drawer's controls stay direct children of the panel.
- */
-function DrawerFieldList({
-  canEdit,
-  children,
-}: {
-  readonly canEdit: boolean
-  readonly children: ReactNode
-}): ReactNode {
-  if (canEdit) return children
-  return (
-    <dl
-      data-component-type="description-list"
-      className="flex flex-col gap-4"
-    >
-      {children}
-    </dl>
-  )
-}
-
-/**
  * The save affordance: inert, like the fields, until the record has loaded, and
  * pending — spinner, the in-flight word, busy — from the press until the save
  * answers, so a second press saves nothing and the drawer holds the reader's
@@ -291,14 +274,15 @@ export function DrawerSaveButton({
   loading,
   unchanged = false,
   onSave,
-  className,
+  inFooter = false,
 }: {
   readonly label: string
   readonly savingLabel?: string | undefined
   readonly loading: boolean
   readonly unchanged?: boolean | undefined
   readonly onSave: () => Promise<void> | void
-  readonly className?: string
+  /** The sheet's sticky footer Save, drawn with the form's `submit` part finished over it. */
+  readonly inFooter?: boolean
 }): ReactElement {
   const [pending, setPending] = useState(false)
   const uploading = useUploadsInFlight()
@@ -314,7 +298,10 @@ export function DrawerSaveButton({
       onClick={press}
       disabled={loading || uploading || unchanged}
       {...pendingControlProps(pending)}
-      className={className ?? SAVE_CLASS}
+      className={useFormPart(
+        inFooter ? 'footerSubmit' : 'submit',
+        inFooter ? SHEET_FOOTER_SUBMIT_RECIPE : SAVE_CLASS
+      )}
     >
       {pending ? renderPendingContent(savingLabel) : label}
     </button>

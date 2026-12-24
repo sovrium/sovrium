@@ -74,6 +74,7 @@ import {
 } from './attention-blocks'
 import { DETAIL_SEPARATOR, EMPTY_CELL, unread } from './attention-cells'
 import { FINDINGS_SOURCE, findingsBlock } from './attention-findings'
+import { attentionNouns, type AttentionNouns } from './attention-nouns'
 import type { AutomationStates, LinkSplit } from './attention-blocks'
 import type { Cell, Sourced } from './attention-cells'
 import type { ConsoleLanguage } from './operator-language'
@@ -308,7 +309,7 @@ const assembleAttention = (
   app: App,
   since: string,
   sources: Readonly<AttentionSources & { readonly env: ProcessEnvShape }>
-): AttentionReport => {
+): Omit<AttentionReport, keyof AttentionNouns> => {
   const { failedRuns, tokensExpired, invitationsPending, recentSubmissions, findings } = sources
   const { automations, links, usersBanned, env } = sources
   const variablesUnset = variablesUnsetCell(app, env)
@@ -377,13 +378,12 @@ const assembleAttention = (
  * the two must be byte-identical. Passing it through is what makes that a
  * property of ONE value rather than of two clocks that agree most of the time.
  * On a pinned development host that instant is on the development timeline,
- * which runs and submissions are both stamped on, so one instant opens both
- * windows.
+ * which runs and submissions are both stamped on: one instant opens both.
  *
  * Every source-reading block cannot fail and cannot hang, so the composed
- * program requires the runtime's services and nothing else. The route validates
- * the assembled object against `adminAttentionResponseSchema` before
- * serializing (S4 hard allow-list).
+ * program requires the runtime's services and nothing else. The route checks
+ * the object against `adminAttentionResponseSchema` (S4 hard allow-list). The
+ * word after each tile count is added last, inflected in the reader's language.
  */
 export const buildAdminAttention = (
   app: App,
@@ -393,5 +393,6 @@ export const buildAdminAttention = (
   Effect.gen(function* () {
     const windows = { runs: new Date(since), submissions: new Date(since) }
     const sources = yield* readSources(app, windows, Date.now(), language)
-    return assembleAttention(app, since, { ...sources, env: yield* ProcessEnv })
+    const report = assembleAttention(app, since, { ...sources, env: yield* ProcessEnv })
+    return { ...report, ...attentionNouns(app, report, language) }
   }).pipe(Effect.withSpan('admin.build-admin-attention'))

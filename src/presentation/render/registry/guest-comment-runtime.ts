@@ -102,6 +102,20 @@ export const GUEST_COMMENT_FORM_RUNTIME = `(function () {
     li.appendChild(bodyEl);
     section.insertBefore(li, section.querySelector('form'));
   }
+  // A comment kept for review, in the page language the server drew on the form.
+  function showPending(form) {
+    var p = document.createElement('p');
+    p.setAttribute('data-comments-error', '');
+    p.setAttribute('role', 'status');
+    p.style.fontSize = '0.875rem';
+    p.style.margin = '0.25rem 0 0';
+    p.textContent = form.getAttribute('data-comments-pending') || 'Thanks! Your comment will appear once it has been reviewed.';
+    form.appendChild(p);
+  }
+  // A post the server did not take, in the page language the server drew on the form.
+  function submitFailed(form) {
+    return form.getAttribute('data-comments-submit-failed') || 'Failed to submit comment';
+  }
   function submitForm(form) {
     var section = form.closest('[data-component="comments"]');
     if (!section) return;
@@ -122,14 +136,17 @@ export const GUEST_COMMENT_FORM_RUNTIME = `(function () {
       if (xhr.status >= 200 && xhr.status < 300) {
         var body;
         try { body = JSON.parse(xhr.responseText); } catch (err) { body = undefined; }
-        if (body) appendCommentToSection(section, body);
+        var created = body && body.comment ? body.comment : body;
+        // A comment kept for review is not listed: she is told it awaits moderation.
+        if ((body && body.status === 'pending') || (created && created.status === 'pending')) showPending(form);
+        else if (body) appendCommentToSection(section, body);
         // Reset on success.
         form.reset();
       } else {
-        showError(form, 'Failed to submit comment');
+        showError(form, submitFailed(form));
       }
     } catch (err) {
-      showError(form, 'Failed to submit comment');
+      showError(form, submitFailed(form));
     }
   }
   function setup(form) {

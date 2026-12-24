@@ -1,148 +1,66 @@
 # Telemetry Ingest
 
-> Receive errors, performance transactions and logs from any Sentry-compatible client or OpenTelemetry exporter, and turn each report into an automation run.
+> Receive errors, transactions and logs from a Sentry-compatible client or OpenTelemetry exporter on a webhook trigger, keyed per sender, with a project budget.
 
-A webhook trigger with a `protocol` receives reports from a Sentry-compatible SDK or an OTLP log exporter at that protocol's standard paths. Each report starts a run.
+Use when the person asks: "collect the errors of our apps", "point Sentry at our own app", "receive our OpenTelemetry logs", "an error tracker we host ourselves".
 
-```yaml
-trigger:
-  type: webhook
-  method: POST
-  protocol: sentry
-  items: [event]
-  auth: { type: projectKey, table: apps, keyField: ingest_key }
-  rateLimit: { per: project, maxRequests: 600, windowSeconds: 60 }
-```
+## Operation
 
-Each sender is a row of one of your tables. The run reads that row as `trigger.project` and the decoded report as `trigger.data` (there is no `trigger.data.body`). Store it, upsert an issue, or email someone.
+No operation ships for this yet: edit the config below.
 
-## The two protocols
-
-| `protocol`  | Served at (`POST`)                                       | Body                                              | The client's key                                                    |
-| ----------- | -------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------- |
-| `sentry`    | `/api/<project>/envelope/` and `/api/<project>/envelope` | a Sentry envelope: NDJSON, plain, gzip or deflate | `x-sentry-auth: Sentry …, sentry_key=<key>`, or `?sentry_key=<key>` |
-| `otlp-logs` | `/v1/logs`                                               | OTLP/HTTP JSON logs, plain, gzip or deflate       | `Authorization: Bearer <key>`                                       |
-
-Every automation declaring the same protocol runs for what arrives. `/v1/traces` and `/v1/metrics` answer `404`: performance data arrives as Sentry transactions.
-
-A client is pointed at the receiver with the key and id of its row:
-
-```bash
-SENTRY_DSN=https://<ingest_key>@monitor.example.com/<row id>
-OTEL_EXPORTER_OTLP_ENDPOINT=https://monitor.example.com
-OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer <ingest_key>
-```
-
-An accepted request is answered `200` with `{}` as soon as it is decoded; the runs happen after the answer.
-
-## Who is sending: `auth: { type: projectKey }`
-
-`table` holds one row per sender and `keyField` each sender's key. With `sentry`, the `<project>` segment of the path must equal the row's `id`, or the field named by `projectField`. A key change takes effect within 30 seconds.
-
-| Request                                                                               | Answer                                            |
-| ------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| No key, a key no row holds, or a key whose row does not match the `<project>` segment | `401`, the same answer for all three, no run      |
-| A malformed envelope or malformed OTLP JSON                                           | `400`, no run                                     |
-| A body larger than `API_BODY_LIMIT_BYTES` when it is set, else 25 MiB                 | `413`, no run                                     |
-| A `Content-Encoding` other than `gzip`, `deflate` or `identity`                       | `415`, no run                                     |
-| More requests than the budget allows                                                  | `429` with `Retry-After`, no run                  |
-| Keyless requests past 60 a minute from one address                                    | `429` with `Retry-After`, no run                  |
-| A receiving automation that already has 100 runs waiting for a concurrency slot       | `503` with `Retry-After`, no run for any receiver |
-
-`trigger.project` holds the row's `id` (and `projectField`). The key, headers and query are never recorded. Read the rest of the row with a `record/read` step on `{{trigger.project.id}}`.
-
-## What a run receives
-
-### Sentry: one run per event or transaction
-
-Each event or transaction in an envelope starts its own run; attachments and sessions start none. `items` picks which kinds start a run for this automation: give an errors automation `items: [event]` and a performance one `items: [transaction]`.
-
-:::details When an envelope is refused
-
-An envelope with more than one event or more than one transaction is malformed and answered `400`.
-
-:::
-
-For an event, `trigger.data` holds:
-
-| Path                                    | Value                                                                                                 |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `kind`                                  | `event`                                                                                               |
-| `event_id`, `platform`                  | as the client sent them                                                                               |
-| `timestamp`                             | ISO 8601, whether the client sent epoch seconds or a date                                             |
-| `level`                                 | `fatal`, `error`, `warning`, `info` or `debug`, as sent; `error` when absent                          |
-| `title`                                 | `Type: value` of the outermost exception, or the message when there is no exception                   |
-| `culprit`                               | the application frame where it was thrown, `<filename> in <function>`                                 |
-| `message`                               | the formatted message, when there is one                                                              |
-| `exception`                             | the chain, oldest first: `[{ type, value, frames: [{ filename, function, lineno, colno, in_app }] }]` |
-| `release`, `environment`, `server_name` | as sent                                                                                               |
-| `request`                               | `{ method, url, headers }` as sent                                                                    |
-| `tags`                                  | an object of strings                                                                                  |
-
-A frame's `filename` starts at `src/` or `node_modules/`, so the same line reads the same from two machines.
-
-A transaction holds `kind: transaction`, `event_id`, `name`, `op`, `status`, `http_status`, `start`, `end`, `duration_ms`, `db_queries`, `trace_id`, `span_id`, its `spans`, and `release`, `environment`, `server_name` and `tags` as for an event.
+## Config
 
 ```yaml
+tables:
+  - name: apps
+    fields:
+      [
+        { id: 1, name: title, type: single-line-text },
+        { id: 2, name: ingest_key, type: single-line-text },
+      ]
+  - name: events
+    fields:
+      [{ id: 1, name: app, type: single-line-text }, { id: 2, name: title, type: single-line-text }]
 automations:
   - name: ingest-errors
     trigger:
       type: webhook
       method: POST
-      protocol: sentry
-      items: [event]
-      auth: { type: projectKey, table: apps, keyField: ingest_key }
+      protocol: sentry # or otlp-logs
+      items: [event] # or [transaction]
+      auth: { type: projectKey, table: apps, keyField: ingest_key } # one row per sender
+      rateLimit: { per: project, maxRequests: 600, windowSeconds: 60 }
     actions:
       - name: store
         type: record
         operator: create
         props:
-          table: events
-          data:
-            app: '{{trigger.project.id}}'
-            title: '{{trigger.data.title}}'
-            level: '{{trigger.data.level}}'
-            exception: '{{json trigger.data.exception}}'
+          {
+            table: events,
+            data: { app: '{{trigger.project.id}}', title: '{{trigger.data.title}}' },
+          }
 ```
 
-`{{json …}}` writes an object or a list into a `json` field as JSON, rather than as text.
+A client points at the app with its row's key and id: `SENTRY_DSN=https://<ingest_key>@monitor.riverside.studio/<row id>`, or `OTEL_EXPORTER_OTLP_ENDPOINT=https://monitor.riverside.studio` with `OTEL_EXPORTER_OTLP_HEADERS=Authorization=Bearer <ingest_key>`.
 
-### OTLP logs: one run per request
+## Constraints
 
-A request starts one run, with every log record in `trigger.data.records`: `[{ time, severity, body, attributes, service, environment, trace_id, span_id }]`. The list fits `record/batchCreate` into a table with those fields:
+- `sentry` is served (`POST`) at `/api/<project>/envelope/` and `/api/<project>/envelope`: an envelope, NDJSON, plain, gzip or deflate; key in `x-sentry-auth: Sentry …, sentry_key=<key>` or `?sentry_key=<key>`. The `<project>` segment must equal the row's `id`, or the field `projectField` names.
+- `otlp-logs` is served at `/v1/logs`: OTLP/HTTP JSON, plain, gzip or deflate; key in `Authorization: Bearer <key>`. `/v1/traces` and `/v1/metrics` answer `404`: performance data comes as Sentry transactions.
+- Every automation declaring the same protocol runs for what arrives. An accepted request answers `200` with `{}` once decoded; the runs follow.
+- `401` (same answer for all three, no run): no key, a key no row holds, a row not matching `<project>`. A key change takes effect within 30 seconds.
+- `400`: a malformed envelope or OTLP JSON, or an envelope with more than one event or transaction. `413`: a body over `API_BODY_LIMIT_BYTES` when set, else 25 MiB. `415`: a `Content-Encoding` other than `gzip`, `deflate` or `identity`.
+- `rateLimit` counts per sender row (`per: project`, the default) or per address (`per: ip`). Without it, 1200 requests per 60 seconds per sender. Past it, `429` with `Retry-After`. Keyless requests past 60 a minute from one address: `429`; a key accepted in the last ten minutes is never held by that budget.
+- A receiver with 100 runs waiting for a slot: `503` with `Retry-After`, no run for any receiver.
+- Several automations on one protocol share the strictest budget. Telemetry paths do not count against `API_IP_RATE_LIMIT`, and telemetry requests are never reported themselves.
 
-```yaml
-automations:
-  - name: ingest-logs
-    trigger:
-      type: webhook
-      method: POST
-      protocol: otlp-logs
-      auth: { type: projectKey, table: apps, keyField: ingest_key }
-    actions:
-      - name: store
-        type: record
-        operator: batchCreate
-        props: { table: logs, items: '{{trigger.data.records}}' }
-```
+## Constraints refused at load
 
-## Budget: `rateLimit.per`
-
-On a protocol trigger, `rateLimit` counts per sender row by default (`per: project`), or per address with `per: ip`. Without it, each sender may send 1200 requests per 60 seconds. Past it, clients get `429` with `Retry-After`, which they honour.
-
-:::details Limits
-
-- A key accepted in the last ten minutes is never held by the 60-a-minute refusal budget, from any address.
-- Several automations on the same protocol share the strictest budget. Telemetry paths do not count against `API_IP_RATE_LIMIT`.
-- An app may report to its own receiver: telemetry requests are never reported themselves.
-
-:::
-
-:::details Refused when the configuration loads
-
-- A `protocol` without `auth.type: projectKey`, or a `projectKey` without a `protocol`.
-- A `table`, `keyField` or `projectField` that does not exist.
-- `rateLimit.per: project` without a `projectKey`, `items` on `otlp-logs`, and `projectField` on `otlp-logs`.
+- A `protocol` without `auth.type: projectKey`, or a `projectKey` without a `protocol`; a `table`, `keyField` or `projectField` that does not exist.
+- `rateLimit.per: project` without a `projectKey`; `items` or `projectField` on `otlp-logs`.
 - Beside a `protocol`: `respondImmediately`, `response`, `requestSchema`, `querySchema`, `deduplicationKey`, `verification`, or a `method` other than `POST`.
+- What each run reads: **Telemetry Run Data**.
 
-:::
+## Prove it live
+
+Point a Sentry SDK at the DSN and throw an error: `events` holds one record titled with the exception, and a request with a wrong key answers `401`.

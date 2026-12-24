@@ -238,14 +238,19 @@ export const authGroup: StaticGroupSpec = {
     },
     {
       method: 'post',
-      pathTemplate: '/api/auth/admin/delete-user',
-      summary: 'Delete user (admin)',
-      description: 'Permanently deletes a user account.',
-      operationIdBase: 'postAuthAdminDeleteUser',
+      pathTemplate: '/api/auth/admin/remove-user',
+      summary: 'Remove user (admin)',
+      description:
+        "Erases a user account at once, as fully as the person's own erasure: the account, " +
+        'the records she authored, her comments, files, submissions and every other row the ' +
+        'erasure covers. Records other people wrote stay. There is no grace period, and nothing ' +
+        'undoes it. The last administrator who can sign in cannot be removed (409).',
+      operationIdBase: 'postAuthAdminRemoveUser',
       responses: {
-        200: effectJsonResponse(adminDeleteUserResponseSchema, 'User deleted'),
+        200: effectJsonResponse(adminDeleteUserResponseSchema, 'User erased'),
         401: errorResponse('Not authenticated'),
         404: errorResponse('User not found'),
+        409: errorResponse('The last administrator who can sign in cannot be removed'),
       },
     },
     {

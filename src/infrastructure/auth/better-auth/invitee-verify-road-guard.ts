@@ -36,6 +36,7 @@ import {
 import { findUserByEmail } from './invitation-account-queries'
 import { unacceptedInviteeOver, type InviteeQuery } from './invitee-sign-in-gate'
 import { refusalFor, type SessionCreateCtx } from './network-session-guard'
+import { storedVerificationIdentifier } from './verification-storage'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 import type { BetterAuthPlugin } from 'better-auth'
 
@@ -57,9 +58,10 @@ const bodyText = (request: VerifyRequest, name: string): string | undefined =>
   textOf((request.body as Readonly<Record<string, unknown>> | undefined)?.[name])
 
 /**
- * The key a sign-in link's token is stored under: the SHA-256 of the token,
- * base64url without padding, after `magic-link:` (the link plugin stores the
- * token hashed, `plugins/magic-link.ts`).
+ * The key the link plugin files a sign-in link's token under: the SHA-256 of
+ * the token, base64url without padding, after `magic-link:` (the link plugin
+ * stores the token hashed, `plugins/magic-link.ts`), which the library keeps
+ * as written ({@link storedVerificationIdentifier}).
  */
 export const magicLinkIdentifierOf = async (token: string): Promise<string> => {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))
@@ -72,7 +74,9 @@ const magicLinkAddress = async (db: PortableDb, token: string): Promise<string |
   const rows = await db
     .select({ value: verifications.value })
     .from(verifications)
-    .where(eq(verifications.identifier, await magicLinkIdentifierOf(token)))
+    .where(
+      eq(verifications.identifier, storedVerificationIdentifier(await magicLinkIdentifierOf(token)))
+    )
     .limit(1)
   const value = rows[0]?.value
   if (value === undefined) return undefined

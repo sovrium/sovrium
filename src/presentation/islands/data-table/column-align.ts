@@ -67,3 +67,17 @@ export function columnPlacementClass(
 export function headerLabelAlignClass(align: ColumnAlign | undefined): string {
   return align ? HEADER_LABEL_ALIGN_CLASSES[align] : ''
 }
+
+/**
+ * The order class of a sort button in this column: a right-aligned column
+ * draws its sort glyph BEFORE its label.
+ *
+ * The resting glyph keeps its box while invisible, so after the label it held
+ * the label some 15px short of the right edge its figures end on, and in a
+ * narrow column the label drifted to the middle. Leading with the glyph lets
+ * the label end where the figures end. Only the drawing order changes: the
+ * glyph is `aria-hidden`, so the button's name is the label either way.
+ */
+export function sortButtonOrderClass(align: ColumnAlign | undefined): string {
+  return align === 'right' ? 'flex-row-reverse' : ''
+}

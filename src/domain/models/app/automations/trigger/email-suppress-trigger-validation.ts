@@ -5,45 +5,18 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { isOpenToEveryone } from '@/domain/models/app/auth/permission-evaluation'
-import { isAdminEquivalent, type AdminRoleResolvable } from '@/domain/models/app/auth/roles/role'
-import { isSignUpOpen } from '@/domain/models/app/auth/sign-up-service'
-import { createOpensToEveryone } from '@/domain/models/app/auth/visitor-create-grant-service'
 import { flattenActions, type StepAction } from '../step-read-service'
 import { triggerEntryName } from '../trigger-list-validation'
+import {
+  privilegedStartIssue,
+  type PrivilegedStartTrigger,
+  type StartJudgingAppLike,
+} from './privileged-start-service'
 import type { RunChainRoot } from '../run-chain-root-service'
-
-interface SuppressTriggerLike {
-  readonly type: string
-  readonly name?: string
-  readonly auth?: unknown
-  /** A form trigger's event: `opened` runs from the config, `submitted` (the default) from a visitor. */
-  readonly event?: unknown
-  /** A manual trigger's role: none means the default, `admin`. */
-  readonly requiredRole?: unknown
-  /** A record trigger's table and events, or an auth trigger's events. */
-  readonly table?: string | undefined
-  readonly events?: ReadonlyArray<string> | undefined
-}
-
-type GrantTables = Parameters<typeof createOpensToEveryone>[1]
-
-/** A form as far as "may a visitor file into a table through it" reads it. */
-interface FiledFormLike {
-  readonly access?: { readonly require?: Parameters<typeof isOpenToEveryone>[0] }
-  readonly submitTo?: { readonly table?: string }
-}
-
-/** What judging a start reads off the app: its roles, its tables, its forms and its sign-up. */
-interface StartJudgingAppLike extends AdminRoleResolvable {
-  readonly tables?: GrantTables
-  readonly forms?: ReadonlyArray<FiledFormLike>
-  readonly auth?: AdminRoleResolvable['auth'] & { readonly allowSignUp?: boolean }
-}
 
 interface SuppressAutomationLike {
   readonly name: string
-  readonly triggers: ReadonlyArray<SuppressTriggerLike>
+  readonly triggers: ReadonlyArray<PrivilegedStartTrigger>
   readonly actions?: ReadonlyArray<unknown>
 }
 
@@ -61,48 +34,9 @@ interface StartingTrigger {
 interface SuppressRunAppLike extends StartJudgingAppLike {
   readonly automations?: ReadonlyArray<{
     readonly name: string
-    readonly triggers: ReadonlyArray<SuppressTriggerLike>
+    readonly triggers: ReadonlyArray<PrivilegedStartTrigger>
   }>
 }
-
-/** `true` when `auth` is a session check any non-admin signed-in user passes. */
-const isSessionWithoutAdminRole = (auth: unknown, app: SuppressAppLike): boolean => {
-  if (typeof auth !== 'object' || auth === null) return false
-  const { type, requiredRole } = auth as {
-    readonly type?: unknown
-    readonly requiredRole?: unknown
-  }
-  if (type !== 'session') return false
-  return typeof requiredRole !== 'string' || !isAdminEquivalent(requiredRole, app)
-}
-
-/**
- * `true` when someone who is not signed in can add a row to `tableName`: its
- * resolved `create` grant is open to everyone (the records API's rule), or a
- * form open to everyone (no `access`, or `access.require: all`) files into it.
- */
-const visitorCanAddRowsTo = (tableName: string, app: StartJudgingAppLike): boolean => {
-  const tables = app.tables ?? []
-  const table = tables.find((candidate) => candidate.name === tableName)
-  if (createOpensToEveryone(table, tables)) return true
-  return (app.forms ?? []).some(
-    (form) =>
-      form.submitTo?.table === tableName &&
-      (form.access?.require === undefined || isOpenToEveryone(form.access.require))
-  )
-}
-
-/** `true` when a record trigger's events include a new row (`create`, or `enter` a view). */
-const firesOnNewRows = (events: ReadonlyArray<string> | undefined): boolean =>
-  events !== undefined && events.some((event) => event === 'create' || event === 'enter')
-
-/**
- * The auth events whose address a stranger chooses while self-registration is
- * open: the account row is written before anyone confirms the address, and the
- * account can then sign in and out. `emailVerified`, `invitationAccepted` and
- * `passwordReset` each prove the address through a link sent to it.
- */
-const STRANGER_CHOSEN_AUTH_EVENTS: ReadonlySet<string> = new Set(['signUp', 'signIn', 'signOut'])
 
 /** The two list-changing operators judged here: `email/suppress` and `email/unsuppress`. */
 export type ListOperator = 'suppress' | 'unsuppress'
@@ -119,80 +53,16 @@ const SIGNED_BY: Readonly<Record<ListOperator, string>> = {
   unsuppress: '',
 }
 
-/**
- * Why an account event or a received email may not run the step, or
- * `undefined`: `signUp`, `signIn` and `signOut` while anyone may create an
- * account with any address, and every inbound message, whose sender anyone
- * who can mail the app writes.
- */
-const accountOrMailStartIssue = (
-  trigger: SuppressTriggerLike,
-  app: StartJudgingAppLike,
-  harm: string
-): string | undefined => {
-  if (trigger.type === 'auth' && isSignUpOpen(app.auth)) {
-    const chosen = (trigger.events ?? []).filter((event) => STRANGER_CHOSEN_AUTH_EVENTS.has(event))
-    if (chosen.length > 0) {
-      return `cannot run behind an auth trigger on ${chosen.join(', ')} while auth.allowSignUp is true: anyone can create an account with someone else's address and ${harm}. Trigger on emailVerified instead`
-    }
-  }
-  if (trigger.type === 'email') {
-    return `cannot run behind an inbound email trigger: anyone who can mail the app writes the message, and could ${harm}. Let the recipient leave through the unsubscribe link every bulk send carries`
-  }
-  return undefined
-}
-
-/**
- * Why a start an operator does not make may not run the step, or `undefined`:
- * a manual run any holder of a non-admin role may make, a record event on new
- * rows of a table someone who is not signed in can add rows to, or an account
- * event or a received email (`accountOrMailStartIssue`). Judged from the
- * config, never from who wrote a particular row.
- */
-const untrustedStartIssue = (
-  trigger: SuppressTriggerLike,
-  app: StartJudgingAppLike,
-  harm: string
-): string | undefined => {
-  const { requiredRole, table } = trigger
-  if (
-    trigger.type === 'manual' &&
-    typeof requiredRole === 'string' &&
-    !isAdminEquivalent(requiredRole, app)
-  ) {
-    return `needs requiredRole set to an admin role (or left out) beside a manual trigger: any holder of role '${requiredRole}' could otherwise ${harm}`
-  }
-  if (
-    trigger.type === 'record' &&
-    table !== undefined &&
-    firesOnNewRows(trigger.events) &&
-    visitorCanAddRowsTo(table, app)
-  ) {
-    return `cannot run behind a record trigger on new rows of table '${table}', which anyone can add without signing in: anyone could ${harm}. Restrict the table's create permission or the form's access, or trigger on updates only`
-  }
-  return accountOrMailStartIssue(trigger, app, harm)
-}
-
 /** Why a trigger may not start an `email/suppress` or `email/unsuppress` step, or `undefined`. */
 const triggerIssue = (
-  trigger: SuppressTriggerLike,
+  trigger: PrivilegedStartTrigger,
   app: StartJudgingAppLike,
   operator: ListOperator
-): string | undefined => {
-  const harm = HARM[operator]
-  // A form opening runs on the form's schedule, from data read off the config:
-  // no visitor fires it, so only a submission is refused.
-  if (trigger.type === 'form' && trigger.event !== 'opened') {
-    return `cannot run behind a form trigger on submissions: anyone could ${harm}`
-  }
-  if (trigger.type === 'webhook' && trigger.auth === undefined) {
-    return `needs a webhook with \`auth\`${SIGNED_BY[operator]}: an unsigned webhook would let anyone ${harm}`
-  }
-  if (trigger.type === 'webhook' && isSessionWithoutAdminRole(trigger.auth, app)) {
-    return `needs requiredRole set to an admin role beside auth type 'session': any signed-in user could otherwise ${harm}`
-  }
-  return untrustedStartIssue(trigger, app, harm)
-}
+): string | undefined =>
+  privilegedStartIssue(trigger, app, {
+    harm: HARM[operator],
+    unsignedWebhook: `needs a webhook with \`auth\`${SIGNED_BY[operator]}: an unsigned webhook would let anyone ${HARM[operator]}`,
+  })
 
 /** The operator of a list-changing email step, or `undefined` for any other step. */
 const listOperatorOf = (step: StepAction): ListOperator | undefined =>

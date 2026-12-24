@@ -57,6 +57,12 @@ import type { Context, MiddlewareHandler, Next } from 'hono'
 const HEADER_NAME = 'X-Sovrium-Db-Queries'
 const ROWS_HEADER_NAME = 'X-Sovrium-Db-Rows'
 
+/** How long the database worked for each answered request, read by the API `Server-Timing`. */
+const dbWorkByRequest = new WeakMap<Request, number>()
+
+/** How long the database worked for `request`, in milliseconds, once it was answered. */
+export const dbWorkMsOf = (request: Request): number | undefined => dbWorkByRequest.get(request)
+
 /**
  * Open the per-request box around `next()`, then record the histogram
  * observation and (when enabled) attach the header. Hoisted out of the
@@ -69,9 +75,10 @@ async function handleDbQueryCount(c: Context, next: Next): Promise<void> {
     await next()
     return
   }
-  const { count, rows } = await withDbQueryCount(async () => {
+  const { count, rows, dbMs } = await withDbQueryCount(async () => {
     await next()
   })
+  dbWorkByRequest.set(c.req.raw, dbMs)
 
   // Unconditional: the histogram is server-side observability, not a
   // client-visible surface, so it records regardless of the header toggle.

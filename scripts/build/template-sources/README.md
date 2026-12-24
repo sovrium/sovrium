@@ -39,41 +39,83 @@ on the same sources produce the same bytes.
 | Key                  | Type                     | Meaning                                                                                                                                                          |
 | -------------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `order`              | list of slugs            | Every template, in the order `src/templates/catalog.json` lists them. Must equal the overlays plus the `handWritten` keys, each once.                            |
-| `handWritten`        | map slug → entry         | Catalogue entries copied verbatim, for the templates still written by hand under `src/templates/<slug>/`. Their trees are never touched.                         |
+| `handWritten`        | map slug → entry         | Catalogue entries copied verbatim, for the templates still written by hand under `src/templates/<slug>/`. Their trees are never touched. Each carries `jobs`.    |
 | `requireFetchOwners` | boolean, default `false` | When `true`, every source `sovrium import fetch` reads over the network must be claimed by one overlay's `importFrom`. Turned on once the catalogue is complete. |
 
 ## `overlay.yaml`
 
-| Key             | Type                                            | Meaning                                                                                                 |
-| --------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `archetype`     | `tables-base`, `automations`, `forms` or `none` | The shared tree to start from. `none`: the overlay's `tree/` is the whole template.                     |
-| `name`          | string                                          | The catalogue name.                                                                                     |
-| `description`   | string                                          | The catalogue description.                                                                              |
-| `category`      | string                                          | The catalogue category.                                                                                 |
-| `topics`        | list of strings, not empty                      | The catalogue topics.                                                                                   |
-| `headless`      | boolean, optional                               | `true` for a template with no pages a person browses.                                                   |
-| `importFrom`    | list, optional                                  | The `sovrium import --from` names this template is the destination for.                                 |
-| `replaces`      | list of slugs, optional                         | Former template slugs that now resolve to this one.                                                     |
-| `drop`          | list, optional                                  | Archetype paths to leave out, relative to the template root. A path ending in `/` drops a whole folder. |
-| `substitutions` | map string → string, optional                   | Literal text replaced in every text file, keys applied in sorted order.                                 |
+| Key             | Type                                            | Meaning                                                                                                                                |
+| --------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `archetype`     | `tables-base`, `automations`, `forms` or `none` | The shared tree to start from. `none`: the overlay's `tree/` is the whole template.                                                    |
+| `name`          | string                                          | The catalogue name.                                                                                                                    |
+| `description`   | string                                          | The catalogue description.                                                                                                             |
+| `category`      | string                                          | The catalogue category.                                                                                                                |
+| `topics`        | list of strings, not empty                      | The catalogue topics.                                                                                                                  |
+| `headless`      | boolean, optional                               | `true` for a template with no pages a person browses.                                                                                  |
+| `importFrom`    | list, optional                                  | The `sovrium import --from` names this template is the destination for.                                                                |
+| `replaces`      | list of slugs, optional                         | Retired template slugs this one took over. Information only: `init` refuses them as unknown templates.                                 |
+| `formerly`      | list of slugs, optional                         | Former slugs of this template. Each scaffolds it, with a notice, until the next minor release; at that release it moves to `replaces`. |
+| `jobs`          | mapping, required                               | What the template does, by need: see [`jobs`](#jobs) below.                                                                            |
+| `drop`          | list, optional                                  | Archetype paths to leave out, relative to the template root. A path ending in `/` drops a whole folder.                                |
+| `substitutions` | map string → string, optional                   | Literal text replaced in every text file, keys applied in sorted order.                                                                |
 
 The catalogue entry written for an overlay holds `name`, `description`, `category`, `topics`,
-`headless` when true, `archetype`, and `importFrom` and `replaces` when not empty.
+`headless` when true, `archetype`, `importFrom`, `replaces` and `formerly` when not empty, and
+`jobs`, always the last key. A `handWritten` entry is copied as written, with its `jobs` moved
+to the last key.
+`sovrium templates` lists only the slugs; its `--json` rows carry `replaces` and never `formerly`,
+which lasts one minor release.
+
+## `jobs`
+
+Every catalogue entry, overlay or `handWritten`, says what the template does in the words of the
+person choosing one, in English and French:
+
+```yaml
+jobs:
+  need: sell # optional
+  en:
+    name: 'Customers and orders'
+    does: 'Follow each customer and order, and approve refunds.'
+  fr:
+    name: 'Clients et commandes'
+    does: 'Suis chaque client et chaque commande, et valide les remboursements.'
+```
+
+| Key    | Type                    | Meaning                                                                                                                                                                                               |
+| ------ | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `need` | one of the list, absent | The need the template answers: `sell`, `hire`, `plan`, `collect-answers`, `keep-track`, `automate`, `publish` (`TEMPLATE_NEEDS`, `src/cli/commands/templates-needs.ts`). Absent: not offered by need. |
+| `en`   | `{ name, does }`        | The English name (at most 32 characters) and one sentence (at most 110, ending with `.`).                                                                                                             |
+| `fr`   | `{ name, does }`        | The same in French, addressing the reader as `tu`.                                                                                                                                                    |
+
+The checks live in `scripts/build/template-jobs.ts`; the engine decodes the same shape in
+`src/cli/commands/templates-catalog.ts`.
 
 ## What the generator refuses
 
 It writes nothing when any of these holds:
 
-- a slug (an overlay, a `handWritten` key or a `replaces` entry) that is not kebab-case;
+- a slug (an overlay, a `handWritten` key, a `replaces` or a `formerly` entry) that is not kebab-case;
 - an overlay naming an archetype outside the list, or one with no `archetypes/<archetype>/tree/`;
 - an unknown key in `overlay.yaml` or `catalog.yaml`;
 - a slug that is both an overlay and a `handWritten` entry;
 - `order` listing a slug twice, missing one, or naming one that is neither;
 - a slug in two overlays' `replaces`, or a `replaces` slug that is still a live template;
+- a `formerly` slug that is a live template, or that sits in another overlay's `formerly` or in
+  any overlay's `replaces`;
 - an `importFrom` name `sovrium import` does not read, or one tool claimed by two overlays;
 - with `requireFetchOwners: true` and at least one overlay, a fetch source no overlay claims;
 - a `template.yaml` that is missing or does not decode as a manifest, or one placed inside a `tree/`;
-- a `drop` entry that matches nothing in the composed tree.
+- a `drop` entry that matches nothing in the composed tree;
+- an entry with no `jobs`, an unknown key in it, or an `en` or `fr` without a non-empty `name` and `does`;
+- a `need` outside the list;
+- a `name` over 32 characters, or a `does` over 110 characters or not ending with `.`;
+- a digit, `€`, `$` or `£` in a `name` or a `does`;
+- a tool's name in a `name` or a `does`: each catalogue `name` ending in ` alternative`, without
+  that suffix (`Airtable`, `Google Sheets`, `Make`…), as a whole word and case-sensitive, so
+  `Make` is refused and `make` is not;
+- `vous`, `votre` or `vos` in the French `name` or `does`, in any case, as a whole word (a
+  hyphenated compound such as `rendez-vous` is not the pronoun).
 
 ## Adding a template
 

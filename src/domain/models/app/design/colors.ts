@@ -46,9 +46,9 @@ import { guardedKeyRecord } from './token-value-schemas'
  * at the record level where a malformed key survives to be named. See
  * `guardedKeyRecord`.
  */
-const COLOR_NAME_PATTERN = /^[a-z]+[a-z0-9]*(-[a-z0-9]+)*$/
+export const COLOR_NAME_PATTERN = /^[a-z]+[a-z0-9]*(-[a-z0-9]+)*$/
 
-const COLOR_NAME_HINT =
+export const COLOR_NAME_HINT =
   'A colour name is kebab-case, starting with a letter (e.g. `primary`, `text-muted`, `gray-500`).'
 
 /**

@@ -42,6 +42,11 @@ export const recordComments = systemTable(
     guestName: text('guest_name'),
     guestEmail: text('guest_email'),
 
+    // The app itself wrote it (an automation step running as the system, a
+    // seed comment naming no author): drawn under the app's name. Its user
+    // and guest columns are then null.
+    postedByApp: integer('posted_by_app', { mode: 'boolean' }).notNull().default(false),
+
     // Comment content - supports @mentions as @[user_id] format
     // Max length enforced at application layer
     content: text('content').notNull(),
@@ -99,5 +104,31 @@ export const recordComments = systemTable(
       table.guestEmail,
       table.status
     ),
+  ]
+)
+
+/** Record Comment Attachments Table Schema — sqlite-core mirror of `schema/record-comments.ts`. */
+export const recordCommentAttachments = systemTable(
+  'record_comment_attachments',
+  {
+    id: text('id').primaryKey(),
+    commentId: text('comment_id')
+      .notNull()
+      .references(() => recordComments.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    storageKey: text('storage_key').notNull().unique(),
+    name: text('name').notNull(),
+    type: text('type').notNull(),
+    size: integer('size').notNull(),
+    position: integer('position').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [
+    index('record_comment_attachments_comment_idx').on(table.commentId, table.position),
+    index('record_comment_attachments_user_idx').on(table.userId),
   ]
 )

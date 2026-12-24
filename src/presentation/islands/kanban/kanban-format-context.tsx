@@ -27,8 +27,10 @@ export function KanbanFormatProvider({
   recordText,
   select,
   aggregate,
+  cardClass,
   children,
 }: {
+  readonly cardClass?: string | undefined
   readonly fieldMeta: FieldMetaMap | undefined
   readonly table: string | undefined
   readonly colorFieldColors: Readonly<Record<string, string>> | undefined
@@ -51,6 +53,7 @@ export function KanbanFormatProvider({
       ...(recordText ? { recordText } : {}),
       ...(select ? { select } : {}),
       ...(aggregate ? { aggregate } : {}),
+      ...(cardClass ? { cardClass } : {}),
     }),
     [
       fieldMeta,
@@ -61,6 +64,7 @@ export function KanbanFormatProvider({
       recordText,
       select,
       aggregate,
+      cardClass,
     ]
   )
   return <KanbanFormatContext.Provider value={value}>{children}</KanbanFormatContext.Provider>

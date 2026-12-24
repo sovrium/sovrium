@@ -252,6 +252,7 @@ const runAndRecordPress = (input: PressInput, progress: RunProgress) =>
         press: { table: tableName, recordId, control: `field:${fieldName}` },
         onPersisted: progress.persisted,
         onAdmitted: progress.admitted,
+        onUnrecorded: progress.unrecorded,
       })
     )
     if (result._tag === 'Failure') return result

@@ -2,7 +2,11 @@
 
 > Push a Sovrium app to Scalingo: a git-push deploy that runs the released binary, with a managed PostgreSQL add-on and environment-variable secrets.
 
-Deploy with a git push on a European PaaS. Scalingo runs the released binary, with a managed PostgreSQL database. Start from the project `sovrium init` gives you, committed to git.
+Use when the person asks: "host my app on Scalingo", "deploy with a git push in Europe", "a managed database without running a server".
+
+## Operation
+
+No operation ships for this yet: add the files and run the commands below. Start from the project `sovrium init` gives you, committed to git.
 
 ## 1. Add the buildpack files
 
@@ -19,19 +23,6 @@ X.Y.Z
 ```
 
 Replace `X.Y.Z` with the release you want, from the project's releases page. You need no `Procfile`: the buildpack starts `app.yaml`, `app.yml` or `app.ts` from the repository root.
-
-:::details When the version file or the `Procfile` goes wrong
-
-- **A version that does not exist** fails the build.
-- **Without `.sovrium-version`**, each build takes the newest release, so two deploys of one commit can differ. Pin it.
-- **A custom `Procfile`** must keep the `bin/` prefix: the binary is not on the system `PATH`.
-
-```text
-# Procfile: optional; this is what the buildpack runs without one
-web: bin/sovrium start app.yaml
-```
-
-:::
 
 ## 2. Add the database and set the environment
 
@@ -52,16 +43,16 @@ Scalingo injects `DATABASE_URL` and `PORT`, and Sovrium reads both. `scalingo ad
 - **`NODE_ENV=production`**, so browsers cache assets.
 - **`TRUSTED_PROXY_HOPS=1`**, for Scalingo's router, so rate limits count per visitor.
 
-:::details Pitfalls with these variables
+## Constraints
 
-- **A `localhost` `BASE_URL`** makes Sovrium treat a public app as local: no CSRF origin check, no `Secure` cookies.
-- **`TRUSTED_PROXY_HOPS`** goes up only for your own CDN in front, never above the proxies in the path.
-- **`scalingo env-set` and `scalingo env` print values.** Generate secrets inline as above, and avoid `scalingo env` in shared or recorded sessions.
-- **Never commit a `.env` file.** The variables in `.env.example` are set with `env-set`.
+- A version that does not exist fails the build. Without `.sovrium-version`, each build takes the newest release, so two deploys of one commit can differ: pin it.
+- A custom `Procfile` must keep the `bin/` prefix, `web: bin/sovrium start app.yaml`: the binary is not on the system `PATH`. That line is what the buildpack runs without one.
+- A `localhost` `BASE_URL` makes Sovrium treat a public app as local: no CSRF origin check, no `Secure` cookies.
+- `TRUSTED_PROXY_HOPS` goes up only for your own CDN in front, never above the proxies in the path.
+- `scalingo env-set` and `scalingo env` print values. Generate secrets inline as above, and avoid `scalingo env` in shared or recorded sessions.
+- Never commit a `.env` file. The variables in `.env.example` are set with `env-set`.
 
-:::
-
-## 3. Deploy and verify
+## Prove it live
 
 Scalingo deploys from `master`:
 
@@ -69,6 +60,8 @@ Scalingo deploys from `master`:
 git push scalingo HEAD:refs/heads/master
 curl -fsS https://my-app.osc-fr1.scalingo.io/ >/dev/null && echo "up"
 ```
+
+It prints `up` once the deploy has booted.
 
 ## Next
 

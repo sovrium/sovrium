@@ -7,6 +7,7 @@
 
 import { quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
+import { storedLinksConditionOf } from '@/domain/models/app/tables/stored-links-filter-service'
 import { instanceZoneId } from '@/domain/models/process-env/timezone'
 import {
   distinctArrayAggExpression,
@@ -15,6 +16,7 @@ import {
 } from '../sql/dialect-ddl'
 import { generateSqlCondition } from '../table-queries/filter-ddl-text'
 import { compileFilterTree } from '../table-queries/filter-tree'
+import { storedLinksDdlCondition } from '../table-queries/linked-records-fragment'
 import { relativeDateDdlCondition } from '../views/relative-date-ddl'
 import type { Table } from '@/domain/models/app/tables'
 import type { ViewFilterCondition, ViewFilterNode } from '@/domain/models/app/tables/views/filters'
@@ -32,12 +34,12 @@ export type RelatedFilterScope = {
   readonly zone?: string
 }
 
-/** The fields of the related table a scope names, or `undefined` when none is declared. */
-const relatedFieldsOf = (scope: RelatedFilterScope | undefined) =>
+/** The related table a scope names, or `undefined` when none is declared. */
+const relatedTableOf = (scope: RelatedFilterScope | undefined): Table | undefined =>
   scope?.allTables?.find(
     (table) =>
       table.name === scope.relatedTable || sanitizeTableName(table.name) === scope.relatedTable
-  )?.fields
+  )
 
 /**
  * A table as a view body names it: its derived database name (the config name
@@ -109,26 +111,33 @@ export const buildWhereClause = (
  * (`isEmpty`, `isNotEmpty`) compile like any other and values stay inline
  * escaped literals, the only form a view definition can store. Given its
  * `scope`, each literal is first read through the type of the related field it
- * names, so a checkbox compared with `1` or `'true'` reads as a boolean. No
- * `filters` at all restricts nothing.
+ * names, so a checkbox compared with `1` or `'true'` reads as a boolean, and a
+ * condition on its many-to-many field reads the links as stored. No `filters`
+ * at all restricts nothing.
  */
 export const compileRelationalFilter = (
   dialect: DatabaseDialect,
   node: ViewFilterNode | undefined,
   alias: string,
   scope?: RelatedFilterScope
-): string | undefined =>
-  node === undefined
-    ? undefined
-    : compileFilterTree(
-        node,
-        (condition) =>
-          buildWhereClause(dialect, condition, alias, {
-            field: relatedFieldsOf(scope)?.find((field) => field.name === condition.field),
-            zone: scope?.zone,
-          }),
-        { wrapGroups: true, fields: relatedFieldsOf(scope) }
-      )
+): string | undefined => {
+  if (node === undefined) return undefined
+  const related = relatedTableOf(scope)
+  return compileFilterTree(
+    node,
+    (condition) => {
+      const links = related === undefined ? undefined : storedLinksConditionOf(condition, related)
+      if (links !== undefined) {
+        return storedLinksDdlCondition(links, `${alias}.${quoteSqlIdentifier('id')}`)
+      }
+      return buildWhereClause(dialect, condition, alias, {
+        field: related?.fields.find((field) => field.name === condition.field),
+        zone: scope?.zone,
+      })
+    },
+    { wrapGroups: true, fields: related?.fields }
+  )
+}
 
 /**
  * Map a rollup `aggregation` term to the SQL that computes it, on `dialect`.

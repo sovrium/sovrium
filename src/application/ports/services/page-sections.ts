@@ -40,4 +40,10 @@ export interface PageSections {
    * request logs it, naming itself, and the section's failure is drawn in its place.
    */
   readonly failed: (slot: number, cause: unknown) => void
+  /**
+   * Whether the answer is over: its last part sent, or its reader gone. A
+   * section asked for after it starts no read, nor does a read still waiting
+   * for its place in the request's read width (SC3.1).
+   */
+  readonly ended?: () => boolean
 }

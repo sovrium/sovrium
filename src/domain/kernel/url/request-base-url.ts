@@ -5,6 +5,8 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { forwardedEntryByHops, parseForwardedForChain } from '@/domain/kernel/url/client-ip'
+
 /**
  * The slice of a Hono `Context` the resolver reads. Structural rather than the
  * `Context` type itself: `Context`'s env generic defaults to
@@ -56,51 +58,159 @@ export const isBehindDeclaredProxy = (trustedProxyHops: number): boolean =>
   Number.isInteger(trustedProxyHops) && trustedProxyHops >= 1
 
 /**
- * A forwarded scheme, confined to the two an address can have. A proxy may send
- * a comma-joined list; the first entry is the one the client used. Anything else
- * — including markup — is ignored rather than printed.
+ * One forwarded scheme, confined to the two an address can have. Anything else
+ * — a list, markup — is ignored rather than printed. Which entry of a
+ * forwarded list is read is {@link trustedForwarding}'s rule, not this one's.
  */
 export const confineForwardedScheme = (value: string | undefined): 'http' | 'https' | undefined => {
-  const first = value?.split(',')[0]?.trim().toLowerCase()
-  return first === 'http' || first === 'https' ? first : undefined
+  const scheme = value?.trim().toLowerCase()
+  return scheme === 'http' || scheme === 'https' ? scheme : undefined
 }
 
 /**
  * A host as an address may carry it: a DNS name or dotted IPv4 (letters,
- * digits, `-`, `_`, dots), or a bracketed IPv6 literal, with an optional port.
- * Nothing else — no scheme, path, userinfo (`@`), query, fragment, quote or
- * whitespace.
+ * digits, `-`, `_`, dots, a trailing dot for a fully qualified name), or a
+ * bracketed IPv6 literal, with an optional port. Nothing else — no scheme,
+ * path, userinfo (`@`), query, fragment, quote or whitespace. The shape alone
+ * still lets through values no URL parser reads (`x:99999`, `1.2.3.999`,
+ * `[1:2:3:4:5:6:7:8:9]`), which {@link isHost} refuses.
  */
-const HOST_PATTERN = /^(?:[\w-]+(?:\.[\w-]+)*\.?|\[[\d.:a-f]+\])(?::\d{1,5})?$/i
+const HOST_PATTERN = /^(?:[\w-]+(?:\.[\w-]+)*\.?|\[[\d.:a-f]+\])(?::(\d{1,5}))?$/i
+
+/** A TCP port a client can address: `1`–`65535` (`0` names no listener). */
+const isAddressablePort = (digits: string | undefined): boolean =>
+  digits === undefined || (Number(digits) >= 1 && Number(digits) <= 65_535)
 
 /**
- * A `Host` or `X-Forwarded-Host` value confined to a host, or `undefined`.
+ * Whether a value is one host as an address may carry it: the shape of
+ * {@link HOST_PATTERN}, a port a client can address, and an address a URL
+ * parser reads. Bun builds a request's URL from its `Host` verbatim, so a value
+ * that passed the shape but not the parser (a port above 65535, a dotted
+ * address with a part above 255, a malformed IPv6 literal) left every route
+ * that reads the URL unable to.
+ */
+const isHost = (value: string): boolean => {
+  const match = HOST_PATTERN.exec(value)
+  return match !== null && isAddressablePort(match[1]) && URL.canParse(`http://${value}/`)
+}
+
+/**
+ * One `Host` or forwarded host value confined to a host, or `undefined`.
  *
  * Both headers are text a client can type — `Host` always, a forwarded one
  * whenever the proxy passes it through — and the server accepts any value:
  * `evil.com/<img src=x onerror=…>` reaches a handler verbatim. An origin built
  * by concatenating it would carry that markup, path or userinfo into every
- * absolute URL this instance prints, so a value that is not a host is ignored
- * rather than printed. A proxy may send a comma-joined list; the first entry
- * is the one the client addressed.
+ * absolute URL this instance prints, so a value that is not one host (a list
+ * included) is ignored rather than printed.
  */
 export const confineHost = (value: string | undefined): string | undefined => {
-  const first = value?.split(',')[0]?.trim()
-  return first !== undefined && HOST_PATTERN.test(first) ? first : undefined
+  const host = value?.trim()
+  return host !== undefined && isHost(host) ? host : undefined
+}
+
+/**
+ * The entry of a forwarded host or scheme list a declared proxy vouches for.
+ * A list of exactly one entry is believed whatever the hop count: most proxies
+ * SET these two headers rather than append to them, so a single value is the
+ * one the proxy nearest the server sent, while the hop count is sized by the
+ * proxies that append to `X-Forwarded-For`. A longer list is read by the
+ * client address's rule ({@link forwardedEntryByHops}): the entry `hops` from
+ * the right, nothing when the list is shorter. `X-Forwarded-For` itself never
+ * goes through this selector.
+ */
+const forwardedHostOrSchemeEntry = (
+  header: string | undefined,
+  hops: number
+): string | undefined => {
+  const chain = parseForwardedForChain(header)
+  return chain.length === 1 ? chain[0] : forwardedEntryByHops(header, hops)
 }
 
 /**
  * The forwarded host and scheme, when a declared proxy wrote them; nothing
  * otherwise.
+ *
+ * `X-Forwarded-Host` and `X-Forwarded-Proto` are each one list, read by
+ * {@link forwardedHostOrSchemeEntry}: a single entry at any hop count, else the
+ * entry the declared hops point at, counted from the right. An entry that is
+ * not a host or a scheme, or a list of two or more shorter than the hops,
+ * believes nothing, and the request's `Host` over `http` is used instead.
  */
 export const trustedForwarding = (
   header: (name: string) => string | undefined,
   trustedProxyHops: number
 ): { readonly host?: string; readonly proto?: 'http' | 'https' } => {
   if (!isBehindDeclaredProxy(trustedProxyHops)) return {}
-  const host = confineHost(header('X-Forwarded-Host'))
-  const proto = confineForwardedScheme(header('X-Forwarded-Proto'))
+  const host = confineHost(forwardedHostOrSchemeEntry(header('X-Forwarded-Host'), trustedProxyHops))
+  const proto = confineForwardedScheme(
+    forwardedHostOrSchemeEntry(header('X-Forwarded-Proto'), trustedProxyHops)
+  )
   return { ...(host ? { host } : {}), ...(proto ? { proto } : {}) }
+}
+
+/**
+ * The host (`name[:port]`, lower-cased) a request was addressed to: the host a
+ * declared proxy forwarded, else `Host`.
+ */
+export const addressedHostOf = (
+  header: (name: string) => string | undefined,
+  trustedProxyHops: number
+): string | undefined =>
+  (trustedForwarding(header, trustedProxyHops).host ?? confineHost(header('host')))?.toLowerCase()
+
+/** The scheme `BASE_URL` declares, when it declares an `http(s)` one. */
+const declaredScheme = (baseUrl: string | undefined): 'http' | 'https' | undefined => {
+  const protocol = baseUrl ? URL.parse(baseUrl)?.protocol : undefined
+  return protocol === 'https:' ? 'https' : protocol === 'http:' ? 'http' : undefined
+}
+
+/**
+ * The request's own origin on a secure posture: a scheme and the host the
+ * request was addressed to ({@link addressedHostOf}). The scheme is
+ * `BASE_URL`'s when one is declared, else the scheme a declared proxy
+ * forwarded, else `https`: the session cookie is `Secure`, so a browser sends
+ * it over `https` alone. `undefined` when the request names no host.
+ */
+export const addressedOriginOf = (
+  header: (name: string) => string | undefined,
+  settings: RequestOriginSettings
+): string | undefined => {
+  const host = addressedHostOf(header, settings.trustedProxyHops)
+  if (host === undefined) return undefined
+  const scheme =
+    declaredScheme(settings.baseUrl) ??
+    trustedForwarding(header, settings.trustedProxyHops).proto ??
+    'https'
+  return URL.parse(`${scheme}://${host}`)?.origin
+}
+
+/**
+ * Whether `origin` is the request's own origin. On a secure posture it is
+ * {@link addressedOriginOf}, scheme and host alike: a page on another site
+ * cannot make its `Origin` name the host it is sent to, and a page on the
+ * `http` form of an `https` host is another origin. On a relaxed posture
+ * (`relaxedTransport`: a loopback development server, or the insecure
+ * opt-out) the operator has given up transport security, so the scheme is not
+ * compared: an `http` or `https` `Origin` whose host and port are the
+ * addressed host's is the own origin. Both judges of a cross-site request (the
+ * engine's guard and the sign-in library's origin check) trust the request's
+ * own origin by this one test.
+ */
+export const isAddressedOrigin = (
+  origin: string,
+  header: (name: string) => string | undefined,
+  settings: RequestOriginSettings,
+  relaxedTransport: boolean
+): boolean => {
+  const parsed = URL.parse(origin)
+  if (parsed === null || (parsed.protocol !== 'http:' && parsed.protocol !== 'https:')) return false
+  if (relaxedTransport) {
+    const host = addressedHostOf(header, settings.trustedProxyHops)
+    return host !== undefined && URL.parse(`${parsed.protocol}//${host}`)?.origin === parsed.origin
+  }
+  const own = addressedOriginOf(header, settings)
+  return own !== undefined && parsed.origin === own
 }
 
 /**

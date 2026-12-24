@@ -35,6 +35,10 @@
 
 import { mapObjectNodes, objectNodes } from '@/domain/kernel/config-parsing/config-node-walk'
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+import {
+  filterParameterRefusal,
+  LIST_SEARCH_MAX_LENGTH,
+} from '@/domain/models/api/tables/list-parameter-bounds'
 import { channelDataFilters } from '@/domain/models/app/pages/channel-row-filter-service'
 import { isConditionKey } from '@/domain/models/app/pages/shared-filter-condition-service'
 import { publisherWire } from '@/domain/models/app/pages/shared-filter-wire-service'
@@ -43,6 +47,7 @@ import { pageSearchOf, searchTermOf } from '@/domain/models/app/tables/page-sear
 import { buildFilterExpression } from '@/presentation/design/filter-expression'
 import { renderDateClock } from '@/presentation/render/page/render-clock'
 import { rewriteComponent, tableBindingOf } from './component-rewrite'
+import { markListWindows } from './list-window-pass'
 import type { Page } from '@/domain/models/app/pages'
 import type {
   ChannelClock,
@@ -59,6 +64,9 @@ const CHANNEL_SEARCH = '_channelSearch'
 
 /** The attribute naming a refreshed region's channel, read by the client runtime. */
 const CHANNEL_REGION = 'data-channel-region'
+
+/** The one marker every region the page's runtime redraws carries (`client-core-runtime.ts`). */
+export const REDRAWN_REGION = 'data-redraw'
 
 type Node = Readonly<Record<string, unknown>>
 
@@ -115,6 +123,19 @@ const mirroredKeysOf = (page: Page): ReadonlyMap<string, string> =>
 const isChannelKey = (key: string): boolean =>
   key === 'filter' || key === 'q' || isConditionKey(key)
 
+/**
+ * An address value held to the list's bounds before anything reads it: a
+ * `filter` over a bound is read as absent (the page draws as if the address
+ * did not carry it), and a `q` is cut at the term a list accepts, as the box
+ * would hold it.
+ */
+const withinListBounds = (key: string, value: string): string | undefined => {
+  if (key === 'q') return value.slice(0, LIST_SEARCH_MAX_LENGTH)
+  return key === 'filter' && filterParameterRefusal('filter', value) !== undefined
+    ? undefined
+    : value
+}
+
 /** What the address says of `channel`, or `undefined` when it names none of its keys. */
 const addressedBag = (
   channel: string,
@@ -126,7 +147,8 @@ const addressedBag = (
     if (!key.startsWith(prefix)) return []
     const own = key.slice(prefix.length)
     const read = mirrored.get(key) ?? (isChannelKey(own) ? own : undefined)
-    return read === undefined ? [] : [[read, value] as const]
+    const bounded = read === undefined ? undefined : withinListBounds(read, value)
+    return read === undefined || bounded === undefined ? [] : [[read, bounded] as const]
   })
   return entries.length === 0 ? undefined : Object.fromEntries(entries)
 }
@@ -156,7 +178,8 @@ const stamped = (node: Node, { bagOf, clock, readsMomentOf }: StampScope): Node 
   const marker =
     conditions !== undefined && conditions.length > 0 ? { [CHANNEL_FILTER]: conditions } : {}
   const searched = term === undefined ? {} : { [CHANNEL_SEARCH]: term }
-  return { ...node, props: { ...props, [CHANNEL_REGION]: channel, ...marker, ...searched } }
+  const region = { [CHANNEL_REGION]: channel, [REDRAWN_REGION]: '' }
+  return { ...node, props: { ...props, ...region, ...marker, ...searched } }
 }
 
 /**
@@ -170,10 +193,16 @@ export function narrowChannelRowLists(
   page: Page,
   query: Readonly<Record<string, string>> | undefined,
   {
-    tables,
+    app,
+    retryAddress,
     clock = renderDateClock(),
-  }: { readonly tables?: ChannelTables; readonly clock?: ChannelClock } = {}
+  }: {
+    readonly app?: { readonly tables?: ChannelTables | undefined }
+    readonly retryAddress?: string | undefined
+    readonly clock?: ChannelClock
+  } = {}
 ): Page {
+  const tables = app?.tables
   const openings = new Map(objectNodes(page.components).flatMap(openingOf))
   const mirrored = mirroredKeysOf(page)
   const bagOf = (channel: string): ChannelBag => {
@@ -186,7 +215,12 @@ export function narrowChannelRowLists(
   const components = mapObjectNodes(page.components, (node) =>
     stamped(node, { bagOf, clock, readsMomentOf })
   )
-  return { ...page, components: components as Page['components'] }
+  const narrowed = { ...page, components: components as Page['components'] }
+  // Each paged list's window, read from the same address: a key a control mirrors is no window's.
+  return markListWindows(narrowed, query, {
+    address: retryAddress,
+    mirrored: new Set(mirrored.keys()),
+  })
 }
 
 /** The view of a table the channel conditions are judged against. */

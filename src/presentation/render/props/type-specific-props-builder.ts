@@ -8,6 +8,7 @@
 import { resolveInterpreterStringOverrides } from '@/domain/models/app/languages/translation-resolver'
 import { resolveLiftedTranslationTokens } from '../i18n/translation-handler'
 import { liftActionConfirms, liftColumnActionConfirms } from './action-confirm-lift'
+import { actionIconsOf } from './action-icons'
 import {
   callerTableOf,
   withCallerWritableColumns,
@@ -25,6 +26,7 @@ import { gridWriteGates } from './grid-write-gates'
 import { layoutIntentProps } from './layout-intent-props'
 import { optionLabelMap, withResolvedOptionLabels } from './option-labels'
 import { withRelatedCreateGates } from './related-create-gates'
+import { timelineDatedSource } from './timeline-dated-source'
 import { liftTimelineGanttProps } from './timeline-gantt-props'
 import { timelineResizeFields } from './timeline-resize-fields'
 import { isViewBoundSource } from './view-binding-inputs'
@@ -61,13 +63,11 @@ type BuilderArgs<C extends Component = Component> = {
  * parent's leftover one, and the three switches that decide what gets painted
  * around the values.
  *
- * They are lifted out of the builder as a group rather than listed in it
- * one by one because the builder sits at its size cap and a sixth drawing
- * switch would otherwise have to displace something unrelated to earn its
- * line. Each is still read off `component` by name, so they are forwarded
- * exactly as verbatim as they read here.
+ * Lifted as a group because the builder sits at its size cap; with them, the
+ * Lucide geometry of the icons its actions name (`action-icons.ts`).
  */
 const gridDrawingProps = (component: ComponentOfType<'table'>): Record<string, unknown> => ({
+  actionIcons: actionIconsOf(component),
   rowHeight: component.rowHeight,
   layout: component.layout,
   phoneLayout: component.phoneLayout,
@@ -181,7 +181,7 @@ const TYPE_BUILDERS: {
       // The view switcher, on a table that declares views, unless `viewSwitcher: false`.
       ...viewSwitcherProps(resolved, currentLang, languages, component),
       // The grid's interpreter-provided strings in the page language.
-      ...dataTableInterpreterStrings(currentLang, languages, component),
+      ...dataTableInterpreterStrings(currentLang, languages, component, resolved.dataTableNames),
     }
   },
 
@@ -277,8 +277,9 @@ const TYPE_BUILDERS: {
     ...baseElementPropsWithType,
     // The timeline display bindings live inside the freeform `props` object
     // (startField/endField/...); lift them to the top level so the island
-    // placeholder extractor (`extractTimelineProps`) can read them.
-    dataSource: component.dataSource,
+    // placeholder extractor (`extractTimelineProps`) can read them. Its read
+    // carries only the records with a start date (`timelineDatedSource`).
+    dataSource: timelineDatedSource(component.dataSource, componentProps),
     startField: componentProps?.startField,
     endField: componentProps?.endField,
     labelField: componentProps?.labelField,

@@ -11,7 +11,7 @@ import { calendarBounds, formatDate } from '../date-picker/date-format-helpers'
 import { Calendar } from '../parts/day-picker'
 import { PRESET_LABELS } from './range-presets'
 import type { DateRange } from '../date-picker/date-format-helpers'
-import type { CalendarProps } from '../parts/day-picker'
+import type { CalendarProps, WeekDay } from '../parts/day-picker'
 import type { ReactElement } from 'react'
 import type { DayProps, MonthProps } from 'react-day-picker'
 
@@ -26,6 +26,8 @@ interface CalendarInput {
   readonly onMonthChange: (month: Date) => void
   /** The page language's BCP 47 locale: the caption, the weekday names and each day's name. */
   readonly locale?: string | undefined
+  /** The first day of the week, 0 Sunday to 6 Saturday; the locale's own when absent. */
+  readonly weekStartsOn?: WeekDay | undefined
 }
 
 interface RangePanelProps extends CalendarInput {
@@ -148,6 +150,7 @@ function RangeCalendar({
   onDayClick,
   onMonthChange,
   locale,
+  weekStartsOn,
 }: CalendarInput & { readonly months: 1 | 2 }): ReactElement {
   const bounds = useMemo(() => calendarBounds(minDate, maxDate), [minDate, maxDate])
   const period = range ?? (pendingStart ? { from: pendingStart } : undefined)
@@ -162,6 +165,7 @@ function RangeCalendar({
   return (
     <Calendar
       lang={locale}
+      weekStartsOn={weekStartsOn}
       mode="range"
       numberOfMonths={months}
       month={viewMonth}

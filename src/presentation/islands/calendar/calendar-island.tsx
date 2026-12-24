@@ -5,17 +5,21 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
+import { MAX_RECORDS_PER_DAY } from '@/domain/models/app/tables/day-window-service'
 import { useRecordSelectionToggle } from '../hooks/use-lazy-shared-filter-publisher'
 import { ReadingCue } from '../parts/reading-cue'
 import { ViewError, ViewMissing, type ViewStrings } from '../parts/view-states'
 import { resolvePageTimezone } from '../runtime/page-timezone'
-import { useReadWindow } from './calendar-read-window'
+import { DAY_READ_AHEAD, DAY_SHOWN } from './calendar-options'
+import { usePhoneViewport } from './calendar-period'
+import { isMonthGrid, useReadWindow, type ReadWindow } from './calendar-read-window'
 import { CalendarLoading } from './calendar-skeleton'
 import { CalendarViewComponent } from './calendar-view'
-import { recordsToCalendarEvents } from './record-to-event'
+import { recordsToCalendarEvents, type CalendarEvent } from './record-to-event'
 import { useCalendarRecords } from './use-calendar-records'
 import type { SharedFilterPublisherConfig } from '../hooks/use-shared-filter-publisher'
+import type { TableRecord } from '../runtime/types'
 import type {
   CalendarEventConfig,
   CalendarInteraction,
@@ -102,22 +106,56 @@ const MISSING = {
 } as const
 const FAILED = { of: 'calendar', words: WORDS } as const
 
+/**
+ * How many events of each day the calendar reads: a month grid's first ones
+ * and a few more; a week or a day, and a phone's agenda, as many as one answer
+ * carries, the rest of a fuller day counted in its "+N more" and read on when
+ * it is opened.
+ */
+function usePerDay(window: ReadWindow, maxEventsPerDay: number | undefined): number {
+  const phone = usePhoneViewport()
+  if (phone || !isMonthGrid(window)) return MAX_RECORDS_PER_DAY
+  return Math.min((maxEventsPerDay ?? DAY_SHOWN) + DAY_READ_AHEAD, MAX_RECORDS_PER_DAY)
+}
+
+/** Places records on their days as the calendar draws them: their dates alone, the zones read in. */
+function usePlacing(
+  props: CalendarIslandProps,
+  zoneOf: (field: string) => string | undefined
+): (records: readonly TableRecord[]) => readonly CalendarEvent[] {
+  const { dateField, endDateField, allDayField, dateOnlyFields } = props
+  return useCallback(
+    (records) =>
+      recordsToCalendarEvents(records, {
+        dateField,
+        endDateField,
+        allDayField,
+        dateOnlyFields,
+        zoneOf,
+      }),
+    [dateField, endDateField, allDayField, dateOnlyFields, zoneOf]
+  )
+}
+
 export default function CalendarIsland(props: CalendarIslandProps): ReactElement {
   const { dataSource, dateField, endDateField, defaultView, fieldTimeZones, maxEventsPerDay } =
     props
   const { calendarEvent, calendarInteraction, calendarClasses, publishes, uiStrings } = props
   const { pageZone, zoneOf } = useZones(fieldTimeZones)
-  const { window, onDrawn } = useReadWindow(pageZone)
+  const { window, onDrawn } = useReadWindow(pageZone, defaultView)
+  const perDay = usePerDay(window, maxEventsPerDay)
   const dates = { dateField, endDateField }
-  const { query, queryKey } = useCalendarRecords(dataSource, window, dates)
-  const { data, isLoading, isError, error } = query
+  const place = usePlacing(props, zoneOf)
+  const read = useCalendarRecords(dataSource, { window, perDay }, dates, place)
+  const { query, queryKey } = read
+  const { isLoading, isError, error } = query
   const select = useRecordSelectionToggle(publishes)
   if (!dateField) return <ViewMissing {...{ ...MISSING, strings: uiStrings }} />
   if (isLoading) return <CalendarLoading strings={uiStrings} />
   if (isError) return <ViewError {...{ ...FAILED, error, strings: uiStrings }} />
 
   // The field mappings (date, end, all-day, label, colour, day-only) as declared.
-  const events = recordsToCalendarEvents(data?.records ?? [], { ...props, dateField, zoneOf })
+  const events = recordsToCalendarEvents(read.records, { ...props, dateField, zoneOf })
 
   // A system source is READ-ONLY: no records table to write to, so the write
   // affordances are off (`tableName` is undefined; drag-reschedule and the create
@@ -141,6 +179,10 @@ export default function CalendarIsland(props: CalendarIslandProps): ReactElement
         calendarClasses={calendarClasses}
         openerKey={queryKey}
         onDrawn={onDrawn}
+        unreadOn={read.unreadOn}
+        openDay={read.openDay}
+        closeDay={read.closeDay}
+        continuation={read.continuation}
       />
     </>
   )

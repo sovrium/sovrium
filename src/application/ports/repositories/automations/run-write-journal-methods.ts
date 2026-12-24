@@ -42,8 +42,11 @@ export interface RunWriteTotals {
   readonly lastSeq: number
 }
 
-/** What an undo did to one record: restored, or left as someone else made it. */
-export type RunWriteUndoOutcome = 'undone' | 'left'
+/**
+ * What an undo did to one record: restored, left as someone else made it, or
+ * nothing at all because another undo of the same journal took its entry first.
+ */
+export type RunWriteUndoOutcome = 'undone' | 'left' | 'gone'
 
 /** A record a deletion's cascade reaches, with its deletion stamp as stored text. */
 export interface RunWriteCascadeChild {
@@ -80,8 +83,35 @@ export interface RunWriteBounds {
   readonly bytes: number
 }
 
+/** A run that ended with its journal still there: its undo is owed. */
+export interface RunOwingUndo {
+  readonly id: string
+  readonly automationName: string
+  /** The status the run ended on. */
+  readonly status: string
+}
+
+/**
+ * An end that keeps the run's writes deletes its journal in the transaction
+ * that writes it, so a failed run's journal means an undo is owed. With
+ * `owner`, the end lands only while the run is still that runtime's: a run
+ * closed or taken over elsewhere keeps both its status and its journal.
+ */
+export interface RunEndForget {
+  readonly owner?: string | undefined
+}
+
 /** The journal members of `AutomationRunRepository`. */
 export interface RunWriteJournalMethods {
+  /**
+   * The runs that ended (no longer queued, running or paused) with journal
+   * entries left, in ONE statement over the journal: a sweep closed them and
+   * stopped before their undo finished. With `closedBefore`, only the runs
+   * closed before that instant (or with no close recorded).
+   */
+  readonly endedRunsOwingUndo: (input?: {
+    readonly closedBefore?: Date | undefined
+  }) => Effect.Effect<readonly RunOwingUndo[], AutomationRunDatabaseError>
   /** The run's totals: one read of the (`run_id`, `seq`) index. */
   readonly runWriteTotals: (
     runId: string
@@ -115,10 +145,17 @@ export interface RunWriteJournalMethods {
     readonly runId: string
     readonly afterSeq?: number
   }) => Effect.Effect<readonly RunWriteEntry[], AutomationRunDatabaseError>
-  /** Delete the run's entries past `afterSeq` (all of them when absent). */
+  /**
+   * Delete the run's entries past `afterSeq` (all of them when absent). With
+   * `owner`, only while the run is still that runtime's, checked in the same
+   * transaction as the journaled writes' fence (on PostgreSQL holding the run's
+   * row): a run closed or taken over elsewhere keeps its entries for the road
+   * that closed it, which undoes them.
+   */
   readonly clearRunWrites: (input: {
     readonly runId: string
     readonly afterSeq?: number
+    readonly owner?: string | undefined
   }) => Effect.Effect<void, AutomationRunDatabaseError>
   /**
    * One record of an app table as stored, every column, read where the
@@ -151,6 +188,12 @@ export interface RunWriteJournalMethods {
    */
   readonly undoRecordWrite: (input: {
     readonly entryId: string
+    /**
+     * The entry's run and position: an update undone while its stamp is set
+     * again has the older entries of its record rewritten in the same transaction.
+     */
+    readonly runId: string
+    readonly seq: number
     /** The app the record belongs to, which keys its AI-field statuses. */
     readonly appId: string
     readonly tables: RunWriteTables

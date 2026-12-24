@@ -68,7 +68,6 @@ import { consoleAdmits } from '@/domain/models/app/auth/passkeys-service'
 import { throwIfPageFaultInjected } from '@/presentation/api/runtime/page-fault-injection'
 import { markPageAnswerTiming } from '@/presentation/api/runtime/page-timing-mark'
 import { answerRenderFailure } from '@/presentation/api/runtime/render-failure-answer'
-import { resolveRequestBaseUrl } from '../runtime/request-origin'
 import { isPublicMountPath } from './mounted-app-public-paths'
 import { resolveMountedRedirect, signedInDestination } from './mounted-app-redirect'
 import { signedOutConsoleNotFound } from './mounted-not-found'
@@ -76,6 +75,7 @@ import { recordPageOperator, type MountCallerReaders } from './mounted-record-pa
 import {
   INTERNAL_ERROR_PATH,
   mountedPreferredLanguage,
+  componentFrameRenderOptions,
   mountedRenderOptions,
   renderMountedErrorPage,
   watchedMountOptions,
@@ -331,11 +331,8 @@ const handleComponentFrame =
     if (frame === undefined) return c.html(await config.renderNotFoundPage(config.app), 404)
 
     try {
-      const rendered = await config.renderPage(frame.app, frame.renderPath, {
-        requestQuery: { ...c.req.query(), ...frame.requestQuery },
-        requestOrigin: resolveRequestBaseUrl(c),
-        specimen: true, // sample readers only: nothing of the instance is read
-      })
+      const options = componentFrameRenderOptions(c, frame)
+      const rendered = await config.renderPage(frame.app, frame.renderPath, options)
       if (typeof rendered !== 'string') {
         return c.html(await config.renderNotFoundPage(config.app), 404)
       }

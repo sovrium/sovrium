@@ -7,6 +7,7 @@
 
 import { Schema } from 'effect'
 import { ActionSchema } from '../../../action'
+import { RowActionVariantSchema } from './columns'
 
 /**
  * Bulk action that operates on selected rows.
@@ -73,6 +74,19 @@ export const DataTableBulkActionSchema = Schema.Struct({
   icon: Schema.optional(Schema.String.annotate({ description: 'Icon name (e.g., truck, trash)' })),
   /** Action to execute on selected rows */
   action: ActionSchema,
+  /**
+   * Visual weight of the button in the selection bar, from the row action's
+   * vocabulary, so an author writes the same word for the same action in both
+   * places. `destructive` also answers the action's confirmation in the
+   * destructive tone, as the built-in Delete's is. Omitted, the button is drawn
+   * as every bulk action is today.
+   */
+  variant: Schema.optional(
+    RowActionVariantSchema.annotate({
+      description:
+        "Visual weight of the button in the selection bar, from the row action vocabulary. Omitted, the bar's outline button.",
+    })
+  ),
   /**
    * Confirmation before the action runs. A string is the prompt (supports
    * {count}) answered by a "Confirm" button; the object form adds the button

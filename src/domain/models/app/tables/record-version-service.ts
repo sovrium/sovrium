@@ -14,6 +14,7 @@
  * the history keeps, undoing each later change ({@link versionValuesBefore}).
  */
 
+import { isEngineDateField } from './engine-date-name-service'
 import { unmaskedFieldReader } from './field-read-filter-service'
 import { isReadonlyComputedFieldType } from './fields/field'
 import { isAiComputeFieldType } from './fields/field-types/ai/ai-field-types'
@@ -74,6 +75,8 @@ interface FieldShape {
  * ordinary write, which ends a waiting proposal and never accepts it).
  */
 const isRestorableKind = (field: FieldShape): boolean =>
+  // The record's own dates are the engine's: a restore leaves them to it.
+  !isEngineDateField(field) &&
   !isReadonlyComputedFieldType(field.type) &&
   !SYSTEM_STAMPED_FIELD_TYPES.has(field.type) &&
   !(isAiComputeFieldType(field.type) && field.review !== true) &&

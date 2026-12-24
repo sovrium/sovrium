@@ -24,19 +24,16 @@
 
 import { toSafeAssetUrl } from '@/domain/kernel/url/asset-url-safety'
 import { resolveInterpreterString } from '@/domain/models/app/languages/translation-resolver'
-import { buttonSlotAttributes } from '@/presentation/design/button-default-classes'
-import { computePartButtonClasses } from '@/presentation/design/button-variant-classes'
 import { cn } from '@/presentation/design/class-merge'
-import { newTabName } from '@/presentation/design/new-tab-attributes'
 import { omitInternalMarkers } from '@/presentation/render/props/internal-marker-props'
 import { fileItem } from './file-preview-item'
+import { isImage, tool } from './file-preview-tools'
 import type { ComponentRenderer } from './component-dispatch-config'
+import type { Tool, ToolContext, Words } from './file-preview-tools'
 import type { PartClassMap } from '@/domain/models/app/design/component-parts'
 import type { Languages } from '@/domain/models/app/languages'
 import type { PreviewFile } from '@/presentation/render/resolve/file-preview-resolver'
 import type { ReactElement } from 'react'
-
-type Tool = 'download' | 'open' | 'zoom' | 'rotate'
 
 interface PreviewRoot {
   readonly height?: number
@@ -47,11 +44,6 @@ interface PreviewRoot {
 
 const DEFAULT_HEIGHT = 560
 const DEFAULT_TOOLBAR: readonly Tool[] = ['download', 'open']
-/** Every toolbar control is shadcn/ui's Button at its outline variant, small. */
-const TOOL_CLASS = computePartButtonClasses({ variant: 'outline', size: 'sm' })
-
-/** The stage's own words, in the page language (`filePreview.*`, renamed under `sovrium.<key>`). */
-type Words = Readonly<Record<Tool | 'toolbar' | 'newTab', string>>
 
 const WORD_KEYS: readonly (keyof Words)[] = ['download', 'open', 'zoom', 'rotate', 'toolbar']
 
@@ -65,77 +57,9 @@ const wordsFor = (lang: string | undefined, languages: Languages | undefined): W
 /** A word with the file's name in its `{name}` slot. */
 const naming = (template: string, name: string): string => template.split('{name}').join(name)
 
-const isImage = (file: PreviewFile): boolean => file.type.startsWith('image/')
 const isPdf = (file: PreviewFile): boolean => file.type === 'application/pdf'
 const isAudio = (file: PreviewFile): boolean => file.type.startsWith('audio/')
 const isVideo = (file: PreviewFile): boolean => file.type.startsWith('video/')
-
-interface ToolContext {
-  readonly file: PreviewFile
-  readonly url: string
-  readonly zoomId: string
-  readonly words: Words
-}
-
-/** One toolbar control, in the order the author listed them. */
-function tool(name: Tool, ctx: ToolContext): ReactElement | undefined {
-  const { file, url, zoomId, words } = ctx
-  if (name === 'download') {
-    return (
-      <a
-        key={name}
-        role="button"
-        {...buttonSlotAttributes('sm')}
-        href={url}
-        download={file.name}
-        className={TOOL_CLASS}
-      >
-        {words.download}
-      </a>
-    )
-  }
-  if (name === 'open') {
-    return (
-      <a
-        key={name}
-        role="button"
-        {...buttonSlotAttributes('sm')}
-        href={url}
-        target="_blank"
-        rel="noopener noreferrer"
-        {...newTabName(words.open, words.newTab)}
-        className={TOOL_CLASS}
-      >
-        {words.open}
-      </a>
-    )
-  }
-  if (!isImage(file)) return undefined
-  return name === 'zoom' ? (
-    <button
-      key={name}
-      type="button"
-      {...buttonSlotAttributes('sm')}
-      popoverTarget={zoomId}
-      className={TOOL_CLASS}
-    >
-      {words.zoom}
-    </button>
-  ) : (
-    <label
-      key={name}
-      {...buttonSlotAttributes('sm')}
-      className={cn(TOOL_CLASS, 'cursor-pointer')}
-    >
-      <input
-        type="checkbox"
-        data-file-preview-rotate=""
-        className="sr-only"
-      />
-      {words.rotate}
-    </label>
-  )
-}
 
 /** The file itself, as the stage draws it. */
 function body(

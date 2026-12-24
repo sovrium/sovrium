@@ -59,6 +59,39 @@ export const isAllowedHost = (url: string, allowedHosts: readonly string[]): boo
     .some((entry) => entryMatches(entry, hostname, parsed.port))
 }
 
+/**
+ * Whether a page standing at `address` is one a run may act on: an `http(s)`
+ * page of `allowedHosts`, a `blob:` page such a page made, or the blank page
+ * a session opens on. A page of any other scheme is on no list.
+ */
+export const isAllowedPage = (address: string, allowedHosts: readonly string[]): boolean => {
+  if (/^about:blank(?:[?#]|$)/i.test(address)) return true
+  const page = address.replace(/^blob:/i, '')
+  return /^https?:/i.test(page) && isAllowedHost(page, allowedHosts)
+}
+
+/** Whether every host `inner` matches is also matched by `outer`. */
+const entryCovers = (outer: HostEntry, inner: HostEntry): boolean => {
+  if (outer.port !== inner.port) return false
+  if (!outer.wildcard) return !inner.wildcard && inner.hostname === outer.hostname
+  return (
+    inner.hostname.endsWith(`.${outer.hostname}`) ||
+    (inner.wildcard && inner.hostname === outer.hostname)
+  )
+}
+
+/**
+ * Whether a host entry (in the `allowedHosts` syntax, wildcard included) is
+ * matched by an entry of `allowedHosts`: every host it names is then one the
+ * browser may reach. `login.example.com` and `*.login.example.com` are within
+ * `*.example.com`; `*.example.com` is within itself only, never within
+ * `login.example.com`.
+ */
+export const isHostEntryAllowed = (entry: string, allowedHosts: readonly string[]): boolean => {
+  const inner = parseHostEntry(entry)
+  return allowedHosts.map(parseHostEntry).some((outer) => entryCovers(outer, inner))
+}
+
 /** The host (and port) of a URL as a person reads it, or the URL itself when it does not parse. */
 export const hostOf = (url: string): string => parseUrl(url)?.host ?? url
 

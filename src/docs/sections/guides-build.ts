@@ -18,6 +18,7 @@ import migrateFromTypeformBody from '@/docs/guides/migrate-from-typeform.md' wit
 import migrateFromZapierBody from '@/docs/guides/migrate-from-zapier.md' with { type: 'file' }
 import templatesExamplesBody from '@/docs/guides/templates-examples.md' with { type: 'file' }
 import { defineArticle, defineSection } from './define'
+import { guidesBuildDetailArticles } from './guides-build-detail'
 
 /**
  * Guides: build — the section manifest.
@@ -96,7 +97,7 @@ export const section = defineSection({
       slug: 'build-a-crm',
       title: 'Build a CRM with Sovrium',
       description:
-        'Stand up a working CRM in minutes — from the airtable template, or a minimal two-table config you grow.',
+        'Stand up a working CRM in minutes: from the airtable-alternative template, from operations, or a minimal two-table config you grow.',
       keywords: [
         'sovrium',
         'build a crm',
@@ -287,5 +288,6 @@ export const section = defineSection({
       documents: [],
       stories: ['US-ACCESSIBILITY-RGAA-CRITERIA'],
     }),
+    ...guidesBuildDetailArticles,
   ],
 })

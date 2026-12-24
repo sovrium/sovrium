@@ -42,6 +42,12 @@ export interface SectionRendererProps {
   readonly landingPath?: string
   readonly routeParams?: RouteParams
   readonly session?: SessionInfo
+  /**
+   * The place of the first of these sections among the page's components: a
+   * page drawn in runs (its banner, its main region, its footer) keeps one
+   * place per component, so a generated id never repeats across runs.
+   */
+  readonly placeOffset?: number
 }
 
 /**
@@ -63,6 +69,7 @@ export function SectionRenderer({
   landingPath,
   routeParams,
   session,
+  placeOffset = 0,
 }: SectionRendererProps): Readonly<ReactElement> {
   const renderedSections = sections.map((section, index) => {
     const componentInfo = getComponentInfo(section, index, sections)
@@ -74,6 +81,7 @@ export function SectionRenderer({
         pageVars={pageVars}
         componentName={componentInfo?.name}
         componentInstanceIndex={componentInfo?.instanceIndex}
+        placePath={String(placeOffset + index)}
         components={components}
         design={design}
         languages={languages}

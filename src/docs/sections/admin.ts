@@ -5,15 +5,25 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import adminConsolePagesRecordsBody from '@/admin/config/pages/admin-console-pages-records.docs.md' with { type: 'file' }
 import adminConsolePagesBody from '@/admin/config/pages/admin-console-pages.docs.md' with { type: 'file' }
 import adminDashboardBody from '@/admin/config/pages/admin-dashboard.docs.md' with { type: 'file' }
 import adminReadApiBody from '@/admin/config/pages/admin-read-api.docs.md' with { type: 'file' }
 import designSystemBundleBody from '@/admin/config/pages/design-system/design-system-bundle.docs.md' with { type: 'file' }
 import designSystemConsoleBody from '@/admin/config/pages/design-system/design-system-console.docs.md' with { type: 'file' }
+import adminConsoleDesignBody from '@/domain/models/app/admin/admin-console-design.docs.md' with { type: 'file' }
 import adminCustomizationBody from '@/domain/models/app/admin/admin-customization.docs.md' with { type: 'file' }
 import { BuiltInAnalyticsSchema } from '@/domain/models/app/analytics'
 import analyticsBody from '@/domain/models/app/analytics/analytics.docs.md' with { type: 'file' }
+import activityAgentEntriesBody from '@/presentation/api/tables/activity-agent-entries.docs.md' with { type: 'file' }
 import activityMonitoringBody from '@/presentation/api/tables/activity-monitoring.docs.md' with { type: 'file' }
+import activityRetentionBody from '@/presentation/api/tables/activity-retention.docs.md' with { type: 'file' }
+import {
+  analyticsDetailArticles,
+  consoleDetailArticles,
+  designSystemShareArticle,
+  designSystemToolArticles,
+} from './admin-details'
 import { defineArticle, defineSection } from './define'
 
 /**
@@ -54,88 +64,64 @@ export const section = defineSection({
       body: adminDashboardBody,
       documents: [],
       stories: [
-        'US-ADMIN-AGENTS-CONVERSATIONS',
-        'US-ADMIN-AGENTS-LIST',
-        'US-ADMIN-AUTOMATIONS-OVERVIEW',
-        'US-ADMIN-AUTOMATIONS-PAUSE-RESUME',
-        'US-ADMIN-AUTOMATIONS-RUNS-LIST',
-        'US-ADMIN-BUCKETS-FILES',
-        'US-ADMIN-BUCKETS-LIST',
-        'US-ADMIN-BUCKETS-OVERVIEW',
-        'US-ADMIN-CONFIG-ENV',
         'US-ADMIN-CONSOLE-DASHBOARD-A11Y-KEYBOARD',
-        'US-ADMIN-CONSOLE-DASHBOARD-API-KEYS',
-        'US-ADMIN-CONSOLE-DASHBOARD-ASYNC-STATE',
-        'US-ADMIN-CONSOLE-DASHBOARD-AUDIT-LOG',
-        'US-ADMIN-CONSOLE-DASHBOARD-AUTOMATIONS-RUNS',
-        'US-ADMIN-CONSOLE-DASHBOARD-AUTOMATIONS-RUNS-READING',
-        'US-ADMIN-CONSOLE-DASHBOARD-BUCKETS-DATA',
-        'US-ADMIN-CONSOLE-DASHBOARD-CHANGELOG',
-        'US-ADMIN-CONSOLE-DASHBOARD-COMPONENT-RECORD-DRAWER',
-        'US-ADMIN-CONSOLE-DASHBOARD-CONNECTIONS',
-        'US-ADMIN-CONSOLE-DASHBOARD-DATA-NAV',
-        'US-ADMIN-CONSOLE-DASHBOARD-DECISIONS-REGISTER',
-        'US-ADMIN-CONSOLE-DASHBOARD-DEVELOPER-DOCS',
-        'US-ADMIN-CONSOLE-DASHBOARD-FOOTPRINT',
-        'US-ADMIN-CONSOLE-DASHBOARD-FORMS',
-        'US-ADMIN-CONSOLE-DASHBOARD-GLOBAL-SEARCH',
         'US-ADMIN-CONSOLE-DASHBOARD-IDENTITY-MARK',
-        'US-ADMIN-CONSOLE-DASHBOARD-LINKS-DATA',
-        'US-ADMIN-CONSOLE-DASHBOARD-NOT-FOUND-IN-SHELL',
-        'US-ADMIN-CONSOLE-DASHBOARD-ORGANISATION',
-        'US-ADMIN-CONSOLE-DASHBOARD-PAGES-ANALYTICS',
-        'US-ADMIN-CONSOLE-DASHBOARD-PROFILE',
         'US-ADMIN-CONSOLE-DASHBOARD-RESPONSIVE',
         'US-ADMIN-CONSOLE-DASHBOARD-SHELL-SPA',
-        'US-ADMIN-CONSOLE-DASHBOARD-TABLES-DATA',
-        'US-ADMIN-CONSOLE-DASHBOARD-TEMPLATES-PREVIEW',
-        'US-ADMIN-CONNECTIONS-CONNECTIONS',
-        'US-ADMIN-CONNECTIONS-CONNECTIONS-ACTIONS',
-        'US-ADMIN-DASHBOARD-AUTH-ENDUSERS',
-        'US-ADMIN-DASHBOARD-DATA-USERS-PAGING',
-        'US-ADMIN-DASHBOARD-GDPR',
         'US-ADMIN-DASHBOARD-LOGIN',
-        'US-ADMIN-DASHBOARD-ORGANISATION-GRAPH',
-        'US-ADMIN-DASHBOARD-OVERVIEW',
-        'US-ADMIN-DASHBOARD-PASSWORD-RESET',
-        'US-ADMIN-FORMS-ANALYTICS',
-        'US-ADMIN-FORMS-LIST',
-        'US-ADMIN-FORMS-SUBMISSION-DETAIL',
-        'US-ADMIN-FORMS-SUBMISSIONS-BULK',
-        'US-ADMIN-FORMS-SUBMISSIONS-LIST',
-        'US-ADMIN-LINKS-CATALOG',
-        'US-ADMIN-LINKS-MUTATIONS',
-        'US-ADMIN-LINKS-VARIANTS',
-        'US-ADMIN-RELEASES-LEDGER',
       ],
     }),
     defineArticle({
       slug: 'admin-console-pages',
       title: 'Console Pages',
       description:
-        'Every page the operator console serves at `/_admin`, in sidebar order, what each one shows, and the declaration that makes it appear.',
+        'Every console page under `/_admin`, one line each, and which declaration makes a page appear.',
       keywords: [
         'sovrium',
         'admin dashboard',
         '_admin',
         'console pages',
         'sidebar',
-        'records',
-        'runs',
-        'submissions',
-        'redirects',
+        'routes',
+        'page list',
       ],
       order: 9401,
       sidebarLabel: 'Console Pages',
       body: adminConsolePagesBody,
       documents: [],
-      stories: [],
+      stories: ['US-ADMIN-CONSOLE-DASHBOARD-DATA-NAV'],
+    }),
+    defineArticle({
+      slug: 'admin-console-pages-records',
+      title: 'Console Pages for Records, Runs and Submissions',
+      description:
+        'The console pages for records, automation runs and form submissions, and where their old addresses redirect.',
+      keywords: ['sovrium', 'console pages', 'records', 'runs', 'submissions', 'redirects'],
+      order: 9401.1,
+      sidebarLabel: 'Records and Runs Pages',
+      body: adminConsolePagesRecordsBody,
+      documents: [],
+      stories: [
+        'US-ADMIN-AUTOMATIONS-OVERVIEW',
+        'US-ADMIN-AUTOMATIONS-PAUSE-RESUME',
+        'US-ADMIN-AUTOMATIONS-RUNS-LIST',
+        'US-ADMIN-CONSOLE-DASHBOARD-AUTOMATIONS-RUNS',
+        'US-ADMIN-CONSOLE-DASHBOARD-AUTOMATIONS-RUNS-READING',
+        'US-ADMIN-CONSOLE-DASHBOARD-COMPONENT-RECORD-DRAWER',
+        'US-ADMIN-CONSOLE-DASHBOARD-FORMS',
+        'US-ADMIN-CONSOLE-DASHBOARD-TABLES-DATA',
+        'US-ADMIN-FORMS-ANALYTICS',
+        'US-ADMIN-FORMS-LIST',
+        'US-ADMIN-FORMS-SUBMISSION-DETAIL',
+        'US-ADMIN-FORMS-SUBMISSIONS-BULK',
+        'US-ADMIN-FORMS-SUBMISSIONS-LIST',
+      ],
     }),
     defineArticle({
       slug: 'admin-read-api',
       title: 'Admin Read API',
       description:
-        'The admin-only `/api/admin/*` endpoints behind the console: overviews, lists, developer reads, the organisation graph, the design-system export. Others get 404.',
+        'The admin-only `/api/admin/*` endpoints behind the console: the overview and list shapes, their limits, the catalogues and instance health.',
       keywords: [
         'sovrium',
         'admin API',
@@ -155,21 +141,14 @@ export const section = defineSection({
       sidebarLabel: 'Admin Read API',
       body: adminReadApiBody,
       documents: [],
-      stories: [
-        'US-ADMIN-CONFIG-INSTANCE',
-        'US-ADMIN-CONFIG-MCP-TOOLS',
-        'US-ADMIN-CONFIG-REFLECTION',
-        'US-ADMIN-CONFIG-SCHEMA',
-        'US-ADMIN-CONFIG-VERSION',
-        'US-ADMIN-TABLES-OVERVIEW',
-        'US-ADMIN-USERS-OVERVIEW',
-      ],
+      stories: ['US-ADMIN-CONFIG-VERSION', 'US-ADMIN-TABLES-OVERVIEW'],
     }),
+    ...consoleDetailArticles,
     defineArticle({
       slug: 'admin-customization',
       title: 'Console Customization',
       description:
-        'What you can change about the built-in console: whether it is served at all and how your design paints it, plus the accessibility floor no config removes.',
+        'Whether the built-in console is served at all, the /_admin path it owns, and what about it no config can change.',
       keywords: [
         'sovrium',
         'admin console',
@@ -183,6 +162,24 @@ export const section = defineSection({
       order: 9405,
       sidebarLabel: 'Console Customization',
       body: adminCustomizationBody,
+      documents: [],
+      stories: [],
+    }),
+    defineArticle({
+      slug: 'admin-console-design',
+      title: 'Console Design Cascade',
+      description:
+        'Which keys of your design repaint the built-in console, which never reach it, and the size and focus floor it keeps.',
+      keywords: [
+        'sovrium',
+        'admin console',
+        'design cascade',
+        'brand colours',
+        'accessibility floor',
+      ],
+      order: 9405.5,
+      sidebarLabel: 'Console Design Cascade',
+      body: adminConsoleDesignBody,
       documents: [],
       stories: ['US-ADMIN-DASHBOARD-CONSOLE-DESIGN-CASCADE'],
     }),
@@ -210,25 +207,17 @@ export const section = defineSection({
       body: analyticsBody,
       documents: [BuiltInAnalyticsSchema],
       stories: [
-        'US-ANALYTICS-EVENT-POPULATION-FILTER',
-        'US-ANALYTICS-INSPECT-EVENTS',
         'US-ANALYTICS-PAGE-ANALYTICS-001',
         'US-ANALYTICS-PAGE-ANALYTICS-002',
-        'US-ANALYTICS-PAGE-ANALYTICS-003',
-        'US-ANALYTICS-PAGE-ANALYTICS-004',
-        'US-ANALYTICS-PAGE-ANALYTICS-005',
-        'US-ANALYTICS-PAGE-ANALYTICS-006',
         'US-ANALYTICS-PAGE-ANALYTICS-007',
-        'US-ANALYTICS-UNIFIED-EVENTS-MODEL',
-        'US-LINKS-ON-PAGE-CLICK-TRACKING',
-        'US-PAGES-INTERACTIVITY-ANALYTICS-OPT-OUT',
       ],
     }),
+    ...analyticsDetailArticles,
     defineArticle({
       slug: 'activity-monitoring',
       title: 'Activity Monitoring',
       description:
-        'System-wide activity logging of record writes, authentication events and admin actions, with filtering, pagination and an audit trail that outlives its rows.',
+        'The app-wide activity log: who created, changed, deleted or shared which record, and when, filtered and paged for each reader.',
       keywords: [
         'sovrium',
         'activity log',
@@ -252,6 +241,30 @@ export const section = defineSection({
         'US-ADMIN-AUDIT-LOG-BOOT-RETENTION',
         'US-ADMIN-AUDIT-LOG-FILTERS',
       ],
+    }),
+    defineArticle({
+      slug: 'activity-agent-entries',
+      title: 'Agent Activity Entries',
+      description:
+        'What the app AI agents did, and the human decisions on the actions they queued for approval, as they appear in the activity log.',
+      keywords: ['sovrium', 'activity log', 'AI agents', 'approvals', 'audit'],
+      order: 9421,
+      sidebarLabel: 'Agent Activity',
+      body: activityAgentEntriesBody,
+      documents: [],
+      stories: [],
+    }),
+    defineArticle({
+      slug: 'activity-retention',
+      title: 'Activity Retention',
+      description:
+        'How long activity entries, the audit log and soft-deleted rows are kept, what erasing an account leaves, and how to confirm the daily sweep ran.',
+      keywords: ['sovrium', 'retention', 'activity log', 'audit log', 'erasure', 'GDPR'],
+      order: 9422,
+      sidebarLabel: 'Activity Retention',
+      body: activityRetentionBody,
+      documents: [],
+      stories: [],
     }),
     defineArticle({
       slug: 'design-system-console',
@@ -280,15 +293,14 @@ export const section = defineSection({
         'US-ADMIN-CONSOLE-DESIGN-SYSTEM-FOUNDATIONS',
         'US-ADMIN-CONSOLE-DESIGN-SYSTEM-OVERVIEW',
         'US-ADMIN-CONSOLE-DESIGN-SYSTEM-VOICE',
-        'US-ADMIN-DESIGN-SYSTEM-DESIGN-FACETS',
-        'US-ADMIN-DESIGN-SYSTEM-SHARE',
       ],
     }),
+    designSystemShareArticle,
     defineArticle({
       slug: 'design-system-bundle',
       title: 'The Portable Bundle',
       description:
-        "The design-system bundle a designer or an assistant takes away: its files, the endpoints serving it, each design tool's folder, and the facet reads.",
+        'The design-system bundle a designer or an assistant takes away: the command and endpoints that make it, its files, and what it leaves out.',
       keywords: [
         'sovrium',
         'design system bundle',
@@ -305,5 +317,6 @@ export const section = defineSection({
       documents: [],
       stories: [],
     }),
+    ...designSystemToolArticles,
   ],
 })

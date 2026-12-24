@@ -34,6 +34,12 @@ import type { MiddlewareHandler } from 'hono'
  * a nonce through every inline SSR emit point first — see
  * `[internal ref]`.
  *
+ * Inside the desktop app (the desktop marker), the policy also carries a
+ * `frame-src` (`frameSources`), added to a route's own policy too: a page the
+ * desktop window shows frames itself, the video players the engine draws and
+ * the https sites the app's own frames name, nothing else
+ * (`desktop-frame-sources-service.ts`).
+ *
  * `X-Frame-Options: DENY` is set explicitly to align the legacy anti-framing
  * header with the enforced `frame-ancestors 'none'` (Hono's default is the
  * weaker `SAMEORIGIN`).
@@ -45,7 +51,10 @@ import type { MiddlewareHandler } from 'hono'
  *
  *.
  */
-const structuralSecureHeaders = (frameAncestors: readonly string[] | undefined) =>
+const structuralSecureHeaders = (
+  frameAncestors: readonly string[] | undefined,
+  frameSources: readonly string[] | undefined
+) =>
   secureHeaders({
     strictTransportSecurity: 'max-age=31536000; includeSubDomains',
     referrerPolicy: 'strict-origin-when-cross-origin',
@@ -57,6 +66,7 @@ const structuralSecureHeaders = (frameAncestors: readonly string[] | undefined) 
       objectSrc: ["'none'"],
       baseUri: ["'self'"],
       formAction: ["'self'"],
+      ...(frameSources === undefined ? {} : { frameSrc: [...frameSources] }),
     },
     permissionsPolicy: {
       camera: [],
@@ -139,8 +149,11 @@ const STRICTEST_REFERRER_POLICY = 'no-referrer'
  * `frame-ancestors 'none'` + `X-Frame-Options: DENY` — so the safe answer
  * remains the one you get by not thinking about it.
  */
-export const securityHeadersFor = (frameAncestors?: readonly string[]): MiddlewareHandler => {
-  const structural = structuralSecureHeaders(frameAncestors)
+export const securityHeadersFor = (
+  frameAncestors?: readonly string[],
+  frameSources?: readonly string[]
+): MiddlewareHandler => {
+  const structural = structuralSecureHeaders(frameAncestors, frameSources)
   return async (c, next) => {
     let routeHeaders: ReadonlyArray<readonly [string, string]> = []
     let routeGrants: string | undefined = undefined
@@ -155,7 +168,14 @@ export const securityHeadersFor = (frameAncestors?: readonly string[]): Middlewa
       routeGrants = c.res.headers.get('Permissions-Policy') ?? undefined
     })
 
-    routeHeaders.forEach(([name, value]) => c.res.headers.set(name, value))
+    routeHeaders.forEach(([name, value]) =>
+      c.res.headers.set(
+        name,
+        frameSources !== undefined && name === 'Content-Security-Policy'
+          ? withDesktopFrames(value, frameSources)
+          : value
+      )
+    )
     if (routeRelaxesFraming(routeHeaders)) c.res.headers.delete('X-Frame-Options')
     // A route may only tighten the referrer policy: a link carrying a secret in
     // its URL (a signing or delivery token, a calendar feed) answers `no-referrer`.
@@ -168,6 +188,18 @@ export const securityHeadersFor = (frameAncestors?: readonly string[]): Middlewa
     }
   }
 }
+
+/**
+ * A route's own CSP with the desktop pages' `frame-src` added, when the app
+ * runs inside the desktop app (`frameSources`). A policy that already says
+ * what it frames, directly (`frame-src`) or through a directive frames fall
+ * back to (`child-src`, `default-src`), is kept as the route wrote it, in
+ * whatever letter case it names them: a route's own policy is never widened.
+ */
+export const withDesktopFrames = (policy: string, frameSources: readonly string[]): string =>
+  /(?:^|;)\s*(?:frame-src|child-src|default-src)(?=\s|;|$)/i.test(policy)
+    ? policy
+    : `${policy.replace(/;\s*$/, '')}; frame-src ${frameSources.join(' ')}`
 
 /** The platform default: no other site may frame the app. */
 export const securityHeaders: MiddlewareHandler = securityHeadersFor()

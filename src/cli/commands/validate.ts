@@ -42,7 +42,7 @@ import {
   validateFileFormat,
 } from './validate-config-source'
 import { undrawnInlineSvgWarnings } from './validate-inline-svg-files'
-import { missingMarkdownFileWarnings } from './validate-markdown-files'
+import { pageFileWarnings } from './validate-markdown-files'
 import { validateRefusals } from './validate-post-decode-checks'
 import { coveredFiles, discoverValidationConfig, printJsonReport } from './validate-report'
 import type { ConfigFinding } from '@/domain/kernel/config-parsing/decode-report-format'
@@ -98,9 +98,14 @@ export const loadConfigForValidationWithSources = async (
   try {
     return await parseConfigWithRefSources(filePath, format, loadFromFile, collectRefSources)
   } catch (error) {
+    // A refusal of the shared-folder boundary is not a parse failure: the
+    // files parsed, and the message already names what was refused.
+    const refused = error instanceof Error && error.name === 'SharedFolderRefusal'
     return stopCommand(
       1,
-      `Error: Failed to parse file: ${error instanceof Error ? error.message : String(error)}`
+      refused
+        ? `Error: ${error.message}`
+        : `Error: Failed to parse file: ${error instanceof Error ? error.message : String(error)}`
     )
   }
 }
@@ -190,7 +195,7 @@ const configWarnings = async (
   app: App,
   projectDir: string
 ): Promise<readonly string[]> => [
-  ...(await missingMarkdownFileWarnings(app.pages, projectDir)),
+  ...(await pageFileWarnings(app, projectDir)),
   ...(await undrawnInlineSvgWarnings(app, projectDir)),
   ...sessionWebhookCacheWarnings(parsed),
   ...authorshipWriteWarnings(app),

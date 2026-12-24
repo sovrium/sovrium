@@ -18,8 +18,10 @@ import {
 } from './menu-default-classes'
 import { MenuHeading, RadioMenuGroup } from './menu-radio-entries'
 import { gatherMenuEntries } from './menu-radio-runs'
+import { SubmenuEntry } from './menu-rows'
 import { MenuKindProvider } from './menu-slot-context'
 import { ToggleMenuItem } from './menu-toggle-item'
+import type { MenuItem as SharedMenuItem } from './menu-item-types'
 import type { ReactElement } from 'react'
 
 interface MenuItem {
@@ -44,6 +46,8 @@ interface MenuItem {
   readonly radioGroup?: string
   /** The row is a group heading. */
   readonly heading?: boolean
+  /** The row's sub-menu, drawn by the shared sub-menu row: its rows run their actions. */
+  readonly children?: readonly SharedMenuItem[]
 }
 
 interface MenuGroup {
@@ -100,6 +104,15 @@ function renderMenubarEntry(item: MenuItem, index: number): ReactElement {
   if (item.toggle !== undefined) {
     return (
       <ToggleMenuItem
+        key={`item-${index}`}
+        item={item}
+        surface="default"
+      />
+    )
+  }
+  if (item.children !== undefined && item.children.length > 0) {
+    return (
+      <SubmenuEntry
         key={`item-${index}`}
         item={item}
         surface="default"

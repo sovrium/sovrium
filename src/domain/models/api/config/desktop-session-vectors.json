@@ -1,0 +1,328 @@
+{
+  "$comment": "Shared test vectors of the desktop session frames on the engine's desktop channel. Read by src/domain/models/api/config/desktop-session.test.ts (the engine) and by the desktop native side's contract test: both must classify every frame the same way. kind is the frame type, \"foreign\" when it decodes but carries another key than `key`, \"invalid\" when it does not decode. Change a vector only with a new product decision. firstAccountRequests and firstAccountAnswers are the owner's first account (first_account_request, first_account), in tables of their own.",
+  "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "requests": [
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "session_request",
+        "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b"
+      },
+      "kind": "session_request",
+      "why": "the app's owner"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "session_request",
+        "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "email": "camille@atelier-lune.fr"
+      },
+      "kind": "session_request",
+      "why": "the owner the person picked"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "session_request",
+        "id": "not-an-id"
+      },
+      "kind": "invalid",
+      "why": "an id that is not a UUID"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "session_request",
+        "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "token": "abc"
+      },
+      "kind": "session_request",
+      "why": "an extra field is ignored: no token is ever read from it"
+    },
+    {
+      "frame": {
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "session_request",
+        "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b"
+      },
+      "kind": "invalid",
+      "why": "no version"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "type": "session_request",
+        "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b"
+      },
+      "kind": "foreign",
+      "why": "another key: never acted on"
+    }
+  ],
+  "answers": [
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "session",
+        "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "ok": true,
+        "cookie": {
+          "name": "better-auth.session_token",
+          "value": "Zm9vYmFyYmF6cXV4.c2lnbmF0dXJlLXZhbHVlLWV4YW1wbGU%3D"
+        },
+        "expiresAt": "2026-12-19T21:00:00Z"
+      },
+      "kind": "session",
+      "why": "a session granted"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "session",
+        "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "ok": false,
+        "code": "no-sign-in"
+      },
+      "kind": "session",
+      "why": "an app nobody signs in to"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "session",
+        "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "ok": false,
+        "code": "no-owner"
+      },
+      "kind": "session",
+      "why": "no owner account yet"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "session",
+        "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "ok": false,
+        "code": "refused"
+      },
+      "kind": "session",
+      "why": "the channel is not armed"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "session",
+        "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "ok": true,
+        "cookie": {
+          "name": "better-auth.session_token",
+          "value": "has space; Domain=evil"
+        },
+        "expiresAt": "2026-12-19T21:00:00Z"
+      },
+      "kind": "invalid",
+      "why": "a cookie value that would smuggle attributes"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "session",
+        "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "ok": true,
+        "expiresAt": "2026-12-19T21:00:00Z"
+      },
+      "kind": "invalid",
+      "why": "granted without a cookie"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "session",
+        "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "ok": false,
+        "code": "expired"
+      },
+      "kind": "invalid",
+      "why": "a code outside the list"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "type": "session",
+        "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "ok": true,
+        "cookie": {
+          "name": "better-auth.session_token",
+          "value": "Zm9vYmFyYmF6cXV4.c2lnbmF0dXJlLXZhbHVlLWV4YW1wbGU%3D"
+        },
+        "expiresAt": "2026-12-19T21:00:00Z"
+      },
+      "kind": "foreign",
+      "why": "another key: logged as nothing, set nowhere"
+    }
+  ],
+  "firstAccountRequests": [
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "first_account_request",
+        "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b"
+      },
+      "kind": "first_account_request",
+      "why": "the owner's first account, after no-owner"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "first_account_request",
+        "id": "not-an-id"
+      },
+      "kind": "invalid",
+      "why": "an id that is not a UUID"
+    },
+    {
+      "frame": {
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "first_account_request",
+        "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b"
+      },
+      "kind": "invalid",
+      "why": "no version"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "type": "first_account_request",
+        "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b"
+      },
+      "kind": "foreign",
+      "why": "another spawn's key"
+    }
+  ],
+  "firstAccountAnswers": [
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "first_account",
+        "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "ok": true,
+        "url": "http://127.0.0.1:51234/auth/first-account#token=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+      },
+      "kind": "first_account",
+      "why": "a one-time address on the app's own origin"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "first_account",
+        "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "ok": false,
+        "code": "no-sign-in"
+      },
+      "kind": "first_account",
+      "why": "an app nobody signs in to"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "first_account",
+        "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "ok": false,
+        "code": "has-owner"
+      },
+      "kind": "first_account",
+      "why": "an administrator exists: ask for a session"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "first_account",
+        "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "ok": false,
+        "code": "refused"
+      },
+      "kind": "first_account",
+      "why": "not armed, or the engine failed"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "first_account",
+        "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "ok": true,
+        "url": "http://127.0.0.1:51234/auth/first-account?token=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+      },
+      "kind": "invalid",
+      "why": "the token in the query, where a server would read it"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "first_account",
+        "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "ok": true,
+        "url": "https://app.example.com/auth/first-account#token=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+      },
+      "kind": "invalid",
+      "why": "an address off this computer"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "first_account",
+        "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "ok": true,
+        "url": "http://localhost:51234/auth/first-account#token=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+      },
+      "kind": "invalid",
+      "why": "a host name, not the literal address the engine bound"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "first_account",
+        "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "ok": false,
+        "code": "no-owner"
+      },
+      "kind": "invalid",
+      "why": "a session code, not a first-account one"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "type": "first_account",
+        "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "ok": false,
+        "code": "refused"
+      },
+      "kind": "foreign",
+      "why": "another spawn's key"
+    }
+  ]
+}

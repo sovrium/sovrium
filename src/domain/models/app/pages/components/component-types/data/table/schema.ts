@@ -43,7 +43,6 @@ import {
 // how a consumer ends up hand-rolling the shape instead of importing it.
 export type { DataTableRowExpand } from './row-expand'
 export type { DataTableLayout } from './layout'
-export { DataTableLayoutSchema } from './layout'
 
 // ---------------------------------------------------------------------------
 // Row height
@@ -765,27 +764,24 @@ export function validateRowColorFields(config: unknown): readonly string[] {
 export {
   ColumnFormatSchema,
   CellStyleConditionSchema,
-  ActionColumnItemSchema,
   FieldColumnSchema,
   ActionColumnSchema,
   DataTableColumnSchema,
 } from './columns'
 export { DataTableSelectionSchema } from './selection'
 export { DataTablePaginationSchema } from '../../../pagination'
-export { SummaryFunctionSchema, DataTableSummaryItemSchema } from './summary'
+export { DataTableSummaryItemSchema } from './summary'
 export { DataTableBulkActionSchema } from './bulk-actions'
-export { collectDataTableRowColorBindings } from './table-components-service'
 
 // ── Type exports ───────────────────────────────────────────────────────────────
 
-export type { ColumnFormat, CellStyleCondition, EditSelect, ActionColumnItem } from './columns'
+export type { ColumnFormat, CellStyleCondition, ActionColumnItem } from './columns'
 export type { FieldColumn, ActionColumn, DataTableColumn } from './columns'
 export type { DataTableSelection } from './selection'
 export type { DataTablePagination } from '../../../pagination'
-export type { SummaryFunction, DataTableSummaryItem } from './summary'
+export type { DataTableSummaryItem } from './summary'
 export type { DataTableBulkAction } from './bulk-actions'
 export type RowHeight = Schema.Schema.Type<typeof RowHeightSchema>
 export type DataTableDbDataSource = Schema.Schema.Type<typeof DataTableDbDataSourceSchema>
 export type DataTableSystemSource = Schema.Schema.Type<typeof DataTableSystemSourceSchema>
-export type DataTableDataSource = Schema.Schema.Type<typeof DataTableDataSourceSchema>
 export type DataTable = Schema.Schema.Type<typeof DataTableSchema>

@@ -96,6 +96,8 @@ function extractDataTableProps(elementProps: Record<string, unknown>): Record<st
     // Where the reader's view options sit: beside the pager, or in the toolbar.
     viewOptions: elementProps.viewOptions,
     bulkActions: elementProps.bulkActions,
+    // The Lucide geometry of the icons the row and bulk actions name, by name.
+    actionIcons: elementProps.actionIcons,
     publishes: elementProps.publishes,
     autoSave: elementProps.autoSave,
     tableFields: elementProps.tableFields,

@@ -60,7 +60,7 @@ import type { DatabaseError, ValidationError } from '@/domain/errors'
 import type { ListRecordsResponse, GetRecordResponse } from '@/domain/models/api/tables/tables'
 import type { App } from '@/domain/models/app'
 import type { TransformedRecord } from '@/domain/models/app/tables/record-transformer-service'
-import type { CurrentUserContext } from '@/domain/models/app/tables/row-level-evaluator-service'
+import type { ReaderFacts } from '@/domain/models/app/tables/row-level-evaluator-service'
 import type { RowGrants } from '@/domain/models/app/tables/row-read-admission-service'
 
 interface ListTrashConfig {
@@ -170,7 +170,7 @@ interface GetRecordConfig {
 /** What shaping a stored row needs to know about its reader — no address of its own. */
 type RecordReaderConfig = Omit<GetRecordConfig, 'recordId' | 'includeDeleted' | 'admits'> & {
   /** The context the business rules are judged in, their hops loaded (`locks-block.ts`). */
-  readonly rulesContext?: CurrentUserContext | undefined
+  readonly rulesContext?: ReaderFacts | undefined
   /** Keep write-only values: an automation run nobody started, and no other reader. */
   readonly readsWriteOnly?: boolean
   readonly readsProtected?: boolean // `mask` values read whole: an automation acts for the app

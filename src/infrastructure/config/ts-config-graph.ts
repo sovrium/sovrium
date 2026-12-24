@@ -72,6 +72,9 @@ const bundleTsConfig = async (absolutePath: string): Promise<BundledTsConfig> =>
     target: 'bun',
     format: 'esm',
     external: [...EXTERNAL_PACKAGES],
+    // A config reads NODE_ENV when it runs, as a plain import would: Bun 1.5
+    // otherwise inlines "production" whatever the process was started with.
+    define: { 'process.env.NODE_ENV': 'process.env.NODE_ENV' },
     plugins: [
       {
         name: 'sovrium-config-graph',

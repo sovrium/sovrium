@@ -29,3 +29,19 @@ export const CATALOG_PATH = `${TEMPLATES_ROOT}/catalog.json`
 
 /** The templates root as an absolute path. */
 export const templatesRootAbsolute = (): string => join(REPO_ROOT, TEMPLATES_ROOT)
+
+/**
+ * The suffix of a tool template's slug (2026-12-18): the template a person installs is
+ * `airtable-alternative`, while everything written ABOUT the tool studied — its record,
+ * stories, behaviour scenarios and reviews under `[internal ref]<tool>/`,
+ * its specs under `[internal ref]<tool>/` — stays keyed by the tool, `airtable`. A slug
+ * without the suffix (`hello-world`) is its own key.
+ */
+export const TOOL_TEMPLATE_SUFFIX = '-alternative'
+
+/** The tool a template slug studies: `airtable-alternative` → `airtable`, `hello-world` → itself. */
+export const templateTool = (slug: string): string =>
+  slug.endsWith(TOOL_TEMPLATE_SUFFIX) ? slug.slice(0, -TOOL_TEMPLATE_SUFFIX.length) : slug
+
+/** The template slug a studied tool ships under: `airtable` → `airtable-alternative`. */
+export const toolTemplateSlug = (tool: string): string => `${tool}${TOOL_TEMPLATE_SUFFIX}`

@@ -61,6 +61,7 @@ const all = (): SQL => sql`1 = 1`
  * anything any more.
  */
 const RECORD_SCOPED: readonly Clear[] = [
+  ['record_comment_attachments', all],
   ['record_comments', all],
   ['comment_read_state', all],
   ['activity_logs', ({ appTables }) => sql`table_name IN (${appTables})`],
@@ -76,6 +77,7 @@ const RECORD_SCOPED: readonly Clear[] = [
 /** What a visitor leaves in the system tables: form submissions and conversations with an assistant. */
 const VISITOR_DATA: readonly Clear[] = [
   ['form_submissions', all],
+  ['ai_tool_call_records', all],
   ['ai_tool_calls', all],
   ['ai_messages', all],
   ['ai_chat_attachments', all],

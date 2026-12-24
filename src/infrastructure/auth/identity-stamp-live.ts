@@ -6,7 +6,7 @@
  */
 
 import { createHash } from 'node:crypto'
-import { eq } from 'drizzle-orm'
+import { eq, sql, type AnyColumn, type SQL } from 'drizzle-orm'
 import { Effect, Layer } from 'effect'
 import {
   IdentityStamp,
@@ -16,17 +16,25 @@ import {
   type SessionRefreshWindow,
   type StampedSession,
 } from '@/application/ports/services/identity-stamp'
+import { parseJsonOr } from '@/domain/kernel/format/json-text'
 import {
   rememberedIdentityStands,
+  rememberedIdentityStandsUntil,
   type RememberedIdentity,
 } from '@/domain/models/app/auth/identity-memo-service'
 import { sessionLimitsOf } from '@/domain/models/app/auth/session-limits-service'
 import {
   authSessionsTable,
+  authTeamMembersTable,
+  authTeamsTable,
   authUsersTable,
   identityStampTable,
 } from '@/infrastructure/database/drizzle/dialect-schema'
-import { Database, type DatabaseService } from '@/infrastructure/database/drizzle/layer'
+import {
+  Database,
+  type DatabaseService,
+  type Dialect,
+} from '@/infrastructure/database/drizzle/layer'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
 import type { App } from '@/domain/models/app'
 
@@ -46,6 +54,11 @@ const MEMO_LIMIT = 10_000
 /** What is remembered for one proven cookie. */
 interface MemoEntry extends RememberedIdentity {
   readonly facts: Map<string, unknown>
+  /**
+   * Once a recall stood: until when it keeps standing while the stamp holds
+   * (`rememberedIdentityStandsUntil`). Absent before the first that stood.
+   */
+  readonly standsUntil?: number
 }
 
 /**
@@ -90,54 +103,108 @@ const millisOf = (value: Date | number | string): number =>
   value instanceof Date ? value.getTime() : new Date(value).getTime()
 
 /**
- * The session holding `token`, its account's ban and stored role, and the
- * stamp, in ONE statement. No row when the session, its account or the stamp row is missing:
- * the caller then asks the auth library.
+ * The names of the groups `userId` belongs to, as one JSON array text: the
+ * groups read (a `team_member` row joined to its `team`), aggregated so it
+ * rides the session's statement. `[]` for none, on both engines.
+ */
+const groupNamesOf = (dialect: Dialect, userId: AnyColumn): SQL<string | null> => {
+  const teams = authTeamsTable()
+  const members = authTeamMembersTable()
+  const names = dialect.sql.byEngine({
+    postgres: sql`COALESCE(json_agg(${teams.name})::text, '[]')`,
+    sqlite: sql`json_group_array(${teams.name})`,
+  })
+  return sql<
+    string | null
+  >`(SELECT ${names} FROM ${members} INNER JOIN ${teams} ON ${teams.id} = ${members.teamId} WHERE ${members.userId} = ${userId})`
+}
+
+/** The group names a {@link groupNamesOf} text holds; none when it holds anything else. */
+const groupNamesIn = (text: string | null): readonly string[] => {
+  const names = text === null ? [] : parseJsonOr(text, [])
+  return Array.isArray(names)
+    ? names.filter((name): name is string => typeof name === 'string')
+    : []
+}
+
+/**
+ * Her groups as the session's statement selects them: read, unless a memory
+ * expected to stand under `expectedStamp` answers them, in which case they are
+ * read only when the stamp read is another (`NULL` otherwise: the database
+ * never evaluates the groups for it).
+ */
+const groupsColumn = (dialect: Dialect, expectedStamp: number | undefined) => {
+  const groups = groupNamesOf(dialect, authSessionsTable().userId)
+  return expectedStamp === undefined
+    ? groups
+    : sql<
+        string | null
+      >`(CASE WHEN ${identityStampTable().value} = ${expectedStamp} THEN NULL ELSE ${groups} END)`
+}
+
+/**
+ * What the session's statement selects: the session row, her account, her ban,
+ * stored role and groups, and the stamp. Nested as the stamped read holds them.
+ */
+const stampedColumns = (dialect: Dialect, expectedStamp: number | undefined) => {
+  const sessions = authSessionsTable()
+  const users = authUsersTable()
+  return {
+    session: {
+      ...{ id: sessions.id, userId: sessions.userId, token: sessions.token },
+      ...{ expiresAt: sessions.expiresAt, createdAt: sessions.createdAt },
+      ...{ updatedAt: sessions.updatedAt, ipAddress: sessions.ipAddress },
+      ...{ userAgent: sessions.userAgent, impersonatedBy: sessions.impersonatedBy },
+      activeOrganizationId: sessions.activeOrganizationId,
+      signInMethod: sessions.signInMethod,
+    },
+    account: {
+      ...{ name: users.name, email: users.email, emailVerified: users.emailVerified },
+      ...{ language: users.language, notifyAutomationAlerts: users.notifyAutomationAlerts },
+      ...{ notifyWeeklyDigest: users.notifyWeeklyDigest, twoFactorEnabled: users.twoFactorEnabled },
+    },
+    ...{ banned: users.banned, banExpires: users.banExpires, role: users.role },
+    groups: groupsColumn(dialect, expectedStamp),
+    stamp: identityStampTable().value,
+  }
+}
+
+/**
+ * The session holding `token`, its account's ban and stored role, her account
+ * and her groups, and the stamp, in ONE statement. No row when the session, its
+ * account or the stamp row is missing: the caller then asks the auth library.
+ * Her groups are left unread when the stamp is `expectedStamp` (a memory
+ * expected to stand answers them).
  */
 const readSessionWithStamp = (
-  db: DatabaseService['client'],
-  token: string
+  { client: db, dialect }: DatabaseService,
+  token: string,
+  expectedStamp: number | undefined
 ): Effect.Effect<StampedSession | undefined, IdentityStampReadError> =>
   wrap(async () => {
     const sessions = authSessionsTable()
-    const users = authUsersTable()
     const stamp = identityStampTable()
     const [row] = await db
-      .select({
-        id: sessions.id,
-        userId: sessions.userId,
-        token: sessions.token,
-        expiresAt: sessions.expiresAt,
-        createdAt: sessions.createdAt,
-        updatedAt: sessions.updatedAt,
-        ipAddress: sessions.ipAddress,
-        userAgent: sessions.userAgent,
-        impersonatedBy: sessions.impersonatedBy,
-        activeOrganizationId: sessions.activeOrganizationId,
-        signInMethod: sessions.signInMethod,
-        banned: users.banned,
-        banExpires: users.banExpires,
-        role: users.role,
-        stamp: stamp.value,
-      })
+      .select(stampedColumns(dialect, expectedStamp))
       .from(sessions)
-      .innerJoin(users, eq(users.id, sessions.userId))
+      .innerJoin(authUsersTable(), eq(authUsersTable().id, sessions.userId))
       .innerJoin(stamp, eq(stamp.id, 1))
       .where(eq(sessions.token, token))
       .limit(1)
     if (row === undefined) return undefined
-    const { banned, banExpires, role, stamp: value, ...session } = row
+    const { session, banExpires, groups, ...rest } = row
     return {
+      ...rest,
       session: {
         ...session,
         expiresAt: new Date(millisOf(session.expiresAt)),
         createdAt: new Date(millisOf(session.createdAt)),
         updatedAt: new Date(millisOf(session.updatedAt)),
       },
-      banned,
       banExpires: banExpires === null ? null : new Date(millisOf(banExpires)),
-      role,
-      stamp: Number(value),
+      // `NULL` only where a memory expected to stand was to answer them: left unread.
+      ...(groups === null && expectedStamp !== undefined ? {} : { groups: groupNamesIn(groups) }),
+      stamp: Number(row.stamp),
     }
   })
 
@@ -155,18 +222,59 @@ interface NewestStamp {
   newest: number | undefined
 }
 
-/** Keep `read`'s stamp when it is newer than any read before it. */
-const noteStamp = (seen: NewestStamp, read: StampedSession | undefined): void => {
-  if (read !== undefined && (seen.newest === undefined || read.stamp > seen.newest)) {
-    seen.newest = read.stamp
-  }
+/**
+ * Keep `read`'s stamp when it is newer than any read before it, and forget
+ * every memory learned under an older one: none of them can stand again.
+ */
+const noteStamp = (
+  seen: NewestStamp,
+  memo: Map<string, MemoEntry>,
+  read: StampedSession | undefined
+): void => {
+  if (read === undefined || (seen.newest !== undefined && read.stamp <= seen.newest)) return
+  seen.newest = read.stamp
+  memo.forEach((entry, key) => {
+    if (entry.stamp < read.stamp) memo.delete(key)
+  })
+}
+
+/**
+ * A memory started from `read`. Her role and groups were read in the statement
+ * that read the stamp, so they are known now: the request starting the memory
+ * does not read them again. Each value is the one its read answers (a role of
+ * `undefined` for none); groups the statement left unread are read when asked.
+ */
+const entryOf = (read: StampedSession): MemoEntry => ({
+  stamp: read.stamp,
+  sessionId: read.session.id,
+  userId: read.session.userId,
+  rememberedAt: Date.now(),
+  facts: new Map<string, unknown>([
+    [factKey({ kind: 'role' }), read.role ?? undefined],
+    ...(read.groups === undefined ? [] : [[factKey({ kind: 'groups' }), read.groups] as const]),
+  ]),
+})
+
+/**
+ * The stamp a memory for `credential` is expected to stand under, its groups
+ * then answered from it: a recall of it stood, and only time ends that before
+ * the stamp moves. `undefined` otherwise.
+ */
+const expectedStampOf = (
+  memo: ReadonlyMap<string, MemoEntry>,
+  credential: string | undefined
+): number | undefined => {
+  const entry = credential === undefined ? undefined : memo.get(keyOf(credential))
+  return entry?.standsUntil !== undefined && Date.now() < entry.standsUntil
+    ? entry.stamp
+    : undefined
 }
 
 /** The identity stamp over `app`'s database: the session read, and the memory. */
 export const makeIdentityStampLive = (app: Readonly<Pick<App, 'auth'>> | undefined) =>
   Layer.effect(
     IdentityStamp,
-    Effect.map(Database, ({ client: db }) => {
+    Effect.map(Database, (database) => {
       const memo = new Map<string, MemoEntry>()
       // The newest stamp a session read returned: the counter only moves forward.
       const seen: NewestStamp = { newest: undefined }
@@ -178,6 +286,9 @@ export const makeIdentityStampLive = (app: Readonly<Pick<App, 'auth'>> | undefin
           const entry = memo.get(key)
           if (entry === undefined) return undefined
           if (rememberedIdentityStands(entry, currentOf(read), window, Date.now())) {
+            const current = { expiresAt: read.session.expiresAt.getTime() }
+            const standsUntil = rememberedIdentityStandsUntil(entry, current, window)
+            if (entry.standsUntil !== standsUntil) memo.set(key, { ...entry, standsUntil })
             return factsOf(entry)
           }
           memo.delete(key)
@@ -186,17 +297,10 @@ export const makeIdentityStampLive = (app: Readonly<Pick<App, 'auth'>> | undefin
       const remember = (credential: string, read: StampedSession) =>
         Effect.sync(() => {
           const key = keyOf(credential)
-          const entry: MemoEntry = {
-            stamp: read.stamp,
-            sessionId: read.session.id,
-            userId: read.session.userId,
-            rememberedAt: Date.now(),
-            // Her role was read in the statement that read the stamp, so it is
-            // known now: the request starting the memory does not read it again.
-            // The value is the one the role read answers (`undefined` for none).
-            facts: new Map<string, unknown>([[factKey({ kind: 'role' }), read.role ?? undefined]]),
-          }
+          const entry = entryOf(read)
           memo.delete(key)
+          // Learned under a stamp already moved past: it could never stand.
+          if (seen.newest !== undefined && read.stamp < seen.newest) return factsOf(entry)
           memo.set(key, entry)
           if (memo.size > MEMO_LIMIT) {
             const oldest = memo.keys().next()
@@ -206,10 +310,10 @@ export const makeIdentityStampLive = (app: Readonly<Pick<App, 'auth'>> | undefin
         })
       return IdentityStamp.of({
         remembers,
-        readSession: (token) =>
-          Effect.tap(readSessionWithStamp(db, token), (read) =>
-            Effect.sync(() => noteStamp(seen, read))
-          ),
+        readSession: (token, credential) =>
+          Effect.suspend(() =>
+            readSessionWithStamp(database, token, expectedStampOf(memo, credential))
+          ).pipe(Effect.tap((read) => Effect.sync(() => noteStamp(seen, memo, read)))),
         recall,
         remember,
         newestStamp: () => seen.newest,

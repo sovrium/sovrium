@@ -59,11 +59,13 @@
  * @see src/application/use-cases/automations/resolve-env-vars.ts — `buildEnvLookup`
  */
 
+import { countNoun } from '@/application/use-cases/admin/count-nouns'
 import { isEnvVarRequired } from '@/application/use-cases/config/validate-required-env-vars'
 import { ENV_VALUE_MASK } from '@/domain/models/api/admin/env'
 import { envReferencePlaceSteps } from '@/domain/models/app/env-reference-validation'
 import { describeReferencePlace } from '@/domain/models/app/env-reference-words-service'
 import { parseSecretStore } from '@/domain/models/process-env/secret-store'
+import type { ConsoleLanguage } from '@/application/use-cases/admin/operator-language'
 import type { EnvDefaultState, EnvValueSource, EnvVarStatus } from '@/domain/models/api/admin/env'
 import type { App } from '@/domain/models/app'
 import type { EnvVar } from '@/domain/models/app/env'
@@ -133,11 +135,32 @@ function defaultStateOf(envVar: EnvVar): EnvDefaultState {
   return disclosesDefault(envVar) ? 'disclosed' : 'withheld'
 }
 
+/**
+ * One variable's places in words. `kind` stays the engine's stable singular
+ * kind (`webhook`, `sso`) a client filters on; `noun` is what the Used by
+ * count prints for it in `language`, inflected for how many of THESE places
+ * share the kind: « webhooks » when two webhooks use the value, « connection »
+ * for one.
+ */
+function placesInWords(
+  places: readonly EnvReferencePlaceSteps[],
+  language: ConsoleLanguage
+): NonNullable<EnvVarStatus['usedByPlaces']> {
+  const described = places.map((place) => describeReferencePlace(place.steps))
+  const sharing = (kind: string) => described.filter((place) => place.kind === kind).length
+  return described.map((place) => ({
+    kind: place.kind,
+    noun: countNoun(place.kind, sharing(place.kind), language),
+    words: place.words,
+  }))
+}
+
 /** Project one declared variable to its status row. */
 function statusOf(
   envVar: EnvVar,
   processEnv: Readonly<Record<string, string | undefined>>,
-  places: readonly EnvReferencePlaceSteps[]
+  places: readonly EnvReferencePlaceSteps[],
+  language: ConsoleLanguage
 ): Readonly<EnvVarStatus> {
   const source = resolveSource(envVar, processEnv)
   const isSet = source !== 'unset'
@@ -168,7 +191,7 @@ function statusOf(
     // Places only, worded as `sovrium validate` words a reference; never the value.
     usedBy: places.map((place) => place.location),
     // The same places, one per entry and in the same order, in an operator's words.
-    usedByPlaces: places.map((place) => describeReferencePlace(place.steps)),
+    usedByPlaces: placesInWords(places, language),
   }
 }
 
@@ -179,14 +202,18 @@ function statusOf(
  *
  * An app declaring no `env` block yields `[]`, never `null`: "this app declares
  * no variables" is an answer, and a different one from "this endpoint could not
- * tell you".
+ * tell you". The places' nouns are phrased in `language`, the caller's console
+ * language.
  *
  * @public
  */
 export function buildEnvVarStatuses(
   app: App,
-  processEnv: Readonly<Record<string, string | undefined>>
+  processEnv: Readonly<Record<string, string | undefined>>,
+  language: ConsoleLanguage = 'en'
 ): ReadonlyArray<Readonly<EnvVarStatus>> {
   const places = envReferencePlaceSteps(app)
-  return (app.env ?? []).map((envVar) => statusOf(envVar, processEnv, places.get(envVar.key) ?? []))
+  return (app.env ?? []).map((envVar) =>
+    statusOf(envVar, processEnv, places.get(envVar.key) ?? [], language)
+  )
 }

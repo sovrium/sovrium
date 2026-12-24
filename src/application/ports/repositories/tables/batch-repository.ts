@@ -20,6 +20,7 @@ import type {
   UniqueConstraintViolationError,
   ValidationError,
 } from '@/domain/errors'
+import type { App } from '@/domain/models/app'
 import type { EncryptedColumns } from '@/domain/models/app/tables/write-only-field-service'
 import type { Effect } from 'effect'
 
@@ -142,6 +143,8 @@ export class BatchRepository extends Context.Service<
         readonly permanent?: boolean | undefined
         readonly judge?: InTransactionRuleJudge | undefined
         readonly appId: string
+        /** The app's tables: how the comments of a record deleted for good name its table. */
+        readonly tables: App['tables']
         /** The forms booking into the table: their submission goes with a record deleted for good. */
         readonly erasedForms?: readonly string[] | undefined
       }

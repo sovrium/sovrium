@@ -6,6 +6,7 @@
  */
 
 import { Effect } from 'effect'
+import { ProcessEnv } from '@/application/ports/services/process-env'
 import { buildSystemSession } from '@/application/use-cases/automations/build-guest-session'
 import { removingFilesOfStoppedWrite } from '@/application/use-cases/buckets/remove-files-of-stopped-write'
 import { createRecordWithSideEffects } from '@/application/use-cases/tables/record-write-roads'
@@ -22,6 +23,7 @@ import { isGuestSession, SYSTEM_USER_ID } from '@/domain/models/app/auth/guest-s
 import { buildCreateAuthorshipOverrides } from '@/domain/models/app/tables/authorship-fields'
 import { templateChoiceOf } from '@/domain/models/app/tables/templates/record-template-service'
 import { inWriteLanguage } from '@/domain/models/app/tables/translatable-write-service'
+import { parseSovriumTimezone } from '@/domain/models/process-env/timezone'
 import { validateRequest } from '@/presentation/api/runtime'
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getTableContext } from '@/presentation/api/runtime/context-helpers'
@@ -256,7 +258,9 @@ export async function handleFormUpdateRecord(c: Context, app: App) {
   // Field values from the form body, less `_redirect`, as the write should see them
   const { _redirect: redirect, ...posted } = body
   // A plain string fills the language of the page the form was served on.
-  const normalized = normalizeFormUpdateFields(table, posted)
+  // A date and time posted without a script is a reading on the operator's clock.
+  const operatorZone = parseSovriumTimezone(ProcessEnv.defaultValue()).zoneId
+  const normalized = normalizeFormUpdateFields(table, posted, operatorZone)
   const fields = inWriteLanguage(app, tableName, normalized, pageWriteLanguage(c, app))
 
   const readonlyValidation = refuseEngineKeptColumns(c, app, [fields], 'update')
@@ -301,6 +305,7 @@ const jsonUpdateResponse = (request: {
     const gateError = yield* updateGates({
       ...{ c, app, table, session, tableName, userRole, userGroups, recordId, guard },
       change: fields,
+      replacesLinks: linkLists === 'replace',
     })
     if (gateError) return gateError
 

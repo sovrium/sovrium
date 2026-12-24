@@ -32,9 +32,17 @@ import { type Hono, type Context } from 'hono'
 import { ProcessEnv } from '@/application/ports/services/process-env'
 import { claimBootstrapToken } from '@/application/use-cases/auth/bootstrap-token'
 import { countHumanUsers } from '@/application/use-cases/auth/count-admins'
+import { DESKTOP_FIRST_ACCOUNT_PATH } from '@/domain/models/api/config/desktop-session'
 import { ApiErrorCode } from '@/domain/models/api/error'
 import { bootstrapClaimResponseSchema } from '@/domain/models/api/server/bootstrap'
+import { resolvePasswordPolicy } from '@/domain/models/app/auth/password-policy'
+import { displayNameOf } from '@/domain/models/app/display-name-service'
+import {
+  isDesktopSessionArmed,
+  type BoundAddress,
+} from '@/domain/models/process-env/desktop-session'
 import { logError } from '@/infrastructure/logging/logger'
+import { applyTokenLookupIpCeiling } from '@/presentation/api/middleware/api-ip-ceiling'
 import {
   badRequest,
   errorBody,
@@ -42,6 +50,7 @@ import {
   notFound,
 } from '@/presentation/api/runtime/auth-helpers'
 import { answerFailures, runHandlerEffect, shapedJson } from '@/presentation/api/runtime/run-effect'
+import { renderFirstAccountDocument } from '@/presentation/render/page/first-account-document'
 import type { App } from '@/domain/models/app'
 
 interface ClaimRequestBody {
@@ -107,17 +116,20 @@ const parseClaimBody = async (
   }
 }
 
+/**
+ * Whether the first-administrator claim is open: the app has sign-in (the
+ * claim makes an account people sign in with) and nobody can sign in yet.
+ */
+const isClaimOpen = (app: App) =>
+  app.auth === undefined ? Effect.succeed(false) : isBootstrapMode()
+
 const handleClaim = (c: Context, app: App) =>
   runHandlerEffect(
     c,
     answerFailures(
       c,
       Effect.gen(function* () {
-        if (!app.auth) {
-          return notFound(c, 'Bootstrap not available')
-        }
-
-        if (!(yield* isBootstrapMode())) {
+        if (!(yield* isClaimOpen(app))) {
           return notFound(c, 'Bootstrap not available')
         }
 
@@ -190,6 +202,49 @@ const handleClaim = (c: Context, app: App) =>
     )
   )
 
+/** A fresh nonce for the first-account page's one script. */
+const freshNonce = (): string =>
+  Buffer.from(crypto.getRandomValues(new Uint8Array(18))).toString('base64')
+
+/**
+ * The first-account page's headers: never cached, never sending a `Referer`,
+ * never framed, and loading nothing but its own script, which posts to this
+ * origin alone.
+ */
+const firstAccountHeaders = (nonce: string): Readonly<Record<string, string>> => ({
+  'Cache-Control': 'no-store',
+  'Referrer-Policy': 'no-referrer',
+  'X-Robots-Tag': 'noindex, nofollow',
+  'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'`,
+})
+
+/**
+ * `GET /auth/first-account`: the page where the owner makes the first
+ * administrator account, opened by the desktop app at the one-time address
+ * its keyed channel hands out (the token in the fragment, which never reaches
+ * this request). Served only while the desktop channel is armed for this
+ * server (the desktop marker, a strictly local origin, the address it bound)
+ * and the claim itself is open; `404` otherwise, as the claim answers.
+ */
+const handleFirstAccountPage = (c: Context, app: App, bound: BoundAddress | undefined) =>
+  runHandlerEffect(
+    c,
+    Effect.gen(function* () {
+      if (!isDesktopSessionArmed(yield* ProcessEnv, bound)) return notFound(c, 'Not found')
+      if (!(yield* isClaimOpen(app))) return notFound(c, 'Not found')
+      const policy = resolvePasswordPolicy(app.auth)
+      const nonce = freshNonce()
+      const page = renderFirstAccountDocument({
+        appName: displayNameOf(app),
+        lang: app.languages?.default ?? 'en',
+        minPasswordLength: policy.minLength,
+        maxPasswordLength: policy.maxLength,
+        nonce,
+      })
+      return c.html(page, 200, firstAccountHeaders(nonce))
+    })
+  )
+
 /**
  * Mount `POST /api/admin/bootstrap/claim`. The route is ALWAYS present
  * but returns 404 outside bootstrap mode — this keeps the API shape
@@ -199,6 +254,15 @@ const handleClaim = (c: Context, app: App) =>
  * @param honoApp the Hono instance to chain the route onto
  * @param app the active App configuration; the route reads `app.auth`
  *            to decide whether the route answers at all
+ * @param bound the address the server listens on, which the first-account
+ *              page's arming reads
  */
-export const setupBootstrapRoutes = (honoApp: Readonly<Hono>, app: App): Readonly<Hono> =>
-  honoApp.post('/api/admin/bootstrap/claim', (c) => handleClaim(c, app))
+export const setupBootstrapRoutes = (
+  honoApp: Readonly<Hono>,
+  app: App,
+  bound?: BoundAddress
+): Readonly<Hono> =>
+  // The page reads whether the claim is open, so a stranger's repeats count like a token lookup.
+  applyTokenLookupIpCeiling(honoApp as Hono, ['GET'], DESKTOP_FIRST_ACCOUNT_PATH)
+    .post('/api/admin/bootstrap/claim', (c) => handleClaim(c, app))
+    .get(DESKTOP_FIRST_ACCOUNT_PATH, (c) => handleFirstAccountPage(c, app, bound))

@@ -9,9 +9,9 @@
  * Run an approved call, and resume the agent turn it paused when there is one.
  *
  * The held call runs from what its request stores, under the agent's
- * identity, never the approver's, and as the person the turn answered when it
- * answered one, through the same execution and activity log as any other
- * call. When the server still holds the paused turn, its result is handed to
+ * identity, never the approver's, and as the person who asked when one did
+ * (in a chat or through the execute endpoint), through the same execution and
+ * activity log as any other call. When the server still holds the paused turn, its result is handed to
  * the model with the rest of the conversation and the turn goes on with the
  * steps it had left; a turn a restart lost, or a request the execute endpoint
  * opened, ends with the call.
@@ -66,8 +66,8 @@ interface ResumeApprovedTurnInput<R> {
   readonly agent: Agent
   readonly app: App
   /**
-   * How an action runs, for the person the paused turn answered (none for a
-   * scheduled run, an automation, or the execute endpoint).
+   * How an action runs, for the person who asked (none for a scheduled run,
+   * an automation or a mail run).
    */
   readonly runActionFor: (
     caller: { readonly userId: string | undefined } | undefined
@@ -109,9 +109,14 @@ const surfaceOfOrigin = (record: ApprovalRecord): AgentSurface =>
     ? record.origin.kind
     : 'automation'
 
-/** The person a chat request answered, when no paused turn holds her: the call still runs as her. */
+/**
+ * The person who asked, in a chat or through the execute endpoint, when no
+ * paused turn holds her: the call still runs as her, with her table and field
+ * permissions, whoever approved it.
+ */
 const storedCaller = (record: ApprovalRecord) =>
-  record.origin?.kind === 'chat' && record.requestedById !== undefined
+  (record.origin?.kind === 'chat' || record.origin?.kind === 'execute') &&
+  record.requestedById !== undefined
     ? { userId: record.requestedById }
     : undefined
 

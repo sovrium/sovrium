@@ -68,6 +68,9 @@ const parsePdf = async (bytes: Uint8Array): Promise<string> => {
   return fallback
 }
 
+/** The longest delay a timer holds: a signed 32-bit count of milliseconds, about 24.8 days. */
+const MAX_TIMER_DELAY_MS = 2 ** 31 - 1
+
 /**
  * A PDF's page count and, when it holds at most `maxPages` pages, its text,
  * page after page. Unlike the knowledge-document read above there is no
@@ -83,19 +86,24 @@ export const readPdfTextLayer = async (
   const pdf = await getDocumentProxy(Uint8Array.from(bytes))
   // PDF.js reads page by page and yields between them, so a timer can end the
   // read at the deadline; destroying the document then stops what is left.
+  // A timer is armed only for a delay it can hold: past `MAX_TIMER_DELAY_MS`
+  // (an infinite deadline included) the runtime would fire it at once, with a
+  // `TimeoutOverflowWarning`, so the check after the read is the only one.
+  const delay = Math.max(0, deadline - Date.now())
   const timer = { id: undefined as ReturnType<typeof setTimeout> | undefined }
-  const expired = new Promise<'expired'>((resolve) => {
-    timer.id = setTimeout(() => resolve('expired'), Math.max(0, deadline - Date.now()))
-  })
+  const expired =
+    delay <= MAX_TIMER_DELAY_MS
+      ? new Promise<'expired'>((resolve) => {
+          timer.id = setTimeout(() => resolve('expired'), delay)
+        })
+      : undefined
   try {
     if (pdf.numPages > maxPages) return { pages: pdf.numPages }
     if (Date.now() > deadline) return { pages: pdf.numPages, timedOut: true }
     const extraction = extractText(pdf, { mergePages: true })
     // A read the deadline ended rejects once the document is destroyed: nobody awaits it then.
     extraction.catch(() => undefined)
-    const read = await (Number.isFinite(deadline)
-      ? Promise.race([extraction, expired])
-      : extraction)
+    const read = await (expired === undefined ? extraction : Promise.race([extraction, expired]))
     if (read === 'expired' || Date.now() > deadline) return { pages: pdf.numPages, timedOut: true }
     const { text } = read
     return { pages: pdf.numPages, text: Array.isArray(text) ? text.join('\n') : text }

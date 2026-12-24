@@ -13,6 +13,9 @@
  * than hiding one a designer expected to see.
  */
 
+import { LIST_MEMBERSHIP_TESTS } from '@/domain/kernel/matching/held-values'
+import { storedLinksAsLists } from '@/domain/models/app/tables/stored-links-filter-service'
+
 type Row = Readonly<Record<string, unknown>>
 
 /** One condition of a data source's `filter`. */
@@ -61,6 +64,7 @@ const OPERATORS: Readonly<Record<string, (value: unknown, expected: unknown) => 
   lte: (value, expected) => compare(value, expected) <= 0,
   isEmpty: (value) => isEmpty(value),
   isNotEmpty: (value) => !isEmpty(value),
+  ...LIST_MEMBERSHIP_TESTS,
 }
 
 /** Whether one row passes one condition. */
@@ -82,11 +86,12 @@ export type SeededRowRule =
   | { readonly and: readonly SeededRowRule[] }
   | { readonly or: readonly SeededRowRule[] }
 
-/** The rule's three operators, as this reading spells them. */
+/** The rule's operators, as this reading spells them. */
 const RULE_OPERATORS: Readonly<Record<string, string>> = {
   equals: 'eq',
   notEquals: 'neq',
   in: 'in',
+  ...Object.fromEntries(Object.keys(LIST_MEMBERSHIP_TESTS).map((name) => [name, name])),
 }
 
 /**
@@ -96,8 +101,10 @@ const RULE_OPERATORS: Readonly<Record<string, string>> = {
 export const passesSeededRowRule = (row: Row, rule: SeededRowRule): boolean => {
   if ('and' in rule) return rule.and.every((child) => passesSeededRowRule(row, child))
   if ('or' in rule) return rule.or.some((child) => passesSeededRowRule(row, child))
-  const test = OPERATORS[RULE_OPERATORS[rule.operator] ?? '']
-  return test === undefined ? false : test(row[rule.field], rule.value)
+  // A seeded row carries a many-to-many field as the list of its linked ids.
+  const { operator, value } = storedLinksAsLists(rule).filter
+  const test = OPERATORS[RULE_OPERATORS[operator] ?? '']
+  return test === undefined ? false : test(row[rule.field], value)
 }
 
 /**

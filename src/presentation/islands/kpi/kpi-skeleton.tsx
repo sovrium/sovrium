@@ -6,6 +6,7 @@
  */
 
 import {
+  computeKpiFigureSkeletonClasses,
   computeKpiLabelClasses,
   KPI_HEADER_CLASSES,
   KPI_SKELETON_CLASSES,
@@ -48,7 +49,14 @@ const KPI_MISSING = {
 
 const LOADING_HOST: NamedHostState = { name: 'kpi', attributes: { 'data-kpi-state': 'loading' } }
 
-export function KpiLoading({ label }: { readonly label: string | undefined }): ReactElement {
+export function KpiLoading({
+  label,
+  valueClassName,
+}: {
+  readonly label: string | undefined
+  /** The figure's classes, so its stand-in is exactly its line. */
+  readonly valueClassName?: string | undefined
+}): ReactElement {
   return (
     <ViewLoading
       className={KPI_STACK_CLASSES}
@@ -67,8 +75,10 @@ export function KpiLoading({ label }: { readonly label: string | undefined }): R
         />
         <div
           data-slot="skeleton"
-          className={`${KPI_SKELETON_CLASSES} h-8 w-24`}
-        />
+          className={computeKpiFigureSkeletonClasses(valueClassName)}
+        >
+          &nbsp;
+        </div>
       </div>
     </ViewLoading>
   )

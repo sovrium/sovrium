@@ -18,6 +18,7 @@ import { islandChartComponent } from './island-chart-component'
 import { KanbanSkeleton } from './island-kanban-skeleton'
 import { islandKpiComponent } from './island-kpi-component'
 import { islandLoadingLabel, islandUiStrings } from './island-loading-label'
+import { designPartClass } from './menu-panel-parts'
 import { islandFallback, renderKanbanSpecimen, specimenEmpty } from './specimen-island-states'
 import { staticTableComponent } from './static-table-component'
 import type { ComponentRenderer, DispatchableComponentType } from './component-dispatch-config'
@@ -164,7 +165,7 @@ export const islandDataComponents: Partial<Record<DispatchableComponentType, Com
   ...galleryComponents,
   chart: islandChartComponent,
   kpi: islandKpiComponent,
-  kanban: ({ elementProps, currentLang, languages, tables }) => {
+  kanban: ({ elementProps, currentLang, languages, tables, designStyles }) => {
     const text = {
       tables,
       languages,
@@ -176,6 +177,7 @@ export const islandDataComponents: Partial<Record<DispatchableComponentType, Com
     const propsJson = JSON.stringify({
       ...withRecordTextProp(boardProps, text),
       uiStrings: islandUiStrings('kanban', currentLang, languages),
+      cardClass: designPartClass(designStyles, 'card'),
     })
     return (
       <div

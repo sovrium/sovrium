@@ -61,15 +61,19 @@ interface UseChatResult {
 }
 
 /** Load the most recent conversation's turns for history replay. */
-async function loadHistory(): Promise<readonly ChatMessage[]> {
-  const listRes = await fetch('/api/ai/conversations')
+async function loadHistory({
+  signal,
+}: {
+  readonly signal: AbortSignal
+}): Promise<readonly ChatMessage[]> {
+  const listRes = await fetch('/api/ai/conversations', { signal })
   if (!listRes.ok) return []
   const list = (await listRes.json()) as {
     readonly conversations?: readonly { readonly sessionId: string }[]
   }
   const latest = list.conversations?.[0]
   if (latest === undefined) return []
-  const detailRes = await fetch(`/api/ai/conversations/${latest.sessionId}`)
+  const detailRes = await fetch(`/api/ai/conversations/${latest.sessionId}`, { signal })
   if (!detailRes.ok) return []
   const detail = (await detailRes.json()) as {
     readonly messages?: readonly ConversationMessageDto[]

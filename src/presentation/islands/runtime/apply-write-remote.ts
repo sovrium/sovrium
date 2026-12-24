@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { readPageAgain, waitsShown } from './apply-write-reconnect'
 import { applyAnnouncedWrite, applyWrite, concerns, noteChangeEvent } from './apply-write-refresh'
 import {
   asksBy,
@@ -13,16 +14,24 @@ import {
   patchRow,
   plannedOf,
   removeEverywhere,
+  rowListsOf,
   rowsOf,
-  same,
   setRows,
   shapeOf,
   withLabelsOf,
   type Row,
 } from './apply-write-rows'
-import { derivedReads, isOwnMutation, type DerivedRead } from './page-write-state'
+import {
+  groupedBy as groupedByKey,
+  plainListKey,
+  recounted,
+  totalOf,
+  withTotal,
+} from './list-question'
+import { derivedReads, isOwnMutation } from './page-write-state'
 import { getPageQueryClient } from './query-client'
 import type { CrudSuccessDetail } from './event-bus'
+import type { DerivedRead } from './page-write-state'
 import type { Query, QueryClient } from '@tanstack/react-query'
 
 /**
@@ -37,8 +46,9 @@ import type { Query, QueryClient } from '@tanstack/react-query'
  *   (a delete, or a row leaving her view) takes it out, and the total with it.
  * - A new record goes after the last row of a list whose question the browser
  *   can read and that holds the whole result (`plain`, `planned-query.ts`); a
- *   plain list holding one page only counts it; any other list reads itself
- *   again. A list whose question names a field the edit changed does too.
+ *   plain list holding one page only counts it, as a list the server only
+ *   counts by group also counts it in its group; any other list reads itself
+ *   again, and so does one whose question names a field the edit moved.
  * - Every figure over the table (a count, a chart, a badge) reads again, all
  *   of them once per {@link COALESCE_MS}, through the write runtime's batched
  *   read; a `resync` (a write of many rows) reads every element of the table.
@@ -71,6 +81,8 @@ interface RowFrame {
 const gathered = new Map<string, Set<string> | undefined>()
 /** The row lists that could not be patched and read themselves again, by hash. */
 const lists = new Map<string, Query>()
+/** The comment threads someone else changed, by table and record: their figures read once. */
+const threads = new Map<string, { readonly table: string; readonly recordId: string }>()
 const timer: { at?: ReturnType<typeof setTimeout> } = {}
 
 /** What a flush found on the page: the cached queries, and the figures outside the cache. */
@@ -81,28 +93,6 @@ interface Found {
 /** The events applied since the last flush, and what the flush that read for each found. */
 const awaiting = new Set<object>()
 const covered = new WeakMap<object, Found>()
-
-/** The records of a cached answer, all pages; a paged answer's total is its first page's. */
-const totalOf = (data: unknown): number | undefined => {
-  const held = data as { readonly total?: unknown; readonly pages?: readonly unknown[] } | undefined
-  const total = Array.isArray(held?.pages)
-    ? (held.pages[0] as { readonly total?: unknown } | undefined)?.total
-    : held?.total
-  return typeof total === 'number' ? total : undefined
-}
-
-/** Rewrite every page's total of a cached answer, moved by `delta`. */
-const withTotal = (data: unknown, delta: number): unknown => {
-  if (typeof data !== 'object' || data === null) return data
-  const held = data as Readonly<Record<string, unknown>>
-  if (Array.isArray(held['pages'])) {
-    return {
-      ...held,
-      pages: (held['pages'] as readonly unknown[]).map((page) => withTotal(page, delta)),
-    }
-  }
-  return typeof held['total'] === 'number' ? { ...held, total: held['total'] + delta } : data
-}
 
 /** Append `row` to the last page of a cached answer, its total moved by one. */
 const appended = (data: unknown, row: Row): unknown => {
@@ -130,32 +120,25 @@ const setRemoteChange = (table: string, id: string, on: boolean): void => {
   document.dispatchEvent(new CustomEvent('sovrium:remote-change', { detail: { table, id, on } }))
 }
 
-/**
- * Whether a list-family view's key (`hooks/use-records-query.ts`,
- * `buildPageQueryKey`: prefix, table, view, filter, sort, size, extra
- * parameters) asks nothing only the server can judge: no view, filter, sort,
- * shared filter or search. Naming the fields a view draws (`fields`, with its
- * `envelope`) narrows what each row carries, never which rows answer. Read here
- * rather than declared by the view, so the views' own code stays as small as it was.
- */
-const PLAIN_PARAMS: ReadonlySet<string> = new Set(['lang', 'listBody', 'fields', 'envelope'])
-
-const plainListKey = (key: readonly unknown[]): boolean => {
-  const [prefix, , view, filter, sort, , extra] = key
-  return (
-    typeof prefix === 'string' &&
-    /-record(s|-pages)$/.test(prefix) &&
-    view === undefined &&
-    filter === undefined &&
-    sort === undefined &&
-    Object.keys(extra ?? {}).every((name) => PLAIN_PARAMS.has(name))
-  )
-}
-
 /** Whether a list's question can be answered in the browser: plain, holding records. */
 const isPlain = (query: Query): boolean =>
   shapeOf(query) === 'records' &&
   (plannedOf(query)?.rows?.plain === true || plainListKey(query.queryKey))
+
+/** The fields a list of records also has the server count by (`list-question.ts`). */
+const groupedBy = (query: Query): readonly string[] | undefined =>
+  shapeOf(query) === 'records' ? groupedByKey(query.queryKey) : undefined
+
+/**
+ * The answer a list not holding `row` takes it into: a plain list's as it is, a grouped list's
+ * with a new record counted in its groups; nothing when the list reads itself again.
+ */
+const placeable = (query: Query, row: Row, created: boolean): unknown => {
+  const by = groupedBy(query)
+  return by
+    ? created && recounted(query.state.data, row, by, 1)
+    : isPlain(query) && query.state.data
+}
 
 /** Whether a cached answer holds every record of its result. */
 const holdsWhole = (data: unknown): boolean => {
@@ -168,14 +151,25 @@ const rereadList = (query: Query): void => {
   lists.set(query.queryHash, query)
 }
 
+/** The lists each event already moved a count of: handed again, it moves none twice. */
+const reached = new WeakMap<object, WeakSet<Query>>()
+/** Whether `frame` reaches `query` for the first time, noting that it now has. */
+const firstReach = (frame: object, query: Query): boolean => {
+  const met = reached.get(frame) ?? new WeakSet<Query>()
+  reached.set(frame, met)
+  return !met.has(query) && Boolean(met.add(query))
+}
+
 /**
  * Place a record one list does not hold: a new one goes after the last row of
- * a plain list holding the whole result, or only counts in a plain list holding
- * one page; an edited one it did not hold (on another page, or just entered
- * her view) goes after the last row of a plain list holding the whole result.
- * Any other list reads itself again.
+ * a list holding the whole result ({@link placeable}), or only counts in one
+ * holding one page; an edited one it did not hold (on another page, or just
+ * entered her view) goes after the last row of a list holding the whole result.
+ * Any other list reads itself again. A record counted and not held stays
+ * unheld, so the same event handed again counts in no list twice.
  */
-const place = (client: QueryClient, query: Query, row: Row, created: boolean): void => {
+const place = (client: QueryClient, query: Query, row: Row, frame: RowFrame): void => {
+  const created = frame.event === 'insert'
   // A page read ahead and not shown: dropped when a create shifts it, read when shown.
   if (plannedOf(query)?.ahead === true) {
     if (created) client.removeQueries({ queryKey: query.queryKey, exact: true })
@@ -184,23 +178,33 @@ const place = (client: QueryClient, query: Query, row: Row, created: boolean): v
   // A read still on its way lands with what the server holds; an answer the
   // page drew (an island not mounted yet) is placed in like a shown one.
   if (query.state.data === undefined) return
-  if (!isPlain(query)) return rereadList(query)
-  const whole = holdsWhole(query.state.data)
-  if (!whole && !created) return
-  client.setQueryData(query.queryKey, (data: unknown) =>
-    whole ? appended(data, row) : withTotal(data, 1)
-  )
+  const data = placeable(query, row, created)
+  if (!data) return rereadList(query)
+  const whole = holdsWhole(data)
+  if ((!whole && !created) || !firstReach(frame, query)) return
+  client.setQueryData(query.queryKey, whole ? appended(data, row) : withTotal(data, 1))
 }
 
-/** The row lists of `table` in the cache. */
-const listsOf = (client: QueryClient, table: string): readonly Query[] =>
-  client
-    .getQueryCache()
-    .findAll()
-    .filter((query) => {
-      const meta = plannedOf(query)
-      return meta?.class === 'rows' && same(meta.rows?.table, table)
-    })
+/**
+ * Take someone else's removed record out of every list of `table`, and out of
+ * its groups' counts. A grouped list holding one page and not the record
+ * cannot tell which group held it: it reads itself again. An element showing
+ * that one record (a sheet open on it) reads it again, and is told it is gone.
+ */
+const removeRemote = (client: QueryClient, table: string, id: string, frame: RowFrame): void => {
+  const removed = removeEverywhere(client, table, [id])
+  removed
+    .filter(({ query }) => shapeOf(query) === 'record')
+    .forEach(({ query }) => rereadList(query))
+  rowListsOf(client, table).forEach((query) => {
+    const by = groupedBy(query)
+    if (by === undefined || !firstReach(frame, query)) return
+    const held = removed.find((at) => at.query === query)
+    const data = held && recounted(query.state.data, held.row, by, -1)
+    if (data) client.setQueryData(query.queryKey, data)
+    else if (held || !holdsWhole(query.state.data)) rereadList(query)
+  })
+}
 
 /**
  * `values`, labelled for `row`: when the event judged the labels of the keys it
@@ -226,16 +230,20 @@ const applyChange = (
   const flat = flattenRecord(frame.record) ?? {}
   const { id: _id, ...values } = flat
   const row: Row = { ...flat, id }
-  const fields = Object.keys(values)
-  listsOf(client, table)
+  rowListsOf(client, table)
     .filter(only)
     .forEach((query) => {
       const shape = shapeOf(query)
-      const held = rowsOf(query.state.data, shape).some(
+      const held = rowsOf(query.state.data, shape).find(
         (candidate) => idOf(candidate, shape) === id
       )
-      if (!held) return place(client, query, row, frame.event === 'insert')
-      if (!isPlain(query) && asksBy(query, fields)) return rereadList(query)
+      if (!held) return place(client, query, row, frame)
+      // Only a field whose value moved can change what the list's question answers: the
+      // same event handed again, or a record it already placed, moves none.
+      const moved = Object.keys(values).filter(
+        (field) => JSON.stringify(held[field]) !== JSON.stringify(values[field])
+      )
+      if (!isPlain(query) && asksBy(query, moved)) return rereadList(query)
       setRows(client, query, (rows) =>
         rows.map((candidate) =>
           idOf(candidate, shape) === id
@@ -251,10 +259,7 @@ const applyChange = (
 /** Read what a burst of events asked for, once. */
 function flush(client: QueryClient): void {
   timer.at = undefined
-  if (typeof document !== 'undefined' && document.hidden) {
-    document.addEventListener('visibilitychange', () => flush(client), { once: true })
-    return
-  }
+  if (waitsShown(() => flush(client))) return
   const tables = [...gathered]
   const stale = [...lists.values()]
   gathered.clear()
@@ -270,7 +275,9 @@ function flush(client: QueryClient): void {
   }
   awaiting.forEach((frame) => covered.set(frame, found))
   awaiting.clear()
-  stale.forEach((query) => void client.invalidateQueries({ queryKey: query.queryKey, exact: true }))
+  const written = [...threads.values()]
+  threads.clear()
+  written.forEach((thread) => void applyWrite({ receipt: { tables: [] }, thread }, client))
   tables.forEach(([table, ids]) => {
     const patched = ids === undefined ? undefined : { table, ids: [...ids] }
     void applyWrite(
@@ -281,6 +288,14 @@ function flush(client: QueryClient): void {
       client
     )
   })
+  // After the figures, a list read once: one the refresh already reads again is not asked twice.
+  stale.forEach(
+    (query) =>
+      void client.invalidateQueries(
+        { queryKey: query.queryKey, exact: true },
+        { cancelRefetch: false }
+      )
+  )
 }
 
 /** Gather what `table`'s change asks to read; `id` undefined reads every element of it. */
@@ -315,7 +330,7 @@ function applyAgain(client: QueryClient, table: string, frame: RowFrame, found: 
     .filter((query) => arrived(query) && concerns(query, write))
     .filter((query) => frame.type === 'resync' || plannedOf(query)?.class !== 'rows')
     .forEach(rereadList)
-  if (frame.type === 'delete') removeEverywhere(client, table, [id])
+  if (frame.type === 'delete') removeRemote(client, table, id, frame)
   else if (frame.type === 'change') applyChange(client, table, frame, arrived)
   if (lists.size > 0) schedule(client)
 }
@@ -332,12 +347,32 @@ const addressOf = (frame: RowFrame): { readonly table?: string; readonly id: str
   id: frame.recordId === undefined ? '' : String(frame.recordId),
 })
 
+/** The connection opened again after a drop: every element reading a table reads once (`apply-write-reconnect.ts`). */
+const applyRowReconnect = (client: QueryClient): void =>
+  readPageAgain(
+    () =>
+      client
+        .getQueryCache()
+        .findAll()
+        .flatMap((query) => {
+          const meta = plannedOf(query)
+          return meta === undefined || meta.reads === 'answer' ? [] : meta.reads
+        }),
+    (tables) => applyWrite({ receipt: { tables: tables.map((table) => ({ table })) } }, client)
+  )
+
 /** Apply one row event the page's app connection received. */
 export function applyRowEvent(detail: unknown, client = getPageQueryClient()): void {
   const frame = (detail ?? {}) as RowFrame
   if (frame.type === 'reconnect') return applyRowReconnect(client)
   const { table, id } = addressOf(frame)
   if (table === undefined) return
+  // A comment: its thread's figures read once per burst; the writer's own was read on its answer.
+  if (frame.type === 'comment') {
+    if (isOwnMutation(frame.mutationId)) return
+    threads.set(`${table}\u0000${id}`, { table, recordId: id })
+    return schedule(client)
+  }
   if (isOwnMutation(frame.mutationId)) {
     void noteChangeEvent(String(frame.mutationId), table, client)
     return
@@ -350,31 +385,13 @@ export function applyRowEvent(detail: unknown, client = getPageQueryClient()): v
 
 /** A record's change or removal: applied in every list, then its figures gathered. */
 function applyRecordFrame(client: QueryClient, table: string, id: string, frame: RowFrame): void {
-  if (frame.type === 'delete') removeEverywhere(client, table, [id])
+  if (frame.type === 'delete') removeRemote(client, table, id, frame)
   else if (frame.type === 'change') applyChange(client, table, frame)
   else return
   gather(client, table, id)
 }
 
-/**
- * The connection opened again after a drop: what was sent meanwhile is lost,
- * so every element of the page that reads a table reads once.
- */
-function applyRowReconnect(client: QueryClient): void {
-  const tables = client
-    .getQueryCache()
-    .findAll()
-    .flatMap((query) => {
-      const meta = plannedOf(query)
-      return meta === undefined || meta.reads === 'answer' ? [] : meta.reads
-    })
-  new Set(tables).forEach((table) => gather(client, table, undefined))
-}
-
-/**
- * An event a reading island hands the write runtime (`planned-query.ts`):
- * someone else's change (`sovrium:row-event`), or a write announced on the bus.
- */
+/** An event an island hands the write runtime: someone else's change, or a write on the bus. */
 export const applyBusEvent = (name: string, detail: unknown): unknown =>
   name === 'sovrium:row-event'
     ? applyRowEvent(detail)

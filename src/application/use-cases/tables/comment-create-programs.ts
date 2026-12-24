@@ -22,7 +22,29 @@ import { logError } from '@/infrastructure/logging/logger'
 import { formatCommentResponse, type CreatedCommentWithGuestEmail } from './comment-query-programs'
 import type { UserMetadataWithOptionalImage } from '@/application/ports/contracts/user-metadata'
 import type { UserSession } from '@/application/ports/contracts/user-session'
+import type { NewCommentAttachment } from '@/application/ports/repositories/comment-attachment-repository'
 import type { DatabaseError } from '@/domain/errors'
+
+/**
+ * The saved comment read back with its author. The comment is saved: a re-read
+ * that fails is logged and answers nothing, so the post is answered from the
+ * saved row; a client retrying a post it was told failed never duplicates it,
+ * and its files stay with it.
+ */
+const readBackSaved = (
+  comments: CommentRepository['Service'],
+  session: Readonly<UserSession>,
+  commentId: string
+) =>
+  comments.getWithUser({ session, commentId }).pipe(
+    Effect.tapCause((cause) =>
+      Effect.sync(() =>
+        logError('[comments] a saved comment could not be read back; answered from its row', cause)
+      )
+    ),
+    // effect-swallow: the comment is saved; the answer falls back to the inserted row (logged above).
+    Effect.orElseSucceed(() => undefined)
+  )
 
 /**
  * Create comment on a record
@@ -51,6 +73,8 @@ interface CreateCommentConfig {
   readonly status?: 'approved' | 'pending' | 'rejected'
   /** `'system'`: the app writes it, with no author account, and reaches any live record. */
   readonly actor?: 'session' | 'system'
+  /** The files already stored for it, written with the comment or not at all. */
+  readonly attachments?: readonly NewCommentAttachment[]
 }
 
 export function createCommentProgram(config: CreateCommentConfig): Effect.Effect<
@@ -104,11 +128,11 @@ export function createCommentProgram(config: CreateCommentConfig): Effect.Effect
       parentId: parentCommentId,
       status,
       ...(actor === undefined ? {} : { actor }),
+      ...(config.attachments === undefined ? {} : { attachments: config.attachments }),
       ...(isGuestSession(session.userId) ? { guestName, guestEmail } : {}),
     })
 
-    // Fetch comment with user metadata
-    const commentWithUser = yield* comments.getWithUser({ session, commentId: comment.id })
+    const commentWithUser = yield* readBackSaved(comments, session, comment.id)
 
     // Format response — preserves parentId AND guest identity from the
     // freshly-inserted row even when the join in `getWithUser` did not

@@ -19,7 +19,7 @@ import type { Languages } from '@/domain/models/app/languages'
 import type { DatabaseService } from '@/infrastructure/database/drizzle/layer'
 
 /** The adapter calls revocation needs, as every Better Auth context carries them. */
-interface ApiKeyRowWriter {
+export interface ApiKeyRowWriter {
   readonly deleteMany: (input: {
     readonly model: string
     // Mutable, as Better Auth's adapter declares it.

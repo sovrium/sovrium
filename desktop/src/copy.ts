@@ -34,12 +34,28 @@
  * happened, and what to do next. It does not say why any of it is good. That is
  * not modesty — the growth record (kept outside this repository, queried 2026-09-22) holds no
  * offer covering Sovrium-the-product, so a benefit claim here would have no
- * record behind it and is refused at review. Three specific refusals came back
- * named, and each one had a plausible sentence attached to it that is not
- * written below: the product may not be sold on its AI toolchain, a
+ * record behind it and is refused at review. Two refusals came back named, and
+ * each one had a plausible sentence attached to it that is not written below: a
  * grant of rights may not be described (`[internal ref]` — never « no licence », never
  * "free forever"), and a guarantee about where data goes is a legal-class
  * statement the founder writes, not this file.
+ *
+ * **The AI chat editor may be described.** A third refusal once
+ * stood here as "the product may not be sold on its AI toolchain". That was a
+ * misreading: `[internal ref]` belongs to one service offer, for which the AI toolchain
+ * is the back stage, and it still governs that offer alone. For the product,
+ * the conversation is the front door ([internal ref],
+ * PRODUCT.md, [internal ref]), so this file may say what the AI chat editor
+ * does: that a person describes their business and the app changes. Within
+ * these standing limits:
+ *
+ * - **No price, anywhere.** Sovrium Cloud AI is "not available yet", with a
+ *   waiting list.
+ * - **No claim about Sovrium Partner or Sovrium Builder.**
+ * - **The assistant has no name and no persona.**
+ * - **Technical details stay hidden**: no option name, no file syntax.
+ * - **"Ollama" may be named. A model is named only if its licence is
+ *   Apache-2.0, MIT or BSD.**
  *
  * What survives that rule is the whole of what a person actually needs: a
  * label, an instruction, and — after a refusal — the path, the message and the
@@ -236,8 +252,8 @@ export const status = {
     action: 'Open the app',
   },
   failed: {
-    title: 'Sovrium could not start',
-    logHeading: 'The last thing it said',
+    title: 'Your app could not start',
+    lead: 'Something stopped it from opening. Try again; if it keeps happening, the log in Settings says why.',
   },
 } as const
 
@@ -308,6 +324,201 @@ export const project = {
     'nothing about you, your project or your configuration. Switch it off and the app ' +
     'contacts nothing at all. The engine running your project makes no such request either ' +
     'way.',
+} as const
+
+// ---------------------------------------------------------------------------
+// Settings — Your computer
+// ---------------------------------------------------------------------------
+
+/**
+ * The per-app switch over what an app does on this computer ([internal ref] D1).
+ *
+ * It names only what the app can do today: show notifications, keep the
+ * computer awake, open web pages and documents, and use the folders the person
+ * chose under "Folders" (while it is off, the shell sends the engine no folder
+ * at all). The clipboard is a later wave; a sentence promising to stop it would
+ * describe a control over nothing. The note says both positions, that the rest
+ * of the app is untouched, that the switch is this app's alone, and the one
+ * visible consequence of a flip: the app reloads. The refusals the engine
+ * records point back here by `title`, and to the folders panel by
+ * `folders.title`, so renaming either heading means renaming them too
+ * (`desktop/src-tauri/src/computer_host.rs`, `mod copy`).
+ */
+export const computer = {
+  title: 'Your computer',
+  toggle: 'Let this app act on your computer',
+  note:
+    'When this is on, the app can show you notifications, keep your computer awake while it ' +
+    'works, open web pages and documents for you, and use the folders you choose below. When ' +
+    'it is off, it does none of these, and everything else in the app works as before. This ' +
+    'setting is for this app only. Changing it reloads the app.',
+  noProject: 'No project is open. Each app has its own setting here once it is open.',
+  readFailed: (reason: string): string => `This setting could not be read. ${reason}`,
+  /** After a flip. `reloading` is false when the app was not running. */
+  turnedOn: (name: string, reloading: boolean): string =>
+    reloading
+      ? `${name} may act on your computer again. It is reloading.`
+      : `${name} may act on your computer again, from the next time it starts.`,
+  turnedOff: (name: string, reloading: boolean): string =>
+    reloading
+      ? `${name} no longer acts on your computer. It is reloading.`
+      : `${name} will not act on your computer, from the next time it starts.`,
+  notChanged: (reason: string): string => `The setting was not changed. ${reason}`,
+  /** When the project has no display name. */
+  thisApp: 'This app',
+} as const
+
+/**
+ * The open app's folders ([internal ref] D5). A config names a folder; the person
+ * chooses which folder of this computer each name means, here, through the
+ * system's folder picker.
+ *
+ * The name is the app's own word and is shown as it is, in quotes in a
+ * sentence. Each notice says what changed and, when it stops something, what
+ * stops; each refusal says why and what to pick instead. The engine's refusals
+ * point here by `title` (`computer_host.rs`, `mod copy`).
+ */
+export const folders = {
+  title: 'Folders',
+  lead:
+    'The app refers to each folder below by a name. Choose which folder on your computer each ' +
+    'name means. The app can read, change and open files only in the folders you choose here.',
+  /** Under the lead while "Let this app act on your computer" is off. */
+  accessOff:
+    'Acting on your computer is off for this app, so it uses none of these folders until you ' +
+    'turn it back on above.',
+  notKnown: 'Start the app once to see the folders it uses.',
+  notKnownMore: 'Start the app once to see every folder it uses.',
+  none: 'This app does not use any folder on your computer.',
+  notChosen: 'No folder chosen yet',
+  unavailable: 'Not found right now. Reconnect the drive it is on, or choose the folder again.',
+  unused: 'The app no longer uses this name. Remove it to forget the folder.',
+  choose: 'Choose a folder',
+  change: 'Change',
+  remove: 'Remove',
+  /** Accessible names: the visible word, then which folder it acts on. */
+  chooseFor: (name: string): string => `Choose a folder for "${name}"`,
+  changeFor: (name: string): string => `Change the folder for "${name}"`,
+  removeFor: (name: string): string => `Remove the folder for "${name}"`,
+  pickerTitle: (name: string): string => `Choose the folder for "${name}"`,
+  granted: (name: string): string => `"${name}" now means the folder you chose.`,
+  removed: (name: string): string =>
+    `"${name}" no longer means a folder. Steps that use it stop until you choose one again.`,
+  refused: {
+    root: 'That is the whole disk. Choose a folder inside it.',
+    home: 'That is your whole home folder. Choose a folder inside it, such as Documents.',
+    system: 'That folder belongs to the system. Choose one of your own folders.',
+    hidden: 'That folder holds settings and keys of other programs. Choose another one.',
+    project: 'That folder holds the app itself, or sits inside it. Choose a folder outside it.',
+    settings:
+      'That folder holds Sovrium itself or its settings, or sits inside them. Choose another one.',
+    'other-app':
+      'That folder holds another Sovrium app, or sits inside one, and its files are that ' +
+      "app's. Choose a folder outside it.",
+    'too-many':
+      'This app already has as many folders as it can take. Remove one you no longer need, ' +
+      'then choose this one again.',
+    unavailable: 'That folder could not be opened. Choose another one.',
+  },
+  failed: (reason: string): string => `The folder was not changed. ${reason}`,
+  readFailed: (reason: string): string => `The folders could not be read. ${reason}`,
+} as const
+
+/**
+ * The open app's quick actions ([internal ref] W5): which of its hand-started
+ * actions sit in Sovrium's menu, and one keyboard shortcut.
+ *
+ * A setting of Sovrium on this computer, and the copy says so: nothing here
+ * changes the app, and the app online behaves as it did. An action is the
+ * app's own label, shown as it is, in quotes in a sentence. Each refusal of
+ * the shortcut says why and what to do next, and a refused one always says
+ * the previous shortcut still works, since it does. `mac` picks the system's
+ * own words: the menu bar and Command, or the system tray and Ctrl.
+ */
+export const quickActions = {
+  title: 'Quick actions',
+  lead: (mac: boolean): string =>
+    `Start this app's actions without opening it: from Sovrium's menu in ` +
+    `${mac ? 'the menu bar' : 'the system tray'}, or with a keyboard shortcut. Sovrium keeps ` +
+    'these choices on this computer. The app itself does not change.',
+  notRunning:
+    'The app is not running, so the actions you can start are not known. Start it to change ' +
+    'these choices.',
+  signedOut:
+    'You are signed out of the app, so the actions you can start are not known. Sign in to it ' +
+    "in Sovrium's window, then come back here to change these choices.",
+  noneAvailable: 'This app has no actions you can start by hand.',
+  /** When the app did not say whether someone is signed in. */
+  noneAvailableUnsure:
+    "No actions to show. Sign in to the app in Sovrium's window to see the ones you can start " +
+    'by hand. If you are signed in already, this app has none.',
+  needsInput: 'Asks for information first, so it opens the app instead of starting.',
+  menuHeading: 'In the menu',
+  menuNote: (max: number): string =>
+    `Up to ${String(max)} actions, in this order. Each one runs as you, as if you started it ` +
+    'in the app.',
+  menuEmpty: 'Nothing in the menu yet.',
+  gone: 'You can no longer start this one from here. It leaves the menu at your next change.',
+  othersHeading: 'Actions you can add',
+  full: (max: number): string =>
+    `The menu holds ${String(max)} actions, the most it can. Remove one to add another.`,
+  add: 'Add',
+  remove: 'Remove',
+  up: '↑',
+  down: '↓',
+  /** Accessible names: the visible word, then which action it acts on. */
+  addFor: (label: string): string => `Add "${label}" to the menu`,
+  removeFor: (label: string): string => `Remove "${label}" from the menu`,
+  upFor: (label: string): string => `Move "${label}" up`,
+  downFor: (label: string): string => `Move "${label}" down`,
+  added: (label: string): string => `"${label}" is now in the menu.`,
+  removed: (label: string): string => `"${label}" is no longer in the menu.`,
+  moved: (label: string, position: number): string =>
+    `"${label}" is now number ${String(position)} in the menu.`,
+  menuFailed: (reason: string): string => `The menu was not changed. ${reason}`,
+  shortcutHeading: 'Keyboard shortcut',
+  shortcutNote:
+    'One shortcut, for one action. It works from any app while this one is open in Sovrium.',
+  noShortcut: 'No shortcut yet.',
+  /** After the keys, in "⌘⇧I starts "Send invoices"". */
+  starts: (label: string): string => `starts "${label}"`,
+  shortcutGone:
+    'You can no longer start this action from here, so the shortcut does nothing. Change it or ' +
+    'remove it.',
+  addShortcut: 'Add a shortcut',
+  change: 'Change',
+  changeShortcut: 'Change the shortcut',
+  removeShortcut: 'Remove the shortcut',
+  actionLabel: 'Action',
+  keysLabel: 'Keys',
+  record: 'Record keys',
+  recordAgain: 'Record again',
+  recording: 'Press the keys…',
+  recordHint: (mac: boolean): string =>
+    mac
+      ? 'Hold Command, Control or Option, then press a letter, a number or a function key. ' +
+        'Escape stops recording.'
+      : 'Hold Ctrl, Alt or the Windows key, then press a letter, a number or a function key. ' +
+        'Escape stops recording.',
+  noKeys: 'Record the keys first.',
+  save: 'Save shortcut',
+  saving: 'Saving…',
+  cancel: 'Cancel',
+  /** The four answers to a new shortcut, and the one to removing it. */
+  set: (keys: string, label: string): string => `Shortcut saved: ${keys} starts "${label}".`,
+  cleared: 'The shortcut is removed.',
+  invalid: (mac: boolean): string =>
+    mac
+      ? 'Sovrium cannot use that combination. Hold Command, Control or Option (Shift alone is ' +
+        'not enough), then press a letter, a number or a function key.'
+      : 'Sovrium cannot use that combination. Hold Ctrl, Alt or the Windows key (Shift alone is ' +
+        'not enough), then press a letter, a number or a function key.',
+  taken: (keys: string, hadOne: boolean): string =>
+    `Your computer or another app already uses ${keys}. Pick another combination.` +
+    (hadOne ? ' Your previous shortcut still works.' : ''),
+  notStartable: 'You can no longer start that action from here. Pick another one.',
+  shortcutFailed: (reason: string): string => `The shortcut was not changed. ${reason}`,
+  readFailed: (reason: string): string => `The quick actions could not be read. ${reason}`,
 } as const
 
 // ---------------------------------------------------------------------------

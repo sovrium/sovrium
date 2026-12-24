@@ -153,6 +153,7 @@ export const askForProposals = (
     })
     if (inputs.length > 0) {
       yield* startInTrackedBackground(
+        'ai-compute',
         Effect.forEach(inputs, refinedInBackground, { discard: true })
       )
     }

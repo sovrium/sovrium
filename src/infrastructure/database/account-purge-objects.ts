@@ -124,14 +124,29 @@ export async function removeErasedAvatarObject(
  * file's original name. Every key's cached transforms are evicted either way,
  * because the download path answers from that cache before it reaches storage.
  */
-export async function removeErasedObjects(
+export const removeErasedObjects = (
   database: DatabaseService,
   userId: string,
   keys: readonly string[],
   seams?: ByteRemovalSeams
+): Promise<number> => removeOwedObjects(database, keys, '[account-purge]', { of: userId, seams })
+
+/**
+ * Remove the stored bytes of objects whose catalog rows a committed transaction
+ * deleted ({@link deleteCatalogRowsWhere}), and answer how many are still owed
+ * a delete: the shared body of {@link removeErasedObjects} and of the files of
+ * a deleted record's comments. `source` opens the log line; `of` names whose
+ * objects they were. Never rejects.
+ */
+export async function removeOwedObjects(
+  database: DatabaseService,
+  keys: readonly string[],
+  source: string,
+  { of, seams }: { readonly of?: string; readonly seams?: ByteRemovalSeams | undefined } = {}
 ): Promise<number> {
   if (keys.length === 0) return 0
   const log = seams?.logError ?? logError
+  const whose = of === undefined ? '' : ` of ${of}`
   // An Exit, not a Result: a store that cannot even be built (a defect) must
   // not reject past the committed erasure either.
   const exit = await Effect.runPromiseExit(
@@ -142,7 +157,7 @@ export async function removeErasedObjects(
   if (Exit.isFailure(exit)) {
     keys.forEach(evictTransformCacheForKey)
     log(
-      `[account-purge] storage unavailable: ${String(keys.length)} object(s) of ${userId} still owed a delete (${storeErrorLabel(Cause.squash(exit.cause))}); the next sweep retries them`
+      `${source} storage unavailable: ${String(keys.length)} object(s)${whose} still owed a delete (${storeErrorLabel(Cause.squash(exit.cause))}); the next sweep retries them`
     )
     return keys.length
   }
@@ -151,7 +166,7 @@ export async function removeErasedObjects(
   const owed = totalOwed(exit.value)
   if (owed > 0) {
     log(
-      `[account-purge] ${String(owed)} object(s) of ${userId} still owed a delete (${error ?? 'unknown error'}); the next sweep retries them`
+      `${source} ${String(owed)} object(s)${whose} still owed a delete (${error ?? 'unknown error'}); the next sweep retries them`
     )
   }
   return owed
@@ -184,8 +199,9 @@ export async function deleteCatalogRows(
 /**
  * Delete the catalog rows `where` selects, owing the bytes kept outside the
  * database a delete in the same transaction, and answer the keys deleted —
- * the shared body of {@link deleteCatalogRows} and of the received-email
- * erasure, which finds its files by the keys its ledger recorded.
+ * the shared body of {@link deleteCatalogRows}, of the received-email
+ * erasure, which finds its files by the keys its ledger recorded, and of the
+ * comments of a record deleted for good (`record-comments-memory-sql.ts`).
  */
 export async function deleteCatalogRowsWhere(
   tx: Readonly<PortableTx>,

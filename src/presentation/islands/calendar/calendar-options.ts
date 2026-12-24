@@ -97,6 +97,24 @@ export const CALENDAR_VIEWS = {
 export const GRID_GEOMETRY = { slotMinHeight: 24, aspectRatio: 1.9 } as const
 
 /**
+ * The most overlapping events a time grid's day draws side by side: past them,
+ * each would be a sliver; the rest are counted by a "+N more" in that day.
+ */
+export const EVENT_STACK = 3
+
+/**
+ * The events a month cell draws before its "+N more" counts the rest, unless
+ * the calendar declares its own number.
+ */
+export const DAY_SHOWN = 8
+
+/**
+ * The events of each day a month grid reads beyond those it draws: a day a
+ * little fuller than its cell opens its "+N more" with no second read.
+ */
+export const DAY_READ_AHEAD = 4
+
+/**
  * The 24-hour `09:00` clock both the time-grid slot labels and every event's
  * time read on (the test contract for the time-grid views). FullCalendar's own
  * event default drops the minutes on the hour, which a 24-hour locale prints as

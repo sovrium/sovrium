@@ -149,3 +149,33 @@ export const isRecordKeyShaped = (
   const max = keyType === 'bigserial' ? MAX_BIGSERIAL_KEY : MAX_SERIAL_KEY
   return BigInt(recordId) <= max
 }
+
+/** The hyphenated, lower-case form PostgreSQL writes 32 hex digits of a UUID in. */
+const hyphenated = (hex: string): string =>
+  [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-')
+
+/**
+ * `recordId` in every form a key of `table` naming the same record is stored
+ * in, so it can be compared with a stored key as text: a serial key without
+ * its leading zeros (`01` is record 1), a `uuid` key in lower case, hyphenated
+ * and as the 32 hex digits an earlier engine wrote on SQLite. A key compared
+ * character by character (`text`, a composite key, a table's own `id` field),
+ * and an id that could name no record of `table` ({@link isRecordKeyShaped}),
+ * is returned as written.
+ */
+export const recordKeySpellings = (
+  recordId: string,
+  table: RecordKeyShape,
+  scopeTables: readonly string[] | undefined
+): readonly string[] => {
+  const keyType = effectiveKeyType(table, scopeTables)
+  const asWritten =
+    keyType === 'text' ||
+    keyType === 'composite' ||
+    table.fields?.some((field) => field.name === 'id') === true ||
+    !isRecordKeyShaped(recordId, table, scopeTables)
+  if (asWritten) return [recordId]
+  if (keyType !== 'uuid') return [BigInt(recordId).toString()]
+  const hex = recordId.replace(/[{}-]/g, '').toLowerCase()
+  return [hyphenated(hex), hex]
+}

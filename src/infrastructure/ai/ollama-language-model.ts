@@ -17,8 +17,11 @@
  * line, the last one carrying `done: true` and the token counts. A buffered
  * call sends `stream: false` and reads the one object back.
  *
- * The body is `model`, `messages`, `stream`, `options` (temperature, and the
- * answer cap as `num_predict`), and `tools` when the call advertises any.
+ * The body is `model`, `messages`, `stream`, `options` (temperature, the
+ * answer cap as `num_predict`, and the context size as `num_ctx` when the call
+ * names one), `think` when the call names it, and `tools` when the call
+ * advertises any. The desktop builder names both, from the measured settings
+ * (`local-model-settings.ts`); the engine's other callers name neither.
  * Requests go through the bounded `HttpClient` of [internal ref] D5: a header
  * deadline, the egress retry schedule for a buffered call, never for a stream.
  */
@@ -28,8 +31,8 @@ import * as AiError from 'effect/ai/AiError'
 import * as LanguageModel from 'effect/ai/LanguageModel'
 import * as Tool from 'effect/ai/Tool'
 import { HttpClient, HttpClientRequest } from 'effect/http'
+import { toOllamaMessages, toOllamaTools } from './ollama-wire-messages'
 import { splitThinkTags } from './think-tag-splitter'
-import type * as Prompt from 'effect/ai/Prompt'
 import type * as Response from 'effect/ai/Response'
 import type { HttpClientError, HttpClientResponse } from 'effect/http'
 
@@ -38,6 +41,10 @@ export interface OllamaCallSettings {
   readonly model: string
   readonly temperature: number
   readonly maxTokens: number // the answer cap, sent as `options.num_predict`
+  /** The context window, sent as `options.num_ctx`; absent, the daemon's default. */
+  readonly numCtx?: number | undefined
+  /** Whether the model may think first, sent as `think`; absent, the model's default. */
+  readonly think?: boolean | undefined
 }
 
 /**
@@ -76,82 +83,6 @@ interface OllamaChatLine {
   readonly prompt_eval_count?: number
   readonly eval_count?: number
 }
-
-// ---------------------------------------------------------------------------
-// Prompt -> Ollama messages
-// ---------------------------------------------------------------------------
-
-const textOf = (parts: ReadonlyArray<{ readonly type: string; readonly text?: string }>): string =>
-  parts
-    .filter((part) => part.type === 'text')
-    .map((part) => part.text ?? '')
-    .join('')
-
-/** A base64 image, the shape Ollama's `images` field takes. */
-const imageData = (part: Prompt.FilePart): string | undefined => {
-  if (!part.mediaType.startsWith('image/')) return undefined
-  if (typeof part.data === 'string') return part.data.replace(/^data:[^;]+;base64,/, '')
-  return part.data instanceof Uint8Array ? Buffer.from(part.data).toString('base64') : undefined
-}
-
-const toOllamaMessages = (prompt: Prompt.Prompt): ReadonlyArray<Record<string, unknown>> =>
-  prompt.content.flatMap((message): ReadonlyArray<Record<string, unknown>> => {
-    switch (message.role) {
-      case 'system':
-        return [{ role: 'system', content: message.content }]
-      case 'user': {
-        const images = message.content
-          .filter((part): part is Prompt.FilePart => part.type === 'file')
-          .map(imageData)
-          .filter((data): data is string => data !== undefined)
-        return [
-          {
-            role: 'user',
-            content: textOf(message.content),
-            ...(images.length > 0 && { images }),
-          },
-        ]
-      }
-      case 'assistant': {
-        const calls = message.content.filter(
-          (part): part is Prompt.ToolCallPart => part.type === 'tool-call'
-        )
-        return [
-          {
-            role: 'assistant',
-            content: textOf(message.content),
-            ...(calls.length > 0 && {
-              tool_calls: calls.map((call) => ({
-                function: { name: call.name, arguments: call.params },
-              })),
-            }),
-          },
-        ]
-      }
-      case 'tool':
-        return message.content
-          .filter((part): part is Prompt.ToolResultPart => part.type === 'tool-result')
-          .map((part) => ({
-            role: 'tool',
-            content: typeof part.result === 'string' ? part.result : JSON.stringify(part.result),
-          }))
-    }
-  })
-
-/** The advertised tools in the chat-completions shape Ollama's `tools` takes. */
-const toOllamaTools = (
-  tools: ReadonlyArray<Tool.Any>
-): ReadonlyArray<Record<string, unknown>> | undefined =>
-  tools.length === 0
-    ? undefined
-    : tools.map((tool) => ({
-        type: 'function',
-        function: {
-          name: tool.name,
-          description: Tool.getDescription(tool) ?? '',
-          parameters: Tool.getJsonSchema(tool),
-        },
-      }))
 
 // ---------------------------------------------------------------------------
 // Ollama lines -> Response parts
@@ -311,7 +242,12 @@ const requestBody = (
     model: settings.model,
     messages: toOllamaMessages(options.prompt),
     stream,
-    options: { temperature: settings.temperature, num_predict: settings.maxTokens },
+    options: {
+      temperature: settings.temperature,
+      num_predict: settings.maxTokens,
+      ...(settings.numCtx !== undefined && { num_ctx: settings.numCtx }),
+    },
+    ...(settings.think !== undefined && { think: settings.think }),
     ...(tools !== undefined && { tools }),
   }
 }

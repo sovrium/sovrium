@@ -5,15 +5,15 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { Fragment, type ReactElement } from 'react'
+import { Fragment, useState, type ReactElement } from 'react'
 import {
   computeTableBodyClasses,
   computeTableCompactEmptyStateClasses,
   computeTableEmptyStateClasses,
 } from '@/presentation/design/table-default-classes'
-import { AddRow } from './add-row'
+import { AddRow, type AddRowConfig } from './add-row'
 import { DataRow, type DataRowContext } from './data-row'
-import { EmptyCopy } from './empty-copy'
+import { EmptyCopy, FirstRecordButton } from './empty-copy'
 import { GroupedTableBodyRows } from './group-body'
 import { InlineExpansionRow } from './inline-expand/inline-expand-row'
 import { VISIBLE_WIDTH_VAR } from './island/scroll-edges'
@@ -34,6 +34,70 @@ const HELD_TO_VIEW = {
   insetInlineStart: 0,
   maxWidth: `calc(var(${VISIBLE_WIDTH_VAR}) - 1rem)`,
 } as const
+
+/**
+ * The body of an empty grid: its message, and the trailing add-row, which
+ * exists on an EMPTY table too: it is how the first record gets in without
+ * opening a dialog. An empty, un-narrowed grid whose reader may create also
+ * names that step under its message, a button that opens the same row.
+ */
+function EmptyTableBody({
+  columnCount,
+  compact,
+  message,
+  guided,
+  addRow,
+}: {
+  readonly columnCount: number
+  readonly compact: boolean
+  readonly message: string
+  readonly guided: boolean
+  readonly addRow?: AddRowConfig
+}): ReactElement {
+  const [openRequest, setOpenRequest] = useState(0)
+  return (
+    <tbody
+      data-slot="table-body"
+      className={computeTableBodyClasses()}
+    >
+      <tr data-slot="table-row">
+        <td
+          data-slot="table-cell"
+          colSpan={columnCount}
+          className={
+            compact ? computeTableCompactEmptyStateClasses() : computeTableEmptyStateClasses()
+          }
+        >
+          <div style={HELD_TO_VIEW}>
+            {addRow && guided ? (
+              // Its own box, so the message stays a text of its own beside the button.
+              <div>
+                <EmptyCopy
+                  message={message}
+                  guided={guided}
+                />
+              </div>
+            ) : (
+              <EmptyCopy
+                message={message}
+                guided={guided}
+              />
+            )}
+            {addRow && guided && (
+              <FirstRecordButton onOpen={() => setOpenRequest((count) => count + 1)} />
+            )}
+          </div>
+        </td>
+      </tr>
+      {addRow && (
+        <AddRow
+          config={addRow}
+          openRequest={openRequest}
+        />
+      )}
+    </tbody>
+  )
+}
 
 /**
  * Renders the table body: loading skeletons, data rows, or empty state.
@@ -145,33 +209,14 @@ export function TableBodyRows({
         </tbody>
       )
     }
-    // The trailing add-row exists on an EMPTY table too: it is how the first
-    // record gets in without opening a dialog.
     return (
-      <tbody
-        data-slot="table-body"
-        className={computeTableBodyClasses()}
-      >
-        <tr data-slot="table-row">
-          <td
-            data-slot="table-cell"
-            colSpan={allColumns.length}
-            className={
-              compactEmpty
-                ? computeTableCompactEmptyStateClasses()
-                : computeTableEmptyStateClasses()
-            }
-          >
-            <div style={HELD_TO_VIEW}>
-              <EmptyCopy
-                message={emptyMessage}
-                guided={!searched && !narrowed}
-              />
-            </div>
-          </td>
-        </tr>
-        {addRow && <AddRow config={addRow} />}
-      </tbody>
+      <EmptyTableBody
+        columnCount={allColumns.length}
+        compact={compactEmpty}
+        message={emptyMessage}
+        guided={!searched && !narrowed}
+        {...(addRow && { addRow })}
+      />
     )
   }
 

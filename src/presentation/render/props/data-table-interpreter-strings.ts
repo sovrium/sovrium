@@ -5,13 +5,16 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { labelForPhrase } from '@/domain/kernel/format/phrase-label'
 import { fillPlaceholders } from '@/domain/kernel/format/placeholder-format'
 import { DEFAULT_INTERPRETER_LANG } from '@/domain/models/app/languages/interpreter-ui-strings'
 import {
   resolveInterpreterString,
   resolveInterpreterStringOverrides,
   resolveTranslationPattern,
+  resolveTranslationTokensDeep,
 } from '@/domain/models/app/languages/translation-resolver'
+import { tableLabel } from '@/domain/models/app/tables/table-display-name-service'
 import { humanizeFieldName } from '@/presentation/design/string-utils'
 import { callerTableOf } from './caller-table-inputs'
 import type { Languages } from '@/domain/models/app/languages'
@@ -61,7 +64,8 @@ const GRID_STRING_PREFIXES = [
 export function dataTableInterpreterStrings(
   currentLang: string | undefined,
   languages: Languages | undefined,
-  authored: AuthoredGridWords = {}
+  authored: AuthoredGridWords = {},
+  names?: TableDisplayNames
 ) {
   const overrides = resolveInterpreterStringOverrides(
     [...GRID_STRING_PREFIXES, ...ROW_ACTION_PENDING_KEYS],
@@ -69,11 +73,40 @@ export function dataTableInterpreterStrings(
     languages
   )
   const words = authoredGridStrings(authored)
+  // An empty grid offers its first record by the name the sheet's create
+  // heading goes by: sent only for a table declaring its singular `label`, as
+  // « New record » is the grid's own word already.
+  const named =
+    names?.label === undefined
+      ? undefined
+      : { 'datatable.newRecord': newRecordLabel(names, currentLang, languages) }
+  const extra = words === undefined && named === undefined ? undefined : { ...words, ...named }
   return {
     saveLabel: resolveInterpreterString('datatable.save', currentLang, languages),
     cancelLabel: resolveInterpreterString('datatable.cancel', currentLang, languages),
-    uiStrings: words === undefined ? overrides : { ...overrides, ...words },
+    uiStrings: extra === undefined ? overrides : { ...overrides, ...extra },
   }
+}
+
+/**
+ * The name a new record of a table goes by: « New <label> » for a table that
+ * declares a singular `label`, else the plain « New record » — a raw table name
+ * is usually plural, and the singular is never derived from it. The record
+ * sheet's create heading and an empty grid's first-record button read it.
+ */
+export function newRecordLabel(
+  names: TableDisplayNames,
+  currentLang: string | undefined,
+  languages: Languages | undefined
+): string {
+  if (names.label === undefined)
+    return resolveInterpreterString('datatable.newRecord', currentLang, languages)
+  const template = resolveInterpreterString('recordDrawer.newRecord', currentLang, languages)
+  const translate = (text: string): string =>
+    resolveTranslationTokensDeep(text, currentLang, languages) as string
+  // Sentence case: "New quote", the label lowered inside the phrase.
+  const label = labelForPhrase(template, '{label}', tableLabel(names, translate))
+  return fillPlaceholders(template, { label })
 }
 
 /** The grid words an author declares on the component itself. */

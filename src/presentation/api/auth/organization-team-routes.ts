@@ -39,6 +39,7 @@ import {
   readOrganizationTeam,
 } from '@/application/use-cases/auth/organization-teams'
 import { teamMembersResponseSchema, teamResponseSchema } from '@/domain/models/api/auth/auth'
+import { requireAdminCaller } from '@/presentation/api/auth/admin-invitation-guard'
 import { notFoundBody } from '@/presentation/api/runtime/auth-helpers'
 import {
   answerFailures,
@@ -146,19 +147,27 @@ const handleGetTeam = async (authInstance: AuthInstance, c: Context): Promise<Re
 }
 
 /**
- * Handle `GET /list-team-members` with an org-manager fallback.
+ * Handle `GET /list-team-members` with an administrator fallback.
  *
  * Better Auth scopes `listTeamMembers` to team members only — a caller who is
  * not on the team gets a 400 `USER_IS_NOT_A_MEMBER_OF_THE_TEAM`. Sovrium's
- * group-management contract additionally lets the organization owner / admin
- * list any team's members (they manage every group). When Better Auth rejects
- * an org manager with that specific error, fall back to a direct membership
- * query so the owner sees the team roster.
+ * group-management contract additionally lets an administrator list any team's
+ * members (they manage every group). When Better Auth rejects an administrator
+ * with that specific error, fall back to a direct membership query so they see
+ * the team roster.
+ *
+ * Who is an administrator is read from the account, by the guard every group
+ * change asks ({@link requireAdminCaller}). Anyone else keeps the library's own
+ * answer.
  *
  * All other responses (200 success, 401 unauthenticated, other errors) are
  * forwarded through `envelopeListResponse` untouched.
  */
-const handleListTeamMembers = async (authInstance: AuthInstance, c: Context): Promise<Response> => {
+const handleListTeamMembers = async (
+  authInstance: AuthInstance,
+  c: Context,
+  app: App
+): Promise<Response> => {
   const enveloped = await envelopeListResponse(authInstance, c, 'members')
   if (enveloped.status !== 400) return enveloped
 
@@ -169,18 +178,18 @@ const handleListTeamMembers = async (authInstance: AuthInstance, c: Context): Pr
   const code = (errorBody as { code?: unknown } | undefined)?.code
   if (code !== 'USER_IS_NOT_A_MEMBER_OF_THE_TEAM') return enveloped
 
-  const session = await authInstance.api
-    .getSession({ headers: c.req.raw.headers })
-    .catch(() => undefined)
-  const userId = session?.user?.id
-  if (!userId) return enveloped
-
   return runHandlerEffect(
     c,
     answerFailures(
       c,
       Effect.gen(function* () {
-        const rows = yield* listManagedTeamMembers(userId, c.req.query('teamId'))
+        const caller = yield* requireAdminCaller(authInstance, c, app)
+        if (caller instanceof Response) return enveloped
+
+        const rows = yield* listManagedTeamMembers(
+          caller.session.session.userId,
+          c.req.query('teamId')
+        )
         if (rows === undefined) return enveloped
 
         return yield* respondWith(
@@ -212,6 +221,10 @@ const handleListTeamMembers = async (authInstance: AuthInstance, c: Context): Pr
  *     `maxMembers` cap, an add that would exceed it is rejected (HTTP 422)
  *     BEFORE forwarding to Better Auth, so the membership is never created.
  *
+ * Both run only for an administrator: a caller with no session is answered
+ * 401 and anyone else 404 before either is read, as for any other group
+ * change, so neither the head count nor the cap reaches them.
+ *
  * The capacity gate runs before the Better Auth call (the request must not
  * mutate state when the cap is hit); the duplicate gate runs after (so all
  * Better Auth auth / RBAC / validation runs first, and only an authorized
@@ -234,6 +247,11 @@ const handleAddTeamMember = async (
     answerFailures(
       c,
       Effect.gen(function* () {
+        // Who may change a group first (401 anonymous, 404 anyone but an
+        // administrator), so a refused caller learns nothing of the group.
+        const caller = yield* requireAdminCaller(authInstance, c, app)
+        if (caller instanceof Response) return caller
+
         const alreadyMember = yield* isExistingTeamMember(teamId, userId)
 
         // Capacity gate — runs before Better Auth so a rejected add never mutates
@@ -278,7 +296,9 @@ export const chainOrganizationTeamRoutes = (
 
   return honoApp
     .get('/api/auth/organization/list-teams', (c) => envelopeListResponse(authInstance, c, 'teams'))
-    .get('/api/auth/organization/list-team-members', (c) => handleListTeamMembers(authInstance, c))
+    .get('/api/auth/organization/list-team-members', (c) =>
+      handleListTeamMembers(authInstance, c, app)
+    )
     .get('/api/auth/organization/get-team', (c) => handleGetTeam(authInstance, c))
     .post('/api/auth/organization/delete-team', (c) =>
       forwardToBetterAuth(authInstance, c.req.raw, '/api/auth/organization/remove-team')

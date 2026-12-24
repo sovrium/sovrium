@@ -13,25 +13,26 @@ import {
   type DeprecatedKey,
 } from '@/domain/models/app/app-deprecated-keys'
 import { collectAttachmentTokenWarnings } from '@/domain/models/app/attachment-token-validation'
-import { collectTemplateCycleWarnings } from '@/domain/models/app/automations/template-cycle-validation'
+import { collectDefaultRoleWarnings } from '@/domain/models/app/auth/default-role-validation'
+import { collectUndeclaredDesignColorWarnings } from '@/domain/models/app/design/design-color-reference-validation'
 import { collectRedirectHostWarnings } from '@/domain/models/app/forms/form-redirect-host-validation'
 import { collectStandaloneColumnWarnings } from '@/domain/models/app/forms/form-standalone-column-validation'
-import { collectLinkDestinationOriginWarnings } from '@/domain/models/app/links/link-destination-origin-validation'
-import { collectViewParamWarnings } from '@/domain/models/app/pages/data-source-view-validation'
-import { collectMarkupPlacementWarnings } from '@/domain/models/app/pages/markup-placement-warnings-validation'
+import { collectCardTemplateDataComponentWarnings } from '@/domain/models/app/pages/components/component-types/data/card-slot-validation'
+import { collectEmptyBulkConfirmWarnings } from '@/domain/models/app/pages/components/component-types/data/table/bulk-confirm-validation'
+import { collectUntitledLinkedBoxWarnings } from '@/domain/models/app/pages/linked-box-controls-validation'
 import { collectNavigationDepthWarnings } from '@/domain/models/app/pages/navigation-menu-depth-validation'
 import { collectSharedChannelWarnings } from '@/domain/models/app/pages/shared-channel-warnings-validation'
 import { collectTemplateWarnings } from '@/domain/models/app/pages/template-warnings-validation'
-import { collectWriteOnlyControlWarnings } from '@/domain/models/app/pages/write-only-control-condition-validation'
-import { collectEngineNameWarnings } from '@/domain/models/app/tables/engine-relation-name-validation'
+import {
+  collectEngineDateNameWarnings,
+  collectEngineDateWriterWarnings,
+} from '@/domain/models/app/tables/engine-date-name-validation'
 import { collectDateDefaultWarnings } from '@/domain/models/app/tables/fields/field-types/date-time/date-default-validation'
 import {
   collectCurrentUserLookalikeWarnings,
   collectCurrentUserReferenceDeprecations,
   collectCurrentUserReferenceProblems,
 } from '@/domain/models/app/tables/row-rule-reference-validation'
-import { collectUniqueIndexNameWarnings } from '@/domain/models/app/tables/unique-index-name-validation'
-import { collectViewRelativeDateWarnings } from '@/domain/models/app/tables/views/view-relative-date-validation'
 import { printStderr } from '@/infrastructure/logging/cli-output'
 
 /**
@@ -98,12 +99,12 @@ export const collectConfigDeprecationWarnings = (
   ...collectTemplateWarnings(config),
   // A navigation menu nesting a third level, which it never draws.
   ...collectNavigationDepthWarnings(config),
-  // A control condition on a write-only field's own value, deprecated.
-  ...collectWriteOnlyControlWarnings(config),
-  // A table stored under a name the engine holds that some config can still use: refused from 0.50.0.
-  ...collectEngineNameWarnings(config),
-  // A unique rule under an index name another rule or the engine holds: refused from 0.50.0.
-  ...collectUniqueIndexNameWarnings(config),
+  // A clickable card or item holding controls with no title: the keyboard cannot open it.
+  ...collectUntitledLinkedBoxWarnings(config),
+  // A field named after an engine-kept date with another type: that date, refused from 0.52.0.
+  ...collectEngineDateNameWarnings(config),
+  // A form question, appointment or date dependency writing an engine-kept date: refused from 0.52.0.
+  ...collectEngineDateWriterWarnings(config),
   // A date or datetime default that names no date: kept as written.
   ...collectDateDefaultWarnings(config),
   // A form redirect quoting an answer in its host name: sent home, refused in a later release.
@@ -112,18 +113,16 @@ export const collectConfigDeprecationWarnings = (
   ...collectCurrentUserLookalikeWarnings(config),
   // A misspelled $currentUser in a selection or collection filter: refused in a later release.
   ...collectCurrentUserReferenceDeprecations(config),
-  // A view filter value read as a relative date that is not one: matches no record, refused in a later release.
-  ...collectViewRelativeDateWarnings(config),
-  // A link destination written as a path that a browser sends elsewhere: refused in a later release.
-  ...collectLinkDestinationOriginWarnings(config),
   // A standalone question named like a column the mapping does not name: its answer is not written there.
   ...collectStandaloneColumnWarnings(config),
-  // A filled value where an author's HTML reads it as code or a name: written empty.
-  ...collectMarkupPlacementWarnings(config),
-  // Action templates reaching each other through $ref: the repeated step fails, refused in a later release.
-  ...collectTemplateCycleWarnings(config),
-  // A component addressing its record by a field its view leaves out: finds none, refused from 0.50.0.
-  ...collectViewParamWarnings(config),
+  // A default role that administers the app: every new account would administer it, refused from 0.52.0.
+  ...collectDefaultRoleWarnings(config),
+  // A design colour reference naming a colour the design does not declare: drawn as written, refused from 0.52.0.
+  ...collectUndeclaredDesignColorWarnings(config),
+  // A template placed in a card that holds a data component: left out of the card, refused from 0.52.0.
+  ...collectCardTemplateDataComponentWarnings(config),
+  // A bulk action whose confirm is empty: it asks the engine's question, refused from 0.52.0.
+  ...collectEmptyBulkConfirmWarnings(config),
 ]
 
 /**

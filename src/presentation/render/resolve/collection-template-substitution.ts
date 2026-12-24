@@ -20,6 +20,7 @@ import { readsAnotherRecord } from './bound-node-record'
 import { componentField, entryAsComponent, rewriteComponent } from './component-rewrite'
 import { walkComponentSlots, type ComponentListEntry } from './component-slot-walk'
 import { withReaderZoneChildren } from './reader-zone-substitution'
+import { fillAddress } from './record-address-attributes'
 import {
   expandRepeat,
   isRepeating,
@@ -36,6 +37,28 @@ import {
 import { buildRecordTemplatePatch, substituteRecordInProps } from './record-template-substitution'
 import { filterChildrenForRecord, labelsFollowingRecord } from './record-visibility'
 import type { Component } from '@/domain/models/app/pages/components'
+
+/**
+ * The address options a component carries at its top level rather than under
+ * `props` (a badge's and a marker's `href`, an attachment's `href` and `src`),
+ * filled from the page's record under the one address rule
+ * ({@link fillAddress}): a value the check refuses leaves the address out,
+ * and the component is still drawn.
+ */
+const TOP_LEVEL_ADDRESSES = ['href', 'src'] as const
+
+const topLevelAddressPatch = (
+  component: Component,
+  printable: Record<string, unknown>
+): Readonly<Record<string, string | undefined>> =>
+  Object.fromEntries(
+    TOP_LEVEL_ADDRESSES.flatMap((key) => {
+      const value = componentField(component, key)
+      return typeof value === 'string'
+        ? [[key, fillAddress(key, value, (text) => substituteRecordVars(text, printable))]]
+        : []
+    })
+  )
 
 /**
  * Variant of `substituteRecordInComponent` used by the collection-page
@@ -78,7 +101,10 @@ export function substituteRecordInCollectionTemplate(
     resolvedContent
   )
   const baseContent = json ?? resolvedContent.content
-  const templatePatch = buildRecordTemplatePatch(component, record, tableName)
+  const templatePatch = {
+    ...buildRecordTemplatePatch(component, record, tableName),
+    ...topLevelAddressPatch(component, printable),
+  }
   const dataSource = componentField(component, 'dataSource')
   if (dataSource) {
     return rewriteComponent(component, {

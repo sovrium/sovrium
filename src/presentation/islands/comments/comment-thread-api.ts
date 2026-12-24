@@ -12,7 +12,7 @@
  * `max-lines: 250` cap.
  */
 
-import type { CommentCreateResponse } from './comment-thread-types'
+import type { CommentCreateResponse, GuestIdentity } from './comment-thread-types'
 
 /**
  * The comment list's page ceiling, `MAX_PAGE_SIZE` of the records list. Kept
@@ -43,7 +43,48 @@ export function buildListUrl(props: {
     offset: String(props.offset),
     sort: sortParam,
   })
-  return `/api/tables/${props.tableName}/records/${encodeURIComponent(props.recordId)}/comments?${params.toString()}`
+  return `${threadAddress(props.tableName, props.recordId)}?${params.toString()}`
+}
+
+/** A record's comment thread, or one comment of it. */
+const threadAddress = (tableName: string, recordId: string, commentId?: string): string =>
+  `/api/tables/${tableName}/records/${encodeURIComponent(recordId)}/comments${commentId === undefined ? '' : `/${encodeURIComponent(commentId)}`}`
+
+/**
+ * Send one write of the thread through the page's write entry point, loaded as
+ * the write starts: the write is named, and once answered every figure of the
+ * thread (its counts) reads again. A refusal rejects, which marks the write
+ * failed; the thread words it itself. Answers the body.
+ */
+async function sendWrite(
+  thread: { readonly tableName: string; readonly recordId: string },
+  address: string,
+  method: string,
+  body?: unknown
+): Promise<unknown> {
+  const { beginWrite, answerOf } = await import('../runtime/apply-write')
+  const write = beginWrite({
+    table: thread.tableName,
+    kind: 'comment',
+    ids: [thread.recordId],
+    quiet: true,
+  })
+  const answer = await answerOf(
+    await fetch(address, {
+      method,
+      credentials: 'include',
+      headers:
+        body === undefined || body instanceof FormData
+          ? write.headers
+          : { ...write.headers, 'Content-Type': 'application/json' },
+      // `undefined` for a delete, which sends no body; a post with files is a form.
+      body: body instanceof FormData ? body : JSON.stringify(body),
+    }).catch(() => undefined)
+  )
+  const ok = await write.settle(answer)
+  // The thread words a refusal itself: the error carries nothing it reads.
+  if (!ok) throw new Error()
+  return answer.body
 }
 
 export async function postComment(input: {
@@ -51,24 +92,32 @@ export async function postComment(input: {
   readonly recordId: string
   readonly content: string
   readonly parentCommentId?: string
+  /** A signed-out guest's name and email, on a table that takes guest comments. */
+  readonly guest?: GuestIdentity
 }): Promise<CommentCreateResponse> {
-  const body =
-    input.parentCommentId !== undefined
-      ? { content: input.content, parentCommentId: input.parentCommentId }
-      : { content: input.content }
-  const response = await fetch(
-    `/api/tables/${input.tableName}/records/${encodeURIComponent(input.recordId)}/comments`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify(body),
-    }
-  )
-  if (!response.ok) {
-    throw new Error(`Failed to post comment (${response.status})`)
+  const body = {
+    content: input.content,
+    ...(input.parentCommentId !== undefined ? { parentCommentId: input.parentCommentId } : {}),
+    ...input.guest,
   }
-  return (await response.json()) as CommentCreateResponse
+  // The files chosen in the server's « Attach files » beside the thread's own box.
+  const picker =
+    input.parentCommentId === undefined
+      ? document.querySelector<HTMLInputElement>(
+          `[data-comment-attach="${CSS.escape(`${input.tableName}/${input.recordId}`)}"] input`
+        )
+      : null
+  const files = [...(picker?.files ?? [])]
+  const form = new FormData()
+  form.set('content', input.content)
+  files.forEach((file) => form.append('files', file))
+  const address = threadAddress(input.tableName, input.recordId)
+  const created = await sendWrite(input, address, 'POST', files.length > 0 ? form : body)
+  if (picker !== null && files.length > 0) {
+    picker.value = ''
+    picker.dispatchEvent(new Event('change'))
+  }
+  return created as CommentCreateResponse
 }
 
 export async function patchComment(input: {
@@ -77,18 +126,8 @@ export async function patchComment(input: {
   readonly commentId: string
   readonly content: string
 }): Promise<void> {
-  const response = await fetch(
-    `/api/tables/${input.tableName}/records/${encodeURIComponent(input.recordId)}/comments/${encodeURIComponent(input.commentId)}`,
-    {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({ content: input.content }),
-    }
-  )
-  if (!response.ok) {
-    throw new Error(`Failed to update comment (${response.status})`)
-  }
+  const address = threadAddress(input.tableName, input.recordId, input.commentId)
+  await sendWrite(input, address, 'PATCH', { content: input.content })
 }
 
 export async function deleteCommentApi(input: {
@@ -96,11 +135,6 @@ export async function deleteCommentApi(input: {
   readonly recordId: string
   readonly commentId: string
 }): Promise<void> {
-  const response = await fetch(
-    `/api/tables/${input.tableName}/records/${encodeURIComponent(input.recordId)}/comments/${encodeURIComponent(input.commentId)}`,
-    { method: 'DELETE', credentials: 'include' }
-  )
-  if (!response.ok) {
-    throw new Error(`Failed to delete comment (${response.status})`)
-  }
+  const address = threadAddress(input.tableName, input.recordId, input.commentId)
+  await sendWrite(input, address, 'DELETE')
 }

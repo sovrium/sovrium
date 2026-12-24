@@ -130,6 +130,7 @@ const loadSpaNav = () => import('./navigation/spa-nav-island')
 const loadTabs = () => import('./disclosure/tabs-island')
 const loadFileUpload = () => import('./file-upload/file-upload-island')
 const loadNumberInput = () => import('./form-controls/number-input-island')
+const loadTimePicker = () => import('./form-controls/time-picker-island')
 const loadInputOtp = () => import('./form-controls/input-otp-island')
 const loadResizable = () => import('./resizable/resizable-island')
 const loadStepper = () => import('./disclosure/stepper-island')
@@ -191,6 +192,8 @@ export const PRIORITY_ISLAND_LOADERS: Readonly<Record<string, IslandLoader>> = {
   'admin-agent-conversations': loadAdminAgentConversations,
   'file-upload': loadFileUpload,
   'number-input': loadNumberInput,
+  // The first gesture is the click on the server's time field, whose list this island opens.
+  'time-picker': loadTimePicker,
   // A code is typed the moment the page shows; the boxes must follow it.
   'input-otp': loadInputOtp,
   'date-picker': loadDatePicker,
@@ -474,6 +477,8 @@ export const ISLANDS: Record<string, React.ComponentType<any>> = {
   // PRIORITY for the same reason as file-upload: the test (or user) typically
   // interacts immediately after `page.goto(...)`.
   'number-input': lazy(loadNumberInput),
+  // Time-picker: the list of allowed times under the server's native time field.
+  'time-picker': lazy(loadTimePicker),
   'input-otp': lazy(loadInputOtp),
   // Date-picker — composes a popover trigger with a react-day-picker
   // calendar grid. Supports `single` / `range` selection modes and
@@ -501,6 +506,9 @@ export const ISLANDS: Record<string, React.ComponentType<any>> = {
   // The reply summary under a conversation turn: opens the record's thread in
   // a sheet. Lazy — the server draws the same summary button until it mounts.
   'reply-thread': lazy(() => import('./comments/comment-reply-sheet-island')),
+  // The player of an `audio` or `video` with `controls`. Not a priority island: until it
+  // mounts, the element keeps the browser's own controls, which the server drew.
+  'media-player': lazy(() => import('./media-player/media-player-island')),
 }
 
 /**

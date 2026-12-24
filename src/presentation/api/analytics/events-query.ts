@@ -20,6 +20,10 @@
 
 import { Effect } from 'effect'
 import { queryEvents } from '@/application/use-cases/analytics/query-events'
+import {
+  EXACT_MATCH_MAX_LENGTH,
+  textParameterRefusal,
+} from '@/domain/models/api/text-parameter-bounds'
 import { analyticsRangeEnd } from '@/domain/models/app/analytics/analytics-range-service'
 import { toEventsResponse } from '@/presentation/api/analytics/events-response'
 import type { AnalyticsProfile } from '@/domain/models/app/analytics/analytics-profile-service'
@@ -64,17 +68,32 @@ interface EventsQuery {
   readonly to: Date | undefined
 }
 
+/** The event type and name the events list matches exactly: each read from its text alone. */
+const EXACT_MATCH_PARAMS = ['event_type', 'event_name'] as const
+
+/** A query refused, naming the parameter, and the limit when it is over one. */
+interface InvalidEventsQuery {
+  readonly _tag: 'invalid'
+  readonly param: 'limit' | 'offset' | (typeof EXACT_MATCH_PARAMS)[number]
+  readonly message: string
+}
+
 /**
  * Parse and validate /api/analytics/events query parameters.
  *
  * Returns either the parsed parameters or a tagged error indicating
  * which parameter failed validation.
  */
-export function parseEventsQuery(
-  c: Context
-): EventsQuery | { readonly _tag: 'invalid'; readonly param: 'limit' | 'offset' } {
+export function parseEventsQuery(c: Context): EventsQuery | InvalidEventsQuery {
   const pagination = validatePagination(c.req.query('limit'), c.req.query('offset'))
-  if (pagination._tag === 'invalid') return pagination
+  if (pagination._tag === 'invalid') {
+    return { ...pagination, message: `Invalid ${pagination.param} parameter` }
+  }
+  const overBound = EXACT_MATCH_PARAMS.flatMap((param) => {
+    const message = textParameterRefusal(param, c.req.query(param), EXACT_MATCH_MAX_LENGTH)
+    return message === undefined ? [] : [{ _tag: 'invalid' as const, param, message }]
+  })[0]
+  if (overBound !== undefined) return overBound
 
   const fromStr = c.req.query('from')
   const toStr = c.req.query('to')

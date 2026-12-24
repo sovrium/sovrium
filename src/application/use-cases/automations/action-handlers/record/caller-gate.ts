@@ -32,6 +32,7 @@ import { SYSTEM_USER_ID } from '@/domain/models/app/auth/guest-session'
 import { SIGNED_OUT_VISITOR_ROLE } from '@/domain/models/app/auth/permission-evaluation'
 import { toGrantingRole } from '@/domain/models/app/auth/roles/granting-role-service'
 import { readonlyFieldWriteMessage } from '@/domain/models/app/tables/computed-field-write-validation'
+import { withoutEngineDateValues } from '@/domain/models/app/tables/engine-date-name-service'
 import {
   ENGINE_WRITE_COLUMNS,
   engineKeptWriteName,
@@ -95,13 +96,24 @@ export const callerMayWrite = (
   const session = starterSessionOf(automation)
   if (session === undefined) return Effect.succeed(false)
   // One identity per table the batch writes to, never one per row.
-  const byTable = Map.groupBy(requests, (request) => request.tableName)
+  const byTable = Map.groupBy(
+    requests.map((request) => withoutEngineDatesOf(app, request)),
+    (request) => request.tableName
+  )
   return Effect.forEach([...byTable], ([tableName, onTable]) =>
     authorizeCallerWrites(app, session, tableName, onTable)
   ).pipe(
     Effect.map((verdicts) => verdicts.every((onTable) => onTable.every(Boolean))),
     Effect.withSpan('automations.caller-may-write')
   )
+}
+
+/** `request` without the values {@link withoutEngineDateValues} leaves unwritten. */
+const withoutEngineDatesOf = (app: App, request: CallerWriteRequest): CallerWriteRequest => {
+  if (request.op === 'delete') return request
+  return request.op === 'create'
+    ? { ...request, fields: withoutEngineDateValues(app.tables, request.tableName, request.fields) }
+    : { ...request, change: withoutEngineDateValues(app.tables, request.tableName, request.change) }
 }
 
 /** Where a record step writes, and the run it writes in. */
@@ -122,7 +134,8 @@ export interface RecordStepTarget {
  * columns: `record/delete` moves a row to the trash, and authorship is stamped.
  *
  * A declared created-at, updated-at or deleted-at field is refused too,
- * whatever its name: the engine stamps those dates.
+ * whatever its name: the engine stamps those dates. A field named after one of
+ * those dates under another type is not judged: its value is not written.
  *
  * Who writes matters only for a field the table declares under such a name or
  * of such a type, so the starter of a run is read then, and only then.
@@ -133,18 +146,17 @@ export const engineKeptPayloadRefusal = (
   write: EngineWrite
 ): Effect.Effect<string | undefined, never, GateRequirements> =>
   Effect.gen(function* () {
-    const bySystem = engineKeptWriteName({ app, tableName, writer: 'system' }, payloads, write)
+    const sent = payloads.map((payload) => withoutEngineDateValues(app.tables, tableName, payload))
+    const bySystem = engineKeptWriteName({ app, tableName, writer: 'system' }, sent, write)
     // A declared date field outside the engine's names, refused to the system,
     // may be one the starter may not use: she is judged herself then too.
     const judgeStarter =
       bySystem === undefined
-        ? namesEngineColumn(payloads)
+        ? namesEngineColumn(sent)
         : !ENGINE_WRITE_COLUMNS.has(bySystem.toLowerCase())
     const writer = judgeStarter ? yield* engineNameWriterOf(app, automation, tableName) : 'system'
     const attempted =
-      writer === 'system'
-        ? bySystem
-        : engineKeptWriteName({ app, tableName, writer }, payloads, write)
+      writer === 'system' ? bySystem : engineKeptWriteName({ app, tableName, writer }, sent, write)
     return attempted === undefined ? undefined : readonlyFieldWriteMessage(attempted)
   }).pipe(Effect.withSpan('automations.engine-kept-payload-refusal'))
 

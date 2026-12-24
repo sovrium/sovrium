@@ -36,6 +36,11 @@ import {
   pinTurnRecordReader,
   type TurnRecordReader,
 } from '@/application/use-cases/agents/chat-turn/turn-record-reader'
+import { computerReachOf } from '@/application/use-cases/agents/computer-reach'
+import {
+  agentOfferedUnder,
+  type ComputerReach,
+} from '@/domain/models/app/agents/computer-agent-service'
 import { logError } from '@/infrastructure/logging/logger'
 import { agentCallRefusalResponse } from '@/presentation/api/runtime/agent-call-refusal'
 import { errorBody } from '@/presentation/api/runtime/auth-helpers'
@@ -169,12 +174,14 @@ interface ChatTurnSpecOptions {
 
 /**
  * The tools a chat turn offers its model: its table lookups and browser tool,
- * then a declared agent's actions, each naming only the tables it reaches.
+ * then a declared agent's actions, each naming only the tables it reaches, its
+ * computer tools only where they can act.
  */
 const turnToolDefinitions = (
   input: ChatTurnInput,
   tables: ReadonlyArray<ToolCallTable>,
-  agent: Agent | undefined
+  agent: Agent | undefined,
+  reach: ComputerReach
 ): ReadonlyArray<ChatToolDefinition> => {
   const toolDefs = tables.map((table) => ({ name: table.name, columns: table.readableColumns }))
   const listed = new Set(tables.map((table) => table.name))
@@ -182,7 +189,7 @@ const turnToolDefinitions = (
     ...buildTurnTools(toolDefs, input.app, input.agent),
     ...(agent === undefined
       ? []
-      : agentActionToolsFor(agent, input.app, turnCaller(input), listed)),
+      : agentActionToolsFor(agentOfferedUnder(agent, reach), input.app, turnCaller(input), listed)),
   ]
 }
 
@@ -254,7 +261,7 @@ export const chatTurnSpec = (input: ChatTurnInput, options: ChatTurnSpecOptions)
           content: questionContent(input.message, input.parts, options.carried ?? []),
         },
       ],
-      toolDefinitions: turnToolDefinitions(input, tables, agent),
+      toolDefinitions: turnToolDefinitions(input, tables, agent, computerReachOf(env)),
       // `AI_CHAT_MAX_TOOL_ITERATIONS` counts tool ROUNDS; the runtime counts
       // model calls, one more than the rounds they bracket.
       maxSteps: resolveMaxToolIterations(env) + 1,

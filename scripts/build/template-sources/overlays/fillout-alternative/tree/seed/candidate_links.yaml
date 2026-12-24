@@ -1,0 +1,46 @@
+# The links already mailed in the demo story: a reference request for each
+# candidate at or past Reference check, and an offer for each at or past
+# Offer. Each row's id is the key its link carries (/forms/reference?token=<id>),
+# drawn at random by the server when the row is seeded, as for a link the app
+# mails. The hiring team reads the keys in the candidate_links table.
+records:
+  - key: l01 # Ibrahim Kone, reference
+    fields:
+      candidate: '@candidates.c05'
+      form: reference
+      sent_at: '{{today-6d 10:00}}'
+  - key: l02 # Grace Mensah, reference
+    fields:
+      candidate: '@candidates.c11'
+      form: reference
+      sent_at: '{{today-5d 10:00}}'
+  - key: l03 # Tomás Ferreira, reference
+    fields:
+      candidate: '@candidates.c02'
+      form: reference
+      sent_at: '{{today-12d 10:00}}'
+  - key: l04 # Tomás Ferreira, offer-acceptance
+    fields:
+      candidate: '@candidates.c02'
+      form: offer-acceptance
+      sent_at: '{{today-3d 10:00}}'
+  - key: l05 # Mateo Rossi, reference
+    fields:
+      candidate: '@candidates.c07'
+      form: reference
+      sent_at: '{{today-20d 10:00}}'
+  - key: l06 # Mateo Rossi, offer-acceptance
+    fields:
+      candidate: '@candidates.c07'
+      form: offer-acceptance
+      sent_at: '{{today-14d 10:00}}'
+  - key: l07 # Yuki Tanaka, reference
+    fields:
+      candidate: '@candidates.c08'
+      form: reference
+      sent_at: '{{today-19d 10:00}}'
+  - key: l08 # Yuki Tanaka, offer-acceptance
+    fields:
+      candidate: '@candidates.c08'
+      form: offer-acceptance
+      sent_at: '{{today-13d 10:00}}'

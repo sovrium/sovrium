@@ -49,7 +49,7 @@ type Question = CanonicalForm['questions'][number]
 type Rule = CanonicalForm['rules'][number]
 
 const SECTION_JUMPS =
-  'Google Forms does not expose a section\'s "after this section, go to" setting: the sections are imported in document order, so a respondent who finished one section goes on to the next. Check each section of the original form and add a goToWhen to the step where it jumped elsewhere.'
+  'Google Forms\' API does not return a section\'s "after this section, go to" setting: the sections are imported in document order, so a respondent who finished one section goes on to the next. Check each section of the original form and add a goToWhen to the step where it jumped elsewhere.'
 
 const QUIZ_GRADING =
   'Quiz grading has no Sovrium equivalent: the correct answers, points and feedback are not imported. Each response keeps its total score in the total_score column.'

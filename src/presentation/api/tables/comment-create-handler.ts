@@ -8,12 +8,12 @@
 import { Effect } from 'effect'
 import { InProcessDepths } from '@/application/ports/services/app-self-dispatch'
 import { triggerCommentEventAutomations } from '@/application/use-cases/automations/trigger-comment-event'
+import { removeStoredCommentFiles } from '@/application/use-cases/tables/comment-attachment-programs'
 import { resolvePriorGuestApproval } from '@/application/use-cases/tables/comment-create-programs'
 import {
   NestedCommentReplyError,
   postCommentProgram,
 } from '@/application/use-cases/tables/comment-post-programs'
-import { authorizeComment } from '@/application/use-cases/tables/permissions/authorize-record-verbs'
 import { refuseCommentLoop } from '@/application/use-cases/tables/record-event-loop-gate'
 import { ApiErrorCode } from '@/domain/models/api/error'
 import {
@@ -36,6 +36,13 @@ import {
   toErrorResponse,
 } from '@/presentation/api/runtime/run-effect'
 import {
+  attachmentsField,
+  refuseCommentFiles,
+  storeCommentPostFiles,
+  storedAttachmentsOf,
+} from './comment-attachment-responses'
+import { createdCommentBody } from './comment-content-html'
+import {
   combineModerationVerdicts,
   isHoneypotEnabled,
   judgeCreateCommentBody,
@@ -43,15 +50,11 @@ import {
   type CreateCommentBody,
   type CombinedModerationStatus,
 } from './comment-create-body'
-import {
-  callerRolesOnTable,
-  checkCommentReadGate,
-  notFoundResponse,
-} from './comment-handler-shared'
+import { checkCommentReadGate } from './comment-handler-shared'
+import { readCommentPost, resolveCommentableTable } from './comment-post-body'
 import { applyRateLimit, classifySpam } from './comment-spam-guards'
 import { handleRouteError } from './error-handlers'
 import { isAuthorizationError } from './error-helpers'
-import { shareGrants } from './record-share-grant'
 import type { App } from '@/domain/models/app'
 import type { CommentSpamStatus } from '@/domain/models/app/tables/comment-spam-classification'
 import type { Context } from 'hono'
@@ -115,6 +118,8 @@ type CreateCommentGate =
        * for the precedence rules.
        */
       readonly combinedStatus: CombinedModerationStatus
+      /** The files the post carries, judged and stored only once the gate admits it. */
+      readonly files: readonly File[]
     }
   | { readonly ok: false; readonly response: Response }
 
@@ -126,34 +131,6 @@ type CreateCommentGate =
  */
 function readModerationConfig(table: NonNullable<App['tables']>[number]): CommentModerationConfig {
   return (table.comments ?? {}) as CommentModerationConfig
-}
-
-/**
- * Resolve the bound table for a comment CREATE and map the comment verdict
- * (`authorizeComment`: the read, then the comment, table-level grant). Returns
- * the table on success, or a 404 response.
- *
- * comment-ability follows `permissions.comment`, not read. A table
- * with an explicit `permissions` block but neither a `comment` grant nor a
- * `comments` block is non-commentable (a "post-it" such as Partner's pains);
- * a role that can read but is not in the `comment` grant is denied. Both denials
- * (and a missing table) collapse to 404 (S1 anti-enumeration — a non-commentable
- * surface must not be discoverable via the comment endpoint).
- *
- * BOTH gates are group-aware. A bare role can never match a `group:<name>`
- * entry, so widening only the read half would leave a group-granted caller
- * denied by the comment half — invisibly, since both denials render the same
- * 404.
- */
-const resolveCommentableTable = (c: Context, app: App, tableName: string) => {
-  const table = app.tables?.find((t) => t.name === tableName)
-  if (!table) return Effect.succeed(notFoundResponse(c))
-  const recordId = c.req.param('recordId') ?? ''
-  if (shareGrants(c, { tableName, recordId }, 'comment')) return Effect.succeed(table)
-  return Effect.map(callerRolesOnTable(c, table), (effectiveRoles) => {
-    const verdict = authorizeComment(table, { effectiveRoles, allTables: app })
-    return verdict._tag === 'Allowed' ? table : notFoundResponse(c)
-  })
 }
 
 /**
@@ -193,9 +170,8 @@ const refusedGate = (response: Response): CreateCommentGate => ({ ok: false, res
 const checkCreateCommentGate = (c: Context, app: App) =>
   Effect.gen(function* () {
     const { tableName, tableId, session } = getTableContext(c)
-    const tableOrResponse = yield* resolveCommentableTable(c, app, tableName)
-    if (tableOrResponse instanceof Response) return refusedGate(tableOrResponse)
-    const table = tableOrResponse
+    const table = yield* resolveCommentableTable(c, app, tableName)
+    if (table instanceof Response) return refusedGate(table)
 
     // Runs BEFORE body parse so unauthenticated bots can't probe the moderation
     // pipeline by sending malformed bodies.
@@ -209,8 +185,11 @@ const checkCreateCommentGate = (c: Context, app: App) =>
       (yield* checkCommentReadGate(c, app, table, c.req.param('recordId')!))
     if (refusal !== undefined) return refusedGate(refusal)
 
-    // effect-promise: total -- a body that is not JSON is caught here and read as none.
-    const body: unknown = yield* Effect.promise(() => c.req.json().catch(() => undefined))
+    // A signed-in writer's files are streamed and spooled; anyone else's post
+    // was held to the API's body limit (`commentPostBodyLimit`), read whole.
+    const post = yield* readCommentPost(c, isAuthenticated)
+    if (post instanceof Response) return refusedGate(post)
+    const { body, files } = post
 
     // PG-02 honeypot: bots that auto-fill every input give themselves away via
     // the hidden field. Silently 200 the submission BEFORE attempting validation
@@ -228,7 +207,9 @@ const checkCreateCommentGate = (c: Context, app: App) =>
     // privacy contract. Runs AFTER honeypot (a tripped honeypot must not
     // consume a rate-limit slot) and BEFORE body validation so spammers
     // sending deliberately-malformed bodies still get gated.
-    const rateLimitResponse = applyRateLimit({ c, table })
+    // A guest attaches nothing, and a comment carries at most ten files.
+    const rateLimitResponse =
+      applyRateLimit({ c, table }) ?? refuseCommentFiles(c, files, isAuthenticated)
     if (rateLimitResponse !== undefined) return refusedGate(rateLimitResponse)
 
     const validated = judgeCreateCommentBody(c, body)
@@ -250,7 +231,10 @@ const checkCreateCommentGate = (c: Context, app: App) =>
       priorApprovedCommentExists,
     })
 
-    const admitted: CreateCommentGate = { ok: true, table, validated, spamStatus, combinedStatus }
+    const admitted: CreateCommentGate = {
+      ...{ ok: true, table, validated },
+      ...{ spamStatus, combinedStatus, files },
+    }
     return admitted
   })
 
@@ -301,18 +285,19 @@ const createCommentResponse = (c: Context, app: App) =>
     const loop = yield* Effect.result(refuseCommentLoop(app, table.name))
     if (loop._tag === 'Failure') return toErrorResponse(c, loop.failure)
     const depths = yield* InProcessDepths
+    const stored = yield* storeCommentPostFiles(c, session.userId, gate.files)
+    if (stored instanceof Response) return stored
+    const thread = { tableName: table.name, recordId: c.req.param('recordId')! }
 
-    // Every verdict — `'approved'`, `'pending'`, `'rejected'` — takes this one
-    // path and is stored, so a moderated comment is a durable row the moderation
-    // queue can act on; the response `status` is read back off the stored row,
-    // so a caller never receives an id for a comment that does not exist.
-    // Failures are failures ([[handleCommentError]]).
+    // Every verdict takes this one path and is stored (the moderation queue acts
+    // on the row); the answer's `status` is read back off the stored row.
     const result = yield* Effect.result(
       postCommentProgram({
         app,
         table,
         tableId,
-        recordId: c.req.param('recordId')!,
+        recordId: thread.recordId,
+        attachments: stored,
         content: validated.content,
         parentCommentId: validated.parentCommentId,
         mentions: validated.mentions,
@@ -327,7 +312,12 @@ const createCommentResponse = (c: Context, app: App) =>
             ...{ ...event, app },
             ...(depths === undefined ? {} : { depth: depths.recordEventDepth + 1 }),
           }),
-      })
+      }).pipe(
+        // Every failure the program answers precedes the save (the reply's parent,
+        // the record, the insert); a step after it is logged, never a failure.
+        // So the files go only when nothing was written.
+        Effect.tapError(() => removeStoredCommentFiles(stored.map((file) => file.storageKey)))
+      )
     )
     if (result._tag === 'Failure') return handleCommentError(c, result.failure)
 
@@ -337,7 +327,10 @@ const createCommentResponse = (c: Context, app: App) =>
     return shapedJson(
       c,
       {
-        comment: { ...comment, mentions: mentioned.mentions },
+        comment: {
+          ...createdCommentBody(app, comment, mentioned.mentions),
+          ...attachmentsField(storedAttachmentsOf(thread, comment.id, stored)),
+        },
         status: comment.status,
       },
       createCommentResponseSchema,

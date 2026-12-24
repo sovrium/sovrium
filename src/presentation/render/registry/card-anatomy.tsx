@@ -6,6 +6,7 @@
  */
 
 import { resolveTranslationTokensDeep } from '@/domain/models/app/languages/translation-resolver'
+import { holdsControls } from '@/domain/models/app/pages/linked-box-controls-validation'
 import {
   CARD_SLOT_ATTRIBUTES,
   computeCardActionClasses,
@@ -18,7 +19,8 @@ import {
 } from '../../design/card-default-classes'
 import * as Renderers from '../elements'
 import { splitSlots } from '../elements/slot-children'
-import { mergePrestyle } from './interactive-prestyle-builders'
+import { clickAttributes, clickLinkOf, linkAttributes, type ClickLink } from './click-link-href'
+import { mergeCardSurface } from './interactive-prestyle-builders'
 import type { ComponentDispatchConfig } from './component-dispatch-config'
 import type { ComponentOfType } from '@/domain/models/app/pages/components'
 import type { ReactElement } from 'react'
@@ -44,11 +46,34 @@ const textReader =
       : undefined
 
 /**
+ * How a card whose click leads somewhere is linked: as one link (its root is
+ * the `<a>`), or, when it holds controls of its own, by its title (the `<a>`)
+ * and by the page's click enhancer on a click outside its controls
+ * (`clickAttributes`), which is all an untitled one has.
+ */
+const linkingOf = (
+  link: ClickLink | undefined,
+  component: unknown,
+  title: string | undefined
+): {
+  readonly type: 'a' | 'div'
+  readonly attributes: Readonly<Record<string, string>>
+  readonly title: ReactElement | string | undefined
+} => {
+  if (link === undefined) return { type: 'div', attributes: {}, title }
+  if (!holdsControls(component)) return { type: 'a', attributes: linkAttributes(link), title }
+  if (title === undefined) return { type: 'div', attributes: clickAttributes(link), title }
+  const titleLink = <a {...linkAttributes(link)}>{title}</a>
+  return { type: 'div', attributes: clickAttributes(link), title: titleLink }
+}
+
+/**
  * The ordinary card: shadcn/ui's Card. A card declaring a `title`, a
  * `description`, an `action` or a `footer` is laid out on shadcn's anatomy —
  * a header (title, description, and the action on the title row), the body in
  * `card-content`, then the footer. A card declaring none keeps its children
- * directly inside it, inset by the root.
+ * directly inside it, inset by the root. A card whose click leads somewhere is
+ * a link there ({@link linkingOf}).
  */
 export function renderCardAnatomy(context: ComponentDispatchConfig<'card'>): ReactElement {
   const { elementPropsWithSpacing, content, renderedChildren, interactions, component } = context
@@ -56,20 +81,21 @@ export function renderCardAnatomy(context: ComponentDispatchConfig<'card'>): Rea
   const text = textReader(source, context)
   const authorClassName = elementPropsWithSpacing['className'] as string | undefined
   const size = source.size === 'sm' ? 'sm' : 'default'
-  const title = text('title')
   const description = text('description')
   const slots = splitSlots('card', component, renderedChildren)
+  const linking = linkingOf(clickLinkOf({ interactions }), component, text('title'))
+  const { type, title } = linking
   const sliced = [title, description, slots['action']?.[0], slots['footer']?.[0]].some(
     (filled) => filled !== undefined
   )
-  const attributes = { ...CARD_SLOT_ATTRIBUTES, 'data-size': size }
+  const attributes = { ...CARD_SLOT_ATTRIBUTES, 'data-size': size, ...linking.attributes }
   if (!sliced) {
     return Renderers.renderHTMLElement({
-      type: 'div',
+      type,
       props: {
         ...elementPropsWithSpacing,
         ...attributes,
-        className: mergePrestyle(computeCardClasses(), authorClassName),
+        className: mergeCardSurface(computeCardClasses(), authorClassName),
       },
       content: content,
       children: renderedChildren,
@@ -87,11 +113,11 @@ export function renderCardAnatomy(context: ComponentDispatchConfig<'card'>): Rea
   )
   const body = content ?? slots['$children']
   return Renderers.renderHTMLElement({
-    type: 'div',
+    type,
     props: {
       ...elementPropsWithSpacing,
       ...attributes,
-      className: mergePrestyle(computeCardClasses({ sliced: true }), authorClassName),
+      className: mergeCardSurface(computeCardClasses({ sliced: true }), authorClassName),
     },
     content: undefined,
     children: [

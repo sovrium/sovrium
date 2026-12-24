@@ -167,6 +167,8 @@ export interface GroupPartition {
   /** Ancestor values, outermost first, ending in this partition's own. */
   readonly path: readonly string[]
   readonly count: number
+  /** Over a relationship or a user field: what the group's records print for its value. */
+  readonly label?: string
   /** Present only when the request also carried `?aggregate=`. */
   readonly aggregations?: AggregationOutput
 }

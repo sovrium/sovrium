@@ -5,380 +5,242 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { useCallback, useState } from 'react'
-import {
-  computeFilterBarOptionClasses,
-  FILTER_BAR_APPLY_CLASSES,
-  FILTER_BAR_BUILDER_ROW_CLASSES,
-  FILTER_BAR_VALUE_CONTROL_CLASSES,
-} from '@/presentation/design/filter-bar-default-classes'
-import {
-  betweenEnds,
-  kindOf,
-  labelOf,
-  operatorLabel,
-  operatorsFor,
-  WITHIN_WINDOWS,
-  withinLabel,
-} from '@/presentation/design/filter-expression'
-import type {
-  FilterBarCondition,
-  FilterBarField,
-  FilterFieldKind,
-} from '@/presentation/design/filter-expression'
-import type { ReactElement } from 'react'
-
-/** The builder's words in the page language (`filterBar.*`); absent on an English page. */
-type Strings = Readonly<Record<string, string>> | undefined
-
-interface ConditionBuilderProps {
-  readonly fields: readonly FilterBarField[]
-  readonly strings?: Strings
-  readonly onApply: (condition: FilterBarCondition) => void
-}
-
-/** The draft a reader is assembling: a field, an operator over it, and a value. */
-interface Draft {
-  readonly field?: FilterBarField
-  readonly operator?: string
-  readonly value: string
-}
-
-/** The draft and its four edits — the field, the operator, the value, and applying it. */
-function useDraft(onApply: (condition: FilterBarCondition) => void) {
-  const [draft, setDraft] = useState<Draft>({ value: '' })
-
-  const chooseField = useCallback((field: FilterBarField) => {
-    // The first operator of the field's kind is pre-selected so a reader who
-    // only names a column and a value can apply; picking one explicitly still
-    // overrides it. Leaving it unset would make the commonest condition — `is`
-    // — cost one more click than any other.
-    setDraft({ field, operator: operatorsFor(field)[0], value: '' })
-  }, [])
-
-  const chooseOperator = useCallback((operator: string) => {
-    // A `between` holds two ends, a `within` a window, any other operator one
-    // value, so switching between the shapes starts the value again.
-    setDraft((previous) => ({
-      ...previous,
-      operator,
-      value: valueShape(operator) === valueShape(previous.operator) ? previous.value : '',
-    }))
-  }, [])
-
-  const changeValue = useCallback((value: string) => {
-    setDraft((previous) => ({ ...previous, value }))
-  }, [])
-
-  const apply = useCallback(() => {
-    const { field, operator, value } = draft
-    if (!field || operator === undefined || !isComplete(operator, value)) return
-    onApply({ field: field.name, operator, value })
-    setDraft({ value: '' })
-  }, [draft, onApply])
-
-  return { draft, chooseField, chooseOperator, changeValue, apply }
-}
+import { ValueControl } from './filter-row-value'
+import type { FilterRowDraft } from './filter-rows'
+import type { ReactElement, RefObject } from 'react'
 
 /**
- * The three rows of the add-condition builder, drawn in the add control's
- * popover.
+ * One condition's row of the rows panel: a group named « Condition N » holding
+ * a Field select (the fields the server offers this reader), an Operator select
+ * (the operators of that field's kind, the server's closed list), the value
+ * control the kind takes, and « Remove condition ». From the second row on it
+ * opens with the « and / or » of the whole set: the second row carries the
+ * choice, later rows read the chosen word.
  *
- * FIELDS stay on screen after one is chosen, rather than being replaced by the
- * operator row. A wizard reads better on paper and is worse to use: picking the
- * wrong column is the commonest mis-click, and a wizard makes correcting it a
- * back-step where this makes it another click on a row already in front of the
- * reader.
+ * Part of the panel's lazy chunk, so it imports nothing the bar's own chunk
+ * holds: the words, the offered fields and the classes arrive as props, and
+ * the only module it shares with the bar is a type.
  *
- * The field row offers exactly the fields the island is given: the declared
- * `fields`, or those the server derived from `fieldsFrom` — the table's
- * declared fields the reader may read, never its `id` or the engine's own
- * system columns, which are not things a reader filters on.
+ * A complete row applies at once: a choice in a select applies it, and a typed
+ * value applies on Enter or when the reader leaves the box, never at each
+ * keystroke, so the subscribers read once per condition she means.
  */
-export function ConditionBuilder({
-  fields,
-  strings,
-  onApply,
-}: ConditionBuilderProps): ReactElement {
-  const { draft, chooseField, chooseOperator, changeValue, apply } = useDraft(onApply)
 
+/** An operator as the row offers it: its token and its words. */
+export interface OfferedOperator {
+  readonly value: string
+  readonly label: string
+}
+
+/** A field as the row offers it, its operators worded in the page language. */
+export interface OfferedField {
+  readonly name: string
+  readonly label: string
+  readonly kind: 'text' | 'number' | 'date' | 'select'
+  readonly options?: readonly { readonly value: string; readonly label?: string }[]
+  readonly operators: readonly OfferedOperator[]
+}
+
+/** The panel's words in the page language. */
+export interface RowWords {
+  readonly condition: string
+  readonly field: string
+  readonly operator: string
+  readonly value: string
+  readonly removeCondition: string
+  readonly combine: string
+  readonly and: string
+  readonly or: string
+  readonly from: string
+  readonly to: string
+  readonly addCondition: string
+  readonly reset: string
+}
+
+/** The panel's classes, resolved by the bar. */
+export interface RowClasses {
+  readonly rows: string
+  readonly row: string
+  readonly lead: string
+  readonly combine: string
+  readonly control: string
+  readonly remove: string
+  readonly addRow: string
+  readonly reset: string
+  readonly footer: string
+}
+
+/** What a row changes, by its id. */
+export interface RowEdits {
+  readonly onChooseField: (id: number, name: string) => void
+  readonly onChooseOperator: (id: number, operator: string) => void
+  readonly onCommitValue: (id: number, value: string) => void
+  readonly onRemoveRow: (id: number) => void
+  readonly onCombinator: (combinator: 'and' | 'or') => void
+}
+
+interface FilterRowProps extends RowEdits {
+  readonly row: FilterRowDraft
+  readonly index: number
+  readonly combinator: 'and' | 'or'
+  readonly fields: readonly OfferedField[]
+  readonly windows: readonly OfferedOperator[]
+  readonly words: RowWords
+  readonly classes: RowClasses
+  readonly fieldRef?: RefObject<HTMLSelectElement | null>
+}
+
+/** The cross of « Remove condition »: lucide's `x`. */
+function CrossGlyph(): ReactElement {
   return (
-    <div className="flex flex-col gap-2">
-      <FieldRow
-        fields={fields}
-        selected={draft.field}
-        onChoose={chooseField}
-      />
-      {draft.field && (
-        <OperatorRow
-          field={draft.field}
-          selected={draft.operator}
-          strings={strings}
-          onChoose={chooseOperator}
-        />
-      )}
-      {draft.field && draft.operator === 'between' && (
-        <RangeControl
-          value={draft.value}
-          strings={strings}
-          onChange={changeValue}
-        />
-      )}
-      {draft.field && draft.operator === 'within' && (
-        <WithinControl
-          value={draft.value}
-          strings={strings}
-          onChange={changeValue}
-        />
-      )}
-      {draft.field && valueShape(draft.operator) === 'one' && (
-        <ValueControl
-          field={draft.field}
-          value={draft.value}
-          strings={strings}
-          onChange={changeValue}
-        />
-      )}
-      <button
-        type="button"
-        onClick={apply}
-        data-slot="button"
-        data-variant="default"
-        data-size="sm"
-        className={FILTER_BAR_APPLY_CLASSES}
-      >
-        {strings?.['filterBar.apply'] ?? 'Apply'}
-      </button>
-    </div>
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="size-3.5"
+    >
+      <path d="M18 6 6 18" />
+      <path d="m6 6 12 12" />
+    </svg>
   )
 }
 
-/** The shape of value an operator holds: two ends, a relative window, or one value. */
-const valueShape = (operator: string | undefined): string =>
-  operator === 'between' || operator === 'within' ? operator : 'one'
-
-/** A value a condition can be applied with: both ends for `between`, anything else non-empty. */
-function isComplete(operator: string, value: string): boolean {
-  if (operator !== 'between') return value !== ''
-  const [from, to] = betweenEnds(value)
-  return from !== '' && to !== ''
-}
-
-/**
- * The two ends of a `between`, named From and To. Held as one `from,to` value
- * so the draft keeps one shape whatever the operator.
- */
-function RangeControl({
-  value,
-  strings,
-  onChange,
-}: {
-  readonly value: string
-  readonly strings: Strings
-  readonly onChange: (value: string) => void
-}): ReactElement {
-  const [from, to] = betweenEnds(value)
-  return (
-    <span className={FILTER_BAR_BUILDER_ROW_CLASSES}>
-      <input
-        type="text"
-        aria-label={strings?.['filterBar.from'] ?? 'From'}
-        value={from}
-        onChange={(event) => onChange(`${event.target.value},${to}`)}
-        className={FILTER_BAR_VALUE_CONTROL_CLASSES}
-      />
-      <input
-        type="text"
-        aria-label={strings?.['filterBar.to'] ?? 'To'}
-        value={to}
-        onChange={(event) => onChange(`${from},${event.target.value}`)}
-        className={FILTER_BAR_VALUE_CONTROL_CLASSES}
-      />
-    </span>
-  )
-}
-
-/** The relative windows of a `within`, as one choice. */
-function WithinControl({
-  value,
-  strings,
-  onChange,
-}: {
-  readonly value: string
-  readonly strings: Strings
-  readonly onChange: (value: string) => void
-}): ReactElement {
+/** The row's lead: nothing on the first row, the choice on the second, its word after. */
+function Lead({
+  index,
+  combinator,
+  words,
+  classes,
+  onCombinator,
+}: Pick<
+  FilterRowProps,
+  'index' | 'combinator' | 'words' | 'classes' | 'onCombinator'
+>): ReactElement {
+  if (index === 0) return <span className={classes.lead} />
+  if (index > 1) return <span className={classes.lead}>{words[combinator]}</span>
   return (
     <select
-      data-filter-value-input
-      aria-label={strings?.['filterBar.operator.within'] ?? 'is within'}
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-      className={FILTER_BAR_VALUE_CONTROL_CLASSES}
+      data-filter-combinator
+      aria-label={words.combine}
+      value={combinator}
+      onChange={(event) => onCombinator(event.target.value === 'or' ? 'or' : 'and')}
+      className={classes.combine}
+    >
+      <option value="and">{words.and}</option>
+      <option value="or">{words.or}</option>
+    </select>
+  )
+}
+
+/** The row's Field select: the offered fields, by their label. */
+function FieldSelect({
+  row,
+  fields,
+  words,
+  classes,
+  fieldRef,
+  onChooseField,
+}: Pick<
+  FilterRowProps,
+  'row' | 'fields' | 'words' | 'classes' | 'fieldRef' | 'onChooseField'
+>): ReactElement {
+  return (
+    <select
+      ref={fieldRef}
+      data-filter-field-select
+      aria-label={words.field}
+      value={row.field ?? ''}
+      onChange={(event) => onChooseField(row.id, event.target.value)}
+      className={classes.control}
     >
       <option value="">—</option>
-      {Object.keys(WITHIN_WINDOWS).map((window) => (
+      {fields.map((offered) => (
         <option
-          key={window}
-          value={window}
+          key={offered.name}
+          value={offered.name}
+          data-filter-field-option={offered.name}
         >
-          {withinLabel(window, strings)}
+          {offered.label}
         </option>
       ))}
     </select>
   )
 }
 
-interface FieldRowProps {
-  readonly fields: readonly FilterBarField[]
-  readonly selected: FilterBarField | undefined
-  readonly onChoose: (field: FilterBarField) => void
-}
-
-function FieldRow({ fields, selected, onChoose }: FieldRowProps): ReactElement {
-  return (
-    <span className={FILTER_BAR_BUILDER_ROW_CLASSES}>
-      {fields.map((field) => (
-        <FieldOption
-          key={field.name}
-          field={field}
-          active={selected?.name === field.name}
-          onChoose={onChoose}
-        />
-      ))}
-    </span>
-  )
-}
-
-function FieldOption({
+/** The row's Operator select: its field's operators, none before a field is chosen. */
+function OperatorSelect({
+  row,
   field,
-  active,
-  onChoose,
-}: {
-  readonly field: FilterBarField
-  readonly active: boolean
-  readonly onChoose: (field: FilterBarField) => void
+  words,
+  classes,
+  onChooseOperator,
+}: Pick<FilterRowProps, 'row' | 'words' | 'classes' | 'onChooseOperator'> & {
+  readonly field: OfferedField | undefined
 }): ReactElement {
-  const handleClick = useCallback(() => onChoose(field), [field, onChoose])
   return (
-    <button
-      type="button"
-      data-filter-field-option={field.name}
-      aria-pressed={active ? 'true' : 'false'}
-      onClick={handleClick}
-      className={computeFilterBarOptionClasses({ active, strong: true })}
+    <select
+      data-filter-operator-select
+      aria-label={words.operator}
+      value={row.operator ?? ''}
+      disabled={field === undefined}
+      onChange={(event) => onChooseOperator(row.id, event.target.value)}
+      className={classes.control}
     >
-      {labelOf(field, field.name)}
-    </button>
-  )
-}
-
-interface OperatorRowProps {
-  readonly field: FilterBarField
-  readonly selected: string | undefined
-  readonly strings: Strings
-  readonly onChoose: (operator: string) => void
-}
-
-function OperatorRow({ field, selected, strings, onChoose }: OperatorRowProps): ReactElement {
-  const kind = kindOf(field)
-  return (
-    <span className={FILTER_BAR_BUILDER_ROW_CLASSES}>
-      {operatorsFor(field).map((operator) => (
-        <OperatorOption
-          key={operator}
-          operator={operator}
-          kind={kind}
-          active={selected === operator}
-          strings={strings}
-          onChoose={onChoose}
-        />
+      {field === undefined && <option value="">—</option>}
+      {field?.operators.map((operator) => (
+        <option
+          key={operator.value}
+          value={operator.value}
+          data-filter-operator-option={operator.value}
+        >
+          {operator.label}
+        </option>
       ))}
-    </span>
+    </select>
   )
 }
 
-function OperatorOption({
-  operator,
-  kind,
-  active,
-  strings,
-  onChoose,
-}: {
-  readonly operator: string
-  readonly kind: FilterFieldKind
-  readonly active: boolean
-  readonly strings: Strings
-  readonly onChoose: (operator: string) => void
-}): ReactElement {
-  const handleClick = useCallback(() => onChoose(operator), [operator, onChoose])
+/** One condition's row. */
+export function FilterRow(props: FilterRowProps): ReactElement {
+  const { row, index, fields, words, classes } = props
+  const field = fields.find((candidate) => candidate.name === row.field)
   return (
-    <button
-      type="button"
-      data-filter-operator-option={operator}
-      aria-pressed={active ? 'true' : 'false'}
-      onClick={handleClick}
-      className={computeFilterBarOptionClasses({ active })}
+    <div
+      role="group"
+      aria-label={words.condition.replace('{n}', () => String(index + 1))}
+      data-filter-row
+      data-slot="filter-bar-row"
+      className={classes.row}
     >
-      {operatorLabel(operator, kind, strings)}
-    </button>
-  )
-}
-
-interface ValueControlProps {
-  readonly field: FilterBarField
-  readonly value: string
-  readonly strings: Strings
-  readonly onChange: (value: string) => void
-}
-
-/**
- * The value control, chosen from the field's kind.
- *
- * A `select` field with declared choices gets a `<select>`: its values are a
- * closed set the author already wrote down, and a free-text box over them
- * invites a typo that filters to nothing with no way to tell. Every other kind
- * gets a text box — including `number`, whose value is coerced when the
- * expression is built rather than by the control.
- */
-function ValueControl({ field, value, strings, onChange }: ValueControlProps): ReactElement {
-  const handleChange = useCallback(
-    (event: { readonly target: { readonly value: string } }) => onChange(event.target.value),
-    [onChange]
-  )
-  const { options } = field
-  const valueName = (strings?.['filterBar.value'] ?? '{field} value').replace('{field}', () =>
-    labelOf(field, field.name)
-  )
-  if (kindOf(field) === 'select' && options !== undefined && options.length > 0) {
-    return (
-      <select
-        data-filter-value-input
-        aria-label={valueName}
-        value={value}
-        onChange={handleChange}
-        className={FILTER_BAR_VALUE_CONTROL_CLASSES}
+      <Lead {...props} />
+      <FieldSelect {...props} />
+      <OperatorSelect
+        {...props}
+        field={field}
+      />
+      {field !== undefined && (
+        <ValueControl
+          // A new field or operator starts the value again, its typed draft too.
+          key={`${field.name}:${row.operator ?? ''}`}
+          {...props}
+          field={field}
+        />
+      )}
+      <button
+        type="button"
+        aria-label={words.removeCondition}
+        data-slot="button"
+        data-variant="ghost"
+        onClick={() => props.onRemoveRow(row.id)}
+        className={classes.remove}
       >
-        <option value="">—</option>
-        {options.map((option) => (
-          <option
-            key={option.value}
-            value={option.value}
-          >
-            {option.label ?? option.value}
-          </option>
-        ))}
-      </select>
-    )
-  }
-  return (
-    <input
-      type="text"
-      data-filter-value-input
-      aria-label={valueName}
-      value={value}
-      onChange={handleChange}
-      className={FILTER_BAR_VALUE_CONTROL_CLASSES}
-    />
+        <CrossGlyph />
+      </button>
+    </div>
   )
 }

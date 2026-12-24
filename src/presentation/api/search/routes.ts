@@ -11,6 +11,7 @@ import { getUserAccessRoles, getUserGroups } from '@/application/use-cases/table
 import { getUserRole } from '@/application/use-cases/tables/user-role'
 import { decodeOrThrow } from '@/domain/kernel/config-parsing/decode'
 import { commandSearchResponseSchema } from '@/domain/models/api/search'
+import { SEARCH_TERM_MAX_LENGTH } from '@/domain/models/api/search-term'
 import { tableLabelsFor } from '@/domain/models/app/auth/readable-name-service'
 import { resolveTranslationPattern } from '@/domain/models/app/languages/translation-resolver'
 import { unlockedReadPasswordsOf } from '@/presentation/api/middleware/read-password-unlocks'
@@ -20,6 +21,7 @@ import {
   respondWith,
   runHandlerEffect,
 } from '@/presentation/api/runtime/run-effect'
+import { queryBoundsRefusal } from '@/presentation/api/runtime/text-parameter-refusal'
 import { resolvePageReader, type PageReaderResolver } from '@/presentation/api/search/page-reader'
 import type { RecordSearchScope } from '@/application/use-cases/search/record-search-scope'
 import type { App } from '@/domain/models/app'
@@ -103,17 +105,24 @@ const CACHE_HEADERS = { 'Cache-Control': CACHE_CONTROL, Vary: 'Cookie' } as cons
  * read primitive over the whole database: a query of `@gmail.com` would surface
  * values out of `read: ['admin']` tables, soft-deleted rows included.
  */
-const resolveRecordScope = (c: Context, app: App) =>
+export const resolveRecordScope = (
+  c: Context,
+  app: App,
+  /** What a caller with no session reaches when the app has sign-in: the grouped search reads as the visitor. */
+  signedOut: 'pages-only' | 'visitor' = 'pages-only'
+) =>
   Effect.gen(function* (): Effect.fn.Return<
     RecordSearchScope,
     Effect.Error<ReturnType<typeof getUserRole>>,
     DomainServices
   > {
     // A table password she typed on a page opens that table's records to her search.
-    if (!app.auth)
-      return { kind: 'visitor', unlockedReadPasswords: unlockedReadPasswordsOf(c, app) }
+    const visitor = { kind: 'visitor', unlockedReadPasswords: unlockedReadPasswordsOf(c, app) }
+    if (!app.auth) return visitor as RecordSearchScope
     const session = getSessionContext(c)
-    if (session?.userId === undefined) return { kind: 'pages-only' }
+    if (session?.userId === undefined) {
+      return signedOut === 'visitor' ? (visitor as RecordSearchScope) : { kind: 'pages-only' }
+    }
     // The records route's own lookups: the account role, the groups she belongs
     // to, and the roles her assignments give her (counted only on a table with
     // row-level rules — see `tableEffectiveRoles`).
@@ -142,6 +151,8 @@ const buildSearchHandler = (app: App, getSession: PageReaderResolver | undefined
     answerFailures(
       c,
       Effect.gen(function* () {
+        const overBound = queryBoundsRefusal(c, { q: SEARCH_TERM_MAX_LENGTH })
+        if (overBound) return overBound
         const query = (c.req.query('q') ?? '').trim()
         // Below the selectivity floor the honest answer is `200 []`, NOT `400`: a
         // palette types into this endpoint character by character, and a 400

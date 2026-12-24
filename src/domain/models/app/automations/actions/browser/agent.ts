@@ -8,7 +8,9 @@
 import { Schema } from 'effect'
 import { TemplateStringSchema } from '../../template'
 import { ActionBaseFields } from '../base'
+import { credentialHostsOutside, credentialValueOf } from './browser-credential-service'
 import { BrowserAllowedHostSchema, BrowserRunActionSchema } from './run'
+import type { BrowserCredential } from './browser-credential-service'
 
 /**
  * Browser Agent Action (type: browser, operator: agent)
@@ -78,6 +80,59 @@ const refuseEnvOutsideCredentials = (props: {
     : `browser agent reads $env in ${fields.map((f) => `\`${f}\``).join(', ')}. The goal and the start address are sent to the model and recorded in the trace: name a secret in \`credentials\` instead, which the agent types without ever seeing it.`
 }
 
+/**
+ * A credential in its long form: the value, and the hosts it may be typed on.
+ * The value takes exactly what the short form takes; its check sits on the
+ * `credentials` record so both forms share one message.
+ */
+const BrowserAgentCredentialDeclaredSchema = Schema.Struct({
+  value: Schema.String.pipe(
+    Schema.annotate({
+      description:
+        'The secret to type: `$env.NAME`, or `{{totp $env.NAME}}` for a one-time code, as in the short form.',
+    })
+  ),
+  hosts: Schema.Array(BrowserAllowedHostSchema).pipe(
+    Schema.annotate({
+      description:
+        'The hosts this credential belongs to, in the syntax of `allowedHosts` (e.g. ["login.example.com"]): 1 to 10, each matched by an entry of `allowedHosts`. The credential is typed only into a field of a page on one of them.',
+    }),
+    Schema.check(Schema.isMinLength(1), Schema.isMaxLength(10))
+  ),
+}).pipe(
+  Schema.annotate({
+    description:
+      'A credential with the hosts it belongs to, for a secret typed on another allowed host than the start page (e.g. { value: "$env.ID_PASSWORD", hosts: ["id.example.com"] }).',
+  })
+)
+
+/** A credential: `$env.NAME` or `{{totp $env.NAME}}` alone, or `{ value, hosts }`. */
+const BrowserAgentCredentialSchema = Schema.Union([
+  Schema.String,
+  BrowserAgentCredentialDeclaredSchema,
+])
+
+/**
+ * `true` when every host a credential is declared for is matched by an entry
+ * of `allowedHosts`, else the message naming the credential and the host: the
+ * browser never reaches a host outside the list, so a credential declared for
+ * one names a page it can never be typed on.
+ */
+const refuseCredentialHostsOutsideAllowed = (props: {
+  readonly allowedHosts: readonly string[]
+  readonly credentials?: Readonly<Record<string, BrowserCredential>> | undefined
+}): true | string => {
+  const outside = credentialHostsOutside(props.credentials ?? {}, props.allowedHosts)
+  return outside.length === 0
+    ? true
+    : outside
+        .map(
+          ({ credential, host }) =>
+            `browser agent credential \`${credential}\` is declared for ${host}, which no entry of allowedHosts matches (${props.allowedHosts.join(', ')}). Add the host to allowedHosts, or declare the credential for a host allowedHosts lists.`
+        )
+        .join(' ')
+}
+
 export const BrowserAgentActionSchema = Schema.Struct({
   ...ActionBaseFields,
   type: Schema.Literal('browser').pipe(
@@ -109,7 +164,7 @@ export const BrowserAgentActionSchema = Schema.Struct({
     allowedHosts: Schema.Array(BrowserAllowedHostSchema).pipe(
       Schema.annotate({
         description:
-          'Every host the browser may reach while the agent drives it. Held by the browser driver on every request the page makes, whatever the model asks for or a page tells it: a request to any other host is blocked, and a private-network address is refused unless the operator allows private outbound calls.',
+          'The hosts the agent works on, whatever the model asks for or a page tells it. The pages a run opens and the requests they make while open go only to these hosts, checked again after each redirect; a private-network address is refused to them unless the operator allows private outbound calls.',
       }),
       Schema.check(Schema.isMinLength(1), Schema.isMaxLength(50))
     ),
@@ -133,10 +188,12 @@ export const BrowserAgentActionSchema = Schema.Struct({
       )
     ),
     credentials: Schema.optional(
-      Schema.Record(Schema.String, Schema.String).pipe(
+      Schema.Record(Schema.String, BrowserAgentCredentialSchema).pipe(
         Schema.annotate({
           description:
-            'Secrets the agent may type without seeing them, by name (e.g. { portalPassword: "$env.PORTAL_PASSWORD", portalCode: "{{totp $env.PORTAL_TOTP_SECRET}}" }). The model is told only the names; the driver types the value, and masks it in what the model is shown afterwards, in the trace, in screenshots and in errors. Names are lowercase camelCase (up to 40 characters, at most 20 of them); each value is a `$env` reference or a `{{totp $env.NAME}}` one-time code.',
+            'Secrets the agent may type without seeing them, by name (e.g. { portalPassword: "$env.PORTAL_PASSWORD", portalCode: "{{totp $env.PORTAL_TOTP_SECRET}}" }). The model is told only the names; the driver types the value, and masks it in what the model is shown afterwards, in the trace, in screenshots and in errors. Names are lowercase camelCase (up to 40 characters, at most 20 of them); each value is a `$env` reference or a `{{totp $env.NAME}}` one-time code, written alone or as `{ value, hosts }`. A credential is typed only on a host it belongs to, and only into a single-line field: never a comment box or a rich-text editor.',
+          howTo:
+            'Written alone, a credential belongs to the `allowedHosts` entry the host of `startUrl` matches; when `startUrl` is a template, to the only entry of `allowedHosts`. To type it on another allowed host, such as the sign-in provider the portal sends to, write `{ value: "$env.ID_PASSWORD", hosts: ["id.example.com"] }`. Name the sign-in host itself (`login.example.com`) rather than a wildcard (`*.example.com`): a wildcard trusts every sub-domain, and a narrow host keeps the pages where others write content out of reach.',
         }),
         Schema.check(
           Schema.makeFilter(keysMatch(isCredentialName, 20), {
@@ -144,8 +201,10 @@ export const BrowserAgentActionSchema = Schema.Struct({
               '`credentials` names are lowercase camelCase (e.g. portalPassword), 1 to 20 of them',
           }),
           Schema.makeFilter(
-            (record: Readonly<Record<string, string>>) =>
-              Object.values(record).every((value) => CREDENTIAL_VALUE_PATTERN.test(value)),
+            (record: Readonly<Record<string, BrowserCredential>>) =>
+              Object.values(record).every((credential) =>
+                CREDENTIAL_VALUE_PATTERN.test(credentialValueOf(credential))
+              ),
             {
               message:
                 'each `credentials` value is `$env.NAME` or `{{totp $env.NAME}}`: a secret is never written into the config',
@@ -184,7 +243,12 @@ export const BrowserAgentActionSchema = Schema.Struct({
       description:
         'The goal, where the agent starts and may go, the session and secrets it may use, how many actions it may take, what it must return, and whether its submissions wait for approval. A `$env` value is read only through `credentials`.',
     })
-    .pipe(Schema.check(Schema.makeFilter(refuseEnvOutsideCredentials))),
+    .pipe(
+      Schema.check(
+        Schema.makeFilter(refuseEnvOutsideCredentials),
+        Schema.makeFilter(refuseCredentialHostsOutsideAllowed)
+      )
+    ),
 }).pipe(
   Schema.annotate({
     identifier: 'BrowserAgentAction',

@@ -76,6 +76,10 @@ const logDebugDetails = (
   debug(`[API Error - error details] ${JSON.stringify(fields.details)}`)
 }
 
+/** A statement stopped for time names its route, so an operator sees which read ran long. */
+const stoppedStatementRoute = (callerSide: string, log: SanitizerLog): string =>
+  callerSide === 'statement-stopped' && log.where !== undefined ? ` ${log.where}` : ''
+
 /**
  * Log an error the API is about to answer.
  *
@@ -116,8 +120,9 @@ export const logAnsweredError = (
     return
   }
   if (input.callerSide !== undefined) {
+    const route = stoppedStatementRoute(input.callerSide, log)
     log.warn(
-      `[API Error] requestId=${input.requestId} answered ${input.answered} (${input.callerSide})`
+      `[API Error]${route} requestId=${input.requestId} answered ${input.answered} (${input.callerSide})`
     )
   } else {
     const kept =

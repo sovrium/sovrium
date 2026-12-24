@@ -32,6 +32,7 @@ import {
 } from './restore-cross-dialect'
 import { checkDatabaseTarget } from './restore-database-target'
 import { restoreRefusal, type RestoreRefusal } from './restore-refusal'
+import { sharedFileNotes } from './restore-shared-files'
 import {
   isLeftBehind,
   isStoreMarkEntry,
@@ -258,6 +259,12 @@ const writeAfterCommit = (
     Effect.onInterrupt(() => emptyAgainOnInterrupt(target))
   )
 
+/** The summary, with what the restore says about the shared files it left as they are. */
+const withSharedNotes = (summary: RestoreSummary, notes: readonly string[]): RestoreSummary => ({
+  ...summary,
+  warnings: [...summary.warnings, ...notes],
+})
+
 /** No archived upload to decide: nothing restored, nothing left behind. */
 const NO_UPLOADS: RestoredUploads = { restored: [], leftBehind: [], undescribed: [] }
 
@@ -314,15 +321,11 @@ const restoreSameDialect = (
   })
 
 /**
- * `sovrium restore`: put a backup back, or refuse with nothing written.
- *
- * The refusals run in the documented order — not a backup, newer engine, live
+ * The restore itself. The refusals run in the documented order — not a backup, newer engine, live
  * server, occupied target, damaged entry — and the database target check after
  * them; every one of them precedes the first write.
  */
-export const restoreBackup = (
-  request: RestoreRequest
-): Effect.Effect<RestoreSummary, RestoreRefusal | BackupIoError, BackupWorkspace> =>
+const restoreWritten = (request: RestoreRequest) =>
   Effect.gen(function* () {
     const { entries, manifest } = yield* readManifest(request)
     yield* checkTarget(request, manifest)
@@ -369,4 +372,20 @@ export const restoreBackup = (
       ...kept,
     })
     return summarise(request, manifest, entries, { ...route, ...kept, verified })
-  }).pipe(Effect.withSpan('server.restore-backup'))
+  })
+
+/**
+ * `sovrium restore`: put a backup back, or refuse with nothing written. Once
+ * the app's files are written, it names the shared files it left as they are.
+ */
+export const restoreBackup = (
+  request: RestoreRequest
+): Effect.Effect<RestoreSummary, RestoreRefusal | BackupIoError, BackupWorkspace> =>
+  restoreWritten(request).pipe(
+    Effect.flatMap((summary) =>
+      Effect.map(sharedFileNotes(request.projectDirectory, summary.manifest), (notes) =>
+        withSharedNotes(summary, notes)
+      )
+    ),
+    Effect.withSpan('server.restore-backup')
+  )

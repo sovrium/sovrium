@@ -42,3 +42,17 @@ export const localDay = (date: Readonly<Date>): string =>
     String(date.getMonth() + 1).padStart(2, '0'),
     String(date.getDate()).padStart(2, '0'),
   ].join('-')
+
+/** A `YYYY-MM-DD` day in full in `locale`: `Friday, December 11`, `vendredi 11 décembre`. */
+export const fullDay = (day: string, locale: string): string =>
+  new Intl.DateTimeFormat(locale, {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+    timeZone: 'UTC',
+  }).format(Date.parse(`${day}T00:00:00Z`))
+
+/** The day of the calendar cell `node` sits in, `YYYY-MM-DD` (its `data-date`). */
+export const cellDayOf = (node: EventTarget | null | undefined): string | undefined =>
+  (node instanceof Element ? node.closest('[data-date]')?.getAttribute('data-date') : undefined) ??
+  undefined

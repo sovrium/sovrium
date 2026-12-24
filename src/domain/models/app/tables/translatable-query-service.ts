@@ -23,6 +23,7 @@
  */
 
 import { declaresTranslatable } from './translatable-field-service'
+import { TYPO_SEARCH_OPERATOR } from './typo-search-service'
 
 /** The operator a rewritten condition carries; its `field` is the translatable column. */
 export const TRANSLATED_TEXT_OPERATOR = 'matchesTranslatedText'
@@ -124,6 +125,8 @@ export function withDefaultLanguageConditions<T>(
     return typeof field === 'string' &&
       typeof operator === 'string' &&
       operator !== TRANSLATED_TEXT_OPERATOR &&
+      // A search's second try reads every language of the field itself.
+      operator !== TYPO_SEARCH_OPERATOR &&
       names.has(field)
       ? translatedCondition(field, { operator, value: record['value'] }, language)
       : node

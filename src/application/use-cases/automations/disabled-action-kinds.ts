@@ -10,7 +10,8 @@
  *
  * Two holds, so a disabled kind never runs:
  *
- *  - at start ({@link disabledActionsRefusal}): every action the app declares,
+ *  - at start ({@link disabledActionsRefusal}): every `folder` trigger under a
+ *    ban of the `computer` family or its `computer.files` group, and every action the app declares,
  *    at any depth — an automation's steps, a loop's body, each branch of a
  *    path, a `loop/repeat`, and every action template of `app.actions[]` that
  *    a `$ref` or a script may call — is judged, and the first disabled one
@@ -32,6 +33,7 @@ import { agentActionKey } from '@/domain/models/app/agents/agent-turn-service'
 import { flattenActions } from '@/domain/models/app/automations/step-read-service'
 import {
   AUTOMATION_DISABLED_ACTIONS_VAR,
+  disabledKindOf,
   isActionDisabled,
   parseAutomationDisabledActions,
   type DisabledActionKind,
@@ -88,15 +90,17 @@ const firstDisabledDeclared = (
   app: App,
   disabled: readonly DisabledActionKind[]
 ): string | undefined => {
-  const found = declaredActions(app).find(({ action }) =>
-    isActionDisabled(
+  const kindOf = (action: DeclaredAction) =>
+    disabledKindOf(
       disabled,
       String(action.type ?? ''),
       typeof action.operator === 'string' ? action.operator : undefined
     )
-  )
+  const found = declaredActions(app).find(({ action }) => kindOf(action) !== undefined)
   if (found === undefined) return undefined
-  const kind = kindLabel(String(found.action.type ?? ''), found.action.operator as string)
+  const kind =
+    kindOf(found.action)?.group ??
+    kindLabel(String(found.action.type ?? ''), found.action.operator as string)
   return `${AUTOMATION_DISABLED_ACTIONS_VAR} turns off ${kind}, which the ${found.owner} uses in its step "${String(found.action.name ?? '')}". Remove that step, or take ${kind} off the variable.`
 }
 
@@ -119,13 +123,39 @@ const firstDisabledAgentAction = (
     })
     .at(0)
 
+/**
+ * The first `folder` trigger the variable turns off, as the boot's refusal:
+ * the whole family (`computer`) or the group reaching a folder's content
+ * (`computer.files`) covers it ([internal ref] D2).
+ */
+const firstDisabledFolderTrigger = (
+  app: App,
+  disabled: readonly DisabledActionKind[]
+): string | undefined => {
+  const kind = disabled.find(
+    (entry) =>
+      entry.type === 'computer' &&
+      (entry.operator === undefined || entry.group === 'computer.files')
+  )
+  if (kind === undefined) return undefined
+  const label = kind.group ?? 'computer'
+  const automation = (app.automations ?? []).find((candidate) =>
+    candidate.triggers.some((trigger) => trigger.type === 'folder')
+  )
+  return automation === undefined
+    ? undefined
+    : `${AUTOMATION_DISABLED_ACTIONS_VAR} turns off ${label}, which the automation "${automation.name}" uses in its folder trigger. Remove that trigger, or take ${label} off the variable.`
+}
+
 /** The boot's refusal for this app under the variable, or `undefined` to start. */
 export const disabledActionsRefusal = (app: App, env: Env): string | undefined => {
   const reading = readDisabledActions(env)
   if (!reading.ok) return reading.refusal
   if (reading.disabled.length === 0) return undefined
   return (
-    firstDisabledDeclared(app, reading.disabled) ?? firstDisabledAgentAction(app, reading.disabled)
+    firstDisabledDeclared(app, reading.disabled) ??
+    firstDisabledFolderTrigger(app, reading.disabled) ??
+    firstDisabledAgentAction(app, reading.disabled)
   )
 }
 

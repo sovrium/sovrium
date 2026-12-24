@@ -8,9 +8,11 @@
 import { Data, Effect, Result } from 'effect'
 import { keptPageRows } from '@/application/use-cases/tables/kept-answer'
 import {
+  pageReaderFactsOf,
   publishedDomainContext,
   runDomainPromise,
   withKeptPageRows,
+  withPageReaderFacts,
 } from '@/infrastructure/logging/request-effect'
 import type { KeepPageRows } from '@/application/ports/services/read-set-cache'
 import type { Context } from 'hono'
@@ -36,6 +38,15 @@ const keepRowsOf =
     return outcome.success
   }
 
-/** `draw`, its reads of a table going through the answers this request's server keeps. */
-export const drawWithKeptRows = <P>(c: Context, draw: () => Promise<P>): Promise<P> =>
-  publishedDomainContext(c) === undefined ? draw() : withKeptPageRows(keepRowsOf(c), draw)
+/**
+ * `draw`, its reads of a table going through the answers this request's server
+ * keeps, and its reads of the reader through what the identity stamp vouched
+ * for her when it did (`page-reader-memory.ts`).
+ */
+export const drawWithKeptRows = <P>(c: Context, draw: () => Promise<P>): Promise<P> => {
+  const facts = pageReaderFactsOf(c.req.raw.headers)
+  const reading = facts === undefined ? draw : () => withPageReaderFacts(facts, draw)
+  return publishedDomainContext(c) === undefined
+    ? reading()
+    : withKeptPageRows(keepRowsOf(c), reading)
+}

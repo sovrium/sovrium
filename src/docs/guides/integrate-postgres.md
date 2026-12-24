@@ -2,27 +2,40 @@
 
 > Point Sovrium at a PostgreSQL database instead of the SQLite default: a single `DATABASE_URL`, no config change, with automatic schema migration on boot.
 
-Sovrium runs on SQLite by default. For concurrent writers, replication or a managed database, set one variable; the config stays the same.
+Use when the person asks: "move my app to PostgreSQL", "use my managed database", "several people write at once and SQLite is not enough".
+
+## Operation
+
+No operation ships for this yet: set the variable below where the server runs.
+
+## Set the variable
 
 ```bash
 export DATABASE_URL="postgres://user:password@db.example.com:5432/mydb"
 sovrium start app.yaml
 ```
 
-Sovrium connects and applies your schema at boot, inside a transaction. Unset the variable to return to SQLite.
+Sovrium connects and applies your schema at boot, inside a transaction. The config stays the same.
 
-## Verify
+## Constraints
 
-The startup summary names the engine. If it still says SQLite, `DATABASE_URL` never reached the process. To check from the database, list the tables:
+- Sovrium runs on SQLite by default. PostgreSQL is for concurrent writers, replication or a managed database.
+- Unset `DATABASE_URL` to return to SQLite.
+- For a deployed app, the URL lives on the platform, not in your shell: set it there.
+- Every accepted scheme, and the refusals, are in **Database Infrastructure**.
+
+## Prove it live
+
+The startup summary names the engine. If it still says SQLite, `DATABASE_URL` never reached the process. From the database, list the tables:
 
 ```bash
 psql "$DATABASE_URL" -c '\dt'
 ```
 
-An empty result means the app connected to another database. For a deployed app, the URL lives on the platform, so run this from the host's console.
+An empty result means the app connected to another database. For a deployed app, run this from the host's console.
 
 ## Next
 
 - **Database Infrastructure**: how the dual-dialect engine picks SQLite or PostgreSQL.
 - **Schema Migrations**: the boot-time migration that runs on connect.
-- **Deploy with Docker Compose and PostgreSQL**: run both as one stack.
+- **Deploy Sovrium with Docker Compose and PostgreSQL**: run both as one stack.

@@ -5,16 +5,25 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { and, desc, eq, getTableColumns, isNotNull, sql } from 'drizzle-orm'
+import { and, desc, eq, getTableColumns, isNotNull } from 'drizzle-orm'
 import {
   AutomationRunDatabaseError,
   AutomationRunRepository,
   type CreateRunInput,
-  type CreateStepInput,
   type ListRunsOptions,
   type PersistedRun,
-  type PersistedStep,
 } from '@/application/ports/repositories/automations/automation-run-repository'
+import { RunOwner, type RunOwnerShape } from '@/application/ports/services/run-owner'
+import { definitionNameOf } from '@/infrastructure/database/automation-definition-names'
+import {
+  endForgettingWrites,
+  stillOwnedBy,
+} from '@/infrastructure/database/automation-run-end-forget'
+import {
+  ownedWhenUnderWay,
+  runNotEndedOr,
+  runNotEndedOrCancelled,
+} from '@/infrastructure/database/automation-run-lease'
 import * as park from '@/infrastructure/database/automation-run-park'
 import {
   clearRunHistoryOn,
@@ -23,14 +32,15 @@ import {
   insertRunRefs,
   readRunRefsOn,
 } from '@/infrastructure/database/automation-run-refs'
+import { runInsertOptionals, stepValues } from '@/infrastructure/database/automation-run-row-values'
 import {
   listRunsHoldingValues,
   withholdRunInTransaction,
 } from '@/infrastructure/database/automation-run-withhold'
 import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
 import {
-  layerOverDatabase,
-  type MembersOverDatabase,
+  layerOverDatabaseWith,
+  type MembersOverDatabaseWith,
 } from '@/infrastructure/database/drizzle/layer'
 import {
   automationDefinitions as automationDefinitionsPg,
@@ -45,7 +55,13 @@ import {
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
 import { withPromiseTransaction } from '@/infrastructure/database/transaction'
 import { heldRunMembers } from './automation-held-run-repository-live'
-import { listAllRuns, readableByFilters, toIso, toRun } from './automation-run-list-repository-live'
+import {
+  listAllRuns,
+  readableByFilters,
+  toRun,
+  toStep,
+} from './automation-run-list-repository-live'
+import { soleSlotMembers } from './automation-run-sole-slot-repository-live'
 import { runWriteJournalMembers } from './automation-run-write-journal-repository-live'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 
@@ -57,122 +73,73 @@ const automationRuns = resolveDialectSchema(automationRunsPg, automationRunsSqli
 const automationRunSteps = resolveDialectSchema(automationRunStepsPg, automationRunStepsSqlite)
 
 /**
- * Every run column, and the definition's name read IN THE SAME STATEMENT, so a
- * write that hands back the run needs no second query for the name — a run
- * makes three such writes.
+ * Every run column. A write hands its run back with its automation's name from
+ * the names the client already read (`automation-definition-names.ts`), so it
+ * reads the definitions table once per automation, not once per write.
  */
-const runWithDefinitionName = {
-  ...getTableColumns(automationRuns),
-  definitionName: sql<
-    string | null
-  >`(SELECT ${automationDefinitions.name} FROM ${automationDefinitions} WHERE ${automationDefinitions.id} = ${automationRuns.automationId})`,
-}
+const runColumns = getTableColumns(automationRuns)
+
+/** `row` as a run, named after its automation (read once per automation and client). */
+const namedRun = async (
+  client: PortableDb,
+  db: PortableDb,
+  row: Readonly<typeof automationRuns.$inferSelect>
+): Promise<PersistedRun> => toRun(row, await definitionNameOf(client, db, row.automationId))
 
 /** Wrap a DB promise, adapting failures to AutomationRunDatabaseError. */
 const wrap = makeDbWrap((cause) => new AutomationRunDatabaseError({ cause }))
 
-const toStep = (row: Readonly<typeof automationRunSteps.$inferSelect>): PersistedStep => ({
-  id: row.id,
-  runId: row.runId,
-  actionName: row.actionName,
-  stepIndex: row.stepIndex,
-  status: row.status,
-  input: row.input,
-  output: row.output,
-  startedAt: toIso(row.startedAt),
-  completedAt: toIso(row.completedAt),
-  durationMs: row.durationMs,
-  error: row.error,
-  logs: row.logs,
-  reads: row.reads,
-  nested: row.nested,
-  clientError: row.clientError,
-})
-
-/** The values an in-process start handed the run, kept while it may go on; none, no column. */
-const handedColumn = (handed: readonly string[] | undefined) =>
-  handed === undefined || handed.length === 0 ? {} : { handedValues: [...handed] }
-
-/** The optional-column overlay for a run insert, out of `create` for its complexity. */
-const runInsertOptionals = (input: Readonly<CreateRunInput>) => ({
-  ...(input.triggerData !== undefined ? { triggerData: input.triggerData as object } : {}),
-  ...(input.triggeredByUserId !== undefined ? { triggeredByUserId: input.triggeredByUserId } : {}),
-  ...(input.startedByHand === true ? { startedByHand: true } : {}),
-  startedAsGuest: input.startedAsGuest === true,
-  confidential: input.confidential === true,
-  ...(input.triggerName !== undefined ? { triggerName: input.triggerName } : {}),
-  ...(input.relay !== undefined ? { relay: input.relay as object } : {}),
-  origin: input.origin, // undefined leaves the column NULL
-  rootRunId: input.rootRunId,
-  id: input.id, // a mail chain's root, minted beforehand; undefined takes the default
-  ...handedColumn(input.handedValues),
-  writeMark: input.writeMark, // its mutation id while it may go on; undefined leaves NULL
-  ...(input.startedAt !== undefined ? { startedAt: input.startedAt } : {}),
-  ...(input.completedAt !== undefined ? { completedAt: input.completedAt } : {}),
-  ...(input.durationMs !== undefined ? { durationMs: input.durationMs } : {}),
-  ...(input.error !== undefined ? { error: input.error } : {}),
-})
-
-/** A step's recorded extras — what it logged, read and ran, and its client error — when set. */
-const stepRecordColumns = (step: CreateStepInput) => ({
-  ...(step.logs !== undefined ? { logs: step.logs as object } : {}),
-  ...(step.reads !== undefined ? { reads: step.reads as object } : {}),
-  ...(step.nested !== undefined ? { nested: step.nested as object } : {}),
-  ...(step.clientError !== undefined ? { clientError: step.clientError } : {}),
-})
-
-const stepValues = (runId: string, steps: readonly CreateStepInput[]) =>
-  steps.map((step) => ({
-    runId,
-    actionName: step.actionName,
-    stepIndex: step.stepIndex,
-    status: step.status,
-    ...(step.input !== undefined ? { input: step.input as object } : {}),
-    ...(step.output !== undefined ? { output: step.output as object } : {}),
-    ...(step.startedAt !== undefined ? { startedAt: step.startedAt } : {}),
-    ...(step.completedAt !== undefined ? { completedAt: step.completedAt } : {}),
-    ...(step.durationMs !== undefined ? { durationMs: step.durationMs } : {}),
-    ...(step.error !== undefined ? { error: step.error } : {}),
-    ...stepRecordColumns(step),
-  }))
+/** What a finalisation writes: the run's end, and the steps and refs it adds. */
+type FinaliseRunInput = Parameters<(typeof AutomationRunRepository.Service)['finaliseRun']>[0]
 
 /** Whether a run is written with more than its own row: steps, or refs to index. */
-export const writesBesideTheRunRow = (input: CreateRunInput): boolean =>
+export const writesBesideTheRunRow = (input: CreateRunInput | FinaliseRunInput): boolean =>
   (input.steps ?? []).length > 0 ||
   (input.refs ?? []).length > 0 ||
   (input.refsFromRuns ?? []).length > 0
 
-/** Insert a run's row, then its steps and its refs, through `db` (the client or a transaction). */
-const insertRun = async (db: PortableDb, input: CreateRunInput) => {
+/** Insert the steps a run ran and the refs it read, through `db` (the client or a transaction). */
+const insertStepsAndRefs = async (
+  db: PortableDb,
+  runId: string,
+  input: CreateRunInput | FinaliseRunInput
+) => {
+  const steps = input.steps ?? []
+  if (steps.length > 0) await db.insert(automationRunSteps).values(stepValues(runId, steps))
+  await insertRunRefs(db, runId, input)
+}
+
+/**
+ * Insert a run's row, then its steps and its refs, through `db` (`client` or one
+ * of its transactions); a queued or running run is `owner`'s.
+ */
+const insertRun = async (
+  client: PortableDb,
+  db: PortableDb,
+  input: CreateRunInput,
+  owner: string
+) => {
   const [runRow] = await db
     .insert(automationRuns)
     .values({
       automationId: input.automationId,
       status: input.status,
+      ...ownedWhenUnderWay(input.status, owner), // a queued or running run is this server's
       ...runInsertOptionals(input),
       ...(input.createdAt !== undefined ? { createdAt: input.createdAt } : {}),
     })
-    .returning(runWithDefinitionName)
+    .returning(runColumns)
   if (!runRow) throw new Error('Failed to insert automation_run row')
-  const steps = input.steps ?? []
-  if (steps.length > 0) await db.insert(automationRunSteps).values(stepValues(runRow.id, steps))
-  await insertRunRefs(db, runRow.id, input)
-  return toRun(runRow, runRow.definitionName ?? '')
+  await insertStepsAndRefs(db, runRow.id, input)
+  return namedRun(client, db, runRow)
 }
 
 /**
- * Automation Run Repository Implementation (Drizzle).
- *
- * Backs `system.automation_runs` and `system.automation_run_steps` — the
- * execution-history tables read by the Runs API. The engine calls
- * `create()` after a run completes; readers (`listByAutomationName`,
- * `findById`, `findStepsByRunId`) JOIN definitions by `automation_id` so
- * callers can filter by user-facing name.
+ * The run history tables the Runs API reads (`system.automation_runs`, `_steps`); readers
+ * join definitions by `automation_id`, so callers filter by the automation's name.
  */
 /** The run row's columns a finalisation writes: status, timings, error, and the park or its clearing. */
-const finalisedColumns = (
-  input: Parameters<(typeof AutomationRunRepository.Service)['finaliseRun']>[0]
-): Readonly<Record<string, unknown>> => ({
+const finalisedColumns = (input: FinaliseRunInput): Readonly<Record<string, unknown>> => ({
   status: input.status,
   ...park.parkedColumns(input.park),
   // A pausing run stores what it wrote and read; any other finalisation clears it.
@@ -184,13 +151,61 @@ const finalisedColumns = (
 })
 
 /** When the run ended, how long it ran and how many steps it executed, when set. */
-const finalisedTimings = (
-  input: Parameters<(typeof AutomationRunRepository.Service)['finaliseRun']>[0]
-) => ({
+const finalisedTimings = (input: FinaliseRunInput) => ({
   ...(input.completedAt !== undefined ? { completedAt: input.completedAt } : {}),
   ...(input.durationMs !== undefined ? { durationMs: input.durationMs } : {}),
   ...(input.stepExecutions !== undefined ? { stepExecutions: input.stepExecutions } : {}),
 })
+
+/**
+ * End a run through `db` (the client or a transaction): its row, then the steps it ran and
+ * the refs it read. `undefined` when the row is gone.
+ */
+const finaliseRunOn = async (
+  client: PortableDb,
+  db: PortableDb,
+  input: FinaliseRunInput
+): Promise<PersistedRun | undefined> => {
+  const [updated] = await db
+    .update(automationRuns)
+    .set(finalisedColumns(input))
+    // A run another server closed meanwhile keeps how it was closed. A cancel ends the row
+    // first, and the run then writes its own end over it (its steps, still `cancelled`).
+    // An end forgetting the journal lands only while its owner still holds the run.
+    .where(
+      and(
+        eq(automationRuns.id, input.id),
+        runNotEndedOrCancelled(),
+        ...stillOwnedBy(input.forgetWrites)
+      )
+    )
+    .returning(runColumns)
+  if (!updated) return undefined
+  // Append step rows: they land with the terminal status, never earlier.
+  await insertStepsAndRefs(db, updated.id, input)
+  return namedRun(client, db, updated)
+}
+
+/** Move a run's status through `db` (the client or a transaction); `undefined` when no row moved. */
+const updateStatusOn = async (
+  client: PortableDb,
+  db: PortableDb,
+  input: Parameters<(typeof AutomationRunRepository.Service)['updateStatus']>[0],
+  owner: string
+): Promise<PersistedRun | undefined> => {
+  // Plain UPDATE: `status` is `text` with no CHECK, so any engine label is accepted.
+  const [updated] = await db
+    .update(automationRuns)
+    .set({
+      status: input.status,
+      ...ownedWhenUnderWay(input.status, owner), // running again: this server's
+      ...(input.startedAt !== undefined ? { startedAt: input.startedAt } : {}),
+    })
+    // An ended run is not moved again; one ended as asked (its own end beat a cancel) answers.
+    .where(and(eq(automationRuns.id, input.id), runNotEndedOr(input.status)))
+    .returning(runColumns)
+  return updated === undefined ? undefined : namedRun(client, db, updated)
+}
 
 const findRunById = async (db: PortableDb, id: string): Promise<PersistedRun | undefined> => {
   const rows = await db
@@ -203,9 +218,10 @@ const findRunById = async (db: PortableDb, id: string): Promise<PersistedRun | u
   return head ? toRun(head.run, head.definitionName) : undefined
 }
 
-const members: MembersOverDatabase<typeof AutomationRunRepository> = {
+const members: MembersOverDatabaseWith<typeof AutomationRunRepository, RunOwnerShape> = {
   ...heldRunMembers,
   ...runWriteJournalMembers,
+  ...soleSlotMembers,
   findById: (db) => (id) => wrap(() => findRunById(db, id)),
 
   listByAutomationName: (db, dialect) => (automationName, readableBy) =>
@@ -242,28 +258,24 @@ const members: MembersOverDatabase<typeof AutomationRunRepository> = {
 
   // With steps or refs, one transaction: all of it lands or none, never a second row for one
   // start. A queued run is its row alone: one INSERT, atomic on its own, no transaction.
-  create: (db) => (input) =>
+  create: (db, _dialect, owner) => (input) =>
     writesBesideTheRunRow(input)
       ? withPromiseTransaction(
           db,
-          (tx) => insertRun(tx, input),
+          (tx) => insertRun(db, tx, input, owner.name),
           (cause) => new AutomationRunDatabaseError({ cause })
         )
-      : wrap(() => insertRun(db, input)),
+      : wrap(() => insertRun(db, db, input, owner.name)),
 
-  updateStatus: (db) => (input) =>
-    wrap(async () => {
-      // Plain UPDATE: `status` is `text` with no CHECK, so any engine label is accepted.
-      const [updated] = await db
-        .update(automationRuns)
-        .set({
-          status: input.status,
-          ...(input.startedAt !== undefined ? { startedAt: input.startedAt } : {}),
-        })
-        .where(eq(automationRuns.id, input.id))
-        .returning(runWithDefinitionName)
-      return updated === undefined ? undefined : toRun(updated, updated.definitionName ?? '')
-    }),
+  updateStatus: (db, _dialect, owner) => (input) =>
+    input.forgetWrites === undefined
+      ? wrap(() => updateStatusOn(db, db, input, owner.name))
+      : endForgettingWrites(
+          db,
+          input.id,
+          (tx) => updateStatusOn(db, tx, input, owner.name),
+          (ended) => ended !== undefined
+        ),
 
   recordStepOutput:
     (db) =>
@@ -291,23 +303,25 @@ const members: MembersOverDatabase<typeof AutomationRunRepository> = {
         .where(eq(automationRuns.id, id))
     }),
 
-  finaliseRun: (db) => (input) =>
-    wrap(async () => {
-      const [updated] = await db
-        .update(automationRuns)
-        .set(finalisedColumns(input))
-        .where(eq(automationRuns.id, input.id))
-        .returning(runWithDefinitionName)
-      if (!updated) return undefined
-
-      // Append step rows: they land with the terminal status, never earlier.
-      const steps = input.steps ?? []
-      if (steps.length > 0) {
-        await db.insert(automationRunSteps).values(stepValues(updated.id, steps))
-      }
-      await insertRunRefs(db, updated.id, input)
-      return toRun(updated, updated.definitionName ?? '')
-    }),
+  // With steps or refs, one transaction: the end, the steps and the refs land together or
+  // not at all, so a run is never shown as ended without the steps it ran; on a failure the
+  // row keeps the status it had. A run ending with neither is its one UPDATE.
+  finaliseRun: (db) => (input) => {
+    if (input.forgetWrites !== undefined)
+      return endForgettingWrites(
+        db,
+        input.id,
+        (tx) => finaliseRunOn(db, tx, input),
+        (ended) => ended !== undefined
+      )
+    return writesBesideTheRunRow(input)
+      ? withPromiseTransaction(
+          db,
+          (tx) => finaliseRunOn(db, tx, input),
+          (cause) => new AutomationRunDatabaseError({ cause })
+        )
+      : wrap(() => finaliseRunOn(db, db, input))
+  },
 
   clearRunHistory: (db) => (runId, options) =>
     withPromiseTransaction(
@@ -360,14 +374,26 @@ const members: MembersOverDatabase<typeof AutomationRunRepository> = {
 
   hasWaitingDelayRuns: (db) => wrap(() => park.hasWaitingDelayRuns(db)),
   listDueDelayedRuns: (db) => (input) => wrap(() => park.listDueDelayedRuns(db, input)),
-  claimDelayedRun: (db) => (input) =>
+  claimDelayedRun: (db, _dialect, owner) => (input) =>
     wrap(async () => {
-      const claimed = await park.claimDelayedRun(db, input)
+      const claimed = await park.claimDelayedRun(db, { ...input, owner: owner.name })
       const run = claimed === undefined ? undefined : await findRunById(db, input.id)
       return run === undefined ? undefined : { run, cursor: claimed?.cursor }
     }),
-  cancelWaitingRun: (db) => (input) => wrap(() => park.cancelWaitingRun(db, input)),
+  cancelWaitingRun: (db) => (input) =>
+    input.forgetWrites === undefined
+      ? wrap(() => park.cancelWaitingRun(db, input))
+      : endForgettingWrites(
+          db,
+          input.id,
+          (tx) => park.cancelWaitingRun(tx, input),
+          (cancelled) => cancelled
+        ),
   updateStep: (db) => (input) => wrap(() => park.updateRunStep(db, input)),
 }
 
-export const AutomationRunRepositoryLive = layerOverDatabase(AutomationRunRepository, members)
+export const AutomationRunRepositoryLive = layerOverDatabaseWith(
+  AutomationRunRepository,
+  RunOwner,
+  members
+)

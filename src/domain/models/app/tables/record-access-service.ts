@@ -47,10 +47,12 @@ import {
   evaluateRecordAgainstPredicate,
   isPredicateGroup,
   rowRuleNamesCurrentUser,
-  type CurrentUserContext,
+  type ReaderFacts,
 } from './row-level-evaluator-service'
 import { rowLevelRuleFor } from './row-level-write-decision-service'
 import { admitsRow, recordFieldsReadableBy, rowReadAdmission } from './row-read-admission-service'
+import { lookupLeavesOf } from './row-rule-chain-service'
+import { withHeldFields } from './row-rule-held-fields-service'
 import { readStoredValues } from './stored-value-service'
 import type { RowLevelWhen } from './row-level-permissions'
 import type { App, Table } from '@/domain/models/app'
@@ -82,7 +84,7 @@ export interface RecordAccessReader {
   /** The roles a grant gives the reader on THIS record. */
   readonly recordGrantRoles: readonly string[]
   /** The person, when the reader is one: every row rule is then answered for her. */
-  readonly person?: CurrentUserContext
+  readonly person?: ReaderFacts
 }
 
 type Row = Readonly<Record<string, unknown>>
@@ -122,14 +124,8 @@ const both = (...verdicts: readonly AccessVerdict[]): AccessVerdict => {
   return verdicts.includes('depends') ? 'depends' : 'yes'
 }
 
-/** A leaf or group that reads through a related row, or runs a `contains` lookup. */
-const readsThroughALookup = (when: RowLevelWhen): boolean =>
-  isPredicateGroup(when)
-    ? when.conditions.some(readsThroughALookup)
-    : when.field.includes('.') || when.operator === 'contains'
-
 /** The context a rule naming nobody is answered in: no person, the role alone. */
-const anonymousContext = (role: string): CurrentUserContext => ({
+const anonymousContext = (role: string): ReaderFacts => ({
   userId: '',
   email: undefined,
   role,
@@ -140,15 +136,18 @@ const anonymousContext = (role: string): CurrentUserContext => ({
 /** One row rule's verdict for the reader on the record as stored. */
 const ruleVerdict = (
   rule: RowLevelWhen | undefined,
-  row: Row,
-  reader: RecordAccessReader
+  judged: Pick<Judged, 'table' | 'row' | 'reader'>
 ): AccessVerdict => {
   if (rule === undefined) return 'yes'
+  const { table, row, reader } = judged
   if (reader.person !== undefined) {
-    return evaluateRecordAgainstPredicate(row, rule, reader.person) ? 'yes' : 'no'
+    const person = withHeldFields(reader.person, table)
+    return evaluateRecordAgainstPredicate(row, rule, person) ? 'yes' : 'no'
   }
-  if (rowRuleNamesCurrentUser(rule) || readsThroughALookup(rule)) return 'depends'
-  return evaluateRecordAgainstPredicate(row, rule, anonymousContext(reader.role)) ? 'yes' : 'no'
+  // A leaf read through a related row or a link table is looked up per person.
+  if (rowRuleNamesCurrentUser(rule) || lookupLeavesOf(rule, table).length > 0) return 'depends'
+  const nobody = withHeldFields(anonymousContext(reader.role), table)
+  return evaluateRecordAgainstPredicate(row, rule, nobody) ? 'yes' : 'no'
 }
 
 /** What a `$currentUser` reference names, in words; a value naming it in a spelling Sovrium does not know says so. */
@@ -269,7 +268,7 @@ const conditionOf = (
   const { table, unrestricted } = judged
   const readRule = ruleOf(table, 'read', unrestricted)
   const sentence = (lead: string, rule: RowLevelWhen | undefined): readonly string[] =>
-    rule !== undefined && ruleVerdict(rule, judged.row, judged.reader) === 'depends'
+    rule !== undefined && ruleVerdict(rule, judged) === 'depends'
       ? [`${lead} only when ${ruleInWords(rule)}.`]
       : []
   const parts = [
@@ -304,13 +303,13 @@ export const evaluateRecordAccess = (
   const tableRead = hasReadPermissionForCaller(table, { effectiveRoles, signedOut: false }, app)
   const admission = tableRead ? admissionVerdict(judged) : 'no'
   const read = tableRead
-    ? both(admission, ruleVerdict(ruleOf(table, 'read', unrestricted), row, reader))
+    ? both(admission, ruleVerdict(ruleOf(table, 'read', unrestricted), judged))
     : 'no'
   const update = hasUpdatePermissionForRoles(table, effectiveRoles, app)
-    ? both(read, ruleVerdict(ruleOf(table, 'write', unrestricted), row, reader))
+    ? both(read, ruleVerdict(ruleOf(table, 'write', unrestricted), judged))
     : 'no'
   const deletion = hasDeletePermissionForRoles(table, effectiveRoles, app)
-    ? both(read, ruleVerdict(ruleOf(table, 'delete', unrestricted), row, reader))
+    ? both(read, ruleVerdict(ruleOf(table, 'delete', unrestricted), judged))
     : 'no'
   const verdicts = { read, update, delete: deletion }
   const condition = conditionOf(judged, verdicts, { admission })

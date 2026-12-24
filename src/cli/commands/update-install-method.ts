@@ -90,21 +90,43 @@ export const detectInstallMethod = (): InstallMethod =>
     override: process.env.SOVRIUM_INSTALL_METHOD,
   })
 
+/** The command that pulls the official image; a container cannot replace its own. */
+export const DOCKER_PULL_COMMAND = 'docker pull ghcr.io/sovrium/sovrium:latest'
+
 /**
- * The package-manager command that updates a managed install, or null when the
- * install manages its own binary (raw binary / docker).
+ * What upgrades each kind of install, as a reader is told to do it: the one
+ * place these spellings live. The `To upgrade:` line of the release status and
+ * the startup notice prints it; `sovrium update` runs the package-manager ones.
+ *
+ * Homebrew is qualified with the tap (`sovrium/tap/sovrium`): Sovrium ships
+ * from a Homebrew tap, not core, and `brew upgrade` does not auto-tap a
+ * qualified name the way `brew install` does; it fails with "requires the tap
+ * sovrium/tap" when the tap is absent. A Cellar binary was put there by
+ * `brew install sovrium/tap/sovrium`, which tapped it.
+ */
+const UPGRADE_INSTRUCTIONS: Readonly<Record<InstallMethod, string>> = {
+  binary: 'sovrium update',
+  homebrew: 'brew upgrade sovrium/tap/sovrium',
+  scoop: 'scoop update sovrium',
+  docker: DOCKER_PULL_COMMAND,
+  desktop: 'open the Sovrium app and use its update check.',
+}
+
+/** How a reader upgrades this kind of install, printed after `To upgrade: ` and never run. */
+export const upgradeInstructionFor = (method: InstallMethod): string => UPGRADE_INSTRUCTIONS[method]
+
+/**
+ * The package-manager command that updates a managed install, or undefined
+ * when the install manages its own binary (raw binary, docker, desktop).
  */
 export const packageManagerUpdateCommand = (
   method: InstallMethod
 ): readonly string[] | undefined => {
-  // Qualify with the tap (`sovrium/tap/sovrium`): Sovrium ships from a Homebrew
-  // tap, not core. Only `brew install` auto-taps a qualified name: `brew upgrade`
-  // does not, and fails with "requires the tap sovrium/tap" when it is absent.
-  // That holds here because this branch is reached only for a binary living in
-  // the Cellar, which `brew install sovrium/tap/sovrium` put there after tapping.
-  if (method === 'homebrew') return ['brew', 'upgrade', 'sovrium/tap/sovrium']
+  if (method === 'homebrew') return UPGRADE_INSTRUCTIONS.homebrew.split(' ')
   // `scoop` is a PowerShell function, so it cannot be spawned as a bare exe.
-  if (method === 'scoop') return ['powershell', '-NoProfile', '-Command', 'scoop update sovrium']
+  if (method === 'scoop') {
+    return ['powershell', '-NoProfile', '-Command', UPGRADE_INSTRUCTIONS.scoop]
+  }
   return undefined
 }
 

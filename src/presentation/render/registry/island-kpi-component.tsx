@@ -9,6 +9,7 @@ import { CARD_SLOT_ATTRIBUTES } from '@/presentation/design/card-default-classes
 import { cn } from '@/presentation/design/class-merge'
 import {
   computeKpiCardClasses,
+  computeKpiFigureSkeletonClasses,
   KPI_HEADER_CLASSES,
   KPI_SKELETON_CLASSES,
   KPI_STACK_CLASSES,
@@ -20,7 +21,8 @@ import { toneTextClass } from '@/presentation/design/tone-classes'
 import { resolveLucideIconNode } from '@/presentation/render/elements/lucide-resolver'
 import { plannedReadHostMark } from '@/presentation/render/page/page-data-payload'
 import { isSpecimenDrawing } from '@/presentation/render/page/specimen-drawing'
-import { hostClassName, namedHost } from '@/presentation/render/registry/island-host-attributes'
+import { mergeCardSurface } from '@/presentation/render/registry/interactive-prestyle-builders'
+import { authoredClassName, namedHost } from '@/presentation/render/registry/island-host-attributes'
 import { DRAWN_CONTENT_KEY } from '@/presentation/render/resolve/drawn-island-content'
 import { drawnKpiCard } from './drawn-kpi-card'
 import { islandFallback, renderSpecimenDash } from './specimen-island-states'
@@ -128,6 +130,16 @@ const kpiLoadingLabel = (elementProps: Record<string, unknown>): string =>
   (elementProps.uiStrings as Readonly<Record<string, string>> | undefined)?.['kpi.loading'] ??
   'Loading KPI...'
 
+/** The figure's stand-in: one line of the figure's own type, so the card keeps its height when it comes. */
+const figureSkeleton = (islandProps: Record<string, unknown>): ReactElement => (
+  <div
+    data-slot="skeleton"
+    className={computeKpiFigureSkeletonClasses(islandProps['valueClassName'] as string | undefined)}
+  >
+    &nbsp;
+  </div>
+)
+
 /**
  * The KPI tile: an island reading the records API for its figure, its label
  * server-rendered beside the skeleton — or, over a table its visitor may not
@@ -160,7 +172,7 @@ export const islandKpiComponent: ComponentRenderer = ({
       {...namedHost('kpi')}
       data-testid={elementProps['data-testid'] as string | undefined}
       {...CARD_SLOT_ATTRIBUTES}
-      className={hostClassName(elementProps, computeKpiCardClasses())}
+      className={mergeCardSurface(computeKpiCardClasses(), authoredClassName(elementProps))}
     >
       {/* Loading skeleton — preserved as Suspense fallback.
 
@@ -192,13 +204,7 @@ export const islandKpiComponent: ComponentRenderer = ({
               className={`${KPI_SKELETON_CLASSES} h-5 w-32`}
             />
           )}
-          {islandFallback(
-            <div
-              data-slot="skeleton"
-              className={`${KPI_SKELETON_CLASSES} h-8 w-24`}
-            />,
-            renderSpecimenDash
-          )}
+          {islandFallback(figureSkeleton(islandProps), renderSpecimenDash)}
         </div>
       </div>
     </div>

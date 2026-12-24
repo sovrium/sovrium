@@ -16,13 +16,16 @@ interface UploadInputProps {
   readonly buttonText: string
   /** The line read after the control's name: a compact upload's hint, else the picked-file status. */
   readonly describedBy: string | undefined
+  /** Under a drop zone, whose Browse files is the one tab stop: the input takes none. */
+  readonly behindDropZone: boolean
   readonly onChange: ChangeEventHandler<HTMLInputElement>
 }
 
 /**
  * The native file input, always `sr-only`: the button or the drop zone drawn
  * beside it opens it, and its browser-drawn control, in the browser's
- * language, never shows. It keeps its name and is the upload's one tab stop.
+ * language, never shows. It keeps its name and is the upload's one tab stop,
+ * unless a drop zone's Browse files button is that stop.
  */
 export function UploadInput({
   inputRef,
@@ -32,6 +35,7 @@ export function UploadInput({
   disabled,
   buttonText,
   describedBy,
+  behindDropZone,
   onChange,
 }: UploadInputProps): ReactElement {
   return (
@@ -44,6 +48,7 @@ export function UploadInput({
       disabled={disabled}
       aria-label={buttonText}
       aria-describedby={describedBy}
+      tabIndex={behindDropZone ? -1 : undefined}
       className="sr-only"
       onChange={onChange}
     />

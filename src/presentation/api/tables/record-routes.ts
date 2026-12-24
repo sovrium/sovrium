@@ -13,12 +13,16 @@ import {
   updateRecordRequestSchema,
 } from '@/domain/models/api/tables/records'
 import { acceptsFormBody } from '@/presentation/api/middleware/json-body'
+import { acceptsUploadBody } from '@/presentation/api/middleware/request-body-limit'
 import { conditionalRead } from '@/presentation/api/runtime/conditional-read'
 import { effectValidator } from '@/presentation/api/runtime/effect-validator'
+import { withFormSpools } from '@/presentation/api/runtime/streamed-multipart-body'
 import { handleGetRecordHistory } from './activity-handlers'
 import { handleAggregateRead, refuseUnreadableTableOrView } from './aggregate-view-read'
 import { handleFormBulkDelete, handleFormBulkUpdate } from './bulk-form-handlers'
 import { withColourUpdate } from './cell-colors-write-handlers'
+import { handleGetCommentAttachment } from './comment-attachment-handler'
+import { handleCommentCount } from './comment-count-handler'
 import {
   handleCreateComment,
   handleDeleteComment,
@@ -28,6 +32,7 @@ import {
   handleUpdateComment,
 } from './comment-handlers'
 import { handleListMentionable } from './comment-mention-handler'
+import { commentPostBodyLimit } from './comment-post-body'
 import { servesLeanEnvelope } from './envelope-param'
 import { handleLinkPreviewPicture, handleListLinkPreviews } from './link-preview-handlers'
 import { servesListBody } from './list-body-param'
@@ -173,18 +178,33 @@ export function chainRecordRoutesMethods<T extends Hono>(honoApp: T, app: App) {
       .get('/api/tables/:tableId/records/:recordId/comments', (c) => handleListComments(c, app))
       // No route validator: the thread's sign-in, record and spam-trap gates
       // answer before the body is judged (`checkCreateCommentGate`), so a
-      // malformed post cannot tell a prober which gate it reached.
-      .post('/api/tables/:tableId/records/:recordId/comments', (c) => handleCreateComment(c, app))
+      // malformed post cannot tell a prober which gate it reached. A post with
+      // files is multipart: held to the files' own body limit and spooled as it
+      // arrives for a caller who may attach, to the API's limit for anyone else.
+      .post(
+        '/api/tables/:tableId/records/:recordId/comments',
+        commentPostBodyLimit(app),
+        acceptsFormBody(
+          acceptsUploadBody(withFormSpools((c: Context) => handleCreateComment(c, app)))
+        )
+      )
       .post('/api/tables/:tableId/records/:recordId/comments/read', (c) =>
         handleMarkCommentsRead(c, app)
       )
       // Registered BEFORE `/comments/:commentId`, which would otherwise read
-      // `mentionable` as a comment id.
+      // `mentionable` or `count` as a comment id.
+      .get('/api/tables/:tableId/records/:recordId/comments/count', (c) =>
+        handleCommentCount(c, app)
+      )
       .get('/api/tables/:tableId/records/:recordId/comments/mentionable', (c) =>
         handleListMentionable(c, app)
       )
       .get('/api/tables/:tableId/records/:recordId/comments/:commentId', (c) =>
         handleGetComment(c, app)
+      )
+      .get(
+        '/api/tables/:tableId/records/:recordId/comments/:commentId/attachments/:attachmentId',
+        (c) => handleGetCommentAttachment(c, app)
       )
       // The table's read gate before the body is judged: a table its caller
       // may not read answers a malformed edit as it answers an unknown table.

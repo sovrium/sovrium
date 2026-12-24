@@ -88,6 +88,14 @@ function CrudSuccessPage(props: {
   )
 }
 
+/** The form's classes: the form's finished `body` part, else its layout under the author's. */
+const formClassOf = ({ formParts, className }: CrudFormIslandProps): string =>
+  formParts?.body ?? resolveClasses(computeFormLayoutClasses(), className)
+
+/** The submit's word while the form saves or its run is on its way: the action's `pendingLabel` first. */
+const savingLabelOf = (island: CrudFormIslandProps): string =>
+  island.pendingLabel ?? formString(island.uiStrings, 'form.saving', 'Saving…')
+
 /** The form's accessible name: `Edit <label>` as the server resolved it, else the table. */
 const formNameOf = (island: CrudFormIslandProps): string =>
   island.formName ?? `Edit ${island.table}`
@@ -126,7 +134,7 @@ function CrudFormElement(props: {
   readonly saveBar?: SaveBarState
 }) {
   const { island, values, state, ctx, onFieldChange, autoSave, useNativeForm } = props
-  const { operation, table, fields, className, layout } = island
+  const { operation, table, fields, layout } = island
   const formAction = useNativeForm ? buildNativeFormAction(table, island.recordId!) : undefined
   const submitLabel = island.buttonLabel ?? defaultSubmitLabelFor(operation, island.uiStrings)
   const onSubmit = buildSubmitHandler(ctx)
@@ -140,7 +148,7 @@ function CrudFormElement(props: {
       action={formAction}
       data-unsaved={unsavedMark(values, ctx.heldValues)}
       onSubmit={onSubmit}
-      className={resolveClasses(computeFormLayoutClasses(), className)}
+      className={formClassOf(island)}
       id={island.id}
       data-testid={island['data-testid']}
       data-action-type="crud"
@@ -160,7 +168,7 @@ function CrudFormElement(props: {
           useNativeForm={useNativeForm}
           loaded={ctx.heldValues}
           submitLabel={submitLabel}
-          savingLabel={formString(island.uiStrings, 'form.saving', 'Saving…')}
+          savingLabel={savingLabelOf(island)}
           variant={island.variant}
           layout={layout}
           {...(island.aside === undefined ? {} : { aside: island.aside })}

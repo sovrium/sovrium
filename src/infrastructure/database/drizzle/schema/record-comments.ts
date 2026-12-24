@@ -5,7 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { text, timestamp, index } from 'drizzle-orm/pg-core'
+import { boolean, integer, text, timestamp, index } from 'drizzle-orm/pg-core'
 import { users } from '../../../auth/better-auth/schema'
 import { systemSchema } from './migration-audit'
 
@@ -54,6 +54,11 @@ export const recordComments = systemSchema.table(
     // Guest comment fields (used when userId is null)
     guestName: text('guest_name'),
     guestEmail: text('guest_email'),
+
+    // The app itself wrote it (an automation step running as the system, a
+    // seed comment naming no author): drawn under the app's name. Its user
+    // and guest columns are then null.
+    postedByApp: boolean('posted_by_app').notNull().default(false),
 
     // Comment content - supports @mentions as @[user_id] format
     // Max length enforced at application layer
@@ -114,3 +119,41 @@ export const recordComments = systemSchema.table(
 // Type exports for consumers
 export type RecordComment = typeof recordComments.$inferSelect
 export type NewRecordComment = typeof recordComments.$inferInsert
+
+/**
+ * Record Comment Attachments Table Schema
+ *
+ * The files an author attached to a comment, in the order attached. The bytes
+ * sit in the storage catalogue (`system.file_storage_metadata`, bound to no
+ * bucket, with the author as uploader) under `storage_key`; this row says which
+ * comment holds them. A comment and its files are written together, and
+ * deleting the comment deletes its files; the row cascades with the comment
+ * and with its author's account.
+ *
+ * `type` is the media type the content was judged to be when it was stored,
+ * which the file is served as.
+ */
+export const recordCommentAttachments = systemSchema.table(
+  'record_comment_attachments',
+  {
+    id: text('id').primaryKey(),
+    commentId: text('comment_id')
+      .notNull()
+      .references(() => recordComments.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    storageKey: text('storage_key').notNull().unique(),
+    name: text('name').notNull(),
+    type: text('type').notNull(),
+    size: integer('size').notNull(),
+    position: integer('position').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('record_comment_attachments_comment_idx').on(table.commentId, table.position),
+    index('record_comment_attachments_user_idx').on(table.userId),
+  ]
+)
+
+export type RecordCommentAttachment = typeof recordCommentAttachments.$inferSelect

@@ -94,6 +94,12 @@ const unexpectedFailure = (
 const reloadMessageOf = (requested: boolean): Promise<string | null> =>
   requested ? takeReloadNote() : Promise.resolve(null)
 
+/** The graph's bytes as a reload is about to read them, for the version it records. */
+const captureReloadGraph = async (configFile: string): Promise<BootCapture | undefined> => {
+  const { captureGraphBytes } = await import('@/cli/runtime/boot-graph-capture')
+  return captureGraphBytes(configFile)
+}
+
 /**
  * One debounced save or `sovrium reload`, from fingerprint to verdict.
  * `requested` marks a reload the operator asked for: it runs even when no
@@ -115,6 +121,8 @@ const runReload = async (
   // losing a save. Erring the other way costs at most one extra reload.
   const signature = await readGraphSignature(state.watchedFiles)
   if (!requested && state.lastAttemptSucceeded && signature === state.lastSignature) return
+  // After the signature, before the load: a save landing later still reloads.
+  const capture = await captureReloadGraph(ctx.configFile)
 
   // ONE announcement per save, printed as late as the reload can tell us
   // what it is about to do and no later. A hot swap and a full restart
@@ -171,6 +179,7 @@ const runReload = async (
     kind: announcedVerdict?.kind,
     reason: announcedVerdict?.kind === 'restart' ? announcedVerdict.reason : undefined,
     message,
+    capture,
   })
 }
 

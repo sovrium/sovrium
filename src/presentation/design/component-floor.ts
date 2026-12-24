@@ -82,6 +82,7 @@
  */
 
 import { cn } from './class-merge'
+import { drawsFocusOutline } from './focus-outline'
 import type {
   ComponentPartName,
   PartClassMap,
@@ -289,15 +290,27 @@ export const floorGivingWayTo = (
   ...setters: ReadonlyArray<string | undefined>
 ): string => {
   if (floor === '' || setters.every((setter) => setter === undefined || setter === '')) return floor
-  return floor
+  const outlined = drawsFocusOutline(setters)
+  const kept = floor
     .split(' ')
     .filter((token) => {
+      if (outlined && token.startsWith(FOCUS_RING_PREFIX)) return false
       const serves = YIELDING_TOKENS.get(token)
       if (serves === undefined) return true
       return !isSetBy(token, setters) && !isSetBy(serves, setters)
     })
     .join(' ')
+  return outlined ? `${kept} ${NO_FOCUS_RING}`.trim() : kept
 }
+
+/** The variant and utility every focus ring token of a floor or a recipe starts with. */
+const FOCUS_RING_PREFIX = 'focus-visible:ring-'
+
+/**
+ * Clears every ring a focused element would draw: the floor's, the recipe's it
+ * merges over, and the base layer's, which a utility outranks.
+ */
+const NO_FOCUS_RING = 'focus-visible:ring-0'
 
 /**
  * The floors for one engine component type's non-root parts, keyed by part.

@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { withRoleColorTokens } from '@/domain/models/app/design/role-color-tokens-service'
 import { appPrintsPages } from '@/domain/models/app/pages/page-print-action-service'
 import { parseEcoDesignLayer } from '@/domain/models/process-env/eco/eco-design-layer'
 import { getDesignSystemScope } from '@/infrastructure/css/design-system-scope'
@@ -99,6 +100,7 @@ function generateDesignCSS(design?: Design, onScreen: ScreenOnly = keepOnPaper):
   // Narrow ONCE rather than optional-chaining each generator: every `Design`
   // field is itself optional, so an empty object is a faithful stand-in for
   // "nothing declared" and each generator already guards its own absent input.
+  // The role tokens are already in: `buildSourceCSS` paints from that palette.
   const declared: Design = design
 
   const themeTokens = [
@@ -244,6 +246,10 @@ function buildDefaultLayer(design?: Design, onScreen: ScreenOnly = keepOnPaper):
     .join('\n\n  ')
 }
 
+/** The design an app paints with: its colour roles' tokens filled in beneath the palette. */
+const paintedDesignOf = (app?: App): Design | undefined =>
+  app?.design === undefined ? undefined : withRoleColorTokens(app.design)
+
 /**
  * Build the dynamic SOURCE_CSS: the app's own `@theme` tokens plus every
  * layer laid around them.
@@ -257,7 +263,7 @@ function buildDefaultLayer(design?: Design, onScreen: ScreenOnly = keepOnPaper):
  * `--sv-density-*` names would be misread as utility-minting tokens.
  */
 export function buildSourceCSS(app?: App, darkPalette: readonly string[] = []): string {
-  const design = app?.design
+  const design = paintedDesignOf(app)
   const scope = getDesignSystemScope(app)
   // Gated like Typeset: an app that prints no page keeps its dark blocks as they were.
   const onScreen = appPrintsPages(app) ? offPaper : keepOnPaper
@@ -266,7 +272,7 @@ export function buildSourceCSS(app?: App, darkPalette: readonly string[] = []): 
   // its `:root` block beats the platform's `V1_DENSITY_LAYER` on source order —
   // the same same-specificity, later-wins contract the author colour block
   // relies on.
-  const densityCSS = generateDensityLayer(app?.design?.density)
+  const densityCSS = generateDensityLayer(design?.density)
   // The ladder sizing the controls: '' unless `density.controls` is `scaled`.
   const controlScaleCSS = generateControlScaleLayer(design)
   // The SCOPED design system, emitted LAST so its selector-bound blocks sit
@@ -274,7 +280,7 @@ export function buildSourceCSS(app?: App, darkPalette: readonly string[] = []): 
   // makes it win — a declaration on an element always beats an inherited value
   // — but emitting it last keeps the stylesheet readable as "the host, then the
   // guest" and leaves no doubt for a future reader.
-  const scopedCSS = scope === undefined ? '' : scopedTokenLayer({ design: scope.design })
+  const scopedCSS = scope === undefined ? '' : scopedTokenLayer({ design: paintedDesignOf(scope) })
   const animationCSS = generateMotionStyles(design?.motion, design)
   const defaultLayerCSS = buildDefaultLayer(design, onScreen)
   const baseLayerCSS = generateBaseLayer(design)

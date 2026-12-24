@@ -14,7 +14,9 @@ import { optionalField } from '@/domain/kernel/config-parsing/optional-field'
  *
  * A signed-in reader's arrangement of one grid (its columns shown, their order
  * and widths, its row height, grouping, sort and page size) is kept for her and
- * restored on her next visit. Filters and the search term are never part of it.
+ * restored on her next visit. The applied conditions of a filter bar are kept
+ * the same way, under the bar's own key, in the `filter` member. A grid's own
+ * filters and the search term are never part of it.
  *
  * ## Routes
  *
@@ -25,7 +27,10 @@ import { optionalField } from '@/domain/kernel/config-parsing/optional-field'
  *
  * `{key}` is `<page path>#<grid id>`, sent as one URL-encoded path segment. The
  * page path is the page's declared `path`; the grid id is the grid's `id`, or,
- * for a grid without one, its binding and rank (`<table>@1`). A key that names
+ * for a grid without one, its binding and rank (`<table>@1`). A filter bar's key
+ * is `<page path>#<bar id>`, the bar id being its `id`, else
+ * `filter-bar:<channel>`, and its kept state holds `filter` alone: a grid
+ * member under a bar's key, or `filter` under a grid's, is refused with `400`. A key that names
  * no grid of the app on a page the caller may open answers `404`, and so does a
  * key the caller keeps nothing for. The key carries no user: a caller only ever
  * reads and writes her own arrangement.
@@ -59,6 +64,12 @@ export const VIEW_STATE_MAX_WIDTH = 2000
 /** The largest page size kept: the records API's page. @public */
 export const VIEW_STATE_MAX_PAGE_SIZE = 100
 
+/** The most conditions a filter bar holds, in its rows and in a kept state. @public */
+export const VIEW_STATE_MAX_CONDITIONS = 20
+
+/** The longest value one kept filter condition holds, in characters. @public */
+export const VIEW_STATE_MAX_CONDITION_VALUE = 500
+
 /** A field name, as a grid names its columns. */
 const fieldNameSchema = Schema.String.annotate({
   description: 'Name of a field the grid draws as a column',
@@ -71,6 +82,44 @@ export const viewStateSortSchema = Schema.Struct({
     description: 'Ascending or descending',
   }),
 }).annotate({ strictKeys: true, title: 'sovrium:strict-keys', identifier: 'ViewStateSort' })
+
+/** One applied condition of a filter bar, in the bar's own vocabulary. */
+export const viewStateFilterConditionSchema = Schema.Struct({
+  field: Schema.String.annotate({
+    description: 'Name of a field the bar offers',
+  }).check(Schema.isMinLength(1), Schema.isMaxLength(128)),
+  operator: Schema.Literals([
+    'eq',
+    'neq',
+    'contains',
+    'startsWith',
+    'gt',
+    'lt',
+    'gte',
+    'lte',
+    'in',
+    'between',
+    'within',
+  ]).annotate({ description: 'Operator, from the closed list the bar offers' }),
+  value: Schema.String.annotate({
+    description:
+      'Value compared with, as the bar holds it: a comma-separated list for `in` and `between`, a window name for `within`',
+  }).check(Schema.isMaxLength(VIEW_STATE_MAX_CONDITION_VALUE)),
+}).annotate({
+  strictKeys: true,
+  title: 'sovrium:strict-keys',
+  identifier: 'ViewStateFilterCondition',
+})
+
+/** A filter bar's applied set: an emptied set is kept as empty. */
+export const viewStateFilterSchema = Schema.Struct({
+  combinator: Schema.Literals(['and', 'or']).annotate({
+    description: 'How the conditions combine',
+  }),
+  conditions: Schema.Array(viewStateFilterConditionSchema)
+    .annotate({ description: 'The applied conditions, in row order' })
+    .check(Schema.isMaxLength(VIEW_STATE_MAX_CONDITIONS)),
+}).annotate({ strictKeys: true, title: 'sovrium:strict-keys', identifier: 'ViewStateFilter' })
 
 /**
  * The arrangement kept for one reader and one grid. Every member is optional:
@@ -117,6 +166,7 @@ export const viewStateSchema = Schema.Struct({
       Schema.isLessThanOrEqualTo(VIEW_STATE_MAX_PAGE_SIZE)
     )
   ),
+  filter: optionalField(viewStateFilterSchema),
 }).annotate({ strictKeys: true, title: 'sovrium:strict-keys', identifier: 'ViewState' })
 
 export type ViewState = typeof viewStateSchema.Type

@@ -15,6 +15,8 @@
  * than an arbitrary slice taken to get under a number.
  */
 
+import { srgbHex } from '@/domain/kernel/color/color-contrast'
+import { DEFAULT_CHART_COLORS } from '@/domain/models/app/design/default-design.generated'
 import type { Component } from '@/domain/models/app/pages/components'
 import type { Tables } from '@/domain/models/app/tables'
 
@@ -45,6 +47,51 @@ export function resolveFieldOptionColors(
     typeof opt === 'string' || !opt.color ? [] : [[opt.value, opt.color] as const]
   )
   return colored.length > 0 ? Object.fromEntries(colored) : undefined
+}
+
+/** The five chart slots, in series order. */
+const CHART_SLOTS = ['chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5'] as const
+
+/**
+ * The app's chart series as `#RRGGBB`, slot by slot: the design's own
+ * `chart-N` where it declares one the hex reader can paint, the default
+ * series' otherwise. Hex because `deriveOptionChipColors` derives a fill's
+ * readable text and border from a hex, and a `var()` would paint nothing.
+ */
+export function chartSeriesOf(
+  colors: Readonly<Record<string, string>> | undefined
+): readonly string[] {
+  return CHART_SLOTS.map((slot) => {
+    const declared = colors?.[slot]
+    const hex = declared === undefined ? undefined : srgbHex(declared)
+    return hex ?? DEFAULT_CHART_COLORS[slot] ?? '#737373'
+  })
+}
+
+/**
+ * A calendar's or a timeline's `colorField` colours: every option of the named
+ * field, the colour it declares, else the chart colour of its PLACE in the
+ * option list (`chart-1` for the first, wrapping after the fifth). Resolved
+ * here so the browser keeps no palette of its own, and so a colour follows the
+ * option's place in the config rather than which records happen to be drawn.
+ * `undefined` when the field declares no options.
+ */
+export function resolveRecordViewOptionColors(
+  table: Tables[number],
+  fieldName: string | undefined,
+  series: readonly string[]
+): Readonly<Record<string, string>> | undefined {
+  if (!fieldName) return undefined
+  const field = table.fields.find((f) => f.name === fieldName)
+  if (!field || !('options' in field) || !Array.isArray(field.options)) return undefined
+  const options = field.options as readonly FieldOption[]
+  if (options.length === 0 || series.length === 0) return undefined
+  return Object.fromEntries(
+    options.map((opt, index) => {
+      const fallback = series[index % series.length] ?? ''
+      return typeof opt === 'string' ? [opt, fallback] : [opt.value, opt.color ?? fallback]
+    })
+  )
 }
 
 /**

@@ -51,17 +51,25 @@
  * smoke test that wrote into the developer's real settings store would be a
  * worse bug than the one it is looking for.
  *
+ * # No scripted build passes
+ *
+ * Before launching, the shell executable (and a macOS bundle's `Info.plist`)
+ * is scanned for the markers of the `@desktop-bundle` test tier's driver
+ * (`scripted-ui`, [internal ref] A1): its folder variable, its page-side slot name and
+ * its bundle identifier. A bundle that carries any of them fails here, so no bundle this script blesses, in CI or at a
+ * release, can be driven by step files.
+ *
  * Usage:
  *   bun run scripts/build/smoke-desktop-app.ts --exe "dist/Sovrium.app/Contents/MacOS/Sovrium"
  *   bun run scripts/build/smoke-desktop-app.ts --exe ./Sovrium.exe --run-dir /tmp/smoke
- *   bun run scripts/build/smoke-desktop-app.ts --exe ./sovrium-desktop --template airtable
+ *   bun run scripts/build/smoke-desktop-app.ts --exe ./sovrium-desktop --template airtable-alternative
  *
  * Exit codes: 0 the bundle served, 1 it did not (with the reason on stderr).
  */
 
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 
 /** The smallest bundled template that still boots a real server. */
 const DEFAULT_TEMPLATE = 'hello-world'
@@ -299,6 +307,61 @@ export const smokeDirs = (env: Readonly<Record<string, string>>): readonly strin
  * `const fail = (m: string): never => …`, every `report` and `lockPort` below
  * stays `| undefined` and eleven type errors follow.
  */
+/**
+ * The marker only the `scripted-ui` build carries (`MARKER` in
+ * desktop/src-tauri/src/scripted_ui.rs): the name of the folder variable the
+ * test tier's driver reads. A shell built without the feature contains no
+ * code of that module, so no such string ([internal ref] A1).
+ */
+export const SCRIPTED_UI_MARKER = 'SOVRIUM_DESKTOP_SCRIPT_DIR'
+
+/**
+ * Every string that only a `scripted-ui` build carries: the driver's folder
+ * variable ({@link SCRIPTED_UI_MARKER}), the page-side slot its evaluations
+ * answer in, and the identifier `desktop/tauri-cli.ts` gives every such build
+ * (`SCRIPTED_IDENTIFIER` in scripted_ui.rs). Three independent marks, so a
+ * rename of one still leaves the build refused.
+ */
+export const SCRIPTED_UI_MARKERS: readonly string[] = [
+  SCRIPTED_UI_MARKER,
+  '__sovriumScripted',
+  'com.sovrium.desktop.scripted',
+]
+
+/**
+ * The files to scan for `--exe`: the file itself, the shell behind an
+ * extracted AppImage's `AppRun` launcher, and a macOS bundle's `Info.plist`
+ * (where the bundle identifier is written).
+ */
+export const shellCandidates = (exe: string): readonly string[] => {
+  if (basename(exe) === 'AppRun') return [exe, join(dirname(exe), 'usr', 'bin', 'sovrium-desktop')]
+  const macos = dirname(exe)
+  if (basename(macos) === 'MacOS' && basename(dirname(macos)) === 'Contents') {
+    return [exe, join(dirname(macos), 'Info.plist')]
+  }
+  return [exe]
+}
+
+/** The scripted-build markers `bytes` carries, in {@link SCRIPTED_UI_MARKERS} order. */
+export const scriptedUiMarkersIn = (bytes: Uint8Array): readonly string[] => {
+  const buffer = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  return SCRIPTED_UI_MARKERS.filter((marker) => buffer.includes(marker))
+}
+
+/**
+ * Why this file must not ship, or `undefined`: it carries a mark of the
+ * scripted driver, which lets a folder of step files drive the app's windows.
+ * This is the artefact-level proof that no bundle CI builds or releases can be
+ * driven that way, whatever a build flag said.
+ */
+export const scriptedUiRefusal = (path: string, bytes: Uint8Array): string | undefined => {
+  const found = scriptedUiMarkersIn(bytes)
+  return found.length > 0
+    ? `${path} carries the scripted test driver (${found.join(', ')}): a build with the ` +
+        '`scripted-ui` feature is a test artefact and must never be shipped or smoked as one'
+    : undefined
+}
+
 const fail: (message: string) => never = (message) => {
   process.stderr.write(`smoke-desktop-app FAILED: ${message}\n`)
   process.exit(1)
@@ -309,6 +372,10 @@ const main = async (argv: readonly string[]): Promise<number> => {
 
   if (!existsSync(options.exe)) {
     fail(`no executable at ${options.exe}`)
+  }
+  for (const candidate of shellCandidates(options.exe).filter((path) => existsSync(path))) {
+    const refusal = scriptedUiRefusal(candidate, readFileSync(candidate))
+    if (refusal !== undefined) fail(refusal)
   }
   const env = smokeEnv(options, process.env)
   // Every redirected location, not just `home` — see smokeDirs.

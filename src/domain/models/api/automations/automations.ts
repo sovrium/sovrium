@@ -498,6 +498,38 @@ export const triggerAcceptedResponseSchema = Schema.Struct({
 
 export type TriggerAcceptedResponse = typeof triggerAcceptedResponseSchema.Type
 
+/**
+ * What a synchronous webhook answers when its run has not ended within the
+ * request's time budget, whether it still waits for a concurrency slot or has
+ * started: the accepted run under both keys the immediate answer carries (`id`,
+ * `runId`), and its status. Answered with `202 Accepted`; the run goes on and
+ * its outcome is read from the runs API.
+ */
+export const webhookAcceptedResponseSchema = Schema.Struct({
+  id: Schema.String.annotate({ description: 'ID of the accepted run (matches runs API)' }),
+  ...triggerAcceptedResponseSchema.fields,
+})
+
+/**
+ * What a webhook declaring `respondImmediately` answers at once, with
+ * `202 Accepted`: the run's id under both keys, before the run ends.
+ */
+export const webhookImmediateResponseSchema = Schema.Struct({
+  id: Schema.String.annotate({ description: 'ID of the accepted run (matches runs API)' }),
+  runId: triggerAcceptedResponseSchema.fields.runId,
+})
+
+/**
+ * What a webhook answers, with `202 Accepted`, when flood protection holds the
+ * start of its run: the held run's id, and `held`.
+ */
+export const webhookHeldResponseSchema = Schema.Struct({
+  id: Schema.String.annotate({ description: 'ID of the held run (matches runs API)' }),
+  status: Schema.Literal('held').annotate({
+    description: 'Flood protection holds the start of the run',
+  }),
+})
+
 // ─── Deploy Intake (sovrium deploy ↔ a Sovrium Cloud app) ────────────────────
 
 /**

@@ -50,7 +50,7 @@ import {
 } from './read-access-plan-service'
 import { readerRowRule, type ReaderRowRule } from './reader-row-rule-service'
 import { isWriteOnlyField } from './write-only-field-service'
-import type { CurrentUserContext } from './row-level-evaluator-service'
+import type { ReaderFacts } from './row-level-evaluator-service'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 
@@ -265,7 +265,7 @@ export const noAuthReadPlan = (
 export const gateAdmitsRecord = (
   gate: CallerTableGate,
   record: RecordRow,
-  context: CurrentUserContext
+  context: ReaderFacts
 ): boolean => {
   if (gate.kind === 'refused') return false
   return gate.rule.kind === 'all' || gate.rule.admits(record, context)

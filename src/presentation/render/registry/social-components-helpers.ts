@@ -11,10 +11,11 @@
  * `max-lines: 300` cap imposed by `[internal ref]`.
  */
 
-import { isOpenToEveryone, toPermissionValue } from '@/domain/models/app/auth/permission-evaluation'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
+import type { CountFormatForms } from '@/domain/models/app/pages/comment-count-label-service'
 import type { ComponentOfType } from '@/domain/models/app/pages/components'
 import type { Tables } from '@/domain/models/app/tables'
+import type { CommentGuestFieldsWords } from '@/presentation/design/comment-guest-fields'
 
 /** A string option: the component's own value first, then the raw prop's. */
 export const stringOption = (own: unknown, prop: unknown): string | undefined =>
@@ -104,8 +105,6 @@ export interface ResolvedCommentsConfig {
   readonly guestComments: boolean
   readonly guestEmailRequired: boolean
   readonly threading: boolean
-  /** Whether the table's `comment` permission opens to unauthenticated visitors. */
-  readonly commentPermissionAllowsAll: boolean
 }
 
 export function resolveTableCommentsConfig(
@@ -117,7 +116,6 @@ export function resolveTableCommentsConfig(
       guestComments: false,
       guestEmailRequired: true,
       threading: false,
-      commentPermissionAllowsAll: false,
     }
   }
   const table = tables.find((t) => t.name === tableName)
@@ -126,7 +124,6 @@ export function resolveTableCommentsConfig(
       guestComments: false,
       guestEmailRequired: true,
       threading: false,
-      commentPermissionAllowsAll: false,
     }
   }
   const cfg = (table.comments ?? {}) as {
@@ -134,58 +131,66 @@ export function resolveTableCommentsConfig(
     guestEmailRequired?: boolean
     threading?: boolean
   }
-  const tablePerm = table.permissions as { comment?: string } | undefined
   return {
     guestComments: cfg.guestComments === true,
     guestEmailRequired: cfg.guestEmailRequired !== false,
     threading: cfg.threading === true,
-    commentPermissionAllowsAll: isOpenToEveryone(toPermissionValue(tablePerm?.comment)),
   }
+}
+
+/** The count's default words in the page language, one per plural category it uses. */
+export interface CommentCountWords {
+  readonly one: string
+  readonly other: string
+  /** The page language's BCP 47 locale, whose plural rule picks between them. */
+  readonly locale: string | undefined
 }
 
 export interface CommentCountFields {
   readonly id: string | undefined
-  readonly format: string
-  readonly emptyText: string
-  readonly emptyTextWasCustomized: boolean
+  /** The author's own `format` (a string, or one wording per plural form); absent, the page language's words. */
+  readonly format: string | CountFormatForms | undefined
+  /** The author's own `emptyText`; absent, zero reads like any other number. */
+  readonly emptyText: string | undefined
+  readonly words: CommentCountWords
   readonly table: string | undefined
   readonly recordId: string | undefined
 }
 
+/** A forms map as a `format` in `props` carries it: an object naming its `other` wording. */
+const isCountFormatForms = (value: unknown): value is CountFormatForms =>
+  typeof value === 'object' && value !== null && 'other' in value && typeof value.other === 'string'
+
+/** A count's `format` from the component's own key, else from `props`. */
+const countFormatOption = (
+  own: string | CountFormatForms | undefined,
+  prop: unknown
+): string | CountFormatForms | undefined =>
+  own ?? (typeof prop === 'string' || isCountFormatForms(prop) ? prop : undefined)
+
 export function resolveCommentCountFields(
   component: ComponentOfType<'comments'> | undefined,
   rawProps: Record<string, unknown> | undefined,
-  elementProps: Record<string, unknown>
+  elementProps: Record<string, unknown>,
+  words: CommentCountWords
 ): CommentCountFields {
   const props = rawProps ?? {}
   const own: Partial<ComponentOfType<'comments'>> = component ?? {}
-  const customEmpty = stringOption(own.emptyText, props['emptyText'])
   return {
     id: typeof elementProps.id === 'string' ? elementProps.id : undefined,
-    format: stringOr(own.format, props['format'], '{count} comments'),
-    emptyText: customEmpty ?? '0 comments',
-    emptyTextWasCustomized: customEmpty !== undefined,
+    format: countFormatOption(own.format, props['format']),
+    emptyText: stringOption(own.emptyText, props['emptyText']),
+    words,
     table: stringOption(own.table, props['table']),
     recordId: stringOption(own.recordId, props['recordId']),
   }
 }
 
 /**
- * Resolve the user-facing label for the comment-count component.
- *
- * - When `count === 0`, prefer `emptyText`.
- * - Otherwise substitute `{count}` in `format` with the numeric value.
+ * The count's label, by the one rule the comment-count island applies to the
+ * live number (`commentCountLabel`).
  */
-export function resolveCountLabel(
-  count: number,
-  format: string,
-  emptyText: string,
-  emptyTextWasCustomized: boolean
-): string {
-  if (count === 0 && emptyTextWasCustomized) return emptyText
-  if (count === 0 && format === '{count} comments') return emptyText
-  return format.replace('{count}', String(count))
-}
+export { commentCountLabel as resolveCountLabel } from '@/domain/models/app/pages/comment-count-label-service'
 
 /**
  * Build the JSON-serialized props payload consumed by the comment-thread
@@ -199,7 +204,7 @@ export function resolveCountLabel(
  * surfaced so the hydrated island can render the authenticated comment form,
  * per-comment edit/delete affordances for the author, and the admin
  * delete-any override. Anonymous requests omit both — the island then
- * renders the "Sign in to comment" prompt and read-only comment list.
+ * renders the sign-in link and read-only comment list.
  */
 /**
  * Read a `data-testid` string from raw element props, or `undefined` when
@@ -244,6 +249,12 @@ export function buildCommentThreadIslandProps(input: {
    * (`commentRightsOf`): the island draws its comment box and Reply only then.
    */
   readonly canComment?: boolean
+  /** The sign-in link a signed-out reader is offered: the app's sign-in page, and back. */
+  readonly signIn?: CommentSignInLink
+  /** The guest form a signed-out reader keeps, on a table that takes guest comments. */
+  readonly guestForm?: GuestCommentForm
+  /** The app's name (`$app.label`), which a comment the app wrote is signed with. */
+  readonly appName?: string
 }): Record<string, unknown> {
   const { fields, elementProps, session, threading, uiStrings, canComment } = input
   const sort = fields.sort === 'oldest' ? 'oldest' : 'newest'
@@ -263,7 +274,26 @@ export function buildCommentThreadIslandProps(input: {
     ...(threading === true ? { threading: true } : {}),
     ...(uiStrings !== undefined ? { uiStrings } : {}),
     ...writeAndRefreshProps(canComment),
+    ...setOnly({ signIn: input.signIn, guestForm: input.guestForm, appName: input.appName }),
   }
+}
+
+/** The entries of `values` that are set. */
+const setOnly = (values: Readonly<Record<string, unknown>>): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined))
+
+/** The hydrated thread's guest form: its words in the page language, and whether email is asked. */
+export type GuestCommentForm = CommentGuestFieldsWords & {
+  readonly submit: string
+  /** A post the server did not take, and a comment it keeps for review, in the page language. */
+  readonly failed: string
+  readonly pending: string
+}
+
+/** The thread's sign-in link: where it leads, and its words in the page language. */
+export interface CommentSignInLink {
+  readonly href: string
+  readonly label: string
 }
 
 /** Whether the reader may write in the thread, only when set. */
@@ -279,15 +309,18 @@ const writeAndRefreshProps = (canComment: boolean | undefined): Record<string, u
 export function buildCommentCountIslandProps(input: {
   readonly fields: CommentCountFields
   readonly elementProps: Record<string, unknown>
+  /** The total the server drew, which the island starts from; absent, it reads it. */
+  readonly count?: number | undefined
 }): string | undefined {
   const { fields, elementProps } = input
   if (!fields.table || !fields.recordId) return undefined
   return JSON.stringify({
     tableName: fields.table,
     recordId: fields.recordId,
+    count: input.count,
     format: fields.format,
     emptyText: fields.emptyText,
-    emptyTextWasCustomized: fields.emptyTextWasCustomized,
+    words: fields.words,
     'data-testid': readTestId(elementProps),
   })
 }

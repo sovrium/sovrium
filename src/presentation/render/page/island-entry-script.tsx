@@ -21,13 +21,14 @@ import type { ReactElement } from 'react'
  * window watches for the entry's, which carries `data-island-entry-script`.
  * The first failure is retried at once under a new address (the browser keeps a failed module fetch for the life of the
  * document, so the same address would fail again). A second failure reloads
- * the page, once per tab: the guard sits in `sessionStorage`, as the
- * stale-chunk reload's does, and unreadable storage counts as "already
- * reloaded". Past that, a short notice tells the reader the page could not
+ * the page, once per tab: the guard is the stale-chunk reload's own
+ * `sessionStorage` key, and unreadable storage counts as "already reloaded".
+ * Either reload stops the other: one update costs the reader one reload, and
+ * the notice that reload carried stays on screen. Past that, a short notice tells the reader the page could not
  * finish loading; the server-rendered content stays readable under it. A
  * normal load pays one listener and nothing else.
  */
-const ISLAND_ENTRY_RECOVERY_SCRIPT = `(function(){var n=0,k="sovrium:entry-reload";addEventListener("error",function(e){var t=e.target;if(!t||t.tagName!=="SCRIPT"||!t.hasAttribute("data-island-entry-script"))return;if(n++===0){var r=document.createElement("script");r.type="module";r.src=t.getAttribute("src")+"?retry=1";r.setAttribute("data-island-entry-script","");document.body.appendChild(r);return}try{if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,"1");location.reload();return}}catch(x){}var a=document.createElement("div");a.setAttribute("role","alert");a.textContent="This page could not finish loading. Check your connection, then reload it.";a.style.cssText="position:fixed;left:1rem;right:1rem;bottom:1rem;z-index:2147483647;padding:.75rem 1rem;border-radius:.5rem;background:#18181b;color:#fafafa;font:14px/1.4 system-ui,sans-serif";document.body.appendChild(a)},true)})()`
+const ISLAND_ENTRY_RECOVERY_SCRIPT = `(function(){var n=0,k="sovrium:stale-chunk-reload";addEventListener("error",function(e){var t=e.target;if(!t||t.tagName!=="SCRIPT"||!t.hasAttribute("data-island-entry-script"))return;if(n++===0){var r=document.createElement("script");r.type="module";r.src=t.getAttribute("src")+"?retry=1";r.setAttribute("data-island-entry-script","");document.body.appendChild(r);return}try{if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,"1");location.reload();return}}catch(x){}var a=document.createElement("div");a.setAttribute("role","alert");a.textContent="This page could not finish loading. Check your connection, then reload it.";a.style.cssText="position:fixed;left:1rem;right:1rem;bottom:1rem;z-index:2147483647;padding:.75rem 1rem;border-radius:.5rem;background:#18181b;color:#fafafa;font:14px/1.4 system-ui,sans-serif";document.body.appendChild(a)},true)})()`
 
 /**
  * The island runtime's entry, in one of two forms.

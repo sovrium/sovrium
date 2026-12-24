@@ -19,16 +19,21 @@
  * request.
  */
 
-/** What a read may carry besides its address: the caller's cancel, and the answer it accepts. */
+/**
+ * What a read carries besides its address: the caller's cancel, and the answer
+ * it accepts. `signal` is required so no read forgets it: a query's own
+ * (`queryFn`'s context), aborted when its reader leaves or a newer question
+ * replaces it; `undefined` only for a read no reader can leave.
+ */
 export interface IslandReadOptions {
-  readonly signal?: AbortSignal | undefined
+  readonly signal: AbortSignal | undefined
   readonly accept?: string
 }
 
 /** A credentialed `GET` of `address`, cancelled with `signal`. */
-export const readAddress = (address: string, options: IslandReadOptions = {}): Promise<Response> =>
+export const readAddress = (address: string, options: IslandReadOptions): Promise<Response> =>
   fetch(address, {
     credentials: 'include',
-    ...(options.signal === undefined ? {} : { signal: options.signal }),
+    signal: options.signal ?? null,
     ...(options.accept === undefined ? {} : { headers: { Accept: options.accept } }),
   })

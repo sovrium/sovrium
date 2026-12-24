@@ -80,12 +80,14 @@ export const writeLockFile = async (data: LockFileData): Promise<void> => {
 }
 
 /**
- * Read the lock file from disk
+ * Read the lock file from disk, in `lockDir` (the process's own by default)
  * Returns undefined if file does not exist or cannot be parsed
  */
-export const readLockFile = async (): Promise<LockFileData | undefined> => {
+export const readLockFile = async (
+  lockDir: string = getLockDir()
+): Promise<LockFileData | undefined> => {
   try {
-    const content = await readFile(getLockFilePath(), 'utf-8')
+    const content = await readFile(lockFilePathIn(lockDir), 'utf-8')
     return parseJsonText(content) as LockFileData | undefined
   } catch {
     return undefined

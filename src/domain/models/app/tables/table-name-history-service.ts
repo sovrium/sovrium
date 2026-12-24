@@ -11,10 +11,13 @@
  *
  * Each migration records the config's tables, every one with its `id` and its
  * name. A rename under an id is read between two consecutive snapshots the way
- * the migration made it: the same id carries a new name, the old name is gone
- * from the newer snapshot and the new name was absent from the older one. A
- * table added before the others, which shifts ids given by position, renames
- * nothing: every name it shifted is still there.
+ * the migration made it: the same id, written by the author in both
+ * snapshots, carries a new name, the old name is gone from the newer snapshot
+ * and the new name was absent from the older one. An id given by position
+ * never renames: a table replaced at the same place is a drop and an add. A
+ * snapshot that does not say which ids were written (recorded before it did)
+ * reads every id as written. A table added before the others, which shifts
+ * ids given by position, renames nothing: every name it shifted is still there.
  *
  * A stored name is read in the snapshot in force when the record was written,
  * then followed through every later rename, so a name a different table took
@@ -28,10 +31,14 @@ export interface HistoryTable {
   readonly name: string
 }
 
-/** One recorded migration: when it was applied, when known, and its tables. */
+/**
+ * One recorded migration: when it was applied, when known, its tables, and the
+ * ids among theirs the author wrote, when the snapshot says.
+ */
 export interface TableNameSnapshot {
   readonly appliedAtMs?: number
   readonly tables: readonly HistoryTable[]
+  readonly authoredIds?: readonly (number | string)[]
 }
 
 /** The two readings of a stored table name. */
@@ -46,25 +53,34 @@ export interface TableNameHistory {
   readonly storedNamesOf: (current: string) => readonly string[]
 }
 
-type Step = readonly HistoryTable[]
+type Step = Pick<TableNameSnapshot, 'tables' | 'authoredIds'>
+
+/** Whether `id` was written by the author in `step`; a step that does not say reads it as written. */
+const writtenIn = (step: Step, id: string): boolean =>
+  step.authoredIds === undefined || step.authoredIds.some((authored) => String(authored) === id)
 
 /** The renames from `before` to `after`: old name to new name. */
 const renamesBetween = (before: Step, after: Step): ReadonlyMap<string, string> => {
-  const namesBefore = new Set(before.map((table) => table.name))
-  const namesAfter = new Set(after.map((table) => table.name))
+  const namesBefore = new Set(before.tables.map((table) => table.name))
+  const namesAfter = new Set(after.tables.map((table) => table.name))
   const byId = (step: Step) =>
     Map.groupBy(
-      step.filter((table) => table.id !== undefined),
+      step.tables.filter((table) => table.id !== undefined),
       (table) => String(table.id)
     )
   const afterById = byId(after)
   return new Map(
     [...byId(before)].flatMap(([id, [table, ...others]]) => {
       const [next, ...othersAfter] = afterById.get(id) ?? []
-      if (table === undefined || next === undefined) return []
-      if (others.length > 0 || othersAfter.length > 0) return []
+      if (table === undefined || next === undefined || others.length + othersAfter.length > 0) {
+        return []
+      }
       const renamed =
-        table.name !== next.name && !namesAfter.has(table.name) && !namesBefore.has(next.name)
+        writtenIn(before, id) &&
+        writtenIn(after, id) &&
+        table.name !== next.name &&
+        !namesAfter.has(table.name) &&
+        !namesBefore.has(next.name)
       return renamed ? [[table.name, next.name] as const] : []
     })
   )
@@ -80,15 +96,24 @@ const stepInForce = (snapshots: readonly TableNameSnapshot[], writtenAtMs: numbe
 
 /**
  * The reading of every stored table name through `snapshots`, oldest first,
- * up to `current`, the tables the config declares today.
+ * up to `current`, the tables the config declares today (with the ids among
+ * them the author wrote, when known).
  */
 export const tableNameHistory = (
   snapshots: readonly TableNameSnapshot[],
-  current: readonly HistoryTable[]
+  current: readonly HistoryTable[],
+  currentAuthoredIds?: readonly (number | string)[]
 ): TableNameHistory => {
-  const steps: readonly Step[] = [...snapshots.map((snapshot) => snapshot.tables), current]
-  const holds = steps.map((step) => new Set(step.map((table) => table.name)))
-  const renames = steps.slice(1).map((step, index) => renamesBetween(steps[index] ?? [], step))
+  const steps: readonly Step[] = [
+    ...snapshots,
+    currentAuthoredIds === undefined
+      ? { tables: current }
+      : { tables: current, authoredIds: currentAuthoredIds },
+  ]
+  const holds = steps.map((step) => new Set(step.tables.map((table) => table.name)))
+  const renames = steps
+    .slice(1)
+    .map((step, index) => renamesBetween(steps[index] ?? { tables: [] }, step))
 
   /** `name`, held at step `from`, followed through every later step. */
   const follow = (name: string, from: number): string | undefined =>

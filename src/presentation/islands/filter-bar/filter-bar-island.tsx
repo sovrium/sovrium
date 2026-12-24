@@ -5,14 +5,15 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { FILTER_BAR_ROW_CLASSES } from '@/presentation/design/filter-bar-default-classes'
 import { AddFilter } from './add-filter'
 import { FilterChip } from './filter-chip'
 import { OnlineChoice, type OnlineChoiceLabels, type OnlineChoiceValue } from './online-choice'
 import { useFilterBarState } from './use-filter-bar-state'
+import type { ConditionSet } from './filter-rows'
 import type { FilterBarCondition, FilterBarField } from '@/presentation/design/filter-expression'
-import type { ReactElement, RefObject } from 'react'
+import type { ReactElement } from 'react'
 /** The bar's own words in the page language, keyed `filterBar.*`; absent on an English page. */
 type Strings = Readonly<Record<string, string>> | undefined
 
@@ -62,6 +63,14 @@ interface FilterBarIslandProps {
   readonly uiStrings?: Readonly<Record<string, string>>
   /** The Online / Offline choice, drawn only for a reader shown presence. */
   readonly online?: OnlineChoiceLabels
+  /** The add button's classes with the button entry, resolved by the server. */
+  readonly drawnClasses?: Readonly<Record<string, string>>
+  /**
+   * For a signed-in reader, the key her applied set is kept under; and, when
+   * the bar opens on another set than its declared one (her kept set, or the
+   * page address's), the declared set Reset filters brings back.
+   */
+  readonly kept?: { readonly key?: string; readonly declared?: ConditionSet }
 }
 
 const NO_FIELDS: readonly FilterBarField[] = [] // a bar of only the Online / Offline choice
@@ -77,31 +86,23 @@ function ChipRow({
   addLabel,
   removeLabel,
   strings,
-  conditions,
   fields,
   allowAdd,
-  open,
-  addRef,
-  onRemove,
-  onToggle,
-  onApply,
+  state,
+  drawn,
 }: {
   /** The add control's name, and a chip's remove name with `{field}` still to fill. */
   readonly addLabel: string
   readonly removeLabel: string
   readonly strings: Strings
-  readonly conditions: readonly FilterBarCondition[]
   readonly fields: readonly FilterBarField[]
   readonly allowAdd: boolean
-  readonly open: boolean
-  readonly addRef: RefObject<HTMLButtonElement | null>
-  readonly onRemove: (index: number) => void
-  readonly onToggle: () => void
-  readonly onApply: (condition: FilterBarCondition) => void
+  readonly state: ReturnType<typeof useFilterBarState>
+  readonly drawn: Readonly<Record<string, string>> | undefined
 }): ReactElement {
   return (
     <div className={FILTER_BAR_ROW_CLASSES}>
-      {conditions.map((condition, index) => (
+      {state.conditions.map((condition, index) => (
         <FilterChip
           key={`${condition.field}-${condition.operator}-${condition.value}-${index}`}
           index={index}
@@ -109,7 +110,7 @@ function ChipRow({
           field={fields.find((candidate) => candidate.name === condition.field)}
           removeLabel={removeLabel}
           strings={strings}
-          onRemove={onRemove}
+          onRemove={state.removeApplied}
         />
       ))}
       {allowAdd && fields.length > 0 && (
@@ -117,14 +118,29 @@ function ChipRow({
           label={addLabel}
           strings={strings}
           fields={fields}
-          open={open}
-          addRef={addRef}
-          onToggle={onToggle}
-          onApply={onApply}
+          state={state}
+          drawn={drawn}
         />
       )}
     </div>
   )
+}
+
+/**
+ * The key the reader's set is kept under, and the set the bar is declared
+ * with: the one the server sent, else the one it opens on.
+ */
+function useKeptSet(
+  kept: FilterBarIslandProps['kept'],
+  combinator: 'and' | 'or',
+  conditions: readonly FilterBarCondition[] | undefined
+): { readonly keptKey: string | undefined; readonly declared: ConditionSet } {
+  const sent = kept?.declared
+  const declared = useMemo(
+    () => sent ?? { combinator, conditions: conditions ?? [] },
+    [sent, combinator, conditions]
+  )
+  return { keptKey: kept?.key, declared }
 }
 
 export default function FilterBarIsland({
@@ -137,6 +153,8 @@ export default function FilterBarIsland({
   url = false,
   uiStrings,
   online,
+  drawnClasses,
+  kept,
 }: FilterBarIslandProps): ReactElement {
   const [choice, setChoice] = useState<OnlineChoiceValue>(undefined)
   const state = useFilterBarState({
@@ -146,6 +164,7 @@ export default function FilterBarIsland({
     combinator,
     initialConditions,
     online: choice,
+    ...useKeptSet(kept, combinator, initialConditions),
   })
 
   return (
@@ -162,14 +181,10 @@ export default function FilterBarIsland({
         addLabel={uiStrings?.['filterBar.addFilter'] ?? 'Add filter'}
         removeLabel={uiStrings?.['filterBar.removeFilter'] ?? 'Remove {field} filter'}
         strings={uiStrings}
-        conditions={state.conditions}
         fields={fields}
         allowAdd={allowAdd}
-        open={state.open}
-        addRef={state.addRef}
-        onRemove={state.removeAt}
-        onToggle={state.toggleOpen}
-        onApply={state.addCondition}
+        state={state}
+        drawn={drawnClasses}
       />
       <input
         type="hidden"

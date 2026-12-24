@@ -7,7 +7,6 @@
 
 import { type UseQueryResult } from '@tanstack/react-query'
 import { usePlannedQuery } from '../runtime/planned-query'
-import { retryUnlessAnswered } from '../runtime/records-api'
 import { useLazySharedFilter } from './use-lazy-shared-filter'
 import { fetchSystemDetailEndpoint } from './use-system-detail-fetch'
 import type { TableRecord } from '../runtime/types'
@@ -65,11 +64,15 @@ export function useRecordQuery(
     // A system endpoint names nothing it reads: it is read again after a write of the page.
     meta: { reads: 'answer', class: 'derived' },
     enabled: Boolean(system) && Boolean(id) && shared.ready,
-    queryFn: (): Promise<TableRecord | undefined> =>
+    queryFn: ({ signal }): Promise<TableRecord | undefined> =>
       system && id
-        ? fetchSystemDetailEndpoint({ ...system, query: { ...system.query, ...channel } }, id)
+        ? fetchSystemDetailEndpoint(
+            { ...system, query: { ...system.query, ...channel } },
+            id,
+            signal
+          )
         : Promise.resolve(undefined),
-    // A refused read (401/403/404) is answered, not failed: one request, no retry.
-    retry: retryUnlessAnswered,
+    // The page client's retry: a busy answer is asked again once, after its
+    // Retry-After; a refusal or a fault never (`retryBusyOnce`).
   })
 }

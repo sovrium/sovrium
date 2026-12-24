@@ -8,6 +8,7 @@
 import { quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
 import { getViewFormulaLayers, buildLayeredViewSQL } from '../formula/view-formula-generators'
+import { computedOnBaseRow, distinctJoins } from './lookup-base-read'
 import { buildComputedSelectClause, buildForwardLookupJoins } from './lookup-computed-columns'
 import {
   getBaseTableName,
@@ -59,11 +60,29 @@ export const generateLookupViewSQL = (
 
   const sanitized = sanitizeTableName(table.name)
 
-  // Build JOIN clauses for forward lookups
-  const joins = buildForwardLookupJoins(lookupFields, table.fields, table.name, allTables)
+  // Every computed column that can be is computed from the related tables'
+  // BASE rows, one join per chain of links (`lookup-base-read.ts`); the rest
+  // read the related views, as before.
+  const onBase = new Map(
+    [...lookupFields, ...rollupFields, ...countFields].flatMap((field) => {
+      const value = computedOnBaseRow(table, field, allTables, dialect)
+      return value === undefined ? [] : [[field.name, value] as const]
+    })
+  )
+  const joins = [
+    ...distinctJoins([...onBase.values()]),
+    buildForwardLookupJoins(lookupFields, table, allTables, onBase),
+  ]
+    .filter((join) => join !== '')
+    .join('\n  ')
 
   // Computed (lookup/rollup/count) column SELECT list, over the base table.
-  const computedSelectClause = buildComputedSelectClause(table, allTables, dialect)
+  const computedSelectClause = buildComputedSelectClause(
+    table,
+    allTables,
+    dialect,
+    new Map([...onBase].map(([name, value]) => [name, value.expr]))
+  )
 
   // Dialect-aware view-replacement keyword: PostgreSQL supports
   // `CREATE OR REPLACE VIEW`; SQLite has no `OR REPLACE`, so emit a plain

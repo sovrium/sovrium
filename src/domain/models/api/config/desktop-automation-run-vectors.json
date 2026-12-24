@@ -1,0 +1,172 @@
+{
+  "$comment": "Shared test vectors of the manual automation run frames on the engine's desktop channel. Read by src/domain/models/api/config/desktop-automation-run.test.ts (the engine) and by the desktop native side's contract test: both must classify every frame the same way. kind is the frame type, \"foreign\" when it decodes but carries another key than `key`, \"invalid\" when it does not decode. Change a vector only with a new product decision.",
+  "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "requests": [
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "automation_run_request",
+        "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "automation": "send-weekly-summary"
+      },
+      "kind": "automation_run_request",
+      "why": "run a manual automation as the app's owner"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "automation_run_request",
+        "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "automation": "send-weekly-summary",
+        "email": "camille@atelier-lune.fr"
+      },
+      "kind": "automation_run_request",
+      "why": "as the owner the person picked"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "automation_run_request",
+        "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b"
+      },
+      "kind": "invalid",
+      "why": "no automation named"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "automation_run_request",
+        "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "automation": ""
+      },
+      "kind": "invalid",
+      "why": "an empty name"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "automation_run_request",
+        "id": "not-an-id",
+        "automation": "send-weekly-summary"
+      },
+      "kind": "invalid",
+      "why": "an id that is not a UUID"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "type": "automation_run_request",
+        "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "automation": "send-weekly-summary"
+      },
+      "kind": "foreign",
+      "why": "another key: never acted on"
+    },
+    {
+      "frame": {
+        "v": 2,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "automation_run_request",
+        "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "automation": "send-weekly-summary"
+      },
+      "kind": "invalid",
+      "why": "another version"
+    }
+  ],
+  "answers": [
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "automation_run",
+        "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "ok": true,
+        "runId": "run_01JH8Z3K2M"
+      },
+      "kind": "automation_run",
+      "why": "the run started"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "automation_run",
+        "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "ok": false,
+        "code": "not-manual"
+      },
+      "kind": "automation_run",
+      "why": "an automation with no Run button"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "automation_run",
+        "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "ok": false,
+        "code": "refused"
+      },
+      "kind": "automation_run",
+      "why": "the channel is not armed"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "automation_run",
+        "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "ok": true
+      },
+      "kind": "invalid",
+      "why": "a started run names its run"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "automation_run",
+        "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "ok": false,
+        "code": "no-sign-in"
+      },
+      "kind": "invalid",
+      "why": "an app nobody signs in to runs with no person, it is not refused"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "automation_run",
+        "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "ok": true,
+        "runId": "run_01JH8Z3K2M",
+        "cookie": {
+          "name": "session",
+          "value": "x"
+        }
+      },
+      "kind": "automation_run",
+      "why": "an extra field is ignored and never read: no credential is part of the answer"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "type": "automation_run",
+        "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "ok": true,
+        "runId": "run_01JH8Z3K2M"
+      },
+      "kind": "foreign",
+      "why": "another key: logged as text, never acted on"
+    }
+  ]
+}

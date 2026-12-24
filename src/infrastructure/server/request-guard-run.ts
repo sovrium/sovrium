@@ -25,6 +25,7 @@ import {
   type OwnedPhase,
   type RequestPhaseOwner,
 } from '@/infrastructure/server/request-phase-owners'
+import type { BusyPageSpeaker } from '@/domain/models/app/languages/busy-page-words-service'
 
 /** The path a request names, without its query, which may carry a token. */
 export const pathOf = (url: string): string =>
@@ -60,6 +61,8 @@ export interface IdleGuard {
    * none when absent.
    */
   readonly bodyCeilingMs?: number | undefined
+  /** How the busy page answered in the app's place picks its words; English when absent. */
+  readonly speaker?: BusyPageSpeaker | undefined
 }
 
 /** How often, at most, a moving body re-arms Bun's backstop. */
@@ -104,6 +107,8 @@ export interface GuardRun {
   readonly startedAt: number
   /** The body ceiling of this request, when the guard governs its body phase. */
   readonly bodyCeilingMs: number | undefined
+  /** How the busy page of a cut page load picks its words ({@link IdleGuard.speaker}). */
+  readonly speaker: BusyPageSpeaker | undefined
   readonly deps: IdleGuardDeps
   /**
    * The one mutable cell of the run: where the body stands, when it last

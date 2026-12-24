@@ -22,6 +22,7 @@ import { DateTextBox } from '../parts/date-text-box'
 import { resolvePageLocale } from '../runtime/page-locale'
 import { useControlStateAttributes } from './record-drawer-control-state'
 import { useDatePickerWords } from './record-drawer-date-words'
+import { EntryHeading } from './record-drawer-form-parts'
 import { RefusalLine } from './record-drawer-refusal-line'
 import type { TypedFieldProps } from './record-drawer-typed-input'
 
@@ -36,10 +37,10 @@ export function DateTextField(props: TypedFieldProps): ReactElement {
   const describedBy = state['aria-describedby']
   return (
     <div className="flex flex-col gap-1 text-sm">
-      <span className="text-muted-foreground">
+      <EntryHeading>
         {label}
         <RequiredMark marked={field.requiredMark} />
-      </span>
+      </EntryHeading>
       <DateTextBox
         name={field.name}
         value={value}

@@ -16,8 +16,14 @@
  * path — fetch, address, title — is the one a click already takes, and the
  * address follows each step.
  *
- * A drawer reached by its address alone (`?record=`) knows no list: it draws
- * the full-page link and no steps.
+ * A drawer reached by its address (`?record=`) walks the list a click on that
+ * row would have handed it: the first grid of the page that opens the drawer
+ * and shows the record announces it (`record-drawer-opening-list.ts`). A
+ * record no such grid shows opens alone: the full-page link and no steps.
+ *
+ * The list follows the grid while the drawer is open: a row the grid stops
+ * drawing leaves it. A record that leaves while the drawer shows it keeps its
+ * steps to the rows that stood around it, with no place in the list.
  */
 
 import { toSafeRedirectPath } from '@/domain/kernel/url/redirect-safety'
@@ -116,7 +122,7 @@ export function DrawerNavigation({
   readonly guard?: ((leave: () => void) => void) | undefined
 }): ReactElement {
   const words = { ...ENGLISH_WORDS, ...labels }
-  const { siblings, index, offset, total } = openingPlace(id, recordId)
+  const { siblings, offset, total, steps } = openingPlace(id, recordId)
   const stepTo = (next: string | undefined): void => {
     if (id && next !== undefined)
       guard(() =>
@@ -129,13 +135,13 @@ export function DrawerNavigation({
       aria-label={words.navigation}
       className="flex items-center gap-1"
     >
-      {navigation.siblings === true && index !== -1 && (
+      {navigation.siblings === true && steps !== undefined && (
         <StepButtons
           previous={words.previous}
           next={words.next}
-          first={index === 0}
-          last={index === siblings.length - 1}
-          onStep={(by) => stepTo(siblings[index + by])}
+          first={steps.previous === undefined}
+          last={steps.next === undefined}
+          onStep={(by) => stepTo(by === -1 ? steps.previous : steps.next)}
         />
       )}
       {href !== undefined && (

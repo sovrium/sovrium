@@ -29,9 +29,32 @@ const notRun = (call: ChatToolCall): AgentToolResult => ({
   content: NOT_RUN_CONTENT,
 })
 
-/** A call that pauses the turn: held for an approval, or asking the person a question. */
+/**
+ * A computer tool the turn did not offer — the family off, or a tool only the
+ * desktop app performs on an engine running without it — answers as a tool
+ * that does not exist here, before any gate: a call that could never run is
+ * never put in front of a person for approval. A model calls tools it was not
+ * given; it is told plainly that this one is not there.
+ */
+const isComputerToolNotOffered = <R>(spec: AgentTurnSpec<R>, call: ChatToolCall): boolean =>
+  call.name.startsWith('computer.') &&
+  !spec.toolDefinitions.some((tool) => tool.function.name === call.name)
+
+/** The answer to a call naming a tool the turn did not offer. */
+const unknownTool = (call: ChatToolCall): AgentToolResult => ({
+  id: call.id,
+  name: call.name,
+  outcome: 'failed',
+  content: `Error: unknown tool "${call.name}".`,
+})
+
+/**
+ * A call that pauses the turn: held for an approval (unless held alone), or
+ * asking the person a question.
+ */
 export const pauses = (result: AgentToolResult): boolean =>
-  result.outcome === 'pending-approval' || result.outcome === 'pending-input'
+  (result.outcome === 'pending-approval' && result.heldAlone !== true) ||
+  result.outcome === 'pending-input'
 
 /** The step a call belongs to: the conversation up to its calls, and the model calls left. */
 export interface StepCalls {
@@ -61,13 +84,15 @@ export const callEvents = <R>(
             Effect.flatMap((earlier) =>
               spec.holdsEachCall !== true && earlier.some(pauses)
                 ? Effect.succeed(notRun(call))
-                : // A held call resumes with the conversation plus the step's earlier results;
-                  // held alone, its approval runs it and nothing after it.
-                  executeAgentToolCall(call, spec, {
-                    messages: [...step.messages, ...earlier.map(toolMessage)],
-                    tools: spec.toolDefinitions,
-                    remainingSteps: spec.holdsEachCall === true ? 0 : step.remainingSteps,
-                  })
+                : isComputerToolNotOffered(spec, call)
+                  ? Effect.succeed(unknownTool(call))
+                  : // A held call resumes with the conversation plus the step's earlier results;
+                    // held alone, its approval runs it and nothing after it.
+                    executeAgentToolCall(call, spec, {
+                      messages: [...step.messages, ...earlier.map(toolMessage)],
+                      tools: spec.toolDefinitions,
+                      remainingSteps: spec.holdsEachCall === true ? 0 : step.remainingSteps,
+                    })
             ),
             Effect.tap((result) => Ref.update(resolved, (earlier) => [...earlier, result])),
             Effect.map((result): AgentTurnEvent => ({ type: 'tool_result', ...result }))

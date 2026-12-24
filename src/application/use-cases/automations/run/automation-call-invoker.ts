@@ -117,6 +117,7 @@ const calleeActor = (
   readonly userId: string | undefined
   readonly startedByHand?: boolean
   readonly startedAsGuest?: boolean
+  readonly shownToPresser?: true
   readonly inheritedRunAs?: { readonly address: string; readonly userId: string }
 } => {
   const { runAs } = ctx.automation
@@ -125,6 +126,8 @@ const calleeActor = (
     userId: ctx.automation.userId,
     ...(ctx.automation.startedByHand === true ? { startedByHand: true } : {}),
     ...(ctx.automation.startedAsGuest === true ? { startedAsGuest: true } : {}),
+    // The called run's answer comes back in its caller's, which the presser reads.
+    ...(ctx.automation.shownToPresser === true ? { shownToPresser: true } : {}),
   }
 }
 

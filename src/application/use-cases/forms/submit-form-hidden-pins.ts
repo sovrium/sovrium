@@ -29,22 +29,20 @@
  *    not signed in, the rule as it reads for a visitor: one naming the
  *    signed-in person admits nothing), live rows only, the column readable by
  *    them, and the page's own `filter` (a `collection`'s, or a single-record
- *    binding's); `$query.<name>` any value, since the visitor writes the URL;
+ *    binding's);
+ *  - for the address the visitor writes (`$query.<name>`, `$param.<name>`), a
+ *    record of the linked table the submitter may read;
  *  - an empty value, which files the record under nothing.
  *
  * The same machinery holds a hidden scalar field with a default
  * (`submit-form-hidden-defaults.ts`), which stores its default for a value
- * outside the set instead of refusing it.
- *
- * Which fields are pinned, and from which sources, is read off the
- * configuration (`pinnedFieldsOf`, `formEmbeddingPrefills`); a field whose form-level starting value
- * reads the query string is not pinned. A key a literal or `$user` source
- * accounts for costs no read; any other key costs one existence query per
- * record source — `column = key` under the submitter's read clause, at most one
- * row back — so the number of reads follows the submission. Each read is as
- * fast as the column's lookup: on a column with no index it scans the table.
- * The check stops at the first key no source holds, and reads nothing at all
- * when the submission leaves the pinned fields empty.
+ * outside the set instead of refusing it. Which fields are pinned is read off
+ * the configuration (`pinnedFieldsOf`, `formEmbeddingPrefills`). A key a
+ * literal or `$user` source accounts for costs no read; any other key costs one
+ * existence query per record source (`column = key` under the submitter's read
+ * clause, at most one row back; a scan on a column with no index). The check
+ * stops at the first key no source holds, and reads nothing at all when the
+ * submission leaves the pinned fields empty.
  */
 
 import { Effect, Option } from 'effect'
@@ -53,8 +51,11 @@ import {
   buildGuestSession,
   buildSyntheticSession,
 } from '@/application/use-cases/automations/build-guest-session'
+import {
+  narrowLinkedRecordIds,
+  type LinkReader,
+} from '@/application/use-cases/tables/linked-row-visibility'
 import { callerReadScope } from '@/application/use-cases/tables/permissions/caller-read-authority'
-import { loadCallerIdentity } from '@/application/use-cases/tables/permissions/caller-write-authority'
 import {
   loadCurrentUserContext,
   rowRuleScopeOf,
@@ -64,6 +65,7 @@ import { SIGNED_OUT_VISITOR_ROLE } from '@/domain/models/app/auth/permission-eva
 import {
   classifyPinSource,
   pinnedFieldsOf,
+  readsAddress,
   type PinSource,
 } from '@/domain/models/app/forms/hidden-link-pin-service'
 import { formEmbeddingPrefills } from '@/domain/models/app/pages/form-embedding-service'
@@ -81,15 +83,15 @@ import {
 } from '@/domain/models/app/tables/translatable-query-service'
 import { visitorReaderOf, type FormOptionVisitor } from './resolve-form-option-sources'
 import { submittedKeysOf } from './submit-form-offered-links'
-import { recordSourceOf, type PageRecordSource } from './submit-form-pin-sources'
+import { asPageCompares, recordSourceOf, type PageRecordSource } from './submit-form-pin-sources'
+import { loadSubmitter, type Submitter } from './submit-form-submitter'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type {
   TableReadError,
   QueryFilterNode,
 } from '@/application/ports/repositories/tables/table-repository'
-import type { App, Table } from '@/domain/models/app'
-import type { SessionInfo } from '@/domain/models/app/auth/session-info'
+import type { App } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
 import type { Page } from '@/domain/models/app/pages'
 
@@ -104,6 +106,8 @@ export interface HiddenPin {
   readonly formSources: readonly PinSource[]
   /** Each page that embeds the form with an `inlinePrefill` naming the field. */
   readonly embeddings: readonly { readonly page: Page; readonly source: PinSource }[]
+  /** The table a link field points at: what an address prefill may name, read as the submitter. */
+  readonly relatedTable?: string
 }
 
 /** The pages embedding `formName` whose `inlinePrefill` names `key`, each with its source. */
@@ -121,19 +125,12 @@ export const embeddingsOf = (
 
 /** The pinned fields of `form`, each joined to the pages that fill it. */
 const hiddenPinsOf = (app: App, form: Form): readonly HiddenPin[] =>
-  pinnedFieldsOf(app, form).map(({ column, formSource, defaultSource }) => ({
+  pinnedFieldsOf(app, form).map(({ column, formSource, defaultSource, relatedTable }) => ({
     column,
     formSources: [formSource, defaultSource],
     embeddings: embeddingsOf(app, form.name, column, classifyPinSource),
+    ...(relatedTable !== undefined && { relatedTable }),
   }))
-
-/** Who is submitting: their visitor facts, and — when signed in — their access session. */
-export interface Submitter {
-  readonly visitor: FormOptionVisitor | undefined
-  readonly userId: string | undefined
-  /** The session a page's `access` is judged against; absent for anyone not signed in. */
-  readonly session: SessionInfo | undefined
-}
 
 /** The values a literal or `$user` source holds for this submitter; a record source is read separately. */
 const directValues = (source: PinSource, submitter: Submitter): readonly string[] => {
@@ -189,17 +186,27 @@ const pageReadGate = (
 const pageAdmits = (app: App, page: Page, submitter: Submitter): boolean =>
   checkPageAccess(page.access, app, submitter.session).allowed
 
-/** The distinct `(table, column, page clause)` records the admitting embeddings of `pin` read from. */
+/** The distinct `(table, column, page clause)` records the sources of `pin` read from. */
 const recordReads = (
   app: App,
   pin: HiddenPin,
   submitter: Submitter
 ): readonly (PageRecordSource & { readonly column: string })[] => {
-  const reads = pin.embeddings.flatMap(({ page, source }) => {
-    if (source.kind !== 'record' || !pageAdmits(app, page, submitter)) return []
-    const recordSource = recordSourceOf(page, visitorReaderOf(submitter.visitor, app))
-    return recordSource === undefined ? [] : [{ ...recordSource, column: source.column }]
-  })
+  const { relatedTable: tableName } = pin
+  const addressReads =
+    tableName === undefined ? [] : [{ tableName, pageClause: undefined, column: 'id' }]
+  const reads = [
+    ...(pin.formSources.some(readsAddress) ? addressReads : []),
+    ...pin.embeddings.flatMap(({ page, source }) => {
+      if (!pageAdmits(app, page, submitter)) return []
+      if (readsAddress(source)) return addressReads
+      if (source.kind !== 'record') return []
+      const recordSource = recordSourceOf(page, visitorReaderOf(submitter.visitor, app))
+      return recordSource === undefined
+        ? []
+        : [{ ...asPageCompares(app, recordSource, submitter.session), column: source.column }]
+    }),
+  ]
   const keyOf = (read: Readonly<(typeof reads)[number]>): string =>
     JSON.stringify([read.tableName, read.column, read.pageClause ?? null])
   return [...new Map(reads.map((read) => [keyOf(read), read])).values()]
@@ -216,20 +223,29 @@ interface RecordRead {
   readonly pageClause: QueryFilterNode | undefined
 }
 
-/** The record sources of `pin` whose table and column this submitter may read. */
+/** The submitter as a link is read for her: a visitor who is not signed in reads as one. */
+const linkReaderOf = ({ userId, session }: Submitter): LinkReader =>
+  userId === undefined || session === undefined
+    ? { session: buildGuestSession(), role: SIGNED_OUT_VISITOR_ROLE, groups: [] }
+    : { session: buildSyntheticSession(userId), role: session.role, groups: session.groups ?? [] }
+
+/**
+ * The record sources of `pin` whose table and column this submitter may read.
+ * The page's own clause counts a link to a record she may not read as none, as
+ * the page does; the row rule's clause keeps comparing the links as stored.
+ */
 const readableRecordReads = (
   app: App,
   pin: HiddenPin,
   submitter: Submitter
-): Effect.Effect<readonly RecordRead[], never, Requirements> =>
+): Effect.Effect<readonly RecordRead[], TableReadError, Requirements> =>
   Effect.forEach(recordReads(app, pin, submitter), ({ tableName, column, pageClause }) =>
-    pageReadGate(app, tableName, submitter).pipe(
-      Effect.map((gate): readonly RecordRead[] =>
-        gate === undefined || (column !== 'id' && !gate.readsColumn(column))
-          ? []
-          : [{ tableName, column, clause: gate.clause, pageClause }]
-      )
-    )
+    Effect.gen(function* () {
+      const gate = yield* pageReadGate(app, tableName, submitter)
+      if (gate === undefined || (column !== 'id' && !gate.readsColumn(column))) return []
+      const asShown = yield* narrowLinkedRecordIds(app, pageClause, linkReaderOf(submitter))
+      return [{ tableName, column, clause: gate.clause, pageClause: asShown }]
+    })
   ).pipe(Effect.map((reads) => reads.flat()))
 
 /**
@@ -302,8 +318,8 @@ export const holdsOnlyRenderedValues = (input: {
         .filter(({ page }) => pageAdmits(app, page, submitter))
         .map(({ source }) => source),
     ]
-    // A query parameter is the visitor's to write: any value is one a page rendered.
-    if (sources.some((source) => source.kind === 'query')) return true
+    // Read from the address and judged by no table read: the visitor's to write, in what the form offers.
+    if (pin.relatedTable === undefined && sources.some(readsAddress)) return true
     const direct = new Set(sources.flatMap((source) => directValues(source, submitter)))
     const pending = [...new Set(keys)].filter((key) => !direct.has(key))
     if (pending.length === 0) return true
@@ -314,52 +330,6 @@ export const holdsOnlyRenderedValues = (input: {
     )
     return Option.isNone(unheld)
   }).pipe(Effect.withSpan('forms.holds-only-rendered-values'))
-
-/**
- * The submitter as a page's `access` sees them — role, groups, `user_access`
- * roles — or `undefined` for anyone not signed in or no longer standing. A form
- * bound to no table is judged under no table's row rules.
- */
-const loadSubmitterSession = (
-  app: App,
-  userId: string | undefined,
-  table: Table | undefined
-): Effect.Effect<SessionInfo | undefined, never, Requirements> =>
-  Effect.gen(function* () {
-    if (userId === undefined) return undefined
-    const identity = yield* loadCallerIdentity(
-      app,
-      userId,
-      table ?? { id: 0, name: '', fields: [] }
-    )
-    if (identity === undefined) return undefined
-    return {
-      userId,
-      role: identity.role,
-      groups: identity.groups,
-      effectiveRoles: identity.effectiveRoles,
-      isUnrestricted: identity.ctx.isUnrestricted,
-    }
-  })
-
-/**
- * The submitter as the pins judge them. A session that no longer stands is
- * judged as nobody: no `$user`, no page that needs a session.
- */
-export const loadSubmitter = (input: {
-  readonly app: App
-  readonly table: Table | undefined
-  readonly visitor: FormOptionVisitor | undefined
-  readonly submitterUserId: string | undefined
-}): Effect.Effect<Submitter, never, Requirements> =>
-  Effect.map(
-    loadSubmitterSession(input.app, input.submitterUserId, input.table),
-    (session): Submitter => ({
-      visitor: session === undefined ? undefined : input.visitor,
-      userId: session === undefined ? undefined : input.submitterUserId,
-      session,
-    })
-  ).pipe(Effect.withSpan('forms.load-submitter'))
 
 /**
  * The first pinned field whose submitted value is not one the server would

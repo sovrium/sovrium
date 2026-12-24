@@ -474,7 +474,7 @@ const bundleDialog = (context: ViewContext, view: BundleView): HTMLElement => {
     create.textContent = bundleCopy.importing
     void (async () => {
       try {
-        const imported = await bundleImport(parentDir, nameInput.value.trim())
+        const imported = await bundleImport(parentDir, nameInput.value.trim(), view.sha256)
         if (view.road === 'document') context.setPendingUrl(null)
         context.setDraftName('')
         context.setNotice(null)
@@ -792,22 +792,14 @@ const gallery = (context: ViewContext): HTMLElement =>
     otherWays(context)
   )
 
-const logTail = (lines: readonly string[]): HTMLElement | null =>
-  lines.length === 0
-    ? null
-    : h(
-        'div',
-        { class: 'log__block' },
-        h('h3', { class: 'panel__subtitle' }, statusCopy.failed.logHeading),
-        h('pre', { class: 'log log--tail' }, lines.join('\n'))
-      )
-
 /**
  * A centred one-message screen.
  *
  * The engine's verdict is composed ABOVE it rather than inside it: a refused
  * save and a paused engine are independent facts, and a user who paused a
  * project whose last save was refused needs to be told both.
+ *
+ * The project's folder is never written here: Show folder opens it.
  */
 const statusView = (
   context: ViewContext,
@@ -826,7 +818,6 @@ const statusView = (
       { class: 'panel panel--centred' },
       h('h1', { class: 'panel__title' }, title),
       h('p', { class: 'panel__lead' }, lead),
-      payload.project === null ? null : h('p', { class: 'panel__meta' }, payload.project.dir),
       extra ?? null,
       h(
         'div',
@@ -1009,10 +1000,10 @@ export const renderMainView = (context: ViewContext, payload: StatePayload): voi
           h(
             'section',
             { class: 'panel panel--error' },
+            // Plain words only: the engine's own message, its last log lines
+            // and the folder stay in the log Settings opens, never here.
             h('h1', { class: 'panel__title' }, statusCopy.failed.title),
-            h('p', { class: 'panel__lead' }, state.message),
-            payload.project === null ? null : h('p', { class: 'panel__meta' }, payload.project.dir),
-            logTail(state.tail),
+            h('p', { class: 'panel__lead' }, statusCopy.failed.lead),
             h(
               'div',
               { class: 'form__actions' },

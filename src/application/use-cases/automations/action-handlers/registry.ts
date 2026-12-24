@@ -44,6 +44,7 @@ import {
   handleCommentModerate,
   handleCommentUpdate,
 } from './comment-thread'
+import { COMPUTER_HANDLERS } from './computer/computer-handlers'
 import { handleConnectionCall } from './connection/connection'
 import { handleCryptoHash, handleCryptoHmac, handleCryptoSign, handleCryptoVerify } from './crypto'
 import {
@@ -148,7 +149,7 @@ import {
   handleRecordBatchUpsert,
 } from './record/batch'
 import { handleRecordBatchDelete } from './record/batch-delete'
-import { servingOwnTablesOnly } from './record/outside-table-refusal'
+import { refusingOutsideTables, servingOwnTablesOnly } from './record/outside-table-refusal'
 import { handleRecordList, handleRecordRead } from './record/read'
 import { FILTERED, notingTableRead } from './record/read-notes'
 import { handleRecordCreate, handleRecordDelete, handleRecordUpdate } from './record/record'
@@ -181,9 +182,8 @@ import type { ActionHandler, ActionKey } from './shared'
  *
  * Adding a new action type means registering its handler here, NOT
  * branching on `type/operator` inside the run loop. Each handler module
- * (`record.ts`, `http.ts`, `state.ts`, `digest.ts`) owns the operators
- * within its concern; the registry's job is dispatch by key, not
- * reasoning about action semantics.
+ * (`record.ts`, `http.ts`, `state.ts`) owns the operators within its
+ * concern; the registry dispatches by key, never by action semantics.
  */
 export const defaultActionHandlers: ReadonlyMap<ActionKey, ActionHandler> = new Map<
   ActionKey,
@@ -191,7 +191,8 @@ export const defaultActionHandlers: ReadonlyMap<ActionKey, ActionHandler> = new 
 >([
   ['browser/run', handleBrowserRun],
   ['browser/agent', handleBrowserAgent],
-  ['calendar/importIcs', handleCalendarImportIcs],
+  ...COMPUTER_HANDLERS, // computer/notify, computer/keepAwake: the machine the engine runs on
+  ['calendar/importIcs', refusingOutsideTables(handleCalendarImportIcs)],
   ['calendar/exportIcs', handleCalendarExportIcs],
   ['code/runTypescript', handleCodeRun],
   ['connection/call', handleConnectionCall],
@@ -226,9 +227,9 @@ export const defaultActionHandlers: ReadonlyMap<ActionKey, ActionHandler> = new 
   ['ai/extract', handleAiExtract],
   ['ai/agent', handleAiAgent],
   ['ai/transcribe', handleAiTranscribe],
-  ['ai/translate', handleAiTranslate],
+  ['ai/translate', refusingOutsideTables(handleAiTranslate)],
   ['analytics/track', handleAnalyticsTrack],
-  ['approval/request', handleApprovalRequest],
+  ['approval/request', refusingOutsideTables(handleApprovalRequest)],
   ['link/create', servingOwnTablesOnly(handleLinkCreate)],
   ['link/update', servingOwnTablesOnly(handleLinkUpdate)],
   ['link/delete', servingOwnTablesOnly(handleLinkDelete)],
@@ -242,16 +243,16 @@ export const defaultActionHandlers: ReadonlyMap<ActionKey, ActionHandler> = new 
   ['auth/registerOAuthClient', handleAuthRegisterOAuthClient],
   ['auth/rotateOAuthClientSecret', handleAuthRotateOAuthClientSecret],
   ['auth/deleteOAuthClient', handleAuthDeleteOAuthClient],
-  ['auth/grantAccess', handleAuthGrantAccess],
-  ['auth/revokeAccess', handleAuthRevokeAccess],
-  ['auth/listGrantees', handleAuthListGrantees],
+  ['auth/grantAccess', refusingOutsideTables(handleAuthGrantAccess)],
+  ['auth/revokeAccess', refusingOutsideTables(handleAuthRevokeAccess)],
+  ['auth/listGrantees', refusingOutsideTables(handleAuthListGrantees)],
   ['filter/continue', handleFilterContinue],
   ['comment/create', servingOwnTablesOnly(handleCommentCreate)],
   ['comment/list', servingOwnTablesOnly(handleCommentList)],
   ['comment/delete', servingOwnTablesOnly(handleCommentDelete)],
   ['comment/update', servingOwnTablesOnly(handleCommentUpdate)],
   ['comment/moderate', servingOwnTablesOnly(handleCommentModerate)],
-  ['notification/create', handleNotificationCreate],
+  ['notification/create', refusingOutsideTables(handleNotificationCreate)],
   ['notification/sms', handleNotificationSms],
   ['record/create', servingOwnTablesOnly(handleRecordCreate)],
   ['record/read', servingOwnTablesOnly(notingTableRead(handleRecordRead))],
@@ -326,7 +327,7 @@ export const defaultActionHandlers: ReadonlyMap<ActionKey, ActionHandler> = new 
   ['instance/seed', handleInstanceSeed],
   ['instance/usage', handleInstanceUsage],
   ['instance/hostResources', handleInstanceHostResources],
-  ['app/seed', handleAppSeed],
+  ['app/seed', refusingOutsideTables(handleAppSeed)],
   ['instance/engineInstall', handleInstanceEngineInstall],
   ['instance/enginePrune', handleInstanceEnginePrune],
   ['flow/stop', handleFlowStop],

@@ -51,7 +51,10 @@ import {
 import { substituteRecordVars } from '@/presentation/render/resolve/data-source-contracts'
 import { withAuthoredMetaCode } from '@/presentation/render/resolve/meta-code-bodies'
 import { markAddressedDialogs } from '@/presentation/render/resolve/overlay-triggers'
-import { recordMatchesCollectionFilter } from '@/presentation/render/resolve/page-collection-filter'
+import {
+  recordMatchesCollectionFilter,
+  type CollectionFilterJudgement,
+} from '@/presentation/render/resolve/page-collection-filter'
 import {
   fetchCollectionAdjacency,
   substituteCollectionInMeta,
@@ -322,13 +325,11 @@ async function resolveCollectionRecord(
   })
   if (record === undefined) return { kind: 'not-found' }
 
-  const passes = recordMatchesCollectionFilter(record, collection, db.recordText)
-  if (options?.bypassFilter !== true && !passes) return { kind: 'not-found' }
+  const passes = recordMatchesCollectionFilter(record, collection, db.recordText, options)
+  if (!passes) return { kind: 'not-found' }
 
-  // [internal ref] / a pages collection spec: row-level read predicate runs AFTER
-  // the row is confirmed to exist (so a genuinely missing record still 404s
-  // — S1 anti-enumeration preserved) and AFTER the collection.filter
-  // (status/draft/etc. exclusions take precedence over per-user perms).
+  // Judged AFTER the row is known to exist (a missing record still answers 404) and
+  // AFTER `collection.filter`: a status or draft exclusion precedes a per-user one.
   if (!(await passesRowLevelRead(record, options))) return { kind: 'permission-blocked' }
 
   return { kind: 'continue', record, slugField }
@@ -343,8 +344,7 @@ async function passesRowLevelRead(
   return check === undefined ? true : check(record)
 }
 
-interface ResolveCollectionOptions {
-  readonly bypassFilter?: boolean
+interface ResolveCollectionOptions extends CollectionFilterJudgement {
   /**
    * When supplied, the resolver invokes this predicate against the fetched
    * record. A `false` result means the row exists but the active user can't

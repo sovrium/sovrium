@@ -13,6 +13,7 @@ import { FILTER_OPERATOR_VOCABULARY } from '@/domain/models/app/tables/closed-vo
 import { paginationSchema, timestampSchema } from '../common'
 import { appliedQuerySchema } from '../search-term'
 import { cellColorsSchema, cellTextColorsSchema, recordColorsSchema } from './colors'
+import { dayFiguresSchema, groupTotalSchema } from './list-windows'
 import {
   aiComputeProjectionSchema,
   disabledControlsSchema,
@@ -374,6 +375,12 @@ export const recordGroupSchema = Schema.Struct({
       description: 'Group values from the outermost level down to this one',
     })
   ),
+  label: optionalField(
+    Schema.String.annotate({
+      description:
+        "Over a relationship or a user field: the group's title, the linked record's label or the person's name, as the reader's records print it. Absent when the reader may not read that label, the group then titled by its value",
+    })
+  ),
   count: Schema.Finite.annotate({ description: 'Number of records in group' }),
   aggregations: optionalField(aggregationsSchema),
 })
@@ -391,19 +398,12 @@ export const recordGroupSchema = Schema.Struct({
  * With the key absent, every DB-table grid filtered a page the server had
  * already filtered.
  *
- * The second filter can only ever REMOVE rows the server matched, and it runs
- * over the RENDERED columns only — so a row matched on a field the grid does
- * not show as a column was silently discarded. Measured on a 31-row catalogue
- * whose grid declared `columns: [{ field: 'name' }]`: searching a SKU fragment
- * returned the one matching row from the server and rendered
- * "No records found".
+ * The second filter only ever REMOVED rows the server matched, over the
+ * rendered columns only: a row matched on a field not shown was discarded.
  *
- * `appliedQuerySchema` is the SHARED three-state contract already carried by
- * `/api/admin/users`, `/api/admin/buckets/:name/files` and
- * `/api/admin/agents/:name/conversations` — imported rather than restated so
- * one search box cannot mean three things. See
- * `src/domain/models/api/search-term.ts` for the state table; the emission
- * rules THIS route must satisfy are:
+ * `appliedQuerySchema` is the SHARED three-state contract of the admin lists,
+ * imported so one search box cannot mean three things (state table:
+ * `src/domain/models/api/search-term.ts`). THIS route emits:
  *
  * | Branch                                        | `appliedQuery`     |
  * |-----------------------------------------------|--------------------|
@@ -428,6 +428,8 @@ export const listRecordsResponseSchema = Schema.Struct({
         'Grouped results when groupBy is provided: one entry per group at EVERY named level',
     })
   ),
+  groupTotal: optionalField(groupTotalSchema),
+  days: optionalField(dayFiguresSchema),
 })
 
 /**
@@ -711,6 +713,7 @@ export const getViewRecordsResponseSchema = Schema.Struct({
   ),
   // The view's own `groupBy`, applied by this route: one entry per group at every level.
   groups: listRecordsResponseSchema.fields.groups,
+  days: listRecordsResponseSchema.fields.days,
   ratio: optionalField(
     aggregateRatioSchema.annotate({
       description:

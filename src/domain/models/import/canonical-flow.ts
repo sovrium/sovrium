@@ -262,7 +262,7 @@ export const CanonicalStepSchema = Schema.Union([
     withoutInputs: Schema.optional(
       Schema.Literal(true).annotate({
         description:
-          'The export names the step but carries none of its inputs (an API dump); the step maps to its target and its inputs are a TODO',
+          'The import read the step but none of its inputs (an API dump); the step maps to its target and its inputs are a TODO',
       })
     ),
   }),

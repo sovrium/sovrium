@@ -125,6 +125,7 @@ export function ChartCanvas({
       legend,
       tooltip,
       accessibleName,
+      dataLabels: fields.dataLabels,
     })
   }
 

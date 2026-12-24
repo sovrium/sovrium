@@ -7,16 +7,14 @@
 
 import { sql } from 'drizzle-orm'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
-import { formsBookingInto } from '@/domain/models/app/forms/form-appointment-slot-service'
-import { forgetAiComputeStatuses } from '@/infrastructure/database/ai-compute-status-sql'
-import { forgetBookingLinks } from '@/infrastructure/database/booking-link-memory-sql'
 import {
-  forgetCascadedActivityValues,
-  forgetRecordActivityValues,
-} from '@/infrastructure/database/record-activity-values-sql'
-import { forgetRecordTranslations } from '@/infrastructure/database/record-translation-memory-sql'
+  bookingFormNames,
+  type formsBookingInto,
+} from '@/domain/models/app/forms/form-appointment-slot-service'
+import { forgetCascadedActivityValues } from '@/infrastructure/database/record-activity-values-sql'
 import { recordIdValue } from '@/infrastructure/database/repositories/forms/booking-repository-live'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
+import { forgetErasedRecords } from './account-purge-erased-records'
 import type { PurgeTableAuthorship } from './account-purge-authorship'
 import type { TransactionOn } from './drizzle/layer'
 
@@ -30,6 +28,8 @@ export interface ErasedAccount {
   readonly appId: string
   /** The app's forms: a booking form's submissions name the bookings to erase. */
   readonly forms?: ErasedForms
+  /** The administrator who removed the account, when one did: the trail names her. */
+  readonly erasedBy?: string
 }
 
 /** The app the erased bookings belong to: its declared tables, its name and its forms. */
@@ -44,31 +44,38 @@ export interface ErasedBookingScope {
  * private links, BEFORE the ledger rows naming them go.
  *
  * The road is the ledger, never the link: her submissions (`submitter_user_id`)
- * of a form with an appointment question name the record each wrote in that
- * form's own table. A cancelled booking, whose link was spent, and a started
+ * of a form with an appointment question name the record each wrote, and the
+ * table it wrote it in. That table is the one read, never the one the form
+ * books into today: a form moved to another table left its earlier bookings in
+ * the former one, where hers are deleted, and an id alone would name somebody
+ * else's record in the new one. A submission naming no table deletes no record:
+ * every submission that wrote one names it. A cancelled booking, whose link was spent, and a started
  * one, whose link the daily sweep removed, are found the same way as a live
- * one. Each delete is scoped by the form's table, so a record of the same id
+ * one. Each delete is scoped by that table, so a record of the same id
  * in another table is never touched; only tables the app declares are read;
  * a form booking into no table deletes no record; and a booking made signed
  * out with her address belongs to no account and stays. The id is bound in
  * its column's own type, so the delete uses the primary key's index. The
- * AI-field statuses and translations of the deleted records go with them, as
- * for any record deleted for good.
+ * AI-field statuses, translations and comments of the deleted records go with
+ * them, as for any record deleted for good. Answers the storage keys of the
+ * files of those comments, whose bytes go once the erasure committed.
  */
 export async function deleteBookingsOf(
   { tx, dialect }: TransactionOn,
   userId: string,
   { appTables, appId, forms }: ErasedBookingScope
-): Promise<void> {
+): Promise<readonly string[]> {
+  let commentFiles: readonly string[] = []
   const ledger = dialect.sql.systemTableRef('form_submissions')
+  const formNames = bookingFormNames(forms)
+  if (formNames.length === 0) return commentFiles
   for (const { name: tableName } of appTables) {
-    const formNames = formsBookingInto(forms, tableName)
-    if (formNames.length === 0) continue
     const rows = await executeRawOn(
       dialect.kind,
       tx,
       sql`SELECT DISTINCT linked_record_id AS id FROM ${ledger}
           WHERE submitter_user_id = ${userId} AND linked_record_id IS NOT NULL
+            AND linked_record_table = ${tableName}
             AND form_name IN (${sql.join(
               formNames.map((form) => sql`${form}`),
               sql`, `
@@ -77,7 +84,7 @@ export async function deleteBookingsOf(
     const ids = rows.map((row) => String(row['id']))
     if (ids.length === 0) continue
     // The records the database deletes with them are read while they still exist.
-    await forgetCascadedActivityValues(tx, dialect, tableName, { ids })
+    const cascaded = await forgetCascadedActivityValues(tx, dialect, tableName, { ids })
     await executeRawOn(
       dialect.kind,
       tx,
@@ -87,9 +94,12 @@ export async function deleteBookingsOf(
             sql`, `
           )})`
     )
-    await forgetAiComputeStatuses(tx, dialect, { appId, tableName }, ids)
-    await forgetRecordTranslations(tx, dialect, { tableName }, ids)
-    await forgetRecordActivityValues(tx, dialect, { tableName }, ids)
-    await forgetBookingLinks(tx, dialect, { tableName }, ids)
+    const table = sanitizeTableName(tableName)
+    const scope = { appId, tables: appTables, cascades: new Map([[table, cascaded]]) }
+    commentFiles = [
+      ...commentFiles,
+      ...(await forgetErasedRecords({ tx, dialect }, scope, [{ table, ids }])),
+    ]
   }
+  return commentFiles
 }

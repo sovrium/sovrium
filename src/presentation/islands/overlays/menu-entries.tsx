@@ -6,8 +6,9 @@
  */
 
 import { Menu } from '@base-ui/react/menu'
-import { isRunnableMenuAction, runMenuItemAction } from './menu-item-actions'
 import { MenuItemBody } from './menu-popup-body'
+import { navigateRowAnchor } from './menu-row-anchor'
+import { runMenuRow } from './menu-row-run'
 import { useMenuItemClasses, useMenuKind } from './menu-slot-context'
 import type { MenuItem, MenuSurface } from './menu-item-types'
 import type { ReactElement } from 'react'
@@ -16,11 +17,6 @@ import type { ReactElement } from 'react'
  * Two kinds of entry a menu draws: a plain item, and an item that navigates,
  * inside the app or out of it.
  */
-
-/** True when a navigate path leaves the app (an absolute http(s) URL). */
-function isExternalPath(path: string): boolean {
-  return /^https?:\/\//i.test(path)
-}
 
 /**
  * A plain menu item — label/icon/shortcut. Picking it runs its `toast`,
@@ -42,16 +38,19 @@ export function PlainMenuItem({
    */
   readonly host?: { readonly current: Element | null }
 }): ReactElement {
-  const run = () => runMenuItemAction(item.action, host?.current ?? undefined)
+  const run = () => runMenuRow(item.action, host?.current ?? undefined)
   const kind = useMenuKind()
   return (
     <Menu.Item
       data-slot={`${kind}-item`}
       data-variant={item.variant ?? 'default'}
       disabled={item.disabled}
-      onClick={isRunnableMenuAction(item.action) ? run : undefined}
+      onClick={item.action === undefined ? undefined : run}
       data-click-modal={item.action?.action === 'openDialog' ? item.action.component : undefined}
-      className={useMenuItemClasses({ variant: item.variant ?? 'default', surface })}
+      className={useMenuItemClasses(
+        { variant: item.variant ?? 'default', surface },
+        item.className
+      )}
     >
       <MenuItemBody item={item} />
     </Menu.Item>
@@ -70,18 +69,7 @@ export function NavigateMenuItem({
   readonly item: MenuItem
   readonly surface: MenuSurface
 }): ReactElement {
-  const path = item.action?.path ?? '#'
-  const external = isExternalPath(path) || item.action?.openInNewTab === true
-  const anchor = external ? (
-    <a
-      href={path}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-describedby="sovrium-new-tab-notice"
-    />
-  ) : (
-    <a href={path} />
-  )
+  const anchor = navigateRowAnchor(item)
   const kind = useMenuKind()
   return (
     <Menu.Item
@@ -89,7 +77,10 @@ export function NavigateMenuItem({
       data-variant={item.variant ?? 'default'}
       disabled={item.disabled}
       render={anchor}
-      className={useMenuItemClasses({ variant: item.variant ?? 'default', surface })}
+      className={useMenuItemClasses(
+        { variant: item.variant ?? 'default', surface },
+        item.className
+      )}
     >
       <MenuItemBody item={item} />
     </Menu.Item>

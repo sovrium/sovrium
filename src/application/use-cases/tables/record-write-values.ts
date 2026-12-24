@@ -8,16 +8,24 @@
 /**
  * The value rules every record write obeys, as the step the write
  * orchestrations run before anything else: `rich-text` values cleaned, `email`
- * and `url` values refused when they are not one, and a fraction refused for
- * a whole-number column. The rule and the reason it
+ * and `url` values refused when they are not one, a fraction refused for
+ * a whole-number column, and a `date` written as its day in the operator
+ * timezone (`ProcessEnv`'s `SOVRIUM_TIMEZONE`). The rule and the reason it
  * runs here rather than at each door are `record-write-values-validation.ts`'s.
  *
  * It runs first — before the business rules (which judge the row as it will be
  * stored, so they see the cleaned values) and before any read or write, so a
  * refused write touches nothing.
+ *
+ * A value for one of the record's own dates is dropped here, on every road
+ * (`withoutEngineDateValues`): the engine stamps those dates. A road where the
+ * caller typed the value refuses it with 400 before this; every other road (an
+ * automation, a hosted form, a booking link, a date dependency, a restore, a
+ * signature, the AI chat) writes the rest of the record.
  */
 
 import { Effect } from 'effect'
+import { ProcessEnv } from '@/application/ports/services/process-env'
 import { DataProtectionBlockedError } from '@/domain/errors/data-protection-blocked-error'
 import { FieldFormatViolationError } from '@/domain/errors/field-format-violation-error'
 import {
@@ -26,6 +34,7 @@ import {
   maskedEditMessage,
   type BlockedValue,
 } from '@/domain/models/app/tables/data-protection-service'
+import { withoutEngineDateValues } from '@/domain/models/app/tables/engine-date-name-service'
 import {
   withoutWriterMaskedEchoes,
   writerMaskedEdits,
@@ -35,6 +44,8 @@ import {
   checkRecordWriteValues,
   violationStatus,
 } from '@/domain/models/app/tables/record-write-values-validation'
+import { parseDatabaseDialectConfig } from '@/domain/models/process-env/database/database-dialect'
+import { instanceZoneId } from '@/domain/models/process-env/timezone'
 import type { App } from '@/domain/models/app'
 
 /** A write's values: column name → value. */
@@ -42,6 +53,31 @@ type WriteValues = Readonly<Record<string, unknown>>
 
 const fieldsOf = (app: App, tableName: string) =>
   app.tables?.find((table) => table.name === tableName)?.fields ?? []
+
+/** The field types PostgreSQL stores in a plain 32-bit `integer` column. */
+const INT32_FIELD_TYPES: ReadonlySet<string> = new Set([
+  'integer',
+  'rating',
+  'progress',
+  'duration',
+])
+
+/**
+ * A table's fields as a write is judged: on PostgreSQL, one stored in a plain
+ * 32-bit column (no type declared for it under `postgres.columns`) is held to
+ * that column's range. A declared type is PostgreSQL's to judge.
+ */
+const judgedFieldsOf = (app: App, tableName: string) =>
+  Effect.map(ProcessEnv, (env) => {
+    const fields = fieldsOf(app, tableName)
+    if (parseDatabaseDialectConfig(env).dialect !== 'postgres') return fields
+    const declared = app.postgres?.columns ?? {}
+    return fields.map((field) =>
+      INT32_FIELD_TYPES.has(field.type) && declared[`${tableName}.${field.name}`] === undefined
+        ? { ...field, int32: true }
+        : field
+    )
+  })
 
 const tableOf = (app: App, tableName: string) =>
   app.tables?.find((table) => table.name === tableName)
@@ -75,17 +111,17 @@ export const checkedWriteValues = (
   tableName: string,
   values: WriteValues
 ): Effect.Effect<WriteValues, FieldFormatViolationError | DataProtectionBlockedError> => {
-  const fields = fieldsOf(app, tableName)
-  const checked = checkRecordWriteValues(fields, values)
-  const judged: Effect.Effect<WriteValues, FieldFormatViolationError | DataProtectionBlockedError> =
-    checked.violations.length > 0
-      ? Effect.fail(
-          new FieldFormatViolationError(
-            checked.violations,
-            violationStatus(fields, checked.violations)
-          )
-        )
-      : Effect.as(refuseBlockedValues(app, tableName, [checked.values]), checked.values)
+  const judged = Effect.gen(function* () {
+    const fields = yield* judgedFieldsOf(app, tableName)
+    const written = withoutEngineDateValues(app.tables, tableName, values)
+    const checked = checkRecordWriteValues(fields, written, instanceZoneId(yield* ProcessEnv))
+    if (checked.violations.length > 0) {
+      const status = violationStatus(fields, checked.violations)
+      return yield* Effect.fail(new FieldFormatViolationError(checked.violations, status))
+    }
+    yield* refuseBlockedValues(app, tableName, [checked.values])
+    return checked.values
+  })
   return judged.pipe(Effect.withSpan('tables.check-write-values', { attributes: { tableName } }))
 }
 
@@ -98,20 +134,17 @@ export const checkedWriteRows = (
   readonly WriteValues[],
   FieldFormatViolationError | DataProtectionBlockedError
 > => {
-  const fields = fieldsOf(app, tableName)
-  const checked = checkRecordWriteRows(fields, rows)
-  const judged: Effect.Effect<
-    readonly WriteValues[],
-    FieldFormatViolationError | DataProtectionBlockedError
-  > =
-    checked.violations.length > 0
-      ? Effect.fail(
-          new FieldFormatViolationError(
-            checked.violations,
-            violationStatus(fields, checked.violations)
-          )
-        )
-      : Effect.as(refuseBlockedValues(app, tableName, checked.rows), checked.rows)
+  const judged = Effect.gen(function* () {
+    const fields = yield* judgedFieldsOf(app, tableName)
+    const written = rows.map((row) => withoutEngineDateValues(app.tables, tableName, row))
+    const checked = checkRecordWriteRows(fields, written, instanceZoneId(yield* ProcessEnv))
+    if (checked.violations.length > 0) {
+      const status = violationStatus(fields, checked.violations)
+      return yield* Effect.fail(new FieldFormatViolationError(checked.violations, status))
+    }
+    yield* refuseBlockedValues(app, tableName, checked.rows)
+    return checked.rows
+  })
   return judged.pipe(
     Effect.withSpan('tables.check-write-rows', {
       attributes: { tableName, rows: rows.length },

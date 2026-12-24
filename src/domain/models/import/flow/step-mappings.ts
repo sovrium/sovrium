@@ -255,7 +255,7 @@ const WEBFLOW_TRIGGERS: readonly TriggerMapping[] = [
   {
     source: 'form_submission',
     target: 'form',
-    loss: 'Only form-submission webhooks remain: Webflow Logic was switched off on 2025-06-27',
+    loss: 'Only form-submission webhooks are imported from Webflow',
   },
 ]
 

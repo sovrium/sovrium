@@ -76,7 +76,10 @@ export const calendarFields = {
   ),
   maxEventsPerDay: Schema.optional(
     Schema.Finite.pipe(
-      Schema.annotate({ description: 'Max events visible per day cell before "+N more"' }),
+      Schema.annotate({
+        description:
+          'Deprecated, refused from 0.52: remove it. The most events a month-view day shows before "+N more" counts the rest.',
+      }),
       Schema.check(Schema.isInt(), Schema.isGreaterThan(0))
     )
   ),

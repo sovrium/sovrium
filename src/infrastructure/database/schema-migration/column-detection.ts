@@ -12,12 +12,8 @@ import { isPhysicalColumnField, shouldCreateDatabaseColumn } from '../sql/sql-fi
 import { generateColumnDefinition, isFieldNotNull } from '../sql/sql-generators'
 import { isTranslatableToggle, withTranslatableToggle } from '../sql/sql-translatable-columns'
 import { resolvePrimaryKeyColumnType } from '../table-operations/column-generators'
-import {
-  normalizeDataType,
-  doesColumnTypeMatch,
-  generateAlterColumnTypeStatement,
-  isGatedTimestamptzConversion,
-} from './type-utils'
+import { generateAlterColumnTypeStatement } from './column-type-conversion'
+import { normalizeDataType, doesColumnTypeMatch, isGatedTimestamptzConversion } from './type-utils'
 import type { Table } from '@/domain/models/app/tables'
 import type { Fields } from '@/domain/models/app/tables/fields'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'

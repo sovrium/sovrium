@@ -33,6 +33,9 @@ import type { CandidateSearch } from '../use-candidate-search'
 import type { RecordPicker } from './use-record-picker'
 import type { KeyboardEvent, ReactElement, ReactNode } from 'react'
 
+/** The longest term a picker sends: the 500 characters a records list accepts for `q`. */
+const PICKER_TERM_MAX_LENGTH = 500
+
 /**
  * The two presentational pieces of the form's record picker, split out of
  * `record-picker-field.tsx` to keep that island file under the per-island
@@ -251,7 +254,8 @@ export function PickerCombobox(props: {
         })}
       autoComplete="off"
       value={props.value}
-      className={props.controlClassName ?? `${CONTROL_CLASS} w-full`}
+      maxLength={PICKER_TERM_MAX_LENGTH}
+      className={props.controlClassName ?? field.inputClass ?? `${CONTROL_CLASS} w-full`}
       {...(props.locked && { readOnly: true })}
       {...(field.required && { required: true, 'data-required': 'true' })}
       {...(field.placeholder && { placeholder: field.placeholder })}

@@ -80,6 +80,54 @@ const isEngineOnly = (schema: string | undefined, table: string | undefined): bo
 }
 
 /**
+ * Functions a read may call that change something its cancellation would not
+ * undo: a sequence, a lock or a notification that outlives the statement, a
+ * large object, another server. A transaction's own lock or setting
+ * (`pg_advisory_xact_lock`, `set_config(…, true)`) is undone with it, so it
+ * stays a read.
+ */
+const LASTING_CALLS =
+  /\b(nextval|setval|pg_notify|pg_(try_)?advisory_(un)?lock(_shared|_all)?|lo_\w+|dblink\w*|pg_cancel_backend|pg_terminate_backend)\s*\(/i
+
+/** A query, its first operand in parentheses or not (`(select …) union (select …)`). */
+const QUERIES = /^(\(\s*)*(select|with|values|table)\b/i
+
+/** A second statement in the same text (a trailing `;` alone does not make one). */
+const SECOND_STATEMENT = /;\s*\S/
+
+/** An `EXPLAIN` that runs what it explains (`ANALYZE`): it does what that statement does. */
+const EXECUTES_WHAT_IT_EXPLAINS = /^explain\b[^;]*\banaly[sz]e\b/i
+
+/**
+ * Whether `statement` plainly reads and changes nothing of any table, the
+ * engine's own included, nor anything a cancel would leave behind: the
+ * statements a request nobody waits for may have cancelled
+ * (`statement-abandonment.ts`). Judged conservatively: a text it cannot tell
+ * (several statements, a call that lasts, a word that changes rows anywhere
+ * in it) is not a read. A statement that steers its session or its
+ * transaction is not a read either: a `COMMIT` is never cancelled.
+ */
+export const plainlyReads = (statement: string): boolean => {
+  const text = statement.replace(LEADING_COMMENTS, '')
+  return (
+    QUERIES.test(text) &&
+    !SECOND_STATEMENT.test(text) &&
+    !LASTING_CALLS.test(text) &&
+    !CHANGES_ROWS.test(text.replace(NAMELESS_UPDATE, ' '))
+  )
+}
+
+/**
+ * Whether `statement` only steers its session or its transaction (`SET`,
+ * `BEGIN`, `COMMIT`) and changes no row: an `EXPLAIN ANALYZE` runs what it
+ * explains, and several statements in one text are judged as a write.
+ */
+export const onlySteers = (statement: string): boolean => {
+  const text = statement.replace(LEADING_COMMENTS, '')
+  return STEERS.test(text) && !EXECUTES_WHAT_IT_EXPLAINS.test(text) && !SECOND_STATEMENT.test(text)
+}
+
+/**
  * Whether `statement` may change a row a server keeps an answer about, judged
  * from its text and conservatively: `false` only for a statement that plainly
  * reads, steers its session, or writes none but {@link ENGINE_ONLY_TABLES}.

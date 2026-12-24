@@ -10,6 +10,10 @@ import {
   ImagePriorityContext,
   imagePriorityClaim,
 } from '@/presentation/render/elements/image-priority'
+import {
+  AgentTitlesContext,
+  agentTitlesOf,
+} from '@/presentation/render/registry/agent-titles-context'
 import { ConsentPurposesContext } from '@/presentation/render/registry/consent-purposes-context'
 import { componentField, keyOf } from '@/presentation/render/resolve/component-rewrite'
 import { someComponentInTree } from '@/presentation/render/resolve/component-template-walker'
@@ -29,7 +33,7 @@ const fetchesHeroFirst = (page: Page, components: App['components']): boolean =>
 
 /**
  * What the components of one page read while it is drawn: the app's consent
- * purposes, and the claim that lets one image of the page be fetched first —
+ * purposes, the names its agents are shown by, and the claim that lets one image of the page be fetched first —
  * none when the page has a hero, which keeps that priority.
  */
 export function PageDrawingContexts({
@@ -46,11 +50,13 @@ export function PageDrawingContexts({
 }): ReactElement {
   return (
     <ConsentPurposesContext.Provider value={app.consent?.purposes}>
-      <ImagePriorityContext.Provider
-        value={imagePriorityClaim(!fetchesHeroFirst(page, appComponents))}
-      >
-        {children}
-      </ImagePriorityContext.Provider>
+      <AgentTitlesContext.Provider value={agentTitlesOf(app.agents)}>
+        <ImagePriorityContext.Provider
+          value={imagePriorityClaim(!fetchesHeroFirst(page, appComponents))}
+        >
+          {children}
+        </ImagePriorityContext.Provider>
+      </AgentTitlesContext.Provider>
     </ConsentPurposesContext.Provider>
   )
 }

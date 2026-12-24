@@ -23,6 +23,7 @@
 
 import { invoke } from '@tauri-apps/api/core'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
+import { listenHere } from './own-events'
 
 import { common } from './copy'
 
@@ -31,9 +32,9 @@ export type ShellState =
   | { readonly kind: 'idle' }
   | { readonly kind: 'starting' }
   /**
-   * `origin` carries the address family the engine actually bound, not a
-   * composed `http://127.0.0.1:<port>`. Measured on macOS, `sovrium start`
-   * listens on `[::1]` only, so an IPv4 URL is refused outright.
+   * `origin` is the address the engine reports it bound, `http://127.0.0.1:<port>`:
+   * the one address the shell starts the engine on and probes. The shell uses
+   * it as given rather than composing one from the port.
    */
   | { readonly kind: 'serving'; readonly port: number; readonly origin: string }
   | { readonly kind: 'restarting'; readonly attempt: number }
@@ -125,12 +126,18 @@ export interface Settings {
   readonly port: number | null
   readonly openInBrowser: boolean
   readonly checkUpdates: boolean
+  /** The editor's language the person chose, or null to follow the computer's. */
+  readonly locale?: string | null
+  /** The local model whose download runs, carried on at launch when Sovrium quit during it. */
+  readonly downloadingModel?: string | null
 }
 
 export interface SettingsPatch {
   readonly port?: number | null
   readonly openInBrowser?: boolean
   readonly checkUpdates?: boolean
+  /** Keep the editor's language: `"en"`, `"fr"`, or null to follow the computer's. */
+  readonly locale?: string | null
 }
 
 export interface Versions {
@@ -216,20 +223,6 @@ export interface ValidationReport {
   readonly output: string
 }
 
-/**
- * A deep link the user has already confirmed.
- *
- * Exactly one of the two is set — the link parser refuses a URL naming both.
- * They stay separate fields rather than becoming one `source` string because
- * the two take different paths into the engine (`--template` against
- * `--from-url`) and a single field would have to be re-classified here, where
- * the classification has already been done under a security review.
- */
-export interface ConfirmedIntent {
-  readonly template: string | null
-  readonly url: string | null
-}
-
 /** The publisher verdict `sovrium init --from-bundle --inspect` reports. */
 export type BundleVerdict = 'verified' | 'unverified' | 'refused'
 
@@ -278,6 +271,8 @@ export type BundleView =
       /** Every automation step that runs code; empty when the project has none. */
       readonly containsCode: readonly CodeStep[]
       readonly folderSuggestion: string
+      /** The inspected archive's or document's sha256, sent back with the `link` door. */
+      readonly sha256: string
     }
   | {
       readonly kind: 'refused'
@@ -303,8 +298,15 @@ export interface BundleImported {
 }
 
 export const STATE_EVENT = 'sovrium://state'
-export const DEEP_LINK_EVENT = 'sovrium://deep-link'
 export const BUNDLE_EVENT = 'sovrium://bundle'
+/** The open app's folder list changed (a grant, a revoke, or its engine named its folders). */
+export const COMPUTER_FOLDERS_EVENT = 'sovrium://computer-folders'
+/**
+ * The open app's quick actions may have changed: a choice was stored, or the
+ * app started, stopped or was switched. No payload; read the view again. An
+ * edit of the app's configuration while it runs sends nothing.
+ */
+export const QUICK_ACTIONS_EVENT = 'sovrium://quick-actions'
 
 export const shellSnapshot = (): Promise<StatePayload> => invoke('shell_snapshot')
 export const shellLogs = (): Promise<string[]> => invoke('shell_logs')
@@ -331,10 +333,15 @@ export const inspectFromUrl = (url: string): Promise<void> => invoke('inspect_fr
 export const bundlePending = (): Promise<BundleView | null> => invoke('bundle_pending')
 /**
  * Import what the dialog shows. The archive or address, and its sha256, are
- * the ones Rust holds from the inspection; the frontend only says where.
+ * the ones Rust holds from the inspection; the frontend says where, and sends
+ * back the sha256 the dialog showed, so another inspection held since is not
+ * imported.
  */
-export const bundleImport = (parentDir: string, folderName: string): Promise<BundleImported> =>
-  invoke('bundle_import', { parentDir, folderName })
+export const bundleImport = (
+  parentDir: string,
+  folderName: string,
+  sha256: string
+): Promise<BundleImported> => invoke('bundle_import', { parentDir, folderName, sha256 })
 /** Decline the bundle: Rust deletes the download and closes the dialog. */
 export const bundleDiscard = (): Promise<void> => invoke('bundle_discard')
 
@@ -360,19 +367,135 @@ export const claudeDesktopPreview = (
 /** Apply the write the user confirmed, identified by its preview's fingerprint. */
 export const claudeDesktopApply = (fingerprint: string): Promise<ClaudeDesktopApplied> =>
   invoke('claude_desktop_apply', { fingerprint })
+/**
+ * The open app's computer switch ([internal ref] D1): whether it may act on this
+ * computer. Kept by the shell beside the app, never in the config. Refused
+ * with a sentence when no project is open.
+ */
+export const computerAccessRead = (): Promise<boolean> => invoke('computer_access_read')
+/** Flip the switch; a running engine restarts, so the app's window reloads. */
+export const setComputerAccess = (enabled: boolean): Promise<boolean> =>
+  invoke('set_computer_access', { enabled })
+/** One folder name of the open app, as `computer_folders_read` lists it. */
+export interface ComputerFolder {
+  /** The app's word for the folder ([internal ref] D5): display text, never a path. */
+  readonly name: string
+  /** Whether the app's config uses it, as its engine last said. */
+  readonly used: boolean
+  /** The folder the person chose for it, when there is one. */
+  readonly path: string | null
+  /** Whether that folder is there now (a drive may be disconnected). */
+  readonly available: boolean
+}
+export interface ComputerFolders {
+  /** False until the app's engine has run once since the desktop app started. */
+  readonly known: boolean
+  readonly folders: readonly ComputerFolder[]
+}
+/** Why a picked folder was refused; the panel words each one. */
+export type FolderRefusal =
+  | 'root'
+  | 'home'
+  | 'system'
+  | 'hidden'
+  | 'project'
+  /** Sovrium's own settings, or the Sovrium application itself. */
+  | 'settings'
+  /** Another Sovrium app's project folder, or a folder holding or inside one. */
+  | 'other-app'
+  /** One more folder would make the set too long to hand to the app: remove one first. */
+  | 'too-many'
+  | 'unavailable'
+export type FolderGrantOutcome =
+  | { readonly outcome: 'granted'; readonly path: string }
+  | { readonly outcome: 'cancelled' }
+  | { readonly outcome: 'refused'; readonly reason: FolderRefusal; readonly path: string }
+/** The open app's folder names and the folders they are bound to ([internal ref] D5). */
+export const computerFoldersRead = (): Promise<ComputerFolders> => invoke('computer_folders_read')
+/**
+ * Bind `name` through the system's folder picker over this window. `title` is
+ * the picker's title. A running engine gets the new set at once.
+ */
+export const computerFolderGrant = (name: string, title: string): Promise<FolderGrantOutcome> =>
+  invoke('computer_folder_grant', { name, title })
+/** Unbind `name`; resolves with whether there was a grant. */
+export const computerFolderRevoke = (name: string): Promise<boolean> =>
+  invoke('computer_folder_revoke', { name })
+/** Calls `handler` whenever the open app's folder list changes. */
+export const onComputerFolders = (handler: () => void): Promise<() => void> =>
+  listen<null>(COMPUTER_FOLDERS_EVENT, () => handler())
+/** One manual automation the signed-in person may start, as the app lists it. */
+export interface StartableAction {
+  readonly name: string
+  /** The manual trigger's label, else the automation's name. */
+  readonly label: string
+  /** It asks for information first: the tray opens the app instead of starting it. */
+  readonly needsInput: boolean
+}
+export interface QuickTrayItem {
+  readonly name: string
+  readonly label: string
+}
+export interface QuickShortcut {
+  /** As the shortcut parser reads it, e.g. `CommandOrControl+Shift+I`. */
+  readonly accelerator: string
+  readonly automation: string
+  /**
+   * The automation's label when it was bound, filled by the shell, so the
+   * panel can name it while the app is stopped. Absent on a shortcut stored
+   * before the shell kept it. Display text only.
+   */
+  readonly label?: string
+}
+/** What the panel sends to bind a shortcut: the shell fills the label. */
+export type QuickShortcutChoice = Pick<QuickShortcut, 'accelerator' | 'automation'>
+/**
+ * The open app's quick actions ([internal ref] W5): a desktop setting, never config.
+ * `listed` is false when the app is not running, so `available` is empty and
+ * only the stored choices show. Signed out, `available` is empty too, and
+ * `signedIn` says so.
+ */
+export interface QuickActions {
+  readonly listed: boolean
+  readonly available: readonly StartableAction[]
+  readonly tray: readonly QuickTrayItem[]
+  readonly shortcut: QuickShortcut | null
+  readonly trayMax: number
+  /**
+   * Whether someone is signed in to the app in Sovrium's window: `null` when
+   * the app is not serving or did not answer. Tells "signed out" apart from
+   * "this stored action was removed" when a choice is missing from `available`.
+   */
+  readonly signedIn: boolean | null
+}
+export type ShortcutOutcome =
+  | { readonly outcome: 'set' }
+  | { readonly outcome: 'invalid' }
+  | { readonly outcome: 'taken' }
+  | { readonly outcome: 'notStartable' }
+export const quickActionsRead = (): Promise<QuickActions> => invoke('quick_actions_read')
+/** Put exactly `names` in the tray, in order; `[]` clears it. Rejects with a sentence. */
+export const setQuickActionsTray = (names: readonly string[]): Promise<QuickActions> =>
+  invoke('set_quick_actions_tray', { names })
+/** Bind one combination to one automation, or clear the shortcut with `null`. */
+export const setQuickActionsShortcut = (
+  choice: QuickShortcutChoice | null
+): Promise<ShortcutOutcome> => invoke('set_quick_actions_shortcut', { choice })
+/** Calls `handler` whenever the open app's quick actions may have changed. */
+export const onQuickActions = (handler: () => void): Promise<() => void> =>
+  listen<null>(QUICK_ACTIONS_EVENT, () => handler())
 export const undoAvailability = (): Promise<UndoAvailability> => invoke('undo_availability')
 /** Put the previous accepted configuration back. Resolves to its ISO instant. */
 export const undoRestore = (): Promise<string> => invoke('undo_restore')
 export const resetToTemplate = (): Promise<void> => invoke('reset_to_template')
 export const validateConfig = (): Promise<ValidationReport> => invoke('validate_config')
 
-/** Subscribe to state changes. Returns the unsubscribe function. */
+/**
+ * Subscribe to state changes: `main`'s, sent to every window, and this
+ * window's own. Returns the unsubscribe function.
+ */
 export const onStateChange = (handler: (payload: StatePayload) => void): Promise<UnlistenFn> =>
-  listen<StatePayload>(STATE_EVENT, (event) => handler(event.payload))
-
-/** Subscribe to confirmed deep links. */
-export const onDeepLink = (handler: (intent: ConfirmedIntent) => void): Promise<UnlistenFn> =>
-  listen<ConfirmedIntent>(DEEP_LINK_EVENT, (event) => handler(event.payload))
+  listenHere<StatePayload>(STATE_EVENT, (event) => handler(event.payload))
 
 /** Subscribe to the bundle dialog's state. `null` closes it. */
 export const onBundle = (handler: (view: BundleView | null) => void): Promise<UnlistenFn> =>

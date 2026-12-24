@@ -203,6 +203,9 @@ pub enum BundleView {
         contains_code: Vec<CodeStep>,
         /// A folder name to pre-fill, derived from the app name.
         folder_suggestion: String,
+        /// The inspected archive's or document's sha256. The window sends it
+        /// back with the `link` door, so the import is the one it showed.
+        sha256: String,
     },
     /// Nothing can be imported; `reason` says why, and `road` which kind of
     /// address was refused.
@@ -350,6 +353,7 @@ pub fn ready_view(road: Road, inspection: &Inspection, link_host: &str) -> Bundl
         verdict: inspection.verdict,
         contains_demo_data: inspection.contains_demo_data,
         contains_code,
+        sha256: inspection.sha256.clone(),
     }
 }
 
@@ -828,8 +832,10 @@ mod tests {
                 step: "postToSlack".into(),
             }],
             folder_suggestion: "crm".into(),
+            sha256: SHA.into(),
         })
         .unwrap();
+        assert_eq!(json["sha256"], SHA);
         assert_eq!(json["verdict"], "unverified");
         assert_eq!(json["containsDemoData"], true);
         assert_eq!(json["folderSuggestion"], "crm");

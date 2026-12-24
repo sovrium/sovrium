@@ -312,10 +312,10 @@ const assembleGraph = (
   ]
 
   const nodes = [
-    ...personNodes(principals),
-    ...agentNodes(agents, language),
+    ...personNodes(principals, labels),
+    ...agentNodes(agents, labels, language),
     ...roleNodes(app, principals, edges, labels),
-    ...teamNodes(app, memberships, edges, labels),
+    ...teamNodes(app, memberships, edges, { labels, language }),
     ...openNodes(edges),
     ...resourceNodes(targets, language),
     // `undefined` when the pause ledger was unreadable, which is what makes

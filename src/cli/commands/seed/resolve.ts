@@ -269,7 +269,7 @@ const findExistingId = async (
 }
 
 /** The id behind one `@table.key`, from this run or from the database. */
-const resolveReferenceId = async (
+export const resolveReferenceId = async (
   context: SeedResolveContext,
   index: SeedKeyIndex,
   table: string,

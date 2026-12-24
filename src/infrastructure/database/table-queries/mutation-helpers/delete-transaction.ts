@@ -29,6 +29,7 @@ export type DeleteAppSchema = {
   /** The forms booking into a table: their submission goes with a row deleted for good. */
   readonly forms?: Parameters<typeof formsBookingInto>[0]
   readonly tables?: ReadonlyArray<{
+    readonly id?: number | string | undefined
     readonly name: string
     readonly fields: ReadonlyArray<{
       readonly name: string
@@ -51,6 +52,8 @@ type DeleteTransactionOutcome = {
   readonly restrictViolation: boolean
   /** Every row the delete removed or changed — the record and its cascaded children. */
   readonly committed: readonly CommittedRowChange[]
+  /** The files of the comments a delete for good removed, whose bytes go after the commit. */
+  readonly commentFiles: readonly string[]
 }
 
 /**
@@ -71,6 +74,7 @@ const NOTHING_REMOVED: DeleteTransactionOutcome = {
   setNullPerformed: false,
   restrictViolation: false,
   committed: [],
+  commentFiles: [],
 }
 
 /**
@@ -100,12 +104,15 @@ export async function runDeleteTransaction(
       : [{ tableName, event: 'delete', recordId, previous: recordBeforeData }]
 
   if (!hasSoftDelete) {
-    const success = await executeHardDelete({ tx, dialect }, tableName, recordId, {
+    const erased = await executeHardDelete({ tx, dialect }, tableName, recordId, {
       appId: app.name,
+      tables: app.tables,
       erasedForms: formsBookingInto(app.forms, tableName),
     })
+    const { success, commentFiles } = erased
     return {
       success,
+      commentFiles,
       recordBeforeData: undefined,
       setNullPerformed: false,
       restrictViolation: false,
@@ -128,5 +135,6 @@ export async function runDeleteTransaction(
     setNullPerformed: setNull.performed,
     restrictViolation: false,
     committed: [...removedRecord(), ...cascaded, ...setNull.changes],
+    commentFiles: [],
   }
 }

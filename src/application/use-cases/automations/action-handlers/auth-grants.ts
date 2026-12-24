@@ -54,7 +54,7 @@ import {
 import { logError } from '@/infrastructure/logging/logger'
 import { callerRefusal, updatesOf } from './record/caller-gate'
 import { READ_REFUSAL, starterReadsRecord } from './record/read-scope'
-import { actionAttributes, stringProp } from './shared'
+import { actionAttributes, stringProp, tableProp } from './shared'
 import type { ActionHandler, ActionOutcome, AutomationContext } from './shared'
 import type { OrganizationTeamRepository } from '@/application/ports/repositories/auth/organization-team-repository'
 import type { ConfigInvitationIssuer } from '@/application/ports/services/invitation-issuer'
@@ -74,7 +74,7 @@ const propsOf = (action: Readonly<Record<string, unknown>>) => {
   const props = (action['props'] as Record<string, unknown> | undefined) ?? {}
   return {
     userId: stringProp(props, 'userId').trim(),
-    table: stringProp(props, 'table').trim(),
+    table: tableProp(props).trim(),
     recordId: stringProp(props, 'recordId').trim(),
     role: props['role'] === undefined ? undefined : stringProp(props, 'role').trim(),
   }

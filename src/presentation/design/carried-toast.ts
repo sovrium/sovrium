@@ -38,6 +38,7 @@ export const CARRIED_TOAST_LIFETIME_MS = 60_000
 /** What a carried toast keeps: its words, its variant, its authored duration. */
 export interface CarriedToast {
   readonly message: string
+  readonly title?: string | undefined
   readonly variant?: string | undefined
   readonly duration?: number | undefined
 }
@@ -52,6 +53,7 @@ export function carryToast(toast: CarriedToast): void {
       'sovrium:flash-toast',
       JSON.stringify({
         message: toast.message,
+        title: toast.title,
         variant: toast.variant,
         duration: toast.duration,
         at: Date.now(),
@@ -74,11 +76,17 @@ export function carryToast(toast: CarriedToast): void {
  * delay are dropped.
  */
 export function takeCarriedToast(now: number = Date.now()): CarriedToast | undefined {
+  // A kept word: a string with something in it, or nothing. Declared in the
+  // body, as the rest is, so the function still runs on its own when inlined.
+  // eslint-disable-next-line unicorn/consistent-function-scoping -- the reader is inlined as its own source (String(takeCarriedToast)): a helper at module scope would not travel with it
+  const wordOf = (kept: unknown): string | undefined =>
+    typeof kept === 'string' && kept !== '' ? kept : undefined
   // A kept payload as a toast, when it is one and is still fresh.
   const asToast = (kept: Readonly<Record<string, unknown>>): CarriedToast | undefined => {
-    const { message, variant, duration, at } = kept
+    const { variant, duration, at } = kept
+    const message = wordOf(kept['message'])
     const fresh = typeof at === 'number' && now >= at && now - at <= 60_000
-    if (!fresh || typeof message !== 'string' || message === '') return undefined
+    if (!fresh || message === undefined) return undefined
     // The payload is data anyone on this origin can write: the variant is one
     // the toast renderers know or none, the duration a positive finite delay.
     const knownVariant = ['default', 'success', 'info', 'warning', 'error', 'destructive'].includes(
@@ -87,6 +95,7 @@ export function takeCarriedToast(now: number = Date.now()): CarriedToast | undef
     const timed = typeof duration === 'number' && Number.isFinite(duration) && duration > 0
     return {
       message,
+      title: wordOf(kept['title']),
       variant: knownVariant ? (variant as string) : undefined,
       duration: timed ? duration : undefined,
     }

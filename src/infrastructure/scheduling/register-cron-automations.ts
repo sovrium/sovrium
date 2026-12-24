@@ -5,12 +5,11 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { Clock, Effect } from 'effect'
+import { Effect } from 'effect'
 import { CronScheduler } from '@/application/ports/services/cron-scheduler'
 import { resolveAutomationId } from '@/application/use-cases/automations/run-automation'
-import { runCronAutomation } from '@/application/use-cases/automations/run-cron-automation'
+import { runScheduledCronTick } from '@/application/use-cases/automations/run-cron-automation'
 import {
-  tickOf,
   yieldsTickToEarlierEntry,
   type CronEntrySchedule,
 } from '@/domain/models/app/automations/cron-tick-service'
@@ -21,7 +20,9 @@ import {
 import { triggerEntryName } from '@/domain/models/app/automations/trigger-list-validation'
 import { logError } from '@/infrastructure/logging/logger'
 import { resolveOperatorTimezone } from '@/infrastructure/process/operator-timezone'
-import { withDbCostBox } from '@/infrastructure/telemetry/db-query-counter'
+import { recordBackgroundWork } from '@/infrastructure/telemetry/automation-work-metrics'
+import { withFreshDbCostBox } from '@/infrastructure/telemetry/db-query-counter'
+import { recordAutomationTickSkipped } from '@/infrastructure/telemetry/metrics'
 import type { App } from '@/domain/models/app'
 import type { Context } from 'effect'
 
@@ -29,7 +30,7 @@ type Automation = NonNullable<App['automations']>[number]
 type CronScheduleService = Effect.Success<typeof CronScheduler>
 
 /** Everything a cron run needs, taken from the server rather than rebuilt. */
-type CronRunServices = Effect.Services<ReturnType<typeof runCronAutomation>>
+type CronRunServices = Effect.Services<ReturnType<typeof runScheduledCronTick>>
 
 /** One armed cron job's inputs, bundled so the builder stays within `max-params`. */
 interface CronCallbackInput {
@@ -77,33 +78,38 @@ const definitionIdOnce = (automation: Automation) => {
  * automation runtime, which is the one thing `AutomationRuntimeLayer`'s own
  * header says there must never be.
  */
-const buildCronCallback = (input: CronCallbackInput) => (): Effect.Effect<void, unknown> =>
-  // Read when the Effect runs, at the tick: never when it is built.
-  // One run per tick: an entry declared earlier that falls due at the same
-  // instant starts it, under its own name, and this job lets the tick pass.
-  Clock.currentTimeMillis.pipe(
-    Effect.flatMap((now) =>
-      yieldsTickToEarlierEntry(input.schedules, input.index, tickOf(new Date(now)))
-        ? Effect.void
-        : Effect.suspend(() => runEntry(input))
-    )
-  )
+const buildCronCallback =
+  (input: CronCallbackInput) =>
+  (tick: Readonly<Date>): Effect.Effect<void, unknown> =>
+    // `tick` is the instant the schedule named, handed by the scheduler.
+    // One run per tick: an entry declared earlier that falls due at the same
+    // instant starts it, under its own name, and this job lets the tick pass.
+    yieldsTickToEarlierEntry(input.schedules, input.index, tick)
+      ? Effect.void
+      : Effect.suspend(() => runEntry(input, tick))
 
 /**
- * Run the automation under the cron entry this job arms. The run opens a
+ * Run the automation under the cron entry this job arms, once its tick is
+ * claimed (one server per tick on a shared database). The run opens a
  * counter box of its own (a scheduled fire has no request around it), so the
  * run seam can charge it the statements, transactions and catalog lookups it
- * issued (`automation-run-trace.ts`).
+ * issued (`automation-run-trace.ts`); what the tick cost beside its run (its
+ * claim) is recorded as background work of kind `cron-tick`. A tick skipped
+ * because its claim could not be recorded is counted on `automation.ticks.skipped`.
  */
-const runEntry = (input: CronCallbackInput): Effect.Effect<void, unknown> =>
-  runCronAutomation({
+const runEntry = (input: CronCallbackInput, tick: Readonly<Date>): Effect.Effect<void, unknown> =>
+  runScheduledCronTick({
     name: input.automation.name,
     app: input.app,
     triggerName: input.schedules[input.index]?.name ?? 'cron',
     automationId: input.automationId,
+    tick,
   }).pipe(
+    Effect.tap((outcome) =>
+      outcome._tag === 'skipped' ? recordAutomationTickSkipped(input.automation.name) : Effect.void
+    ),
     Effect.provide(input.services),
-    withDbCostBox,
+    (tick) => withFreshDbCostBox(tick, (cost) => recordBackgroundWork('cron-tick', cost)),
     Effect.tapError((err) =>
       Effect.sync(() => {
         logError('[cron-scheduler] automation run failed', err, {

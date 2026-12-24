@@ -133,7 +133,7 @@ export const ZAPIER_TRIGGERS: readonly TriggerMapping[] = [
     source: 'GoogleMailV2CLIAPI',
     operation: 'search',
     target: 'manual',
-    todo: 'Zapier polled Gmail for new messages matching a search; Sovrium has no mail trigger, so the automation runs on a cron schedule whose first step lists the messages with google/list-messages and the same query',
+    todo: "The Zap's Gmail trigger watched for new messages matching a search; Sovrium has no mail trigger, so the automation runs on a cron schedule whose first step lists the messages with google/list-messages and the same query",
   },
   {
     source: NO_APP,

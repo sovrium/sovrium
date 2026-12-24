@@ -6,16 +6,13 @@
  */
 
 import { Effect } from 'effect'
+import { IdentityStamp, type CallerFacts } from '@/application/ports/services/identity-stamp'
 import {
-  IdentityStamp,
-  type CallerFacts,
-  type StampedSession,
-} from '@/application/ports/services/identity-stamp'
+  provesStamped,
+  readStampedCookieSession,
+  type StampedCookieSession,
+} from '@/application/use-cases/tables/stamped-session-read'
 import { isBanInForce } from '@/domain/models/app/auth/ban-standing-service'
-import {
-  sessionCredentialIn,
-  type SessionCredential,
-} from '@/domain/models/app/auth/identity-memo-service'
 import { logError } from '@/infrastructure/logging/logger'
 import {
   publishCallerFacts,
@@ -32,7 +29,7 @@ import type { Context } from 'hono'
  *
  * A request whose session cookie the auth library already proved, under the
  * stamp read with that session now, is answered in ONE statement: the session,
- * her account's ban and the stamp. What was learned about her then (her role,
+ * her account, her ban and the stamp. What was learned about her then (her role,
  * groups, assignments, email, attributes) is published to the request, so the
  * readers answer from it. Every other request asks the auth library, as before,
  * and the cookie it proves starts being remembered.
@@ -77,10 +74,7 @@ interface LibraryAnswer {
 }
 
 /** A session read with the stamp, and what is remembered for it when it still stands. */
-interface Stamped extends SessionCredential {
-  readonly read: StampedSession
-  readonly facts: CallerFacts | undefined
-}
+type Stamped = StampedCookieSession
 
 /** `session`, or none when its account's ban is in force now. */
 const unlessBanned = (
@@ -90,49 +84,23 @@ const unlessBanned = (
 ): { readonly session: UserSession } | null =>
   isBanInForce(banned, banExpires, Date.now()) ? null : { session }
 
-/** Whether the request presents a credential the auth library alone resolves. */
-const presentsKey = (c: Context): boolean =>
-  (c.req.header('authorization') ?? '') !== '' || (c.req.header('x-api-key') ?? '') !== ''
-
-/** Whether the `Cookie` header carries a cookie named `name`. */
-const hasCookie = (cookieHeader: string | undefined, name: string): boolean =>
-  (cookieHeader ?? '').split(';').some((pair) => pair.split('=')[0]?.trim() === name)
-
 /** {@link readStamped}, before its failures are routed to the auth library. */
 const readStampedOrThrow = async (
   c: Context,
   auth: SessionReader
 ): Promise<Stamped | undefined> => {
-  if (presentsKey(c) || publishedDomainContext(c) === undefined || auth.$context === undefined) {
-    return undefined
-  }
+  if (publishedDomainContext(c) === undefined || auth.$context === undefined) return undefined
   const library = await auth.$context
-  const found = sessionCredentialIn(c.req.header('cookie'), library.authCookies.sessionToken.name)
-  if (found === undefined) return undefined
-  const window = {
+  const settings = {
+    sessionCookieName: library.authCookies.sessionToken.name,
+    dontRememberCookieName: library.authCookies.dontRememberToken.name,
     expiresInSeconds: library.sessionConfig.expiresIn,
     updateAgeSeconds: library.sessionConfig.updateAge,
-    // The library refreshes no "don't remember me" session; a forged marker can only
-    // postpone a refresh, which the next library read (the memory ceiling) makes.
-    refreshes: !hasCookie(c.req.header('cookie'), library.authCookies.dontRememberToken.name),
   }
-  const program = Effect.gen(function* () {
-    const stamp = yield* IdentityStamp
-    if (!stamp.remembers) return undefined
-    const read = yield* stamp.readSession(found.token)
-    if (read === undefined) return undefined
-    const facts = yield* stamp.recall(found.credential, read, window)
-    return { ...found, read, facts }
-  }).pipe(
-    Effect.tapCause((cause) =>
-      Effect.sync(() =>
-        logError('[AUTH] Identity stamp unreadable; asking the auth library instead', cause)
-      )
-    ),
-    // effect-swallow: the auth library's own session read answers instead, exactly as before the stamp existed.
-    Effect.orElseSucceed(() => undefined)
+  return runDomainPromise(
+    c,
+    readStampedCookieSession((name) => c.req.header(name), settings)
   )
-  return runDomainPromise(c, program)
 }
 
 /**
@@ -148,13 +116,6 @@ const readStamped = async (c: Context, auth: SessionReader): Promise<Stamped | u
     return undefined
   }
 }
-
-/** Whether the auth library's answer proves the very session the stamp was read with. */
-const proves = (answer: LibraryAnswer | null, stamped: Stamped): boolean =>
-  answer?.session?.token === stamped.token &&
-  answer.session.id === stamped.read.session.id &&
-  answer.session.userId === stamped.read.session.userId &&
-  answer.user?.id === stamped.read.session.userId
 
 /** How each request's published memory is closed once the request has been answered. */
 const closers = new WeakMap<Context, () => void>()
@@ -263,7 +224,7 @@ const rememberIfProven = async (
   answer: LibraryAnswer,
   stamped: Stamped | undefined
 ): Promise<void> => {
-  if (stamped !== undefined && proves(answer, stamped)) await rememberProven(c, stamped)
+  if (stamped !== undefined && provesStamped(answer, stamped)) await rememberProven(c, stamped)
 }
 
 /**

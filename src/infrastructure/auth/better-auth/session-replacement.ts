@@ -23,8 +23,9 @@
  * session the library merely refreshed is not a sign-in.
  *
  * The other sessions are deleted through the library, so the session-delete
- * hook closes their realtime connections. An impersonation is outside the rule
- * both ways: it ends nothing, and is never ended by a sign-in of the person.
+ * hook closes their realtime connections. An impersonation and the desktop
+ * app's own session are outside the rule both ways (`outsideOneSessionRule`):
+ * opening one ends nothing, and a sign-in of the person never ends one.
  * When anything was ended, `user.sessions.replaced` is recorded with how many,
  * and once the entry is stored, `auth.session.replaced` reaches the operator's
  * security event stream. A session a timeout ended records nothing.
@@ -36,7 +37,7 @@
 
 import { createAuthMiddleware } from 'better-auth/api'
 import {
-  isImpersonation,
+  outsideOneSessionRule,
   sessionLimitsOf,
   sessionTimedOut,
   type SessionLimits,
@@ -91,6 +92,7 @@ interface ListedSession {
   readonly createdAt: Date
   readonly updatedAt: Date
   readonly impersonatedBy?: string | null
+  readonly signInMethod?: string | null
 }
 
 /** What the `after` hook reads of the library's endpoint context. */
@@ -101,6 +103,7 @@ interface ReplacementContext {
         readonly token?: unknown
         readonly userId?: unknown
         readonly impersonatedBy?: string | null
+        readonly signInMethod?: string | null
       }
     } | null
     readonly internalAdapter: {
@@ -123,14 +126,14 @@ export const endOtherSessions = async (
   const token = sessionToken(session)
   const userId = session?.userId
   if (token === undefined || typeof userId !== 'string' || !opened.take(token)) return undefined
-  if (isImpersonation({ impersonatedBy: session?.impersonatedBy })) return undefined
+  if (outsideOneSessionRule(session ?? {})) return undefined
   const now = Date.now()
   // A session its idle or absolute timeout already ended is not counted: that
   // end records nothing. (The session read hands every other session back
   // expired as soon as this one exists, so its expiry is not what is read.)
   const others = (await ctx.context.internalAdapter.listSessions(userId)).filter(
     (other) =>
-      other.token !== token && !isImpersonation(other) && !sessionTimedOut(limits, other, now)
+      other.token !== token && !outsideOneSessionRule(other) && !sessionTimedOut(limits, other, now)
   )
   await Promise.all(others.map((other) => ctx.context.internalAdapter.deleteSession(other.token)))
   return { userId, ended: others.length }

@@ -37,6 +37,8 @@ export type DeleteRecord = (
 export interface PermanentDeleteOptions {
   readonly judge?: InTransactionRuleJudge
   readonly appId: string
+  /** The app's tables: how the comments of the record, and of those deleted with it, name theirs. */
+  readonly tables: App['tables']
   /** The forms booking into the table: their submission that made the record goes with it. */
   readonly erasedForms?: readonly string[] | undefined
 }

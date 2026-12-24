@@ -32,7 +32,7 @@
  * same connection follows it from then on, judged as on opening.
  */
 
-import { upgradeWebSocket } from 'hono/bun'
+import { upgradeWebSocket } from '@hono/bun'
 import { recordLastSeenProgram } from '@/application/use-cases/auth/user-presence-programs'
 import { REALTIME_TRANSPORT_CONFIG } from '@/domain/models/api/realtime/realtime'
 import { isGuestSession } from '@/domain/models/app/auth/guest-session'
@@ -59,6 +59,7 @@ import { parseClientFrame, typingNameOf, typingRelay } from './app-connection-ty
 import { judgedDelivery, judgedPerBurst, orderedDelivery } from './ordered-delivery'
 import { tooManyConnectionsResponse } from './subscribe-handlers'
 import { accountStandingOf, stampSourceOf } from './subscription-grant'
+import { withOwnMutationId } from './subscription-payload'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { AcceptedRegistration } from '@/application/ports/services/live-connections'
 import type { PersonConnection } from '@/application/ports/services/online-people'
@@ -151,7 +152,9 @@ const recordFrameFor = (
   const { frame, audience, authorId } = event
   if (typeof frame !== 'object' || frame === null) return undefined
   const admitted = audience === 'readers' || owner.moderates || authorId === owner.userId
-  return admitted ? (frame as Readonly<Record<string, unknown>>) : undefined
+  if (!admitted) return undefined
+  // The writing session's own connections hear the write's mutation id, and no other.
+  return withOwnMutationId({ ...(frame as Record<string, unknown>) }, event, owner.session.id)
 }
 
 /**

@@ -3,104 +3,246 @@
     "name": "Hello World",
     "description": "The one-page starter: the first page after sovrium init.",
     "category": "starter",
-    "topics": ["sovrium", "template", "self-hosted", "starter"]
+    "topics": ["sovrium", "template", "self-hosted", "starter"],
+    "jobs": {
+      "en": {
+        "name": "Blank page",
+        "does": "Start from one page, with nothing else yet."
+      },
+      "fr": {
+        "name": "Page vierge",
+        "does": "Pars d’une seule page, sans rien d’autre pour l’instant."
+      }
+    }
   },
-  "airtable": {
+  "airtable-alternative": {
     "name": "Airtable alternative",
     "description": "Fernhill & Co: linked tables as grids, boards, calendars, galleries, and a form.",
     "category": "tables",
     "topics": ["sovrium", "template", "self-hosted", "tables", "database"],
     "archetype": "tables-base",
     "importFrom": ["airtable"],
-    "replaces": ["crm", "content-calendar"]
+    "replaces": ["crm", "content-calendar"],
+    "formerly": ["airtable"],
+    "jobs": {
+      "need": "sell",
+      "en": {
+        "name": "Contacts and deals",
+        "does": "Follow contacts, companies and deals, and plan your posts on a calendar."
+      },
+      "fr": {
+        "name": "Contacts et affaires",
+        "does": "Suis contacts, entreprises et affaires, et planifie tes publications sur un calendrier."
+      }
+    }
   },
-  "baserow": {
+  "baserow-alternative": {
     "name": "Baserow alternative",
     "description": "Copperleaf Tea Co: stock in linked tables, saved views, a delivery form.",
     "category": "tables",
     "topics": ["sovrium", "template", "self-hosted", "tables", "database", "inventory"],
     "archetype": "tables-base",
     "importFrom": ["baserow"],
-    "replaces": ["inventory"]
+    "replaces": ["inventory"],
+    "formerly": ["baserow"],
+    "jobs": {
+      "need": "keep-track",
+      "en": {
+        "name": "Stock",
+        "does": "Know what you have in stock, and record each delivery with a form."
+      },
+      "fr": {
+        "name": "Stock",
+        "does": "Sache ce que tu as en stock, et note chaque livraison avec un formulaire."
+      }
+    }
   },
-  "google-sheets": {
+  "google-sheets-alternative": {
     "name": "Google Sheets alternative",
     "description": "Harbourline Studio: an expense sheet, budgets, workbooks and a monthly report.",
     "category": "tables",
     "topics": ["sovrium", "template", "self-hosted", "tables", "spreadsheet", "expenses"],
     "archetype": "tables-base",
     "importFrom": ["google-sheets"],
-    "replaces": ["expenses"]
+    "replaces": ["expenses"],
+    "formerly": ["google-sheets"],
+    "jobs": {
+      "need": "keep-track",
+      "en": {
+        "name": "Expenses and budgets",
+        "does": "Note each expense and see where each budget stands."
+      },
+      "fr": {
+        "name": "Dépenses et budgets",
+        "does": "Note chaque dépense et vois où en est chaque budget."
+      }
+    }
   },
-  "zite": {
+  "zite-alternative": {
     "name": "Zite alternative",
     "description": "Fieldnote Studios: kit loans in linked tables, with an assistant.",
     "category": "tables",
     "topics": ["sovrium", "template", "self-hosted", "tables", "internal-tools", "assets", "ai"],
     "archetype": "tables-base",
     "importFrom": ["zite"],
-    "replaces": ["assets"]
+    "replaces": ["assets"],
+    "formerly": ["zite"],
+    "jobs": {
+      "need": "keep-track",
+      "en": {
+        "name": "Equipment loans",
+        "does": "Lend equipment and know who has what."
+      },
+      "fr": {
+        "name": "Prêts de matériel",
+        "does": "Prête du matériel et sache qui a quoi."
+      }
+    }
   },
-  "typeform": {
+  "typeform-alternative": {
     "name": "Typeform alternative",
     "description": "Northlight: a one-question-per-screen survey, its results and a panel.",
     "category": "forms",
     "topics": ["sovrium", "template", "self-hosted", "forms", "survey"],
     "archetype": "forms",
-    "importFrom": ["typeform"]
+    "importFrom": ["typeform"],
+    "formerly": ["typeform"],
+    "jobs": {
+      "need": "collect-answers",
+      "en": {
+        "name": "Survey",
+        "does": "Ask one question per screen and read the results."
+      },
+      "fr": {
+        "name": "Questionnaire",
+        "does": "Pose une question par écran et lis les résultats."
+      }
+    }
   },
-  "tally": {
+  "tally-alternative": {
     "name": "Tally alternative",
     "description": "Lumen Labs: a product waitlist with link sources, a score and invites.",
     "category": "forms",
     "topics": ["sovrium", "template", "self-hosted", "forms", "waitlist"],
     "archetype": "forms",
-    "importFrom": ["tally"]
+    "importFrom": ["tally"],
+    "formerly": ["tally"],
+    "jobs": {
+      "need": "collect-answers",
+      "en": {
+        "name": "Waiting list",
+        "does": "Gather sign-ups for what you launch, then invite them."
+      },
+      "fr": {
+        "name": "Liste d’attente",
+        "does": "Recueille les inscriptions à ce que tu lances, puis invite-les."
+      }
+    }
   },
-  "google-forms": {
+  "google-forms-alternative": {
     "name": "Google Forms alternative",
     "description": "Riverside Makers: workshop sign-up in steps, seats, a waitlist, its sheet.",
     "category": "forms",
     "topics": ["sovrium", "template", "self-hosted", "forms", "registration", "events"],
     "archetype": "forms",
     "importFrom": ["google-forms"],
-    "replaces": ["events"]
+    "replaces": ["events"],
+    "formerly": ["google-forms"],
+    "jobs": {
+      "need": "collect-answers",
+      "en": {
+        "name": "Workshop sign-up",
+        "does": "Take sign-ups with seats and a waiting list."
+      },
+      "fr": {
+        "name": "Inscriptions à un atelier",
+        "does": "Prends les inscriptions, avec des places et une liste d’attente."
+      }
+    }
   },
-  "jotform": {
+  "jotform-alternative": {
     "name": "Jotform alternative",
     "description": "Brightwell Clinic: a patient intake with upload, signature, review and booking.",
     "category": "forms",
     "topics": ["sovrium", "template", "self-hosted", "forms", "intake", "approvals"],
     "archetype": "forms",
     "importFrom": ["jotform"],
-    "replaces": ["helpdesk", "people"]
+    "replaces": ["helpdesk", "people"],
+    "formerly": ["jotform"],
+    "jobs": {
+      "need": "collect-answers",
+      "en": {
+        "name": "Intake form",
+        "does": "Take in requests with files, a signature and a booking."
+      },
+      "fr": {
+        "name": "Formulaire d’accueil",
+        "does": "Reçois des demandes avec fichiers, signature et rendez-vous."
+      }
+    }
   },
-  "fillout": {
+  "fillout-alternative": {
     "name": "Fillout alternative",
     "description": "Harbor & Co: three hiring forms, link parameters and a candidate pipeline.",
     "category": "forms",
     "topics": ["sovrium", "template", "self-hosted", "forms", "hiring"],
     "archetype": "forms",
-    "importFrom": ["fillout"]
+    "importFrom": ["fillout"],
+    "formerly": ["fillout"],
+    "jobs": {
+      "need": "hire",
+      "en": {
+        "name": "Hiring",
+        "does": "Take applications and follow each candidate to the offer."
+      },
+      "fr": {
+        "name": "Recrutement",
+        "does": "Reçois les candidatures et suis chaque candidat jusqu’à l’offre."
+      }
+    }
   },
-  "microsoft-forms": {
+  "microsoft-forms-alternative": {
     "name": "Microsoft Forms alternative",
     "description": "Meridian: staff requests, a manager approval list and a scored check.",
     "category": "forms",
     "topics": ["sovrium", "template", "self-hosted", "forms", "approvals"],
     "archetype": "forms",
-    "importFrom": ["microsoft-forms"]
+    "importFrom": ["microsoft-forms"],
+    "formerly": ["microsoft-forms"],
+    "jobs": {
+      "need": "collect-answers",
+      "en": {
+        "name": "Team requests",
+        "does": "Take your team’s requests and approve them."
+      },
+      "fr": {
+        "name": "Demandes de l’équipe",
+        "does": "Reçois les demandes de ton équipe et valide-les."
+      }
+    }
   },
-  "zapier": {
+  "zapier-alternative": {
     "name": "Zapier alternative",
     "description": "Birch & Co: shop orders from a webhook, a digest, failures, runs kept.",
     "category": "automations",
     "topics": ["sovrium", "template", "self-hosted", "automations", "workflows", "webhooks"],
     "archetype": "automations",
     "importFrom": ["zapier"],
-    "replaces": ["automation-recipes"]
+    "replaces": ["automation-recipes"],
+    "formerly": ["zapier"],
+    "jobs": {
+      "need": "automate",
+      "en": {
+        "name": "Order follow-up",
+        "does": "Take in each shop order and get a summary every morning."
+      },
+      "fr": {
+        "name": "Suivi des commandes",
+        "does": "Reçois chaque commande de ta boutique et un résumé chaque matin."
+      }
+    }
   },
-  "make": {
+  "make-alternative": {
     "name": "Make alternative",
     "description": "Ferrybox: support requests routed by filters, parcels iterated, runs kept.",
     "category": "automations",
@@ -114,9 +256,21 @@
       "webhooks"
     ],
     "archetype": "automations",
-    "importFrom": ["make"]
+    "importFrom": ["make"],
+    "formerly": ["make"],
+    "jobs": {
+      "need": "automate",
+      "en": {
+        "name": "Support requests",
+        "does": "Send each support request to the right person."
+      },
+      "fr": {
+        "name": "Demandes d’aide",
+        "does": "Envoie chaque demande d’aide à la bonne personne."
+      }
+    }
   },
-  "n8n": {
+  "n8n-alternative": {
     "name": "n8n alternative",
     "description": "Bramblewood: leads scored, split by IF and Switch, failures caught.",
     "category": "automations",
@@ -130,42 +284,101 @@
       "error-workflow"
     ],
     "archetype": "automations",
-    "importFrom": ["n8n"]
+    "importFrom": ["n8n"],
+    "formerly": ["n8n"],
+    "jobs": {
+      "need": "sell",
+      "en": {
+        "name": "New leads",
+        "does": "Score each new lead and pass it to the right person."
+      },
+      "fr": {
+        "name": "Nouveaux contacts",
+        "does": "Donne une note à chaque nouveau contact et confie-le à la bonne personne."
+      }
+    }
   },
-  "notion": {
+  "notion-alternative": {
     "name": "Notion alternative",
     "description": "Larkspur Labs: a wiki, projects, tasks and meeting notes in one app.",
     "category": "workspace",
     "topics": ["sovrium", "template", "self-hosted", "workspace", "wiki", "projects", "mcp"],
     "archetype": "none",
     "importFrom": ["notion"],
-    "replaces": ["docs-site", "knowledge-base", "intranet", "mcp-server", "projects"]
+    "replaces": ["docs-site", "knowledge-base", "intranet", "mcp-server", "projects"],
+    "formerly": ["notion"],
+    "jobs": {
+      "need": "plan",
+      "en": {
+        "name": "Projects and notes",
+        "does": "Keep projects, tasks, meeting notes and a wiki together."
+      },
+      "fr": {
+        "name": "Projets et notes",
+        "does": "Garde au même endroit projets, tâches, comptes rendus et wiki."
+      }
+    }
   },
-  "webflow": {
+  "webflow-alternative": {
     "name": "Webflow alternative",
     "description": "Kestrel & Finch: a studio site with a blog, team, case studies, contact.",
     "category": "website",
     "topics": ["sovrium", "template", "self-hosted", "website", "cms", "blog"],
     "archetype": "none",
     "importFrom": ["webflow"],
-    "replaces": ["landing-page", "marketing-site", "blog"]
+    "replaces": ["landing-page", "marketing-site", "blog"],
+    "formerly": ["webflow"],
+    "jobs": {
+      "need": "publish",
+      "en": {
+        "name": "Website",
+        "does": "Publish a website with a blog, a team page and a contact form."
+      },
+      "fr": {
+        "name": "Site web",
+        "does": "Publie un site avec un blog, une page équipe et un formulaire de contact."
+      }
+    }
   },
-  "supabase": {
+  "supabase-alternative": {
     "name": "Supabase alternative",
-    "description": "Fieldbook: a backend with owner-only rows, a private bucket and API keys.",
+    "description": "Wrenfield: a backend with owner-only rows, a private bucket and API keys.",
     "category": "backend",
     "topics": ["sovrium", "template", "self-hosted", "backend", "rest-api", "mcp"],
     "archetype": "none",
     "importFrom": ["supabase"],
-    "replaces": ["api-only"]
+    "replaces": ["api-only"],
+    "formerly": ["supabase"],
+    "jobs": {
+      "en": {
+        "name": "Data for your program",
+        "does": "Keep the data your own program reads and writes, each row seen by its owner alone."
+      },
+      "fr": {
+        "name": "Données de ton programme",
+        "does": "Range les données que ton programme lit et écrit, chaque ligne vue par son seul propriétaire."
+      }
+    }
   },
-  "retool": {
+  "retool-alternative": {
     "name": "Retool alternative",
     "description": "Alder & Pine Supply: customers, orders, refund approvals, a dashboard.",
     "category": "internal",
     "topics": ["sovrium", "template", "self-hosted", "internal-tools", "back-office", "approvals"],
     "archetype": "none",
     "importFrom": ["retool-database", "retool-workflows", "retool-classic"],
-    "replaces": ["app-starter", "company-os"]
+    "replaces": ["app-starter", "company-os"],
+    "formerly": ["retool"],
+    "jobs": {
+      "need": "sell",
+      "en": {
+        "name": "Customers and orders",
+        "does": "Follow each customer and order, and approve refunds."
+      },
+      "fr": {
+        "name": "Clients et commandes",
+        "does": "Suis chaque client et chaque commande, et valide les remboursements."
+      }
+    }
   }
 }

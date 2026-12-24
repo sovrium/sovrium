@@ -178,7 +178,13 @@ function KpiTableTile({
     drawnAt,
   })
 
-  if (isLoading) return <KpiLoading label={uiStrings?.['kpi.loading']} />
+  if (isLoading)
+    return (
+      <KpiLoading
+        label={uiStrings?.['kpi.loading']}
+        valueClassName={card.valueClassName}
+      />
+    )
   if (isError)
     return (
       <KpiReadFailure

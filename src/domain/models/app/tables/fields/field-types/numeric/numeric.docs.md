@@ -2,96 +2,82 @@
 
 > The numeric field types: integer, decimal (also spelled number), currency, percentage, rating and progress.
 
-Seven field types store numbers. Each also takes the base field properties every type shares.
+Use when the person asks: "add a price to products", "track the quantity in stock", "let clients rate us out of 5", "show how far each project is", "record the margin as a percentage".
 
-| Type         | Stores                                             |
-| ------------ | -------------------------------------------------- |
-| `integer`    | Whole numbers with optional min/max range.         |
-| `decimal`    | Fixed-precision decimals (1–10 decimal places).    |
-| `number`     | An alias of `decimal`, read as a JSON number.      |
-| `currency`   | Monetary values with ISO 4217 code and formatting. |
-| `percentage` | Percentage values, displayed with `%`.             |
-| `rating`     | Star/icon rating with a configurable maximum.      |
-| `progress`   | A 0–100 progress bar with an optional colour.      |
+## Operation
 
-## `integer`
+`add_field` with `kind` `number` (written as `decimal`), `money` (`currency`, in the app's currency, else EUR) or `percent` (`percentage`):
 
-Whole numbers, with no decimal places.
-
-```yaml
-- { id: 1, name: quantity, type: integer, required: true, min: 0, max: 9999 }
+```bash
+sovrium op add_field --json '{"entity": "Products", "name": "Price", "kind": "money"}'
 ```
 
-:::details When a fraction is written
+No operation adds `integer`, `rating` or `progress`: edit the config below.
 
-- `integer`, `rating` and `progress` take a whole number, or its text (`"7"`), on every write.
-- A fraction is refused with `400` naming the field, and nothing is written. That holds for the API, batches, upserts, imports, forms, automations and seeds.
-- A row an earlier version stored with a fraction keeps it, and its other fields stay editable.
+## Config
 
-:::
+```yaml
+- { id: 1, name: quantity, type: integer, min: 0, max: 9999 }
+- { id: 2, name: weight_kg, type: decimal, precision: 3 } # 3 decimal places
+- { id: 3, name: height_m, type: number, precision: 2 } # a decimal, read as a JSON number
+- { id: 4, name: total, type: currency, currency: EUR, precision: 2 }
+- { id: 5, name: margin, type: percentage, precision: 1 } # shown with %
+- { id: 6, name: satisfaction, type: rating, max: 5 } # stars out of max
+- { id: 7, name: completion, type: progress, color: '#6b7f5e' } # 0 to 100, a bar
+```
+
+### `integer`
 
 <!-- sovrium:options IntegerFieldSchema -->
 
-## `decimal`
-
-`precision` is the number of decimal places kept. A value is rounded to it on write.
-
-```yaml
-- { id: 2, name: weight_kg, type: decimal, precision: 3 }
-```
+### `decimal` and `number`
 
 <!-- sovrium:options DecimalFieldSchema -->
 
-### `number`
-
-`number` is an alias of `decimal`, with the same options, storage and behaviour. The records API returns it as a JSON number, while a `decimal` is a string that keeps every digit. Use `decimal` when precision beyond a JavaScript number matters.
-
-```yaml
-- { id: 7, name: height_m, type: number, precision: 2, min: 0 }
-```
-
-## `currency`
-
-A currency field carries its ISO 4217 code, so every amount says what it is denominated in.
-
-```yaml
-- { id: 3, name: total, type: currency, currency: EUR, precision: 2 }
-```
-
-Amounts are grouped by thousands, even at `precision: 0`, so a whole-euro field reads `€48,500`. On a page, the separator and the symbol's place follow the page language: `48 500 €` on a French page.
-
-`thousandsSeparator` (`none` included) overrides the separator only: `space` reads `9 600 €` in French and `€9 600` in English. `symbolPosition` places the symbol on every page. The records API groups with a comma unless a separator is declared.
-
-The same rule holds on every surface that prints an amount (grid, kanban card, KPI) and for a formula with `format: currency`.
+### `currency`
 
 <!-- sovrium:options CurrencyFieldSchema -->
 
-## `percentage`
-
-A percentage, displayed with a `%` suffix.
-
-```yaml
-- { id: 4, name: margin, type: percentage, precision: 1 }
-```
+### `percentage`
 
 <!-- sovrium:options PercentageFieldSchema -->
 
-## `rating`
-
-A star or icon rating out of `max`, stored as an integer.
-
-```yaml
-- { id: 5, name: satisfaction, type: rating, max: 5 }
-```
+### `rating`
 
 <!-- sovrium:options RatingFieldSchema -->
 
-## `progress`
-
-A 0–100 completion value, drawn as a bar.
-
-```yaml
-- { id: 6, name: completion, type: progress, color: '#6b7f5e' }
-```
+### `progress`
 
 <!-- sovrium:options ProgressFieldSchema -->
+
+## Constraints
+
+- `integer`, `rating` and `progress` take a whole number, or its text (`"7"`), on every write.
+- Refused: a fraction in those three, with `400` naming the field; nothing is written, by any road (API, batch, import, form, automation, seed).
+- A row an earlier version stored with a fraction keeps it; its other fields stay editable.
+- `decimal` keeps `precision` places (1 to 10) and rounds to it on write.
+- `number` has the options, storage and behaviour of `decimal`. The records API returns a `number` as a JSON number and a `decimal` as a string that keeps every digit: use `decimal` when precision beyond a JavaScript number matters.
+- `currency` groups thousands even at `precision: 0`: `€48,500`. On a page the separator and the symbol's place follow its language: `48 500 €` in French. The grid, a kanban card, a KPI and a `format: currency` formula print it alike.
+- `thousandsSeparator` (`none` included) overrides the separator only: `space` reads `9 600 €` in French and `€9 600` in English. `symbolPosition` places the symbol on every page.
+- The records API groups an amount with a comma unless a separator is declared.
+
+## Constraints on whole numbers past 2,147,483,647
+
+On PostgreSQL an `integer` stops at 2,147,483,647 (past it, `400`); SQLite does not. For whole numbers up to 9,007,199,254,740,991, store it in a domain over `bigint` (read, written, filtered and sorted as numbers):
+
+```yaml
+tables:
+  - name: files
+    fields: [{ id: 1, name: size_bytes, type: integer }]
+postgres:
+  types: [{ name: byte_count, kind: domain, base: bigint }]
+  columns: { files.size_bytes: byte_count }
+```
+
+- An existing column is converted at the next start or `sovrium migrate`, keeping every value; the table is rewritten and locked meanwhile. Back up, stop the app, run `sovrium migrate`, then start.
+- `sovrium migrate --check` does not preview it.
+- Refused: SQL adding the field to a date, or passing it where PostgreSQL takes a 32-bit number (`operator does not exist: date + byte_count`). The migration rolls back whole: cast it (`due + days::integer`).
+
+## Prove it live
+
+`sovrium validate app.yaml` passes, then the record form shows "Price" as an amount and saving `12.5` in "Quantity" answers `400`.

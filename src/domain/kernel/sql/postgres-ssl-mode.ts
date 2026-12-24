@@ -26,6 +26,14 @@
  * every deployment that relies on the current behaviour, with no code change to
  * review.
  *
+ * Today
+ * -----
+ * The one connection it was written for, the AI `LISTEN` connection
+ * (`infrastructure/database/pg-notify-listener.ts`), now runs on `Bun.SQL`,
+ * which already reads these modes with libpq semantics. The pin is what keeps
+ * that connection verifying the certificate and the host name, as it always
+ * did, rather than quietly dropping to the driver's reading of the string.
+ *
  * Contract
  * --------
  * Rewrite the three aliased modes to an explicit `verify-full`. That is a

@@ -60,7 +60,7 @@ import {
   createAiAnonRateLimit,
   type AiAnonRateLimit,
 } from '@/presentation/api/middleware/ai-anon-rate-limit'
-import { isOwnOrigin } from '@/presentation/api/middleware/cross-site-request-guard'
+import { isAppOwnOrigin } from '@/presentation/api/middleware/cross-site-request-guard'
 import { nonJsonBodyRefusal } from '@/presentation/api/middleware/json-body'
 import { agentCallRefusalResponse } from '@/presentation/api/runtime/agent-call-refusal'
 import { errorBody, notFound } from '@/presentation/api/runtime/auth-helpers'
@@ -95,14 +95,14 @@ const notEmbedded = (c: Context): Response => notFound(c)
 
 /**
  * Whether a turn comes from its own widget, whose page is the app's own: an
- * `Origin`, when present, naming the address the request reached (as the
- * cross-site guard compares it), else a `Sec-Fetch-Site` that is absent,
- * `none` or `same-origin`. A request carrying neither header (a server, a
- * script) is served as any other turn.
+ * `Origin`, when present, naming the address the request reached or the
+ * origin `BASE_URL` declares ({@link isAppOwnOrigin}), else a `Sec-Fetch-Site`
+ * that is absent, `none` or `same-origin`. A request carrying neither header
+ * (a server, a script) is served as any other turn.
  */
 const fromOwnWidget = (c: Context): boolean => {
   const origin = c.req.header('origin')
-  if (origin !== undefined) return isOwnOrigin(c, origin)
+  if (origin !== undefined) return isAppOwnOrigin(c, origin)
   const site = c.req.header('sec-fetch-site')
   return site === undefined || site === 'none' || site === 'same-origin'
 }

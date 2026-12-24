@@ -8,6 +8,10 @@
 import { Effect } from 'effect'
 import { resolveOfferedScope } from '@/application/use-cases/tables/offered-records-scope'
 import { parseJsonRecord } from '@/domain/kernel/format/json-text'
+import {
+  filterShapeRefusal,
+  parameterLengthRefusal,
+} from '@/domain/models/api/tables/list-parameter-bounds'
 import { getTableContext } from '@/presentation/api/runtime/context-helpers'
 import { answerFailures } from '@/presentation/api/runtime/run-effect'
 import {
@@ -39,6 +43,17 @@ const parsedValues = (
 }
 
 /**
+ * Why one of the typed `values` is over the bounds of a compared value, or
+ * `undefined`: a text of at most 1,000 characters, a list of at most 500.
+ */
+export const offeredValuesRefusal = (
+  values: Readonly<Record<string, unknown>> | undefined
+): string | undefined =>
+  Object.values(values ?? {})
+    .map((value) => filterShapeRefusal('values', [{ field: 'value', operator: 'in', value }]))
+    .find((refusal) => refusal !== undefined)
+
+/**
  * The `offeredFor`, `recordId` and `values` parameters of a records list read
  * (`resolveOfferedScope`). Every refusal of the link or the record is the
  * records API's not-found answer, the same body whatever the reason; `values`
@@ -49,7 +64,10 @@ const readOfferedParam = (c: Context, app: App) => {
   if (offeredFor === undefined)
     return Effect.succeed<OfferedParam>({ kind: 'list', filter: undefined })
   const { session, tableName, userRole, userGroups } = getTableContext(c)
-  const values = parsedValues(c.req.query('values'))
+  const rawValues = c.req.query('values')
+  // Never parsed past the parameter's length; refused once the link is known.
+  const tooLong = parameterLengthRefusal('values', rawValues)
+  const values = tooLong === undefined ? parsedValues(rawValues) : undefined
   const recordId = c.req.query('recordId')
   return resolveOfferedScope({
     app,
@@ -61,8 +79,10 @@ const readOfferedParam = (c: Context, app: App) => {
   }).pipe(
     Effect.map((scope): OfferedParam => {
       if (scope.kind === 'not-found') return { kind: 'response', response: NOT_FOUND_RESPONSE(c) }
-      if (values === 'malformed') {
-        const body = { success: false, message: VALUES_NOT_AN_OBJECT, code: 'VALIDATION_ERROR' }
+      const refusal =
+        tooLong ?? (values === 'malformed' ? VALUES_NOT_AN_OBJECT : offeredValuesRefusal(values))
+      if (refusal !== undefined) {
+        const body = { success: false, message: refusal, code: 'VALIDATION_ERROR' }
         return { kind: 'response', response: c.json(body, 400) }
       }
       // A selection that offers her nothing at all lists no record.

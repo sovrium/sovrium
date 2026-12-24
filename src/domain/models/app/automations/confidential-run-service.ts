@@ -68,11 +68,14 @@ export const reportedRunError = (
   runError: string | undefined
 ): string => withheldError(isConfidentialAutomation(automation), runError ?? 'Automation failed')
 
-/** What a confidential run keeps of a command step's output: its exit code and its duration. */
-export interface ConfidentialStepOutline {
-  readonly exitCode: number | null
-  readonly durationMs: number
-}
+/**
+ * What a confidential run keeps of a step's output: a command step's exit code
+ * and duration, or a `computer` step's duration alone ([internal ref] D6: its
+ * outcome and duration, nothing of the files it named).
+ */
+export type ConfidentialStepOutline =
+  | { readonly exitCode: number | null; readonly durationMs: number }
+  | { readonly durationMs: number }
 
 /** The keys an `ssh/command` step's output holds, in no particular order. */
 const COMMAND_OUTPUT_KEYS = [
@@ -92,8 +95,8 @@ const sameKeys = (value: object, keys: readonly string[]): boolean =>
  * when it keeps none of it. A command step's output (`ssh/command`: its exit
  * code, its outputs and its duration), or an outline already kept, keeps its
  * exit code and its duration: two numbers that say whether and how the
- * command ran, and nothing it read or wrote. Every other output keeps
- * nothing. The shape is recognised by its exact keys and their types, so
+ * command ran, and nothing it read or wrote. A `computer` step's outline,
+ * its duration alone, keeps itself. Every other output keeps nothing. The shape is recognised by its exact keys and their types, so
  * the stored outline answers the same test again, which the confidential-run
  * sweep reads (`automation-run-withhold.ts`).
  */
@@ -107,8 +110,11 @@ const isCommandShaped = (output: object): boolean =>
 export const confidentialStepOutline = (output: unknown): ConfidentialStepOutline | undefined => {
   if (output === null || typeof output !== 'object' || Array.isArray(output)) return undefined
   const { exitCode, durationMs } = output as Readonly<Record<string, unknown>>
+  if (!isFiniteNumber(durationMs)) return undefined
+  // A `computer` step's outline, kept since the step's record was built (`run/step-record.ts`).
+  if (sameKeys(output, ['durationMs'])) return { durationMs }
   const exit = exitCode === null || isFiniteNumber(exitCode)
-  return isCommandShaped(output) && isFiniteNumber(durationMs) && exit
+  return isCommandShaped(output) && exit
     ? { exitCode: exitCode as number | null, durationMs }
     : undefined
 }

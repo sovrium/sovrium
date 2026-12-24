@@ -55,8 +55,8 @@ const API_KEYS_QUERY_KEY = ['api-keys', 'own'] as const
  * inside the transport, which still has the two-state contract its own callers
  * were written against.
  */
-async function fetchApiKeysOrThrow(): Promise<readonly ApiKeySummary[]> {
-  const next = await fetchApiKeys()
+async function fetchApiKeysOrThrow(signal: AbortSignal): Promise<readonly ApiKeySummary[]> {
+  const next = await fetchApiKeys(signal)
   if (next === undefined) throw new Error('Failed to read the caller’s API keys')
   return next
 }
@@ -86,7 +86,7 @@ function useApiKeys(): ApiKeysState {
   const queryClient = useQueryClient()
   const listQuery = useQuery({
     queryKey: API_KEYS_QUERY_KEY,
-    queryFn: fetchApiKeysOrThrow,
+    queryFn: ({ signal }) => fetchApiKeysOrThrow(signal),
     ...READ_ONCE_QUERY_OPTIONS,
   })
 

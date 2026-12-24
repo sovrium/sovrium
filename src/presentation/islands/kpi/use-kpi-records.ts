@@ -46,14 +46,18 @@ export function buildFilterParam(filters: readonly DataFilter[] | undefined): st
 const requestRecords = (
   table: string,
   view: string | undefined,
-  query: Readonly<Record<string, string>>
+  query: Readonly<Record<string, string>>,
+  signal: AbortSignal
 ) =>
   view === undefined
-    ? apiClient.api.tables[':tableId'].records.$get({ param: { tableId: table }, query })
-    : viewsClient.api.tables[':tableId'].views[':viewId'].records.$get({
-        param: { tableId: table, viewId: view },
-        query,
-      })
+    ? apiClient.api.tables[':tableId'].records.$get(
+        { param: { tableId: table }, query },
+        { init: { signal } }
+      )
+    : viewsClient.api.tables[':tableId'].views[':viewId'].records.$get(
+        { param: { tableId: table, viewId: view }, query },
+        { init: { signal } }
+      )
 
 export interface KpiRecordsDataSource extends SharedFilterBindingConfig, LiveRefreshSource {
   readonly table: string
@@ -88,7 +92,7 @@ export function useKpiRecords(dataSource: KpiRecordsDataSource | undefined) {
     meta: figureReads(dataSource),
     enabled: Boolean(dataSource?.table) && shared.ready,
     retry: retryFaultsOnly,
-    queryFn: async (): Promise<KpiFetchResult> => {
+    queryFn: async ({ signal }): Promise<KpiFetchResult> => {
       if (!dataSource?.table) return { records: [] }
 
       const query = {
@@ -98,7 +102,7 @@ export function useKpiRecords(dataSource: KpiRecordsDataSource | undefined) {
         ...(filterParam && { filter: filterParam }),
       }
 
-      const res = await requestRecords(dataSource.table, dataSource.view, query)
+      const res = await requestRecords(dataSource.table, dataSource.view, query, signal)
 
       // GAP-I1: a KPI on a PUBLIC page may be loaded by an anonymous visitor on
       // an app where `app.auth` IS configured. Record reads require a session,

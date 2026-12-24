@@ -8,6 +8,7 @@
 import { useContext, useId, type ReactElement, type ReactNode } from 'react'
 import { computeFieldLabelClasses } from '@/presentation/design/field-default-classes'
 import { labelOf, type FieldDef } from './field-def'
+import { useFormPart } from './form-part-context'
 import { SideLabelsContext } from './side-labels-context'
 
 /**
@@ -50,7 +51,7 @@ function FieldLabel({
     <label
       data-slot="field-label"
       htmlFor={htmlFor}
-      className={computeFieldLabelClasses()}
+      className={useFormPart('label', computeFieldLabelClasses())}
     >
       {children}
     </label>

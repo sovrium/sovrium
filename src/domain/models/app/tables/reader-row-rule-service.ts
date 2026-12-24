@@ -38,8 +38,9 @@ import {
   assignmentScopeKeysOfRule,
   evaluateRecordAgainstPredicate,
   rowRuleNamesCurrentUser,
-  type CurrentUserContext,
+  type ReaderFacts,
 } from './row-level-evaluator-service'
+import { withHeldFields, type HeldFieldsTable } from './row-rule-held-fields-service'
 import { readStoredValues } from './stored-value-service'
 import type { RowLevelWhen } from './permissions'
 
@@ -62,16 +63,13 @@ export type ReaderRowRule =
       /** The `$currentUser.assignments` keys the rule reads (`<table>` or `<table>.<role>`). */
       readonly scopeTables: readonly string[]
       /** Is this row admitted, given the reader's loaded context? */
-      readonly admits: (record: RecordRow, context: CurrentUserContext) => boolean
+      readonly admits: (record: RecordRow, context: ReaderFacts) => boolean
     }
 
 /** The minimal table shape the rule is read from. */
-export interface RowRuleTable {
+export interface RowRuleTable extends HeldFieldsTable {
   readonly rowLevelPermissions?:
     { readonly read?: { readonly when?: RowLevelWhen | undefined } | undefined } | undefined
-  /** The declared fields — a boolean one is read as the records API reads it. */
-  readonly fields?:
-    ReadonlyArray<{ readonly name: string; readonly type?: string | undefined }> | undefined
 }
 
 /**
@@ -84,14 +82,15 @@ export function scopeTablesOfRule(predicate: RowLevelWhen): readonly string[] {
 }
 
 /**
- * The context a reader is evaluated against, her assignments loaded and no
- * lookup leaf answered — so a `contains` or relationship leaf admits no row.
+ * What a reader is evaluated by, her assignments loaded and no lookup leaf
+ * answered — so a `contains` or relationship leaf admits no row. A rule is read
+ * with it once the ruled table is named (`withHeldFields`).
  * For a door that cannot load the full context; one that can loads it instead.
  */
 export function readerContextOf(
   reader: RowRuleReader | undefined,
   assignments: ReadonlyMap<string, readonly string[]>
-): CurrentUserContext {
+): ReaderFacts {
   return {
     userId: reader?.userId ?? '',
     email: reader?.email,
@@ -118,8 +117,13 @@ export function readerRowRule(
     kind: 'check',
     scopeTables: reader === undefined ? [] : [...new Set(scopeTablesOfRule(predicate))],
     // Judged as the records API reads the row: a SQLite `1`/`0` boolean is
-    // `true`/`false` before the rule sees it.
+    // `true`/`false` before the rule sees it, and a field holding several
+    // values is compared by the values it holds.
     admits: (record, context) =>
-      evaluateRecordAgainstPredicate(readStoredValues(table, record), predicate, context),
+      evaluateRecordAgainstPredicate(
+        readStoredValues(table, record),
+        predicate,
+        withHeldFields(context, table)
+      ),
   }
 }

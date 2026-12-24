@@ -21,6 +21,8 @@
 import { Effect } from 'effect'
 import { NotFoundError } from '@/domain/errors'
 import { ValidationError } from '@/domain/errors/validation-error'
+import { knowsEveryField } from '@/domain/models/app/tables/field-name-write-validation'
+import { isFieldReadableByCaller } from '@/domain/models/app/tables/field-read-filter-service'
 import { forbiddenWriteFields } from '@/domain/models/app/tables/field-write-permission-service'
 import { projectRowRule } from '@/domain/models/app/tables/row-level-rule-projection-service'
 import {
@@ -44,6 +46,7 @@ import type {
   AuthorisedSort,
 } from '@/application/ports/repositories/tables/table-source'
 import type { App, Table } from '@/domain/models/app'
+import type { FieldWriter } from '@/domain/models/app/tables/field-write-permission-service'
 import type { SourcedTable } from '@/domain/models/app/tables/source-service'
 
 /** Who asks, as the records routes resolved her. */
@@ -222,16 +225,29 @@ export const authoriseOutsideWriteTarget = (
     Effect.withSpan('tables.outside.authorise-write-target', { attributes: { table: table.name } })
   )
 
-/** The fields of a write that name declared fields; an unknown one is refused. */
+/**
+ * The fields of a write that name fields the writer knows of; any other is
+ * refused. A declared field she may neither read nor write is refused as a
+ * field the table does not have, and the answer names the field only when
+ * the table hides none from her, so it never tells her a hidden field exists.
+ */
 const declaredValues = (
+  app: App,
   table: OutsideTable,
+  writer: FieldWriter,
   values: Readonly<Record<string, unknown>>
 ): Effect.Effect<Readonly<Record<string, unknown>>, ValidationError> => {
-  const declared = new Set(table.fields.map((field) => field.name))
-  const unknown = Object.keys(values).find((name) => !declared.has(name))
-  return unknown === undefined
-    ? Effect.succeed(values)
-    : Effect.fail(new ValidationError(`Unknown field: ${unknown}`))
+  const forbidden = new Set(forbiddenWriteFields(app, table.name, writer, values))
+  const known = (name: string): boolean =>
+    table.fields.some((field) => field.name === name) &&
+    !(forbidden.has(name) && !isFieldReadableByCaller(app, table.name, writer, name))
+  const unknown = Object.keys(values).find((name) => !known(name))
+  if (unknown === undefined) return Effect.succeed(values)
+  return Effect.fail(
+    new ValidationError(
+      knowsEveryField(app, table.name, writer) ? `Unknown field: ${unknown}` : 'Unknown field'
+    )
+  )
 }
 
 /** The values the caller may write: her forbidden fields left out, nothing left refused as missing. */
@@ -240,15 +256,16 @@ const writableValues = (
   table: OutsideTable,
   caller: OutsideCaller,
   values: Readonly<Record<string, unknown>>
-): Effect.Effect<Readonly<Record<string, unknown>>, NotFoundError | ValidationError> =>
-  Effect.flatMap(declaredValues(table, values), (declared) => {
-    const writer = { role: caller.userRole, groups: caller.userGroups }
+): Effect.Effect<Readonly<Record<string, unknown>>, NotFoundError | ValidationError> => {
+  const writer = { role: caller.userRole, groups: caller.userGroups }
+  return Effect.flatMap(declaredValues(app, table, writer, values), (declared) => {
     const forbidden = new Set(forbiddenWriteFields(app, table.name, writer, declared))
     const kept = Object.fromEntries(
       Object.entries(declared).filter(([name]) => !forbidden.has(name))
     )
     return Object.keys(kept).length === 0 ? Effect.fail(missing()) : Effect.succeed(kept)
   })
+}
 
 /**
  * An update of the row `existing` the caller reached through

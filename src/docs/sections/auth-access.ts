@@ -10,6 +10,7 @@ import authAssignmentsBody from '@/domain/models/app/auth/auth-assignments.docs.
 import authGroupsBody from '@/domain/models/app/auth/auth-groups.docs.md' with { type: 'file' }
 import authPostLoginBody from '@/domain/models/app/auth/auth-post-login.docs.md' with { type: 'file' }
 import authRolesRbacBody from '@/domain/models/app/auth/auth-roles-rbac.docs.md' with { type: 'file' }
+import { accessExtraArticles } from './auth-access-extra'
 import { defineArticle, defineSection } from './define'
 
 export const authAccess = defineSection({
@@ -42,11 +43,7 @@ export const authAccess = defineSection({
       sidebarLabel: 'Roles & RBAC',
       body: authRolesRbacBody,
       documents: [RoleDefinitionSchema],
-      stories: [
-        'US-AUTH-ADMIN-PLANE-ROLE-GUARD',
-        'US-AUTH-ROLE-DEFINITIONS',
-        'US-SECURITY-NETWORK-ACCESS',
-      ],
+      stories: ['US-AUTH-ADMIN-PLANE-ROLE-GUARD', 'US-AUTH-ROLE-DEFINITIONS'],
     }),
     defineArticle({
       slug: 'auth-groups',
@@ -80,7 +77,7 @@ export const authAccess = defineSection({
       slug: 'auth-post-login',
       title: 'Post-Login Landing',
       description:
-        'Route users to the right page after sign-in — the landingPath mount, per-role defaultLanding and pickerLanding, and the noAccessPath fallback.',
+        'Route users to the right page after sign-in: the landingPath mount, per-role defaultLanding and pickerLanding, and the noAccessPath fallback.',
       keywords: [
         'sovrium',
         'post-login landing',
@@ -120,5 +117,6 @@ export const authAccess = defineSection({
       documents: [],
       stories: ['US-AUTH-GROUPS-004'],
     }),
+    ...accessExtraArticles,
   ],
 })

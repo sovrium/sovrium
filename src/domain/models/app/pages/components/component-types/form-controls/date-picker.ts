@@ -10,6 +10,7 @@ import { DatePickerModeSchema } from '../../form-controls'
 import { coreFields } from '../modules/core'
 import { i18nFields } from '../modules/i18n'
 import { visibilityFields } from '../modules/visibility'
+import { WeekStartsOnSchema } from './day-calendar'
 
 export const DatePickerTypeLiteral = Schema.Literal('date-picker')
 
@@ -29,4 +30,6 @@ export const datePickerFields = {
     Schema.String.annotate({ description: 'Maximum selectable date (ISO 8601)' })
   ),
   datePickerMode: Schema.optional(DatePickerModeSchema),
+  /** The first column of the open calendar, in both modes; the page language decides without it. */
+  weekStartsOn: Schema.optional(WeekStartsOnSchema),
 } as const

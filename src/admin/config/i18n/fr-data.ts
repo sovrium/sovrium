@@ -153,7 +153,7 @@ export default {
   'admin.organisation.reach.region': 'Le graphe d’accès en texte',
   'admin.organisation.reach.blurb':
     'Chaque relation, une par ligne : les mêmes faits que la matrice et la carte, en texte à trier et copier. Trie par Voie pour voir ce qui est ouvert à tout le monde.',
-  'admin.organisation.reach.things': 'Éléments',
+  'admin.organisation.reach.things': 'Éléments sur la carte',
   'admin.organisation.reach.relationships': 'Relations',
   'admin.organisation.reach.from': 'Source',
   'admin.organisation.reach.kind': 'Relation',

@@ -7,6 +7,7 @@
 
 import { quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
 import { CELL_COLORS_COLUMN } from '@/domain/models/app/tables/cell-colors-service'
+import { ownsItsColumn } from '@/domain/models/app/tables/engine-date-name-service'
 import { SHEET_SUMMARIES_COLUMN } from '@/domain/models/app/tables/fields/field-types/advanced/sheet-document-service'
 import { translatableCollapseRefusal } from '@/domain/models/app/tables/translatable-field-service'
 import {
@@ -60,9 +61,8 @@ const sqliteSpecialFieldStatements = (
 }
 
 /**
- * Statements adding the automatic timestamp columns (created_at, updated_at, deleted_at) an
- * existing table lacks: `TIMESTAMPTZ NOT NULL DEFAULT NOW()` on Postgres, else
- * {@link sqliteSpecialFieldStatements}.
+ * Statements adding the engine dates an existing table lacks: `TIMESTAMPTZ NOT NULL
+ * DEFAULT NOW()` on Postgres, else {@link sqliteSpecialFieldStatements}.
  */
 const generateSpecialFieldStatements = (
   table: Table,
@@ -70,7 +70,7 @@ const generateSpecialFieldStatements = (
   physicalTableName: string,
   dialect: DatabaseDialect
 ): readonly string[] => {
-  const fieldNames = new Set(table.fields.map((f) => f.name))
+  const fieldNames = new Set(table.fields.filter(ownsItsColumn).map((f) => f.name))
   const missing: MissingSpecialFields = {
     created: !fieldNames.has('created_at') && !existingColumns.has('created_at'),
     updated: !fieldNames.has('updated_at') && !existingColumns.has('updated_at'),
@@ -96,11 +96,7 @@ const generateSpecialFieldStatements = (
   ]
 }
 
-/**
- * The statement giving a table that starts keeping hand colours (`cellColors:
- * true`) their column. A table that keeps none, or has the column already, gets
- * none; one that stops keeping them keeps the column, unread.
- */
+/** The column of a table that starts keeping hand colours; one that stops keeps it, unread. */
 const cellColorsColumnStatements = (
   table: Table,
   existingColumns: ReadonlyMap<string, ExistingColumnInfo>,
@@ -113,11 +109,7 @@ const cellColorsColumnStatements = (
         (def) => `ALTER TABLE ${physicalTableName} ADD COLUMN ${def}`
       )
 
-/**
- * The statement giving a table that gains a `sheet` field the column its
- * summaries are recorded in. A record written before reads as the empty
- * document's summary until its next batch.
- */
+/** The column a table gaining a `sheet` field records its summaries in (empty until a batch). */
 const sheetSummariesColumnStatements = (
   table: Table,
   existingColumns: ReadonlyMap<string, ExistingColumnInfo>,
@@ -152,16 +144,21 @@ const validateFieldRenameAmbiguity = (
   }
 }
 
-/** Validate destructive operations (a column drop, a translatable collapse) require confirmation */
+/**
+ * A translatable collapse, or a drop of a column some record holds a value in, needs
+ * `allowDestructive`; a column no record fills (`emptyColumns`) drops without asking.
+ */
 const validateDestructiveOps = (
   table: Table,
   columnsToDrop: readonly string[],
-  previousSchema?: { readonly tables: readonly object[] }
+  previousSchema?: { readonly tables: readonly object[] },
+  emptyColumns?: ReadonlySet<string>
 ): void => {
   const collapse = translatableCollapseRefusal(table, findPreviousTable(table.name, previousSchema))
   if (collapse !== undefined) throw new Error(collapse)
-  if (columnsToDrop.length > 0 && !table.allowDestructive) {
-    const droppedColumns = columnsToDrop.join(', ')
+  const held = columnsToDrop.filter((column) => emptyColumns?.has(column) !== true)
+  if (held.length > 0 && !table.allowDestructive) {
+    const droppedColumns = held.join(', ')
     throw new Error(
       `Destructive operation detected: Dropping column(s) [${droppedColumns}] from table '${table.name}' requires confirmation. Set allowDestructive: true to proceed with data loss, or keep the field(s) in the schema to preserve data.`
     )
@@ -169,12 +166,10 @@ const validateDestructiveOps = (
 }
 
 /**
- * Compute id-column protection state for a table: whether the automatic `id`
- * column must be preserved (no explicit `id` field and no custom primary key),
- * plus the composite primary-key field list. Both are reused across migration
- * statement generation and the recreate decision.
+ * Whether the automatic `id` column must be preserved (no explicit `id` field and no
+ * custom primary key), and the composite primary-key fields.
  */
-const computeIdProtection = (
+export const computeIdProtection = (
   table: Table
 ): { readonly shouldProtectIdColumn: boolean; readonly primaryKeyFields: readonly string[] } => {
   const primaryKeyFields =
@@ -294,7 +289,7 @@ const generateColumnReshapeStatements = (params: {
  * are resolved FIRST and their names excluded from the add/drop sets: a renamed
  * column must move, not be dropped and re-created empty.
  */
-const planColumnChanges = (params: {
+export const planColumnChanges = (params: {
   readonly table: Table
   readonly existingColumns: ReadonlyMap<string, ExistingColumnInfo>
   readonly shouldProtectIdColumn: boolean
@@ -333,10 +328,9 @@ const planColumnChanges = (params: {
  * Generate ALTER TABLE statements for schema migrations, and each `DROP COLUMN`
  * among them as its {@link ColumnDrop} (for a caller that may withhold one).
  *
- * @param physicalTableName - the relation the statements ALTER. Defaults to the
- *   config name; a view-backed table passes `<name>_base`, because its config
- *   name is a VIEW. The config name is still what every refusal message names
- *   and what the previous-schema snapshot is keyed by.
+ * @param physicalTableName - the relation the statements ALTER (a view-backed table's
+ *   `<name>_base`); refusals and the previous-schema snapshot use the config name.
+ * @param emptyColumns - columns no record holds a value in (`findEmptyColumnDrops`).
  * @param tablePrimaryKeyTypes - Map of table name → `primaryKey.type`. Required
  *   on any table carrying a `relationship` field: both the ADD COLUMN
  *   definition and the type-drift comparison must size the foreign key to the
@@ -350,6 +344,7 @@ export const generateAlterTableStatements = (options: {
   readonly tablePrimaryKeyTypes: ReadonlyMap<string, string | undefined>
   readonly hasAuthConfig?: boolean
   readonly physicalTableName?: string
+  readonly emptyColumns?: ReadonlySet<string>
 }): { readonly statements: readonly string[]; readonly drops: readonly ColumnDrop[] } => {
   const { dialect, table, existingColumns, previousSchema, tablePrimaryKeyTypes, hasAuthConfig } =
     options
@@ -367,7 +362,7 @@ export const generateAlterTableStatements = (options: {
     physicalTableName,
     previousSchema,
   })
-  validateDestructiveOps(table, columnsToDrop, previousSchema)
+  validateDestructiveOps(table, columnsToDrop, previousSchema, options.emptyColumns)
   const { drops, dropStatements, addStatements } = buildColumnStatements({
     dialect,
     tableName: physicalTableName,
@@ -379,13 +374,6 @@ export const generateAlterTableStatements = (options: {
     ...(hasAuthConfig === undefined ? {} : { hasAuthConfig }),
   })
 
-  const columnReshapeStatements = generateColumnReshapeStatements({
-    ...options,
-    fieldRenames,
-    primaryKeyFields,
-    physicalTableName,
-  })
-
   // ORDER: rename → drop → add → special fields → type changes → defaults → nullability
   const statements = [
     ...renameStatements,
@@ -394,7 +382,12 @@ export const generateAlterTableStatements = (options: {
     ...generateSpecialFieldStatements(table, existingColumns, physicalTableName, dialect),
     ...cellColorsColumnStatements(table, existingColumns, physicalTableName, dialect),
     ...sheetSummariesColumnStatements(table, existingColumns, physicalTableName, dialect),
-    ...columnReshapeStatements,
+    ...generateColumnReshapeStatements({
+      ...options,
+      fieldRenames,
+      primaryKeyFields,
+      physicalTableName,
+    }),
   ]
   return { statements, drops }
 }

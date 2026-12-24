@@ -7,10 +7,12 @@
 
 import { quoteSqlIdentifier } from '@/domain/kernel/sql/sql-formatting'
 import { resolveCurrentUserOperand } from '@/domain/models/app/pages/current-user-ref'
+import { storedLinksConditionOf } from '@/domain/models/app/tables/stored-links-filter-service'
 import { declaresTranslatable } from '@/domain/models/app/tables/translatable-field-service'
 import { recordLanguagesOf } from '../sql/sql-translatable-columns'
 import { languageValueDdlOn } from '../sql/translatable-value-sql'
 import { compileFilterTree, isCompleteCondition } from '../table-queries/filter-tree'
+import { storedLinksDdlCondition } from '../table-queries/linked-records-fragment'
 import { viewConditionDdl } from './relative-date-ddl'
 import type { Table } from '@/domain/models/app/tables'
 import type { View } from '@/domain/models/app/tables/views'
@@ -26,6 +28,8 @@ import type { DatabaseDialect } from '@/domain/models/process-env/database/datab
 export type ViewScope = {
   readonly dialect: DatabaseDialect
   readonly fields: Table['fields']
+  /** The table's config name, from which a many-to-many field's link table is named. */
+  readonly name: Table['name']
   /** The app's tables, where a lookup in a filter reads its related field's type. */
   readonly allTables?: readonly Table[]
   /** The instance zone a relative day is read in on PostgreSQL. */
@@ -58,6 +62,9 @@ const NO_ROW_CONDITION = '1 = 0'
  * table field it names, then compiled by {@link viewConditionDdl} (DDL, where
  * bound parameters are illegal), a relative date to the database's own clock.
  *
+ * A condition on a many-to-many field reads its links as stored
+ * (`stored-links-filter-service.ts`): the field has no column.
+ *
  * The database's copy of a view is created once, at boot, with no reader: a
  * condition naming one (`owner equals $currentUser.id`) compiles to a condition
  * no row satisfies — never the reference compared as text, and never dropped,
@@ -76,7 +83,10 @@ export const generateWhereClause = (filters: View['filters'], scope: ViewScope):
     (c) => {
       if (!isCompleteCondition(c)) return undefined
       if (resolveCurrentUserOperand(c.value, undefined).kind !== 'literal') return NO_ROW_CONDITION
-      return viewConditionDdl(columnExpression(scope, c.field), c, scope)
+      const links = storedLinksConditionOf(c, scope)
+      return links === undefined
+        ? viewConditionDdl(columnExpression(scope, c.field), c, scope)
+        : storedLinksDdlCondition(links, quoteSqlIdentifier('id'))
     },
     { fields: scope.fields }
   )

@@ -18,9 +18,12 @@
  */
 
 import { Effect } from 'effect'
+import { ProcessEnv } from '@/application/ports/services/process-env'
 import { listEarlierSubmissions } from '@/application/use-cases/forms/read-form-prefetch'
 import { escapeHtmlAttribute, escapeHtmlText } from '@/domain/kernel/sanitize/html-escaping'
+import { zonedIsoDate } from '@/domain/kernel/time/zoned-calendar'
 import { resolveInterpreterString } from '@/domain/models/app/languages/translation-resolver'
+import { instanceZoneId } from '@/domain/models/process-env/timezone'
 import { resolveDocumentLang } from '@/presentation/render/forms/form-document-lang'
 import { withMarkupBeforeForm } from '@/presentation/render/forms/form-refused-markup'
 import { resolveAutosavedDraft, resolveResumeLink } from './access-link-handlers'
@@ -58,8 +61,12 @@ export const pageLinkFor = (
     )
   })
 
-/** The day a submission was made, as the list prints it. */
-const dayOf = (instant: Date): string => instant.toISOString().slice(0, 10)
+/**
+ * The day a submission was made, as the list prints it: its calendar day in the
+ * instance zone (`SOVRIUM_TIMEZONE`), the day the respondent's instance lives in.
+ */
+export const submissionDayOf = (instant: Readonly<Date>, zone: string): string =>
+  zonedIsoDate(instant, zone)
 
 /**
  * `html` with the list of her earlier submissions above the form, when the
@@ -84,11 +91,12 @@ export const withEarlierAnswersList = (
     if (listing === undefined || rows.length === 0) return who.html
     const lang = resolveDocumentLang(app.languages, c.req.query('lang'))
     const title = resolveInterpreterString('form.prefetchEarlier', lang, app.languages)
+    const zone = instanceZoneId(yield* ProcessEnv)
     const items = rows.map((row) => {
       const label = listing.labelField === undefined ? undefined : row.data[listing.labelField]
       const text = typeof label === 'string' && label !== '' ? `${label} · ` : ''
       const href = `${c.req.path}?${FROM_PARAM}=${encodeURIComponent(row.id)}`
-      return `<li><a href="${escapeHtmlAttribute(href)}" class="underline">${escapeHtmlText(text)}${dayOf(row.submittedAt)}</a></li>`
+      return `<li><a href="${escapeHtmlAttribute(href)}" class="underline">${escapeHtmlText(text)}${submissionDayOf(row.submittedAt, zone)}</a></li>`
     })
     const nav =
       `<nav aria-label="${escapeHtmlAttribute(title)}" class="form-earlier-answers mb-4 text-sm">` +

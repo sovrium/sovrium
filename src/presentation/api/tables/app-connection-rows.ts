@@ -40,7 +40,7 @@ import { getTableContext } from '@/presentation/api/runtime/context-helpers'
 import { requestRealtime, type RequestRealtime } from '@/presentation/api/runtime/request-realtime'
 import { runOnRequest } from '@/presentation/api/runtime/run-effect'
 import {
-  readRuleOf,
+  liveReadRuleOf,
   recheckGrant,
   resolveHandshakeGrant,
   type SubscriptionGrant,
@@ -116,7 +116,7 @@ const frameFor = (
   sessionId: string
 ): { readonly frame: Frame; readonly relinked: readonly string[] } | undefined => {
   const { table, grant } = followed
-  const scoped = scopeChangeToReader(event, readRuleOf(table, grant))
+  const scoped = scopeChangeToReader(event, liveReadRuleOf(table, grant))
   if (scoped === undefined) return undefined
   const { oldRecord: previous, ...wire } = toWebSocketWireMessage(
     readableChange(grant.columns, scoped),

@@ -57,7 +57,10 @@ export class AutomationRunOutcomeRepository extends Context.Service<
      * Close every run a previous server left `running` or `queued`: those
      * CREATED (triggered) before `startedBefore`, whatever their start says —
      * a run created since belongs to this server, and to the stuck-run sweep
-     * if it never finishes. A run
+     * if it never finishes. On a database other servers share, only a run no
+     * live server holds: another server's run whose hold lapsed, or a run
+     * nobody owned (an older version wrote it) that predates `startedBefore`;
+     * never one this server works on. A run
      * waiting for an approval is never touched — its status is neither. Each
      * closed row becomes `failed` with `error` and a completion time of now.
      *
@@ -73,14 +76,64 @@ export class AutomationRunOutcomeRepository extends Context.Service<
     }) => Effect.Effect<readonly ClosedRun[], AutomationRunOutcomeDatabaseError>
 
     /**
+     * On a database other servers share, close as {@link failOrphanedRuns} does
+     * every `running` or `queued` run another server owned whose hold lapsed:
+     * its server stopped, and nothing will finish it. Never a run this server
+     * owns, never one nobody owned. Nothing on a database one server runs (SQLite).
+     */
+    readonly failLapsedRuns: (input: {
+      readonly error: string
+    }) => Effect.Effect<readonly ClosedRun[], AutomationRunOutcomeDatabaseError>
+
+    /**
+     * The `running` or `queued` runs the server named `owner` still owns that
+     * {@link failOrphanedRuns} would close, but those in `except`: what its stop
+     * settles, then closes ({@link closeOwnRunsAtStop}).
+     */
+    readonly ownRunsUnderWay: (input: {
+      readonly owner: string
+      readonly except: readonly string[]
+    }) => Effect.Effect<readonly ClosedRun[], AutomationRunOutcomeDatabaseError>
+
+    /**
+     * At the stop of the server named `owner` (its name, drawn at its boot), in
+     * one transaction, on any database: of the runs in `stopped`, those
+     * their own guard closed as interrupted (`failed` with `error`), released
+     * from that server and answered as `settled`; then each run of `closing` it
+     * still owns `running` or `queued`, closed as {@link failOrphanedRuns}
+     * closes one, released, and answered as `closed`. A run another road closed
+     * first is released already and is in neither list.
+     */
+    readonly closeOwnRunsAtStop: (input: {
+      readonly stopped: readonly string[]
+      readonly closing: readonly string[]
+      readonly owner: string
+      readonly error: string
+    }) => Effect.Effect<
+      { readonly settled: readonly ClosedRun[]; readonly closed: readonly ClosedRun[] },
+      AutomationRunOutcomeDatabaseError
+    >
+
+    /**
+     * On a database other servers share, how long, in milliseconds, until the
+     * latest live hold another server has on a `running` or `queued` run lapses;
+     * `undefined` when none is held, and on a database one server runs.
+     */
+    readonly untilHeldElsewhereLapse: Effect.Effect<
+      number | undefined,
+      AutomationRunOutcomeDatabaseError
+    >
+
+    /**
      * Close every run still `running` past its timeout — a run nothing will
      * ever finish, whose fiber died without finalising it. A run is stuck when
      * it started (or, never stamped, was created) before the cutoff of its
      * automation in `cutoffs`, or before `defaultStartedBefore` when its
      * automation is not listed there (renamed or removed from the config).
      * Each closed row becomes `timed-out` with `error`, a completion time of
-     * now, and a duration measured from its start. The inert delayed-step guard
-     * of {@link failOrphanedRuns} applies here too.
+     * now, and a duration measured from its start. On a shared database, a run
+     * another live server holds is left to that server's own sweep. The inert
+     * delayed-step guard of {@link failOrphanedRuns} applies here too.
      */
     readonly timeOutStuckRuns: (input: {
       readonly cutoffs: ReadonlyArray<{

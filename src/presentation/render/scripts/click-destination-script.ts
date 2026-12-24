@@ -20,8 +20,9 @@
  *    absolute web address (written with its `//`, no user name or password in
  *    it); the scheme may be written in any case, since an author's own
  *    `HTTPS://` address is still a web address;
- *  - a `mailto:` or `tel:` address, handed to the reader's mail or phone
- *    program;
+ *  - a `mailto:` or `tel:` address the contact rule keeps (`toSafeContactAddress`,
+ *    whose pattern this restates: lower-case scheme, no bare query, only the
+ *    characters a mail or phone program reads), handed to that program;
  *  - a reference relative to the current page (`#pricing`, `?tab=2`, `next`)
  *    that names no scheme and stays on this page's site.
  *
@@ -32,8 +33,8 @@
  *
  * A literal transcription, not `String(fn)`: the release binary is minified,
  * and a function's own source text would carry its mangled names. The
- * module's test holds it to `toSafeRedirectPath` and `toSafeAssetUrl` case for
- * case. Called as `F(address, location.href)`; answers the address to follow,
+ * module's test holds it to `toSafeRedirectPath`, `toSafeAssetUrl`,
+ * `toSafeContactAddress` and `toSafeClickDestination` case for case. Called as `F(address, location.href)`; answers the address to follow,
  * or `""` for none.
  */
-export const CLICK_DESTINATION_SOURCE = String.raw`function(s,h){if(!s)return"";try{var u=new URL(s,h);return/^[a-z][a-z0-9+.-]*:/i.test(s)?/^(mailto|tel):/i.test(s)||/^https?:\/\//i.test(s)&&/^https?:$/.test(u.protocol)&&!u.username&&!u.password?s:"":u.origin===new URL(h).origin&&u.pathname.charAt(1)!=="/"?s:""}catch(e){return""}}`
+export const CLICK_DESTINATION_SOURCE = String.raw`function(s,h){if(!s)return"";if(/^(?:mailto|tel):(?!\?)(?:[\w.~!$&'()*+,;=:@/?-]|%[0-9A-Fa-f]{2})+$/.test(s))return s;try{var u=new URL(s,h);return/^[a-z][a-z0-9+.-]*:/i.test(s)?/^https?:\/\//i.test(s)&&/^https?:$/.test(u.protocol)&&!u.username&&!u.password?s:"":u.origin===new URL(h).origin&&u.pathname.charAt(1)!=="/"?s:""}catch(e){return""}}`

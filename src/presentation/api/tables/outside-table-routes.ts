@@ -57,6 +57,7 @@ import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getTableContext } from '@/presentation/api/runtime/context-helpers'
 import { decodeJsonBody } from '@/presentation/api/runtime/request-body'
 import { runHandlerEffect, toErrorResponse } from '@/presentation/api/runtime/run-effect'
+import { listRequestRefusal } from './list-bounds-validation'
 import { callerReadsTable } from './table-read-gate'
 import type { QueryFilterNode } from '@/application/ports/repositories/tables/query-filter'
 import type { AuthorisedSort } from '@/application/ports/repositories/tables/table-source'
@@ -162,6 +163,9 @@ const listRequestOf = (c: Context): OutsideListRequest | ValidationError => {
   if ([c.req.query('page'), c.req.query('offset')].some(beyondBound)) {
     return new ValidationError('Invalid pagination parameter')
   }
+  // The list's bounds, before the filter is walked; the table's gate still answers first.
+  const overBound = listRequestRefusal((parameter) => c.req.query(parameter))
+  if (overBound !== undefined) return new ValidationError(overBound)
   const filter = filterOf(c.req.query('filter'))
   if (filter instanceof ValidationError) return filter
   const sort = sortOf(c.req.query('sort'))

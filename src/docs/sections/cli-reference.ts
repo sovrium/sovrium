@@ -5,11 +5,14 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import addBody from '@/cli/commands/add.docs.md' with { type: 'file' }
 import changelogBody from '@/cli/commands/changelog.docs.md' with { type: 'file' }
+import checkBody from '@/cli/commands/check.docs.md' with { type: 'file' }
 import cliDesignSystemBody from '@/cli/commands/cli-design-system.docs.md' with { type: 'file' }
 import cliValidateNoticesBody from '@/cli/commands/cli-validate-notices.docs.md' with { type: 'file' }
 import cliValidateBody from '@/cli/commands/cli-validate.docs.md' with { type: 'file' }
 import clientBody from '@/cli/commands/client.docs.md' with { type: 'file' }
+import docsExportBody from '@/cli/commands/docs-export.docs.md' with { type: 'file' }
 import docsBody from '@/cli/commands/docs.docs.md' with { type: 'file' }
 import libraryBody from '@/cli/commands/library.docs.md' with { type: 'file' }
 import renderBody from '@/cli/commands/render.docs.md' with { type: 'file' }
@@ -96,7 +99,7 @@ export const cliTools = defineSection({
       slug: 'cli-validate',
       title: 'Validation & Schema Generation',
       description:
-        'Check a config without starting anything, read its --json report, and emit the JSON Schema that describes every config.',
+        'Check a config without starting anything and read every mistake in one report, before start or build refuses it.',
       keywords: [
         'sovrium validate',
         'sovrium validate --json',
@@ -137,6 +140,18 @@ export const cliTools = defineSection({
       stories: [],
     }),
     defineArticle({
+      slug: 'check-access',
+      title: 'Checking Who Can See What',
+      description:
+        'Say what one role, or a visitor who is not signed in, may see, add, change and delete, from the config alone, with sovrium check.',
+      keywords: ['sovrium check', '--as', '--about', 'permissions', 'who can see', 'access check'],
+      order: 1483,
+      sidebarLabel: 'Check Access',
+      body: checkBody,
+      documents: [],
+      stories: ['US-CLI-COMMANDS-CHECK'],
+    }),
+    defineArticle({
       slug: 'cli-design-system',
       title: 'Exporting the Design System',
       description:
@@ -174,6 +189,25 @@ export const cliTools = defineSection({
       body: docsBody,
       documents: [],
       stories: ['US-CLI-DOCS-COMMAND'],
+    }),
+    defineArticle({
+      slug: 'docs-export',
+      title: 'Exporting the Manual for a Website',
+      description:
+        '`sovrium docs --export` writes every article as Markdown files and a navigation manifest, so a documentation site builds from the binary alone.',
+      keywords: [
+        'sovrium docs --export',
+        'documentation site',
+        'docs website',
+        '_nav.json',
+        'static site',
+        'export',
+      ],
+      order: 1491,
+      sidebarLabel: 'Exporting the Manual',
+      body: docsExportBody,
+      documents: [],
+      stories: [],
     }),
     defineArticle({
       slug: 'cli-skills',
@@ -237,6 +271,27 @@ export const cliTools = defineSection({
       body: libraryBody,
       documents: [],
       stories: ['US-CLI-COMMANDS-LIBRARY', 'US-CLI-LIBRARY-CATALOGUE'],
+    }),
+    defineArticle({
+      slug: 'cli-add',
+      title: 'Optional Tools for the AI',
+      description:
+        'Install one optional tool beside the app, a design critic, a copy editor or a browser the AI can drive, with sovrium add.',
+      keywords: [
+        'sovrium add',
+        'optional resources',
+        'impeccable',
+        'humanizer',
+        'playwright',
+        'chrome-devtools',
+        '.mcp.json',
+        'MCP server',
+      ],
+      order: 1501,
+      sidebarLabel: 'Optional Tools',
+      body: addBody,
+      documents: [],
+      stories: ['US-CLI-COMMANDS-ADD'],
     }),
     defineArticle({
       slug: 'cli-client',

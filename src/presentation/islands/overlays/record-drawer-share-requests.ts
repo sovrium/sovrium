@@ -51,7 +51,8 @@ const sharesPath = (table: string, recordId: string): string =>
 
 /** The record's list of shares; `undefined` when the caller may no longer list them. */
 export async function readShares(table: string, recordId: string): Promise<ShareList | undefined> {
-  const res = await readAddress(sharesPath(table, recordId))
+  // Read after the reader's own change, with no reader to leave before it answers.
+  const res = await readAddress(sharesPath(table, recordId), { signal: undefined })
   if (!res.ok) return undefined
   return (await res.json()) as ShareList
 }

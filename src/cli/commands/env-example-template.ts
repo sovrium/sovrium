@@ -29,7 +29,7 @@ export const ENV_EXAMPLE_CONTENT = `# Sovrium environment variables
 
 # ── Core ──────────────────────────────────────────────────────────────
 # PORT=3000
-# SOVRIUM_BIND_HOST=localhost           # interface: localhost or an IP literal (0.0.0.0 in a container); replaces HOSTNAME
+# SOVRIUM_BIND_HOST=localhost           # interface: localhost or an IP literal (0.0.0.0 in a container); HOSTNAME is not read
 # The public https address of the app: links in emails, sign-in callbacks and
 # the sitemap start with it. Leave it unset on your own machine; in production
 # set your real origin. A localhost BASE_URL on a server turns off the
@@ -37,11 +37,12 @@ export const ENV_EXAMPLE_CONTENT = `# Sovrium environment variables
 # BASE_URL=https://your-domain.example
 # DATABASE_URL=postgresql://user:password@localhost:5432/dbname   # omit → SQLite
 # DATABASE_POOL_MAX=10                   # PostgreSQL connections one instance holds at most, replicas included
+# DATABASE_SQLITE_READERS=              # SQLite reads run at once beside the server; unset: cores less one, 2 to 4; 1 to 64
 # DATABASE_READ_REPLICA_URLS=postgresql://reader:password@replica-1:5432/dbname   # comma-separated, 8 at most; PostgreSQL only
 # DATABASE_REPLICA_MAX_LAG_SECONDS=5     # a replica further behind is left out until it catches up
 # DATABASE_READ_YOUR_WRITES_SECONDS=10   # how long a caller who wrote reads the primary
 # DATABASE_POOL_IDLE_TIMEOUT_SECONDS=20  # a pooled connection idle that long is closed
-# DATABASE_STATEMENT_TIMEOUT_MS=         # cancel a request's statement past this; migrations and backups are exempt
+# DATABASE_STATEMENT_TIMEOUT_MS=         # cancel a request's statement past this; unset: its request deadline
 # DATABASE_TABLE_ACCESS_METHOD=          # PostgreSQL table access method new tables are created in; existing tables keep theirs
 # SOVRIUM_SQL_SOURCE_STATEMENT_TIMEOUT_MS=10000   # most a statement on an outside database a table reads may run; 1000 to 60000
 # TRUSTED_PROXY_HOPS=1                  # reverse proxies in front of the app; unset when bound straight to a port
@@ -54,6 +55,7 @@ export const ENV_EXAMPLE_CONTENT = `# Sovrium environment variables
 # RATE_LIMIT_WINDOW_SECONDS=60           # seconds in every per-address rate-limit window; a whole number above zero
 # RATE_LIMIT_WRITES=120                 # record writes one caller may make per window; a batch is one write
 # RATE_LIMIT_READS=600                  # record reads one signed-in person may make per window
+# SOVRIUM_UPDATE_CHECK=auto   # off turns off the daily release check (Sovrium Cloud sets off)
 
 # ── Running under a supervisor ─────────────────────────────────────────
 # A supervising process — the Sovrium desktop app, a systemd unit, a CI step —
@@ -166,6 +168,12 @@ export const ENV_EXAMPLE_CONTENT = `# Sovrium environment variables
 # SOVRIUM_ENGINES_DIR=/var/lib/sovrium/engines   # engine store: <version>/sovrium per release
 # SOVRIUM_UPDATE_DOWNLOAD_HOST=github.com         # release mirror; reached over HTTPS
 # SOVRIUM_INSTANCE_HEALTH_TIMEOUT_MS=10000        # instance/health wait, 100 to 60000 ms
+
+# ── Acting on this computer ───────────────────────────────────────────
+# Read by the computer automation actions (notify, keepAwake). On in the
+# desktop app, off on a server unless set here.
+# SOVRIUM_COMPUTER_ACCESS=on                      # on | off; any other value refuses the boot
+# SOVRIUM_COMPUTER_KEEP_AWAKE_MAX_MS=14400000     # most a run holds the machine awake, in ms
 
 # ── Auth (only when app.auth is enabled) ──────────────────────────────
 # Generate both with: sovrium secret generate

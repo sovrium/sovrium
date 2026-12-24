@@ -6,6 +6,7 @@
  */
 
 import { Effect } from 'effect'
+import { CronTickClaimRepository } from '@/application/ports/repositories/automations/cron-tick-claim-repository'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
 import { isAutomationOperationallyEnabled } from '@/domain/models/app/automations/automation-operational-state'
 import {
@@ -13,6 +14,7 @@ import {
   triggersOfType,
 } from '@/domain/models/app/automations/trigger-entries-service'
 import { triggerEntryName } from '@/domain/models/app/automations/trigger-list-validation'
+import { logError } from '@/infrastructure/logging/logger'
 import { defaultActionHandlers, type ActionHandler, type ActionKey } from './action-handlers'
 import { loadPausedAutomationNames } from './paused-automation-names'
 import {
@@ -94,6 +96,8 @@ export interface RunCronAutomationOptions {
   readonly onPersisted?: (runId: string) => void
   /** Told the run's id once it holds a slot and runs (`ExecuteAutomationRunInput.onAdmitted`). */
   readonly onAdmitted?: (runId: string) => void
+  /** Told instead of `onPersisted` when no row was recorded (`ExecuteAutomationRunInput`). */
+  readonly onUnrecorded?: () => void
   /**
    * A run on demand a request the app sent to itself asked for: the asking
    * run's depths, the asking run as its relay, and its chain's write-only
@@ -124,6 +128,7 @@ export const runCronAutomation = ({
   automationId: knownAutomationId,
   onPersisted,
   onAdmitted,
+  onUnrecorded,
   selfCall,
 }: RunCronAutomationOptions): Effect.Effect<
   RunAutomationResult,
@@ -152,9 +157,58 @@ export const runCronAutomation = ({
       userId: undefined,
       ...(onPersisted === undefined ? {} : { onPersisted }),
       ...(onAdmitted === undefined ? {} : { onAdmitted }),
+      ...(onUnrecorded === undefined ? {} : { onUnrecorded }),
       ...selfCall,
     })
   }).pipe(Effect.withSpan('automations.run-cron-automation'))
+
+/**
+ * What became of one scheduled tick on this server: it `ran`, another server
+ * had `taken` it, or it was `skipped` because the claim could not be recorded
+ * (the scheduler counts that one).
+ */
+export type ScheduledTickOutcome =
+  | { readonly _tag: 'ran'; readonly result: RunAutomationResult }
+  | { readonly _tag: 'taken' }
+  | { readonly _tag: 'skipped' }
+
+/**
+ * Claim a scheduled tick of a cron entry, then run it. Every server on one
+ * PostgreSQL database wakes on the same tick: only the one whose claim lands
+ * first runs it, and the others let it pass (`CronTickClaimRepository`). A
+ * claim that cannot be written is logged and the tick is skipped, never run
+ * late: a run here could be a second run of it elsewhere.
+ */
+export const runScheduledCronTick = (
+  options: RunCronAutomationOptions & { readonly tick: Readonly<Date> }
+): Effect.Effect<
+  ScheduledTickOutcome,
+  RunAutomationError,
+  ExecuteAutomationRunRequirements | AutomationPauseRepository | CronTickClaimRepository
+> =>
+  Effect.gen(function* () {
+    const claims = yield* CronTickClaimRepository
+    const tick = {
+      automationName: options.name,
+      entry: options.triggerName ?? 'cron',
+      tickAt: new Date(options.tick.getTime()),
+    }
+    // effect-swallow: an unclaimed tick is skipped rather than risk a second run of it; the cause is logged.
+    const claimed = yield* claims.claim(tick).pipe(
+      Effect.map((granted): 'granted' | 'taken' => (granted ? 'granted' : 'taken')),
+      Effect.tapCause((cause) =>
+        Effect.sync(() =>
+          logError('[cron-scheduler] the tick could not be claimed; it passes', cause, {
+            name: options.name,
+            tick: tick.tickAt.toISOString(),
+          })
+        )
+      ),
+      Effect.orElseSucceed((): 'skipped' => 'skipped')
+    )
+    if (claimed !== 'granted') return { _tag: claimed } satisfies ScheduledTickOutcome
+    return { _tag: 'ran', result: yield* runCronAutomation(options) } satisfies ScheduledTickOutcome
+  }).pipe(Effect.withSpan('automations.run-scheduled-cron-tick'))
 
 /**
  * Options bag for {@link runCronAutomationOnDemand}. Adds `userRole` for the
@@ -177,6 +231,8 @@ export interface RunCronAutomationOnDemandOptions {
   readonly onPersisted?: (runId: string) => void
   /** Told once the run holds a slot and runs. */
   readonly onAdmitted?: (runId: string) => void
+  /** Told instead of `onPersisted` when no row was recorded (`ExecuteAutomationRunInput`). */
+  readonly onUnrecorded?: () => void
   /** A run on demand a request the app sent to itself asked for (`selfCallOf`). */
   readonly selfCall?: SelfCallInheritance
 }
@@ -185,10 +241,15 @@ export interface RunCronAutomationOnDemandOptions {
 const handedOn = ({
   onPersisted,
   onAdmitted,
+  onUnrecorded,
   selfCall,
-}: Pick<RunCronAutomationOnDemandOptions, 'onPersisted' | 'onAdmitted' | 'selfCall'>) => ({
+}: Pick<
+  RunCronAutomationOnDemandOptions,
+  'onPersisted' | 'onAdmitted' | 'onUnrecorded' | 'selfCall'
+>) => ({
   ...(onPersisted === undefined ? {} : { onPersisted }),
   ...(onAdmitted === undefined ? {} : { onAdmitted }),
+  ...(onUnrecorded === undefined ? {} : { onUnrecorded }),
   ...(selfCall === undefined ? {} : { selfCall }),
 })
 
@@ -224,6 +285,7 @@ export const runCronAutomationOnDemand = ({
   handlers = defaultActionHandlers,
   onPersisted,
   onAdmitted,
+  onUnrecorded,
   selfCall,
 }: RunCronAutomationOnDemandOptions): Effect.Effect<
   RunAutomationResult,
@@ -269,6 +331,6 @@ export const runCronAutomationOnDemand = ({
         invokedOnDemand: true,
       },
       handlers,
-      ...handedOn({ onPersisted, onAdmitted, selfCall }),
+      ...handedOn({ onPersisted, onAdmitted, onUnrecorded, selfCall }),
     })
   }).pipe(Effect.withSpan('automations.run-cron-automation-on-demand'))

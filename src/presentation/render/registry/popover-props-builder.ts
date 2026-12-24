@@ -6,6 +6,7 @@
  */
 
 import { renderToStaticMarkup } from 'react-dom/server'
+import { resolveInterpreterString } from '@/domain/models/app/languages/translation-resolver'
 import { resolveExportStamps } from '@/domain/models/app/pages/export-node-stamp-service'
 import { exportNodeIdOf } from '@/domain/models/app/pages/node-identity'
 import { computeButtonDefaultClasses } from '@/presentation/design/button-default-classes'
@@ -44,13 +45,33 @@ const firstButtonSize = (html: string): string | undefined => {
   return / data-size="([^"]*)"/.exec(tag)?.[1]
 }
 
+/** A child as the popover reads it: its type, and the words a button would show alone. */
+interface PopoverChild {
+  readonly type?: string
+  readonly label?: unknown
+  readonly content?: unknown
+  readonly props?: Record<string, unknown>
+}
+
 type PopoverComponent =
   | {
-      readonly children?: readonly { readonly props?: Record<string, unknown> }[]
+      readonly children?: readonly PopoverChild[]
       readonly floatingSide?: string
       readonly floatingAlign?: string
     }
   | undefined
+
+/** The words a button shows on its own: its `label`, its `content`, then `props.label` or `props.text`. */
+const buttonWords = (child: PopoverChild): string | undefined =>
+  [child.label, child.content, child.props?.['label'], child.props?.['text']].find(
+    (words): words is string => typeof words === 'string' && words !== ''
+  )
+
+/** The trigger button: the first child, when it is a `button`; none otherwise. */
+const triggerChild = (comp: PopoverComponent): PopoverChild | undefined => {
+  const first = comp?.children?.[0]
+  return first?.type === 'button' ? first : undefined
+}
 
 /** The page's language, which a `$t:` key in the trigger's label is read in. */
 interface PopoverLanguage {
@@ -59,17 +80,22 @@ interface PopoverLanguage {
 }
 
 /**
- * The popover's trigger: the first child's label (its `$t:` key read in the
- * page's language, as every label is), id, test id and own button recipe.
+ * The popover's trigger. A first child that is a `button` is it: its words
+ * (its `$t:` key read in the page's language, as every label is), id, test id
+ * and own button recipe. Otherwise the trigger reads the built-in word, in the
+ * page's language, and wears the default button recipe.
  */
 function popoverTrigger(
-  comp: PopoverComponent,
+  button: PopoverChild | undefined,
   rendered: ReactElement | undefined,
   language: PopoverLanguage
 ) {
-  const props: Record<string, unknown> = comp?.children?.[0]?.props ?? {}
-  const authored = (props['label'] ?? props['text'] ?? 'Open') as string
-  const label = localizeChildLabel(authored, language.currentLang, language.languages)
+  const props: Record<string, unknown> = button?.props ?? {}
+  const words = button === undefined ? undefined : buttonWords(button)
+  const label =
+    words === undefined
+      ? resolveInterpreterString('popover.open', language.currentLang, language.languages)
+      : localizeChildLabel(words, language.currentLang, language.languages)
   const html = rendered === undefined ? '' : renderToStaticMarkup(rendered)
   return {
     label,
@@ -81,11 +107,12 @@ function popoverTrigger(
 }
 
 /**
- * Builds the props payload for the `popover` island. The first child is the
- * trigger: its label and id drive the trigger, and its own button recipe (its
- * variant, the default one when unset), under the popover's own `className`,
- * is what the trigger wears — so it looks like the button it was declared as,
- * before the island mounts and after. The remaining children form the panel.
+ * Builds the props payload for the `popover` island. A first child that is a
+ * `button` is the trigger: its words and id drive the trigger, and its own
+ * button recipe (its variant, the default one when unset), under the popover's
+ * own `className`, is what the trigger wears — so it looks like the button it
+ * was declared as, before the island mounts and after. The other children form
+ * the panel; with no button first, every child does.
  */
 export function buildPopoverProps({
   rawProps,
@@ -99,7 +126,9 @@ export function buildPopoverProps({
   'rawProps' | 'elementProps' | 'component' | 'renderedChildren' | 'currentLang' | 'languages'
 >) {
   const comp = component as PopoverComponent
-  const trigger = popoverTrigger(comp, renderedChildren[0], { currentLang, languages })
+  const button = triggerChild(comp)
+  const trigger = popoverTrigger(button, button && renderedChildren[0], { currentLang, languages })
+  const panel = button === undefined ? renderedChildren : renderedChildren.slice(1)
   return {
     title: rawProps?.['title'],
     description: rawProps?.['description'],
@@ -114,14 +143,9 @@ export function buildPopoverProps({
     triggerSize: trigger.size,
     // In a page export each panel node keeps its id in the markup the island
     // carries, the panel's only drawing; a served page holds no marker to resolve.
-    childrenHtml: resolveExportStamps(
-      renderedChildren
-        .slice(1)
-        .map((c) => renderToStaticMarkup(c))
-        .join('')
-    ),
+    childrenHtml: resolveExportStamps(panel.map((c) => renderToStaticMarkup(c)).join('')),
     // In a page export, the id of the button the server-drawn trigger stands for.
-    triggerExportId: exportNodeIdOf(comp?.children?.[0]),
+    triggerExportId: exportNodeIdOf(button),
     className: resolveClasses(
       trigger.recipe,
       undefined,

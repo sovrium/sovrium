@@ -6,7 +6,7 @@
  */
 
 import { withheldError } from '@/domain/models/app/automations/confidential-run-service'
-import { runResultClientError } from './client-error'
+import { lastOutputAttemptErrors, runResultClientError } from './client-error'
 import type { RunAccumulator, RunAutomationResult, StepContext } from './types'
 
 /**
@@ -43,6 +43,7 @@ export const buildRunResult = (
     ...(finalState.runError !== undefined ? { error: finalState.runError } : {}),
     ...runResultClientError(finalState),
   }),
+  ...lastOutputAttemptErrors(finalState),
   ...(finalState.responseOverride !== undefined
     ? { responseOverride: finalState.responseOverride }
     : {}),

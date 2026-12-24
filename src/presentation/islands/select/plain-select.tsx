@@ -25,9 +25,9 @@ import {
   usePublishedValueInAddress,
   useSharedFilterPublisher,
 } from '../hooks/use-shared-filter-publisher'
+import { ChevronDown, ChevronUp } from '../parts/select-icons'
 import { ClearControl } from './select-clear-control'
 import { emptyRowProps } from './select-empty-row'
-import { ChevronDown, ChevronUp } from './select-icons'
 import { SelectOptions } from './select-option-renderers'
 import { useClearableValue, withClearRoom } from './use-clearable-value'
 import type { OptionItem, SelectIslandProps } from './select-island-types'
@@ -86,7 +86,20 @@ interface SelectPartClasses {
   readonly trigger: string
   readonly icon: string
   readonly list: string
+  /** The trigger keeps the default size: no declared trigger class sets its height. */
+  readonly sized: boolean
 }
+
+/**
+ * Whether declared trigger classes set the trigger's height themselves.
+ *
+ * The recipe's height is scoped to `data-size="default"`, which outranks a bare
+ * height class however late it comes, so a trigger whose classes name a height
+ * is drawn without that attribute, as a form's `input` part already does. The
+ * test is the merge itself: a bare `h-8` that the declared classes override.
+ */
+const setsHeight = (declared: string | undefined): boolean =>
+  declared !== undefined && !cn('h-8', declared).split(' ').includes('h-8')
 
 /**
  * The class lists for the parts no `className` can reach.
@@ -102,8 +115,8 @@ interface SelectPartClasses {
  * replacing is what removes the trigger's own focus ring.
  *
  * The author layer is left `undefined`: a per-instance `className` addresses
- * the island root, and there is no authoring channel that reaches an inner part
- * of one node.
+ * the island root, and one node's own `classes.parts` reach this map already,
+ * folded after `design.components.select` by the server's resolution.
  */
 const partClasses = (
   designClasses: Readonly<Record<string, string>> | undefined,
@@ -122,6 +135,7 @@ const partClasses = (
     trigger: part('trigger', computeSelectTriggerClasses),
     icon: part('icon', computeSelectIconClasses),
     list: part('list', computeSelectListClasses),
+    sized: !setsHeight(designClasses?.trigger),
   }
 }
 
@@ -218,7 +232,7 @@ function SelectTrigger({
       {...(controls === undefined ? {} : { 'aria-controls': controls })}
       className={parts.trigger}
       data-slot="select-trigger"
-      data-size="default"
+      {...(parts.sized ? { 'data-size': 'default' } : {})}
       // Spread, never `undefined`: an explicit prop would replace the
       // `aria-labelledby` Base UI points at the select's own label.
       {...(labelledBy === undefined ? {} : { 'aria-labelledby': labelledBy })}

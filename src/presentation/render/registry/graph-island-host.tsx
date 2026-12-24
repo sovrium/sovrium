@@ -68,8 +68,10 @@ const SKELETON_NODES = ['h-7', 'h-7', 'h-7', 'h-7']
  */
 const islandProps = (
   component: GraphComponent,
-  view: Extract<GraphView, { kind: 'drawing' }>
+  view: Extract<GraphView, { kind: 'drawing' }>,
+  square: boolean
 ): Record<string, unknown> => ({
+  ...(square ? { square } : {}),
   columns: view.columns,
   // Present only under `layout: 'lanes'`, and then `columns` is `[]` — the two
   // placements are mutually exclusive in the projection, so the island reads
@@ -92,7 +94,10 @@ export function GraphIslandHost({
   view,
   loadingLabel,
   twinHeadings,
+  square,
 }: {
+  /** The design's base corner is 0: the island draws its edges at right angles. */
+  readonly square: boolean
   readonly component: GraphComponent
   readonly view: Extract<GraphView, { kind: 'drawing' }>
   /** The skeleton's status name in the page language (`map.loading`). */
@@ -106,7 +111,7 @@ export function GraphIslandHost({
         <div
           data-island="graph"
           data-component-type="graph"
-          data-island-props={JSON.stringify(islandProps(component, view))}
+          data-island-props={JSON.stringify(islandProps(component, view, square))}
         >
           {/* Loading skeleton — preserved as the Suspense fallback. Placeholder
            * columns of a fixed size, because the drawing's own geometry is not

@@ -92,18 +92,19 @@ export const systemEnvelopeQueryKey = (
  * with any identical read in flight — a sidebar badge counting from the same
  * envelope as a tile is the same request. `read` is the door: a figure or a
  * chart hands in the one that sends a read model's read with the page's batch
- * (`systemReadDoor`).
+ * (`systemReadDoor`). `signal` is the query's: the read is given up with it.
  */
 export async function fetchSystemEnvelope(
   system: SystemEnvelopeSource | undefined,
-  read: (url: string) => Promise<Response> = fetchCoalesced
+  signal: AbortSignal | undefined,
+  read: (url: string, signal: AbortSignal | undefined) => Promise<Response> = fetchCoalesced
 ): Promise<SystemEnvelopeResult> {
   if (!system?.endpoint) return { kind: 'denied', status: 0, body: '' }
   // A refusal the page's data block carries is this read's answer: nothing is sent.
   const refused = takeSeededRefusal(buildSystemQueryUrl(system))
   if (refused !== undefined && REFUSED_STATUSES.has(refused.status))
     return { kind: 'denied', ...refused }
-  const res = await read(buildSystemQueryUrl(system))
+  const res = await read(buildSystemQueryUrl(system), signal)
   if (REFUSED_STATUSES.has(res.status))
     return { kind: 'denied', status: res.status, body: await res.text() }
   if (!res.ok) throw new SystemEnvelopeReadError(res.status, await res.text())

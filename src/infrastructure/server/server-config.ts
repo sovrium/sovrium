@@ -42,6 +42,8 @@ export interface ServerConfig {
    */
   readonly listener?: ServerListener
   readonly publicDir?: string
+  /** `--no-publicDir` or `SOVRIUM_PUBLIC_DIR=none`: no static file at all, shared folders' included. */
+  readonly publicDirOptOut?: boolean
   readonly silent?: boolean
   /**
    * A `--watch` reload rather than a first start. Skips the multi-line startup

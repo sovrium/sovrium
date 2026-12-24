@@ -24,6 +24,7 @@ export const announceSignatureMoves = (app: App, moves: readonly SignatureMove[]
         // Read here, while the request is handled: a move a request the app sent to
         // itself made starts its runs one automation write deeper than the run that asked.
         startInTrackedBackground(
+          'signature-event',
           Effect.forEach(
             moves,
             (move) =>

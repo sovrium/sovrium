@@ -17,6 +17,12 @@
  */
 
 import { parseJsonText } from '@/domain/kernel/format/json-text'
+import {
+  comparedValuesOf,
+  heldComparisonOf,
+  LIST_MEMBER_OPERATOR,
+  LIST_NON_MEMBER_OPERATOR,
+} from '@/domain/kernel/matching/held-values'
 import { filterWithFieldLiterals } from './checkbox-literal-service'
 import { normalizeDateValuesIn } from './empty-date-service'
 
@@ -47,6 +53,10 @@ export const userListFieldNames = (
   fields: readonly LooseFieldShape[] | undefined
 ): readonly string[] =>
   (fields ?? []).filter((field) => isUserListField(field)).map((field) => field.name)
+
+/** Whether `field` keeps several values in its own column: several people, or a multi-select. */
+export const isListColumnField = (field: Readonly<LooseFieldShape> | undefined): boolean =>
+  field?.type === 'multi-select' || isUserListField(field)
 
 /** The entries a written list value names, before repeats are dropped. */
 const entriesOf = (value: unknown): readonly unknown[] | undefined => {
@@ -101,23 +111,44 @@ export const accountIdsOf = (value: unknown): readonly string[] => {
   return Array.isArray(ids) ? (ids as readonly string[]) : []
 }
 
-/**
- * The operator a `contains` condition on a list of people is rewritten into:
- * list membership, never the text match `contains` means on a text column.
- * Internal — the records API vocabulary does not accept it from a caller.
- */
-export const LIST_MEMBER_OPERATOR = 'holdsListMember'
+/** One condition on a list column as a membership test, or `undefined` to keep it as written. */
+const listConditionOf = (
+  field: LooseFieldShape,
+  operator: unknown,
+  value: unknown
+): { readonly operator: string; readonly value: unknown } | undefined => {
+  if (operator === 'contains') {
+    return isUserListField(field) && (typeof value === 'string' || typeof value === 'number')
+      ? { operator: LIST_MEMBER_OPERATOR, value: String(value) }
+      : undefined
+  }
+  const comparison = heldComparisonOf(operator)
+  const compared = comparison === undefined ? undefined : comparedValuesOf(value)
+  if (compared === undefined) return undefined
+  return {
+    operator: comparison === 'any' ? LIST_MEMBER_OPERATOR : LIST_NON_MEMBER_OPERATOR,
+    value: compared,
+  }
+}
 
 /**
- * Rewrite every `contains` condition on a `user` field holding several people
- * of `fields` into a {@link LIST_MEMBER_OPERATOR} condition, through `and` /
- * `or` groups. Every other node is returned as it came.
+ * Rewrite every condition comparing a list column of `fields` (a multi-select,
+ * a `user` field holding several people) with values into a membership test,
+ * through `and` / `or` groups: `equals` and `in` keep a list holding one of
+ * them ({@link LIST_MEMBER_OPERATOR}), `notEquals` and `notIn` a list holding
+ * something and none of them ({@link LIST_NON_MEMBER_OPERATOR}), and `contains`
+ * on a list of people is membership too. Every other node is returned as it
+ * came, a condition with nothing to compare (`null`) included.
  */
 export function withListMembershipConditions<T>(
   filter: T,
   fields: readonly LooseFieldShape[] | undefined
 ): T {
-  const listFields = new Set(userListFieldNames(fields))
+  const listFields = new Map(
+    (fields ?? [])
+      .filter((field) => isListColumnField(field))
+      .map((field) => [field.name, field] as const)
+  )
   if (listFields.size === 0) return filter
   const rewrite = (node: unknown): unknown => {
     if (Array.isArray(node)) return node.map(rewrite)
@@ -126,21 +157,18 @@ export function withListMembershipConditions<T>(
     if (!('operator' in record)) {
       return Object.fromEntries(Object.entries(record).map(([key, child]) => [key, rewrite(child)]))
     }
-    const { field, operator, value } = record
-    const isMemberTest =
-      operator === 'contains' &&
-      typeof field === 'string' &&
-      listFields.has(field) &&
-      (typeof value === 'string' || typeof value === 'number')
-    return isMemberTest ? { ...record, operator: LIST_MEMBER_OPERATOR, value: String(value) } : node
+    const field = typeof record['field'] === 'string' ? listFields.get(record['field']) : undefined
+    const read =
+      field === undefined ? undefined : listConditionOf(field, record['operator'], record['value'])
+    return read === undefined ? node : { ...record, ...read }
   }
   return rewrite(filter) as T
 }
 
 /**
  * A page's or a hosted form's own filter, as its read compiles it: a literal
- * read through its field's type ({@link filterWithFieldLiterals}), and
- * `contains` on a list of people as membership, as on the records API.
+ * read through its field's type ({@link filterWithFieldLiterals}), and a
+ * condition on a list column as membership, as on the records API.
  */
 export const readFilterOf = <F extends { readonly field: string; readonly value?: unknown }>(
   filter: readonly F[] | undefined,

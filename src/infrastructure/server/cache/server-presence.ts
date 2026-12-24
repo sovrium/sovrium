@@ -122,11 +122,14 @@ const subscribe = (run: PresenceRun): Effect.Effect<void> =>
     const { listener } = handles
     if (listener === undefined || state.subscribed || run.mono() < state.retryAt) return
     state.retryAt = run.mono() + RESUBSCRIBE_AFTER_MS
-    // Run at the subscription and at each reconnection: the wait starts over.
+    // Run at the subscription and at each reconnection: the wait starts over, and
+    // the write listener learns its heartbeat's channel was listened on again,
+    // never by a subscription given up on (it is undone as it lands).
+    const attempt: { listening?: ReturnType<typeof listener.listen>; givenUp?: true } = {}
     const listening = (): void => {
       state.quietSince = run.moment()
+      if (attempt.givenUp === undefined) handles.heartbeat?.listened()
     }
-    const attempt: { listening?: ReturnType<typeof listener.listen> } = {}
     const subscription = yield* Effect.tryPromise({
       try: () => (attempt.listening = listener.listen(SERVERS_CHANNEL, heard(run), listening)),
       catch: (cause) => new WriteNoticeError({ cause }),
@@ -136,6 +139,7 @@ const subscribe = (run: PresenceRun): Effect.Effect<void> =>
       // this server would hear its own words twice, the second time as another's.
       Effect.tapError(() =>
         Effect.sync(() => {
+          attempt.givenUp = true
           void attempt.listening
             ?.then(
               (late) => late.unlisten(),
@@ -280,11 +284,28 @@ const turn = (run: PresenceRun, speak: Effect.Effect<void>): Effect.Effect<void>
  * listener, hear the others. Never fails: a subscription that cannot be made
  * leaves the server not alone, and is tried again.
  */
+/** The presence runs of the servers this process holds now (one, outside the E2E harness). */
+const liveRuns: Set<PresenceRun> = new Set()
+
+/**
+ * PostgreSQL: the writes waiting for their server's word now, across the
+ * servers of this process (`db.write.waiting`); `undefined` when no server
+ * speaks, as on SQLite.
+ */
+export const presenceWaitingWrites = (): number | undefined =>
+  liveRuns.size === 0
+    ? undefined
+    : [...liveRuns].reduce((total, run) => total + run.state.waiting, 0)
+
 export const makeServerPresence = (
   handles: ServerPresenceHandles
 ): Effect.Effect<ServerPresence, never, Scope.Scope> =>
   Effect.gen(function* () {
     const run = newRun(handles)
+    yield* Effect.acquireRelease(
+      Effect.sync(() => liveRuns.add(run)),
+      () => Effect.sync(() => liveRuns.delete(run))
+    )
     const scope = yield* Effect.scope
     // Said beside whoever asks for it, in the server's own scope: nobody waits on a slow word.
     const speak = say(run, (word) => Effect.asVoid(Effect.forkIn(word, scope)))
@@ -322,7 +343,7 @@ export const makeServerPresence = (
  */
 export const whileAlone = (
   presence: Pick<ServerPresence, 'alone' | 'asked' | 'admitWrite'>,
-  inner: Pick<ForeignWritesShape, 'catchUp'>
+  inner: Pick<ForeignWritesShape, 'catchUp' | 'catchUpWithin'>
 ): ForeignWritesShape => ({
   catchUp: Effect.suspend(() => {
     presence.asked()
@@ -330,5 +351,14 @@ export const whileAlone = (
       verdict === 'current' && presence.alone() ? 'current' : 'unknown'
     )
   }),
+  // Another server heard is no old proof: it is answered at once, never waited for.
+  catchUpWithin: (within) =>
+    Effect.suspend(() => {
+      presence.asked()
+      if (!presence.alone()) return Effect.succeed<ForeignWritesVerdict>('unknown')
+      return Effect.map(inner.catchUpWithin(within), (verdict): ForeignWritesVerdict =>
+        verdict === 'current' && presence.alone() ? 'current' : 'unknown'
+      )
+    }),
   admitWrite: presence.admitWrite,
 })

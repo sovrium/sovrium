@@ -6,6 +6,9 @@
  */
 
 import connectClaudeMcpBody from '@/docs/guides/connect-claude-mcp.md' with { type: 'file' }
+import connectClaudeSignInBody from '@/docs/guides/connect-claude-sign-in.md' with { type: 'file' }
+import connectDesktopAiAppBody from '@/docs/guides/connect-desktop-ai-app.md' with { type: 'file' }
+import connectDesktopAiWriteBody from '@/docs/guides/connect-desktop-ai-write.md' with { type: 'file' }
 import connectDesktopAiBody from '@/docs/guides/connect-desktop-ai.md' with { type: 'file' }
 import integrateEmailBody from '@/docs/guides/integrate-email.md' with { type: 'file' }
 import integrateOllamaBody from '@/docs/guides/integrate-ollama.md' with { type: 'file' }
@@ -92,7 +95,7 @@ export const section = defineSection({
       slug: 'integrate-ollama',
       title: 'Run Sovrium AI locally with Ollama',
       description:
-        'Power AI fields and agents with a local model — private, free, and the sovereignty-first default.',
+        'Power AI fields and agents with a local model: private, free, and the sovereignty-first default.',
       keywords: [
         'sovrium',
         'ollama',
@@ -112,7 +115,7 @@ export const section = defineSection({
       slug: 'connect-claude-mcp',
       title: 'Connect an AI client over MCP',
       description:
-        'Expose a Sovrium app as an MCP server — enable the endpoint, mint an API key, and add an mcpServers entry.',
+        'Expose a Sovrium app as an MCP server: enable the endpoint, mint an API key, and add an mcpServers entry.',
       keywords: [
         'sovrium',
         'mcp',
@@ -131,10 +134,31 @@ export const section = defineSection({
       stories: [],
     }),
     defineArticle({
+      slug: 'connect-claude-sign-in',
+      title: 'Connect Claude by signing in',
+      description:
+        "Connect Claude to a deployed app without a key: each person signs in, which Claude reaches which app, and listing the app in Claude's directory.",
+      keywords: [
+        'sovrium',
+        'claude connector',
+        'custom connector',
+        'oauth',
+        'BASE_URL',
+        'MCP_ENABLED',
+        'connector directory',
+        'claude code',
+      ],
+      order: 10_442,
+      sidebarLabel: 'Connect Claude by signing in',
+      body: connectClaudeSignInBody,
+      documents: [],
+      stories: [],
+    }),
+    defineArticle({
       slug: 'connect-desktop-ai',
       title: 'Connect your AI to a project',
       description:
-        'Point the assistant you already use at a local project folder, so it reads your configuration and its verdict — no deployment, no server, no key.',
+        'Point the assistant you already use at a local project folder, so it reads your configuration and its verdict: no deployment, no server, no key.',
       keywords: [
         'sovrium mcp',
         'claude code',
@@ -148,6 +172,45 @@ export const section = defineSection({
       order: 10_445,
       sidebarLabel: 'Connect your AI locally',
       body: connectDesktopAiBody,
+      documents: [],
+      stories: [],
+    }),
+    defineArticle({
+      slug: 'connect-desktop-ai-app',
+      title: 'Connect your AI from the Sovrium app',
+      description:
+        "The Sovrium app's Connect your AI screen: the snippet with your project's path filled in, and the button that writes Claude Desktop's entry.",
+      keywords: [
+        'sovrium app',
+        'connect your ai',
+        'connect claude desktop',
+        'claude_desktop_config.json',
+        'let my ai edit',
+        'mcpServers',
+      ],
+      order: 10_446,
+      sidebarLabel: 'Connect from the app',
+      body: connectDesktopAiAppBody,
+      documents: [],
+      stories: [],
+    }),
+    defineArticle({
+      slug: 'connect-desktop-ai-write',
+      title: 'Let your AI edit a local project',
+      description:
+        'Turn writing on for an assistant connected to a local project with MCP_CONFIG_WRITE, and the limits on what it may write.',
+      keywords: [
+        'sovrium mcp',
+        'MCP_CONFIG_WRITE',
+        'ai edit config',
+        'write tools',
+        'snapshot',
+        'claude code',
+        'cursor',
+      ],
+      order: 10_447,
+      sidebarLabel: 'Let your AI edit',
+      body: connectDesktopAiWriteBody,
       documents: [],
       stories: [],
     }),

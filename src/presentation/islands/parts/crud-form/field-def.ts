@@ -25,11 +25,18 @@ export interface FieldDef extends TypedColumnConfig {
   readonly name: string
   /**
    * The author's `control` over a text column: drawn masked (`password`) or as
-   * a multi-line box (`textarea`), the value still saved as the column's text.
+   * a multi-line box (`textarea`), the value still saved as the column's text;
+   * over a checkbox column, drawn as a `switch`.
    */
-  readonly control?: 'password' | 'textarea'
+  readonly control?: 'password' | 'textarea' | 'switch'
   /** A write-only field: drawn empty, and an empty value is never sent (`wire-values.ts`). */
   readonly writeOnly?: true
+  /**
+   * The input's classes with the form's `input` part, finished by the server
+   * (`island-form-parts.ts`) and read from the form's `inputs` by the island
+   * (`withInputClasses`, `form-part-context.ts`).
+   */
+  readonly inputClass?: string
   /**
    * The field's type discriminator, narrowed to the domain field-type union
    * so every dispatch over it can be made total (see
@@ -66,6 +73,8 @@ export interface FieldDef extends TypedColumnConfig {
   /** The browser autofill hint, resolved on the server (declared, or derived from the type). */
   readonly autocomplete?: string
   readonly maxLength?: number
+  /** The fewest characters the form sends: checked before the submit, an empty value excepted. */
+  readonly minLength?: number
   readonly displayLabel?: string
   /**
    * Author-written guidance rendered as persistent help text under the control
@@ -145,4 +154,14 @@ export interface FormRecordBinding {
 /** Resolve a field's display label: explicit override or humanized field name. */
 export function labelOf(field: FieldDef): string {
   return field.displayLabel ?? humanizeFieldName(field.name)
+}
+
+/**
+ * The operator zone the page was served with (`<html data-timezone>`). Read
+ * here rather than through `runtime/page-timezone`, whose shared chunk would
+ * be one more request in every form island's import waterfall.
+ */
+export function operatorZone(): string | undefined {
+  const zone = typeof document === 'undefined' ? '' : document.documentElement.dataset['timezone']
+  return zone === undefined || zone === '' ? undefined : zone
 }

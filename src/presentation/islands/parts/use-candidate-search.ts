@@ -72,6 +72,12 @@ export interface CandidateSearch {
   readonly total: number | undefined
   /** Fetches and appends the next page, in place. */
   readonly loadMore: () => void
+  /**
+   * Whether {@link candidates} answer the term typed now, rather than one typed
+   * before it: a list that keeps its linked rows reads only an answer to the
+   * current term, or a press on its first row could unlink what it holds.
+   */
+  readonly current?: boolean
 }
 
 export function useCandidateSearch(
@@ -79,7 +85,9 @@ export function useCandidateSearch(
   /** Re-runs the search when this changes — the endpoint or table it targets. */
   sourceKey: string,
   /** What the choices are read from: a table's records, or the account directory (no table). */
-  reads: PlannedReads = DIRECTORY_READS
+  reads: PlannedReads = DIRECTORY_READS,
+  /** Whether to read yet: a picker whose list was never opened reads nothing. */
+  enabled = true
 ): CandidateSearch {
   const [term, setTerm] = useState('')
   // The first fetch is immediate: the picker opens on a double-click, and waiting
@@ -90,6 +98,7 @@ export function useCandidateSearch(
   const query = usePlannedInfiniteQuery({
     queryKey: ['picker-candidates', sourceKey, debouncedTerm],
     meta: reads,
+    enabled,
     // The abort signal is TanStack's, and it fires for the same reason the
     // hand-rolled `AbortController` did — a newer key superseded this request.
     // The difference is that a superseded answer no longer has to be RECOGNISED
@@ -115,6 +124,7 @@ export function useCandidateSearch(
     candidates: query.data?.pages.flatMap((page) => page.candidates) ?? [],
     loading: query.isPending || query.isFetching,
     failed: query.isError,
+    current: debouncedTerm === term && !query.isPlaceholderData,
     hasMore: query.hasNextPage,
     total: query.data?.pages.at(-1)?.total,
     loadMore: () => {

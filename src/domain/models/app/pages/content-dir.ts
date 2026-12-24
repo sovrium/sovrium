@@ -6,6 +6,7 @@
  */
 
 import { Schema } from 'effect'
+import { isProjectFilePathCheck } from './page-file-path'
 
 // ─── Content Directory Collection ────────────────────────────────────────────
 
@@ -354,8 +355,11 @@ const ContentDirNavSchema = Schema.Struct({
 export const ContentDirSchema = Schema.Struct({
   /** Directory path containing markdown files */
   directory: Schema.String.pipe(
-    Schema.annotate({ description: 'Directory containing markdown content files' }),
-    Schema.check(Schema.isMinLength(1))
+    Schema.annotate({
+      description:
+        "Directory holding the markdown files, such as 'content/docs'. Relative to the folder that holds the config, and inside it: no leading '/', no '..' segment.",
+    }),
+    Schema.check(Schema.isMinLength(1), isProjectFilePathCheck)
   ),
 
   /** How to derive the URL slug from each file */

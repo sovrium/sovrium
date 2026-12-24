@@ -92,15 +92,16 @@ export function respondUploadsInProgress(
 
 /**
  * A multipart post that was not read whole: `413` when its text answers ran
- * past what a form post carries in text, `400` when it broke off or is not the
- * multipart it claims. Nothing of it is stored.
+ * past what a form post carries in text (or the body past a bound the route
+ * set), `400` when it broke off, is not the multipart it claims, or carries
+ * more files than the route set. Nothing of it is stored.
  */
 export function respondUnreadableBody(
   c: Context,
   isJsonClient: boolean,
-  kind: 'text-too-large' | 'unreadable'
+  kind: 'text-too-large' | 'unreadable' | 'too-many-files' | 'body-too-large'
 ): Response {
-  if (kind === 'text-too-large') {
+  if (kind === 'text-too-large' || kind === 'body-too-large') {
     const message = 'The answers are longer than this form accepts.'
     if (!isJsonClient) return c.html(renderSubmissionErrorHtml(message, '413 — too long'), 413)
     return c.json({ error: 'answers_too_long', message }, 413)

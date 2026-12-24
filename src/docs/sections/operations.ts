@@ -20,6 +20,7 @@ import securityHardeningBody from '@/docs/operations/security-hardening.md' with
 import securityModelBody from '@/docs/operations/security-model.md' with { type: 'file' }
 import signingKeysBody from '@/docs/operations/signing-keys.md' with { type: 'file' }
 import { defineArticle, defineSection } from './define'
+import { commandArticles } from './operations-commands'
 
 /**
  * Operations — the section manifest.
@@ -40,7 +41,7 @@ export const section = defineSection({
       slug: 'database-infrastructure',
       title: 'Database Infrastructure',
       description:
-        'SQLite as the zero-config default, PostgreSQL through DATABASE_URL, the data directory, the page-render cache, memory sizing in a container, and the binary.',
+        'SQLite as the zero-config default, PostgreSQL through DATABASE_URL, the data directory, a full managed disk, and the binary.',
       keywords: [
         'sovrium',
         'database',
@@ -49,12 +50,8 @@ export const section = defineSection({
         'DATABASE_URL',
         'zero-config',
         'SOVRIUM_DATA_DIR',
-        'page cache',
-        'ECO_PAGE_CACHE',
-        'ECO_PAGE_CACHE_MAX_MB',
-        'memory',
-        'container',
-        'BUN_JSC_forceRAMSize',
+        'read-only transaction',
+        'requires-postgres',
         'binary',
         'distribution',
         'embedded',
@@ -72,7 +69,6 @@ export const section = defineSection({
         'US-INFRASTRUCTURE-BINARY-PACKAGING-TIER-006',
         'US-INFRASTRUCTURE-BINARY-PACKAGING-TIER-007',
         'US-INFRASTRUCTURE-CROSS-DIALECT-CATALOG-HELPERS',
-        'US-INFRASTRUCTURE-PAGE-RENDER-CACHE',
         'US-INFRASTRUCTURE-RETENTION-SWEEPS',
       ],
     }),
@@ -80,7 +76,7 @@ export const section = defineSection({
       slug: 'migrations',
       title: 'Schema Migrations',
       description:
-        'Automatic schema evolution — Sovrium diffs your config against the database on boot and applies the migration in a transaction.',
+        'Edit the config and restart: Sovrium diffs it against the database and applies the migration in one transaction, with the refusals and the rollback rule.',
       keywords: [
         'sovrium',
         'migrations',
@@ -120,7 +116,7 @@ export const section = defineSection({
       slug: 'security-hardening',
       title: 'Security Hardening',
       description:
-        'Hardened response headers, CSRF and cross-origin checks, upload and mail rules, and 404-not-403 anti-enumeration, applied in code on every response.',
+        'What a new app opens by default, the two variables a public host needs, 404-not-403 anti-enumeration, and how typed values are kept from running.',
       keywords: [
         'sovrium',
         'security',
@@ -138,13 +134,11 @@ export const section = defineSection({
       sidebarLabel: 'Security Hardening',
       body: securityHardeningBody,
       documents: [],
+      // Headers, CSRF with secure cookies, and the CORS list are cited by the
+      // articles split out for them, in operations-detail-b.ts.
       stories: [
-        'US-SECURITY-CORS-ALLOWLIST',
-        'US-SECURITY-CSRF-ENFORCEMENT',
         'US-SECURITY-PREVIEW-TOKEN',
         'US-SECURITY-PROTOTYPE-POLLUTION',
-        'US-SECURITY-RESPONSE-HEADERS',
-        'US-SECURITY-SECURE-COOKIES',
         'US-SECURITY-SQL-INJECTION-RECORD-API',
         'US-SECURITY-STORED-XSS-RECORD-CONTENT',
       ],
@@ -153,7 +147,7 @@ export const section = defineSection({
       slug: 'rate-limits',
       title: 'Rate Limits',
       description:
-        'The request limits every instance applies, who counts as one caller, the variables that tune them, and how a reverse proxy changes the address counted.',
+        'Past a limit a request gets 429 with Retry-After: who counts as one caller, the per-address ceiling, and the variables that tune them.',
       keywords: [
         'sovrium',
         'rate limiting',
@@ -176,7 +170,7 @@ export const section = defineSection({
       slug: 'outbound-requests',
       title: 'Outbound Requests',
       description:
-        'What the server may reach for your config: private addresses refused, an allow list, an egress proxy, and switches that narrow what automations do.',
+        'Requests the server sends for your config never reach a private address: which addresses are refused, and how to allow one internal host.',
       keywords: [
         'sovrium',
         'SSRF',
@@ -197,11 +191,12 @@ export const section = defineSection({
         'US-SECURITY-REMOTE-SCHEMA-SSRF',
       ],
     }),
+    ...commandArticles,
     defineArticle({
       slug: 'security-model',
       title: 'Security Model',
       description:
-        "Who can reach your data and through which door: the database stays private, every read and write passes the engine's checks, and owner-only rows take one line.",
+        "Who can reach your data and through which door: the database stays private, every read and write passes the engine's checks, owner-only rows take a few lines.",
       keywords: [
         'sovrium',
         'security model',
@@ -228,7 +223,7 @@ export const section = defineSection({
       slug: 'gdpr-privacy',
       title: 'GDPR & Privacy',
       description:
-        'Self-service data export and account erasure, with the erasure census and its known residuals stated in full.',
+        'Self-service data export and account erasure: the two endpoints, the seven-day grace period, its refusals, and the only hard deletes.',
       keywords: [
         'sovrium',
         'GDPR',
@@ -277,7 +272,7 @@ export const section = defineSection({
       slug: 'metrics-scraping',
       title: 'Scraping Metrics with Prometheus',
       description:
-        'Turn on the Prometheus scrape endpoint with one token, point a scraper at it, and read what it shows and who can read it.',
+        'Turn on the Prometheus scrape endpoint with one token, point a scraper at it, and know who can read it and how its counters start.',
       keywords: [
         'sovrium',
         'Prometheus',
@@ -298,7 +293,14 @@ export const section = defineSection({
       title: 'Heap Snapshots',
       description:
         "Take a snapshot of a running server's memory to find a leak, without stopping it or opening a port.",
-      keywords: ['heap snapshot', 'memory leak', 'sovrium heap-snapshot', 'SIGUSR2', 'MemoryMax'],
+      keywords: [
+        'heap snapshot',
+        'memory leak',
+        'sovrium heap-snapshot',
+        'SIGUSR2',
+        'MemoryMax',
+        'runtime_heap_size',
+      ],
       order: 1638,
       sidebarLabel: 'Heap Snapshots',
       body: heapSnapshotsBody,
@@ -309,7 +311,7 @@ export const section = defineSection({
       slug: 'ecoconception',
       title: 'Ecoconception',
       description:
-        'Environmental footprint as a platform property: performance-first by default, frugality opt-in via `ECO_*` variables, measured by the `X-Eco-Index` header.',
+        'Frugality opt-in via `ECO_*` variables: each variable, its values and refusals, low-data mode, and the `X-Eco-Index` header.',
       keywords: [
         'sovrium',
         'ecoconception',
@@ -332,7 +334,7 @@ export const section = defineSection({
       slug: 'notifications',
       title: 'Operator Notifications',
       description:
-        'The two emails an instance sends its operators on its own, automation alerts and a weekly summary: who gets them, what they say, the variables that shape them.',
+        'The two emails an instance sends its operators on its own: who gets them, when an automation alert goes out, and how restarts and automatic pauses are reported.',
       keywords: [
         'sovrium',
         'notifications',
@@ -352,14 +354,15 @@ export const section = defineSection({
       body: notificationsBody,
       documents: [],
       // The alert stories are cited by the automations articles that own them
-      // (a story is cited by one article); this one owns the weekly summary.
-      stories: ['US-ADMIN-NOTIFICATIONS-WEEKLY-DIGEST'],
+      // (a story is cited by one article); the weekly summary's story is cited
+      // by its own article in operations-detail-b.ts.
+      stories: [],
     }),
     defineArticle({
       slug: 'signing-keys',
       title: 'Signing Keys',
       description:
-        'The four SIGNATURE_* variables: the organisation seal, the timestamp authority that anchors the evidence, and the one-time-code secret.',
+        'The four SIGNATURE_* variables, and how to install the organisation seal: PEM key and chain, a PKCS#12 conversion, and what stops the start.',
       keywords: [
         'sovrium',
         'signing keys',
@@ -381,7 +384,7 @@ export const section = defineSection({
       slug: 'third-party-licenses',
       title: 'Third-Party Licenses',
       description:
-        'Print the license notice of every third-party component the binary carries — version, copyright and license text — offline, from the binary.',
+        'Print the license notice of every third-party component the binary carries (version, copyright and license text) offline, as Markdown or JSON.',
       keywords: ['sovrium licenses', 'third-party licenses', 'MPL-2.0', 'OFL-1.1', 'attribution'],
       order: 1660,
       sidebarLabel: 'Third-Party Licenses',

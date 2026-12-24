@@ -11,6 +11,7 @@ import {
   purgeStaleAgentDailyUsage,
   purgeStaleMemberUsage,
 } from '@/infrastructure/database/ai-member-usage-retention'
+import { purgeExpiredToolCalls } from '@/infrastructure/database/ai-tool-call-retention'
 import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
 import { activityLogs as activityLogsPg } from '@/infrastructure/database/drizzle/schema/activity-log'
 import { activityLogs as activityLogsSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/activity-log'
@@ -97,6 +98,11 @@ export async function purgeExpiredActivityLogs(
     () => purgeStaleAgentDailyUsage(database, now),
     AGENT_DAILY_USAGE_SWEEP
   )
+  // The MCP tool-call ledger keeps the same year (the same cutoff).
+  await purgeMemberUsageAlongside(
+    () => purgeExpiredToolCalls(database, now, resolveOperatorTimezone(process.env)),
+    TOOL_CALL_SWEEP
+  )
   return deleted.length
 }
 
@@ -111,6 +117,7 @@ const AGENT_DAILY_USAGE_SWEEP: UsageSweep = {
   table: 'system.ai_agent_daily_usage',
   rows: 'agent daily AI usage',
 }
+const TOOL_CALL_SWEEP: UsageSweep = { table: 'system.ai_tool_calls', rows: 'MCP tool-call ledger' }
 
 /**
  * Run an AI usage purge (what members spent, what agents spent in a day)

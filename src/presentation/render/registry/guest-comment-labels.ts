@@ -15,6 +15,9 @@ export interface GuestFormLabels {
   readonly comment: string
   readonly submit: string
   readonly section: string
+  /** A post the server did not take, and a comment it keeps for review. */
+  readonly submitFailed: string
+  readonly pending: string
   /** The refusals the inline runtime draws, each naming its field by the label above. */
   readonly refusals: {
     readonly name: string
@@ -40,6 +43,8 @@ export const guestFormLabelsOf = (
     comment,
     submit: word('comments.submit'),
     section: word('comments.sectionLabel'),
+    submitFailed: word('comments.submitFailed'),
+    pending: word('comments.pendingReview'),
     refusals: {
       name: required(name),
       email: required(email),
@@ -60,4 +65,6 @@ export const guestFormRefusalAttributes = (
   'data-comments-refusal-email': labels.refusals.email,
   'data-comments-refusal-comment': labels.refusals.comment,
   'data-comments-refusal-invalid-email': labels.refusals.invalidEmail,
+  'data-comments-submit-failed': labels.submitFailed,
+  'data-comments-pending': labels.pending,
 })

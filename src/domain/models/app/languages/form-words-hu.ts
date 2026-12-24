@@ -20,6 +20,7 @@ export const FORM_WORDS_HU: Readonly<Record<string, string>> = {
   'form.invalidUrlNamed': 'A(z) {label} mezőnek érvényes URL-t kell tartalmaznia',
   'form.takenNamed': 'A(z) {label} mező értéke már foglalt',
   'form.requiredLegend': 'A *-gal jelölt mezők kötelezők',
+  'form.optional': 'Nem kötelező',
   'form.npsMinLabel': 'Egyáltalán nem valószínű',
   'form.npsMaxLabel': 'Nagyon valószínű',
   'form.moveUp': '{label} mozgatása felfelé',
@@ -48,6 +49,7 @@ export const FORM_WORDS_HU: Readonly<Record<string, string>> = {
   'form.belowMinNamed': 'A(z) {label} mező értéke legalább {min} legyen',
   'form.aboveMaxNamed': 'A(z) {label} mező értéke legfeljebb {max} lehet',
   'form.tooLongNamed': 'A(z) {label} mező legfeljebb {max} karakter hosszú lehet',
+  'form.tooShortNamed': 'A(z) {label} mező legalább {min} karakter hosszú legyen',
   'form.invalidNumberNamed': 'A(z) {label} mezőnek számot kell tartalmaznia',
   'form.wholeNumberNamed': 'A(z) {label} mezőnek egész számot kell tartalmaznia',
   'form.invalidPhoneNamed': 'A(z) {label} mezőnek érvényes telefonszámot kell tartalmaznia',
@@ -255,6 +257,7 @@ export const FORM_WORDS_HU: Readonly<Record<string, string>> = {
   'forms.limitReached': 'Ez az űrlap elérte a válaszok legnagyobb számát',
   'forms.closed': 'Ez az űrlap már nem fogad válaszokat',
   'forms.rateLimited': 'Túl sok beküldés. Próbálja újra hamarosan.',
+  'forms.busy': 'Az alkalmazás most foglalt. Próbálja újra {seconds} másodperc múlva.',
   'forms.rejected': 'Ezt a beküldést elutasítottuk',
   'form.rankingUnset':
     'Állítsa ezeket a saját sorrendjébe, vagy jelölje be: Ez a sorrend megmarad.',

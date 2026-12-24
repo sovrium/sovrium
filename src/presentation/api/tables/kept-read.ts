@@ -32,6 +32,8 @@ import { GUEST_USER_ID, isGuestSession } from '@/domain/models/app/auth/guest-se
 import { logError } from '@/infrastructure/logging/logger'
 import { publishCallerFacts, runDomainPromise } from '@/infrastructure/logging/request-effect'
 import { unlockedReadPasswordsOf } from '@/presentation/api/middleware/read-password-unlocks'
+import { presentsOneSessionCookieOnly } from '@/presentation/api/middleware/request-credential'
+import { publishedCallerFacts } from '@/presentation/api/middleware/stamped-session'
 import { batchedReadCallerOf } from '@/presentation/api/runtime/batched-read-caller'
 import { getTableContext } from '@/presentation/api/runtime/context-helpers'
 import { recordReadLanguageOf } from './record-read-language'
@@ -49,21 +51,20 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status'
  * language header, the conditional read, the statement count) run on a hit as
  * on a live read.
  *
- * Two kinds of read are kept: a table's figures (`figures`), wherever they are
- * asked from, and the records reads a signed-in reader's page makes for itself
- * (`page`: a list, a record, a view's records), which the records API's own
- * callers, and a visitor's page, always read live. Everything else about when an answer may be kept is the program's
- * (`kept-answer.ts`).
+ * Two kinds of read are kept: a table's figures (`figures`), wherever asked
+ * from, and a signed-in reader's records reads (`page`: a list, a record, a
+ * view's records), by her page or her browser's one session cookie; a key, a
+ * token, a visitor or two session cookies read live. The rest is `kept-answer.ts`'s.
  */
 
-/** Which reads a route keeps: a table's figures always, the others for a page only. */
+/** Which reads a route keeps: a table's figures always, the others for a signed-in reader only. */
 export type KeptReadKind = 'figures' | 'page'
 
 /** The handler threw: its failure is the request's, carried as it is. */
 class HandlerFailed extends Data.TaggedError('HandlerFailed')<{ readonly cause: unknown }> {}
 
 /** A handler's answer as kept: its status, the headers it set, its body. */
-interface StoredAnswer {
+export interface StoredAnswer {
   readonly status: number
   readonly headers: readonly (readonly [string, string])[]
   readonly body: string
@@ -79,11 +80,43 @@ const NOT_KEPT = new Set([
 ])
 
 /** Whether a header of the handler's answer is kept: none that names the request or its origin. */
-const isKeptHeader = (name: string): boolean =>
+export const isKeptHeader = (name: string): boolean =>
   !NOT_KEPT.has(name) && !name.startsWith('access-control-')
 
 /** A failure of the server, or a refusal for budget, says nothing lasting. */
-const isLasting = (status: number): boolean => status < 500 && status !== 429
+export const isLasting = (status: number): boolean => status < 500 && status !== 429
+
+/** A handler's answer as kept and shared: its body, and the whole answer as text. */
+interface AnswerText {
+  readonly body: string
+  readonly answer: string
+}
+
+/**
+ * Each handler answer's text, written at most once whoever asks (the cache, a joiner), from a
+ * copy of its body taken while its own body was still unread. Kept per response, never past it.
+ */
+const answerTexts = new WeakMap<Response, { readonly copy: Response; text?: Promise<AnswerText> }>()
+
+/** Take a copy of `response`'s body now, so its text can be written later, once it was sent. */
+export const keepAnswerCopy = (response: Response): void => {
+  if (!answerTexts.has(response)) answerTexts.set(response, { copy: response.clone() })
+}
+
+/** `response` as a stored answer's text, written once for every asker. */
+export const answerTextOf = (response: Response): Promise<AnswerText> => {
+  keepAnswerCopy(response)
+  const kept = answerTexts.get(response) ?? { copy: response.clone() }
+  kept.text ??= kept.copy.text().then((body): AnswerText => {
+    const stored: StoredAnswer = {
+      status: response.status,
+      headers: [...response.headers.entries()].filter(([name]) => isKeptHeader(name.toLowerCase())),
+      body,
+    }
+    return { body, answer: JSON.stringify(stored) }
+  })
+  return kept.text
+}
 
 /** An answer that is handed back as it is and not kept. */
 const NOT_KEPT_ANSWER: LiveAnswer = { answer: '', keep: false }
@@ -110,14 +143,9 @@ const liveAnswerOf = async (
   const json = (response.headers.get('content-type') ?? '').includes('json')
   if (!json || !isLasting(response.status)) return NOT_KEPT_ANSWER
   if (!cache.fits(declaredCharactersOf(response) ?? 0)) return NOT_KEPT_ANSWER
-  const body = await response.clone().text()
+  const { body, answer } = await answerTextOf(response)
   if (!cache.fits(body.length)) return NOT_KEPT_ANSWER
-  const stored: StoredAnswer = {
-    status: response.status,
-    headers: [...response.headers.entries()].filter(([name]) => isKeptHeader(name.toLowerCase())),
-    body,
-  }
-  return { answer: JSON.stringify(stored), keep: true }
+  return { answer, keep: true }
 }
 
 /** Whether a fact about the caller could not be read while this read was answered. */
@@ -189,12 +217,17 @@ const liveFactsOf = (noteUnread: () => void): CallerFacts => ({
  * stands, and a kept header only fills what they left unsaid. The body's type
  * is the answer's own.
  */
-const responseOf = (c: Context, answer: string): Response => {
+export const responseOf = (c: Context, answer: string): Response => {
   const stored = JSON.parse(answer) as StoredAnswer
   const response = c.body(stored.body, stored.status as ContentfulStatusCode)
   stored.headers
     .filter(([name]) => name === 'content-type' || !response.headers.has(name))
     .forEach(([name, value]) => response.headers.set(name, value))
+  // Its text is the answer it was made from: keeping it writes nothing again.
+  answerTexts.set(response, {
+    copy: response,
+    text: Promise.resolve({ body: stored.body, answer }),
+  })
   return response
 }
 
@@ -209,7 +242,7 @@ const floorOf = (c: Context): ReadonlyMap<string, number> | undefined => {
 }
 
 /** What the request alone says of its reader: her language, the read passwords she unlocked. */
-const requestFactsOf = (c: Context, app: App): readonly string[] => [
+export const requestFactsOf = (c: Context, app: App): readonly string[] => [
   `lang:${recordReadLanguageOf(c) ?? ''}`,
   ...[...unlockedReadPasswordsOf(c, app)].toSorted().map((password) => `unlocked:${password}`),
 ]
@@ -217,7 +250,7 @@ const requestFactsOf = (c: Context, app: App): readonly string[] => [
 /** What each decoded app's config can read about a caller, read once per app. */
 const needsByApp = new WeakMap<App, FingerprintNeeds>()
 
-const needsOf = (app: App): FingerprintNeeds => {
+export const needsOf = (app: App): FingerprintNeeds => {
   const known = needsByApp.get(app) ?? fingerprintNeedsOf(app)
   needsByApp.set(app, known)
   return known
@@ -229,18 +262,19 @@ const needsOf = (app: App): FingerprintNeeds => {
  * while its key writes it another way, so two such reads could meet on one
  * key: it is read on every request.
  */
-const readsAsWritten = (address: string): boolean =>
+export const readsAsWritten = (address: string): boolean =>
   decodeRecordId(new URL(address).search) !== undefined
 
-/**
- * Whether this route keeps the read: a table's figures always; a records read
- * only when a page made it for itself, for a signed-in reader. A visitor's page
- * reads its records on every request.
- */
+/** Whether the route keeps the read: figures always, records for a signed-in page or browser. */
 const keepsRead = (c: Context, kind: KeptReadKind, userId: string): boolean =>
   c.req.method === 'GET' &&
   readsAsWritten(c.req.url) &&
-  (kind === 'figures' || (isPageReadEnv(c.env) && !isGuestSession(userId)))
+  (kind === 'figures' ||
+    (!isGuestSession(userId) && (isPageReadEnv(c.env) || presentsOneSessionCookieOnly(c))))
+
+/** A browser read the identity stamp vouched for: her facts come from its memory. */
+const stampVouched = (c: Context): boolean =>
+  !isPageReadEnv(c.env) && publishedCallerFacts(c) !== undefined
 
 /** The fingerprint of the request's caller, and the floor her read carries. */
 const callerOf = (c: Context, app: App) => {
@@ -303,16 +337,12 @@ const stillReadsAs = (c: Context, app: App, fingerprint: string) => {
 
 /**
  * `run`'s answer for this caller, from memory when it is kept and nothing it
- * read has changed since, else run and kept. A read this route does not keep
- * is run as it is.
+ * read has changed since, else run and kept (a read this route does not keep: run).
  *
- * An answer is kept only for the reader it was computed for: every fact about
- * her is read once for the request ({@link requestMemoryOf}), and once the
- * handler has answered she is read again as she stands; an answer made while
- * she changed is handed back and not kept. That second reading costs one
- * statement per fact the app's config reads about a caller, on a read that is
- * about to be kept only, and once for all the reads a page or a batch makes
- * for her: an answer served from memory pays nothing for it.
+ * Kept only for the reader it was computed for: her facts are read once for the
+ * request ({@link requestMemoryOf}), and read again live once the handler has
+ * answered (one statement per fact her config reads, once per page or batch)
+ * unless the identity stamp vouched for her; an answer made as she changed is not kept.
  */
 export const keptRead = async (
   c: Context,
@@ -336,6 +366,7 @@ export const keptRead = async (
         catch: (cause) => new HandlerFailed({ cause }),
       })
       if (!live.keep || watch.unread) return NOT_KEPT_ANSWER
+      if (stampVouched(c)) return live // her facts were the stamp's memory's: a change moves it
       return (yield* stillReadsAs(c, app, fingerprint)) ? live : NOT_KEPT_ANSWER
     })
   const read = { appName: app.name, app, readKey: readKeyOfAddress(c.req.url), tables: [tableName] }

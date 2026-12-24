@@ -59,10 +59,9 @@ export {
   renderPageSearch,
 } from './interactive-renderers'
 
-// Form-control renderers (time-picker, number-input, date-picker, file-upload island)
+// Form-control renderers (number-input, date-picker, file-upload island)
 export {
   renderFileUploadIsland,
-  renderTimePicker,
   renderNumberInputIsland,
   renderDatePickerIsland,
 } from './form-control-renderers'

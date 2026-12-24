@@ -42,7 +42,17 @@ export function useInlineSaveWiring(
   // block. `enabled` and `saveOnBlur` still decide which editor renders, so a
   // manual-save grid commits on Enter exactly as it did; it simply also
   // answers Tab now.
+  const saveIndicator = resolveSaveIndicator(autoSaveConfig)
+  // An auto-saved table's status speaks for a cell edit while it saves, so the
+  // edited row need not say it again.
+  const savingSaid =
+    saveIndicator === undefined || inlineEditing.saveStatus !== 'saving'
+      ? undefined
+      : saveIndicator.position === 'inline'
+        ? ('cell' as const)
+        : ('table' as const)
   const inlineAutoSave: InlineAutoSave = {
+    ...(savingSaid !== undefined && { savingSaid }),
     enabled: inlineEditing.isAutoSave,
     saveOnBlur: inlineEditing.isOnBlurSave,
     onAutoSave: inlineEditing.autoSaveEdit,
@@ -73,5 +83,5 @@ export function useInlineSaveWiring(
     },
   }
 
-  return { inlineAutoSave, saveIndicator: resolveSaveIndicator(autoSaveConfig) }
+  return { inlineAutoSave, saveIndicator }
 }

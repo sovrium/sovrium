@@ -9,6 +9,7 @@
    notice share one module on purpose: every module boundary an island adds is
    a row in the eager island entry's chunk graph (see the module doc). */
 import { useEffect, useRef, useState, type ReactElement } from 'react'
+import { MAX_READ_WAIT_S, retryAfterSeconds } from './retry-after'
 
 /**
  * How a records read refused with 429 is told apart from a fault, and what a
@@ -54,20 +55,21 @@ export const isNotFoundRead = (error: unknown): boolean => statusOf(error) === 4
 export const isMalformedRead = (error: unknown): boolean => statusOf(error) === 400
 
 /**
- * The island QueryClient's two retries, kept for a FAULT and withheld from an
- * ANSWER. A read the server refused with a 4xx — a sort key it does not
- * accept (400), a session that ended (401), a reader it does not serve (404),
- * a spent budget (429) — returns the same refusal however often it is asked,
- * so retrying it only holds the widget in its optimistic state for the length
- * of the backoff: a header claiming a sort the server already refused, with
- * nothing on screen saying so. A 5xx or a dropped connection may pass, and is
- * asked again. The widget offers its own Retry either way.
+ * The read retry of the grid, the chart and the KPI, the same rule as the
+ * query layer's default (`retryBusyOnce`), with the same reader of the wait
+ * (`retry-after.ts`, seconds or a date): a read
+ * the instance answered busy is asked again once, after the wait it named; a
+ * read the server refused with a 4xx — a sort key it does not accept (400), a
+ * session that ended (401), a reader it does not serve (404), a spent budget
+ * (429) — or failed, is never asked again on its own. Retrying a refusal only
+ * holds the widget in its optimistic state for the length of the backoff: a
+ * header claiming a sort the server already refused, with nothing on screen
+ * saying so. The widget offers its own Retry.
  */
-export const retryFaultsOnly = (failureCount: number, error: Error): boolean => {
-  const status = statusOf(error)
-  const answered = typeof status === 'number' && status >= 400 && status < 500
-  return !answered && failureCount < 2
-}
+export const retryFaultsOnly = (failureCount: number, error: unknown): boolean =>
+  !failureCount &&
+  statusOf(error) === 503 &&
+  retryAfterSeconds(causeOf(error)?.retryAfter, MAX_READ_WAIT_S) > 0
 
 /**
  * The notice's English words. The page-language text comes from the server
@@ -85,7 +87,8 @@ const RATE_LIMITED_RETRY = 'Retry'
  * (its timer), or `asked`.
  *
  * The first refusal a notice shows starts one wait of the `Retry-After` it
- * named (at least 1 s); when it ends, with the page shown, every notice still
+ * named (seconds or a date, at least 1 s, at most {@link MAX_READ_WAIT_S});
+ * when it ends, with the page shown, every notice still
  * shown asks again in the same turn, so the batched reads travel in one batch.
  * Once asked, nothing asks again on its own: the widgets drop their notice
  * while they read (a pending read, a cleared notice) and show it again if
@@ -161,7 +164,9 @@ export function RateLimitedNotice({
   readonly error: unknown
 }): ReactElement {
   const [alert] = useState(claimAnnouncement)
-  const [seconds] = useState(() => Math.max(1, Number(causeOf(error)?.retryAfter) || 1))
+  const [seconds] = useState(
+    () => retryAfterSeconds(causeOf(error)?.retryAfter, MAX_READ_WAIT_S) || 1
+  )
   const retry = useRef(onRetry)
   useEffect(() => {
     retry.current = onRetry

@@ -9,6 +9,7 @@ import { Effect } from 'effect'
 import { resolveFormOptionSources } from '@/application/use-cases/forms/resolve-form-option-sources'
 import { withRichTextAnswersDrawnBack } from '@/domain/models/app/app-form-ledger-answers-service'
 import { withoutPasswordAnswers } from '@/domain/models/app/forms/form-password-answer-service'
+import { answersOnlyLocalNames } from '@/infrastructure/process/security-posture'
 import {
   denyFormAccess,
   evaluateFormAccessForRequest,
@@ -29,8 +30,10 @@ import {
   keepStep,
 } from '@/presentation/api/forms/step-handlers'
 import { acceptsUploadBody } from '@/presentation/api/middleware/request-body-limit'
+import { hostScopedDefaultCaching } from '@/presentation/api/runtime/host-scoped-caching'
 import { answerOnce } from '@/presentation/api/runtime/idempotency'
 import { answerNotFound } from '@/presentation/api/runtime/run-effect'
+import { withFormSpools } from '@/presentation/api/runtime/streamed-multipart-body'
 import { registerFormReadPages } from './address-suggestions-handler'
 import { servedFormOf } from './draft-form-gate'
 import { handleGetFormClock } from './form-clock-handler'
@@ -54,7 +57,6 @@ import { openCountryDatabaseFor } from './form-visitor-gate'
 import { answerRepeatedPost, answerRowChangePost, rememberPageApp } from './native-post-answer'
 import { answeredInThisBrowser } from './one-response-gate'
 import { answerPasswordPrompt } from './shared-password-door'
-import { withFormSpools } from './streamed-form-body'
 import { acceptSubmission } from './submission-acceptance'
 import { readCappedSubmission, readSubmissionBody } from './submission-fields'
 import { formNameRequired, formNotFound } from './submission-refusals'
@@ -136,7 +138,19 @@ const respondWithForm = (
     )
     // A form drawing tracking pixels names their hosts, and only theirs, in its policy.
     const policy = withTrackerPolicy(shown, headers, serve)
-    return c.html(page, 200, formPageHeaders(form, policy, serve, app))
+    return sendFormPage(c, page, formPageHeaders(form, policy, serve, app))
+  })
+
+/**
+ * A form page with its headers. One that declares no caching of its own is
+ * kept off shared caches where its sharing image names the request's host.
+ */
+const sendFormPage = (c: Context, page: string, sent: Readonly<Record<string, string>>): Response =>
+  c.html(page, 200, {
+    ...sent,
+    ...(sent['Cache-Control'] === undefined
+      ? hostScopedDefaultCaching(c, { answersOnlyLocalNames: answersOnlyLocalNames() })
+      : {}),
   })
 
 /**

@@ -4,25 +4,28 @@
 
 > Generated from the Sovrium schema by scripts/build/generate-skill-references.ts — do not edit. It carries no version on purpose: when it and the binary you run disagree, the binary is right.
 
-Every verb the `sovrium` binary dispatches (46), with its usage line and what it is for. `sovrium <verb> --help` prints the full options of one verb; `sovrium docs cli-api` is the manual section about them.
+Every verb the `sovrium` binary dispatches (50), with its usage line and what it is for. `sovrium <verb> --help` prints the full options of one verb; `sovrium docs cli-api` is the manual section about them.
 
 ## Verbs
 
 | Verb | Usage | Purpose |
 | --- | --- | --- |
+| `add` | `sovrium add [<resource>] [--list] [--json] [--dry-run]` | Install an optional tool for the AI (--list to see them) |
 | `admin` | `sovrium admin create <email> [config] [options]` | Create an admin user |
 | `advise` | `sovrium advise [config] [options]` | Review the app for risky, slow or long-to-answer parts |
+| `assist` | `sovrium assist --apps <list>` | The desktop app's builder for one app (--app <id>; started by the app) |
 | `automations` | `sovrium automations test <automation> [config] (--from-run <id> \| --input <file>) [options]`<br>`sovrium automations held <automation> [config] [--release \| --discard] [--run <id>] [--json]` | Test an automation on chosen data, or release held runs (test, held) |
 | `backup` | `sovrium backup [config] [options]` | Write database, key, config and uploads to one archive |
 | `build` | `sovrium build [config] [options]` | Build static site files |
 | `bundle` | `sovrium bundle [config] [options]` | Package the validated config, public/ and seed/ for deployment |
 | `changelog` | `sovrium changelog [<version>] [--list] [--since <version>] [--format md\|json]` | Read the release notes this binary carries |
+| `check` | `sovrium check <config> --as <role\|anyone> [--about <name>] [--json]` | Say what one role (--as), or a visitor, may see and change |
 | `client` | `sovrium client [config] [--output <file>] [--audience <role\|all>] [--check]` | Write sovrium-client.ts, a typed client for the records API |
 | `deploy` | `sovrium deploy [config] [--app <slug>] [options]` | Ship the app to your Sovrium cloud, follow it until live |
 | `design-system` | `sovrium design-system [config] [options]` | Export the design system as a brief, DTCG JSON, a DESIGN.md or a bundle |
 | `dev` | `sovrium dev [config] [options]` | Boot on fresh seed data with a dev account, reload on save |
 | `docs` | `sovrium docs [address] [options]`<br>`sovrium docs <subcommand> <argument> [options]` | Read the platform manual out of this binary |
-| `env` | `sovrium env push <file> [config] [options]`<br>`sovrium env list [config] [--json]`<br>`sovrium env unset <NAME>… [config] [--yes]` | Set, list or remove the variables of a hosted app |
+| `env` | `sovrium env push <file> [config] [options]`<br>`sovrium env list [config] [--json]`<br>`sovrium env unset <NAME>… [config] [--yes]`<br>`sovrium env declared [config] [--json]` | Set, list or remove the variables of a hosted app |
 | `heap-snapshot` | `sovrium heap-snapshot [--force] [--memory-limit <size>]` | Write a heap snapshot of the running server, without stopping it |
 | `help` | `sovrium help` | Show this help message |
 | `history` | `sovrium history [config] [--json]`<br>`sovrium history diff <from> [<to>] [--json]`<br>`sovrium history restore <version> [config] [--dry-run]` | List, compare (diff) or restore the configs a server applied |
@@ -31,8 +34,9 @@ Every verb the `sovrium` binary dispatches (46), with its usage line and what it
 | `library` | `sovrium library list [--kind <kind>] [--category <c>] [--format md\|json]`<br>`sovrium library search <query> [--format md\|json]`<br>`sovrium library show <id> [--format md\|json]`<br>`sovrium library add <id> [--set key=value]… [--as <name>] [--into <config>]` | Browse and install ready-made blocks, connections, recipes |
 | `licenses` | `sovrium licenses [--format md\|json] [--output <path>]` | Print the third-party license notices this binary carries |
 | `login` | `sovrium login [options]` | Sign the CLI in to a Sovrium cloud |
-| `mcp` | `sovrium mcp [--project <dir>]` | Serve the config read tools to an AI client over stdio |
+| `mcp` | `sovrium mcp [--project <dir> \| --apps <file> [--app <id>]]` | Serve the config read tools to an AI client over stdio |
 | `migrate` | `sovrium migrate [config] [options]` | Bring the database schema forward, without booting |
+| `op` | `sovrium op <operation>` | Change the app by one edit operation (--json '<arguments>'; --list) |
 | `preview` | `sovrium preview [config] [--app <slug>] [options]`<br>`sovrium preview [config] --branch <name> [--seed] [--delete] [--ci]` | Share a preview of the app on your Sovrium cloud |
 | `refresh` | `sovrium refresh [config] [options]` | Recompute the materialized views, or one with --view <id> |
 | `reindex` | `sovrium reindex [config] [options]` | Rebuild the AI knowledge index from documents and tables |
@@ -42,7 +46,7 @@ Every verb the `sovrium` binary dispatches (46), with its usage line and what it
 | `restart` | `sovrium restart [config]` | Restart the running server |
 | `restore` | `sovrium restore <file> [options]` | Put a backup back (never over a running server) |
 | `schema` | `sovrium schema [options]` | Print JSON Schema to stdout |
-| `secret` | `sovrium secret generate [scope]` | Print fresh secrets as .env lines; Persist $SOVRIUM_ENCRYPTION_KEY to the data dir |
+| `secret` | `sovrium secret generate [scope]` | Print fresh secrets as .env lines; Persist $SOVRIUM_ENCRYPTION_KEY to the data dir; Keep a key the app declares, read from stdin (list, remove) |
 | `seed` | `sovrium seed [config] [options]`<br>`sovrium seed --app <slug> \| --remote [options]` | Load seed/<table>.yaml data into the tables |
 | `signature` | `sovrium signature verify <export> [--json]` | Check a signing evidence export offline (verify) |
 | `skills` | `sovrium skills [--output <dir>] [--target claude\|agents\|all] [--check] [--force]` | Write this version's agent skills into .claude/skills/ |
@@ -52,7 +56,7 @@ Every verb the `sovrium` binary dispatches (46), with its usage line and what it
 | `templates` | `sovrium templates [--json]` | List the templates init can scaffold (--json for tooling) |
 | `translations` | `sovrium translations check [config] [--to <lang>...] [--json] [--strict]`<br>`sovrium translations lock [config] [--to <lang>...]` | Check or lock the app's translations (check, lock) |
 | `types` | `sovrium types [options]` | Emit sovrium.d.ts + tsconfig.json for a .ts config |
-| `update` | `sovrium update [--insecure-skip-checksum]` | Update to the latest version |
+| `update` | `sovrium update [--insecure-skip-checksum]`<br>`sovrium update --check` | Update to the latest version |
 | `usage` | `sovrium usage [config] [options]` | Print how many bytes the database and stored files hold |
 | `validate` | `sovrium validate <config>` | Validate a config file against AppSchema |
 | `version` | `sovrium version` | Show version number |

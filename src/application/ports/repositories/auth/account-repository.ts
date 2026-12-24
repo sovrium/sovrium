@@ -7,6 +7,7 @@
 
 import { Context, Data } from 'effect'
 import type { AccountAiFootprint } from './account-ai-footprint'
+import type { AccountEngineRows } from './account-engine-rows'
 import type { EmailSuppressionEntry } from '@/application/ports/repositories/automations/email-deliverability-repository'
 import type { Languages } from '@/domain/models/app/languages/language'
 import type { Effect } from 'effect'
@@ -290,6 +291,15 @@ export class AccountRepository extends Context.Service<
     readonly loadEmailSuppressions: (
       email: string
     ) => Effect.Effect<readonly EmailSuppressionEntry[], AccountDatabaseError>
+
+    /**
+     * Load the caller's rows in the engine's own tables (`account-engine-rows.ts`);
+     * `address` is her stored address, which the invitations sent to her are matched by.
+     */
+    readonly loadEngineRows: (
+      userId: string,
+      address: string
+    ) => Effect.Effect<AccountEngineRows, AccountDatabaseError>
 
     /** Load the caller's favorites (not removed) and recent items, by `user_id`. */
     readonly loadEntityLists: (

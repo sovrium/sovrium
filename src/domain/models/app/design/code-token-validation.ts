@@ -40,6 +40,7 @@ import { measureContrast, overlayColor } from '@/domain/kernel/color/color-contr
 import { WCAG_AA_TEXT_RATIO } from '@/domain/kernel/color/wcag-levels'
 import { CODE_TOKEN_ROLES } from './code'
 import { canonicalColorName, INHERITED_COLOR_TOKENS } from './inherited-tokens'
+import { resolveRampValue } from './role-color-tokens-service'
 
 /** The projection of a `design` block this rule reads. */
 export interface CodeTokenDesignInput {
@@ -60,19 +61,13 @@ const LINE_TINT_ALPHA = 0.05
 const DARK_BLOCK = '#0d0d0d'
 const DARK_BLOCK_INK = '#e1e4e8'
 
-/** A ramp step reference such as `neutral-200`. */
-const RAMP_REF_PATTERN = /^([a-z][a-z0-9]*(?:-[a-z0-9]+)*)-(\d{2,3})$/
-
 /** A value read as a string, or `undefined` for anything else. */
 const asString = (value: unknown): string | undefined =>
   typeof value === 'string' && value.length > 0 ? value : undefined
 
-/** A ramp reference resolved to its literal, a few steps deep; the value itself otherwise. */
-const throughRamps = (design: CodeTokenDesignInput, value: string, depth = 0): string => {
-  const match = RAMP_REF_PATTERN.exec(value)
-  const step = match === null ? undefined : design.ramps?.[match[1] ?? '']?.[match[2] ?? '']
-  return step === undefined || depth > 3 ? value : throughRamps(design, step, depth + 1)
-}
+/** A ramp reference resolved to its literal; the value itself when it does not resolve. */
+const throughRamps = (design: CodeTokenDesignInput, value: string): string =>
+  resolveRampValue(value, design.ramps) ?? value
 
 /**
  * The light value of one of the platform's own colour roles (`muted`,

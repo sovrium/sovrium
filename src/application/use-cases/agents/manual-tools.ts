@@ -51,9 +51,15 @@ const loadProjection = Effect.tryPromise({
   try: async () => {
     const manual = await import('@/application/use-cases/admin/docs-manual')
     const search = await import('@/application/use-cases/admin/docs-search')
+    const owner = await import('@/application/use-cases/admin/docs-search-owner')
+    const introspection = await import('@/domain/models/app/design/type-introspection')
+    const app = await import('@/domain/models/app')
     const { articleAddress, embeddedDocKey, findArticle, locatedArticles, renderManualArticle } =
       manual
     const { searchDocs } = search
+    const { searchOwner } = owner
+    const { astOf } = introspection
+    const { AppSchema } = app
     return {
       articleAddress,
       embeddedDocKey,
@@ -61,6 +67,9 @@ const loadProjection = Effect.tryPromise({
       locatedArticles,
       renderManualArticle,
       searchDocs,
+      /** The article an exact option name belongs to, as `sovrium docs search` pins it. */
+      ownerOf: (query: string, corpus: Parameters<typeof searchOwner>[2]) =>
+        searchOwner(astOf(AppSchema), query, corpus, astOf),
     }
   },
   catch: (cause) => new ManualProjectionLoadError({ cause }),
@@ -86,13 +95,15 @@ export const searchManual = Effect.fn('agents.manual.search')(function* (query: 
         title: entry.article.title,
         description: entry.article.description,
         keywords: entry.article.keywords,
+        documents: entry.article.documents,
         body,
       })),
     { concurrency: MANUAL_BODY_READS }
   )
+  const owner = projection.ownerOf(query, searchable)
   const results: ReadonlyArray<ManualSearchResult> = projection
-    .searchDocs(searchable, query)
-    .slice(0, MANUAL_SEARCH_RESULTS)
+    .searchDocs(searchable, query, { owner })
+    .hits.slice(0, MANUAL_SEARCH_RESULTS)
     .map(({ address, title, excerpt }) => ({ address, title, excerpt }))
   return results
 })

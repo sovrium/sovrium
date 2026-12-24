@@ -6,6 +6,7 @@
  */
 
 import { Schema } from 'effect'
+import { isProjectFilePathCheck } from './page-file-path'
 
 /**
  * Page Source Schema
@@ -14,8 +15,11 @@ import { Schema } from 'effect'
  */
 export const PageSourceSchema = Schema.Struct({
   file: Schema.String.pipe(
-    Schema.annotate({ description: 'File path for page content (e.g., content/about.md)' }),
-    Schema.check(Schema.isMinLength(1))
+    Schema.annotate({
+      description:
+        "Markdown file the page body is read from, such as 'content/about.md'. Relative to the folder that holds the config, and inside it: no leading '/', no '..' segment.",
+    }),
+    Schema.check(Schema.isMinLength(1), isProjectFilePathCheck)
   ),
 }).pipe(
   Schema.annotate({

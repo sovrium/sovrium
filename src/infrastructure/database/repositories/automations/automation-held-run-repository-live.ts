@@ -20,13 +20,15 @@ import {
   type AutomationRunRepository,
   type HeldRunRow,
 } from '@/application/ports/repositories/automations/automation-run-repository'
+import { ownedFromNow } from '@/infrastructure/database/automation-run-lease'
 import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
 import { automationRuns as automationRunsPg } from '@/infrastructure/database/drizzle/schema/automation'
 import { automationApprovalRequests as approvalsPg } from '@/infrastructure/database/drizzle/schema/automation-approval-requests'
 import { automationRuns as automationRunsSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/automation'
 import { automationApprovalRequests as approvalsSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/automation-approval-requests'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
-import type { MembersOverDatabase } from '@/infrastructure/database/drizzle/layer'
+import type { RunOwnerShape } from '@/application/ports/services/run-owner'
+import type { MembersOverDatabaseWith } from '@/infrastructure/database/drizzle/layer'
 
 const runs = resolveDialectSchema(automationRunsPg, automationRunsSqlite)
 const requests = resolveDialectSchema(approvalsPg, approvalsSqlite)
@@ -36,7 +38,7 @@ const wrap = makeDbWrap((cause) => new AutomationRunDatabaseError({ cause }))
 /** The status of a run flood protection holds. */
 const HELD = 'held'
 
-type Members = MembersOverDatabase<typeof AutomationRunRepository>
+type Members = MembersOverDatabaseWith<typeof AutomationRunRepository, RunOwnerShape>
 
 const heldColumns = {
   id: runs.id,
@@ -116,11 +118,11 @@ export const heldRunMembers: Pick<
       return rows.map(toHeldRow)
     }),
 
-  claimHeldRun: (db) => (id) =>
+  claimHeldRun: (db, _dialect, owner) => (id) =>
     wrap(async () => {
       const claimed = await db
         .update(runs)
-        .set({ status: 'running', startedAt: new Date() })
+        .set({ status: 'running', startedAt: new Date(), ...ownedFromNow(owner.name) })
         .where(and(eq(runs.id, id), eq(runs.status, HELD)))
         .returning({ id: runs.id })
       if (claimed.length === 0) return false

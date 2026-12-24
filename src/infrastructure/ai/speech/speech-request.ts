@@ -12,6 +12,7 @@ import {
   type Transcript,
   type TranscriptSegment,
 } from '@/application/ports/services/speech-service'
+import { providerErrorBody } from '@/infrastructure/egress/provider-error-body'
 import { withFetchTimeout } from '@/infrastructure/egress/with-fetch-timeout'
 
 /**
@@ -85,7 +86,7 @@ export const postTranscription = (input: {
         const body = await response.text().catch(() => '')
         throw new SpeechProviderError({
           statusCode: response.status,
-          message: `speech endpoint returned HTTP ${String(response.status)}: ${body.slice(0, 200)}`,
+          message: `speech endpoint returned HTTP ${String(response.status)}: ${providerErrorBody(body)}`,
         })
       }
       return (await response.json()) as unknown

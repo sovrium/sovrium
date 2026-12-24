@@ -70,7 +70,7 @@ export function parseReceipt(header: string | null | undefined): Receipt | undef
 // ---------------------------------------------------------------------------
 
 /** The page's own words for its writes, as the server wrote them on `<html>`. */
-const pageWords = (): Readonly<Record<string, string>> => {
+export const pageWords = (): Readonly<Record<string, string>> => {
   try {
     const declared = document.documentElement.getAttribute('data-write-words')
     return declared ? (JSON.parse(declared) as Record<string, string>) : {}

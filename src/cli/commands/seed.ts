@@ -42,6 +42,7 @@
 
 import { stat } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
+import { withSeedComments } from '@/application/use-cases/seed/seed-comments-plan'
 import { buildSeedPlan } from '@/application/use-cases/seed/seed-plan'
 import { settleAccountPlan } from '@/cli/commands/seed/account-plan'
 import {
@@ -63,6 +64,7 @@ import { silenced } from '@/cli/commands/seed/silent'
 import { asWritingCommand } from '@/cli/commands/seed/writing-command'
 import { fromAsync, rethrowCliStop, withFlags } from '@/cli/runtime/run-command'
 import { parseSovriumDevClock } from '@/domain/models/process-env/dev-clock'
+import { instanceZoneId } from '@/domain/models/process-env/timezone'
 import {
   SEED_MODES,
   parseSeedMode,
@@ -215,6 +217,7 @@ export const writeRun = async (input: {
   const { accountReportLines, invitationReportLines } = await import('@/cli/commands/seed/accounts')
   const { executeSeedPlan, runAccounts } = await import('@/cli/commands/seed/write')
   const { writeSeedGrants } = await import('@/cli/commands/seed/grants')
+  const { dryRunCommentLines, writeSeedComments } = await import('@/cli/commands/seed/comments')
 
   const { database, accounts, invitations } = await runAccounts(app, input)
   const actingId = options.as === undefined ? undefined : accounts.get(options.as.toLowerCase())
@@ -226,10 +229,13 @@ export const writeRun = async (input: {
     ...{ database, app, plan, tables: context.tables, mode: input.mode, seedDir },
     ...{ dryRun: options.dryRun, session, accounts, stop },
   })
-    // Grants name rows by their keys, so they are written once every key has an id.
+    // Grants and comment threads name rows by their keys, so they go in once every key has an id.
     .then(async (written) => [
       ...written.value,
       ...(options.dryRun ? [] : await writeSeedGrants({ ...grantsInput, index: written.index })),
+      ...(options.dryRun
+        ? dryRunCommentLines(context)
+        : await writeSeedComments(app, context, written.index)),
     ])
     .catch((error: unknown) => {
       // The invitations exist and a replay will not mint them again: hand their
@@ -315,14 +321,19 @@ const seedHere = async (
   )
   if (!loaded.ok) return refuse(`Error: seed files could not be read:\n${indent(loaded.errors)}`)
 
-  const planned = buildSeedPlan({
-    app,
-    files: loaded.files,
-    mode,
-    requestedTables: options.tables,
-    runAt,
-    createdAt,
-  })
+  const planned = withSeedComments(
+    buildSeedPlan({
+      app,
+      files: loaded.files,
+      mode,
+      requestedTables: options.tables,
+      runAt,
+      zone: instanceZoneId(Bun.env),
+      createdAt,
+    }),
+    loaded.comments,
+    runAt
+  )
   if (!planned.ok) return refuse(`Error: seed data was refused:\n${indent(planned.errors)}`)
 
   const accountPlan = await requireAccountPlan(app, loaded, planned.plan, options.as)

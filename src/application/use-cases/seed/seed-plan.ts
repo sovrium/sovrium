@@ -42,7 +42,9 @@ import {
 import { findSeedTable, manyToManyFieldNames, seedTablesOf } from './seed-config'
 import { checkTranslatableValues, withLanguageMaps } from './seed-translatable'
 import { planSeedValue } from './seed-values'
+import { checkSeedRowValues } from './seed-write-values'
 import type { LoadedSeedFile, PlannedSeedRecord, PlannedSeedTable } from './seed-checks'
+import type { PlannedCommentThread } from './seed-comments-plan'
 import type { SeedTableConfig } from './seed-config'
 import type { SeedValue } from './seed-values'
 import type { App } from '@/domain/models/app'
@@ -55,6 +57,8 @@ export interface SeedPlan {
   readonly tables: readonly PlannedSeedTable[]
   /** In-scope table names, parent-first. */
   readonly order: readonly string[]
+  /** The comment threads of `seed/comments.yaml`, written after every table. */
+  readonly comments?: readonly PlannedCommentThread[]
 }
 
 export type SeedPlanResult =
@@ -70,6 +74,8 @@ export interface BuildSeedPlanInput {
   readonly requestedTables: readonly string[]
   /** The one instant every `{{today}}` in this run renders against. */
   readonly runAt: Readonly<Date>
+  /** The instance zone (`SOVRIUM_TIMEZONE`) a date written as an instant is filed in. */
+  readonly zone: string
   /**
    * The creation instant of a row whose file writes no `created_at` — the
    * pinned development clock — or `undefined` to leave it to the database.
@@ -100,18 +106,25 @@ const planRecordFields = (
 
 /**
  * Plan one file's rows, prefixing every refusal with the file and row key. A
- * duration written as clock text is planned as its seconds, as every write
- * road stores it.
+ * duration written as clock text is planned as its seconds, and every literal
+ * value is judged by the record write rules (`seed-write-values.ts`), as every
+ * write road stores it.
  */
 const planRecords = (
   file: LoadedSeedFile,
-  runAt: Readonly<Date>,
+  input: Pick<BuildSeedPlanInput, 'runAt' | 'zone'>,
   table: SeedTableConfig | undefined
 ): { readonly records: readonly PlannedSeedRecord[]; readonly errors: readonly string[] } => {
-  const planned = file.records.map((record) => ({
-    key: record.key,
-    ...planRecordFields(normaliseDurationValues(table?.fields ?? [], record.fields), runAt),
-  }))
+  const planned = file.records.map((record) => {
+    const fields = normaliseDurationValues(table?.fields ?? [], record.fields)
+    const read = planRecordFields(fields, input.runAt)
+    const checked = checkSeedRowValues(read.planned, table, input.zone)
+    return {
+      key: record.key,
+      planned: checked.planned,
+      errors: [...read.errors, ...checked.errors],
+    }
+  })
   return {
     records: planned.map((entry) => ({ key: entry.key, fields: entry.planned })),
     errors: planned.flatMap((entry) =>
@@ -339,7 +352,7 @@ export const buildSeedPlan = (input: BuildSeedPlanInput): SeedPlanResult => {
   // writes none of its rows.
   const planned = input.files.map((file) => ({
     file,
-    ...planRecords(file, input.runAt, findSeedTable(tables, file.table)),
+    ...planRecords(file, input, findSeedTable(tables, file.table)),
   }))
   const valueErrors = planned.flatMap((entry) => (scope.has(entry.file.table) ? entry.errors : []))
   if (valueErrors.length > 0) return { ok: false, errors: valueErrors }

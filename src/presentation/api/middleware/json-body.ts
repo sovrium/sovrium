@@ -18,13 +18,16 @@
  *
  * {@link refuseNonJsonBody} closes that in ONE place, ahead of every handler of
  * the route family it is mounted on: a request that carries a body must label
- * it JSON, or it is answered **415** before anything reads it. The few routes
+ * it JSON, or it is answered **415** before anything reads it. The label must
+ * name ONE media type: a value joining a JSON type with another
+ * (`text/html, application/json`) is no JSON label. The few routes
  * that genuinely take an HTML form post declare it at registration with
  * {@link acceptsFormBody}; they alone may receive the two form encodings, and
  * still never a `text/plain` or untyped body.
  */
 
 import { matchedRoutes } from 'hono/route'
+import { isJsonMediaType, mediaTypeOf } from '@/domain/kernel/format/media-type'
 import { ApiErrorCode } from '@/domain/models/api/error'
 import type { Context, Hono, Next } from 'hono'
 
@@ -44,13 +47,6 @@ export const acceptsFormBody = <H extends object>(handler: H): H => {
 const METHODS_WITH_A_BODY = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
 const FORM_MEDIA_TYPES = new Set(['application/x-www-form-urlencoded', 'multipart/form-data'])
-
-/** The media type of a `Content-Type` header, without its parameters. */
-const mediaTypeOf = (contentType: string | undefined): string =>
-  (contentType ?? '').split(';')[0]?.trim().toLowerCase() ?? ''
-
-const isJsonMediaType = (mediaType: string): boolean =>
-  mediaType === 'application/json' || mediaType.endsWith('+json')
 
 /** Does the request carry a body at all? A bodiless POST (`/restore`) is left alone. */
 const carriesBody = (c: Context): boolean => {

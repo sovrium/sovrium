@@ -25,6 +25,7 @@
 import { fieldWidgetOf } from '@/presentation/design/field-type-behavior'
 import { RequiredMark } from '../parts/crud-form/field-label'
 import { renderField } from '../parts/crud-form/fields'
+import { EntryHeading } from './record-drawer-form-parts'
 import type { FieldDef } from '../parts/crud-form/field-def'
 import type { TypedFieldProps } from './record-drawer-typed-input'
 import type { ReactElement } from 'react'
@@ -76,10 +77,10 @@ export function FormControl(props: TypedFieldProps): ReactElement {
         key={disabled ? 'pending' : 'loaded'}
         className="flex flex-col gap-1 text-sm"
       >
-        <span className="text-muted-foreground">
+        <EntryHeading>
           {label}
           <RequiredMark marked={field.requiredMark} />
-        </span>
+        </EntryHeading>
         {control}
         {children}
       </label>

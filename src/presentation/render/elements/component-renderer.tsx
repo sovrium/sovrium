@@ -48,8 +48,10 @@ import {
   type ComponentResponsive as Responsive,
 } from '../resolve/component-rewrite'
 import { buildInteractionProps } from '../styling/interaction-props-builder'
-import { withFieldControlId } from './field-control-id'
+import { substituteThemeTokens } from '../styling/theme-tokens'
+import { placeIdOf, withFieldControlId } from './field-control-id'
 import { drawnElementOf } from './html-element-renderer'
+import { renderedVariantOf } from './rendered-variant'
 import { childrenToRender } from './slot-children'
 import type { RouteParams } from '@/domain/kernel/matching/route-matcher'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
@@ -82,6 +84,8 @@ type ComponentRendererProps = {
   readonly languages?: Languages
   readonly currentLang?: string
   readonly childIndex?: number
+  /** Where the component sits in the page (`0.1.2`), the same in every render root. */
+  readonly placePath?: string
   readonly tables?: Tables
   readonly buckets?: Buckets
   /**
@@ -94,13 +98,7 @@ type ComponentRendererProps = {
   readonly session?: SessionInfo
 }
 
-/**
- * Handles component reference resolution and rendering
- *
- * @param component - Component reference
- * @param props - Component renderer props
- * @returns The resolved template, its error box, or nothing for a gated one
- */
+/** Resolve a component reference and draw its template, its error box, or nothing for a gated one. */
 function renderComponentReference(
   component: SimpleComponentReference | ComponentReference,
   props: ComponentRendererProps
@@ -122,6 +120,7 @@ function renderComponentReference(
       design={props.design}
       languages={props.languages}
       currentLang={props.currentLang}
+      placePath={props.placePath}
       tables={props.tables}
       buckets={props.buckets}
       landingPath={props.landingPath}
@@ -131,13 +130,7 @@ function renderComponentReference(
   )
 }
 
-/**
- * Renders children recursively
- *
- * @param children - Child components or strings
- * @param props - Component renderer props
- * @returns Rendered children elements (cast to ReactElement[] for compatibility)
- */
+/** Draw the children, each one place deeper in the page (`placePath`). */
 function renderChildren(
   children: ReadonlyArray<ComponentEntry> | undefined,
   props: ComponentRendererProps
@@ -157,6 +150,7 @@ function renderChildren(
         languages={props.languages}
         currentLang={props.currentLang}
         childIndex={index}
+        placePath={`${props.placePath ?? ''}.${index}`}
         tables={props.tables}
         buckets={props.buckets}
         landingPath={props.landingPath}
@@ -303,6 +297,7 @@ function buildResponsiveChildren(
           languages={props.languages}
           currentLang={props.currentLang}
           childIndex={index}
+          placePath={`${props.placePath ?? ''}.${breakpoint}${index}`}
           tables={props.tables}
           buckets={props.buckets}
           routeParams={props.routeParams}
@@ -326,7 +321,7 @@ function RenderDirectComponent({
 }): ReactElement | null {
   // Its language's entry (`component-in-language.ts`: hidden, or props replaced), page variables,
   // the `$t:` tokens of its own fields, then a field's control id (`field-control-id.ts`).
-  const uniqueId = useId()
+  const uniqueId = placeIdOf(props.placePath, useId())
   const localized = useComponentInLanguage(component, props.currentLang, props.languages)
   if (localized === undefined) return null
   const substitutedComponent = withFieldControlId(
@@ -339,7 +334,10 @@ function RenderDirectComponent({
   )
 
   const { type, props: componentProps, children } = substitutedComponent
-  const content = componentField(substitutedComponent, 'content')
+  const content = substituteThemeTokens(
+    componentField(substitutedComponent, 'content'),
+    props.design
+  )
   const topLevelInteractions = componentField(substitutedComponent, 'interactions')
   const i18n = componentField(substitutedComponent, 'i18n')
   const responsive = componentField(substitutedComponent, 'responsive')
@@ -354,12 +352,11 @@ function RenderDirectComponent({
     mergedContent,
   } = mergeResponsiveProps(responsive, componentProps, children, content, 'mobile')
 
-  // `design.components[<type>]` (the AUTHORED type, so a `formRef` form is a form) under this node's
-  // `classes`, resolved ONCE (root+floor -> className)
+  // `design.components[<AUTHORED type>]` in its rendered variant, under `classes`, resolved ONCE
   const designStyles = resolveComponentStyle(
     props.design,
     (substitutedComponent as { authoredType?: string }).authoredType ?? type,
-    (substitutedComponent as { variant?: string }).variant,
+    renderedVariantOf(type, substitutedComponent, mergedPropsWithVisibility),
     (substitutedComponent as { classes?: ComponentStyle }).classes,
     drawnElementOf(type, substitutedComponent, mergedPropsWithVisibility)
   )
@@ -419,7 +416,7 @@ function RenderDirectComponent({
     type,
     substitutedComponent,
     props.tables,
-    props.design?.badgeForm
+    props.design
   )
 
   // Build the type-specific element props forwarded to the island/component
@@ -493,6 +490,7 @@ function RenderDirectComponent({
     landingPath: props.landingPath,
     routeParams: props.routeParams,
     session: props.session,
+    placePath: props.placePath,
     designStyles,
     nested: props.childIndex !== undefined, // drawn inside another component, not the page's own
     design: props.design, // unresolved, for the design-console components (`ComponentDispatchConfig`)

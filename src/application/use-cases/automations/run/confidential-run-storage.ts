@@ -14,6 +14,7 @@ import {
 import { hasRunEnded } from '@/domain/models/app/automations/trigger/trigger-history-service'
 import { dropEndedRunHistory } from './run-history-drop'
 import { toApiStatus, type EngineRunStatus } from './run-status'
+import type { ExecutedStep } from './types'
 import type { AutomationRunRepository } from '@/application/ports/repositories/automations/automation-run-repository'
 import type { App } from '@/domain/models/app'
 import type { Trigger } from '@/domain/models/app/automations/trigger'
@@ -51,6 +52,16 @@ export const confidentialOf = (input: FinalisedRun): boolean =>
 /** Whether this finalisation ends a run of a confidential automation: its values are not kept. */
 export const confidentialEnd = (input: FinalisedRun): boolean =>
   confidentialOf(input) && hasRunEnded(toApiStatus(input.engineStatus))
+
+/**
+ * A `computer` step as a confidential run keeps it: its duration alone,
+ * nothing of the files it named ([internal ref] D6). Other steps are left to
+ * {@link withheldStepRow}.
+ */
+export const outlinedComputerStep = (step: ExecutedStep): ExecutedStep =>
+  step.type === 'computer' && step.output !== undefined
+    ? { ...step, output: { durationMs: step.durationMs ?? 0 } }
+    : step
 
 /**
  * A step row as a confidential run keeps it: its outline, a command step's

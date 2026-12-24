@@ -31,7 +31,6 @@ import {
   type FetchRequest,
 } from '@/cli/commands/import/request'
 import { scaffoldSupportFiles } from '@/cli/commands/init'
-import { designRecordsRoadFor } from '@/cli/commands/init/design-records'
 import {
   isWebFacingTemplate,
   scaffoldFromTemplate,
@@ -39,6 +38,7 @@ import {
 } from '@/cli/commands/init/from-template'
 import { initGitRepository } from '@/cli/commands/init/git'
 import { printInitSummary } from '@/cli/commands/init/init-summary'
+import { projectRoadFor } from '@/cli/commands/init/product-record'
 import { templateForImportTool, type TemplateCatalog } from '@/cli/commands/templates-catalog'
 import { shellQuote } from '@/cli/runtime/next-steps'
 import { CliExit, CliRefusal, refuseCommand } from '@/cli/runtime/run-command'
@@ -230,7 +230,7 @@ export const handleInitFromSource = async (options: InitFromSourceOptions): Prom
   const supportFiles = await scaffoldSupportFiles(
     projectDir,
     isWebFacingTemplate(template.slug),
-    designRecordsRoadFor(template.slug, false)
+    projectRoadFor(template.slug, false, false)
   )
 
   const stopped = await importInto(projectDir, request, template)

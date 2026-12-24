@@ -36,10 +36,15 @@ with the current figures at
 
 ## Continuity
 
-The engine is free forever in self-hosted mode: no license keys, no feature gating, no phone-home,
-no kill switch. If this project ceases operations, every running instance keeps running, and the
-BSL 1.1 license converts to Apache 2.0 on the Change Date stated in [LICENSE.md](LICENSE.md), with
-no action required from anyone.
+The engine is free forever in self-hosted mode: no license keys, no feature gating, no kill
+switch, and nothing about your app or its users leaves your server unless you configure it to. The
+one outbound request a default install makes is an anonymous daily check of GitHub for a newer
+release and for published security advisories: it carries no identity, and
+`SOVRIUM_UPDATE_CHECK=off` turns it off.
+
+If this project ceases operations, every running instance keeps running, and the BSL 1.1
+license converts to Apache 2.0 on the Change Date stated in [LICENSE.md](LICENSE.md), with no
+action required from anyone.
 
 **If the company ceases operations, the private development infrastructure is released publicly.**
 That means the specification suite, the CI pipeline, and the internal tooling. The reason for

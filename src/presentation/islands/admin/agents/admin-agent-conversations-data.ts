@@ -74,9 +74,6 @@ export interface ThreadState {
   readonly messages: ReadonlyArray<ThreadMessage>
 }
 
-/** No published params — the viewer bound to no channel, or nothing published yet. */
-const NO_SHARED_PARAMS: Readonly<Record<string, string>> = {}
-
 export const LIST_LOADING: ListState = { phase: 'loading', conversations: [] }
 export const THREAD_IDLE: ThreadState = { phase: 'idle', header: undefined, messages: [] }
 export const THREAD_LOADING: ThreadState = { phase: 'loading', header: undefined, messages: [] }
@@ -151,8 +148,9 @@ function toMessage(msg: Partial<ThreadMessage>): ReadonlyArray<ThreadMessage> {
  */
 export async function loadConversations(
   agentName: string,
-  search = '',
-  shared: Readonly<Record<string, string>> = NO_SHARED_PARAMS
+  search: string,
+  shared: Readonly<Record<string, string>>,
+  signal: AbortSignal
 ): Promise<ListState> {
   try {
     // What the page's controls publish (a Person facet's `userId`, a composed
@@ -164,7 +162,8 @@ export async function loadConversations(
     // omitting it keeps the request honest about what was asked.
     if (search.trim().length > 0) params.set('q', search.trim())
     const res = await fetch(
-      `/api/admin/agents/${encodeURIComponent(agentName)}/conversations?${params.toString()}`
+      `/api/admin/agents/${encodeURIComponent(agentName)}/conversations?${params.toString()}`,
+      { signal }
     )
     if (!res.ok) return { phase: 'error', conversations: [] }
     const body = (await res.json()) as ListResponse
@@ -185,15 +184,16 @@ export async function loadConversations(
  */
 export async function loadAllConversations(
   agentNames: ReadonlyArray<string>,
-  search = '',
-  shared: Readonly<Record<string, string>> = NO_SHARED_PARAMS
+  search: string,
+  shared: Readonly<Record<string, string>>,
+  signal: AbortSignal
 ): Promise<ListState> {
   if (agentNames.length === 0) return { phase: 'ready', conversations: [] }
   // `search` is threaded into EVERY per-agent request. Passing it to one call
   // site would search that agent and silently ignore the rest — a partial
   // answer that looks exactly like a complete one.
   const results = await Promise.all(
-    agentNames.map((name) => loadConversations(name, search, shared))
+    agentNames.map((name) => loadConversations(name, search, shared, signal))
   )
   const allFailed = results.every((r) => r.phase === 'error')
   if (allFailed) return { phase: 'error', conversations: [] }
@@ -221,11 +221,13 @@ function toHeader(header: Partial<ConversationHeader> | undefined): Conversation
 /** Load one conversation's message thread (chronological). `error` on failure. */
 export async function loadConversation(
   agentName: string,
-  conversationId: string
+  conversationId: string,
+  signal: AbortSignal
 ): Promise<ThreadState> {
   try {
     const res = await fetch(
-      `/api/admin/agents/${encodeURIComponent(agentName)}/conversations/${encodeURIComponent(conversationId)}`
+      `/api/admin/agents/${encodeURIComponent(agentName)}/conversations/${encodeURIComponent(conversationId)}`,
+      { signal }
     )
     if (!res.ok) return { phase: 'error', header: undefined, messages: [] }
     const body = (await res.json()) as DetailResponse

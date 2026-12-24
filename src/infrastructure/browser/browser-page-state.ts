@@ -14,6 +14,8 @@ import {
 } from './browser-host-guard'
 import { resolvedAddressRefusal, resolvedConnectableHosts } from './browser-host-resolution'
 import { networkLockdownSource } from './browser-network-lockdown-runtime'
+import { followGestureNavigations, narrowCarry, type PendingCarry } from './browser-page-carry'
+import { answerDialogs } from './browser-page-dialogs'
 import { failRequest, gateRequest } from './browser-page-gate'
 import { gatesSends } from './browser-send-gate'
 import type { TypedSince } from './browser-send-gate'
@@ -51,6 +53,70 @@ export interface PageState {
   refused: AddressRefusal | undefined
   /** A top-frame response that was a file rather than a page, since the last step read it. */
   notDocument: string | undefined
+  /** A field of the current top document was filled with a sensitive value: a picture of it needs its covers. */
+  sensitiveFilled: boolean
+  /**
+   * The sensitive values typed into the current top document, so a picture of
+   * it covers every field and text that holds one. Never logged or returned.
+   */
+  typedSecrets: readonly string[]
+  /**
+   * The stamp of the document `typedSecrets` were typed on. On WebKit no event
+   * says a new document came, so the page is asked for its stamp before any
+   * value is handed to it, and a document with another stamp gets none.
+   */
+  secretsDocument: string | undefined
+  /**
+   * The plain texts the engine typed into fields of the document stamped
+   * `ownDocument`, each kept by its field: a field still holding one is the
+   * reader's own text, never searched for a secret.
+   */
+  ownTexts: readonly string[]
+  ownDocument: string | undefined
+  /** Each played model call's arguments by action number, for the run: never logged or returned. */
+  written: readonly { readonly step: number; readonly written: unknown }[]
+  /**
+   * The origin of the document `typedSecrets` were typed on, as the browser
+   * committed it (its frame tree), never as a request or the page says it.
+   */
+  secretsOrigin: string | undefined
+  /**
+   * The secrets typed on the page a gesture of the engine left for this one
+   * (a click, a key or a fill that followed a link or sent a form): hidden
+   * here as if typed here, never exempting a send, forgotten when this page
+   * is left. Handed to the page script only when the browser says this page
+   * has `carriedFrom`, the origin of the one they were typed on.
+   */
+  carriedSecrets: readonly string[]
+  carriedFrom: string | undefined
+  /**
+   * Every sensitive value typed in the run, on any document: a model's call
+   * holding one is not played. Never logged or returned.
+   */
+  runSecrets: readonly string[]
+  /**
+   * Whether a secret was typed into a document since the engine last asked
+   * (`open`), and whether that document has gone since (`left`).
+   */
+  seal: 'none' | 'open' | 'left'
+  /** On WebKit, the last address of the list the page was proven to stand at. */
+  provenAddress: string | undefined
+  /** How many top documents committed since the session opened: a new one counts one more. */
+  documents: number
+  /** The count of {@link documents} when the elements of a typing turn were kept, if any are. */
+  pinnedDocument: number | undefined
+  /**
+   * The history entries (Chrome's ids) of every document an agent typed a
+   * secret into: one shown again by going back in history is never read nor
+   * acted on by a model.
+   */
+  sealedEntries: readonly number[]
+  /** When the top frame last asked for a new document, in epoch milliseconds. */
+  navigationRequestedAt: number
+  /** An input of the engine is being played, so a navigation it requests is its gesture's. */
+  inputInFlight: boolean
+  /** What the navigation the current gesture requested carries to the next document. */
+  pendingCarry: PendingCarry | undefined
   closed: boolean
   /** The submission gate; its policy is `undefined` when nothing is gated. */
   readonly gate: SendGateState
@@ -92,6 +158,24 @@ export const newPageState = (
   requested: [],
   refused: undefined,
   notDocument: undefined,
+  sensitiveFilled: false,
+  typedSecrets: [],
+  secretsDocument: undefined,
+  ownTexts: [],
+  written: [],
+  ownDocument: undefined,
+  secretsOrigin: undefined,
+  carriedSecrets: [],
+  carriedFrom: undefined,
+  runSecrets: [],
+  seal: 'none',
+  provenAddress: undefined,
+  documents: 0,
+  pinnedDocument: undefined,
+  sealedEntries: [],
+  navigationRequestedAt: 0,
+  inputInFlight: false,
+  pendingCarry: undefined,
   closed: false,
   gate: {
     policy,
@@ -104,27 +188,25 @@ export const newPageState = (
   },
 })
 
-const DIALOG_ANSWERS: Readonly<Record<BrowserDialog['dialog'], BrowserDialog['answer']>> = {
-  alert: 'accepted',
-  confirm: 'no',
-  prompt: 'empty',
-  beforeunload: 'accepted',
-}
+/**
+ * The shortest sensitive value a picture looks for in the page's fields and
+ * text, counted once its whitespace and invisible characters are removed (the
+ * page script compares values that way). Three characters keep a card's
+ * security code in reach; one or two would match most of any page's text and
+ * paint the picture over. A shorter value is still covered in the field it
+ * was typed into, while that field keeps its mark.
+ */
+export const SHORTEST_SOUGHT_SECRET = 3
 
-/** Answer every dialog the page opens, the same way on both backends ([internal ref] D3.5). */
-const answerDialogs = (state: PageState, send: CdpSend): void => {
-  state.view.addEventListener('Page.javascriptDialogOpening', (event: Event) => {
-    const type = stringField(eventData(event), 'type') ?? 'alert'
-    const dialog = (type in DIALOG_ANSWERS ? type : 'alert') as BrowserDialog['dialog']
-    state.dialogs = [...state.dialogs, { dialog, answer: DIALOG_ANSWERS[dialog] }]
-    const params =
-      dialog === 'prompt' ? { accept: true, promptText: '' } : { accept: dialog !== 'confirm' }
-    // Swallowed: the view closed while the dialog was open, so there is nothing left to
-    // answer. A dialog left open by any other failure stalls the page, and the step's own
-    // timeout reports it.
-    void send('Page.handleJavaScriptDialog', params).catch(() => undefined)
-  })
-}
+/** A value as the page script compares it: Unicode form NFC, no whitespace or zero-width character. */
+const flattenedSecret = (value: string): string =>
+  value.normalize('NFC').replace(/[\s\u200B-\u200D\uFEFF]/g, '')
+
+/** The typed secrets with `value` added: once, and only when it is long enough to look for. */
+export const withTypedSecret = (secrets: readonly string[], value: string): readonly string[] =>
+  flattenedSecret(value).length < SHORTEST_SOUGHT_SECRET || secrets.includes(value)
+    ? secrets
+    : [...secrets, value]
 
 /** Follow whether the top frame is loading a document. */
 const followLoading = (state: PageState): void => {
@@ -134,13 +216,32 @@ const followLoading = (state: PageState): void => {
   state.view.addEventListener('Page.frameStoppedLoading', (event: Event) => {
     if (stringField(eventData(event), 'frameId') === state.mainFrameId) state.loading = false
   })
-  // A new page: what was typed on the last one no longer exempts anything.
-  state.view.addEventListener('Page.frameNavigated', (event: Event) => {
-    const frame = eventData(event)['frame'] as Readonly<Record<string, unknown>> | undefined
-    if (frame !== undefined && frame['parentId'] === undefined) {
-      state.gate.typed = { secret: 0, plain: 0 }
-    }
+  // A new top document: no field of it was filled yet, and what was typed on
+  // the last one no longer exempts anything. Chrome clears every script
+  // context only when the top frame commits a new document; Bun keeps
+  // `Page.frameNavigated` to itself, so that event never reaches a listener.
+  state.view.addEventListener('Runtime.executionContextsCleared', () => {
+    const carry = state.pendingCarry
+    state.documents += 1
+    if (state.seal === 'open') state.seal = 'left'
+    forgetPageSecrets(state)
+    state.carriedSecrets = carry?.secrets ?? []
+    state.carriedFrom = carry?.from
+    state.sensitiveFilled = false
+    state.gate.typed = { secret: 0, plain: 0 }
   })
+  followGestureNavigations(state)
+}
+
+/** Forget every secret remembered for the page: typed on it or carried onto it. */
+export const forgetPageSecrets = (state: PageState): void => {
+  state.typedSecrets = []
+  state.secretsDocument = undefined
+  state.ownTexts = []
+  state.ownDocument = undefined
+  state.secretsOrigin = undefined
+  state.carriedSecrets = []
+  state.carriedFrom = undefined
 }
 
 /** A paused request, as the guard and the gate read it. */
@@ -153,6 +254,9 @@ export interface Paused {
   readonly frameId: string | undefined
   readonly status: number | undefined
   readonly headers: readonly { readonly name: string; readonly value: string }[]
+  /** The body sent, when Chrome hands it over; `hasBody` when it sent one, read or not. */
+  readonly body: string | undefined
+  readonly hasBody: boolean
 }
 
 const pausedOf = (event: Event): Paused | undefined => {
@@ -174,6 +278,8 @@ const pausedOf = (event: Event): Paused | undefined => {
     frameId: stringField(data, 'frameId'),
     status: typeof status === 'number' ? status : undefined,
     headers,
+    body: stringField(request, 'postData'),
+    hasBody: request?.['hasPostData'] === true || stringField(request, 'postData') !== undefined,
   }
 }
 
@@ -243,6 +349,7 @@ const answerPaused = async (state: PageState, send: CdpSend, paused: Paused): Pr
       return
     }
     const topDocument = topFrame && paused.resourceType === 'Document'
+    if (topDocument) narrowCarry(state, paused)
     await gateRequest(state, send, paused, topDocument)
     return
   }

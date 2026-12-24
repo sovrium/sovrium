@@ -19,9 +19,17 @@ import {
   selectOption,
   uploadFiles,
 } from './browser-page-actions'
-import { outlinePage, probeElement } from './browser-page-agent'
-import { asStepError, currentHref } from './browser-page-find'
-import { asGesture, releaseSends, takeSends } from './browser-page-gate'
+import { establishedAddress } from './browser-page-address'
+import {
+  hideTypedSecrets,
+  holdsTypedSecret,
+  keyLandsOnSecret,
+  outlinePage,
+  probeElement,
+  writtenHolding,
+} from './browser-page-agent'
+import { asEngineInput, asStepError, currentHref } from './browser-page-find'
+import { asGesture, releaseSends, takeSends, type GestureTyping } from './browser-page-gate'
 import {
   assertCondition,
   capturePage,
@@ -29,6 +37,7 @@ import {
   readValues,
   waitForCondition,
 } from './browser-page-reads'
+import { checkAddress, leaveTyped, pinTargets } from './browser-page-seal'
 import { closeSession, exportJar } from './browser-session-open'
 import type { PageState } from './browser-page-state'
 
@@ -57,31 +66,69 @@ const gestures = (
 ): Pick<BrowserSession, 'click' | 'fill' | 'select' | 'check' | 'press'> => ({
   click: (target, timeoutMs, onFound) =>
     onFound === undefined
-      ? op(() => asGesture(state, undefined, () => clickElement(state, target, timeoutMs)), 'click')
+      ? input(state, { name: 'click' }, () => clickElement(state, target, timeoutMs))
       : // Located first, then `onFound`, then the click: a miss never runs `onFound`.
         op(() => findClickPoint(state, target, timeoutMs), 'click-locate').pipe(
           Effect.tap(() => onFound),
           Effect.flatMap((point) =>
-            op(() => asGesture(state, undefined, () => clickAt(state, point, timeoutMs)), 'click')
+            input(state, { name: 'click' }, () => clickAt(state, point, timeoutMs))
           )
         ),
-  fill: (input) =>
-    op(
-      () => asGesture(state, input.sensitive ? 'secret' : 'plain', () => fillField(state, input)),
-      'fill'
+  fill: (filled) =>
+    input(
+      state,
+      { name: 'fill', typing: filled.sensitive ? 'secret' : 'plain', hosts: filled.hosts },
+      () => fillField(state, filled)
     ),
   select: (target, option, timeoutMs) =>
-    op(
-      () => asGesture(state, 'plain', () => selectOption(state, target, option, timeoutMs)),
-      'select'
+    input(state, { name: 'select', typing: 'plain' }, () =>
+      selectOption(state, target, option, timeoutMs)
     ),
   check: (target, checked, timeoutMs) =>
-    op(
-      () => asGesture(state, undefined, () => checkBox(state, target, checked, timeoutMs)),
-      'check'
-    ),
+    input(state, { name: 'check' }, () => checkBox(state, target, checked, timeoutMs)),
   press: (key, target, timeoutMs) =>
-    op(() => asGesture(state, undefined, () => pressKey(state, key, target, timeoutMs)), 'press'),
+    input(state, { name: 'press' }, () => pressKey(state, key, target, timeoutMs)),
+})
+
+/**
+ * One input of the engine, from a step or the agent: a gesture of the
+ * submission gate, and the input a navigation it requests is attributed to.
+ */
+const input = (
+  state: PageState,
+  gesture: {
+    readonly name: string
+    readonly typing?: GestureTyping
+    /** The hosts the credential typed belongs to. */
+    readonly hosts?: readonly string[]
+  },
+  act: () => Promise<void>
+): Effect.Effect<void, BrowserFailure> =>
+  op(
+    () => asEngineInput(state, () => asGesture(state, gesture.typing, act, gesture.hosts)),
+    gesture.name
+  )
+
+/** What the port does for the seal of a document a secret is typed into (`browser-page-seal.ts`). */
+const sealOps = (
+  state: PageState
+): Pick<BrowserSession, 'pinTargets' | 'checkAddress' | 'keyLandsOnSecret' | 'leaveTyped'> => ({
+  pinTargets: (targets, timeoutMs) => op(() => pinTargets(state, targets, timeoutMs), 'pin'),
+  checkAddress: (url) => op(() => checkAddress(state, url), 'check-address'),
+  keyLandsOnSecret: (target, timeoutMs) =>
+    op(() => keyLandsOnSecret(state, target, timeoutMs), 'key-on-secret'),
+  leaveTyped: (awaitLeave, timeoutMs) =>
+    op(() => leaveTyped(state, awaitLeave, timeoutMs), 'leave-typed'),
+})
+
+/** Where the page is: as it says, and as the browser establishes it (`browser-page-address.ts`). */
+const addressOps = (state: PageState): Pick<BrowserSession, 'currentUrl' | 'endAddress'> => ({
+  currentUrl: op(() => currentHref(state), 'current-url'),
+  endAddress: (timeoutMs) =>
+    op(
+      () => (state.send === undefined ? establishedAddress(state, timeoutMs) : currentHref(state)),
+      'address-after-step'
+    ),
 })
 
 /**
@@ -104,10 +151,18 @@ export const sessionOf = (state: PageState, release: Effect.Effect<void>): Brows
     dismiss: (target, timeoutMs) => op(() => dismissOverlay(state, target, timeoutMs), 'dismiss'),
     screenshot: (fullPage) => op(() => capturePage(state, fullPage), 'screenshot'),
     outline: (maxChars) => op(() => outlinePage(state, maxChars), 'outline'),
+    hideSecrets: (text) => Effect.sync(() => hideTypedSecrets(state, text)),
+    holdsSecret: (text) => op(() => holdsTypedSecret(state, text), 'holds-secret'),
+    ...sealOps(state),
+    rememberWritten: (step, written) =>
+      Effect.sync(() => {
+        state.written = [...state.written, { step, written }]
+      }),
+    writtenHolding: (secret) => Effect.sync(() => writtenHolding(state, secret)),
     probe: (target, timeoutMs) => op(() => probeElement(state, target, timeoutMs), 'probe'),
     takeSends: Effect.sync(() => takeSends(state)),
     releaseSends: (timeoutMs) => op(() => releaseSends(state, timeoutMs), 'release-sends'),
-    currentUrl: op(() => currentHref(state), 'current-url'),
+    ...addressOps(state),
     takeDialogs: Effect.sync(() => {
       const taken = state.dialogs
       state.dialogs = []

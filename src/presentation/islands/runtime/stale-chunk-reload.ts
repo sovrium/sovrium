@@ -23,7 +23,7 @@
  */
 
 /** `sessionStorage` key marking that this tab already spent its recovery reload. */
-const RELOAD_GUARD_KEY = 'sovrium:stale-chunk-reload'
+export const RELOAD_GUARD_KEY = 'sovrium:stale-chunk-reload'
 
 /**
  * The messages browsers give a dynamic `import()` whose module could not be

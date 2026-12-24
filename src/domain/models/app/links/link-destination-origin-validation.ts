@@ -9,11 +9,6 @@ import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { isSafeRedirectPath } from '@/domain/kernel/url/redirect-safety'
 import { LINK_DESTINATION_PATTERN } from './destination'
 
-/** One link destination written as a path that a browser sends to another site. */
-export interface LinkDestinationOriginWarning {
-  readonly message: string
-}
-
 /** Every destination one link declares: its `to`, each target's `to`, and its expired destination. */
 const destinationsOf = (link: Readonly<Record<string, unknown>>): readonly unknown[] => {
   const { lifecycle } = link
@@ -31,7 +26,7 @@ const destinationsOf = (link: Readonly<Record<string, unknown>>): readonly unkno
  * browser resolves it to another site, such as `/\example.com`. The same-origin
  * check, `isSafeRedirectPath`, is the one judge; an absolute `https://`
  * destination is a hand-off by design and is not read here. A destination the
- * pattern already refuses (a tab, CR or LF) is refused, not warned about.
+ * pattern already refuses (a tab, CR or LF) is refused there, not here.
  */
 const leavesThisSite = (to: unknown): to is string =>
   typeof to === 'string' &&
@@ -40,23 +35,21 @@ const leavesThisSite = (to: unknown): to is string =>
   !isSafeRedirectPath(to)
 
 /**
- * Every link destination written as a path that a browser sends to another
- * site. Such a destination validated before, so it is warned about rather than
- * refused, for one release, by `sovrium validate`, `start` and `build`; the
- * link still answers with what was written. A link may leave the site, but it
- * says so with `https://`.
+ * One refusal per link destination written as a path that a browser sends to
+ * another site, read on the config as written by the decode's cross-field
+ * checks: `sovrium validate`, a start and a build refuse it alike. A link may
+ * leave the site, but it says so with `https://`.
  */
-export const collectLinkDestinationOriginWarnings = (
-  config: unknown
-): readonly LinkDestinationOriginWarning[] => {
+export const collectLinkDestinationOriginRefusals = (config: unknown): readonly string[] => {
   if (!isRecord(config) || !Array.isArray(config['links'])) return []
   return config['links'].flatMap((link: unknown) => {
     if (!isRecord(link)) return []
     const slug = String(link['slug'] ?? '')
     return destinationsOf(link)
       .filter(leavesThisSite)
-      .map((to) => ({
-        message: `Link '${slug}': destination '${to}' is written as a path but a browser sends it to another site. Write the address as https://… if a hand-off is intended. It will be refused from the next release.`,
-      }))
+      .map(
+        (to) =>
+          `Link '${slug}': destination '${to}' is written as a path but a browser sends it to another site. Write the address as https://… if a hand-off is intended.`
+      )
   })
 }

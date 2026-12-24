@@ -58,12 +58,16 @@ export const buildCommentEventChannel = (ctx: ChannelContext): CommentEventChann
       depth: ctx.recordEventDepth + 1,
     })
     // eslint-disable-next-line functional/no-expression-statements -- background dispatch; see the module doc for why the step does not wait
-    ctx.runProgram(AutomationFiberBridge.use((bridge) => bridge.trackBackground(program))).then(
-      () => undefined,
-      (error: unknown) => {
-        logError('[automation:comment-posted] background dispatch from a step rejected', error)
-      }
-    )
+    ctx
+      .runProgram(
+        AutomationFiberBridge.use((bridge) => bridge.trackBackground('comment-event', program))
+      )
+      .then(
+        () => undefined,
+        (error: unknown) => {
+          logError('[automation:comment-posted] background dispatch from a step rejected', error)
+        }
+      )
   },
 })
 

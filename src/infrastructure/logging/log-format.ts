@@ -128,3 +128,41 @@ export const activateLogFormat = (format: LogFormat): void => {
     error: consoleRoute('error', process.stderr),
   })
 }
+
+/** The stdout writer kept for the desktop channel's frames, once reserved. */
+const reservedStdout = new Map<'write', (text: string) => void>()
+
+/**
+ * Keep stdout for the desktop channel's frames alone ([internal ref] D4): from now
+ * on every other write to stdout, and every `console` line, goes to stderr, in
+ * the format already activated. Called by `sovrium start` under the desktop
+ * marker, right after {@link activateLogFormat}, before anything prints.
+ * Idempotent: a `--watch` reload runs the start path again.
+ */
+export const reserveStdoutForDesktopFrames = (): void => {
+  if (reservedStdout.has('write')) return
+  const toStdout = process.stdout.write.bind(process.stdout)
+  reservedStdout.set('write', (text) => {
+    toStdout(text)
+  })
+  const toStderr = process.stderr.write.bind(process.stderr)
+  Object.assign(process.stdout, { write: toStderr })
+  // In JSON format `console` already writes through `process.stdout.write`, now stderr.
+  if (isJsonLogFormat()) return
+  const colors = process.stderr.isTTY
+  const viaStderr = (...args: readonly unknown[]): void => {
+    toStderr(`${formatWithOptions({ colors }, ...args)}\n`)
+  }
+  Object.assign(console, { log: viaStderr, info: viaStderr, debug: viaStderr })
+}
+
+/**
+ * Write a desktop channel frame on the real stdout: the reserved writer, or
+ * stdout itself when nothing was reserved (an engine outside the desktop app,
+ * which never has a desktop to write to).
+ */
+export const writeDesktopFrame = (line: string): void => {
+  const write = reservedStdout.get('write')
+  if (write === undefined) process.stdout.write(line)
+  else write(line)
+}

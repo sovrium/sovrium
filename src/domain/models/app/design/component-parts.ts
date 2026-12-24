@@ -87,6 +87,15 @@ export const CALENDAR_GRID_PARTS = ['event', 'day', 'dayNumber', 'columnHeader']
  */
 const MENU_PANEL_PARTS = ['content', 'item'] as const
 
+/**
+ * The pieces Sovrium's own media player draws when a player asks for
+ * `controls`: the bar of controls, each of its buttons, the position slider
+ * and the elapsed and total time. An `audio` element draws nothing of its own,
+ * so the player's box is its `root`; a `video` keeps the picture as its
+ * `root`, and the box holding the picture and the bar under it is `player`.
+ */
+const MEDIA_PLAYER_PARTS = ['controls', 'button', 'bar', 'time'] as const
+
 /** One key of `design.components`: an engine component type, `markdown` or `consent-banner`. */
 export type StyledComponentKey = EngineComponentType | 'markdown' | 'consent-banner'
 
@@ -94,26 +103,44 @@ export type StyledComponentKey = EngineComponentType | 'markdown' | 'consent-ban
  * The parts each key draws BEYOND `root`. A key absent here draws `root` only.
  */
 export const COMPONENT_PARTS = {
+  'ai-chat': ['name'],
+  audio: MEDIA_PLAYER_PARTS,
   carousel: GALLERY_PARTS,
   code: ['frame', 'caption', 'copy'],
+  command: ['input', 'groupLabel', 'item', 'shortcut'],
   'consent-banner': ['title', 'description', 'action'],
   'dropdown-menu': MENU_PANEL_PARTS,
   'event-calendar': [...CALENDAR_GRID_PARTS, 'toolbar'],
   'file-preview': ['stage', 'toolbar'],
-  form: ['title', 'description', 'body', 'label', 'input', 'submit', 'error', 'summary'],
+  form: [
+    'title',
+    'description',
+    'body',
+    'label',
+    'optional',
+    'input',
+    'submit',
+    'error',
+    'summary',
+  ],
   gallery: GALLERY_PARTS,
+  kanban: ['card'],
   kpi: ['value'],
   'language-switcher': ['link'],
   list: ['list', 'item', 'title', 'subtitle', 'meta'],
   'navigation-menu': MENU_PANEL_PARTS,
   'record-field': PROSE_PARTS,
+  'record-picker': ['content', 'item', 'count'],
   select: ['trigger', 'label', 'icon', 'list'],
   sidebar: ['inner', 'nav', 'groupLabel', 'link', 'badge'],
   stepper: ['rail', 'step', 'panel', 'footer'],
   table: ['caption', 'header', 'row', 'cell', 'chip'],
   tabs: ['list', 'panel'],
   text: PROSE_PARTS,
+  'time-picker': MENU_PANEL_PARTS,
+  toast: ['icon', 'title', 'description'],
   toc: ['linkActive'],
+  video: ['player', ...MEDIA_PLAYER_PARTS],
   markdown: [...PROSE_PARTS, ...MARKDOWN_FRAME_PARTS],
 } as const satisfies Partial<Record<StyledComponentKey, readonly string[]>>
 

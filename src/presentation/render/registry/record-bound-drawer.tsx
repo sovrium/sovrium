@@ -12,6 +12,7 @@ import {
   resolveInterpreterString,
   resolveTranslationTokensDeep,
 } from '@/domain/models/app/languages/translation-resolver'
+import { sheetFormParts } from '@/presentation/render/elements/crud-form/island-form-parts'
 import { liftActionConfirms } from '@/presentation/render/props/action-confirm-lift'
 import { withoutActionsOnUnreadableFields } from '@/presentation/render/props/drawer-action-access'
 import { recordTextFieldsOf } from '@/presentation/render/props/record-value-format'
@@ -344,7 +345,7 @@ export const renderRecordBoundDrawer: ComponentRenderer<'sheet'> = ({
     // the bound table's field — and is resolved here, in the page language,
     // exactly as the grid's column header and the form's label resolve it; the
     // island only ever prints text.
-    recordFields,
+    ...sheetFormParts(recordFields, design),
     // CAP-1: footer actions fire against the loaded record at click time.
     // An action whose visibleWhen reads a field the reader may not read is not offered.
     actions: liftActionConfirms(offeredActions(comp, rawProps), { currentLang, languages }),

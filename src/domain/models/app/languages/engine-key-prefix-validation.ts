@@ -41,9 +41,6 @@ export const ENGINE_KEY_UNPREFIXED_TOKEN = 'engine-key-unprefixed'
 /** The greppable token of the notice for an override of a retired engine key. */
 export const ENGINE_KEY_RETIRED_TOKEN = 'engine-key-retired'
 
-/** The greppable token of the notice for an override written under a key's former name. */
-export const ENGINE_KEY_RENAMED_TOKEN = 'engine-key-renamed'
-
 /** The greppable token of the notice for a form served in a language the engine does not ship. */
 export const FORM_WORDS_FALLBACK_TOKEN = 'form-words-fallback'
 
@@ -51,7 +48,6 @@ export const FORM_WORDS_FALLBACK_TOKEN = 'form-words-fallback'
 export const ENGINE_KEY_NOTICE_TOKENS: readonly string[] = [
   ENGINE_KEY_UNPREFIXED_TOKEN,
   ENGINE_KEY_RETIRED_TOKEN,
-  ENGINE_KEY_RENAMED_TOKEN,
   FORM_WORDS_FALLBACK_TOKEN,
 ]
 
@@ -120,39 +116,42 @@ export const collectRetiredEngineKeyNotices = (
   ]
 }
 
-/** Each former prefixed name, with the key that replaced it. */
-const RENAMED_PREFIXED_KEYS: ReadonlyMap<string, { readonly to: string; readonly until: string }> =
-  new Map(
-    Object.entries(RENAMED_ENGINE_KEYS).map(([to, renamed]) => [
-      `${ENGINE_KEY_PREFIX}${renamed.from}`,
-      { to: `${ENGINE_KEY_PREFIX}${to}`, until: renamed.until },
-    ])
-  )
+/** Each former prefixed name, with the prefixed key that replaced it. */
+const RENAMED_PREFIXED_KEYS: ReadonlyMap<string, string> = new Map(
+  Object.entries(RENAMED_ENGINE_KEYS).map(([to, renamed]) => [
+    `${ENGINE_KEY_PREFIX}${renamed.from}`,
+    `${ENGINE_KEY_PREFIX}${to}`,
+  ])
+)
+
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /**
- * The `engine-key-renamed` notice for a config, naming every override written
- * under a key's former name, the name that replaced it, and the release that
- * stops reading the former one — or no notice at all. The override still
- * rewords the engine's text while the new name is absent.
+ * One refusal per override written under a key's former name, naming where it
+ * is and the name that replaced it. The former name is no longer read, so the
+ * override would change nothing. Read on the config as written by the decode's
+ * cross-field checks: `sovrium validate`, a start and a build refuse it alike.
  *
- * @param languages - The config's `languages` block
- * @returns Zero or one notice
+ * @param config - The config as written
+ * @returns One refusal per occurrence, in declaration order
  */
-export const collectRenamedEngineKeyNotices = (
-  languages: Languages | undefined
-): readonly string[] => {
-  const occurrences = Object.entries(languages?.translations ?? {}).flatMap(([code, dictionary]) =>
-    Object.keys(dictionary).flatMap((key) => {
-      const renamed = RENAMED_PREFIXED_KEYS.get(key)
-      return renamed === undefined
-        ? []
-        : [
-            `${languagePath(code)}['${key}'] was renamed '${renamed.to}'; the old name is still read, and stops being read in ${renamed.until}`,
-          ]
-    })
+export const collectRenamedEngineKeyRefusals = (config: unknown): readonly string[] => {
+  const languages = isRecord(config) ? config['languages'] : undefined
+  const translations = isRecord(languages) ? languages['translations'] : undefined
+  if (!isRecord(translations)) return []
+  return Object.entries(translations).flatMap(([code, dictionary]) =>
+    isRecord(dictionary)
+      ? Object.keys(dictionary).flatMap((key) => {
+          const renamed = RENAMED_PREFIXED_KEYS.get(key)
+          return renamed === undefined
+            ? []
+            : [
+                `${languagePath(code)}['${key}'] overrides engine interface text under the key's former name, which is no longer read: it is now '${renamed}'. Rename the key.`,
+              ]
+        })
+      : []
   )
-  if (occurrences.length === 0) return []
-  return [`${ENGINE_KEY_RENAMED_TOKEN}: ${occurrences.join(', ')}. Rename the key.`]
 }
 
 /** The language a form's words fall back to: the fallback, else the default, else English. */
@@ -200,8 +199,8 @@ export const collectFormWordsFallbackNotices = (
 
 /**
  * Every engine-key notice for a config: bare legacy spellings, overrides of
- * retired keys, overrides under a former name, then the languages a form's
- * words fall back from.
+ * retired keys, then the languages a form's words fall back from. An override
+ * under a key's former name is refused instead ({@link collectRenamedEngineKeyRefusals}).
  *
  * @param languages - The config's `languages` block
  * @param forms - The config's forms, if any
@@ -213,6 +212,5 @@ export const collectEngineKeyNotices = (
 ): readonly string[] => [
   ...collectUnprefixedEngineKeyNotices(languages),
   ...collectRetiredEngineKeyNotices(languages),
-  ...collectRenamedEngineKeyNotices(languages),
   ...collectFormWordsFallbackNotices(languages, (forms ?? []).length > 0),
 ]

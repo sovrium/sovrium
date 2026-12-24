@@ -5,14 +5,20 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { readAddress } from '../runtime/island-read'
 import { usePlannedQuery } from '../runtime/planned-query'
 import { buildListUrl, pageSizeOf } from './comment-thread-api'
 import { useCommentMutations } from './use-comment-mutations'
 import { useScrollFetch } from './use-scroll-fetch'
-import { useThreadFollow } from './use-thread-follow'
+import { useThreadFollow, useThreadReread } from './use-thread-follow'
 import { useMarkThreadRead } from './use-thread-read-state'
+import {
+  mergeInWritingOrder,
+  noteFirstRow,
+  useKeepPlace,
+  type UpwardPlace,
+} from './use-upward-window'
 import type { CommentsListResponse, CommentThreadIslandProps } from './comment-thread-types'
 
 type Sort = 'newest' | 'oldest'
@@ -25,21 +31,37 @@ function useCommentPages(input: {
   readonly paginationStyle: CommentThreadIslandProps['paginationStyle']
   readonly sort: Sort
   readonly offset: number
+  /** Called before a page is drawn: an older one goes above the rows already there. */
+  readonly beforeOlderPage: () => void
 }) {
   const { tableName, recordId, limit, paginationStyle, sort, offset } = input
+  // An oldest-first thread paged as the reader scrolls opens on its latest
+  // comments and reads older ones upward (`use-upward-window.ts`).
+  const upward = sort === 'oldest' && paginationStyle === 'loadMore'
   const [loadedComments, setLoadedComments] = useState<CommentsListResponse['comments']>([])
   const listQuery = usePlannedQuery<CommentsListResponse>({
     queryKey: ['comments', tableName, recordId, sort, offset, limit],
     // A record's comments are no table's rows: the thread's own writes and its live follow refresh them.
     meta: { reads: [], class: 'derived' },
-    queryFn: async () => {
-      const url = buildListUrl({ tableName, recordId, limit, offset, sort })
-      const response = await readAddress(url)
+    queryFn: async ({ signal }) => {
+      // An upward thread reads newest first: offset 0 is its latest page.
+      const url = buildListUrl({
+        tableName,
+        recordId,
+        limit,
+        offset,
+        sort: upward ? 'newest' : sort,
+      })
+      const response = await readAddress(url, { signal })
       if (!response.ok) {
         return { comments: [], pagination: { total: 0, limit, offset, hasMore: false } }
       }
       const json = (await response.json()) as CommentsListResponse
-      if (paginationStyle === 'loadMore') {
+      if (upward) {
+        input.beforeOlderPage()
+        const ends = { latest: offset === 0, oldest: json.pagination?.hasMore === false }
+        setLoadedComments((prev) => mergeInWritingOrder(prev, json.comments, ends))
+      } else if (paginationStyle === 'loadMore') {
         setLoadedComments((prev) => (offset === 0 ? json.comments : [...prev, ...json.comments]))
       } else {
         setLoadedComments(json.comments)
@@ -50,7 +72,7 @@ function useCommentPages(input: {
   })
   const visible = paginationStyle === 'loadMore' ? loadedComments : (listQuery.data?.comments ?? [])
   const forget = (): void => setLoadedComments([])
-  return { listQuery, visible, forget }
+  return { listQuery, visible, forget, upward }
 }
 
 /**
@@ -62,51 +84,51 @@ function useCommentPages(input: {
  * section alone would announce it to nobody. The host ships
  * `aria-busy="false"`; this keeps it true.
  */
-function useHostBusy(isFetching: boolean) {
-  const rootRef = useRef<HTMLElement | null>(null)
+function useHostBusy(rootRef: RefObject<HTMLElement | null>, isFetching: boolean): void {
   useEffect(() => {
     rootRef.current?.parentElement?.setAttribute('aria-busy', String(isFetching))
-  }, [isFetching])
-  return rootRef
+  }, [rootRef, isFetching])
 }
 
 /**
- * Everything a comment thread KNOWS: its sort, the pages it has read, the
- * writes it can make, and the reads it keeps in step (read mark, live follow).
- * The island draws from this and holds no state of its own.
+ * Everything a comment thread KNOWS: its order (the configured `sort`, which
+ * the reader does not change), the pages it has read, the writes it can make,
+ * and the reads it keeps in step (read mark, live follow). The island draws
+ * from this and holds no state of its own.
  */
 export function useCommentThread(props: CommentThreadIslandProps) {
-  const { tableName, recordId, paginationStyle } = props
+  const { tableName, recordId, paginationStyle, sort } = props
   const limit = pageSizeOf(props.limit)
-  const [sort, setSort] = useState<Sort>(props.sort)
+  const rootRef = useRef<HTMLElement | null>(null)
   const { offset, goToOffset, restart, sentinelRef } = useScrollFetch(limit)
-  const { listQuery, visible, forget } = useCommentPages({
-    tableName,
-    recordId,
-    limit,
-    paginationStyle,
-    sort,
-    offset,
+  const place = useRef<UpwardPlace>({})
+  const { listQuery, visible, forget, upward } = useCommentPages({
+    ...{ tableName, recordId, limit, paginationStyle, sort, offset },
+    beforeOlderPage: () => noteFirstRow(rootRef, place),
   })
+  useKeepPlace(rootRef, place, visible)
 
-  // Every reset of the list forgets the pages already asked for, or the first
-  // scroll after a re-sort would be read as a page already served.
-  const restartFromFirstPage = (): void => {
+  // A new comment lands on the first page asked for. A downward thread forgets
+  // the pages already asked for, or its next scroll would be read as a page
+  // already served; an upward one keeps them, the post landing below them.
+  const onPosted = (): void => {
     restart()
-    forget()
+    if (upward) place.current = { ...place.current, reveal: true }
+    else forget()
   }
-  const rootRef = useHostBusy(listQuery.isFetching)
-  const mutations = useCommentMutations({ tableName, recordId, onListReset: restartFromFirstPage })
+  useHostBusy(rootRef, listQuery.isFetching)
+  // An upward thread reads every page it holds again: a comment deleted in any leaves it.
+  const reread = useThreadReread(tableName, recordId, upward)
+  const mutations = useCommentMutations({ tableName, recordId, onListReset: onPosted, reread })
   useMarkThreadRead({ tableName, recordId, unreadCount: listQuery.data?.unreadCount })
-  useThreadFollow({ tableName, recordId })
+  useThreadFollow({ tableName, recordId, reread })
 
-  const changeSort = (next: Sort): void => {
-    setSort(next)
-    restartFromFirstPage()
-  }
+  const total = listQuery.data?.pagination?.total
   return {
     sort,
-    changeSort,
+    upward,
+    /** An upward thread holds fewer comments than the list has: older ones wait above. */
+    hasOlder: upward && visible.length < (total ?? 0),
     visible,
     pagination: listQuery.data?.pagination,
     isFetching: listQuery.isFetching,

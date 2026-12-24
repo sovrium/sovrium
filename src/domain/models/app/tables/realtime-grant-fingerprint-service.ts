@@ -22,8 +22,9 @@
  *  - the roles each row a grant names gives the reader, which open on that
  *    row's changes the fields those roles read;
  *  - the row-level context the table's read rule is judged against — the
- *    caller's identity, role, unrestricted flag, and the record ids their
- *    `user_access` grants assign per scope table.
+ *    caller's identity, role, unrestricted flag, the record ids their
+ *    `user_access` grants assign per scope table, and the rows looked up for
+ *    the rule's `contains` and one-relationship-away conditions.
  *
  * Order carries no meaning in any of those sets, so they are sorted before
  * serialising: two resolutions of the same grant always produce the same
@@ -42,6 +43,11 @@ export interface GrantRowContext {
   readonly activeAssignment?: string | undefined
   /** The account's values a row rule reads (`$currentUser.attributes.<name>`), when it reads any. */
   readonly attributes?: Readonly<Record<string, unknown>> | undefined
+  /**
+   * The ids each looked-up condition of the read rule admits (`withLiveVerdicts`):
+   * a change is judged by them, so once they differ the connection is resolved anew.
+   */
+  readonly chainMatches?: ReadonlyMap<string, readonly unknown[]> | undefined
 }
 
 /** What one resolution of a subscriber's grant decided. */
@@ -60,6 +66,10 @@ export interface ResolvedGrant {
 const sorted = (values: readonly string[]): readonly string[] =>
   values.toSorted((a, b) => a.localeCompare(b, 'en'))
 
+/** Sets of ids by key, both sorted. */
+const idsByKey = (sets: ReadonlyMap<string, readonly unknown[]> | undefined): unknown =>
+  sorted([...(sets?.keys() ?? [])]).map((key) => [key, sorted((sets?.get(key) ?? []).map(String))])
+
 const rowContextShape = (context: GrantRowContext | undefined): unknown =>
   context === undefined
     ? 'none'
@@ -73,10 +83,8 @@ const rowContextShape = (context: GrantRowContext | undefined): unknown =>
           name,
           JSON.stringify(context.attributes?.[name]),
         ]),
-        assignments: sorted([...context.assignments.keys()]).map((scope) => [
-          scope,
-          sorted((context.assignments.get(scope) ?? []).map(String)),
-        ]),
+        assignments: idsByKey(context.assignments),
+        lookups: idsByKey(context.chainMatches),
       }
 
 const rowsShape = (rows: RowReadAdmission): unknown =>

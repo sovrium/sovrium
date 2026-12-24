@@ -51,6 +51,40 @@ const CommentsDisplaySchema = Schema.Literals(['thread', 'count']).annotate({
     "Which surface to draw: 'thread' (default, the full section) or 'count' (an inline total)",
 })
 
+/** A count's wording as one string, applied as written for every number. */
+const CountFormatTextSchema = Schema.String.annotate({
+  description:
+    'Count wording with a {count} placeholder, applied as written for every number, e.g. "{count} replies"',
+})
+
+/** One plural form of a count's wording. */
+const pluralFormWording = (form: string) =>
+  Schema.optional(
+    Schema.String.annotate({
+      description: `Wording for a number in the page language's "${form}" plural form, with a {count} placeholder; absent, "other" is used`,
+    })
+  )
+
+/**
+ * A count's wording per plural form of the page language. `other` is required
+ * and covers every form the map leaves out; the forms are the ones
+ * `Intl.PluralRules` names, so a language with more than two is covered too.
+ */
+const CountFormatFormsSchema = Schema.Struct({
+  zero: pluralFormWording('zero'),
+  one: pluralFormWording('one'),
+  two: pluralFormWording('two'),
+  few: pluralFormWording('few'),
+  many: pluralFormWording('many'),
+  other: Schema.String.annotate({
+    description:
+      'Wording for every number no other form covers, with a {count} placeholder, e.g. "{count} replies"',
+  }),
+}).annotate({
+  description:
+    'Count wording per plural form of the page language, e.g. { one: "{count} reply", other: "{count} replies" }; the page language\'s plural rule picks the form for each number, and "other" covers any form left out',
+})
+
 export const commentsFields = {
   ...coreFields,
   ...visibilityFields,
@@ -90,7 +124,7 @@ export const commentsFields = {
   emptyText: Schema.optional(
     Schema.String.annotate({
       description:
-        'Message displayed when there are no comments (default: "No comments yet" for display: thread, "0 comments" for display: count)',
+        'Message displayed when there are no comments (default: "No comments yet" for display: thread; for display: count, the count\'s own words for zero, "0 comments" in English)',
     })
   ),
   /**
@@ -155,8 +189,16 @@ export const commentsFields = {
    */
   display: Schema.optional(CommentsDisplaySchema),
   /**
-   * Count format, with an optional `{count}` placeholder. Default
-   * `"{count} comments"`.
+   * Count format, with an optional `{count}` placeholder. Default: the page
+   * language's words for the count, its plural rule choosing the singular for
+   * one ("1 comment", "2 comments").
+   *
+   * Two shapes. A string is applied as written for every number, as it always
+   * was. A map of plural forms (`{ one, other }`, plus `zero`, `two`, `few`,
+   * `many` for a language that has them) lets the page language's plural rule
+   * pick the author's form for each number, the way it picks the default words:
+   * the same shape as the engine's own words, rather than a second key whose
+   * meaning would depend on the first.
    *
    * Read only under `display: count` — a thread has no single number to format.
    * Left inert rather than refused on a thread, matching how `limit`, `sort`
@@ -165,9 +207,9 @@ export const commentsFields = {
    * per-branch refinement hook `buildComponentUnion` does not have.
    */
   format: Schema.optional(
-    Schema.String.annotate({
+    Schema.Union([CountFormatTextSchema, CountFormatFormsSchema]).annotate({
       description:
-        'Count format with a {count} placeholder, read under display: count (default: "{count} comments")',
+        "Count wording, read under display: count: a string with a {count} placeholder applied as written for every number, or a map of the page language's plural forms ({ one, other }, plus zero, two, few, many) whose form the plural rule picks for each number (default: the page language's words for the count, singular for one)",
     })
   ),
 } as const

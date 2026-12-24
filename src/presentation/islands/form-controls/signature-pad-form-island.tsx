@@ -17,7 +17,7 @@
  * Keyed apart from `signature-pad`, so the record pad pays nothing for it.
  */
 
-import { useEffect, useRef, useState, type ReactElement } from 'react'
+import { useEffect, useId, useRef, useState, type ReactElement } from 'react'
 import { computePartButtonClasses } from '@/presentation/design/button-variant-classes'
 import { clearCanvas, wireSignatureCanvas } from './signature-canvas'
 import { SignatureInput, type PadStrings } from './signature-pad-parts'
@@ -84,6 +84,7 @@ function WellActions(props: {
   readonly inked: boolean
   readonly onClear: () => void
   readonly onToggle: () => void
+  readonly toggleId: string
   readonly strings: PadStrings
 }): ReactElement {
   return (
@@ -102,6 +103,7 @@ function WellActions(props: {
       )}
       <button
         type="button"
+        id={props.toggleId}
         data-slot="button"
         data-size="sm"
         className={TOGGLE}
@@ -136,6 +138,7 @@ function useDrawnMark(
 export default function SignaturePadFormIsland(props: SignaturePadFormIslandProps): ReactElement {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const hostRef = useRef<HTMLDivElement | null>(null)
+  const toggleId = useId()
   const [inked, setInked] = useState(false)
   const [typed, setTyped] = useState(false)
   const [name, setName] = useState('')
@@ -160,12 +163,13 @@ export default function SignaturePadFormIsland(props: SignaturePadFormIslandProp
       className="flex flex-col gap-2"
     >
       <SignatureInput
-        {...{ typed, name, canvasRef }}
+        {...{ typed, name, canvasRef, toggleId }}
         setName={type}
         height={props.height}
         strings={props.uiStrings}
       />
       <WellActions
+        toggleId={toggleId}
         typed={typed}
         inked={inked}
         onClear={clear}

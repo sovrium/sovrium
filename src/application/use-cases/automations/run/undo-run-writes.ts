@@ -25,7 +25,11 @@ import { emitAuditEvent } from '@/application/use-cases/admin/audit-log-emit'
 import { announceRecordWrites } from '@/application/use-cases/tables/record-change-announcement'
 import { parseJsonText } from '@/domain/kernel/format/json-text'
 import { AUDIT_ACTIONS } from '@/domain/models/api/admin/audit-log/action-catalog'
-import { journalText } from './run-write-journal'
+import {
+  afterRestamp,
+  restampOf,
+  type RunWriteRestamp,
+} from '@/domain/models/app/automations/run-write-restamp-service'
 import type { AuditLogRepository } from '@/application/ports/repositories/admin/audit-log-repository'
 import type {
   RunWriteCascadeChild,
@@ -129,44 +133,15 @@ const valuesOf = (entry: RunWriteEntry): JournalledValues | undefined => {
 
 const LEFT: RunWriteUndoResult = { outcome: 'left', changes: [] }
 
-/**
- * A record whose update this pass undid while a trigger stamped it again: the
- * stamps the update replaced (what an older write of it left), and the ones
- * the record holds now.
- */
-interface Restamp {
-  readonly replaced: Readonly<Record<string, unknown>>
-  readonly now: Readonly<Record<string, unknown>>
-}
-
 const recordKey = (tableName: string, recordId: string): string => `${tableName}\u0000${recordId}`
-
-/**
- * What an older write of a restamped record is compared with: where it left
- * the stamp the undone update replaced, the stamp this pass left there.
- */
-const afterRestamp = (
-  after: Readonly<Record<string, unknown>>,
-  restamp: Restamp | undefined
-): Readonly<Record<string, unknown>> =>
-  restamp === undefined
-    ? after
-    : Object.fromEntries(
-        Object.entries(after).map(([column, value]) =>
-          Object.hasOwn(restamp.now, column) &&
-          journalText(value) === journalText(restamp.replaced[column])
-            ? [column, restamp.now[column]]
-            : [column, value]
-        )
-      )
 
 /** Undo one entry; a store failure (a record frozen by an approval, say) leaves it. */
 const undoEntry = (
   store: RunWriteJournalMethods,
   app: App,
-  entry: RunWriteEntry & { readonly recordId: string },
-  restamp: Restamp | undefined
-): Effect.Effect<RunWriteUndoResult & { readonly restampOf?: Restamp }> => {
+  entry: RunWriteEntry & { readonly runId: string; readonly recordId: string },
+  restamp: RunWriteRestamp | undefined
+): Effect.Effect<RunWriteUndoResult & { readonly restampOf?: RunWriteRestamp }> => {
   const journalled = valuesOf(entry)
   if (journalled === undefined) return Effect.succeed(LEFT)
   const values = { ...journalled, after: afterRestamp(journalled.after, restamp) }
@@ -174,6 +149,8 @@ const undoEntry = (
   return store
     .undoRecordWrite({
       entryId: entry.id,
+      runId: entry.runId,
+      seq: entry.seq,
       appId: app.name,
       tables: app.tables,
       tableName: entry.tableName,
@@ -192,78 +169,128 @@ const undoEntry = (
       Effect.map((result) =>
         result.restamped === undefined
           ? result
-          : {
-              ...result,
-              restampOf: {
-                now: result.restamped,
-                replaced: Object.fromEntries(
-                  Object.keys(result.restamped).map((column) => [
-                    column,
-                    journalled.before[column] ?? null,
-                  ])
-                ),
-              },
-            }
+          : { ...result, restampOf: restampOf(result.restamped, journalled.before) }
       )
     )
 }
 
-/** The pass so far: the tally, and the records it restamped. */
+/**
+ * The pass so far: the tally, and the records it restamped. The undo of a
+ * restamped update also rewrote the older entries of its record in the journal;
+ * the pass compares the entries it read before that with the same substitution.
+ */
 interface UndoPass {
   readonly tally: UndoTally
-  readonly restamps: ReadonlyMap<string, Restamp>
+  readonly restamps: ReadonlyMap<string, RunWriteRestamp>
 }
 
-/** Fold one entry's outcome into the tally. */
-const tallied = (tally: UndoTally, entry: LeftRecord, outcome: RunWriteUndoOutcome): UndoTally =>
-  outcome === 'undone'
+/** Fold one entry's outcome into the tally; an entry another undo took (`gone`) counts nothing. */
+const tallied = (tally: UndoTally, entry: LeftRecord, outcome: RunWriteUndoOutcome): UndoTally => {
+  if (outcome === 'gone') return tally
+  return outcome === 'undone'
     ? { ...tally, undone: tally.undone + 1 }
     : { ...tally, left: [...tally.left, entry] }
+}
 
-/**
- * Undo the run's journalled writes past `afterSeq` (all of them when absent),
- * newest first, then forget them. Each entry goes with its own undo, so an
- * undo interrupted and run again (the boot's sweep of interrupted runs) counts
- * only what it had not done. An entry whose write never answered its record's
- * id is forgotten without counting. Each record changed back is announced to
- * the app's live subscribers, as any write is.
- */
-export const undoRunWrites = (input: {
+/** What one pass undoes: the run's entries past `afterSeq`, through `store`. */
+interface UndoRange {
   readonly store: RunWriteJournalMethods
   readonly runId: string
   readonly app: App
   readonly afterSeq?: number
-}): Effect.Effect<UndoTally> =>
-  Effect.gen(function* () {
-    const { store, runId, afterSeq } = input
-    const range = { runId, ...(afterSeq === undefined ? {} : { afterSeq }) }
-    const entries = yield* store.listRunWrites(range).pipe(
+}
+
+/** The range's entries, newest first; `unreadable` when the journal cannot be read. */
+const listRange = (
+  range: UndoRange,
+  unreadable: readonly RunWriteEntry[]
+): Effect.Effect<readonly RunWriteEntry[]> =>
+  range.store
+    .listRunWrites({
+      runId: range.runId,
+      ...(range.afterSeq === undefined ? {} : { afterSeq: range.afterSeq }),
+    })
+    .pipe(
       Effect.tapCause((cause) =>
         Effect.logWarning('Automation run writes unreadable for undo', Cause.squash(cause))
       ),
-      // Unreadable, nothing can be undone: the run keeps its writes, as `keep` would.
-      Effect.orElseSucceed((): readonly RunWriteEntry[] => [])
+      Effect.orElseSucceed(() => unreadable)
     )
-    const pass = yield* announceRecordWrites(input.app)(
-      Effect.reduce(
-        entries,
-        (): UndoPass => ({ tally: NOTHING_UNDONE, restamps: new Map() }),
-        (acc: UndoPass, entry) => {
-          const { recordId } = entry
-          if (recordId === undefined) return Effect.succeed(acc)
-          const key = recordKey(entry.tableName, recordId)
-          return undoEntry(store, input.app, { ...entry, recordId }, acc.restamps.get(key)).pipe(
-            Effect.tap((result) => reportCommittedRows(result.changes)),
-            Effect.map((result): UndoPass => ({
-              tally: tallied(acc.tally, { tableName: entry.tableName, recordId }, result.outcome),
-              restamps:
-                result.restampOf === undefined
-                  ? acc.restamps
-                  : new Map([...acc.restamps, [key, result.restampOf]]),
-            }))
-          )
+
+const keyOf = (entry: RunWriteEntry): string | undefined =>
+  entry.recordId === undefined ? undefined : recordKey(entry.tableName, entry.recordId)
+
+/**
+ * What is left to undo once another undoer took `taken`: that undoer may have
+ * rewritten the older entries of the same record (`automation-run-write-restamp.ts`),
+ * so those are read again, and only when there are some. Unreadable, the
+ * entries read before are undone as they are, never dropped.
+ */
+const restAfterGone = (
+  range: UndoRange,
+  taken: RunWriteEntry,
+  rest: readonly RunWriteEntry[]
+): Effect.Effect<readonly RunWriteEntry[]> => {
+  const key = keyOf(taken)
+  if (!rest.some((older) => keyOf(older) === key)) return Effect.succeed(rest)
+  return Effect.map(listRange(range, rest), (fresh) =>
+    fresh === rest ? rest : fresh.filter((older) => older.seq < taken.seq)
+  )
+}
+
+/**
+ * Undo `entries` (newest first) one by one. An entry another undoer took
+ * (`gone`) means it may have rewritten the older entries of that record: those
+ * are read again before going on ({@link restAfterGone}), so they are compared
+ * with what it left. Each read keeps only entries older than the one taken, so
+ * two undoers finding each other's entries gone still end.
+ */
+const undoEntries = (
+  range: UndoRange,
+  entries: readonly RunWriteEntry[],
+  pass: UndoPass
+): Effect.Effect<UndoPass> =>
+  Effect.suspend(() => {
+    const [entry, ...rest] = entries
+    if (entry === undefined) return Effect.succeed(pass)
+    const { recordId } = entry
+    if (recordId === undefined) return undoEntries(range, rest, pass)
+    const key = recordKey(entry.tableName, recordId)
+    const target = { ...entry, runId: range.runId, recordId }
+    return undoEntry(range.store, range.app, target, pass.restamps.get(key)).pipe(
+      Effect.tap((result) => reportCommittedRows(result.changes)),
+      Effect.flatMap((result) => {
+        const next: UndoPass = {
+          tally: tallied(pass.tally, { tableName: entry.tableName, recordId }, result.outcome),
+          restamps:
+            result.restampOf === undefined
+              ? pass.restamps
+              : new Map([...pass.restamps, [key, result.restampOf]]),
         }
-      )
+        if (result.outcome !== 'gone') return undoEntries(range, rest, next)
+        return Effect.flatMap(restAfterGone(range, entry, rest), (older) =>
+          undoEntries(range, older, next)
+        )
+      })
+    )
+  })
+
+/**
+ * Undo the run's journalled writes past `afterSeq` (all of them when absent),
+ * newest first, then forget them. Each entry goes with its own undo, so an
+ * undo interrupted and run again (a later sweep) counts only what it had not
+ * done, and two undoers of one journal undo each write once. An entry whose
+ * write never answered its record's id is forgotten without counting. Each
+ * record changed back is announced to the app's live subscribers, as any write is.
+ */
+export const undoRunWrites = (input: UndoRange): Effect.Effect<UndoTally> =>
+  Effect.gen(function* () {
+    const { store, runId, afterSeq } = input
+    const range = { runId, ...(afterSeq === undefined ? {} : { afterSeq }) }
+    // Unreadable, nothing can be undone: the run keeps its writes, as `keep` would.
+    const entries = yield* listRange(input, [])
+    const pass = yield* announceRecordWrites(input.app)(
+      undoEntries(input, entries, { tally: NOTHING_UNDONE, restamps: new Map() })
     )
     const { tally } = pass
     yield* store.clearRunWrites(range).pipe(

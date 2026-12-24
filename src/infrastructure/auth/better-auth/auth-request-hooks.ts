@@ -36,6 +36,7 @@ import {
   applyCredentialLifecycleAfterHooks,
   credentialLifecycleOf,
 } from './credential-lifecycle-hooks'
+import { keepDesktopCookieForTheBrowserSession } from './desktop-session-reads'
 import { applyDisplayNameGuard } from './display-name-guard'
 import {
   applyDomainCaptureAfterHooks,
@@ -46,7 +47,7 @@ import {
 import { eventPublisherOf } from './hook-event-publisher'
 import { applyNetworkSignInGuard } from './network-sign-in-guard'
 import { applyOAuthConnectionAfterHooks } from './oauth-connection-hooks'
-import { applyOrganizationAdminGuard } from './organization-admin-guard'
+import { applyOrganizationAdminGuard, settleOrganizationRole } from './organization-admin-guard'
 import { applyRealtimeGrantAfterHooks, applyRealtimeGrantBeforeHooks } from './realtime-grant-hooks'
 import { recordDontRememberMeUse } from './session-use-record'
 import { applySsoOwnedDomainGuard } from './sso-owned-domain-guard'
@@ -324,8 +325,11 @@ const runAfterHooks = async (
   await applyCredentialLifecycleAfterHooks(ctx, credentials)
   // Under an idle timeout, a "don't remember me" session records its use too.
   await recordDontRememberMeUse(ctx, authConfig)
+  await keepDesktopCookieForTheBrowserSession(ctx) // a desktop session's cookie keeps no lifetime
   await applyAccountDeletionAfterHooks(ctx, policies)
   await applyAdminRoleAfterHooks(ctx, roleApp, policies)
+  // A demoted administrator stops being the organisation's owner.
+  await settleOrganizationRole(ctx, roleApp, hookContext?.database.client)
   await applyAdminUserActAfterHooks(ctx, policies)
   await applyOAuthConnectionAfterHooks(ctx, policies) // a ban or a password set ends AI clients' access
   // A changed grant closes live connections, after the role guards could undo it.

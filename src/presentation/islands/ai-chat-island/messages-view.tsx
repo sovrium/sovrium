@@ -27,7 +27,13 @@ import { ChatElicitationPart } from './chat-elicitation'
 import { isBlankAnswer } from './chat-stream-client'
 import { AnswerTrace } from './trace-parts'
 import { UsageMeter } from './usage-meter'
-import type { ChatElicitationAnswer, ChatLabels, ChatMessage, ChatStatus } from './types'
+import type {
+  AiChatIslandProps,
+  ChatElicitationAnswer,
+  ChatLabels,
+  ChatMessage,
+  ChatStatus,
+} from './types'
 import type { ReactElement } from 'react'
 
 /** A saved turn's Edit, Regenerate and pager, loaded with the first saved turn. */
@@ -62,6 +68,8 @@ interface MessagesViewProps {
   readonly showBranch: (branch: Promise<readonly ChatMessage[]>) => void
   /** Whether each answer ends with the tokens its turn used. */
   readonly showUsage: boolean
+  /** Who speaks: each turn's name, written above it when `shown`. */
+  readonly speakers: AiChatIslandProps['speakers']
 }
 
 /** What a turn needs beyond itself: the view's props, and whether a request is in flight. */
@@ -156,6 +164,30 @@ const SavedTurnFooter = ({
     </Suspense>
   )
 
+/**
+ * A turn's speaker: its name for assistive technology, and the name written
+ * above the turn when the chat shows names. The server resolved both words.
+ */
+const speakerOf = (
+  role: 'user' | 'assistant',
+  speakers: MessagesViewProps['speakers']
+): { readonly attributes: object; readonly header: ReactElement | undefined } => {
+  const name = role === 'user' ? speakers?.reader : speakers?.agent
+  if (name === undefined) return { attributes: {}, header: undefined }
+  return {
+    attributes: { role: 'group', 'aria-label': name },
+    header:
+      speakers?.shown === undefined ? undefined : (
+        <div
+          data-slot="message-header"
+          className={speakers.shown}
+        >
+          {name}
+        </div>
+      ),
+  }
+}
+
 /** One turn: a `message` whose surface is a bubble, with its files under it. */
 function Turn({
   message,
@@ -169,8 +201,10 @@ function Turn({
   const role = message.role === 'user' ? 'user' : 'assistant'
   const align = role === 'user' ? 'end' : 'start'
   const editing = useState(false)
+  const speaker = speakerOf(role, context.speakers)
   return (
     <div
+      {...speaker.attributes}
       data-slot="message"
       data-align={align}
       data-message-role={message.role}
@@ -183,6 +217,7 @@ function Turn({
         data-slot="message-content"
         className={computeMessageContentClasses()}
       >
+        {speaker.header}
         {role === 'assistant' && (
           <AnswerParts
             message={message}

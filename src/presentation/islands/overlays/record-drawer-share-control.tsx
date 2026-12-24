@@ -30,9 +30,13 @@ const ShareDialog = lazy(() => import('./record-drawer-share-dialog'))
 const BUTTON =
   'inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-[min(var(--radius-md),12px)] border border-border bg-background px-2.5 text-[0.8rem] font-medium whitespace-nowrap outline-none select-none hover:bg-muted hover:text-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:border-input dark:bg-input/30 dark:hover:bg-input/50'
 
-async function probeShares(table: string, recordId: string): Promise<ShareList | null> {
+async function probeShares(
+  table: string,
+  recordId: string,
+  signal: AbortSignal
+): Promise<ShareList | null> {
   const path = `/api/tables/${encodeURIComponent(table)}/records/${encodeURIComponent(recordId)}/shares`
-  const res = await readAddress(path)
+  const res = await readAddress(path, { signal })
   return res.ok ? ((await res.json()) as ShareList) : null
 }
 
@@ -56,7 +60,7 @@ export function ShareControl(props: ShareControlProps): ReactElement | null {
     queryKey: ['sovrium', 'record-shares', table, recordId],
     // A record's shares are no table's rows: the Share dialog refreshes them itself.
     meta: { reads: [], class: 'derived' },
-    queryFn: () => probeShares(table, recordId),
+    queryFn: ({ signal }) => probeShares(table, recordId, signal),
     enabled: dialog !== undefined,
   })
   const close = useCallback(() => {

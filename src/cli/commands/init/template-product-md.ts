@@ -20,8 +20,8 @@
  * folder has none, and never replaces one.
  */
 
-import { renderGlanceBullet } from './template-claude-md'
-import type { TemplateManifest } from './template-manifest'
+import { migrateSection } from './template-migrate-section'
+import type { TemplateManifest, TemplateSection } from './template-manifest'
 
 /** What a PRODUCT.md is drawn from. */
 export interface ProductMdInput {
@@ -39,7 +39,33 @@ export interface ProductMdInput {
   readonly pronoun?: string
   /** Whether the config declares `design.logo`. */
   readonly hasLogo?: boolean
+  /**
+   * The business brief `sovrium init` writes, rather than the design agent's
+   * record the export writes: the neutral marker in place of the schema
+   * comment, and a template's own prose under its own headings. `demo` is
+   * false under `init --no-demo`, which leaves the demo line out.
+   */
+  readonly brief?: { readonly demo: boolean }
 }
+
+/** The marker the business brief opens with, after its `# Product` heading. */
+export const PRODUCT_BRIEF_MARKER = '<!-- sovrium:product-brief 1 -->'
+
+/** The design agent's schema comment the export's PRODUCT.md opens with. */
+const PRODUCT_SCHEMA_COMMENT = '<!-- impeccable:product-schema 1 -->'
+
+/** The heading of a template's glance close in the business brief. */
+export const GLANCE_HEADING = 'This app at a glance'
+
+/** The heading of a template's notes for the AI working on it. */
+export const ASSISTANT_HEADING = 'Working on this app with an AI assistant'
+
+/** Render one glance bullet: `- ` on its first line, two spaces on each continuation. */
+export const renderGlanceBullet = (bullet: string): string =>
+  `${bullet
+    .split('\n')
+    .map((line, index) => (index === 0 ? `- ${line}` : `  ${line}`))
+    .join('\n')}\n`
 
 /** One section: `## <heading>`, a blank line, the body, a blank line. */
 const section = (heading: string, body: string): string => `## ${heading}\n\n${body}\n`
@@ -63,10 +89,17 @@ const usersOf = (input: ProductMdInput): string => {
     : `Not recorded yet. Write who uses ${input.appName} and the job they come to do; nothing here is inferred from the configuration.`
 }
 
+/** The glance bullets, with the demo line when the business brief keeps the demo. */
+const glanceOf = (input: ProductMdInput): readonly string[] => {
+  const glance = input.manifest?.glance ?? []
+  const demo = input.brief?.demo === true ? input.manifest?.demo?.glance : undefined
+  return demo === undefined ? glance : [...glance, demo]
+}
+
 /** What it does: the template's glance bullets, then the one constraint every app shares. */
 const capabilitiesOf = (input: ProductMdInput): string => {
   const shared = `Every page, table and automation of ${input.appName} is declared in its configuration and run by the Sovrium binary; there is no application code to change.`
-  const glance = input.manifest?.glance ?? []
+  const glance = glanceOf(input)
   return glance.length > 0 ? `${glance.map(renderGlanceBullet).join('')}\n${shared}` : shared
 }
 
@@ -78,10 +111,27 @@ const brandOf = (input: ProductMdInput): string =>
     ...(input.hasLogo === true ? ['Its logo is declared under `design.logo`.'] : []),
   ].join(' ')
 
-/** The PRODUCT.md text. */
+/**
+ * A template's own prose, carried by the business brief only: its glance
+ * close, its extra sections, its "Coming from <tool>" steps and its notes for
+ * the AI working on it, each under its own heading.
+ */
+const templateSectionsOf = (input: ProductMdInput): readonly TemplateSection[] => {
+  const { manifest } = input
+  if (input.brief === undefined || manifest === undefined) return []
+  const migrate = migrateSection(manifest)
+  return [
+    { heading: GLANCE_HEADING, body: manifest.glanceClose },
+    ...(manifest.sections ?? []),
+    ...(migrate === undefined ? [] : [migrate]),
+    { heading: ASSISTANT_HEADING, body: manifest.assistant },
+  ]
+}
+
+/** The PRODUCT.md text: the export's record, or with `brief` the business brief `init` writes. */
 export const renderProductMd = (input: ProductMdInput): string =>
   [
-    '# Product\n\n<!-- impeccable:product-schema 1 -->\n',
+    `# Product\n\n${input.brief === undefined ? PRODUCT_SCHEMA_COMMENT : PRODUCT_BRIEF_MARKER}\n`,
     section('Platform', 'web'),
     section(
       'Stack',
@@ -95,6 +145,7 @@ export const renderProductMd = (input: ProductMdInput): string =>
       'Evidence on Hand',
       'Not recorded yet. Record real content, data and assets with their paths; do not invent customers, testimonials, figures or claims.'
     ),
+    ...templateSectionsOf(input).map(({ heading, body }) => section(heading, body.trim())),
   ]
     .join('\n')
     .replace(/\n+$/, '\n')

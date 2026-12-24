@@ -9,7 +9,7 @@
  * The fields of a submission's body, whatever its encoding.
  *
  * A JSON body (programmatic clients, the inline runtime) is read as JSON; a
- * multipart one is read as it arrives (`streamed-form-body.ts`), its files
+ * multipart one is read as it arrives (`streamed-multipart-body.ts`), its files
  * spooled to disk and counted against their field's cap; any other body (a
  * native `<form action>` post, urlencoded) through Hono's `parseBody`. The
  * encodings are exclusive at the wire level, so the `Content-Type` header
@@ -36,24 +36,27 @@
  * {@link readSubmissionBody}.
  */
 
-import { readStorageRoom } from '@/application/use-cases/buckets/bucket-file-programs'
+import {
+  quotaVerdictOf,
+  readStorageRoom,
+} from '@/application/use-cases/buckets/bucket-file-programs'
 import { uploadReceivers } from '@/application/use-cases/buckets/upload-receiving'
-import { withoutIdempotencyField } from '@/presentation/api/runtime/idempotency'
+import { withoutIdempotencyField } from '@/presentation/api/runtime/idempotency-key'
 import { multipartBoundaryOf } from '@/presentation/api/runtime/multipart-stream'
 import { requestEnv } from '@/presentation/api/runtime/request-env'
 import { runOnRequest } from '@/presentation/api/runtime/run-effect'
+import { readMultipartFormBody } from '@/presentation/api/runtime/streamed-multipart-body'
 import { fileCapOf, fileTooLargeRefusal } from './file-upload-admission'
 import { resolveFormBucket } from './file-upload-handler'
-import { readMultipartFormBody } from './streamed-form-body'
 import {
   respondRefusedFile,
   respondUnreadableBody,
   respondUploadsInProgress,
 } from './submission-upload-responses'
-import type { FormBodyRead } from './streamed-form-body'
 import type { StorageRoom } from '@/application/use-cases/buckets/bucket-file-programs'
 import type { App } from '@/domain/models/app'
 import type { Form } from '@/domain/models/app/forms'
+import type { FormBodyRead } from '@/presentation/api/runtime/streamed-multipart-body'
 import type { Context } from 'hono'
 
 /**
@@ -109,7 +112,8 @@ const readSubmissionFields = async (
     const receivers = await runOnRequest(c, uploadReceivers)
     // Never a failure: the program only reads two services of the request's runtime.
     if (receivers._tag === 'Failure') return { kind: 'unreadable' }
-    const read = await readMultipartFormBody(c, capOf, receivers.success, room)
+    const exceedsQuota = (bytes: number) => quotaVerdictOf(room, bytes).kind === 'exceeded'
+    const read = await readMultipartFormBody(c, capOf, receivers.success, { exceedsQuota })
     return read.kind === 'read' ? { kind: 'read', fields: normalisedFields(read.fields) } : read
   }
   // `parseBody({ all: true })` collects repeated keys into arrays: the inline-create

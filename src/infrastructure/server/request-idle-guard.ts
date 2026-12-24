@@ -53,10 +53,10 @@
  * API's `sanitizeError`: the listener sits below the HTTP layer (infrastructure cannot import presentation), and the
  * body is a fixed sentence that carries nothing of the handler or its error, so
  * there is nothing to sanitise. Its shape is the API error envelope, as the
- * degraded listener's is.
+ * degraded listener's is; a page load gets the admission line's busy page.
  */
 
-import { logWarning } from '@/infrastructure/logging/logger'
+import { logError, logWarning } from '@/infrastructure/logging/logger'
 import { reportRequestFailure } from '@/infrastructure/logging/request-failure-report'
 import { watchRequestBody, type BodyEnd } from '@/infrastructure/server/request-body-watch'
 import {
@@ -84,10 +84,23 @@ import type { GuardedHandoff } from '@/infrastructure/server/request-phase-owner
 
 export type { IdleGuard, IdleGuardDeps } from '@/infrastructure/server/request-guard-run'
 
+/**
+ * Run one of the guard's timers. Nothing a timer's callback fails with goes
+ * further than this: it is logged with its cause, and the request is still
+ * closed by Bun's backstop.
+ */
+const runTimer = (fire: () => void): void => {
+  try {
+    fire()
+  } catch (cause) {
+    logError('[server] the idle guard failed while cutting a request', cause)
+  }
+}
+
 const liveDeps: IdleGuardDeps = {
   now: Date.now,
   schedule: (fire, ms) => {
-    const timer = setTimeout(fire, ms)
+    const timer = setTimeout(() => runTimer(fire), ms)
     return () => clearTimeout(timer)
   },
   log: logWarning,
@@ -117,6 +130,27 @@ const decide = (run: GuardRun, how: 'settled' | 'closed' = 'settled'): boolean =
 }
 
 /**
+ * The `503` a cut answers. An answer that cannot be built is logged with its
+ * cause, and the request is answered a plain `503` that closes the connection
+ * instead.
+ */
+const cutAnswerOf = (run: GuardRun): Response => {
+  try {
+    return idleCutResponse(run.guardSeconds, run.request, run.speaker)
+  } catch (cause) {
+    logError('[server] the idle guard could not build its answer; answered a plain 503', cause)
+    return new Response('Service Unavailable', {
+      status: 503,
+      headers: {
+        'Retry-After': String(idleGuardTimings(run.guardSeconds).retryAfterSeconds),
+        'Content-Type': 'text/plain; charset=UTF-8',
+        Connection: 'close',
+      },
+    })
+  }
+}
+
+/**
  * The guard answers in the handler's place: one line, one report, the `503`.
  * `bodyCeilingMs` is set when the body ceiling fired rather than the guard.
  */
@@ -128,7 +162,7 @@ const cutRun = (run: GuardRun, answered: number | undefined, bodyCeilingMs?: num
   deps.log(idleCutMessage({ method, path, elapsedMs, guardSeconds, answered, bodyCeilingMs }))
   deps.report(request, idleCutError(method, path, guardSeconds, bodyCeilingMs))
   run.cut.abort()
-  run.state.answer(idleCutResponse(guardSeconds))
+  run.state.answer(cutAnswerOf(run))
   void run.state.pending?.then(discard, () => undefined)
 }
 
@@ -212,6 +246,7 @@ const startGuardRun = (request: Request, guard: IdleGuard, deps: IdleGuardDeps):
     cut: new AbortController(),
     startedAt,
     bodyCeilingMs: owned?.phase === 'body' ? undefined : guard.bodyCeilingMs,
+    speaker: guard.speaker,
     deps,
     state: {
       body: 'none',
@@ -282,6 +317,7 @@ const handoffOf = (run: GuardRun): GuardedHandoff => {
     },
     cutSignal: run.cut.signal,
     claimApiDeadline: () => claimApiDeadline(run),
+    arrivedAt: run.startedAt,
   }
 }
 

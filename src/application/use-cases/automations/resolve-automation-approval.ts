@@ -68,7 +68,6 @@ import { isBrowserConfirmation, settleBrowserConfirmation } from './browser-conf
 import { resolveHeldBurst } from './held-burst-approval'
 import { recordDecision, resumeApproval } from './resume-approval'
 import { dropEndedTargetHistory } from './run/run-history-drop'
-import { forgetRunWrites } from './run/run-write-journal'
 import type { ActionHandler, ActionKey } from './action-handlers'
 import type { ApprovalRunTarget, ApprovalRunTargetError } from './approval-run-target'
 import type {
@@ -324,9 +323,9 @@ export const applyApprovalOutcome = (
     if (decision === 'rejected' && approvalStep.onReject !== 'continue') {
       yield* recordDecision(target, runId, output)
       // Terminate: the row is rejected; mark the paused run rejected. No
-      // re-run — the downstream actions never execute.
-      yield* runRepo.updateStatus({ id: runId, status: 'rejected' })
-      yield* forgetRunWrites(runRepo, runId)
+      // re-run — the downstream actions never execute. Its writes stay: what it
+      // kept to undo them goes with its end, in one write.
+      yield* runRepo.updateStatus({ id: runId, status: 'rejected', forgetWrites: {} })
       yield* dropEndedTargetHistory(target, 'rejected', runId)
       return { decision, runId, approvalId } as const
     }

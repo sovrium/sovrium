@@ -5,11 +5,15 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { messageOf, sleep, StepError, withDeadline } from './browser-cdp'
+import { messageOf, sleep, StepError } from './browser-cdp'
 import { describeAddressRefusal } from './browser-host-guard'
-import { pageCall } from './browser-page-inputs-runtime'
+import { comparesWords, matchesThroughSecrets } from './browser-model-locator'
+import { readOnAllowedPage } from './browser-page-address'
+import { documentStamp, evaluate, POLL_MS, pollUntil } from './browser-page-evaluate'
+import { pageCall, pageCallOf } from './browser-page-inputs-runtime'
+import { forgetPageSecrets, type PageState } from './browser-page-state'
+import { holdsTopDocumentSend } from './browser-send-gate'
 import type { PageMatch, PageQuery } from './browser-page-runtime'
-import type { PageState } from './browser-page-state'
 import type { BrowserLocator } from '@/application/ports/services/browser-driver'
 
 /**
@@ -17,22 +21,134 @@ import type { BrowserLocator } from '@/application/ports/services/browser-driver
  * of every step. Each wait is bounded by the step's own timeout.
  */
 
-/** How often a wait looks again. */
-const POLL_MS = 100
-
-/** One page-side evaluation may take at most this long. */
-const EVALUATE_MS = 5000
-
-/** Run a page-side expression, bounded. A page that is navigating answers `undefined`. */
-export const evaluate = async <T>(state: PageState, expression: string): Promise<T | undefined> => {
-  if (state.closed) throw new StepError('browser_closed', 'the browser was closed')
-  try {
-    return await withDeadline(state.view.evaluate<T>(expression), EVALUATE_MS, 'the page')
-  } catch (error) {
-    if (state.closed) throw new StepError('browser_closed', 'the browser was closed')
-    if (error instanceof StepError) throw error
-    return undefined
+/**
+ * The secrets typed on the document the page shows now, or `undefined` when
+ * the page does not answer. The page is asked for its stamp (a fresh one if
+ * it has none): another stamp than the one the secrets were typed under means
+ * another document, so they are forgotten before the page is handed any.
+ */
+export const typedSecretsOfDocument = async (
+  state: PageState
+): Promise<readonly string[] | undefined> => {
+  const stamp = await documentStamp(state)
+  if (stamp === undefined) return undefined
+  if (stamp !== state.secretsDocument) {
+    // A page with no stamp yet is the one its memory was given to (secrets carried
+    // onto it, or nothing yet); any other stamp is another document.
+    if (state.secretsDocument !== undefined) forgetPageSecrets(state)
+    state.secretsDocument = stamp
   }
+  return state.typedSecrets
+}
+
+/**
+ * The secrets to hand the page for one search, `undefined` when it does not
+ * answer. The page's stamp is read and compared here first, so a document
+ * whose own script answers in place of the page script is handed no value
+ * unless it shows the stamp drawn for the document they were typed on; the
+ * call that searches checks the stamp once more, in the page, for a document
+ * that changed in between.
+ */
+export const secretsOfThisDocument = async (
+  state: PageState
+): Promise<readonly string[] | undefined> => {
+  const carriedHere =
+    state.carriedSecrets.length > 0 &&
+    state.carriedFrom !== undefined &&
+    (await committedOrigin(state)) === state.carriedFrom
+  const handed = (): readonly string[] =>
+    carriedHere ? rememberedSecrets(state) : state.typedSecrets
+  if (handed().length === 0) return []
+  return (await typedSecretsOfDocument(state)) === undefined ? undefined : handed()
+}
+
+/**
+ * The origin of the top document as the browser committed it (Chrome's frame
+ * tree), or `undefined` when it cannot say: never the address a request asked
+ * for, which may not have committed, nor what the page answers.
+ */
+export const committedOrigin = async (state: PageState): Promise<string | undefined> => {
+  if (state.send === undefined) return undefined
+  // Not a swallow: an origin that cannot be read hands the page script nothing carried.
+  const tree = await state
+    .send<{ frameTree?: { frame?: { securityOrigin?: unknown } } }>('Page.getFrameTree')
+    .catch(() => undefined)
+  const origin = tree?.frameTree?.frame?.securityOrigin
+  return typeof origin === 'string' ? origin : undefined
+}
+
+/**
+ * The plain texts the engine typed on the document the secrets were typed on,
+ * each still the reader's own while a field holds it exactly; none for
+ * another document.
+ */
+export const ownTextsOf = (state: PageState): readonly string[] =>
+  state.ownDocument !== undefined && state.ownDocument === state.secretsDocument
+    ? state.ownTexts
+    : []
+
+/** Every secret remembered for the page, typed on it or carried onto it: what the engine hides. */
+export const rememberedSecrets = (state: PageState): readonly string[] =>
+  state.carriedSecrets.length === 0
+    ? state.typedSecrets
+    : [...new Set([...state.typedSecrets, ...state.carriedSecrets])]
+
+/**
+ * Play `act` as an input of the engine: a navigation it requests carries the
+ * page's secrets. What it requested is dropped once it settled, unless a
+ * person still holds the send that navigates (the release carries it).
+ */
+export const asEngineInput = async <A>(state: PageState, act: () => Promise<A>): Promise<A> => {
+  await assertNotSealedEntry(state)
+  state.inputInFlight = true
+  try {
+    return await act()
+  } finally {
+    state.inputInFlight = false
+    if (!state.gate.held.some((send) => send.topDocument)) state.pendingCarry = undefined
+  }
+}
+
+/** The id of the history entry the top frame shows (Chrome's), `undefined` when it cannot say. */
+export const currentEntryId = async (state: PageState): Promise<number | undefined> => {
+  if (state.send === undefined) return undefined
+  // Not a swallow: an entry that cannot be read is answered as unknown, and each caller decides.
+  const history = await state
+    .send<{
+      currentIndex?: unknown
+      entries?: readonly { readonly id?: unknown }[]
+    }>('Page.getNavigationHistory')
+    .catch(() => undefined)
+  const index = history?.currentIndex
+  const id = typeof index === 'number' ? history?.entries?.[index]?.id : undefined
+  return typeof id === 'number' ? id : undefined
+}
+
+/**
+ * Refuse to read or act on a document an agent typed a secret into, shown
+ * again by going back in history once it was left: the seal holds
+ * for the whole run. A history entry that cannot be read is refused too.
+ */
+export const assertNotSealedEntry = async (state: PageState): Promise<void> => {
+  if (state.sealedEntries.length === 0 || state.seal === 'open') return
+  const entry = await currentEntryId(state)
+  if (entry !== undefined && !state.sealedEntries.includes(entry)) return
+  throw new StepError(
+    'step_failed',
+    'the page shown is one a credential was typed into, shown again by going back in history: it is not read nor acted on; open another address'
+  )
+}
+
+/**
+ * Refuse to act on an element a typing turn kept once the top document
+ * changed since: it would be another document's, which no check saw.
+ */
+export const assertPinnedDocument = (state: PageState): void => {
+  if (state.pinnedDocument === state.documents) return
+  throw new StepError(
+    'step_failed',
+    'the page changed after the elements of this turn were found, so they were not acted on'
+  )
 }
 
 /** The locator as a person reads it: `the button "Submit"`, `the field labelled "Email"`. */
@@ -50,9 +166,63 @@ export const describeLocator = (locator: BrowserLocator): string => {
   return `the element matching the selector "${locator.selector ?? ''}"${nth}`
 }
 
+/** How one search is made: the time the wait has left, and the kept element it is for, if any. */
+interface SearchOptions {
+  readonly leftMs: number
+  readonly pinned: number | undefined
+}
+
 /** What the page reports for one locator, `undefined` while it cannot answer. */
-const resolveOnce = (state: PageState, query: PageQuery): Promise<PageMatch | undefined> =>
-  evaluate<PageMatch>(state, pageCall('resolve', query))
+const resolveOnce = (
+  state: PageState,
+  query: PageQuery,
+  { leftMs, pinned }: SearchOptions
+): Promise<PageMatch | undefined> => {
+  // An element a typing turn kept is acted on as it was found, never searched for again.
+  if (pinned !== undefined) {
+    assertPinnedDocument(state)
+    return readOnAllowedPage<PageMatch>(
+      state,
+      pageCallOf('usePin', pinned, query.includeHidden === true),
+      leftMs
+    )
+  }
+  const secrets = rememberedSecrets(state)
+  // A session with a submission gate is an agent's: a model wrote every locator played on it.
+  return state.gate.policy !== undefined && secrets.length > 0 && comparesWords(query)
+    ? resolveAsRead(state, leftMs, query, secrets)
+    : readOnAllowedPage<PageMatch>(state, pageCallOf('resolve', query), leftMs)
+}
+
+/**
+ * Resolve a model's locator against the page as the model reads it: the page
+ * reports the texts of every element its words were compared with, and those
+ * holding the words only through a remembered secret are vetoed by a second
+ * resolve, before the page decides the innermost element, whether to search
+ * inside components, the count and `nth`. A page that changed those texts in
+ * between answers nothing this time (the wait polls again).
+ */
+const resolveAsRead = async (
+  state: PageState,
+  leftMs: number,
+  query: PageQuery,
+  secrets: readonly string[]
+): Promise<PageMatch | undefined> => {
+  const first = await readOnAllowedPage<PageMatch>(
+    state,
+    pageCallOf('resolve', { ...query, report: true }),
+    leftMs
+  )
+  if (first?.texts === undefined) return undefined
+  const veto = matchesThroughSecrets(query, first.texts, secrets)
+  if (veto.length === 0) return first
+  const second = await readOnAllowedPage<PageMatch>(
+    state,
+    pageCallOf('resolve', { ...query, report: true, veto }),
+    leftMs
+  )
+  return JSON.stringify(second?.texts) === JSON.stringify(first.texts) ? second : undefined
+}
 
 /** Why the element was not usable once the wait ran out. */
 const notFound = (locator: BrowserLocator, last: PageMatch | undefined, timeoutMs: number) => {
@@ -87,20 +257,24 @@ const usable = (match: PageMatch, needUncovered: boolean): boolean =>
 /**
  * Wait for exactly one element (or the `nth`) to match, and answer it. More
  * than one match without `nth` fails at once, naming how many matched: the
- * step never guesses.
+ * step never guesses. On WebKit the page is held to `allowedHosts` at every
+ * look, and the locator goes only to a page standing on it.
  */
 export const findOne = async (
   state: PageState,
   locator: BrowserLocator,
   options: { readonly timeoutMs: number; readonly uncovered?: boolean; readonly hidden?: boolean }
 ): Promise<PageMatch & { readonly point: NonNullable<PageMatch['point']> }> => {
+  await assertNotSealedEntry(state)
   const deadline = Date.now() + options.timeoutMs
+  const { pinned, ...words } = locator
   const query: PageQuery = {
-    ...locator,
+    ...words,
     ...(options.hidden === true ? { includeHidden: true } : {}),
   }
   const attempt = async (last: PageMatch | undefined): Promise<PageMatch> => {
-    const match = (await resolveOnce(state, query)) ?? last
+    const leftMs = Math.max(deadline - Date.now(), 0)
+    const match = (await resolveOnce(state, query, { leftMs, pinned })) ?? last
     if (match !== undefined && match.count > 1 && locator.nth === undefined) {
       throw new StepError(
         'step_failed',
@@ -116,24 +290,23 @@ export const findOne = async (
   return found as PageMatch & { readonly point: NonNullable<PageMatch['point']> }
 }
 
-/** Poll `check` until it answers `true` or `timeoutMs` passes; answers whether it did. */
-export const pollUntil = async (
-  check: () => Promise<boolean>,
-  timeoutMs: number
-): Promise<boolean> => {
-  const deadline = Date.now() + timeoutMs
-  const attempt = async (): Promise<boolean> => {
-    if (await check()) return true
-    if (Date.now() >= deadline) return false
-    await sleep(POLL_MS)
-    return attempt()
+/**
+ * The address of the top document, read from the page (`view.url` names the
+ * last frame on Chrome, so a frame of the page can set it). While a top-frame
+ * send is held the page answers no script: the read fails at once, as it would
+ * after the evaluation deadline, and the caller keeps the last address it knew.
+ */
+export const currentHref = async (state: PageState): Promise<string> => {
+  if (holdsTopDocumentSend(state.gate)) {
+    throw new StepError(
+      'step_failed',
+      'the page is waiting on a held submission and cannot say its address'
+    )
   }
-  return attempt()
+  // A page answering in place of the page script may answer anything: only a text is an address.
+  const href = await evaluate<unknown>(state, pageCall('href'))
+  return typeof href === 'string' ? href : state.view.url
 }
-
-/** The address of the top document, read from the page (`view.url` names the last frame on Chrome). */
-export const currentHref = async (state: PageState): Promise<string> =>
-  (await evaluate<string>(state, pageCall('href'))) ?? state.view.url
 
 /**
  * Wait until the page has finished what the last input started: no top-frame

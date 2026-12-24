@@ -8,14 +8,14 @@
 </p>
 
 <p align="center">
-  <strong>Describe your tables, pages, permissions and automations in one file. Sovrium runs the application, on your own infrastructure.</strong><br />
-  Database, REST API, sign-in, pages, forms, automations, AI agents and an operator
-  console, interpreted from YAML, JSON or TypeScript by a single binary you run
-  wherever you like.
+  <strong>Describe your business to an AI. Get the app your team works in, and keep it.</strong><br />
+  Sovrium is a free desktop app: you tell an AI how your work goes, and it builds and
+  changes a real app beside the conversation, on your own computer. The app is one
+  ordinary file that belongs to you, runs anywhere, and needs no AI to run.
 </p>
 
 <p align="center">
-  In beta: it runs today, and it is still changing. <a href="https://sovrium.com/en/changelog">See the changelog</a>.
+  In beta: it runs today, and it is still changing. <a href="#what-is-not-there-yet">What is not there yet</a>.
 </p>
 
 <p align="center">
@@ -26,9 +26,8 @@
 
 <p align="center">
   <a href="https://sovrium.com/download">Download</a> &middot;
-  <a href="#quick-start">Run your first app</a> &middot;
-  <a href="https://sovrium.com/en/diagnostic">Run the diagnostic with your AI</a> &middot;
-  <a href="https://sovrium.com/apps">Open an app</a> &middot;
+  <a href="#how-it-works">How it works</a> &middot;
+  <a href="#for-developers-the-file-underneath">For developers</a> &middot;
   <a href="https://sovrium.com/docs">Docs</a> &middot;
   <a href="https://sovrium.com/en/changelog">Changelog</a> &middot;
   <a href="https://github.com/sovrium/sovrium/issues">Issues</a>
@@ -36,7 +35,253 @@
 
 ---
 
-## See it in ten seconds
+## Table of contents
+
+- [How it works](#how-it-works)
+- [Safe with any AI](#safe-with-any-ai)
+- [Why the app stays yours](#why-the-app-stays-yours)
+- [What is not there yet](#what-is-not-there-yet)
+- [Install](#install)
+- [What an app can do](#what-an-app-can-do)
+- [Templates](#templates)
+- [For developers: the file underneath](#for-developers-the-file-underneath)
+- [CLI reference](#cli-reference)
+- [Use your own AI tool](#use-your-own-ai-tool)
+- [Deploy](#deploy)
+- [Free and paid](#free-and-paid)
+- [How this is built and tested](#how-this-is-built-and-tested)
+- [Documentation](#documentation)
+- [Status](#status)
+- [Contributing](#contributing)
+- [Security](#security)
+- [License](#license)
+
+---
+
+## How it works
+
+The Sovrium app opens one window per app: the conversation on the left, your app on the
+right, running for real on your computer.
+
+**1. Start from where you are.** Three ways in:
+
+- **From a tool you use today.** Sovrium lists the tools it reads and says what comes
+  across from each. Your records come with you, and at the end it tells you what came
+  across, what stayed behind, and why.
+- **From a ready-made app**, chosen by what you need. Its records are labelled as samples.
+- **From a description.** A blank app opens, and the conversation builds it.
+
+**2. Choose the AI that builds with you.** The same choice holds for all your apps, and
+you can change it later:
+
+- **With your own account**: a key you already have with Anthropic, OpenAI, Mistral,
+  Google, or any service that speaks the OpenAI protocol. It works best to build a whole
+  app. The key is kept on your computer.
+- **On this computer**: a local open model, through [Ollama](https://ollama.com), which
+  the app helps you set up. It is private and safe, and best for small changes. The app
+  proposes a model that suits your computer's memory and shows its licence; under 16 GB it
+  proposes none, and on Windows it offers none yet.
+- **Sovrium Cloud AI**: an AI with no key to bring. It is not available yet; the app
+  shows its waiting list.
+
+**3. Ask for what you want, in your own words.** "Add a due date to invoices." "Only
+managers can see salaries." The AI shows each step in plain words and asks one question
+at a time, with likely answers to pick from. Sovrium's engine does the exact work: it
+checks the change, writes it, and the app on the right shows the new version.
+
+- **Each change gets a card** with **Show me**, which opens the page where you can see
+  it, and **Undo**.
+- **Nothing is lost by surprise.** A change that would delete or alter records, or show
+  them to anyone, first opens a card that counts what is at stake, and nothing is written
+  before you say yes.
+- **History** lists every change in your business words, and you can go back to any
+  checkpoint. **Context** shows the words and rules of your business the AI has learned.
+- **Stop** works at any moment and tells you what was done.
+
+**4. Use it every day.** The app runs on your computer with your real data. Several apps
+can be open at once, one window each.
+
+**5. Put it online, when you are ready.** In the app's settings, **Put online** opens the
+Sovrium Cloud waiting list. Hosting it yourself is free: the same app runs on your own
+server (see [Deploy](#deploy)).
+
+The person using the app never sees a file, an option name or YAML. They are there for
+anyone who wants them: see [For developers](#for-developers-the-file-underneath).
+
+---
+
+## Safe with any AI
+
+In the Sovrium app, whichever AI you choose, nothing that would lose, open or send out your
+data is written without your yes. The AI does not write your app's file. It picks from a
+list of typed operations named in business terms (add a kind of thing, add a detail, say
+who can see what, add a page, add an automation, add a figure or a chart, remember a rule),
+and Sovrium's engine resolves the names, writes the file and checks the result.
+
+You can also connect another AI tool to your app. When one of its changes is held for your
+yes, nothing is written until you allow it in the Sovrium app.
+
+How much an AI can build depends on the one you choose. Capable models, measured on
+Mistral Medium 3.5, build an app end to end. A local open model on a 16 GB computer is
+private and safe, and best for small changes; the app shows its measured score before you
+choose it.
+
+---
+
+## Why the app stays yours
+
+Underneath, your whole app (its tables, pages, sign-in, permissions and automations) is
+described in one ordinary file in a folder on your computer. Every change the AI makes is
+a change to that file.
+
+- **You can take it anywhere.** The same file runs unchanged under the `sovrium` command,
+  in Docker, or on your own server.
+- **Any AI can read it**, and so can a developer, and it can be kept in version control.
+- **A running app needs no AI at all.** If you stop using an AI tomorrow, your app keeps
+  working.
+- **It does not depend on us.** The engine is free and runs on your own machine. If the
+  company behind Sovrium stopped, every app would keep running.
+
+Your data stays where the app runs. With a local model, your business words stay on your
+computer too; with your own account, what you send goes to the provider you chose.
+
+---
+
+## What is not there yet
+
+Said plainly, so you know what you are getting:
+
+- **Sovrium's own model runtime is being built.** Today, an AI on your computer runs
+  through Ollama, which the app guides you to install.
+- **Sovrium Cloud is a waiting list.** Putting an app online on Sovrium's machines,
+  Sovrium Cloud AI, and editing a hosted app are not open yet.
+- **The desktop app is tested by hand on macOS only.** On Windows and Linux, each release
+  passes an automated start-up check; checks by hand are still owed.
+- **A local model does not build a whole app yet.** It handles small changes; use your
+  own key to build an app from the start. On Windows, no AI on your computer is offered yet.
+- **The installers are not signed through Apple's or Microsoft's publisher programmes**,
+  so macOS and Windows warn the first time you open one. Each ships with a detached
+  `.sig` made with the Sovrium release key, and
+  [Desktop troubleshooting](https://sovrium.com/en/docs/troubleshooting-desktop) shows how
+  to check it first.
+
+---
+
+## Install
+
+**The desktop app** is the way in for most people. Download it from the
+[download page](https://sovrium.com/download) or the
+[latest release](https://github.com/sovrium/sovrium/releases/latest): a `.dmg` for macOS
+(Apple silicon or Intel), an installer for Windows, an AppImage or a `.deb` for Linux. The
+engine is inside it. See [The Sovrium App](https://sovrium.com/en/docs/desktop-app).
+
+**The command line**, for running Sovrium on a server or working with the file yourself.
+The standalone binary needs neither Node nor Bun.
+
+```bash
+# macOS / Linux: install script (verifies the release signature and the published sha256)
+curl -fsSL https://sovrium.com/install | sh
+
+# Homebrew (macOS / Linux)
+brew install sovrium/tap/sovrium
+
+# Scoop (Windows)
+scoop bucket add sovrium https://github.com/sovrium/scoop-bucket
+scoop install sovrium
+
+# Docker
+docker pull ghcr.io/sovrium/sovrium:latest
+```
+
+> Already installed? The desktop app updates itself. On the command line, `sovrium update`
+> replaces a raw binary, or hands over to `brew upgrade` / `scoop update`.
+
+> The `sovrium` npm package is **deprecated**: Sovrium ships as a binary, and nothing is
+> published to npm.
+
+**Requirements.** None for a trial: Sovrium defaults to embedded SQLite and local file
+storage. For production, point `DATABASE_URL` at PostgreSQL 15+.
+
+---
+
+## What an app can do
+
+Each row is something your app can have, whether the AI adds it or you write it yourself.
+The [feature documentation](https://sovrium.com/docs) covers every option.
+
+| Domain                   | What you get                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Tables and fields**    | More than fifty field types: text, numbers, currency, dates, selections, relationships, lookups and rollups, attachments, signatures, barcodes, formulas, autonumbers, JSON, geolocation, and AI fields. Constraints, saved views (or SQL views), per-role and per-field permissions, row scoping, outgoing webhooks, retention windows, soft delete, change history with named versions you can restore, and comments; the engine derives the indexes from how the app reads its tables.                                                                                                        |
+| **Records API**          | A REST API per table with filtering, sorting, grouping, aggregation, pagination, batch writes, upsert, CSV import and export, optimistic locking, live refresh and full-text search. OpenAPI 3.1 documents generated from the same schemas.                                                                                                                                                                                                                                                                                                                                                      |
+| **Authentication**       | Email and password, magic links, email codes, OAuth sign-in, two-factor (TOTP), passkeys, OpenID Connect and SAML single sign-on, SCIM provisioning, invitations, and roles (`admin`, `member`, `viewer`, or your own).                                                                                                                                                                                                                                                                                                                                                                          |
+| **Pages and components** | Server-rendered pages built from a component library on [shadcn/ui](https://ui.shadcn.com): data-bound tables, kanban boards, calendars, timelines, charts, KPIs, record detail pages, a ⌘K palette, markdown collections, conversations bound to a table (a composer with typing indicators, replies and unread markers), a notification bell and online presence. Routing with parameters, page-level access rules, interactions; on a page with a sidebar, in-app links swap the content without a full reload, and an app can be installed from its manifest with an optional offline shell. |
+| **Forms**                | Public or signed-in forms with validation, conditional logic, file uploads and delivery to a table, an email or an automation.                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| **Signatures**           | Signing flows declared under a `signatures` key: send a document to its signers, verify each one by an email or text-message code, collect their marks on a page you declare, send reminders and end expired requests, then seal and timestamp the signed PDF and keep an evidence chain that `sovrium signature verify` checks offline.                                                                                                                                                                                                                                                         |
+| **Design**               | One `design` key for colours, type scale, spacing, density, radius, motion and dark mode, plus per-component overrides. Exports to an agent brief, DTCG tokens, a DESIGN.md or a portable bundle with `sovrium design-system`, which can also draw the app's pages for a design tool (a Figma plugin document, a Penpot file or a Claude Design canvas), drawn from seed data, per state, or as a clickable prototype; tokens, a DESIGN.md and reworked pages import back into the config.                                                                                                       |
+| **Languages and SEO**    | Multi-language apps under `/{lang}/`, translation keys, text fields that hold one value per language (served, filtered and sorted in the reader's language), per-page metadata, sitemap, robots, redirects, short links with click counts, and an `/llms.txt` for your own app.                                                                                                                                                                                                                                                                                                                  |
+| **Automations**          | Triggers on record changes, comments, inbound webhooks, schedules, sign-in events, form submissions, a button, another automation, or a failed run. Actions for data, HTTP and connected services (OAuth2, API keys), email, documents and PDFs, approvals and delays, branches and loops, sub-workflows, TypeScript code steps, browser automation, and seeding or resetting the app's own data. Retries, timeouts, a runs API with replay and cancel.                                                                                                                                          |
+| **AI inside the app**    | Bring a provider (Anthropic, OpenAI, Mistral, Google Gemini, local Ollama, or any OpenAI-compatible endpoint), routed local-first by default. AI fields, a chat over your data, agents bound to a role with tool allowlists, human approvals, schedules and usage limits, retrieval over your tables and documents, agent memory, speech-to-text.                                                                                                                                                                                                                                                |
+| **MCP**                  | Your app as a Model Context Protocol server over HTTP (its tables and manual automations, each offered to the accounts its permissions admit, which connect their AI client with OAuth), your agents as MCP clients of external servers, and `sovrium mcp` serving your config to a local AI client over stdio.                                                                                                                                                                                                                                                                                  |
+| **Files**                | Named buckets on the local disk, S3-compatible storage or PostgreSQL, with per-operation permissions, signed URLs and image transforms.                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| **Operations**           | Embedded SQLite by default, PostgreSQL with one variable, automatic migrations on boot, backup and restore, a deployment bundle, GDPR export and erasure, built-in analytics, an activity log, operator email alerts, and opt-in ecodesign levers (`ECO_*`).                                                                                                                                                                                                                                                                                                                                     |
+| **Operator console**     | `/_admin` on every app with authentication: overview with instance health, records, automation runs (which step failed, how long each took, and whose fault it was), form submissions, users, files, connections, analytics, an audit log, API keys, your design system, and a Report a problem page that prefills a bug report. Admin-only, and it operates the app's data: it never changes how the app is built.                                                                                                                                                                              |
+| **Import**               | `sovrium import` brings an app in from another tool: spreadsheets and CSV files, online databases, form builders, website builders and automation platforms. `fetch` reads the tool's API, read-only, into a local snapshot; the conversion then writes tables, seed records, forms, pages and automations into your config, every automation disabled until you enable it, with a report of what did not carry over.                                                                                                                                                                            |
+| **Library**              | Ready-made blocks, connections to external services and automation recipes inside the binary. `sovrium library add` copies one into your config as a file you own.                                                                                                                                                                                                                                                                                                                                                                                                                               |
+
+---
+
+## Templates
+
+The ready-made apps ship inside Sovrium, with sample records. In the desktop app they are
+the "From a ready-made app" way to start. On the command line, `sovrium templates` lists
+them and `sovrium init ./my-app --template <slug>` scaffolds one, with no download; their
+files are in [`src/templates/<slug>`](src/templates).
+
+Apart from `hello-world`, each template is the alternative to one tool and imports that
+tool's data. For a tool `sovrium import fetch` reads, `sovrium init my-app --from <tool>:<source>`
+scaffolds it without its sample records and brings your data in (for example
+`AIRTABLE_TOKEN=pat… sovrium init ./my-app --from airtable:appX9kQ2vLmN7`); for a tool you
+export as a file, scaffold with `--template`, then run `sovrium import <file>` in the
+project. A template name from an earlier release still scaffolds its successor, with a
+notice, until the next minor release.
+
+<details>
+<summary><strong>The bundled templates</strong></summary>
+
+<br />
+
+| Template                                                                   | Alternative to  | What it is                                                                       |
+| -------------------------------------------------------------------------- | --------------- | -------------------------------------------------------------------------------- |
+| [`hello-world`](src/templates/hello-world)                                 | —               | The one-page starter: the first page after `sovrium init`.                       |
+| [`airtable-alternative`](src/templates/airtable-alternative)               | Airtable        | Fernhill & Co: linked tables as grids, boards, calendars, galleries, and a form. |
+| [`baserow-alternative`](src/templates/baserow-alternative)                 | Baserow         | Copperleaf Tea Co: stock in linked tables, saved views, a delivery form.         |
+| [`google-sheets-alternative`](src/templates/google-sheets-alternative)     | Google Sheets   | Harbourline Studio: an expense sheet, budgets, workbooks and a monthly report.   |
+| [`zite-alternative`](src/templates/zite-alternative)                       | Zite            | Fieldnote Studios: kit loans in linked tables, with an assistant.                |
+| [`typeform-alternative`](src/templates/typeform-alternative)               | Typeform        | Northlight: a one-question-per-screen survey, its results and a panel.           |
+| [`tally-alternative`](src/templates/tally-alternative)                     | Tally           | Lumen Labs: a product waitlist with link sources, a score and invites.           |
+| [`google-forms-alternative`](src/templates/google-forms-alternative)       | Google Forms    | Riverside Makers: workshop sign-up in steps, seats, a waitlist, its sheet.       |
+| [`jotform-alternative`](src/templates/jotform-alternative)                 | Jotform         | Brightwell Clinic: a patient intake with upload, signature, review and booking.  |
+| [`fillout-alternative`](src/templates/fillout-alternative)                 | Fillout         | Harbor & Co: three hiring forms, link parameters and a candidate pipeline.       |
+| [`microsoft-forms-alternative`](src/templates/microsoft-forms-alternative) | Microsoft Forms | Meridian: staff requests, a manager approval list and a scored check.            |
+| [`zapier-alternative`](src/templates/zapier-alternative)                   | Zapier          | Birch & Co: shop orders from a webhook, a digest, failures, runs kept.           |
+| [`make-alternative`](src/templates/make-alternative)                       | Make            | Ferrybox: support requests routed by filters, parcels iterated, runs kept.       |
+| [`n8n-alternative`](src/templates/n8n-alternative)                         | n8n             | Bramblewood: leads scored, split by IF and Switch, failures caught.              |
+| [`notion-alternative`](src/templates/notion-alternative)                   | Notion          | Larkspur Labs: a wiki, projects, tasks and meeting notes in one app.             |
+| [`webflow-alternative`](src/templates/webflow-alternative)                 | Webflow         | Kestrel & Finch: a studio site with a blog, team, case studies, contact.         |
+| [`supabase-alternative`](src/templates/supabase-alternative)               | Supabase        | Wrenfield: a backend with owner-only rows, a private bucket and API keys.        |
+| [`retool-alternative`](src/templates/retool-alternative)                   | Retool          | Alder & Pine Supply: customers, orders, refund approvals, a dashboard.           |
+
+Product names such as Airtable, Notion or Zapier are trademarks of their respective owners. Sovrium is not affiliated with, endorsed by or sponsored by them; the names are used only to identify the products Sovrium can replace or import data from.
+
+</details>
+
+---
+
+## For developers: the file underneath
+
+Everything the desktop app does goes through one file you can also write, read and run
+yourself. The file, the command line, your own AI client and version control are all
+still there.
 
 **1. Write a config.** A few lines of YAML:
 
@@ -92,85 +337,11 @@ that file:
 | An API description         | OpenAPI 3.1 at `/api/openapi.json` and `/api/auth/openapi.json`, and an interactive explorer at `/api/scalar`, for admins only                                                                                                       |
 | The basics a site needs    | `/sitemap.xml`, `/robots.txt`, `/api/health`, hardened response headers, CSRF protection and rate limiting                                                                                                                           |
 
-|                           | Without Sovrium                                                                    | With Sovrium                                   |
-| ------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------- |
-| To ship the app above     | a schema, migrations, an API layer, an auth library, a frontend and an admin panel | one file, read by one binary                   |
-| To change a field         | edit the schema, write a migration, update the API and the UI                      | edit one line; the database, API and UI follow |
-| To review what the app is | read the code across every layer                                                   | read the config, diff it in Git                |
+There is no code generation step: Sovrium reads the file at runtime, so the file stays
+the single source of truth. Under `sovrium start --watch`, saving the file reloads the
+running app.
 
-There is no code generation step: Sovrium **interprets** the config at runtime, so the
-file stays the single source of truth. Under `sovrium start --watch`, saving the file
-reloads the running app.
-
----
-
-## Table of contents
-
-- [What Sovrium is](#what-sovrium-is)
-- [Features](#features)
-- [How it works](#how-it-works)
-- [Install](#install)
-- [Quick start](#quick-start)
-- [Templates](#templates)
-- [CLI reference](#cli-reference)
-- [Configuration](#configuration)
-- [Built for AI agents](#built-for-ai-agents)
-- [Deploy](#deploy)
-- [Where Sovrium fits](#where-sovrium-fits)
-- [Free and paid](#free-and-paid)
-- [How this is built and tested](#how-this-is-built-and-tested)
-- [Documentation](#documentation)
-- [Status](#status)
-- [Contributing](#contributing)
-- [Security](#security)
-- [License](#license)
-
----
-
-## What Sovrium is
-
-Sovrium is a **configuration-as-code interpreter**. You describe what your application
-contains (tables, roles, pages, forms, automations, agents) in one configuration file,
-and the binary builds and runs the whole application from it, together with the
-operational console to run it.
-
-- **Sovrium is** a way to build internal tools, CRMs, back offices, client portals,
-  content sites, documentation sites and APIs from a file you keep in Git.
-- **Sovrium is not** a framework you program against, a no-code builder you click
-  through, or an in-app editor. The configuration is code: it is written in a file,
-  reviewed, committed and redeployed.
-
-Sovrium runs on your own machine or server. Sovrium Cloud is the optional managed hosting for teams that would rather not run it themselves; its general availability is coming soon.
-
----
-
-## Features
-
-Each row is a part of the configuration you declare. The
-[feature documentation](https://sovrium.com/docs) covers every option.
-
-| Domain                   | What you declare, and what you get                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Tables and fields**    | More than fifty field types: text, numbers, currency, dates, selections, relationships, lookups and rollups, attachments, signatures, barcodes, formulas, autonumbers, JSON, geolocation, and AI fields. Constraints, saved views (or SQL views), per-role and per-field permissions, row scoping, outgoing webhooks, retention windows, soft delete, change history with named versions you can restore, and comments; the engine derives the indexes from how the app reads its tables.                                                                                                        |
-| **Records API**          | A REST API per table with filtering, sorting, grouping, aggregation, pagination, batch writes, upsert, CSV import and export, optimistic locking, live refresh and full-text search. OpenAPI 3.1 documents generated from the same schemas.                                                                                                                                                                                                                                                                                                                                                      |
-| **Authentication**       | Email and password, magic links, email codes, OAuth sign-in, two-factor (TOTP), passkeys, OpenID Connect and SAML single sign-on, SCIM provisioning, invitations, and roles (`admin`, `member`, `viewer`, or your own).                                                                                                                                                                                                                                                                                                                                                                          |
-| **Pages and components** | Server-rendered pages built from a component library on [shadcn/ui](https://ui.shadcn.com): data-bound tables, kanban boards, calendars, timelines, charts, KPIs, record detail pages, a ⌘K palette, markdown collections, conversations bound to a table (a composer with typing indicators, replies and unread markers), a notification bell and online presence. Routing with parameters, page-level access rules, interactions; on a page with a sidebar, in-app links swap the content without a full reload, and an app can be installed from its manifest with an optional offline shell. |
-| **Forms**                | Public or signed-in forms with validation, conditional logic, file uploads and delivery to a table, an email or an automation.                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| **Signatures**           | Signing flows declared under a `signatures` key: send a document to its signers, verify each one by an email or text-message code, collect their marks on a page you declare, send reminders and end expired requests, then seal and timestamp the signed PDF and keep an evidence chain that `sovrium signature verify` checks offline.                                                                                                                                                                                                                                                         |
-| **Design**               | One `design` key for colours, type scale, spacing, density, radius, motion and dark mode, plus per-component overrides. Exports to an agent brief, DTCG tokens, a DESIGN.md or a portable bundle with `sovrium design-system`, which can also draw the app's pages for a design tool (a Figma plugin document, a Penpot file or a Claude Design canvas), drawn from seed data, per state, or as a clickable prototype; tokens, a DESIGN.md and reworked pages import back into the config.                                                                                                       |
-| **Languages and SEO**    | Multi-language apps under `/{lang}/`, translation keys, text fields that hold one value per language (served, filtered and sorted in the reader's language), per-page metadata, sitemap, robots, redirects, short links with click counts, and an `/llms.txt` for your own app.                                                                                                                                                                                                                                                                                                                  |
-| **Automations**          | Triggers on record changes, comments, inbound webhooks, schedules, sign-in events, form submissions, a button, another automation, or a failed run. Actions for data, HTTP and connected services (OAuth2, API keys), email, documents and PDFs, approvals and delays, branches and loops, sub-workflows, TypeScript code steps, browser automation, and seeding or resetting the app's own data. Retries, timeouts, a runs API with replay and cancel.                                                                                                                                          |
-| **AI**                   | Bring a provider (Anthropic, OpenAI, Mistral, Google Gemini, local Ollama, or any OpenAI-compatible endpoint), routed local-first by default. AI fields, a chat over your data, agents bound to a role with tool allowlists, human approvals, schedules and usage limits, retrieval over your tables and documents, agent memory, speech-to-text.                                                                                                                                                                                                                                                |
-| **MCP**                  | Your app as a Model Context Protocol server over HTTP (its tables and manual automations, each offered to the accounts its permissions admit, which connect their AI client with OAuth), your agents as MCP clients of external servers, and `sovrium mcp` serving your config to a local AI client over stdio.                                                                                                                                                                                                                                                                                  |
-| **Files**                | Named buckets on the local disk, S3-compatible storage or PostgreSQL, with per-operation permissions, signed URLs and image transforms.                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| **Operations**           | Embedded SQLite by default, PostgreSQL with one variable, automatic migrations on boot, backup and restore, a deployment bundle, GDPR export and erasure, built-in analytics, an activity log, operator email alerts, and opt-in ecodesign levers (`ECO_*`).                                                                                                                                                                                                                                                                                                                                     |
-| **Operator console**     | `/_admin` on every app with authentication: overview with instance health, records, automation runs (which step failed, how long each took, and whose fault it was), form submissions, users, files, connections, analytics, an audit log, API keys, your design system, and a Report a problem page that prefills a bug report. Admin-only and read-only towards the configuration, which stays code.                                                                                                                                                                                           |
-| **Import**               | `sovrium import` brings an app in from another tool: spreadsheets and CSV files, online databases, form builders, website builders and automation platforms. `fetch` reads the tool's API, read-only, into a local snapshot; the conversion then writes tables, seed records, forms, pages and automations into your config, every automation disabled until you enable it, with a report of what did not carry over.                                                                                                                                                                            |
-| **Library**              | Ready-made blocks, connections to external services and automation recipes inside the binary. `sovrium library add` copies one into your config as a file you own.                                                                                                                                                                                                                                                                                                                                                                                                                               |
-
----
-
-## How it works
+### How the engine runs it
 
 ```text
   app.yaml / app.json / app.ts            sovrium (one binary)                     a running app
@@ -179,7 +350,7 @@ Each row is a part of the configuration you declare. The
  │ forms, automations,       │ ───▶ │ 2. migrate the database     │ ───▶ │ /api/...    REST API + auth  │
  │ agents, design, buckets…  │      │ 3. serve, schedule, watch   │      │ /_admin     operator console │
  └───────────────────────────┘      └─────────────────────────────┘      └──────────────────────────────┘
-           in your Git                SQLite or PostgreSQL, local             reloads when the file
+       in a folder you own             SQLite or PostgreSQL, local             reloads when the file
                                       disk or S3, your AI provider            changes (--watch)
 ```
 
@@ -191,57 +362,11 @@ Each row is a part of the configuration you declare. The
 3. **Serve.** One process serves the pages, the API, authentication, file storage,
    automations and the operator console. Under `--watch`, a saved change reloads the app.
 
----
-
-## Install
-
-The standalone binary needs neither Node nor Bun.
-
-```bash
-# macOS / Linux: install script (verifies the release signature and the published sha256)
-curl -fsSL https://sovrium.com/install | sh
-
-# Homebrew (macOS / Linux)
-brew install sovrium/tap/sovrium
-
-# Scoop (Windows)
-scoop bucket add sovrium https://github.com/sovrium/scoop-bucket
-scoop install sovrium
-
-# Docker
-docker pull ghcr.io/sovrium/sovrium:latest
-```
-
-**Desktop app.** Sovrium also ships as a desktop app for macOS (`.dmg`, Apple silicon and
-Intel), Windows (installer) and Linux (AppImage or `.deb`), from the
-[download page](https://sovrium.com/download) or the
-[latest release](https://github.com/sovrium/sovrium/releases/latest). It is the same
-engine in a window: it creates a project folder from a template, runs the server for
-you and shows the app. The config it writes runs unchanged under `sovrium start`.
-See [The Sovrium App](https://sovrium.com/en/docs/desktop-app).
-The installers are not yet signed through Apple's or Microsoft's publisher programmes, so
-macOS and Windows warn the first time you open one; each ships with a detached `.sig` made
-with the Sovrium release key, and
-[Desktop troubleshooting](https://sovrium.com/en/docs/troubleshooting-desktop) shows how to
-check it first.
-
-> Already installed? `sovrium update` keeps you current whichever way you installed: it
-> replaces a raw binary, or hands over to `brew upgrade` / `scoop update`.
-
-> The `sovrium` npm package is **deprecated**: Sovrium ships as a binary, and nothing is
-> published to npm. A TypeScript config needs no package either (see
-> [Configuration](#configuration)).
-
-**Requirements.** None for a trial: Sovrium defaults to embedded SQLite and local file
-storage. For production, point `DATABASE_URL` at PostgreSQL 15+.
-
----
-
-## Quick start
+### Quick start
 
 ```bash
 # 1. Scaffold an app from a template (drop the template flag for a blank starter)
-sovrium init my-app --template airtable
+sovrium init my-app --template airtable-alternative
 cd my-app
 
 # 2. Check the config without starting anything
@@ -267,49 +392,30 @@ sovrium start app.yaml --watch
 - **A static site**: `sovrium build app.yaml` writes the pages to `./dist` for content
   that needs no server.
 
----
+### Configuration
 
-## Templates
+A config is one object, written in the format you prefer:
 
-`sovrium init --template <name>` copies a complete, runnable app, and `sovrium templates`
-lists the names the binary you run carries. Apart from `hello-world`, each template is the
-open alternative to one tool and imports that tool's data. For a tool `sovrium import fetch`
-reads, `sovrium init my-app --from <tool>:<source>` scaffolds it without its demo and brings
-your data in (for example
-`AIRTABLE_TOKEN=pat… sovrium init ./my-app --from airtable:appX9kQ2vLmN7`); for a tool you
-export as a file, scaffold with `--template`, then run `sovrium import <file>` in the project.
-Every template ships inside the binary: `sovrium init ./my-app --template <slug>` scaffolds it
-with no download, and its files are in [`src/templates/<slug>`](src/templates). Each can also be
-opened from the desktop app. A template name from an earlier release still scaffolds its
-successor, with a notice, until the next minor release.
+- **YAML or JSON**, split across as many files as you like with `$ref`.
+- **TypeScript**: run `sovrium types` and the binary writes the types it accepts next to
+  your config, so your editor completes and checks it. No `package.json`, no
+  `node_modules`, no install:
 
-<details>
-<summary><strong>The bundled templates</strong></summary>
+  ```ts
+  // app.ts
+  import type { AppConfig } from 'sovrium'
 
-<br />
+  export default { name: 'my-app' } satisfies AppConfig
+  ```
 
-| Template                                           | Alternative to  | What it is                                                                       |
-| -------------------------------------------------- | --------------- | -------------------------------------------------------------------------------- |
-| [`hello-world`](src/templates/hello-world)         | —               | The one-page starter: the first page after `sovrium init`.                       |
-| [`airtable`](src/templates/airtable)               | Airtable        | Fernhill & Co: linked tables as grids, boards, calendars, galleries, and a form. |
-| [`baserow`](src/templates/baserow)                 | Baserow         | Copperleaf Tea Co: stock in linked tables, saved views, a delivery form.         |
-| [`google-sheets`](src/templates/google-sheets)     | Google Sheets   | Harbourline Studio: a team expense sheet, saved views, budgets, a summary.       |
-| [`zite`](src/templates/zite)                       | Zite            | Fieldnote Studios: kit loans in linked tables, with an assistant.                |
-| [`typeform`](src/templates/typeform)               | Typeform        | Northlight: a one-question-per-screen survey, its results and a panel.           |
-| [`tally`](src/templates/tally)                     | Tally           | Lumen Labs: a product waitlist with link sources, a score and invites.           |
-| [`google-forms`](src/templates/google-forms)       | Google Forms    | Riverside Makers: workshop sign-up in steps, seats, a waitlist, its sheet.       |
-| [`jotform`](src/templates/jotform)                 | Jotform         | Brightwell Clinic: a patient intake with upload, signature and review.           |
-| [`fillout`](src/templates/fillout)                 | Fillout         | Harbor & Co: three hiring forms, link parameters and a candidate pipeline.       |
-| [`microsoft-forms`](src/templates/microsoft-forms) | Microsoft Forms | Meridian: staff requests, a manager approval list and a scored check.            |
-| [`zapier`](src/templates/zapier)                   | Zapier          | Birch & Co: shop orders from a webhook, a digest, failures, runs kept.           |
-| [`make`](src/templates/make)                       | Make            | Ferrybox: support requests routed by filters, parcels iterated, runs kept.       |
-| [`n8n`](src/templates/n8n)                         | n8n             | Bramblewood: leads scored, split by IF and Switch, failures caught.              |
-| [`notion`](src/templates/notion)                   | Notion          | Larkspur Labs: a wiki, projects, tasks and meeting notes in one app.             |
-| [`webflow`](src/templates/webflow)                 | Webflow         | Kestrel & Finch: a studio site with a blog, team, case studies, contact.         |
-| [`supabase`](src/templates/supabase)               | Supabase        | Fieldbook: a backend with owner-only rows, a private bucket and API keys.        |
-| [`retool`](src/templates/retool)                   | Retool          | Alder & Pine Supply: customers, orders, refund approvals, a dashboard.           |
+- **In your editor**: point it at the published JSON Schema,
+  `https://sovrium.com/schema/app.json`, or print the one your binary accepts with
+  `sovrium schema`.
 
-</details>
+The root keys are `name`, `tables`, `auth`, `pages`, `forms`, `automations`, `agents`,
+`connections`, `buckets`, `design`, `languages`, `analytics`, `redirects`, `links`,
+`assets`, `env` and a few more; [Schema overview](https://sovrium.com/en/docs/schema-overview)
+describes each.
 
 ---
 
@@ -341,33 +447,37 @@ A config path is optional wherever it is shown in brackets: Sovrium finds `app.y
 
 <br />
 
-| Command                             | What it does                                                                                                                                                                                          | Key flags                                                                                                                         |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `sovrium init [dir]`                | Scaffold a project, blank, from a template, from your data in another tool, from a published config or from an archive written by `sovrium bundle`                                                    | `--template <name\|owner/repo>`, `--from <tool>:<source>`, `--from-url <url>`, `--from-bundle <source>`, `--typescript`, `--name` |
-| `sovrium templates`                 | List the templates `init` can scaffold, read out of the binary                                                                                                                                        | `--json`                                                                                                                          |
-| `sovrium validate <config>`         | Validate a config without starting anything                                                                                                                                                           | `--json`                                                                                                                          |
-| `sovrium advise [config]`           | Review the app for risky, slow or hard-to-answer parts, each with its fix                                                                                                                             | `--database`, `--strict`, `--json`                                                                                                |
-| `sovrium schema`                    | Print the JSON Schema every config is validated against                                                                                                                                               | `--output <file>`                                                                                                                 |
-| `sovrium types`                     | Write `sovrium.d.ts` and `tsconfig.json` for an `app.ts`                                                                                                                                              | `--output <dir>`                                                                                                                  |
-| `sovrium client [config]`           | Write `sovrium-client.ts`, a typed client for the app's records API, naming only what its audience may read                                                                                           | `--output <file>`, `--audience <role\|all>`, `--check`                                                                            |
-| `sovrium seed [config]`             | Load `seed/<table>.yaml` data into the tables, here or on a hosted app                                                                                                                                | `--mode if-empty\|upsert\|replace`, `--table`, `--dir`, `--dry-run`, `--app`                                                      |
-| `sovrium import <file\|dir>`        | Import tables, records, forms, pages and automations from another tool; `fetch` snapshots it first                                                                                                    | `--from <tool>`, `--write`, `--apply`, `--only`, `--prefix`                                                                       |
-| `sovrium migrate [config]`          | Bring the database schema forward without booting                                                                                                                                                     | `--dry-run`, `--check`, `--allow-destructive`                                                                                     |
-| `sovrium refresh [config]`          | Recompute the materialized views, or one of them                                                                                                                                                      | `--view <id>`                                                                                                                     |
-| `sovrium reindex [config]`          | Rebuild the AI knowledge index from the app's documents and tables                                                                                                                                    |                                                                                                                                   |
-| `sovrium automations <verb>`        | `test` an automation on data you choose, without a server, or release and discard `held` runs                                                                                                         | `--from-run <id>`, `--input <file>`, `--release`, `--discard`                                                                     |
-| `sovrium translations <verb>`       | `check` what the app's own copy still needs translating, or `lock` what was translated                                                                                                                | `--to <lang>`, `--json`, `--strict`                                                                                               |
-| `sovrium library <verb>`            | `list`, `search`, `show` or `add` ready-made blocks, connections and recipes                                                                                                                          | `--kind`, `--set key=value`, `--into`, `--as`                                                                                     |
-| `sovrium render <asset>`            | Render a template asset (email, document) offline with sample data                                                                                                                                    |                                                                                                                                   |
-| `sovrium signature verify <export>` | Check a signing evidence export offline: every file, the event chain and the document each signer signed                                                                                              | `--json`                                                                                                                          |
-| `sovrium design-system`             | Export the design system as an agent brief, DTCG JSON, a DESIGN.md or a portable bundle, with the app's pages drawn in it; `import` maps a design tool's tokens, a DESIGN.md, or reworked pages, back | `--format md\|json\|design-md\|bundle`, `--pages`, `--seed`, `--prototype`, `--mode light\|dark`, `--output`, `--force`           |
-| `sovrium bundle [config]`           | Package the validated config, the markdown files its pages read, `public/` and `seed/` for deployment                                                                                                 | `--output`                                                                                                                        |
-| `sovrium docs [address]`            | Read the platform manual out of the binary, offline                                                                                                                                                   | `--full`, `--section`, `--list-sections`, `--format`                                                                              |
-| `sovrium changelog [version]`       | Read the release notes this binary carries                                                                                                                                                            | `--list`, `--since <version>`                                                                                                     |
-| `sovrium skills`                    | Write this version's Agent Skills into `.claude/skills/`                                                                                                                                              | `--target claude\|agents\|all`, `--check`, `--force`                                                                              |
-| `sovrium mcp`                       | Serve the config tools to a local AI client over stdio                                                                                                                                                | `--project <dir>`                                                                                                                 |
-| `sovrium report`                    | Print a prefilled issue address for a bug, an idea or a server error; nothing is sent                                                                                                                 | `--last-error`, `--request-id <id>`, `--feature <kind>`, `--open`                                                                 |
-| `sovrium licenses`                  | Print the third-party license notices this binary carries                                                                                                                                             | `--format`                                                                                                                        |
+| Command                             | What it does                                                                                                                                                                                          | Key flags                                                                                                                                              |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `sovrium init [dir]`                | Scaffold a project, blank, from a template, from your data in another tool, from a published config or from an archive written by `sovrium bundle`                                                    | `--template <name\|owner/repo>`, `--from <tool>:<source>`, `--from-url <url>`, `--from-bundle <source>`, `--typescript`, `--language <code>`, `--name` |
+| `sovrium templates`                 | List the templates `init` can scaffold, read out of the binary                                                                                                                                        | `--json`                                                                                                                                               |
+| `sovrium validate <config>`         | Validate a config without starting anything                                                                                                                                                           | `--json`                                                                                                                                               |
+| `sovrium advise [config]`           | Review the app for risky, slow or hard-to-answer parts, each with its fix                                                                                                                             | `--database`, `--strict`, `--json`                                                                                                                     |
+| `sovrium check <config>`            | Say what one role, or a visitor, may see, add, change and delete, from the config alone                                                                                                               | `--as <role\|anyone>`, `--about <name>`, `--json`                                                                                                      |
+| `sovrium op <operation>`            | Change the app by one typed edit operation, the same ones the desktop app's AI uses                                                                                                                   | `--json '<arguments>'`, `--list`, `--project <dir>`                                                                                                    |
+| `sovrium schema`                    | Print the JSON Schema every config is validated against                                                                                                                                               | `--output <file>`                                                                                                                                      |
+| `sovrium types`                     | Write `sovrium.d.ts` and `tsconfig.json` for an `app.ts`                                                                                                                                              | `--output <dir>`                                                                                                                                       |
+| `sovrium client [config]`           | Write `sovrium-client.ts`, a typed client for the app's records API, naming only what its audience may read                                                                                           | `--output <file>`, `--audience <role\|all>`, `--check`                                                                                                 |
+| `sovrium seed [config]`             | Load `seed/<table>.yaml` data into the tables, here or on a hosted app                                                                                                                                | `--mode if-empty\|upsert\|replace`, `--table`, `--dir`, `--dry-run`, `--app`                                                                           |
+| `sovrium import <file\|dir>`        | Import tables, records, forms, pages and automations from another tool; `fetch` snapshots it first                                                                                                    | `--from <tool>`, `--write`, `--apply`, `--only`, `--prefix`                                                                                            |
+| `sovrium migrate [config]`          | Bring the database schema forward without booting                                                                                                                                                     | `--dry-run`, `--check`, `--allow-destructive`                                                                                                          |
+| `sovrium refresh [config]`          | Recompute the materialized views, or one of them                                                                                                                                                      | `--view <id>`                                                                                                                                          |
+| `sovrium reindex [config]`          | Rebuild the AI knowledge index from the app's documents and tables                                                                                                                                    |                                                                                                                                                        |
+| `sovrium automations <verb>`        | `test` an automation on data you choose, without a server, or release and discard `held` runs                                                                                                         | `--from-run <id>`, `--input <file>`, `--release`, `--discard`                                                                                          |
+| `sovrium translations <verb>`       | `check` what the app's own copy still needs translating, or `lock` what was translated                                                                                                                | `--to <lang>`, `--json`, `--strict`                                                                                                                    |
+| `sovrium library <verb>`            | `list`, `search`, `show` or `add` ready-made blocks, connections and recipes                                                                                                                          | `--kind`, `--set key=value`, `--into`, `--as`                                                                                                          |
+| `sovrium add [<resource>]`          | Install one optional tool for the AI (a skill or an MCP server) into the project; none is installed by default                                                                                        | `--list`, `--json`, `--dry-run`                                                                                                                        |
+| `sovrium render <asset>`            | Render a template asset (email, document) offline with sample data                                                                                                                                    |                                                                                                                                                        |
+| `sovrium signature verify <export>` | Check a signing evidence export offline: every file, the event chain and the document each signer signed                                                                                              | `--json`                                                                                                                                               |
+| `sovrium design-system`             | Export the design system as an agent brief, DTCG JSON, a DESIGN.md or a portable bundle, with the app's pages drawn in it; `import` maps a design tool's tokens, a DESIGN.md, or reworked pages, back | `--format md\|json\|design-md\|bundle`, `--pages`, `--seed`, `--prototype`, `--mode light\|dark`, `--output`, `--force`                                |
+| `sovrium bundle [config]`           | Package the validated config, the markdown files its pages read, `public/` and `seed/` for deployment                                                                                                 | `--output`                                                                                                                                             |
+| `sovrium docs [address]`            | Read the platform manual out of the binary, offline                                                                                                                                                   | `--full`, `--section`, `--list-sections`, `--format`                                                                                                   |
+| `sovrium changelog [version]`       | Read the release notes this binary carries                                                                                                                                                            | `--list`, `--since <version>`                                                                                                                          |
+| `sovrium skills`                    | Write this version's Agent Skills into `.claude/skills/`                                                                                                                                              | `--target claude\|agents\|all`, `--check`, `--force`                                                                                                   |
+| `sovrium mcp`                       | Serve the config tools to a local AI client over stdio, for one project or for the desktop app's apps                                                                                                 | `--project <dir>`, `--apps <file>`, `--app <id>`                                                                                                       |
+| `sovrium assist --apps <file>`      | The desktop app's builder for one app; the desktop app starts it                                                                                                                                      | `--app <id>`                                                                                                                                           |
+| `sovrium report`                    | Print a prefilled issue address for a bug, an idea or a server error; nothing is sent                                                                                                                 | `--last-error`, `--request-id <id>`, `--feature <kind>`, `--open`                                                                                      |
+| `sovrium licenses`                  | Print the third-party license notices this binary carries                                                                                                                                             | `--format`                                                                                                                                             |
 
 </details>
 
@@ -376,22 +486,23 @@ A config path is optional wherever it is shown in brackets: Sovrium finds `app.y
 
 <br />
 
-| Command                                | What it does                                                                                   | Key flags                                            |
-| -------------------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `sovrium admin create <email>`         | Create an admin account                                                                        | `--name`, `--password` (else prompted)               |
-| `sovrium admin reset-password <email>` | Give an existing account a new random password, printed once, and sign it out everywhere       |                                                      |
-| `sovrium secret generate`              | Print fresh secrets as `.env` lines                                                            |                                                      |
-| `sovrium secret adopt`                 | Persist `$SOVRIUM_ENCRYPTION_KEY` to the data directory                                        |                                                      |
-| `sovrium backup [config]`              | Write the database, key, config and uploads to one archive                                     | `--output`                                           |
-| `sovrium restore <file>`               | Put a backup back (never over a running server)                                                | `--data-dir`, `--force`                              |
-| `sovrium usage [config]`               | Print how many bytes the database and the stored files hold                                    | `--json`, `--report <file>`                          |
-| `sovrium storage <verb>`               | List or forget the file deletes owed per store, or move the files to the store the server uses |                                                      |
-| `sovrium heap-snapshot`                | Write a snapshot of the running server's heap without stopping it                              | `--force`, `--memory-limit <size>`                   |
-| `sovrium update`                       | Update to the latest version                                                                   |                                                      |
-| `sovrium login`                        | Sign the CLI in to a Sovrium Cloud                                                             | `--host`, `--api-key`, `--status`                    |
-| `sovrium deploy [config]`              | Ship the app to your Sovrium Cloud and follow it until live                                    | `--app`, `--from-preview <id>`, `--no-wait`, `--yes` |
-| `sovrium preview [config]`             | Run the app on your Sovrium Cloud at a share address of its own, without touching the live app | `--app`, `--no-wait`, `--yes`                        |
-| `sovrium env <verb>`                   | Set, list or remove the variables of a hosted app                                              | `--app`                                              |
+| Command                                | What it does                                                                                         | Key flags                                            |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `sovrium admin create <email>`         | Create an admin account                                                                              | `--name`, `--password` (else prompted)               |
+| `sovrium admin reset-password <email>` | Give an existing account a new random password, printed once, and sign it out everywhere             |                                                      |
+| `sovrium secret generate`              | Print fresh secrets as `.env` lines                                                                  |                                                      |
+| `sovrium secret adopt`                 | Persist `$SOVRIUM_ENCRYPTION_KEY` to the data directory                                              |                                                      |
+| `sovrium secret set <NAME>`            | Keep a key the app declares, read from standard input; `list` and `remove` manage them               |                                                      |
+| `sovrium backup [config]`              | Write the database, key, config and uploads to one archive                                           | `--output`                                           |
+| `sovrium restore <file>`               | Put a backup back (never over a running server)                                                      | `--data-dir`, `--force`                              |
+| `sovrium usage [config]`               | Print how many bytes the database and the stored files hold                                          | `--json`, `--report <file>`                          |
+| `sovrium storage <verb>`               | List or forget the file deletes owed per store, or move the files to the store the server uses       |                                                      |
+| `sovrium heap-snapshot`                | Write a snapshot of the running server's heap without stopping it                                    | `--force`, `--memory-limit <size>`                   |
+| `sovrium update`                       | Update to the latest version, or only say whether one is out and whether it fixes a security problem | `--check`                                            |
+| `sovrium login`                        | Sign the CLI in to a Sovrium Cloud                                                                   | `--host`, `--api-key`, `--status`                    |
+| `sovrium deploy [config]`              | Ship the app to your Sovrium Cloud and follow it until live                                          | `--app`, `--from-preview <id>`, `--no-wait`, `--yes` |
+| `sovrium preview [config]`             | Run the app on your Sovrium Cloud at a share address of its own, without touching the live app       | `--app`, `--no-wait`, `--yes`                        |
+| `sovrium env <verb>`                   | Set, list or remove the variables of a hosted app                                                    | `--app`                                              |
 
 </details>
 
@@ -402,50 +513,26 @@ SQLite), `AI_PROVIDER`, `STORAGE_PROVIDER`, `SOVRIUM_ENCRYPTION_KEY`. The full l
 
 ---
 
-## Configuration
+## Use your own AI tool
 
-A config is one object, written in the format you prefer:
-
-- **YAML or JSON**, split across as many files as you like with `$ref`.
-- **TypeScript**: run `sovrium types` and the binary writes the types it accepts next to
-  your config, so your editor completes and checks it. No `package.json`, no
-  `node_modules`, no install:
-
-  ```ts
-  // app.ts
-  import type { AppConfig } from 'sovrium'
-
-  export default { name: 'my-app' } satisfies AppConfig
-  ```
-
-- **In your editor**: point it at the published JSON Schema,
-  `https://sovrium.com/schema/app.json`, or print the one your binary accepts with
-  `sovrium schema`.
-
-The root keys are `name`, `tables`, `auth`, `pages`, `forms`, `automations`, `agents`,
-`connections`, `buckets`, `design`, `languages`, `analytics`, `redirects`, `links`,
-`assets`, `env` and a few more; [Schema overview](https://sovrium.com/en/docs/schema-overview)
-describes each.
-
----
-
-## Built for AI agents
-
-Sovrium is written to be read and edited by a coding agent as easily as by a person.
+If you already work with an AI client or a coding agent, it can read and change your app
+too, on your own machine.
 
 | What                    | How                                                                                                                                                                                                                                    |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The typed operations    | `sovrium op --list` prints the edit operations the desktop app's AI uses, with their arguments; `sovrium op <operation> --json '…'` applies one, checked like any other change.                                                        |
+| Your config over MCP    | `sovrium mcp --project <dir>` lets the AI client you already use read your config, its findings, its schema and its run state over stdio, with no server and no credentials. Writing tools stay off unless you set `MCP_CONFIG_WRITE`. |
+| The desktop app's apps  | `sovrium mcp --apps <file>` lets that client reach every app in the desktop app's "Your apps" list through one connection, and change one app at a time, never one you did not name.                                                   |
 | The exact schema        | `sovrium schema` prints the JSON Schema of the binary you run; `sovrium types` writes its TypeScript declaration.                                                                                                                      |
-| The manual, offline     | `sovrium docs <section>/<slug>` reads one article, `sovrium docs search <query>` finds one, `sovrium docs config tables[].fields[].type` looks an option up.                                                                           |
+| The manual, offline     | `sovrium docs <section>/<slug>` reads one article, `sovrium docs search <query>` finds one, `sovrium docs config tables[].fields[].type` looks an option up. The manual is written for an AI to read and act on.                       |
 | Fast feedback           | `sovrium validate --json` returns every problem with its path and its fix.                                                                                                                                                             |
 | Agent Skills            | `sovrium skills --target all` writes skills matching your Sovrium version for Claude Code and other agents, and refreshes them after an upgrade.                                                                                       |
-| Your config over MCP    | `sovrium mcp --project <dir>` lets the AI client you already use read your config, its findings, its schema and its run state over stdio, with no server and no credentials. Writing tools stay off unless you set `MCP_CONFIG_WRITE`. |
 | Your app over MCP       | With `MCP_ENABLED`, the running app serves its tables and manual automations as MCP tools, and an AI client does exactly what its signed-in account may do.                                                                            |
 | Docs for LLMs           | [`sovrium.com/llms.txt`](https://sovrium.com/llms.txt) is the documentation entry point for an agent; an app can serve its own `/llms.txt`.                                                                                            |
 | Your design, as a brief | `sovrium design-system app.ts` describes your design system to an agent; `--format design-md --output DESIGN.md` writes the DESIGN.md that design agents read, which `sovrium init` also writes into every new project.                |
 
-The edits always land in the config file, and the ordinary watcher applies them. There is
-no editing endpoint over HTTP.
+Every edit lands in the config file, and the ordinary watcher applies it. A running app
+offers no way to change its own configuration over HTTP.
 
 ---
 
@@ -460,46 +547,32 @@ The same config runs everywhere the binary or the container runs:
 | A VPS with systemd and Caddy   | [systemd and Caddy](https://sovrium.com/en/docs/deploy-vps-systemd-caddy)                        |
 | Scalingo                       | [Deploy on Scalingo](https://sovrium.com/en/docs/deploy-scalingo)                                |
 | Any host running a container   | point it at `ghcr.io/sovrium/sovrium` ([Installation](https://sovrium.com/en/docs/installation)) |
-| Sovrium Cloud                  | `sovrium login`, then `sovrium deploy` ([CLI reference](https://sovrium.com/en/docs/cli))        |
+| Sovrium Cloud (waiting list)   | `sovrium login`, then `sovrium deploy` ([CLI reference](https://sovrium.com/en/docs/cli))        |
 
 Before going live, read [Security hardening](https://sovrium.com/en/docs/security-hardening)
 and set a public `https://` `BASE_URL`.
 
 ---
 
-## Where Sovrium fits
-
-Sovrium covers, from one config, the jobs teams usually spread across separate tools.
-
-| If you use…                                                        | Start from                                                                     | What Sovrium uses                                                          |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
-| Airtable, Baserow, Google Sheets or Zite                           | `airtable`, `baserow`, `google-sheets` or `zite`                               | `tables` with typed fields, views, permissions and a REST API              |
-| Typeform, Tally, Google Forms, Jotform, Fillout or Microsoft Forms | `typeform`, `tally`, `google-forms`, `jotform`, `fillout` or `microsoft-forms` | `forms`, delivered to a table, an email or an automation                   |
-| Zapier, Make or n8n                                                | `zapier`, `make` or `n8n`                                                      | `automations` with triggers, connected services, approvals and run history |
-| Notion                                                             | `notion`                                                                       | `pages`, markdown collections and `tables`                                 |
-| Webflow                                                            | `webflow`                                                                      | `pages` and markdown collections                                           |
-| Supabase                                                           | `supabase`                                                                     | `auth`, the records API, OpenAPI, `buckets` and live refresh               |
-| Retool                                                             | `retool`                                                                       | `pages` built from data-bound components, behind roles                     |
-
-Every app also includes an admin panel at `/_admin`.
-
-Moving data in: `sovrium init --from <tool>:<source>` above, and the guides
-[Migrate from Airtable](https://sovrium.com/en/docs/migrate-from-airtable)
-and [Migrate from Zapier](https://sovrium.com/en/docs/migrate-from-zapier).
-
-What stays the same whatever you build: the app is a file in your Git, the code is
-source-available, and it runs on your own machine or server as one binary or one
-container.
-
----
-
 ## Free and paid
 
-The engine, the desktop app and AI editing with your own key are free. Partner builds and migrates your tools with you, Builder trains you to build them yourself, and Cloud hosts your apps and gives your team a shared editor with managed AI. You pay for someone else’s compute or time, never for a feature.
+The line is whose computer does the work. What runs on yours is free, and stays free:
 
-- **[Sovrium Partner](https://partner.sovrium.com)**: experts who build and migrate your tools with you.
-- **[Sovrium Builder](https://builder.sovrium.com)**: training to build your own tools, and depend on no one.
-- **[Sovrium Cloud](https://cloud.sovrium.com)** (coming soon): managed hosting you can walk out of any time.
+- the engine, and the desktop app with its AI chat editor;
+- an AI on your computer, or your own key with the provider you chose;
+- using your apps on your computer, with their data;
+- hosting your apps yourself, wherever you choose.
+
+What runs on Sovrium's machines, or takes Sovrium's people, is paid. No feature is held
+back, and no price is published yet.
+
+- **[Sovrium Cloud](https://cloud.sovrium.com)** (waiting list): your apps online on
+  Sovrium's machines, Sovrium Cloud AI with no key to bring, and editing a hosted app from
+  a web chat.
+- **[Sovrium Partner](https://partner.sovrium.com)**: experts who build and migrate your
+  tools with you.
+- **[Sovrium Builder](https://builder.sovrium.com)**: training to build your own tools,
+  and depend on no one.
 
 ---
 
@@ -534,6 +607,7 @@ same manual ships inside the binary (`sovrium docs`).
 
 | Topic                         | Link                                                                                                 |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------- |
+| The Sovrium App               | [sovrium.com/en/docs/desktop-app](https://sovrium.com/en/docs/desktop-app)                           |
 | Quick start                   | [sovrium.com/en/docs/quick-start](https://sovrium.com/en/docs/quick-start)                           |
 | Concepts                      | [sovrium.com/en/docs/concepts](https://sovrium.com/en/docs/concepts)                                 |
 | CLI reference                 | [sovrium.com/en/docs/cli](https://sovrium.com/en/docs/cli)                                           |
@@ -569,12 +643,10 @@ Runnable example configs ship in [`src/templates/`](src/templates/); `sovrium te
 ## Status
 
 Sovrium is **in beta**: it runs today, and it is still changing. The API may still change
-before 1.0, and the desktop installers are not signed yet
-([how to get past the warning](https://sovrium.com/en/docs/troubleshooting-desktop)).
-
-Sovrium is a **feature-complete MVP** under active production hardening. Every domain
-listed above is implemented; a small number of specs, scattered across domains, are
-still tracked `test.fixme()` placeholders.
+before 1.0. The engine is a **feature-complete MVP** under active production hardening:
+every domain listed above is implemented, and a small number of specs, scattered across
+domains, are still tracked `test.fixme()` placeholders. The desktop app's AI chat editor
+is newer, and [What is not there yet](#what-is-not-there-yet) lists where it stands.
 
 "Implemented" means the behaviour is built and locked by a spec. That is a distinct bar
 from long-term production hardening, which continues as the platform matures. Release
@@ -615,8 +687,8 @@ continuity commitment. Do not open a public issue for a security report.
 ## License
 
 Sovrium is source-available under the [Business Source License 1.1](LICENSE.md): free
-for internal and non-commercial use; it prevents offering Sovrium as a competing hosted
-service. Commercial hosting licenses: license@sovrium.com.
+to use, including to build and sell your own applications; it prevents offering Sovrium
+itself as a hosting or app-building platform. Commercial licenses: license@sovrium.com.
 
 The name and logo are covered by the [trademark policy](TRADEMARK.md).
 

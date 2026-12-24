@@ -38,7 +38,7 @@ const storedLanguagesQuery = (
   const from = quoteSqlIdentifier(relation)
   const col = quoteSqlIdentifier(column)
   return dialect === 'sqlite'
-    ? `SELECT DISTINCT key AS code FROM ${from}, json_each(${from}.${col}) WHERE json_valid(${from}.${col})`
+    ? `SELECT DISTINCT e.key AS code FROM (SELECT ${col} AS held FROM ${from}) AS l, json_each(l.held) AS e WHERE json_valid(l.held)`
     : `SELECT DISTINCT jsonb_object_keys(${col}) AS code FROM ${from} WHERE jsonb_typeof(${col}) = 'object'`
 }
 

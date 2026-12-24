@@ -156,6 +156,7 @@ const answerWithinDeadline = (
     const bridge = yield* AutomationFiberBridge
     const fiber = yield* Effect.forkDetach(
       bridge.trackBackground(
+        'function-endpoint',
         dispatchSync(c, {
           ...input,
           onPersisted: (runId) => {

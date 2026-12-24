@@ -28,12 +28,30 @@
  * `role="link" aria-disabled="true"`, so it is not counted among the links.
  */
 
-/** The `<ol>`: a wrapping row in the muted ink. */
+/**
+ * The `<nav>`: it may narrow inside a flex bar, so a phone's one-line trail
+ * stays within the bar rather than pushing past it.
+ */
+export const BREADCRUMB_CLASSES = 'min-w-0'
+
+/**
+ * The `<ol>`: a wrapping row in the muted ink. Below 768px it keeps one line,
+ * as a header bar has one line.
+ */
 export const BREADCRUMB_LIST_CLASSES =
-  'flex flex-wrap items-center gap-1.5 text-sm wrap-break-word text-muted-foreground'
+  'flex flex-wrap max-md:flex-nowrap items-center gap-1.5 text-sm wrap-break-word text-muted-foreground'
 
 /** One crumb's `<li>`. */
 export const BREADCRUMB_ITEM_CLASSES = 'inline-flex items-center gap-1'
+
+/** The current crumb's `<li>`: below 768px it may narrow, so its label ends in an ellipsis. */
+export const BREADCRUMB_CURRENT_ITEM_CLASSES = 'inline-flex items-center gap-1 max-md:min-w-0'
+
+/** A crumb or a separator a phone's trail of more than three crumbs leaves out. */
+export const BREADCRUMB_PHONE_HIDDEN_CLASSES = 'max-md:hidden'
+
+/** The ellipsis that stands, on a phone only, for the crumbs it leaves out. */
+export const BREADCRUMB_PHONE_ONLY_CLASSES = 'md:hidden'
 
 /**
  * A prior crumb's `<a>`. Its muted ink is spelled out where base-nova lets it
@@ -44,7 +62,7 @@ export const BREADCRUMB_LINK_CLASSES =
   'text-muted-foreground transition-colors hover:text-foreground'
 
 /** The current crumb's `<span aria-current="page">`. */
-export const BREADCRUMB_PAGE_CLASSES = 'font-normal text-foreground'
+export const BREADCRUMB_PAGE_CLASSES = 'font-normal text-foreground max-md:min-w-0 max-md:truncate'
 
 /** The separator's `<li role="presentation">`. */
 export const BREADCRUMB_SEPARATOR_CLASSES = '[&>svg]:size-3.5'

@@ -42,14 +42,15 @@ export const FLAG_VALUE_OPTIONS = [
   // section nobody registered.
   '--lang',
   '--section',
-  // `sovrium docs --export <dir>`. Both lists, same reason: absent here, the
-  // directory would be read as the article address.
+  '--language', // `sovrium init --language fr`: absent, `fr` would be read as the directory.
+  // `sovrium docs --export <dir>`. Both lists: absent, the directory is read as the address.
   '--export',
   // `sovrium mcp --project <dir>`. Both lists again, and this one bites in a
   // way the others do not: `--project /tmp/app` leaves `/tmp/app` in the
   // positional stream, where `isConfigFile` matches it on the `/` and rewrites
-  // the whole invocation into an implicit `start`.
+  // the whole invocation into an implicit `start`. `--apps <file>` likewise.
   '--project',
+  '--apps',
   // `sovrium library`. Both lists, same reason: absent here, `--into
   // apps/site/app.yaml` would leave a path in the positional stream, and
   // `--set headline=…` a value read as the entry id.
@@ -60,9 +61,9 @@ export const FLAG_VALUE_OPTIONS = [
   '--into',
   '--tag',
   '--limit',
-  // `sovrium skills --target agents`. Both lists: absent here, `agents` would be
-  // read as a positional argument.
+  // `sovrium skills --target agents`, `sovrium check --about <name>`: both lists.
   '--target',
+  '--about',
   // `sovrium changelog --since 0.26.0`. Both lists: absent here, `0.26.0` would
   // be read as the version argument and the request refused as two views.
   '--since',
@@ -297,13 +298,13 @@ const KNOWN_VALUE_FLAGS: ReadonlySet<string> = new Set([
   // print the accepted locale and the registered section slugs.
   '--lang',
   '--section',
-  // `sovrium docs --export <dir>`. Absent from this set the flag is refused
-  // before dispatch as an unknown flag.
+  '--language', // `sovrium init --language <code>`
+  // `sovrium docs --export <dir>`. Absent from this set it is refused before dispatch.
   '--export',
-  // `sovrium mcp --project <dir>`. Absent from this set the flag is refused
-  // before dispatch, so the verb would be unreachable however completely it is
-  // implemented.
+  // `sovrium mcp --project <dir>` and `--apps <file>`. Absent from this set the
+  // flag is refused before dispatch, so the verb would be unreachable.
   '--project',
+  '--apps',
   // `sovrium library`. Absent from this set each is refused before dispatch,
   // so the verb could never be given a kind, a parameter or a target.
   '--kind',
@@ -314,15 +315,15 @@ const KNOWN_VALUE_FLAGS: ReadonlySet<string> = new Set([
   // `sovrium library add <provider> --tag <group>`, `library search --limit <n>`.
   '--tag',
   '--limit',
-  // `sovrium skills --target claude|agents|all`. Absent from this set the flag
-  // is refused before dispatch, so a target could never be chosen.
+  // `sovrium skills --target <t>`, `sovrium check --about <name>`: else refused.
   '--target',
+  '--about',
   // `sovrium changelog --since <version>`. Absent from this set the flag is
   // refused before dispatch as an unknown flag.
   '--since',
   // `sovrium restore --data-dir <dir>`.
   '--data-dir',
-  // `sovrium login --host <url> --api-key <key>`, `sovrium deploy --app <slug>`.
+  // `sovrium login --host <url> --api-key <key>`, `deploy --app <slug>`, `mcp --app <id>`.
   '--host',
   '--api-key',
   '--app',

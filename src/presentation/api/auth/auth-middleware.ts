@@ -16,8 +16,8 @@ import { admitsToAdminApi, type AdminDoorSession } from '@/domain/models/app/aut
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
 import { logError } from '@/infrastructure/logging/logger'
 import {
+  isCrossOriginGuarded,
   isLoopbackOrigin,
-  isTransportRelaxed,
   resolveCanonicalOrigin,
   resolveCorsOrigins,
 } from '@/infrastructure/process/security-posture'
@@ -287,8 +287,9 @@ export function setupAuthMiddleware(honoApp: Readonly<Hono>, app?: App): Readonl
         // 1. The app's own declared origin is always allowed.
         if (canonical !== undefined && origin === canonical) return origin
         // 2. Localhost is reflected ONLY on a relaxed transport posture
-        //    (loopback bind or master opt-out) — local cross-port dev DX.
-        if (isTransportRelaxed() && isLoopbackOrigin(origin)) return origin
+        //    (loopback bind or master opt-out) — local cross-port dev DX —
+        //    and never under the desktop app, where another port is another app.
+        if (!isCrossOriginGuarded() && isLoopbackOrigin(origin)) return origin
         // 3. An origin the operator lists in SOVRIUM_CORS_ORIGINS: a front-end
         //    on another origin signs people in before it reads their records.
         if (resolveCorsOrigins().includes(origin)) return origin

@@ -11,14 +11,20 @@ import {
   CommentChangeFeed,
   type CommentChange,
 } from '@/application/ports/services/comment-change-feed'
+import { WriteContext } from '@/application/ports/services/write-context'
+import { echoOf } from './record-change-announcement'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { DatabaseError } from '@/domain/errors'
 
-/** Announce a change to a record's comment thread on its live feed. */
+/**
+ * Announce a change to a record's comment thread on its live feed, with the
+ * write's mutation echo: the session that made the write hears its own id.
+ */
 export const announceCommentChange = (change: CommentChange): Effect.Effect<void> =>
   Effect.gen(function* () {
     const feed = yield* CommentChangeFeed
-    yield* feed.announce(change)
+    const write = yield* WriteContext
+    yield* feed.announce({ ...change, echo: change.echo ?? echoOf(write) })
   }).pipe(Effect.withSpan('tables.announce-comment-change'))
 
 /**

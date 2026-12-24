@@ -11,7 +11,6 @@ import { AutomationRunRepository } from '@/application/ports/repositories/automa
 import { AutomationScheduler } from '@/application/ports/services/automation-scheduler'
 import { BrowserDriver } from '@/application/ports/services/browser-driver'
 import { dropClosedRunHistory } from './run-history-drop'
-import { forgetRunWrites } from './run-write-journal'
 import type { App } from '@/domain/models/app'
 
 /**
@@ -40,7 +39,12 @@ export const CANCELLABLE_RUN_STATUSES: ReadonlySet<string> = new Set([
   'retrying',
 ])
 
-/** Cancel one run that can still be cancelled: its request, its row, its fiber, its history. */
+/**
+ * Cancel one run that can still be cancelled: its request, its row, its fiber, its
+ * history. Answers the run as it now stands: `cancelled`, or, when its own end
+ * landed first, as it ended (a natural success the cancel lost to); `undefined`
+ * when no such run is left.
+ */
 export const closeCancelledRun = Effect.fn('automations.close-cancelled-run')(function* (
   app: App,
   id: string,
@@ -67,8 +71,8 @@ export const closeCancelledRun = Effect.fn('automations.close-cancelled-run')(fu
       ? undefined
       : yield* approvals.resolvePending({ id: pendingId, status: 'rejected' })
   const repo = yield* AutomationRunRepository
-  // A cancelled run keeps its writes: what it kept to undo them goes now.
-  yield* forgetRunWrites(repo, id)
+  // A cancelled run keeps its writes: what it kept to undo them goes with its end, in one write.
+  const forgetWrites = {}
   const { automationName, triggerName, status: current } = run
   const keepHistoryLevel = dropClosedRunHistory({
     app,
@@ -79,14 +83,14 @@ export const closeCancelledRun = Effect.fn('automations.close-cancelled-run')(fu
   })
   if (
     current === 'waiting-delay' &&
-    (yield* repo.cancelWaitingRun({ id, error: 'Run cancelled' }))
+    (yield* repo.cancelWaitingRun({ id, error: 'Run cancelled', forgetWrites }))
   ) {
     yield* keepHistoryLevel
     return yield* repo.findById(id)
   }
   // A run resumed meanwhile has registered its canceller: abort it too.
   const underWay = yield* scheduler.signalCancellation(id)
-  const closed = yield* repo.updateStatus({ id, status: 'cancelled' })
+  const closed = yield* repo.updateStatus({ id, status: 'cancelled', forgetWrites })
   // An approver who answered first has resumed the run: it is not this cancel's to clear.
   const answeredFirst = pendingId !== undefined && claimed === undefined
   if (
@@ -97,7 +101,8 @@ export const closeCancelledRun = Effect.fn('automations.close-cancelled-run')(fu
   ) {
     yield* keepHistoryLevel
   }
-  return closed
+  // Nothing moved: the run ended on its own first, and keeps the status it ended with.
+  return closed ?? (yield* repo.findById(id))
 })
 
 /**

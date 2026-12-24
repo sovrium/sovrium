@@ -40,9 +40,10 @@ import {
 } from '@/domain/models/app/automations/actions/browser/browser-host-service'
 import { decodedHandler } from '../decoded-handler'
 import { actionAttributes } from '../shared'
-import { describeSend, type AgentProgress } from './agent-actions'
+import { describeSend, hiddenSends, type AgentProgress } from './agent-actions'
+import { agentOptionsOf, credentialValues, goalOf, type AgentOptions } from './agent-inputs'
 import { resumeAgentLoop, runAgentLoop, type AgentEnd } from './agent-loop'
-import { parkedAgentOf, parkSubmission, outputTypesOf, type ParkedAgent } from './agent-park'
+import { parkedAgentOf, parkSubmission, type ParkedAgent } from './agent-park'
 import { saveJar, storedJar } from './browser'
 import { keepStepReading, startStepReading } from './own-app'
 import {
@@ -52,8 +53,7 @@ import {
   withMaskedAddresses,
   type BrowserRunOptions,
 } from './run-support'
-import { BrowserAgentSettings, type BrowserAgentAction } from './settings'
-import { fillValue } from './step-values'
+import { BrowserAgentSettings } from './settings'
 import type { StepRequirements } from '../../run/types'
 import type { ActionOutcome, ActionRunContext, AutomationContext } from '../shared'
 import type { ScreenshotRef } from './run-scope'
@@ -69,38 +69,6 @@ const failed = (error: string, output?: Props): ActionOutcome => ({
   retryable: false,
   ...(output === undefined ? {} : { output }),
 })
-
-/** What the agent was asked, read from its props. */
-interface AgentOptions {
-  readonly goal: string
-  readonly startUrl: string
-  readonly maxSteps: number
-  readonly approveSubmit: boolean
-  readonly credentials: Readonly<Record<string, string>>
-  readonly output: ReturnType<typeof outputTypesOf>
-}
-
-const agentOptionsOf = ({ props }: BrowserAgentAction): AgentOptions => ({
-  goal: props.goal,
-  startUrl: props.startUrl,
-  maxSteps: props.maxSteps ?? 20,
-  approveSubmit: props.approveSubmit !== false,
-  credentials: props.credentials ?? {},
-  output: outputTypesOf(props.output),
-})
-
-/** Every credential's value, filled in from `$env` (or a one-time code) now, inside the run. */
-const credentialValues = (
-  options: AgentOptions,
-  runContext: ActionRunContext | undefined,
-  stepName: string
-): Readonly<Record<string, string>> =>
-  Object.fromEntries(
-    Object.entries(options.credentials).map(([name, written]) => [
-      name,
-      fillValue({ runContext, stepName, extracted: {} }, written),
-    ])
-  )
 
 /** The step output: what later steps read as `{{steps.<name>.*}}`. Never a credential value. */
 const outputOf = (
@@ -154,7 +122,8 @@ const finish = (
       } satisfies ActionOutcome
     }
     if (end.kind === 'failed') {
-      const shot = run.base.screenshots === 'off' ? [] : yield* shoot(run, 'failure')
+      const pictured = run.base.screenshots !== 'off' && end.withholdPicture !== true
+      const shot = pictured ? yield* shoot(run, 'failure') : []
       yield* run.session.close
       return failed(end.error, outputOf(end.progress, [...run.shots, ...shot]))
     }
@@ -194,8 +163,9 @@ const finish = (
 /** The loop's input for this run. */
 const loopInput = (run: AgentRun) => ({
   session: run.session,
-  goal: run.options.goal,
+  ...goalOf(run.options.goal, run.runContext, run.base.stepName),
   credentials: credentialValues(run.options, run.runContext, run.base.stepName),
+  credentialHosts: run.options.credentialHosts,
   output: run.options.output,
   maxSteps: run.options.maxSteps,
   submitPolicy: sendGateOf(run.options),
@@ -272,11 +242,11 @@ const releaseAndCarryOn = (resumed: AgentRun, parked: ParkedAgent) =>
       return yield* finish(resumed, {
         kind: 'failed',
         code: 'step_failed',
-        error: released.failure.message,
+        error: yield* held.hideSecrets(released.failure.message),
         progress: parked.progress,
       })
     }
-    const sends = yield* held.takeSends
+    const sends = yield* hiddenSends(held, yield* held.takeSends)
     // What the page sends after the release is not what the person approved: it waits again.
     if (sends.held.length > 0) {
       return yield* finish(resumed, {
@@ -286,11 +256,26 @@ const releaseAndCarryOn = (resumed: AgentRun, parked: ParkedAgent) =>
         progress: parked.progress,
       })
     }
+    // A credential typed into the document the person released: it is left before the model reads on.
+    const left = yield* Effect.result(held.leaveTyped(true, resumed.stepTimeoutMs))
+    if (left._tag === 'Failure') {
+      return yield* finish(resumed, {
+        kind: 'failed',
+        code: left.failure.code,
+        error: yield* held.hideSecrets(left.failure.message),
+        progress: parked.progress,
+      })
+    }
     const url = yield* held.currentUrl.pipe(
+      Effect.flatMap((address) => held.hideSecrets(address)),
       // effect-swallow: a page that cannot say where it is keeps the last address known; the release itself went through.
       Effect.orElseSucceed(() => parked.progress.url)
     )
-    const result = `done: a person approved, and the held request(s) were sent (${parked.held.map(describeSend).join(', ')}); the address is ${url ?? 'unknown'}`
+    // A gesture that typed a credential: what its page sent is that page's, never told to the model.
+    const result =
+      left.success === 'not-typed'
+        ? `done: a person approved, and the held request(s) were sent (${parked.held.map(describeSend).join(', ')}); the address is ${url ?? 'unknown'}`
+        : `done: a person approved what the gesture typing the credential sent; ${left.success === 'left' ? 'the page was left' : 'nothing left the page, so its address was opened anew'}`
     const progress = { ...parked.progress, ...(url === undefined ? {} : { url }) }
     return yield* finish(
       resumed,
@@ -350,7 +335,7 @@ export const handleBrowserAgent = decodedHandler(
         base.allowedHosts
       )
       const run: Omit<AgentRun, 'session'> = {
-        options: agentOptionsOf(action),
+        options: agentOptionsOf(action, runContext),
         base,
         automation,
         runContext,

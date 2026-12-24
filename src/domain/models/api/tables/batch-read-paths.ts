@@ -18,6 +18,8 @@
  * - `/api/tables/<table>/records/<record>`, one record
  * - `/api/tables/<table>/aggregate`, figures over a table
  * - `/api/tables/<table>/views/<view>/records`, a view's records
+ * - `/api/tables/<table>/records/<record>/comments/count`, a record's published
+ *   comment total (never the comments list: a thread reads its own window)
  * - `/api/read-models/<name>`, a declared read model
  */
 
@@ -33,6 +35,7 @@ const BATCHABLE_READ_PATHS: readonly RegExp[] = [
   new RegExp(`^/api/tables/${SEGMENT}/records/${SEGMENT}$`),
   new RegExp(`^/api/tables/${SEGMENT}/aggregate$`),
   new RegExp(`^/api/tables/${SEGMENT}/views/${SEGMENT}/records$`),
+  new RegExp(`^/api/tables/${SEGMENT}/records/${SEGMENT}/comments/count$`),
   new RegExp(`^/api/read-models/${SEGMENT}$`),
 ]
 

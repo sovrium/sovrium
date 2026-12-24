@@ -20,6 +20,7 @@ export const FORM_WORDS_JA: Readonly<Record<string, string>> = {
   'form.invalidUrlNamed': '{label}には有効なURLを入力してください',
   'form.takenNamed': '{label}の値はすでに使われています',
   'form.requiredLegend': '* の付いた項目は必須です',
+  'form.optional': '任意',
   'form.npsMinLabel': 'まったく思わない',
   'form.npsMaxLabel': '非常にそう思う',
   'form.moveUp': '{label}を上へ移動',
@@ -48,6 +49,7 @@ export const FORM_WORDS_JA: Readonly<Record<string, string>> = {
   'form.belowMinNamed': '{label}は{min}以上にしてください',
   'form.aboveMaxNamed': '{label}は{max}以下にしてください',
   'form.tooLongNamed': '{label}は{max}文字以内で入力してください',
+  'form.tooShortNamed': '{label}は{min}文字以上で入力してください',
   'form.invalidNumberNamed': '{label}には数値を入力してください',
   'form.wholeNumberNamed': '{label}には整数を入力してください',
   'form.invalidPhoneNamed': '{label}には有効な電話番号を入力してください',
@@ -252,6 +254,7 @@ export const FORM_WORDS_JA: Readonly<Record<string, string>> = {
   'forms.limitReached': 'このフォームは回答数の上限に達しました',
   'forms.closed': 'このフォームは回答の受付を終了しました',
   'forms.rateLimited': '送信が多すぎます。しばらくしてからもう一度お試しください。',
+  'forms.busy': 'ただいまアプリが混み合っています。{seconds} 秒後にもう一度お試しください。',
   'forms.rejected': 'この送信は拒否されました',
   'form.rankingUnset':
     '好きな順番に並べ替えるか、「この順番のままにする」にチェックを入れてください。',

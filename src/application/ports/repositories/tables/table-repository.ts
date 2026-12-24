@@ -6,7 +6,8 @@
  */
 
 import { Context, type Effect } from 'effect'
-import type { InTransactionRuleJudge } from './in-transaction-rule-judge'
+import type { DayWindowRead } from './day-window-read'
+import type { InTransactionDrafts, InTransactionRuleJudge } from './in-transaction-rule-judge'
 import type { QueryFilter, QueryFilterNode } from './query-filter'
 import type { DeleteRecord, PermanentlyDeleteRecord } from './record-delete-port'
 import type { ManyToManyFieldRead, RecordLinkWrite } from './record-links'
@@ -119,13 +120,11 @@ export interface AggregateQuery extends PercentileFields, ValueCountFields {
 /** Aggregation result from database */
 export interface AggregationResult extends PercentileFigures, ValueCountFigures {
   readonly count?: string
-  /** A number, or `null` over no values. */
+  /** Each a number, or `null` over no values. */
   readonly sum?: Record<string, number | null>
-  /** A number, or `null` over no values. */
   readonly avg?: Record<string, number | null>
-  /** A number, a date as its ISO string, or `null` over no values. */
+  /** Each a number, a date as its ISO string, or `null` over no values. */
   readonly min?: Record<string, number | string | null>
-  /** A number, a date as its ISO string, or `null` over no values. */
   readonly max?: Record<string, number | string | null>
 }
 
@@ -148,6 +147,7 @@ export interface GroupedAggregationRow {
   readonly aggregations: AggregationResult
   /** Per averaged field, how many of the group's records carried a value. */
   readonly valued: Readonly<Record<string, number>>
+  readonly levelTotal?: number // with `firstLevelLimit`: how many groups the first level holds
 }
 
 /** What a sort reads of the app: each table's name and fields (single-select option order). */
@@ -178,14 +178,6 @@ export type TableReadError = DatabaseError | UncompilableFilterOperatorError
  *
  * Defines the contract between the Application layer and database infrastructure.
  * Live implementation delegates to table-queries infrastructure functions.
- *
- * @example
- * ```typescript
- * const program = Effect.gen(function* () {
- *   const repo = yield* TableRepository
- *   const records = yield* repo.listRecords({ session, tableName: 'users' })
- * })
- * ```
  */
 export class TableRepository extends Context.Service<
   TableRepository,
@@ -251,6 +243,8 @@ export class TableRepository extends Context.Service<
       readonly primaryKey?: SortPrimaryKey
       /** The text fields of `tableName`: a sort on one compares them ignoring case. */
       readonly caseFoldedSortFields?: readonly CaseFoldedSortField[]
+      /** The app's tables: a window of a table with computed columns is chosen on its stored rows. */
+      readonly tables?: App['tables']
     }) => Effect.Effect<readonly Record<string, unknown>[], TableReadError>
 
     readonly listTrash: (config: {
@@ -310,6 +304,7 @@ export class TableRepository extends Context.Service<
         readonly writeOnce?: readonly string[] // written only while empty, else ValidationError
         readonly accounts?: RecordWriteExtras<RecordLinkWrite>['accounts']
         readonly judge?: InTransactionRuleJudge
+        readonly draftsOn?: InTransactionDrafts // merged into `fields` on the row the transaction read
         /** The write-only columns stored encrypted, as on `createRecord`. */
         readonly encrypted: EncryptedColumns
       }
@@ -342,14 +337,15 @@ export class TableRepository extends Context.Service<
       readonly lookupMasks?: readonly LookupReadMask[]
       readonly includeDeleted?: boolean
       readonly aggregate: AggregateQuery
+      /** The app's tables: an aggregate of a table with computed columns reads its stored rows. */
+      readonly tables?: App['tables']
     }) => Effect.Effect<AggregationResult, TableReadError>
 
     /**
-     * Group the matching records in the database: one `GROUP BY` per prefix of
-     * `levels`, answering one array per depth with one row per group. The rows
-     * read are bounded by the number of groups, never by the table. With
-     * `maxGroups`, a depth reads at most one group past it, so the caller can
-     * refuse a grouping wider than the cap without reading it whole.
+     * Group the matching records in the database: one `GROUP BY` per prefix of `levels`,
+     * one array per depth with one row per group. The rows read are bounded by the number of
+     * groups, never by the table. With `maxGroups`, a depth reads at most one group past it,
+     * so the caller can refuse a wider grouping unread. `firstLevelLimit`: the first groups.
      */
     readonly computeGroupedAggregations: (config: {
       readonly tableName: string
@@ -360,6 +356,7 @@ export class TableRepository extends Context.Service<
       readonly aggregate: AggregateQuery
       readonly order: GroupOrder
       readonly maxGroups?: number
+      readonly firstLevelLimit?: number
     }) => Effect.Effect<readonly (readonly GroupedAggregationRow[])[], TableReadError>
 
     /**
@@ -395,5 +392,6 @@ export class TableRepository extends Context.Service<
       }[]
     ) => Effect.Effect<Record<string, Record<string, string>>, DatabaseError>
   } & TableFileReferences &
-    StoredWriteOnlyValues
+    StoredWriteOnlyValues &
+    DayWindowRead
 >()('TableRepository') {}

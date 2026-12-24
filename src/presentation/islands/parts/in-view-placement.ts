@@ -19,30 +19,59 @@
 
 import { useLayoutEffect, useState, type CSSProperties, type RefObject } from 'react'
 
-/** The gap between the box and the panel, and the panel and the window's edge, in px. */
+/** The gap between the panel and the window's edge, in px. */
 const GAP = 4
 const EDGE = 8
+
+/** The side of its box a panel opened on, as the select's panel says it: `data-side`. */
+export type PanelSide = 'top' | 'bottom'
+
+/** Where the panel sits, and the side it opened on. */
+export interface InViewPlacement {
+  readonly style?: CSSProperties
+  readonly side?: PanelSide
+}
 
 const clamp = (value: number, low: number, high: number): number =>
   Math.max(low, Math.min(value, high))
 
-/** The panel's top, in the window, for a box at `anchor` and a panel `height` high. */
-function topInView(anchor: DOMRect, height: number, windowHeight: number): number {
+/**
+ * The side a panel `height` high opens on under or over a box at `anchor`, and
+ * its top in the window when it fits on neither and has to be shifted.
+ */
+function sideInView(
+  anchor: DOMRect,
+  height: number,
+  windowHeight: number
+): { readonly side: PanelSide; readonly shiftedTop?: number } {
   const below = anchor.bottom + GAP
   const above = anchor.top - GAP - height
-  if (below + height <= windowHeight - EDGE) return below
-  if (above >= EDGE) return above
-  const roomBelow = windowHeight - anchor.bottom
-  const preferred = roomBelow >= anchor.top ? below : above
-  return clamp(preferred, EDGE, Math.max(EDGE, windowHeight - EDGE - height))
+  if (below + height <= windowHeight - EDGE) return { side: 'bottom' }
+  if (above >= EDGE) return { side: 'top' }
+  const side = windowHeight - anchor.bottom >= anchor.top ? 'bottom' : 'top'
+  const preferred = side === 'bottom' ? below : above
+  return {
+    side,
+    shiftedTop: clamp(preferred, EDGE, Math.max(EDGE, windowHeight - EDGE - height)),
+  }
 }
 
-/** The panel's offsets from its positioned box, keeping it in the window — see the module note. */
+/**
+ * The panel's offsets from its positioned box, keeping it in the window, and the
+ * side it opened on — see the module note.
+ *
+ * A panel under its box keeps its recipe's `top-full` and top margin; one over
+ * its box is pinned by its bottom edge to the box's top, so its bottom margin is
+ * the gap. Neither is written inline: the gap is the recipe's `mt-1 mb-1`, so
+ * a `design.components` entry setting a margin on the side facing the box moves
+ * the panel away from it on both sides alike. Only a panel that fits on
+ * neither side is placed by an inline top, with no margin.
+ */
 export function useInViewPlacement(
   panel: RefObject<HTMLElement | null>,
   remeasure?: unknown
-): CSSProperties | undefined {
-  const [placement, setPlacement] = useState<CSSProperties | undefined>(undefined)
+): InViewPlacement {
+  const [placement, setPlacement] = useState<InViewPlacement>({})
   useLayoutEffect(() => {
     const element = panel.current
     const box = element?.offsetParent
@@ -51,16 +80,30 @@ export function useInViewPlacement(
     // The layout size, not the drawn one: a popup still growing into its opening
     // animation is drawn smaller when this runs, and its full width would overflow.
     const { offsetWidth: width, offsetHeight: height } = element
-    const top = topInView(anchor, height, window.innerHeight)
+    const { side, shiftedTop } = sideInView(anchor, height, window.innerHeight)
     const left = clamp(anchor.left, EDGE, Math.max(EDGE, window.innerWidth - EDGE - width))
+    const vertical: CSSProperties =
+      shiftedTop !== undefined
+        ? { top: shiftedTop - anchor.top, marginTop: 0, marginBottom: 0 }
+        : side === 'top'
+          ? { top: 'auto', bottom: '100%' }
+          : {}
     // No transition onto the placement: a popup's duration class, with the CSS
     // default of transitioning every property, would slide it in from off the screen.
+    // A panel that animates in grows from the edge facing its box.
+    const origin = { '--transform-origin': side === 'top' ? 'bottom' : 'top' } as CSSProperties
     setPlacement({
-      top: top - anchor.top,
-      left: left - anchor.left,
-      marginTop: 0,
-      transitionProperty: 'none',
+      side,
+      style: { ...vertical, ...origin, left: left - anchor.left, transitionProperty: 'none' },
     })
   }, [panel, remeasure])
   return placement
 }
+
+/** The panel's `style` and `data-side`, to spread on it. */
+export const placementAttributes = (
+  placement: InViewPlacement
+): { readonly style?: CSSProperties; readonly 'data-side'?: PanelSide } => ({
+  style: placement.style,
+  'data-side': placement.side,
+})

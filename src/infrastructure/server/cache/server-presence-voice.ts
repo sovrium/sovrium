@@ -19,7 +19,9 @@ import type { ReservedSQL, SQL } from 'bun'
  * words alone ({@link ServerVoice.keepFor}): whatever the transactions hold,
  * the words leave at once. It also keeps one, until it stops speaking, once a
  * word has answered slowly, so its words do not queue behind the statements
- * already waiting. The connection is one of the pool's own, counted in
+ * already waiting, on a pool of three connections or more: on one of two, a
+ * long statement holds the other and no request would be answered until it
+ * ended. The connection is one of the pool's own, counted in
  * `DATABASE_POOL_MAX` like the others; it is given back when nothing needs it
  * any more, and closed with the rest of the pool once idle.
  *
@@ -32,8 +34,8 @@ export const SLOW_WORD_MS = 100
 /** What a voice works through. Injected by the tests; production hands the primary's pool. */
 export interface VoiceHandles {
   readonly pool: Pick<SQL, 'notify' | 'reserve'>
-  /** Whether the pool has a connection to spare for the words (two or more). */
-  readonly mayKeepOne: boolean
+  /** How many connections the pool has. */
+  readonly connections: number
 }
 
 /** A server's voice: how it says a word, and how it gives back what the words went through. */
@@ -57,6 +59,15 @@ const giveBack = (connection: ReservedSQL): Promise<void> =>
       () => undefined,
       () => undefined
     )
+
+/** The fewest connections of a pool that keeps one while a transaction is open: one beside the transaction's. */
+const FEWEST_BESIDE_A_TRANSACTION = 2
+
+/**
+ * The fewest connections of a pool that keeps one for as long as its server
+ * speaks: one for a long statement and one for every other request beside it.
+ */
+const FEWEST_WHILE_SPEAKING = 3
 
 /** What a voice keeps, and why. */
 interface Kept {
@@ -87,7 +98,7 @@ const letGo = (kept: Kept): Promise<void> => {
  */
 const take = (kept: Kept, handles: VoiceHandles): Promise<boolean> => {
   if (kept.connection !== undefined) return Promise.resolve(true)
-  if (!handles.mayKeepOne) return Promise.resolve(false)
+  if (handles.connections < FEWEST_BESIDE_A_TRANSACTION) return Promise.resolve(false)
   return (kept.taking ??= handles.pool.reserve().then(
     (connection) => {
       kept.taking = undefined
@@ -142,7 +153,7 @@ export const makeServerVoice = (handles: VoiceHandles): ServerVoice => {
   }
 
   const keepFor = async (): Promise<(() => void) | undefined> => {
-    if (!handles.mayKeepOne) return undefined
+    if (handles.connections < FEWEST_BESIDE_A_TRANSACTION) return undefined
     kept.users += 1
     const held = { on: true }
     const release = (): void => {
@@ -161,6 +172,7 @@ export const makeServerVoice = (handles: VoiceHandles): ServerVoice => {
     if (connection !== undefined) return notifyKept(kept, handles, connection, [channel, payload])
     // A word still unanswered after a moment is waiting its turn: the next ones get their own way.
     const slow = setTimeout(() => {
+      if (handles.connections < FEWEST_WHILE_SPEAKING) return
       kept.slow = true
       void take(kept, handles)
     }, SLOW_WORD_MS)

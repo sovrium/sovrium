@@ -51,12 +51,14 @@ import {
   tablesOverviewResponseSchema,
   type TablesOverviewQuery,
 } from '@/domain/models/api/admin/tables/overview'
+import { SEARCH_TERM_MAX_LENGTH } from '@/domain/models/api/search-term'
 import { hasReadPermission } from '@/domain/models/app/auth/permission-evaluator-service'
 import { tableLabelsFor } from '@/domain/models/app/auth/readable-name-service'
 import { readerLanguageTranslator } from '@/domain/models/app/languages/translation-resolver'
 import { isOutsideTable } from '@/domain/models/app/tables/source-service'
 import { parseStorageEnvConfig } from '@/domain/models/process-env/storage/storage'
 import { Logger } from '@/infrastructure/logging/logger'
+import { withTextBounds } from './admin-read-bounds'
 import type {
   AdminReadDecode,
   AdminReadOperation,
@@ -173,14 +175,17 @@ const search = defineAdminRead<string>({
       'Indexed full-text search over every entity kind the console shows, grouped by kind. ' +
       'An empty `q` and a query nothing matches both answer 200 with empty groups. Admin only.',
     operationIdBase: 'searchAdmin',
-    // An empty or absent term answers empty groups; no term is refused.
+    // An empty or absent term answers empty groups; a term over 200 characters is refused.
     querySchema: adminSearchQuerySchema,
-    refusesQuery: false,
+    badRequestDescription: 'A search term longer than 200 characters',
     responseSchema: adminSearchResponseSchema,
     responseDescription: 'The grouped results',
   },
   subject: 'search',
-  decode: (raw) => ({ _tag: 'Ok', input: typeof raw['q'] === 'string' ? raw['q'] : '' }),
+  decode: withTextBounds({ q: SEARCH_TERM_MAX_LENGTH }, (raw) => ({
+    _tag: 'Ok',
+    input: typeof raw['q'] === 'string' ? raw['q'] : '',
+  })),
   read: (app, query) =>
     searchAdminGlobal(app, query).pipe(
       Effect.tapCause((cause) =>

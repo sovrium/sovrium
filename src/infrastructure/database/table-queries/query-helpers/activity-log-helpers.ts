@@ -35,9 +35,11 @@ import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-
 import { activityLogs as activityLogsPg } from '@/infrastructure/database/drizzle/schema/activity-log'
 import { activityLogs as activityLogsSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/activity-log'
 import { logError } from '@/infrastructure/logging/logger'
+import { rowChangeEntries } from './row-change-entries'
 import type { App } from '@/domain/models/app'
 import type { Session } from '@/infrastructure/auth/better-auth/schema'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
+import type { PortableQueries } from '@/infrastructure/database/drizzle/portable-db'
 
 /**
  * The audit table for the active dialect — `system.activity_logs` on Postgres,
@@ -51,7 +53,7 @@ import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 const activityLogs = resolveDialectSchema(activityLogsPg, activityLogsSqlite)
 
 /** One audit entry, as {@link logActivity} takes it. */
-interface ActivityEntry {
+export interface ActivityEntry {
   readonly session: Readonly<Session>
   readonly tableName: string
   readonly action: 'create' | 'update' | 'delete' | 'restore' | 'permanent_delete'
@@ -271,20 +273,55 @@ const insertActivityEntries = (
   actor: Readonly<Session>,
   entries: readonly ActivityEntry[]
 ): Effect.Effect<void, never> =>
-  Effect.gen(function* () {
-    const unaudited = yield* UnauditedTables
-    const unlogged = yield* UnloggedColumns
-    const writeOnly = yield* WriteOnlyColumns
-    const sheets = yield* SheetColumns
-    const audited = entries.flatMap((entry) => {
+  Effect.flatMap(auditedEntriesOf, (audited) => insertAuditedEntries(db, actor, audited(entries)))
+
+/** What the announcing scope keeps of entries, read once ({@link insertActivityEntries}). */
+const auditedEntriesOf = Effect.gen(function* () {
+  const unaudited = yield* UnauditedTables
+  const unlogged = yield* UnloggedColumns
+  const writeOnly = yield* WriteOnlyColumns
+  const sheets = yield* SheetColumns
+  return (entries: readonly ActivityEntry[]): readonly ActivityEntry[] =>
+    entries.flatMap((entry) => {
       if (unaudited.has(entry.tableName)) return []
       const changed = asChangedFieldEntry(entry, unlogged)
       return changed === undefined
         ? []
         : [withoutWriteOnlyValues(withSheetVersions(changed, sheets), writeOnly)]
     })
-    yield* insertAuditedEntries(db, actor, audited)
-  })
+})
+
+/**
+ * A writer of one entry on a write's own transaction, as {@link logActivity}
+ * plans it: an update's entry committed with the update, so the record's row
+ * lock orders it before a concurrent delete for good, whose blanking reaches
+ * it. Unlike {@link logActivity} a failure is the write's own (the
+ * transaction cannot carry on past a failed statement).
+ */
+export const activityEntryWriter: Effect.Effect<
+  (tx: Readonly<PortableQueries>, entry: ActivityEntry) => Promise<void>
+> = Effect.map(auditedEntriesOf, (audited) => async (tx, entry) => {
+  const [kept] = audited([entry])
+  if (kept !== undefined) await tx.insert(activityLogs).values(activityRow(entry.session, kept))
+})
+
+/**
+ * {@link activityEntryWriter} for the entries of a batch: one multi-row INSERT
+ * per {@link ENTRIES_PER_INSERT} entries, on the batch's own transaction.
+ */
+export const activityEntriesWriter: Effect.Effect<
+  (tx: Readonly<PortableQueries>, entries: readonly ActivityEntry[]) => Promise<void>
+> = Effect.map(auditedEntriesOf, (audited) => async (tx, entries) => {
+  const kept = audited(entries)
+  const chunks = Array.from({ length: Math.ceil(kept.length / ENTRIES_PER_INSERT) }, (_, i) =>
+    kept.slice(i * ENTRIES_PER_INSERT, (i + 1) * ENTRIES_PER_INSERT)
+  )
+  // One statement at a time: a transaction handle runs its statements in order.
+  await chunks.reduce<Promise<void>>(async (previous, chunk) => {
+    await previous
+    await tx.insert(activityLogs).values(chunk.map((entry) => activityRow(entry.session, entry)))
+  }, Promise.resolve())
+})
 
 /**
  * Common activity logging helper
@@ -305,13 +342,6 @@ export function logActivity(db: PortableDb, config: ActivityEntry): Effect.Effec
   return insertActivityEntries(db, config.session, [config])
 }
 
-/** The activity-log action a committed row change is recorded as. */
-const ACTION_BY_EVENT = {
-  insert: 'create',
-  update: 'update',
-  delete: 'delete',
-} as const satisfies Record<CommittedRowChange['event'], string>
-
 /**
  * Log, once a write has COMMITTED, one activity entry per row it changed —
  * written as one multi-row INSERT, so a 100-row batch costs one statement here
@@ -329,22 +359,5 @@ export function logCommittedRowChanges(
   changes: readonly CommittedRowChange[],
   acceptedProposals: Readonly<Record<string, readonly string[]>> = {}
 ): Effect.Effect<void, never> {
-  return insertActivityEntries(
-    db,
-    session,
-    changes.map((change) => ({
-      session,
-      tableName: change.tableName,
-      action: ACTION_BY_EVENT[change.event],
-      recordId: change.recordId,
-      changes: {
-        ...(change.previous === undefined ? {} : { before: { ...change.previous } }),
-        ...(change.row === undefined ? {} : { after: { ...change.row } }),
-        // A batch update that accepted proposals names, on each record's entry, its own.
-        ...((acceptedProposals[change.recordId] ?? []).length === 0
-          ? {}
-          : { acceptedProposals: [...(acceptedProposals[change.recordId] ?? [])] }),
-      },
-    }))
-  )
+  return insertActivityEntries(db, session, rowChangeEntries(session, changes, acceptedProposals))
 }

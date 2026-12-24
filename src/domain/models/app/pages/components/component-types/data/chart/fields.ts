@@ -135,15 +135,16 @@ export const chartFields = {
     )
   ),
   /**
-   * Whether a pie or donut writes each slice's label on the ring. Turn it off
-   * when a legend beside the chart already names every slice, or when a small
-   * chart has no room for them. Bar, line and area charts carry their labels on
-   * their axes, which `xAxis` and `yAxis` already control.
+   * Whether a chart writes its figures on its marks. A pie or donut writes each
+   * slice's label on the ring (on by default): turn it off when a legend beside
+   * the chart already names every slice. A bar chart writes each bar's value
+   * (off by default, so an existing chart is unchanged). Line and area charts
+   * carry their figures on their axes.
    */
   dataLabels: Schema.optional(
     Schema.Boolean.annotate({
       description:
-        "Whether a pie or donut chart writes each slice's label on the ring (default: true). Turn it off when the legend already names every slice.",
+        "Whether a bar chart writes each bar's value (default: false) and a pie or donut writes each slice's label on the ring (default: true).",
     })
   ),
   emptyMessage: Schema.optional(

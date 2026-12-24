@@ -32,6 +32,7 @@ import { isEmptyDateValue } from './empty-date-service'
 import {
   evaluateRecordAgainstPredicate,
   type CurrentUserContext,
+  type ReaderFacts,
 } from './row-level-evaluator-service'
 import type { RowLevelPermissions } from './permissions'
 
@@ -89,8 +90,20 @@ export interface ExistingRowWriteInput {
   readonly existing: Row
   /** The change an update proposes; ignored for a delete. */
   readonly change?: Row
+  /** Whether the change's many-to-many lists are the whole set to keep, not links to add. */
+  readonly replacesLinks?: boolean
   readonly ctx: CurrentUserContext | undefined
 }
+
+/**
+ * `ctx` for a rule read on a row as a write would leave it: the links the write
+ * names, which a stored row does not carry, are judged with it.
+ */
+export const contextOfWrite = <C extends ReaderFacts | undefined>(
+  ctx: C,
+  sent: Row,
+  replaces: boolean
+): C => (ctx === undefined ? ctx : { ...ctx, writtenLinks: { sent, replaces } })
 
 /**
  * Whether an existing row may be updated or deleted: readable under
@@ -102,7 +115,8 @@ export const existingRowWriteAllowed = (input: ExistingRowWriteInput): boolean =
   if (!rowPassesRule(rlp, 'read', existing, ctx)) return false
   if (!rowPassesRule(rlp, op, existing, ctx)) return false
   if (op !== 'write' || change === undefined) return true
-  return rowPassesRule(rlp, 'write', rowAsWritten(existing, change), ctx)
+  const asWritten = contextOfWrite(ctx, change, input.replacesLinks === true)
+  return rowPassesRule(rlp, 'write', rowAsWritten(existing, change), asWritten)
 }
 
 /** The part of a field the create decision reads: its name, type and default. */
@@ -178,5 +192,5 @@ export const createAllowed = (
     table.rowLevelPermissions,
     'create',
     ctx === undefined ? proposed : rowAsCreated(table, proposed, ctx.userId),
-    ctx
+    contextOfWrite(ctx, proposed, true)
   )

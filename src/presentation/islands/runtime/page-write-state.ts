@@ -59,12 +59,16 @@ export const isOwnMutation = (mutationId: unknown): boolean =>
 // ---------------------------------------------------------------------------
 
 /** How a figure reads an address: a credentialed GET, or its place in a batch. */
-export type ReadAddress = (address: string) => Promise<Response>
+export type ReadAddress = (address: string, signal?: AbortSignal) => Promise<Response>
 
 /** A figure read outside the query cache. */
 export interface DerivedRead {
   /** The tables its answer depends on; `undefined` when it cannot name them, so any write concerns it. */
   readonly reads: readonly string[] | undefined
+  /** The comment thread it counts: any write to that thread concerns it. */
+  readonly thread?: { readonly table: string; readonly recordId: string }
+  /** It is read in the page's batched read, loaded for it on its first refresh when not yet loaded. */
+  readonly batches?: true
   /** Read it again through `read`, the page's read for this write. */
   readonly refresh: (read: ReadAddress) => Promise<void>
 }
@@ -79,6 +83,20 @@ export const derivedReads = new Set<DerivedRead>()
  * The page's batched read, set by `batched-read.ts` when a figure that batches
  * loads it (unset on a page whose figures do not batch): `batched` reads an
  * address in the batch, `forget` stops sharing the reads in flight, so a
- * re-read a write asks for never joins a read sent before the write.
+ * re-read a write asks for never joins a read sent before the write, and
+ * `flush` sends the reads waiting at once (the page read all it shows in one turn).
  */
-export const pageReads: { batched?: ReadAddress; forget?: () => void } = {}
+export const pageReads: { batched?: ReadAddress; forget?: () => void; flush?: () => void } = {}
+
+/**
+ * The page's batched read, on the page's global object for the turn in which
+ * the page reads again everything it shows (its connection came back,
+ * `apply-write-remote.ts`): a list's read then joins the batch too
+ * (`records-api.ts`, the grid's own read), so the page is read in one request.
+ * A global, not a field of {@link pageReads}: the list reads do not load this
+ * module, and must not pay for it. Held under `Symbol.for('sovrium-join')`,
+ * spelled by each reader, like the mutation ids: a named property of the
+ * window would be stood in for by any element of the page with that `id`,
+ * which a record's rich text may carry.
+ */
+export type JoinedReads = Record<symbol, ReadAddress | undefined>

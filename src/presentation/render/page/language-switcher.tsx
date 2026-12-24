@@ -143,10 +143,13 @@ const shouldShowFlag = (flag: string | undefined): boolean => Boolean(flag && !i
 function LanguageSwitcherButton({
   activeLanguage,
   activeCode,
+  triggerLabel,
 }: {
   readonly activeLanguage: Languages['supported'][number] | undefined
   readonly activeCode: string
+  readonly triggerLabel: 'name' | 'code'
 }): ReactElement {
+  const readsCode = triggerLabel === 'code'
   return (
     <button
       data-testid="language-switcher-button"
@@ -154,6 +157,11 @@ function LanguageSwitcherButton({
       type="button"
       aria-haspopup="menu"
       aria-expanded="false"
+      // The code alone names nothing to a listener: the name holds both, code
+      // first ("EN English"), as `language-switcher.js` keeps it.
+      aria-label={
+        readsCode ? `${activeCode.toUpperCase()} ${activeLanguage?.label ?? ''}`.trim() : undefined
+      }
       className={computePartButtonClasses({ variant: 'outline', size: 'sm' })}
     >
       <GlobeGlyph />
@@ -168,8 +176,9 @@ function LanguageSwitcherButton({
       <span
         data-testid="current-language"
         data-code={activeCode}
+        data-trigger-label={readsCode ? 'code' : undefined}
       >
-        {activeLanguage?.label || activeCode}
+        {readsCode ? activeCode.toUpperCase() : activeLanguage?.label || activeCode}
       </span>
       <ChevronDownGlyph />
     </button>
@@ -271,6 +280,7 @@ export function LanguageSwitcher({
   currentLang,
   attributes,
   linkPart,
+  triggerLabel = 'name',
 }: {
   readonly languages: Languages
   readonly variant?: string
@@ -279,6 +289,8 @@ export function LanguageSwitcher({
   readonly attributes?: LanguageSwitcherWrapperAttributes
   /** The author's `link` part and its floor, for the `toggle` variant's link. */
   readonly linkPart?: LanguageSwitcherLinkPart
+  /** What the menu trigger reads: the language's name, or its code. */
+  readonly triggerLabel?: 'name' | 'code'
 }): Readonly<ReactElement> {
   const { activeLanguage, choices } = useLanguageChoices(languages, currentLang)
   const other = choices.find((lang) => lang.code !== activeLanguage?.code)
@@ -302,6 +314,7 @@ export function LanguageSwitcher({
       <LanguageSwitcherButton
         activeLanguage={activeLanguage}
         activeCode={activeLanguage?.code ?? languages.default}
+        triggerLabel={triggerLabel}
       />
 
       {/* The dropdown menu — the client script fills it with radio rows and opens it */}

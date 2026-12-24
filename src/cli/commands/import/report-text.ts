@@ -64,7 +64,7 @@ const tableLines = (report: ImportReport): readonly string[] => {
         (view) =>
           `    view ${view.table} / ${view.view} (${view.kind}): not converted, only a grid view becomes a table view`
       ),
-    ...tables.neverImportable.map((item) => `    never importable: ${item.what} — ${item.reason}`),
+    ...tables.neverImportable.map((item) => `    not imported: ${item.what} — ${item.reason}`),
   ]
 }
 
@@ -150,9 +150,7 @@ const automationLines = (report: ImportReport): readonly string[] => {
     ),
     ...automations.connections.map((connection) => `  connection to set up: ${connection.name}`),
     ...automations.env.map((name) => `  environment variable to set: ${name}`),
-    ...automations.neverImportable.map(
-      (item) => `  never importable: ${item.what} — ${item.reason}`
-    ),
+    ...automations.neverImportable.map((item) => `  not imported: ${item.what} — ${item.reason}`),
   ]
 }
 

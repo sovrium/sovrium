@@ -1,0 +1,14 @@
+diff --git a/lib/esm/index.js b/lib/esm/index.js
+index ea6c7f018b0c336c1ebc29ca56a989175c642c35..06256ae337a6d01ee0d144b91cc7d9d7676e5524 100644
+--- a/lib/esm/index.js
++++ b/lib/esm/index.js
+@@ -1,6 +1,8 @@
+ import { parse, SelectorType, isTraversal } from "css-what";
+ import { _compileToken as compileToken, prepareContext, } from "css-select";
+-import * as DomUtils from "domutils";
++import * as DomUtilsBase from "domutils";
++import { isTag } from "domhandler";
++const DomUtils = { ...DomUtilsBase, isTag };
+ import * as boolbase from "boolbase";
+ import { getDocumentRoot, groupSelectors } from "./helpers.js";
+ import { isFilter, getLimit, } from "./positionals.js";

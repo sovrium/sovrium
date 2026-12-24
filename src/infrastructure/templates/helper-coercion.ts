@@ -90,6 +90,15 @@ export const dropOptions = (args: readonly unknown[]): readonly unknown[] =>
   args.length > 0 && isOptionsHash(args[args.length - 1]) ? args.slice(0, -1) : args
 
 /**
+ * `helper` as Handlebars calls it, handed only the operands the author wrote:
+ * an operand left out arrives `undefined`, never as the engine's `options`.
+ */
+export const operands =
+  (helper: (...written: readonly unknown[]) => unknown) =>
+  (...args: readonly unknown[]): unknown =>
+    helper(...dropOptions(args))
+
+/**
  * Read the operand at `index`, or `undefined` when the author omitted it.
  * Used by helpers whose trailing arguments are optional.
  */

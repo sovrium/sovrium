@@ -84,6 +84,11 @@ export interface MenuItem {
   readonly heading?: boolean
   readonly variant?: 'default' | 'destructive'
   /**
+   * Classes of the row's own, set by the server for a row a screen width
+   * leaves out (a breadcrumb's menu draws its phone-only crumbs `md:hidden`).
+   */
+  readonly className?: string
+  /**
    * Makes this row a TOGGLE, starting in the state it names.
    *
    * One literal key rather than a `toggle: true` + `checked: boolean` pair,
@@ -102,4 +107,9 @@ export interface MenuItem {
   readonly hiddenWhenRead?: MenuReadGate
   /** `dropdown-menu` rows: kept but not choosable while the gate holds. */
   readonly disabledWhenRead?: MenuReadGate
+  /**
+   * The row's sub-menu: its rows open beside it (`menu-rows.tsx`). Inert on
+   * a divider, a heading or a toggle row, each of which wins over it.
+   */
+  readonly children?: readonly MenuItem[]
 }

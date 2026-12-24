@@ -5,7 +5,10 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { isChatAttachmentKey, storageKeyCollisionForm } from '@/domain/kernel/identity/storage-key'
+import {
+  isPrivateAttachmentKey,
+  storageKeyCollisionForm,
+} from '@/domain/kernel/identity/storage-key'
 import { TEMP_STORAGE_PREFIX } from './shared'
 
 /** A stored file as a gate judges it: its key, its bucket, and whether the catalog records it. */
@@ -37,5 +40,5 @@ export type StarterGateScope = 'engine-files' | 'control-plane-objects'
 export const isControlPlaneObject = (entry: StoredEntry): boolean => {
   if (entry.recorded || entry.bucket !== undefined) return false
   const folded = storageKeyCollisionForm(entry.key, { caseInsensitive: true })
-  return !folded.startsWith(TEMP_STORAGE_PREFIX) && !isChatAttachmentKey(entry.key)
+  return !folded.startsWith(TEMP_STORAGE_PREFIX) && !isPrivateAttachmentKey(entry.key)
 }

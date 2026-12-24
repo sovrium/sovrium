@@ -17,6 +17,17 @@
  * | `process.cpu.time{state}` | counter | seconds | `process.cpuUsage()`, `user` and `system` |
  * | `runtime.gc.cpu_time` | counter | seconds | Linux only: the collector threads in `/proc/self/task` |
  * | `runtime.eventloop.delay{quantile}` | gauge | seconds | the event-loop delay sampler |
+ * | `db.statement.abandoned` | gauge | statements | still running after their request was abandoned |
+ * | `db.statement.timeouts` | counter | statements | stopped for time since the process started |
+ * | `db.sqlite.readers.active` | gauge | readers | SQLite only: reads running on a reader of the pool now |
+ * | `db.sqlite.readers.limit` | gauge | readers | SQLite only: how many reads may run at once |
+ * | `db.sqlite.readers.set_aside` | gauge | readers | SQLite only: readers finishing a read nobody waits for |
+ * | `db.sqlite.readers.waiting` | gauge | reads | SQLite only: reads waiting for a reader to free |
+ * | `db.pool.waiting` | gauge | statements | PostgreSQL only: statements sent to the request pool beyond its connections, a floor |
+ * | `http.admission.active` | gauge | requests | at work now (`request-admission-queue.ts`) |
+ * | `http.admission.queued{class}` | gauge | requests | waiting their turn now, by class |
+ * | `http.admission.refused{class}` | counter | requests | answered busy since the server started, by class |
+ * | `http.admission.refused_early{class}` | counter | requests | of those, answered before their wait ran out |
  *
  * Nothing here samples on its own: {@link recordRuntimeFigures} is run by the
  * exposition before each scrape and by the sampler for the OTLP push
@@ -31,6 +42,10 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { platform } from 'node:os'
 import { Effect, Metric } from 'effect'
+import { postgresPoolWaiting, sqliteReaderFigures } from '@/infrastructure/database/drizzle/db-bun'
+import { statementFigures } from '@/infrastructure/database/sql/statement-abandonment'
+import { ADMISSION_CLASSES } from '@/infrastructure/server/admission-classes'
+import type { AdmissionFigures } from '@/infrastructure/server/request-admission-queue'
 
 /** The event-loop delay quantiles, `1` the longest delay of the window. */
 export const DELAY_QUANTILES = ['0.5', '0.9', '0.99', '1'] as const
@@ -62,6 +77,73 @@ const runtimeEventLoopDelay = Metric.gauge('runtime.eventloop.delay', {
   description:
     'How late the server got back to waiting work over the last minute, in seconds, by quantile; quantile 1 is the longest delay.',
 }).pipe(Metric.withAttributes({ unit: 's' }))
+
+const dbStatementAbandoned = Metric.gauge('db.statement.abandoned', {
+  description:
+    'Database statements still running although their request was abandoned (its reader left, or its deadline passed).',
+}).pipe(Metric.withAttributes({ unit: '{statement}' }))
+
+const dbStatementTimeouts = Metric.counter('db.statement.timeouts', {
+  description:
+    'Database statements of a request stopped for time: by the statement timeout, or at the request deadline.',
+}).pipe(Metric.withAttributes({ unit: '{statement}' }))
+
+const dbSqliteReadersActive = Metric.gauge('db.sqlite.readers.active', {
+  description:
+    'Reads running now on a SQLite reader, each a read-only connection beside the server.',
+}).pipe(Metric.withAttributes({ unit: '{reader}' }))
+
+const dbSqliteReadersLimit = Metric.gauge('db.sqlite.readers.limit', {
+  description: 'How many reads may run at once on SQLite readers (DATABASE_SQLITE_READERS).',
+}).pipe(Metric.withAttributes({ unit: '{reader}' }))
+
+const dbSqliteReadersSetAside = Metric.gauge('db.sqlite.readers.set_aside', {
+  description:
+    'SQLite readers set aside, finishing a read nobody waits for; at the limit, new reads are answered busy.',
+}).pipe(Metric.withAttributes({ unit: '{reader}' }))
+
+const dbSqliteReadersWaiting = Metric.gauge('db.sqlite.readers.waiting', {
+  description:
+    'Reads waiting for a SQLite reader to free, below the admission line: above zero, requests at work outnumber the readers.',
+}).pipe(Metric.withAttributes({ unit: '{read}' }))
+
+const dbPoolWaiting = Metric.gauge('db.pool.waiting', {
+  description:
+    'Statements sent to the request pool beyond its connections (PostgreSQL only); a floor, exact once every connection is busy: above zero, more statements are in flight than the pool runs at once.',
+}).pipe(Metric.withAttributes({ unit: '{statement}' }))
+
+/** The database's gauges: the SQLite readers', or the PostgreSQL request pool's. */
+const readerUpdates = (): Effect.Effect<void>[] => {
+  const readers = sqliteReaderFigures()
+  const poolWaiting = postgresPoolWaiting()
+  if (poolWaiting !== undefined) return [Metric.update(dbPoolWaiting, poolWaiting)]
+  return readers === undefined
+    ? []
+    : [
+        Metric.update(dbSqliteReadersActive, readers.active),
+        Metric.update(dbSqliteReadersLimit, readers.limit),
+        Metric.update(dbSqliteReadersSetAside, readers.setAside),
+        Metric.update(dbSqliteReadersWaiting, readers.waiting),
+      ]
+}
+
+const httpAdmissionActive = Metric.gauge('http.admission.active', {
+  description: 'Requests the instance is working on now, past its admission.',
+}).pipe(Metric.withAttributes({ unit: '{request}' }))
+
+const httpAdmissionQueued = Metric.gauge('http.admission.queued', {
+  description: 'Requests waiting their turn now, by admission class.',
+}).pipe(Metric.withAttributes({ unit: '{request}' }))
+
+const httpAdmissionRefused = Metric.counter('http.admission.refused', {
+  description:
+    'Requests answered busy (503 with Retry-After) since the server started, by admission class.',
+}).pipe(Metric.withAttributes({ unit: '{request}' }))
+
+const httpAdmissionRefusedEarly = Metric.counter('http.admission.refused_early', {
+  description:
+    'Requests answered busy before their wait ran out, because the line could not reach them in time, by admission class; also counted in http.admission.refused.',
+}).pipe(Metric.withAttributes({ unit: '{request}' }))
 
 /** Clock ticks per second of `/proc/<pid>/task/<tid>/stat` (`USER_HZ`, 100 on every Linux build). */
 const LINUX_CLOCK_TICKS_PER_SECOND = 100
@@ -108,21 +190,52 @@ const advanceTo = (counter: Metric.Counter<number>, total: number): Effect.Effec
     total > state.count ? Metric.update(counter, total - state.count) : Effect.void
   )
 
+/** The admission gauges and counters of one reading, by class; nothing when no server admits. */
+const admissionUpdates = (admission: AdmissionFigures | undefined): Effect.Effect<void>[] =>
+  admission === undefined
+    ? []
+    : [
+        Metric.update(httpAdmissionActive, admission.active),
+        ...ADMISSION_CLASSES.flatMap((place) => [
+          Metric.update(
+            httpAdmissionQueued.pipe(Metric.withAttributes({ class: place })),
+            admission.queued[place]
+          ),
+          advanceTo(
+            httpAdmissionRefused.pipe(Metric.withAttributes({ class: place })),
+            admission.refused[place]
+          ),
+          advanceTo(
+            httpAdmissionRefusedEarly.pipe(Metric.withAttributes({ class: place })),
+            admission.refusedEarly[place]
+          ),
+        ]),
+      ]
+
 /**
- * Record the server's memory, heap, CPU and garbage-collector figures, and the
- * event-loop delay the sampler holds. Writes the process-wide registry
- * synchronously; the collector's time is read before the process's, so it
- * never reads above it.
+ * Record the server's memory, heap, CPU and garbage-collector figures, the
+ * event-loop delay the sampler holds, its abandoned and timed-out
+ * statements, and its admission (`admission`, when the server admits).
+ * Writes the process-wide registry synchronously; the collector's time is
+ * read before the process's, so it never reads above it.
  */
-export const recordRuntimeFigures = (delay: DelayQuantiles): Effect.Effect<void> =>
+export const recordRuntimeFigures = (
+  delay: DelayQuantiles,
+  admission?: AdmissionFigures
+): Effect.Effect<void> =>
   Effect.suspend(() => {
     const gc = gcCpuSeconds()
     const cpu = process.cpuUsage()
     const memory = process.memoryUsage()
     const user = processCpuTime.pipe(Metric.withAttributes({ state: 'user' }))
     const system = processCpuTime.pipe(Metric.withAttributes({ state: 'system' }))
+    const statements = statementFigures()
     return Effect.all(
       [
+        Metric.update(dbStatementAbandoned, statements.abandonedRunning),
+        advanceTo(dbStatementTimeouts, statements.timeouts),
+        ...readerUpdates(),
+        ...admissionUpdates(admission),
         Metric.update(processMemoryRss, memory.rss),
         Metric.update(runtimeHeapSize, memory.heapUsed),
         Metric.update(runtimeHeapCapacity, Math.max(memory.heapTotal, memory.heapUsed)),

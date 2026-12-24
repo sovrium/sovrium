@@ -38,6 +38,12 @@ export interface InlineAutoSave {
     newValue: unknown,
     direction: TabDirection
   ) => void
+  /**
+   * Where the table's save status is saying « Saving… » for a cell edit right
+   * now: in the edited cell (`cell`) or for the whole table (`table`).
+   * Undefined when it says nothing (no auto-save, or no save in flight).
+   */
+  readonly savingSaid?: 'cell' | 'table'
 }
 
 /**

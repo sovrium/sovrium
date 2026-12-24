@@ -24,7 +24,8 @@ import { injectCreateAuthorship } from '../mutation-helpers/authorship-helpers'
 import { givenEntries, resolveArrayColumnTypes } from '../mutation-helpers/column-value-encoding'
 import { rowAfterTriggers } from '../mutation-helpers/record-fetch-helpers'
 import { buildUpdateSetClauseCRUD, emptyColumnsGuard } from '../mutation-helpers/update-helpers'
-import { logCommittedRowChanges } from '../query-helpers/activity-log-helpers'
+import { activityEntriesWriter } from '../query-helpers/activity-log-helpers'
+import { entriesBeforeCommit } from '../query-helpers/row-change-entries'
 import { validateColumnName, tableIdentifier } from '../statement/validation'
 import { createSingleRecord } from './batch-helpers'
 import {
@@ -320,6 +321,9 @@ interface UpsertOptions {
   readonly drafted?: UpsertRowDrafter | undefined
 }
 
+/** The rows an upsert wrote: reported to the change stream, and each its activity entry's subject. */
+const committedOf = (upserted: UpsertResult): readonly CommittedRowChange[] => upserted.committed
+
 /**
  * Upsert records (create or update based on merge fields)
  */
@@ -347,7 +351,9 @@ export const upsertRecords =
       }
       const result = yield* withOutboxTransaction(
         { client: db, dialect },
-        (upserted: UpsertResult) => upserted.committed
+        committedOf,
+        // The entries commit with the rows: their locks order them before a delete for good.
+        entriesBeforeCommit(yield* activityEntriesWriter, session, committedOf)
       )(
         (tx) =>
           Effect.gen(function* () {
@@ -377,11 +383,8 @@ export const upsertRecords =
       )
 
       const { committed, ...outcome } = result
-      // Reported, then logged, once the transaction has committed — a rolled-back
-      // batch changed nothing. Reported first: its tables move before anything
-      // else runs after the commit.
+      // Reported once the transaction has committed — a rolled-back batch changed nothing.
       yield* reportCommittedRows(committed)
-      yield* logCommittedRowChanges(db, session, committed)
       return outcome
     })
   }

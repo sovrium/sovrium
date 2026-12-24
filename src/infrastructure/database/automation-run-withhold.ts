@@ -64,19 +64,20 @@ const isMarked = async (tx: Readonly<PortableTx>, runId: string): Promise<boolea
 }
 
 /**
- * Whether a step's stored output is the outline a confidential run keeps of
- * a command step: exactly `exitCode` (a number or null) and `durationMs` (a
- * number), the shape `confidentialStepOutline` answers. Read by the sweep, so
- * a kept outline is not a value it withholds again.
+ * Whether a step's stored output is an outline a confidential run keeps: a
+ * command step's, exactly `exitCode` (a number or null) and `durationMs` (a
+ * number), or a `computer` step's, exactly `durationMs` — the shapes
+ * `confidentialStepOutline` answers. Read by the sweep, so a kept outline is
+ * not a value it withholds again.
  */
 const isKeptOutline = (output: AnyColumn): SQL =>
   // Total on both dialects: a key the object lacks reads NULL, and NOT(NULL)
   // would drop the step from the sweep, so the whole test is COALESCEd to false.
   isSqliteDialect()
-    ? sql`COALESCE((CASE WHEN json_type(${output}) = 'object' THEN (SELECT count(*) FROM json_each(${output})) = 2 AND json_type(${output}, '$.durationMs') IN ('integer', 'real') AND json_type(${output}, '$.exitCode') IN ('integer', 'real', 'null') ELSE 0 END), 0)`
-    : sql`COALESCE((CASE WHEN jsonb_typeof(${output}) = 'object' THEN (${output} - 'exitCode' - 'durationMs') = '{}'::jsonb AND jsonb_typeof(${output} -> 'durationMs') = 'number' AND jsonb_typeof(${output} -> 'exitCode') IN ('number', 'null') ELSE false END), false)`
+    ? sql`COALESCE((CASE WHEN json_type(${output}) = 'object' THEN json_type(${output}, '$.durationMs') IN ('integer', 'real') AND (((SELECT count(*) FROM json_each(${output})) = 2 AND json_type(${output}, '$.exitCode') IN ('integer', 'real', 'null')) OR (SELECT count(*) FROM json_each(${output})) = 1) ELSE 0 END), 0)`
+    : sql`COALESCE((CASE WHEN jsonb_typeof(${output}) = 'object' THEN (${output} - 'exitCode' - 'durationMs') = '{}'::jsonb AND jsonb_typeof(${output} -> 'durationMs') = 'number' AND (${output} -> 'exitCode' IS NULL OR jsonb_typeof(${output} -> 'exitCode') IN ('number', 'null')) ELSE false END), false)`
 
-/** Every step output of the run as the confidential run keeps it: a command's outline, else nothing. */
+/** Every step output of the run as the confidential run keeps it: an outline, else nothing. */
 const keepStepOutlines = async (tx: Readonly<PortableTx>, runId: string): Promise<void> => {
   const rows = await tx
     .select({ id: automationRunSteps.id, output: automationRunSteps.output })

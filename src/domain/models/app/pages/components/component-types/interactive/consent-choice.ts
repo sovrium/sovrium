@@ -40,10 +40,27 @@ export const consentChoiceFields = {
   ...coreFields,
   ...visibilityFields,
   purpose: ConsentPurposeSchema,
+  display: Schema.optional(
+    Schema.Literals(['toggle', 'buttons']).annotate({
+      defaultNote: 'toggle',
+      description:
+        'How the choice is drawn: one toggle button, or two buttons side by side, one to grant and one to refuse.',
+    })
+  ),
   label: Schema.optional(
     Schema.String.annotate({
       description:
-        'Accessible name and text of the toggle button. It stays the same in both states; the pressed state carries the choice.',
+        'Name of the control. On the toggle it is the button text; with two buttons it names the pair.',
+    })
+  ),
+  grantLabel: Schema.optional(
+    Schema.String.annotate({
+      description: 'Text of the button that grants the purpose, with `display: buttons`.',
+    })
+  ),
+  refuseLabel: Schema.optional(
+    Schema.String.annotate({
+      description: 'Text of the button that refuses the purpose, with `display: buttons`.',
     })
   ),
   grantedText: Schema.optional(

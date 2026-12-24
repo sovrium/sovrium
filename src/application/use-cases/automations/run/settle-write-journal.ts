@@ -14,13 +14,25 @@
  *   first, back to the start or its last `flow/commit` (`undo-run-writes.ts`),
  *   its error gains the line counting them, and the audit trail one entry;
  * - ended any other way (a success, `completed-with-errors`, an error
- *   `flow/stop`, a refusal, a cancel): its writes stay and its journal is forgotten.
+ *   `flow/stop`, a refusal, a cancel): its writes stay, and its journal is
+ *   deleted in the transaction that writes its end (`forgetsWrites`), so a
+ *   failed run's journal means an undo is owed (another end's is forgotten).
+ *
+ * That end lands only while this server still owns the run: a run stopped
+ * because another server or a sweep took it (which reads here as cancelled)
+ * leaves its status and its entries to the road that closed it, which undoes
+ * them, or to the next sweep (`settleOwedUndos`).
  */
 
-import { Effect, Option } from 'effect'
+import { Cause, Clock, Effect, Option } from 'effect'
 import { AuditLogRepository } from '@/application/ports/repositories/admin/audit-log-repository'
-import { AutomationRunRepository } from '@/application/ports/repositories/automations/automation-run-repository'
+import {
+  AutomationRunRepository,
+  type AutomationRunDatabaseError,
+} from '@/application/ports/repositories/automations/automation-run-repository'
 import { AutomationScheduler } from '@/application/ports/services/automation-scheduler'
+import { isFinalFailureStatus } from '@/domain/models/app/automations/automation-run-outcome-service'
+import { logError } from '@/infrastructure/logging/logger'
 import { forgetRunWrites, type RunWriteJournal } from './run-write-journal'
 import { auditRolledBack, undoRunWrites, undoSummaryLine, type UndoTally } from './undo-run-writes'
 import type { RunAccumulator, StepContext } from './types'
@@ -77,12 +89,12 @@ export const settleWriteJournal = (
 ): Effect.Effect<RunAccumulator, never, AuditLogRepository | AutomationScheduler> => {
   const journal = ctx.writeJournal
   if (journal === undefined || ended.runStatus.startsWith('waiting-')) return Effect.succeed(ended)
-  if (!isRolledBackEnd(ended)) return Effect.as(journal.forget(), ended)
+  if (!isRolledBackEnd(ended)) return Effect.succeed(keepingWrites(ended, journal))
   return Effect.gen(function* () {
     const cancelled = yield* AutomationScheduler.use((scheduler) =>
       scheduler.isCancelled(journal.runId)
     )
-    if (cancelled) return yield* Effect.as(journal.forget(), ended)
+    if (cancelled) return keepingWrites(ended, journal)
     const runError = yield* rollBackRun({
       journal,
       app: ctx.app,
@@ -92,6 +104,12 @@ export const settleWriteJournal = (
     return { ...ended, runError }
   }).pipe(Effect.withSpan('automations.settle-write-journal'))
 }
+
+/** `ended`, its journal to be deleted with its end, fenced by the journal's owner. */
+const keepingWrites = (ended: RunAccumulator, journal: RunWriteJournal): RunAccumulator => ({
+  ...ended,
+  forgetsWrites: { owner: journal.owner },
+})
 
 /** Whether the app's automation `automationName` still says `onFailure: rollback`. */
 const stillRollsBack = (app: App, automationName: string): boolean =>
@@ -104,29 +122,97 @@ const stillRollsBack = (app: App, automationName: string): boolean =>
  * automation still says `onFailure: rollback`, deleted without undoing when the
  * app no longer has it or it now says `keep`. Audited where the sweep's services hold the
  * audit trail.
+ *
+ * A run this server still executes (one the stuck-run sweep closed under its
+ * fiber) may have a journaled write in flight: it is never cut short, so each
+ * run's undo first waits until this server's writes of it settled; at once for a
+ * run another server ran. That server's write in flight was ordered before the
+ * close by its own fence (`run-write-journal.ts`), and one after it changed nothing.
+ *
+ * Each run is settled on its own: a defect in one run's journal (an engine bug)
+ * is logged with its cause and the others are still settled, audited and,
+ * by the caller, alerted. Answers the ids of the runs whose journal could not be
+ * settled, so a caller that has not closed them yet leaves them under way for
+ * the road of a server that is gone, never closed with writes left to undo.
  */
 export const rollBackClosedRuns = (
   app: App,
   runs: readonly { readonly id: string; readonly automationName: string }[]
-): Effect.Effect<void, never, AutomationRunRepository> =>
+): Effect.Effect<readonly string[], never, AutomationRunRepository> =>
   Effect.gen(function* () {
-    if (runs.length === 0) return
+    if (runs.length === 0) return []
     const store = yield* AutomationRunRepository
     const audit = yield* Effect.serviceOption(AuditLogRepository)
-    yield* Effect.forEach(
-      runs,
-      (run) =>
-        stillRollsBack(app, run.automationName)
-          ? Effect.gen(function* () {
-              const tally = yield* undoRunWrites({ store, runId: run.id, app })
-              if (Option.isNone(audit) || (tally.undone === 0 && tally.left.length === 0)) return
-              yield* Effect.provideService(
-                auditRolledBack({ runId: run.id, automationName: run.automationName, tally }),
-                AuditLogRepository,
-                audit.value
+    const scheduler = Option.getOrUndefined(yield* Effect.serviceOption(AutomationScheduler))
+    if (scheduler !== undefined)
+      yield* Effect.forEach(runs, (run) => scheduler.writesSettled(run.id), { discard: true })
+    const outcomes = yield* Effect.forEach(runs, (run) =>
+      (stillRollsBack(app, run.automationName)
+        ? Effect.gen(function* () {
+            const tally = yield* undoRunWrites({ store, runId: run.id, app })
+            if (Option.isNone(audit) || (tally.undone === 0 && tally.left.length === 0)) return
+            yield* Effect.provideService(
+              auditRolledBack({ runId: run.id, automationName: run.automationName, tally }),
+              AuditLogRepository,
+              audit.value
+            )
+          })
+        : forgetRunWrites(store, run.id)
+      ).pipe(
+        Effect.as(undefined),
+        // An interruption is the caller's to see (a stop's deadline): it is never contained here.
+        Effect.catchCauseIf(
+          (cause) => !Cause.hasInterruptsOnly(cause),
+          (cause) =>
+            Effect.sync(() => {
+              // effect-swallow: logged here; the run's id is answered, so its caller leaves it under way.
+              logError(
+                `[automation] the write journal of run ${run.id} could not be settled; the other runs go on`,
+                Cause.squash(cause)
               )
+              return run.id
             })
-          : forgetRunWrites(store, run.id),
+        )
+      )
+    )
+    return outcomes.filter((id): id is string => id !== undefined)
+  }).pipe(Effect.withSpan('automations.roll-back-closed-runs'))
+
+/**
+ * Pay the undo a run still owes after it ended: a sweep closes a run first and
+ * undoes its journal after, so a server stopped between the two leaves an
+ * ended run whose journal is still there. Each such journal is settled as the
+ * sweep would have settled it (`rollBackClosedRuns`) when the run ended on a
+ * failure, and forgotten otherwise (a run that succeeded or was cancelled keeps
+ * its writes). The run's status and error are not rewritten, and nobody is
+ * alerted again. Two sweepers at once undo each write once: each entry's undo
+ * takes the entry first (`undoRunWrites`). Answers the ids settled.
+ *
+ * With `sparingRunsClosedWithinMs` (the periodic sweep), a run closed more
+ * recently than that is left to the server that closed it, which may still be
+ * settling it: that server first waits for the run's last journaled write to
+ * land (`rollBackClosedRuns`), and a peer undoing the journal before would
+ * forget that write's entry without undoing it. The boot spares none.
+ *
+ * One read of the journal per sweep; nothing more when no undo is owed.
+ */
+export const settleOwedUndos = (
+  app: App,
+  options: { readonly sparingRunsClosedWithinMs?: number } = {}
+): Effect.Effect<readonly string[], AutomationRunDatabaseError, AutomationRunRepository> =>
+  Effect.gen(function* () {
+    const store = yield* AutomationRunRepository
+    const spared = options.sparingRunsClosedWithinMs
+    const closedBefore =
+      spared === undefined ? undefined : new Date((yield* Clock.currentTimeMillis) - spared)
+    const owed = yield* store.endedRunsOwingUndo({ closedBefore })
+    if (owed.length === 0) return []
+    const failed = owed.filter((run) => isFinalFailureStatus(run.status))
+    yield* Effect.forEach(
+      owed.filter((run) => !isFinalFailureStatus(run.status)),
+      (run) => forgetRunWrites(store, run.id),
       { discard: true }
     )
-  }).pipe(Effect.withSpan('automations.roll-back-closed-runs'))
+    const unsettled = new Set(yield* rollBackClosedRuns(app, failed))
+    return owed.map((run) => run.id).filter((id) => !unsettled.has(id))
+  }).pipe(Effect.withSpan('automations.settle-owed-undos'))

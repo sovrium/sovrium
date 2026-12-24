@@ -34,7 +34,7 @@ export const same = (a: string | undefined, b: string): boolean =>
   a?.toLowerCase() === b.toLowerCase()
 
 /** The queries holding the records of `table`, by id. */
-const rowListsOf = (client: QueryClient, table: string): readonly Query[] =>
+export const rowListsOf = (client: QueryClient, table: string): readonly Query[] =>
   client
     .getQueryCache()
     .findAll()

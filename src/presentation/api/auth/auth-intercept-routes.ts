@@ -13,6 +13,8 @@
  */
 import { type Context, type Hono } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
+import { SEARCH_TERM_MAX_LENGTH } from '@/domain/models/api/search-term'
+import { EXACT_MATCH_MAX_LENGTH } from '@/domain/models/api/text-parameter-bounds'
 import { roleLabelFor } from '@/domain/models/app/auth/readable-name-service'
 import {
   findDeclaredLanguageCode,
@@ -23,6 +25,7 @@ import {
   readSavedLanguage,
 } from '@/domain/models/app/languages/saved-language-service'
 import { resolveTranslationPattern } from '@/domain/models/app/languages/translation-resolver'
+import { queryBoundsRefusal } from '@/presentation/api/runtime/text-parameter-refusal'
 import type { App } from '@/domain/models/app'
 import type { Languages } from '@/domain/models/app/languages/language'
 // Both type-only: the auth instance and the OAuth metadata handlers arrive as
@@ -92,6 +95,18 @@ export const setupOauthProtectedResourceRoute = (
 /** Synthetic email-domain suffix that identifies an AI agent user record. */
 const AGENT_EMAIL_SUFFIX = '@agents.sovrium.local'
 
+/** The users list's search, at most 200 characters, and its other filters, at most 256. */
+const LIST_USERS_QUERY_BOUNDS = {
+  searchValue: SEARCH_TERM_MAX_LENGTH,
+  searchField: EXACT_MATCH_MAX_LENGTH,
+  searchOperator: EXACT_MATCH_MAX_LENGTH,
+  filterField: EXACT_MATCH_MAX_LENGTH,
+  filterValue: EXACT_MATCH_MAX_LENGTH,
+  filterOperator: EXACT_MATCH_MAX_LENGTH,
+  sortBy: EXACT_MATCH_MAX_LENGTH,
+  sortDirection: EXACT_MATCH_MAX_LENGTH,
+} as const
+
 /**
  * Intercept `GET /api/auth/admin/list-users` to exclude AI agent users.
  *
@@ -117,6 +132,9 @@ export const setupAgentUserListFilter = (
   if (!app?.auth) return honoApp
 
   return honoApp.get('/api/auth/admin/list-users', async (c) => {
+    // Held to its bounds before the sign-in library reads the request.
+    const overBound = queryBoundsRefusal(c, LIST_USERS_QUERY_BOUNDS)
+    if (overBound) return overBound
     const response = await authInstance.handler(c.req.raw)
     if (response.status !== 200) return response
 

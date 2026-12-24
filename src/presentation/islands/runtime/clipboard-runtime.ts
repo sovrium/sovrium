@@ -22,7 +22,7 @@
 
 import { runErrorOutcome, runSuccessOutcome } from './action-outcome'
 import { bindActionButtons } from './client-event-delegate'
-import { showToast } from './client-toast'
+import { showOutcomeToast } from './client-toast'
 import { readActionConfig } from './fill-runtime'
 
 /**
@@ -41,14 +41,6 @@ export function writeClipboard(text: string): Promise<boolean> {
   } catch {
     // A synchronous refusal is a refusal like the rejected one.
     return Promise.resolve(false)
-  }
-}
-
-/** Show the toast a button's `data-on-<outcome>-*` attributes declare, if any. */
-function showOutcomeToast(button: Element, outcome: 'success' | 'error'): void {
-  const message = button.getAttribute(`data-on-${outcome}-message`)
-  if (message) {
-    showToast(message, { variant: button.getAttribute(`data-on-${outcome}-variant`) ?? undefined })
   }
 }
 

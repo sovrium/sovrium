@@ -103,7 +103,7 @@ const passingLookupFilters = (
   Effect.gen(function* () {
     if (lookup.filters === undefined || keys.length === 0) return new Set(keys)
     const repo = yield* TableRepository
-    const filters = yield* relationalFilterAsOfRead(lookup.filters, lookup.relatedTable.fields)
+    const filters = yield* relationalFilterAsOfRead(lookup.filters, lookup.relatedTable)
     const rows = yield* repo.listRecords({
       session: reader.session,
       tableName: lookup.relatedTable.name,

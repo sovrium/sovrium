@@ -29,7 +29,7 @@ There are no hand-written migration files. At boot, or when you run `sovrium mig
 | Change a `label`, a description, a view   | Yes (no schema change)                                                       |
 | Rename a field's `name`, keeping its `id` | Yes for the data; API clients using the old name break                       |
 | Change a field's `type`                   | Check the dry run; plan expand → migrate → contract                          |
-| Remove a field                            | Needs `allowDestructive: true`; data is deleted                              |
+| Remove a field                            | Empty: yes. Holding values: `allowDestructive: true`; the values are deleted |
 
 ## Expand → migrate → contract
 
@@ -59,7 +59,7 @@ A type change on a populated field may convert, truncate or clear values dependi
 
 ## Dropping a field or table
 
-Dropping deletes data. It is refused unless the table sets `allowDestructive: true`, and over the config MCP it is also refused unless the person explicitly acknowledges data loss. Turn the flag on for the one change that needs it, confirm with the owner, then consider turning it off again.
+Dropping a column some record fills deletes those values. It is refused unless the table sets `allowDestructive: true`, and over the config MCP it is also refused unless the person explicitly acknowledges data loss. A column no record fills is dropped without asking, as an empty removed table is. Turn the flag on for the one change that needs it, confirm with the owner, then consider turning it off again.
 
 ## Before you ship a change
 

@@ -52,7 +52,7 @@
 
 import { defineFlags, flag } from '@/cli/runtime/flag-schema'
 import { refuseCommand, rethrowCliStop, withFlagsAsync } from '@/cli/runtime/run-command'
-import { printDocument, printProgress } from '@/infrastructure/logging/cli-output'
+import { inflect, printDocument, printProgress } from '@/infrastructure/logging/cli-output'
 import { applyDatabaseMigrations, discoverConfigFile, refuse, requireApp } from './app-prelude'
 import { runFieldPass } from './migrate-field-pass'
 import {
@@ -68,6 +68,7 @@ import type { App } from '@/domain/models/app'
 import type { AuthoredTableIds } from '@/domain/models/app/tables/authored-table-ids-service'
 import type { DatabaseDialectConfig } from '@/domain/models/process-env/database/database-dialect'
 import type { MigrationFolderState } from '@/infrastructure/database/drizzle/migration-folder-state'
+import type { CliBlock } from '@/infrastructure/logging/cli-output'
 
 /**
  * What every mode hands the planner and the apply path alike: the one-shot
@@ -208,12 +209,46 @@ const runDryRun = async (app: App, options: MigrateRunOptions): Promise<void> =>
   }
 }
 
+/**
+ * The files of the dropped tables, removed after the drop committed: the line
+ * saying so, and one warning per file the store did not remove, left owed for
+ * a later retry. Never a failure: the drop is done.
+ */
+const removeDroppedFiles = async (keys: readonly string[]): Promise<CliBlock> => {
+  if (keys.length === 0) return []
+  const { removeDroppedTableFiles } =
+    await import('@/infrastructure/database/schema-migration/dropped-table-files')
+  const left = await removeDroppedTableFiles(keys)
+  const removed = keys.length - left.length
+  return [
+    ...(removed > 0
+      ? [
+          {
+            glyph: 'ok' as const,
+            text: `${inflect(removed, 'file')} of the dropped tables removed.`,
+          },
+        ]
+      : []),
+    ...left.map((key) => ({
+      glyph: 'warn' as const,
+      text: `File ${key} was not removed from storage; it stays owed and is removed on a later retry.`,
+    })),
+  ]
+}
+
 /** The apply path: run both machines, then report the difference they made. */
 const runApply = async (app: App, options: MigrateRunOptions): Promise<void> => {
   printProgress('Migrating')
 
   const before = await readFolderState()
-  const failure = await applyDatabaseMigrations(app, options).then(
+  // Only read once the run committed: a rolled-back drop owes nothing.
+  const dropped = { keys: [] as readonly string[] }
+  const failure = await applyDatabaseMigrations(app, {
+    ...options,
+    onDroppedFiles: (keys) => {
+      dropped.keys = [...dropped.keys, ...keys]
+    },
+  }).then(
     () => undefined,
     (error: unknown) => describeFailure(error)
   )
@@ -226,10 +261,12 @@ const runApply = async (app: App, options: MigrateRunOptions): Promise<void> => 
   }
 
   const after = await readFolderState()
+  const files = await removeDroppedFiles(dropped.keys)
   printDocument([
     contextBlock(after),
     appliedBlock(before, after),
     configTablesBlock((app.tables ?? []).map((table) => table.name)),
+    ...(files.length > 0 ? [files] : []),
   ])
 }
 

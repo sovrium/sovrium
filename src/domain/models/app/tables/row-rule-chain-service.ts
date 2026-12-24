@@ -22,6 +22,8 @@
  * (`<relationship> IN (<ids>)`), so the two never disagree.
  */
 
+import { heldComparisonOf } from '@/domain/kernel/matching/held-values'
+import { heldFieldOf, type HeldFieldsTable } from './row-rule-held-fields-service'
 import type { RowLevelPredicate, RowLevelWhen } from './row-level-permissions'
 
 /** The two parts of a `<relationship>.<column>` chain. */
@@ -136,14 +138,54 @@ export const holdsSeveralValues = (field: ChainField | undefined): boolean =>
 export const isLookupLeaf = (leaf: RowLevelPredicate): boolean =>
   isRowRuleChain(leaf.field) || leaf.operator === 'contains'
 
-/** Every rule leaf (in any branch of a group) answered by a lookup ({@link isLookupLeaf}). */
-export const lookupLeavesOf = (when: RowLevelWhen | undefined): readonly RowLevelPredicate[] => {
+/**
+ * `true` when a leaf compares a many-to-many field of `table` with `eq`, `neq`
+ * or `in`: the list asks its links in SQL, but one record does not carry them,
+ * so a door judging a record looks up the rows the leaf admits.
+ */
+const comparesLinks = (leaf: RowLevelPredicate, table: HeldFieldsTable | undefined): boolean =>
+  heldComparisonOf(leaf.operator) !== undefined && heldFieldOf(table, leaf.field)?.kind === 'links'
+
+/**
+ * `ctx` with the only looked-up rows a judge that outlives the lookup (a live
+ * connection) reads: those of the leaves of `when`, less each leaf comparing a
+ * many-to-many of `table`. The links a later change leaves are not on the row it
+ * carries, so such a leaf admits no row there, and a change is seen at the next
+ * read. The rows of the other leaves are part of the connection's grant
+ * (`realtime-grant-fingerprint-service.ts`): once they change, it is resolved anew.
+ */
+export const withLiveVerdicts = <
+  C extends { readonly chainMatches?: ReadonlyMap<string, readonly unknown[]> },
+>(
+  ctx: C,
+  when: RowLevelWhen | undefined,
+  table: HeldFieldsTable | undefined
+): C => {
+  if (ctx.chainMatches === undefined) return ctx
+  const live = new Set(
+    lookupLeavesOf(when, table)
+      .filter((leaf) => !comparesLinks(leaf, table))
+      .map(chainLeafKey)
+  )
+  const chainMatches = new Map([...ctx.chainMatches].filter(([key]) => live.has(key)))
+  return { ...ctx, chainMatches }
+}
+
+/**
+ * Every rule leaf (in any branch of a group) whose verdict on one record needs
+ * a lookup: {@link isLookupLeaf}, and a comparison of a many-to-many field of
+ * the ruled `table`.
+ */
+export const lookupLeavesOf = (
+  when: RowLevelWhen | undefined,
+  table?: HeldFieldsTable
+): readonly RowLevelPredicate[] => {
   if (when === undefined) return []
   if ('conditions' in when && Array.isArray(when.conditions)) {
-    return when.conditions.flatMap((child) => lookupLeavesOf(child))
+    return when.conditions.flatMap((child) => lookupLeavesOf(child, table))
   }
   const leaf = when as RowLevelPredicate
-  return isLookupLeaf(leaf) ? [leaf] : []
+  return isLookupLeaf(leaf) || comparesLinks(leaf, table) ? [leaf] : []
 }
 
 /** Every rule leaf (in any branch of a group) whose `field` is a chain. */

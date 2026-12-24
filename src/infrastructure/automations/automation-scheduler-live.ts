@@ -19,10 +19,20 @@
  * run interrupted after it took one gives it back as its scope closes. The
  * early give-back a finished run makes is the same release, guarded to run
  * once, so the scope's own release then does nothing.
+ *
+ * The runs holding a slot are counted beside the waiters, per automation, with
+ * the most ever held at once: integers changed where a slot is taken and given
+ * back, read only by a scrape (`figures`). The journaled writes of each run in
+ * flight are counted the same way, for the road that undoes them. Each
+ * registration keeps the fiber that made it: the server's stop interrupts the
+ * runs still going through them (`stopRuns`), and each closes its own row.
  */
 
-import { Deferred, Effect, HashMap, Layer, Option, Ref, Semaphore } from 'effect'
-import { AutomationScheduler } from '@/application/ports/services/automation-scheduler'
+import { Deferred, Duration, Effect, Fiber, HashMap, Layer, Option, Ref, Semaphore } from 'effect'
+import {
+  AutomationScheduler,
+  type SchedulerFigures,
+} from '@/application/ports/services/automation-scheduler'
 
 /** An automation's semaphore and the limit it was last sized to. */
 interface AdmissionGate {
@@ -38,6 +48,8 @@ interface Registration {
   readonly token: symbol
   readonly cancelled: boolean
   readonly stopped: Deferred.Deferred<void>
+  /** The fiber that registered the run: the one executing it, which the server's stop interrupts. */
+  readonly fiber: Fiber.Fiber<unknown, unknown>
 }
 
 /** An effect that runs `effect` the first time it is run, and does nothing after. */
@@ -50,29 +62,36 @@ const once = (effect: Effect.Effect<unknown>): Effect.Effect<Effect.Effect<void>
     )
   )
 
-/** Admission: the automation's gate, created on first use and re-sized when its limit changed. */
-const admissionOver = (
-  gates: Ref.Ref<HashMap.HashMap<string, AdmissionGate>>,
-  waiters: Ref.Ref<HashMap.HashMap<string, number>>
-) => {
-  const shift = (automationName: string, by: number) =>
-    Ref.update(waiters, (current) =>
-      HashMap.set(
-        current,
-        automationName,
-        (Option.getOrUndefined(HashMap.get(current, automationName)) ?? 0) + by
-      )
-    )
-  /** Count the run among the waiters while `take` waits, however the wait ends. */
-  const countedWhileWaiting =
-    (automationName: string) =>
-    <A>(take: Effect.Effect<A>): Effect.Effect<A> =>
-      shift(automationName, 1).pipe(
-        Effect.andThen(take),
-        Effect.ensuring(shift(automationName, -1))
-      )
+/** The runs holding a slot, per automation, and the most ever held at once. */
+interface ActiveRuns {
+  readonly byName: HashMap.HashMap<string, number>
+  readonly total: number
+  readonly peak: number
+}
 
-  const gateFor = (automationName: string, limit: number) =>
+/** Add `by` to `automationName`'s count in `counts`. */
+const shifted = (counts: HashMap.HashMap<string, number>, automationName: string, by: number) =>
+  HashMap.set(
+    counts,
+    automationName,
+    (Option.getOrUndefined(HashMap.get(counts, automationName)) ?? 0) + by
+  )
+
+/** One more run holding a slot of `automationName` (`by` 1), or one fewer (`by` -1). */
+const shiftActive = (active: Ref.Ref<ActiveRuns>, automationName: string, by: 1 | -1) =>
+  Ref.update(active, (current) => {
+    const total = current.total + by
+    return {
+      byName: shifted(current.byName, automationName, by),
+      total,
+      peak: Math.max(current.peak, total),
+    }
+  })
+
+/** The automation's gate, created on first use and re-sized when its limit changed. */
+const gateOver =
+  (gates: Ref.Ref<HashMap.HashMap<string, AdmissionGate>>) =>
+  (automationName: string, limit: number) =>
     Ref.modify(gates, (current) => {
       const existing = Option.getOrUndefined(HashMap.get(current, automationName))
       const gate = existing ?? { semaphore: Semaphore.makeUnsafe(limit), limit }
@@ -86,14 +105,67 @@ const admissionOver = (
       Effect.map(({ gate }) => gate.semaphore)
     )
 
-  return (automationName: string, limit: number) =>
+/** A slot just taken, counted in; its give-back: once, and counted out of the active runs. */
+const releaseOver =
+  (active: Ref.Ref<ActiveRuns>) => (semaphore: Semaphore.Semaphore, automationName: string) =>
+    Effect.andThen(
+      shiftActive(active, automationName, 1),
+      once(Effect.andThen(semaphore.release(1), shiftActive(active, automationName, -1)))
+    )
+
+/** A slot taken only when free now and nobody waits for one: a free slot is theirs, in arrival order. */
+const admitIfFreeOver =
+  (
+    waiters: Ref.Ref<HashMap.HashMap<string, number>>,
+    gateFor: ReturnType<typeof gateOver>,
+    releaseOf: ReturnType<typeof releaseOver>
+  ) =>
+  (automationName: string, limit: number) =>
+    Effect.gen(function* () {
+      const semaphore = yield* gateFor(automationName, limit)
+      const queued = Option.getOrUndefined(HashMap.get(yield* Ref.get(waiters), automationName))
+      return yield* Effect.acquireRelease(
+        Effect.flatMap(
+          (queued ?? 0) > 0 ? Effect.succeed(false) : semaphore.takeIfAvailable(1),
+          (taken) => (taken ? releaseOf(semaphore, automationName) : Effect.undefined)
+        ),
+        (release) => release ?? Effect.void
+      )
+    }).pipe(
+      Effect.withSpan('automations.scheduler.admit-if-free', {
+        attributes: { 'automation.name': automationName },
+      })
+    )
+
+/** Admission: a slot of the automation's gate, waited for in arrival order, or taken if free. */
+const admissionOver = (
+  gates: Ref.Ref<HashMap.HashMap<string, AdmissionGate>>,
+  waiters: Ref.Ref<HashMap.HashMap<string, number>>,
+  active: Ref.Ref<ActiveRuns>
+) => {
+  const shift = (automationName: string, by: number) =>
+    Ref.update(waiters, (current) => shifted(current, automationName, by))
+  /** Count the run among the waiters while `take` waits, however the wait ends. */
+  const countedWhileWaiting =
+    (automationName: string) =>
+    <A>(take: Effect.Effect<A>): Effect.Effect<A> =>
+      shift(automationName, 1).pipe(
+        Effect.andThen(take),
+        Effect.ensuring(shift(automationName, -1))
+      )
+  const gateFor = gateOver(gates)
+  const releaseOf = releaseOver(active)
+
+  const admit = (automationName: string, limit: number) =>
     Effect.gen(function* () {
       const semaphore = yield* gateFor(automationName, limit)
       return yield* Effect.acquireRelease(
-        semaphore.take(1).pipe(
-          countedWhileWaiting(automationName),
-          Effect.flatMap(() => once(semaphore.release(1)))
-        ),
+        semaphore
+          .take(1)
+          .pipe(
+            countedWhileWaiting(automationName),
+            Effect.andThen(releaseOf(semaphore, automationName))
+          ),
         (release) => release,
         // A run interrupted while it waits must be able to stop waiting.
         { interruptible: true }
@@ -103,6 +175,8 @@ const admissionOver = (
         attributes: { 'automation.name': automationName },
       })
     )
+
+  return { admit, admitIfFree: admitIfFreeOver(waiters, gateFor, releaseOf) }
 }
 
 /** Flag `runId` as cancelled and tell its step in flight to stop; `false` when no run holds it. */
@@ -150,12 +224,15 @@ const cancellationsOver = (registrations: Ref.Ref<HashMap.HashMap<string, Regist
   /** Register `runId` for the caller's scope; `ifAbsent` refuses a run already held. */
   const register = (runId: string, ifAbsent: boolean) =>
     Effect.acquireRelease(
-      Effect.flatMap(Deferred.make<void>(), (stopped) =>
-        Ref.modify(registrations, (current) => {
-          if (ifAbsent && HashMap.has(current, runId)) return [undefined, current] as const
-          const token = Symbol(runId)
-          return [token, HashMap.set(current, runId, { token, cancelled: false, stopped })] as const
-        })
+      Effect.withFiber((fiber) =>
+        Effect.flatMap(Deferred.make<void>(), (stopped) =>
+          Ref.modify(registrations, (current) => {
+            if (ifAbsent && HashMap.has(current, runId)) return [undefined, current] as const
+            const token = Symbol(runId)
+            const registration = { token, cancelled: false, stopped, fiber }
+            return [token, HashMap.set(current, runId, registration)] as const
+          })
+        )
       ),
       (token) => (token === undefined ? Effect.void : dropRegistration(runId, token))
     ).pipe(
@@ -191,17 +268,110 @@ const cancellationsOver = (registrations: Ref.Ref<HashMap.HashMap<string, Regist
   }
 }
 
+/**
+ * The server stopping: every registered run gets `graceMs` to end, then the
+ * fibers still going are interrupted and awaited, each run's guard closing its
+ * row on the way out. Answers the ids registered when the stop began.
+ */
+const stopRunsOver =
+  (registrations: Ref.Ref<HashMap.HashMap<string, Registration>>) => (graceMs: number) =>
+    Effect.gen(function* () {
+      const held = yield* Ref.get(registrations)
+      const ids = [...HashMap.keys(held)]
+      // One fiber can execute several runs (a run calling another in place).
+      const fibers = [...new Set([...HashMap.values(held)].map((entry) => entry.fiber))]
+      if (fibers.length === 0) return ids
+      // A timeout is the expected way out: the runs still going are interrupted below.
+      yield* Fiber.awaitAll(fibers).pipe(Effect.timeoutOption(Duration.millis(graceMs)))
+      yield* Fiber.interruptAll(fibers)
+      return ids
+    }).pipe(Effect.withSpan('automations.scheduler.stop-runs'))
+
+/** A run's journaled writes in flight, and the signal that the last one settled. */
+interface WritesInFlight {
+  readonly count: number
+  readonly settled: Deferred.Deferred<void>
+}
+
+/** Writes in flight: counted per run while they last, awaited by the road that undoes them. */
+const writesInFlightOver = (inFlight: Ref.Ref<HashMap.HashMap<string, WritesInFlight>>) => {
+  const settleOne = (runId: string) =>
+    Ref.modify(inFlight, (current) => {
+      const entry = Option.getOrUndefined(HashMap.get(current, runId))
+      if (entry === undefined) return [undefined, current] as const
+      return entry.count <= 1
+        ? ([entry.settled, HashMap.remove(current, runId)] as const)
+        : ([undefined, HashMap.set(current, runId, { ...entry, count: entry.count - 1 })] as const)
+    }).pipe(
+      Effect.flatMap((settled) =>
+        settled === undefined ? Effect.void : Deferred.succeed(settled, undefined)
+      )
+    )
+  const holdWrite = (runId: string) =>
+    Effect.acquireRelease(
+      Effect.flatMap(Deferred.make<void>(), (fresh) =>
+        Ref.update(inFlight, (current) => {
+          const entry = Option.getOrUndefined(HashMap.get(current, runId))
+          return HashMap.set(
+            current,
+            runId,
+            entry === undefined
+              ? { count: 1, settled: fresh }
+              : { ...entry, count: entry.count + 1 }
+          )
+        })
+      ),
+      () => settleOne(runId)
+    )
+  const writesSettled = (runId: string) =>
+    Ref.get(inFlight).pipe(
+      Effect.flatMap((current) => {
+        const entry = Option.getOrUndefined(HashMap.get(current, runId))
+        return entry === undefined ? Effect.void : Deferred.await(entry.settled)
+      }),
+      Effect.withSpan('automations.scheduler.writes-settled', {
+        attributes: { 'automation.run_id': runId },
+      })
+    )
+  return { holdWrite, writesSettled }
+}
+
+/** The figures a scrape reads: every automation admitted or waiting so far, zero included. */
+const figuresOver = (
+  waiters: Ref.Ref<HashMap.HashMap<string, number>>,
+  active: Ref.Ref<ActiveRuns>
+): Effect.Effect<SchedulerFigures> =>
+  Effect.map(Effect.all([Ref.get(waiters), Ref.get(active)]), ([queued, running]) => {
+    const names = new Set([...HashMap.keys(queued), ...HashMap.keys(running.byName)])
+    return {
+      byName: [...names].map((automation) => ({
+        automation,
+        active: Option.getOrUndefined(HashMap.get(running.byName, automation)) ?? 0,
+        queued: Option.getOrUndefined(HashMap.get(queued, automation)) ?? 0,
+      })),
+      activePeak: running.peak,
+    }
+  })
+
 const makeAutomationScheduler = Effect.gen(function* () {
   const gates = yield* Ref.make(HashMap.empty<string, AdmissionGate>())
   const waiters = yield* Ref.make(HashMap.empty<string, number>())
+  const active = yield* Ref.make<ActiveRuns>({ byName: HashMap.empty(), total: 0, peak: 0 })
   const registrations = yield* Ref.make(HashMap.empty<string, Registration>())
+  const inFlight = yield* Ref.make(HashMap.empty<string, WritesInFlight>())
   return AutomationScheduler.of({
-    admit: admissionOver(gates, waiters),
+    ...admissionOver(gates, waiters, active),
     waiting: (automationName) =>
       Ref.get(waiters).pipe(
         Effect.map((current) => Option.getOrUndefined(HashMap.get(current, automationName)) ?? 0)
       ),
+    figures: figuresOver(waiters, active),
     ...cancellationsOver(registrations),
+    registeredRunIds: Ref.get(registrations).pipe(
+      Effect.map((current) => [...HashMap.keys(current)])
+    ),
+    stopRuns: stopRunsOver(registrations),
+    ...writesInFlightOver(inFlight),
   })
 }).pipe(Effect.withSpan('automations.scheduler.make'))
 

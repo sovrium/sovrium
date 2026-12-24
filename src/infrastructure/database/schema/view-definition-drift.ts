@@ -33,6 +33,11 @@
  *     binary can change how a write through the view is redirected without
  *     changing the view.
  *
+ * A view an app DECLARES (`tables[].views`) is written from its filters the same
+ * way, so on SQLite its stored text is compared too. One built from SQL is the config's own text, which the checksum
+ * already holds. PostgreSQL's declared views are left to the checksum: a
+ * materialized one has no temporary form to compare.
+ *
  * Creating the probe needs the `TEMP` privilege on the database; a role
  * without it cannot compare, and the caller then declines the fast path.
  */
@@ -43,6 +48,7 @@ import {
   generateLookupViewTriggers,
   shouldUseView,
 } from '@/infrastructure/database/lookup/lookup-view-generators'
+import { generateViewSQL, sqlBackedViews } from '../views/view-generators'
 import { sortTablesByDependencies } from './schema-dependency-sorting'
 import type { TransactionLike } from '../sql/sql-execution'
 import type { Table } from '@/domain/models/app/tables'
@@ -123,6 +129,20 @@ export const generatedViewObjects = (
       }
       return [view, ...triggerObjectsOf(table, name, dialect)]
     })
+}
+
+/** The views the tables declare by filters, with the statement a SQLite migration writes for each. */
+const declaredSqliteViews = (tables: readonly Table[]): readonly GeneratedViewObject[] => {
+  const allTables = sortTablesByDependencies(tables)
+  return allTables.flatMap((table) =>
+    sqlBackedViews(table)
+      .filter((view) => view.query === undefined)
+      .map((view) => ({
+        kind: 'view' as const,
+        name: String(view.id),
+        sql: generateViewSQL(table, view, 'sqlite', { allTables }),
+      }))
+  )
 }
 
 /**
@@ -256,7 +276,10 @@ export const findStaleViewDefinition = (
   tables: readonly Table[],
   dialect: 'postgres' | 'sqlite'
 ): Promise<string | undefined> => {
-  const expected = generatedViewObjects(tables, dialect)
+  const expected = [
+    ...generatedViewObjects(tables, dialect),
+    ...(dialect === 'sqlite' ? declaredSqliteViews(tables) : []),
+  ]
   if (expected.length === 0) return Promise.resolve(undefined)
   return dialect === 'sqlite' ? staleSqliteObject(tx, expected) : stalePostgresView(tx, expected)
 }

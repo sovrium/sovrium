@@ -32,9 +32,15 @@ const cellOf = (row: Row, name: string): string => {
   return value === null || value === undefined ? '' : String(value)
 }
 
-async function fetchGrants(table: string, recordId: string): Promise<readonly Row[]> {
+async function fetchGrants(
+  table: string,
+  recordId: string,
+  signal: AbortSignal
+): Promise<readonly Row[]> {
   const params = new URLSearchParams({ table_slug: table, record_id: recordId })
-  const res = await readAddress(`/api/tables/user_access/records?${params.toString()}`)
+  const res = await readAddress(`/api/tables/user_access/records?${params.toString()}`, {
+    signal,
+  })
   if (!res.ok) return []
   return ((await res.json()) as { readonly records?: readonly Row[] }).records ?? []
 }
@@ -55,7 +61,7 @@ export function AccessPanel({
     queryKey: ['record-drawer', 'access', table, recordId],
     // Read when the tab opens, as before: no write of the page reads it again.
     meta: { reads: [], class: 'derived' },
-    queryFn: () => fetchGrants(table, recordId),
+    queryFn: ({ signal }) => fetchGrants(table, recordId, signal),
     retry: false,
     refetchOnWindowFocus: false,
   })

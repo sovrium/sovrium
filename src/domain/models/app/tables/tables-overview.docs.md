@@ -2,73 +2,52 @@
 
 > Configure data tables: structure, table-level properties, and the base field properties every field type shares.
 
-A table is one kind of record, such as contacts or orders, and its `fields` are the columns each record stores. It needs a `name` and at least one field.
+Use when the person asks: "keep track of my clients and their invoices", "add a list of products", "call the table Customers on screen", "can I get a deleted record back?", "remove a column".
 
-```yaml
-tables:
-  - id: 1 # left out, it comes from the table's position
-    name: Contacts
-    fields:
-      - { id: 1, name: email, type: email, required: true, unique: true }
-      - { id: 2, name: full_name, type: single-line-text, required: true }
-      - { id: 3, name: created_at, type: created-at }
+## Operation
+
+`add_entities` adds kinds of thing with their details; `rename_label` changes what a table is called on screen:
+
+```bash
+sovrium op add_entities --json '{"entities": [{"name": "Clients", "fields": [{"name": "Email", "kind": "email", "required": true}]}]}'
+sovrium op rename_label --json '{"from": "Clients", "to": "Customers"}'
 ```
 
-Pages, forms, automations and the APIs all read and write these tables. Keys, unique rules, views, permissions and webhooks are optional layers on top.
+Keys, unique rules, `primaryKey` and `allowDestructive` have no operation yet: edit the config.
 
-## A richer table
+## Config
 
-```yaml
-tables:
-  - id: 2
-    name: Products
-    fields:
-      - { id: 1, name: sku, type: single-line-text, required: true, unique: true }
-      - { id: 2, name: title, type: single-line-text, required: true }
-      - { id: 3, name: description, type: long-text }
-      - { id: 4, name: price, type: currency, required: true, currency: USD }
-      - { id: 5, name: in_stock, type: checkbox, default: true }
-    primaryKey: { type: auto-increment, field: id }
-    permissions:
-      read: all
-      create: [admin, editor]
-      update: [admin, editor]
-      delete: [admin]
-```
-
-A `relationship` field creates its own foreign key. Use `foreignKeys` only for a reference spanning several columns. A top-level `unique` entry naming several fields becomes a unique index.
-
-## Naming a table for people
-
-`name` names the database table, the `/api/tables/{name}` path and every reference in your config, so keep it short and stable. `label` and `labelPlural` are what a person reads:
+A table is one kind of record (contacts, orders); its `fields` are the columns each record stores. It needs a `name` and at least one field.
 
 ```yaml
 tables:
   - name: invoice_lines
-    label: Ligne de facture # one record: "Edit Ligne de facture"
-    labelPlural: Lignes de facture # the collection: sidebar, grid, command palette
+    label: Invoice line # one record: "Edit Invoice line"
+    labelPlural: Invoice lines # the collection: sidebar, grid, command palette
     fields:
-      - { id: 1, name: description, type: single-line-text }
+      - { id: 1, name: sku, type: single-line-text, required: true, unique: true }
+      - { id: 2, name: description, type: long-text }
+      - { id: 3, name: price, type: currency, required: true, currency: EUR }
+      - { id: 4, name: in_stock, type: checkbox, default: true }
+    primaryKey: { type: auto-increment, field: id }
 ```
-
-Without `labelPlural`, Sovrium uses `label`, then `name`. Without `label`, it uses `name`; it never guesses a singular from the plural. Either may be a `$t:<key>` translation key. Exported files keep the `name` in their file name (`invoice_lines-2026-10-14.csv`).
-
-The operator console shows a table or field with no label as its name made readable: `site_visits` reads `Site visits`.
-
-## Soft delete is the default
-
-Deleting a record sets `deleted_at` and `deleted_by`, so it can be restored. `?permanent=true` erases it for good, and `?purge=true` also removes its files, both admin-only: see **Records: Soft Delete and Restore**.
-
-Without `allowDestructive: true`, a migration that would drop a column still in the database stops with an error instead of deleting its data.
-
-## Base field properties
-
-Every field type shares the base properties listed under Configuration. `default` is not one of them: each field-type article says whether its types accept one. A field with both `required` and `default` may be left out of a write, and the column supplies the value.
-
-Tables can also read their rows from another database: see **Outside Tables**.
-
-## Configuration
 
 <!-- sovrium:options TableSchema depth=1 -->
 
 <!-- sovrium:options BaseFieldSchema -->
+
+## Constraints
+
+- `name` names the database table, the `/api/tables/{name}` path and every reference in the config: keep it short and stable. Exported files keep it (`invoice_lines-2026-10-14.csv`).
+- Without `labelPlural`, Sovrium uses `label`, then `name`. Without `label`, it uses `name`; it never guesses a singular from the plural. Either may be a `$t:<key>` translation key.
+- The operator console shows a table or field with no label as its name made readable: `site_visits` reads `Site visits`.
+- A table's `id`, left out, comes from its position in the list.
+- A `relationship` field creates its own foreign key. Use `foreignKeys` only for a reference spanning several columns. A top-level `unique` entry naming several fields becomes a unique index.
+- `default` is not a base property: each field-type article says whether its types accept one. A field with both `required` and `default` may be left out of a write; the column supplies the value.
+- Deleting a record sets `deleted_at` and `deleted_by`, so it can be restored. `?permanent=true` erases it for good, comments included, and `?purge=true` also removes the files of its fields, both admin-only: **Records: Soft Delete and Restore**.
+- Without `allowDestructive: true`, a migration that would drop a column some record holds a value in stops with an error instead of deleting data. A column no record fills is dropped without asking, as an empty removed table is.
+- Who may read and write a table: **Table Permissions**. Rows read from another database: **Outside Tables**.
+
+## Prove it live
+
+`sovrium validate` passes, and after a start `GET /api/tables` lists `invoice_lines` with its label.

@@ -78,7 +78,10 @@ export const restartServer = async (
   const boundPort = currentServer.port
   const hostname = options.hostname ?? resolveBindHost(process.env).host
 
-  await currentServer.stop()
+  // The server booted next takes over this one's state, the desktop app's sessions included.
+  await (currentServer.stopHandingOver === undefined
+    ? currentServer.stop()
+    : currentServer.stopHandingOver())
 
   // No cache purge here. Both process-global render caches already invalidate
   // by CONTENT, so an edit busts them by construction and clearing them only

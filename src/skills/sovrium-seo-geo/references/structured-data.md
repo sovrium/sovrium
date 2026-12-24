@@ -65,6 +65,7 @@ pages:
         url: https://acme.example
         logo: https://acme.example/logo-512.png
         sameAs: [https://www.linkedin.com/company/acme-bindery]
+    components: [{ type: text, element: h1, content: Acme Bindery }]
 ```
 
 ## Content-dir pages

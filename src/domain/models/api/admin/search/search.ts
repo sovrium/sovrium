@@ -193,17 +193,16 @@ export type AdminSearchResponse = typeof adminSearchResponseSchema.Type
 /**
  * Query parameters for `GET /api/admin/search`.
  *
- * `q` is a plain optional string, matching today's handler: it is trimmed by
- * the use-case, an absent or blank term answers 200 with empty `groups`, and
- * there is no length refusal. Deliberately NOT the shared `searchTermSchema`,
- * whose 200-character ceiling would turn a long term into a 400 this route has
- * never answered.
+ * `q` is a plain optional string: it is trimmed by the use-case, and an absent
+ * or blank term answers 200 with empty `groups`. A term over the 200 characters
+ * every console search accepts is refused with 400 by the read's decode, before
+ * any search runs.
  */
 export const adminSearchQuerySchema = Schema.Struct({
   q: optionalField(
     Schema.String.annotate({
       description:
-        'The search term, matched across every admin entity kind. Trimmed; absent or blank answers an empty `groups` list, never a 404.',
+        'The search term, matched across every admin entity kind. Trimmed; absent or blank answers an empty `groups` list, never a 404. At most 200 characters.',
       examples: ['ada'],
     })
   ),

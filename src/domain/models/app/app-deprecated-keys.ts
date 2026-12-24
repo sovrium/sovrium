@@ -30,7 +30,8 @@ import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
  * from 0.41); it left this table for `design/removed-keys.ts`. The hosted form
  * field's `disabledWhen`, which a hosted form never applied, was the second
  * (deprecated in 0.43, refused from 0.44); it left for `forms/removed-keys.ts`.
- * The table is empty until the next deprecation.
+ * An event calendar's `maxEventsPerDay` is the third (deprecated in 0.51,
+ * refused from 0.52): the engine decides how many events a day cell shows.
  *
  * ## Why a walk over the raw config rather than the reporter
  *
@@ -76,7 +77,18 @@ export interface DeprecationWarning {
  * Every deprecated key: the keys between their warning release and their
  * removal.
  */
-export const DEPRECATED_KEYS: readonly DeprecatedKey[] = []
+export const DEPRECATED_KEYS: readonly DeprecatedKey[] = [
+  {
+    // An event calendar, wherever it sits: a page's components or a container's children.
+    node: /\[\d+\]$/,
+    discriminant: 'event-calendar',
+    key: 'maxEventsPerDay',
+    replacement:
+      'Remove it: a month cell shows the events that fit, then a `+N more` that counts the rest of the day and lists them all.',
+    deprecatedIn: '0.51',
+    removedIn: '0.52',
+  },
+]
 
 type Segment = string | number
 

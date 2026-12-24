@@ -12,7 +12,7 @@ import { resolveClasses } from '@/presentation/design/resolve-classes'
 import {
   computeToggleGroupClasses,
   computeToggleGroupItemClasses,
-} from '@/presentation/islands/form-controls/toggle-default-classes'
+} from '@/presentation/design/toggle-default-classes'
 import { useLazySharedFilterPublisher } from '@/presentation/islands/hooks/use-lazy-shared-filter-publisher'
 import type { SharedFilterPublisherConfig } from '@/presentation/islands/hooks/use-shared-filter-publisher'
 import type { CSSProperties, ReactElement } from 'react'
@@ -70,7 +70,6 @@ export default function ToggleGroupIsland({
     [defaultValue]
   )
   const itemClasses = computeToggleGroupItemClasses({ variant, size })
-
   return (
     <ToggleGroup
       defaultValue={memoizedDefaultValue}
@@ -98,6 +97,7 @@ export default function ToggleGroupIsland({
           disabled={item.disabled}
           className={itemClasses}
           data-slot="toggle-group-item"
+          data-label={item.label}
           data-variant={variant}
           data-size={size}
           data-spacing={spacing}

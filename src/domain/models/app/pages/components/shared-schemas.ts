@@ -170,7 +170,7 @@ const MenuItemActionSchema = Schema.Union([ActionSchema, ThemeActionSchema]).ann
  *     toggle: unchecked
  * ```
  */
-export const MenuItemSchema = Schema.Struct({
+const menuItemFields = {
   /** Display text for the menu item */
   label: Schema.optional(
     Schema.String.annotate({
@@ -264,16 +264,52 @@ export const MenuItemSchema = Schema.Struct({
         "Draws the row's `label` as a group heading: not a menu item, passed over by the keyboard. shadcn/ui's DropdownMenuLabel.",
     })
   ),
+}
+
+/** One menu row, its sub-menu aside, decoded and as written. */
+type MenuRow = Schema.Struct.Type<typeof menuItemFields>
+type MenuRowEncoded = Schema.Struct.Encoded<typeof menuItemFields>
+
+/**
+ * A row of a sub-menu: every key of a menu row, and a sub-menu of its own.
+ * Declared as explicit interfaces so `children` can name the row recursively,
+ * as `NavItem` does, and so a sub-menu row is decoded as a menu row: a key a
+ * menu row refuses is refused in a sub-menu too, at startup.
+ */
+export interface SubMenuItem extends MenuRow {
+  readonly children?: readonly SubMenuItem[]
+}
+/** The written form of a {@link SubMenuItem}. */
+export interface SubMenuItemEncoded extends MenuRowEncoded {
+  readonly children?: readonly SubMenuItemEncoded[]
+}
+
+/** Nested sub-menu items, each one decoded as a menu row. */
+const subMenuItems = (): Schema.Codec<readonly SubMenuItem[], readonly SubMenuItemEncoded[]> =>
+  Schema.Array(Schema.suspend(() => SubMenuItemSchema)).pipe(
+    Schema.annotate({
+      description:
+        'Nested sub-menu items: each is a menu row, with every key a menu row takes, drawn the same way. In a dropdown menu they take no `hiddenWhenRead`, `disabledWhenRead` or `openImport` action; startup refuses those there.',
+      examples: [
+        [
+          { label: 'As CSV', action: { type: 'toast', message: 'CSV export started' } },
+          { label: 'As PDF', action: { type: 'toast', message: 'PDF export started' } },
+        ],
+      ],
+    }),
+    Schema.check(Schema.isMinLength(1))
+  )
+
+/** One row of a sub-menu, decoded as a menu row. */
+const SubMenuItemSchema: Schema.Codec<SubMenuItem, SubMenuItemEncoded> = Schema.Struct({
+  ...menuItemFields,
+  children: Schema.optional(subMenuItems()),
+})
+
+export const MenuItemSchema = Schema.Struct({
+  ...menuItemFields,
   /** Sub-menu items (nested menus) */
-  children: Schema.optional(
-    Schema.Array(Schema.Record(Schema.String, Schema.Unknown)).pipe(
-      Schema.annotate({
-        description:
-          'Nested sub-menu items. In a dropdown menu they take no `hiddenWhenRead`, `disabledWhenRead` or `openImport` action; startup refuses those there.',
-      }),
-      Schema.check(Schema.isMinLength(1))
-    )
-  ),
+  children: Schema.optional(subMenuItems()),
 }).annotate({
   title: 'Menu Item',
   description: 'A single item in a dropdown menu, context menu, or menubar',

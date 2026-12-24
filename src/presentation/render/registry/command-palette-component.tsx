@@ -21,6 +21,7 @@ import {
   COMMAND_ROOT_CLASSES,
 } from '@/presentation/design/command-default-classes'
 import { authoredGroupsOf, renderAuthoredGroups } from './command-groups-host'
+import { commandPaletteClasses } from './command-palette-classes'
 import {
   specimenActionMatches,
   specimenQuickActions,
@@ -100,11 +101,13 @@ function renderSearchPalette(
     readonly kinds: ReturnType<typeof searchKindWords>
     readonly pages: readonly PalettePage[]
     readonly strings: Readonly<Record<string, string>>
+    readonly classes: ReturnType<typeof commandPaletteClasses>
   }
 ): ReactElement {
   const configJson = serializeJsonForScript({ search })
   const islandProps = serializeJsonForScript({
     endpoint: search.endpoint,
+    classes: words.classes,
     hints: words.hints,
     tableLabels: words.tableLabels,
     ...(words.groups === undefined ? {} : { groups: words.groups }),
@@ -344,6 +347,7 @@ export const commandPaletteComponent: ComponentRenderer = (
       kinds: searchKindWords(config, search.kindLabels),
       pages: navPagesOf(config.component),
       strings: searchActionWords(config),
+      classes: commandPaletteClasses(config),
     })
   }
 
@@ -373,7 +377,10 @@ export const commandPaletteComponent: ComponentRenderer = (
       <div
         data-island-deferred="command"
         data-component-type="command"
-        data-island-props={serializeJsonForScript({ hints: paletteHints(config) })}
+        data-island-props={serializeJsonForScript({
+          hints: paletteHints(config),
+          classes: commandPaletteClasses(config),
+        })}
         className="hidden"
       >
         <span className="sr-only" />

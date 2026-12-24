@@ -31,7 +31,6 @@
  * but rss-only tables (eg. release notes) shouldn't crash the feed.
  */
 
-import { isAbsolute, resolve } from 'node:path'
 import { DEFAULT_FEED_PATH } from '@/domain/models/app/pages/feed-path-uniqueness-validation'
 import {
   buildMarkdownRssItems,
@@ -43,6 +42,7 @@ import {
   resolveRssLimit,
 } from '@/domain/models/app/pages/rss-feed-builder'
 import { slugify } from '@/infrastructure/markdown/markdown-it-renderer'
+import { readPageFile } from '@/infrastructure/markdown/page-files'
 import { getContentBaseDir } from '@/presentation/render/resolve/content-base-dir'
 import { readRowsForCaller } from '@/presentation/render/resolve/record-read-gate'
 import type { App } from '@/domain/models/app'
@@ -69,25 +69,6 @@ function resolveRssSort(app: App, page: Page): readonly DataSort[] {
 }
 
 /**
- * Read a markdown source from disk under the content base dir.
- *
- * Mirrors `markdown-page-resolver.readMarkdownFile`: relative paths anchor at
- * `getContentBaseDir()` (the `SOVRIUM_CONTENT_DIR` override, else `cwd`), the
- * same way the page renderer resolves `markdown.file`. Returns `undefined` on
- * any I/O failure so a missing changelog file 404s the feed rather than 500ing.
- */
-async function readMarkdownFeedSource(path: string): Promise<string | undefined> {
-  try {
-    const absolutePath = isAbsolute(path) ? path : resolve(getContentBaseDir(), path)
-    const file = Bun.file(absolutePath)
-    if (!(await file.exists())) return undefined
-    return await file.text()
-  } catch {
-    return undefined
-  }
-}
-
-/**
  * Render the RSS feed for a single `markdown: { file }` page (no DB collection)
  * — the changelog convention where each `## ` heading is one feed entry
  * Returns `undefined` (→ 404) when the page has no
@@ -102,7 +83,8 @@ async function renderMarkdownRssFeed(
   const file = page.markdown?.file
   if (typeof file !== 'string' || file.length === 0) return undefined
 
-  const source = await readMarkdownFeedSource(file)
+  // Read as the page itself reads it; a missing changelog file 404s the feed.
+  const source = await readPageFile(getContentBaseDir(), file)
   if (source === undefined) return undefined
 
   const sections = parseMarkdownFeedSections(source)

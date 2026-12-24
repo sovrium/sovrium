@@ -139,6 +139,7 @@ const storeSegment = (
       segment: { stepIndexBase: segment.pausedRow + 1, priorActiveMs: run.durationMs ?? 0 },
       // Counted from what the run executed before this segment, for the next one to count from.
       stepExecutions: stored.stepExecutions,
+      ...(state.forgetsWrites === undefined ? {} : { forgetsWrites: state.forgetsWrites }),
       ...(state.runStatus.startsWith('waiting-') ? { park: state.park } : {}),
     })
   })

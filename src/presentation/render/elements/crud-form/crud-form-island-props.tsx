@@ -10,6 +10,7 @@ import type { CrudFormAction, ResolvedFieldDef } from './crud-form-types'
 import type { Component } from '@/domain/models/app/pages/components'
 import type { AutoSaveConfig } from '@/domain/models/app/pages/components/auto-save'
 import type { FormSectionLayout } from '@/domain/models/app/pages/components/component-types/data/form/sections-service'
+import type { FormParts } from '@/presentation/design/form-part-classes'
 
 /** A `main-aside` form's aside: its width (px or rem) and the fields placed in it. */
 export interface FormAside {
@@ -100,6 +101,8 @@ interface CrudIslandPropsInput {
   readonly formName?: string
   /** Save an edit by the script, so a refusal lands beside its field (a table with rules). */
   readonly submitInPlace?: boolean
+  /** The form parts the island draws itself, once per form; absent when none is declared. */
+  readonly formParts?: FormParts
 }
 
 /**
@@ -160,6 +163,7 @@ export function buildCrudIslandProps(ctx: CrudIslandPropsInput): string {
     pendingLabel: ctx.pendingLabel,
     formName: ctx.formName,
     ...(ctx.submitInPlace === true ? { submitInPlace: true } : {}),
+    ...(ctx.formParts === undefined ? {} : { formParts: ctx.formParts }),
     'data-testid': ctx.testId,
     id: ctx.id,
     className: ctx.className,
@@ -185,6 +189,10 @@ export function buildAutomationIslandProps(ctx: {
   readonly fields: readonly ResolvedFieldDef[]
   readonly redirectUrl: string | undefined
   readonly successToast: unknown
+  /** `onError.toast`: shown when the press is refused or the run ends `failed`. */
+  readonly errorToast: unknown
+  /** The submit's word while the run is on its way. */
+  readonly pendingLabel: string | undefined
   readonly buttonLabel: string | undefined
   readonly variant: string | undefined
   readonly testId: unknown
@@ -200,6 +208,8 @@ export function buildAutomationIslandProps(ctx: {
     fields: ctx.fields,
     redirectUrl: ctx.redirectUrl,
     successToast: ctx.successToast,
+    errorToast: ctx.errorToast,
+    pendingLabel: ctx.pendingLabel,
     buttonLabel: ctx.buttonLabel,
     variant: ctx.variant,
     'data-testid': ctx.testId,

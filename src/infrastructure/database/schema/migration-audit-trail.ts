@@ -46,6 +46,7 @@ import { qualifiedSystemTable, systemObjectExistsSql, nowSqlLiteral } from '../s
 import { executeSQL, SQLExecutionError, type TransactionLike } from '../sql/sql-execution'
 import { upgradeFormReferencedAttachments } from './apply-schema-defaults'
 import type { App } from '@/domain/models/app'
+import type { AuthoredTableIds } from '@/domain/models/app/tables/authored-table-ids-service'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
 
 /**
@@ -167,17 +168,15 @@ export const generateSchemaChecksum = (app: App): string => {
   return calculateChecksum(schemaSnapshot.tables)
 }
 
-/**
- * Record a migration in the history table
- * Stores the checksum, schema snapshot, and timestamp
- */
+/** Record a migration: its checksum, its snapshot with the ids the author wrote, its time. */
 export const recordMigration = (
   tx: TransactionLike,
-  app: App
+  app: App,
+  authoredTableIds: AuthoredTableIds
 ): Effect.Effect<void, SQLExecutionError> =>
   Effect.gen(function* () {
     const checksum = generateSchemaChecksum(app)
-    const schemaSnapshot = createSchemaSnapshot(app)
+    const schemaSnapshot = { ...createSchemaSnapshot(app), authoredTableIds: [...authoredTableIds] }
 
     const versionQuery = `SELECT COALESCE(MAX(version), 0) + 1 as next_version FROM ${systemTable(tx, sovriumMigrationHistory)}`
     const versionResult = yield* executeSQL(tx, versionQuery)

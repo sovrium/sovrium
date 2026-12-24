@@ -72,6 +72,7 @@ prevalidation-result.json
 /sovrium
 /sovrium.map
 /code-step-worker.js.map
+/sqlite-reader-worker.js.map
 /.sovrium-binary-build.json
 sovrium-linux-*
 sovrium-darwin-*
@@ -105,6 +106,8 @@ env.txt
 !specs/fixtures/audio/*.mov
 !specs/fixtures/audio/*.mkv
 !specs/fixtures/audio/*.webm
+!scripts/build/template-sources/overlays/*/tree/public/**/*.webm
+!src/templates/*/public/**/*.webm
 **/reviews/**/audio.wav
 **/reviews/**/frames/
 **/reviews/**/captures/
@@ -119,6 +122,7 @@ docs/user-stories/as-business-admin/admin/console/parity/*/diff/
 tmp/
 desktop/src-tauri/target/
 desktop/src-tauri/gen/
+desktop/dist-harness/
 desktop/src-tauri/sovrium-*
 src/skills/*/evals/results/
 **/skills/impeccable/scripts/bin/

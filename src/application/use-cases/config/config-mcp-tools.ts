@@ -52,6 +52,12 @@
  * @see [internal ref] (A8)
  */
 
+import {
+  readToolInputSchema,
+  writeToolInputSchema,
+} from '@/application/use-cases/config/config-mcp-tool-arguments'
+import { toJsonSchemaDocument } from '@/domain/kernel/config-parsing/json-schema-document'
+import { CORE_EDIT_OPERATIONS } from '@/domain/models/api/config'
 import { servedEngineToolName } from '@/domain/models/app/auth/mcp-tool-name-service'
 
 // ---------------------------------------------------------------------------
@@ -67,7 +73,7 @@ import { servedEngineToolName } from '@/domain/models/app/auth/mcp-tool-name-ser
  */
 export const CONFIG_TOOL_SUFFIXES = ['read', 'validate', 'schema', 'status'] as const
 
-type ConfigToolSuffix = (typeof CONFIG_TOOL_SUFFIXES)[number]
+export type ConfigToolSuffix = (typeof CONFIG_TOOL_SUFFIXES)[number]
 
 /**
  * The four write suffixes, fixed by A8 surface 10.
@@ -98,12 +104,15 @@ export interface ConfigToolDefinition {
     readonly type: 'object'
     readonly properties: Record<string, unknown>
     readonly required?: ReadonlyArray<string>
+    readonly additionalProperties?: boolean
+    readonly $defs?: Record<string, unknown>
   }
+  /** MCP's hints, each optional: a compact form names only the one that matters. */
   readonly annotations: {
-    readonly readOnlyHint: boolean
-    readonly destructiveHint: boolean
-    readonly idempotentHint: boolean
-    readonly openWorldHint: boolean
+    readonly readOnlyHint?: boolean
+    readonly destructiveHint?: boolean
+    readonly idempotentHint?: boolean
+    readonly openWorldHint?: boolean
   }
 }
 
@@ -132,14 +141,12 @@ const WRITE_ANNOTATIONS = {
   openWorldHint: false,
 } as const
 
-const NO_ARGUMENTS = { type: 'object', properties: {} } as const
-
 const TOOL_DESCRIPTIONS: Readonly<Record<ConfigToolSuffix, string>> = {
-  read: "Read this instance's configuration as booted, with declared secrets redacted. Returns { config, files, configHash }.",
+  read: "Read this instance's configuration, with declared secrets redacted. Returns { config, files, configHash }. A config too large for one answer comes as an index of its keys: ask with `path` (`tables`, then `tables.invoices`).",
   validate:
     "Validate this instance's configuration and report every finding in `sovrium validate --json` vocabulary. Returns { valid, findings, notices }; an invalid config is a normal result, not an error.",
   schema:
-    'Return the Draft 2020-12 JSON Schema for the config file, or the sub-schema at a dotted CONFIG path such as `tables` or `tables.fields`.',
+    'The JSON Schema of the config file, by dotted CONFIG path. No path lists the top-level keys; `tables.fields` lists the field types and `tables.fields.currency` answers one. `search` finds the paths holding a word.',
   status:
     'Report what this instance is doing now, from the status file a running server publishes. Returns the status document, or { "state": "not-running" } when nothing is running.',
 }
@@ -190,59 +197,11 @@ export const configToolNamedAs = (
  */
 const WRITE_TOOL_DESCRIPTIONS: Readonly<Record<ConfigWriteToolSuffix, string>> = {
   list_files:
-    'List every file the config graph is made of — the root plus each `$ref` partial — with each path relative to the project directory. Returns { files: [{ path, sha256, bytes }] }. Read this first: the digests are the `expectedSha` values a write must carry.',
-  read_file:
-    'Read one config file of the graph, verbatim. Returns { path, content, sha256 }. The bytes are the whole file, comments and key order included; edit them and send the whole file back.',
+    'List the config files: the root and each `$ref` partial, paths relative to the project, each with the sha256 a write carries as `expectedSha`. Read this first.',
+  read_file: 'Read one config file verbatim, with its sha256. Send the whole edited file back.',
   write_file:
-    'Replace one config file with `content`, WHOLE FILE BYTES. Requires `expectedSha` — the digest of the bytes the edit was based on — which is refused if the file changed on disk meanwhile. The candidate is decoded as part of the whole app before anything is written, and an invalid one is refused with findings instead. Set `acknowledgeDataLoss: true` ONLY when the operator has agreed to lose data. Returns { path, sha256, snapshot, reloadHint, notices }.',
-  undo: 'Restore the most recent config snapshot that differs from what is on disk now — the way back from an edit the operator did not want. Returns { snapshot, files }, naming what it changed.',
-}
-
-/** `_config_write_file`'s arguments, which are the whole of bounds 2 and 6. */
-const WRITE_FILE_ARGUMENTS = {
-  type: 'object' as const,
-  properties: {
-    path: {
-      type: 'string',
-      description:
-        'Path of the file to replace, relative to the project directory — exactly as `_config_list_files` reported it.',
-    },
-    content: {
-      type: 'string',
-      description: 'The complete new contents of the file. Not a patch and not a fragment.',
-    },
-    expectedSha: {
-      type: 'string',
-      description:
-        'sha256 of the bytes this edit was based on, as `_config_read_file` returned it. A mismatch is refused so a concurrent human edit is never silently overwritten.',
-    },
-    acknowledgeDataLoss: {
-      type: 'boolean',
-      description:
-        'Required when the candidate introduces `allowDestructive: true` on a table. Set it ONLY on the operator’s explicit instruction: it is their consent to lose the data in the dropped columns, never the assistant’s.',
-    },
-  },
-  required: ['path', 'content', 'expectedSha'],
-} as const
-
-const READ_FILE_ARGUMENTS = {
-  type: 'object' as const,
-  properties: {
-    path: {
-      type: 'string',
-      description:
-        'Path of the file to read, relative to the project directory — exactly as `_config_list_files` reported it.',
-    },
-  },
-  required: ['path'],
-} as const
-
-const writeToolInputSchema = (
-  suffix: ConfigWriteToolSuffix
-): ConfigToolDefinition['inputSchema'] => {
-  if (suffix === 'write_file') return WRITE_FILE_ARGUMENTS
-  if (suffix === 'read_file') return READ_FILE_ARGUMENTS
-  return NO_ARGUMENTS
+    'Replace one config file with `content`, the WHOLE file. Refused, nothing written, if the file changed since `expectedSha` or the app it makes is invalid.',
+  undo: 'Restore the most recent config snapshot that differs from the files now: the way back from an edit the operator did not want.',
 }
 
 /** The two readers of surface 10 are reads; the two writers are not. */
@@ -282,23 +241,109 @@ export const compileConfigTools = (
   ...CONFIG_TOOL_SUFFIXES.map((suffix) => ({
     name: configToolName(appName, suffix),
     description: TOOL_DESCRIPTIONS[suffix],
-    inputSchema:
-      suffix === 'schema'
-        ? {
-            type: 'object' as const,
-            properties: {
-              path: {
-                type: 'string',
-                description:
-                  'Dotted config path to narrow the document to, e.g. `tables` or `tables.fields`. Omit for the whole schema.',
-              },
-            },
-          }
-        : NO_ARGUMENTS,
+    inputSchema: readToolInputSchema(suffix),
     annotations: READ_ONLY_ANNOTATIONS,
   })),
   ...(options.writeEnabled === true ? compileConfigWriteTools(appName) : []),
+  ...(options.writeEnabled === true ? compileEditOperationTools(appName) : []),
 ]
+
+/** One edit operation as a client reads it: `sovrium op --list` and the tool list alike. */
+export type EditOperationListing = Pick<ConfigToolDefinition, 'description' | 'inputSchema'> & {
+  readonly name: string
+}
+
+/** The length bounds of text, which the listing leaves out. */
+const TEXT_BOUNDS: ReadonlySet<string> = new Set(['minLength', 'maxLength'])
+
+/**
+ * A JSON Schema fragment without the length bounds of its text. The decoder
+ * still refuses a name that is too long, with its own sentence; the bytes a
+ * model reads go to the words instead.
+ */
+const withoutTextBounds = (node: unknown): unknown => {
+  if (Array.isArray(node)) return node.map(withoutTextBounds)
+  if (typeof node !== 'object' || node === null) return node
+  return Object.fromEntries(
+    Object.entries(node)
+      .filter(([key]) => !TEXT_BOUNDS.has(key))
+      .map(([key, value]) => [key, withoutTextBounds(value)])
+  )
+}
+
+/**
+ * The edit operations, each with the JSON Schema generated from its argument
+ * struct (every object closed, text without length bounds): the one listing
+ * both doors serve, so a model reads the same words over stdio and on the
+ * command line.
+ */
+export const listEditOperations = (): ReadonlyArray<EditOperationListing> =>
+  CORE_EDIT_OPERATIONS.map((operation) => {
+    const document = toJsonSchemaDocument(operation.arguments, { onExcessProperty: 'error' })
+    const definitions = document.definitions as Record<string, unknown>
+    return {
+      name: operation.name,
+      description: operation.description,
+      inputSchema: withoutTextBounds({
+        ...(document.schema as ConfigToolDefinition['inputSchema']),
+        ...(Object.keys(definitions).length > 0 ? { $defs: definitions } : {}),
+      }) as ConfigToolDefinition['inputSchema'],
+    }
+  })
+
+/** The full name of the tool serving one edit operation: `{app}_{operation}`. */
+const editOperationToolName = (appName: string, operation: string): string =>
+  `${appName}_${operation}`
+
+/** The one hint an operation carries in a list: a reader says so; a writer destroys nothing. */
+export const compactAnnotations = (readOnly: boolean): ConfigToolDefinition['annotations'] =>
+  readOnly ? { readOnlyHint: true } : { destructiveHint: false }
+
+/** The JSON types a model would get wrong as text: a number or a yes-no. */
+const SCALAR_TYPES: ReadonlySet<string> = new Set(['integer', 'number', 'boolean'])
+
+/**
+ * An argument listed compact: its JSON type when it is a number or a yes-no,
+ * nothing otherwise. A list or a group is described by the manual, and the
+ * operation checks it against its whole schema.
+ */
+const compactArgument = (schema: unknown): Readonly<Record<string, unknown>> => {
+  const type = (schema as { readonly type?: unknown } | undefined)?.type
+  return typeof type === 'string' && SCALAR_TYPES.has(type) ? { type } : {}
+}
+
+/** An operation's argument schema listed compact: names, JSON types and the required ones. */
+export const compactSchema = (
+  schema: ConfigToolDefinition['inputSchema']
+): ConfigToolDefinition['inputSchema'] => ({
+  type: 'object',
+  properties: Object.fromEntries(
+    Object.entries(schema.properties).map(([name, argument]) => [name, compactArgument(argument)])
+  ),
+  ...(schema.required === undefined || schema.required.length === 0
+    ? {}
+    : { required: schema.required }),
+})
+
+/**
+ * The operations as tools, listed compact as in every MCP form: a model reads
+ * the list on every turn, so it gets the names, the description and which
+ * arguments are required; the whole closed schema stays in `sovrium op --list`,
+ * and every call is still checked against it.
+ */
+const compileEditOperationTools = (appName: string): ReadonlyArray<ConfigToolDefinition> =>
+  listEditOperations().map((listing, index) => ({
+    name: editOperationToolName(appName, listing.name),
+    description: listing.description,
+    inputSchema: compactSchema(listing.inputSchema),
+    annotations: compactAnnotations(CORE_EDIT_OPERATIONS[index]?.readOnly === true),
+  }))
+
+/** The edit operation a client called by its served name, or `undefined` for any other tool. */
+export const editOperationNamedAs = (appName: string, served: string): string | undefined =>
+  CORE_EDIT_OPERATIONS.map((operation) => operation.name).find(
+    (name) => servedEngineToolName(editOperationToolName(appName, name)) === served
+  )
 
 /** What a transport may ask {@link compileConfigTools} for beyond surface 9. */
 export interface ConfigToolCompileOptions {

@@ -111,6 +111,27 @@ function singleSelectOptions(field: string, context: SortContext): readonly stri
 }
 
 /**
+ * The text a list sort compares a field by, ignoring its capitals (`lower()`
+ * of it is the sort key): the column (`column`, the field itself unless a
+ * relation renamed it), or one language's value of a translatable field.
+ * `undefined` for a field the sort does not fold, which keeps its own order
+ * (a number, a date, an option).
+ */
+export function caseFoldedTextOf(
+  context: Pick<SortContext, 'dialect' | 'caseFolded'>,
+  field: string,
+  column: string = field
+): Readonly<SQL> | undefined {
+  const translated = context.caseFolded?.find(
+    (entry): entry is TranslatedSortKey => typeof entry !== 'string' && entry.field === field
+  )
+  if (translated !== undefined) {
+    return languageValueSqlOn(context.dialect.kind, column, translated.language)
+  }
+  return context.caseFolded?.includes(field) === true ? sql`${sql.identifier(column)}` : undefined
+}
+
+/**
  * Build sort clause for a single field
  */
 function buildSortClause(
@@ -124,23 +145,17 @@ function buildSortClause(
   const options = singleSelectOptions(field, context)
   if (options !== undefined) return buildSingleSelectCaseExpression(field, options, dir)
 
-  // A translatable field sorts by one language's value, folded the same way.
-  const translated = context.caseFolded?.find(
-    (entry): entry is TranslatedSortKey => typeof entry !== 'string' && entry.field === field
-  )
-  if (translated !== undefined) {
-    // sql-literal: keyword -- `dir` is ASC or DESC
-    return sql`lower(${languageValueSqlOn(context.dialect.kind, field, translated.language)}) ${sql.raw(dir)} NULLS LAST`
-  }
-  // A text field sorts by the alphabet whatever the capitals. Folded with
-  // `lower()` explicitly, so the order never rests on how either engine — or
-  // a given PostgreSQL install — collates text by default.
-  const key = context.caseFolded?.includes(field) === true ? `lower("${field}")` : `"${field}"`
+  // A text field sorts by the alphabet whatever the capitals (a translatable
+  // one by one language's value). Folded with `lower()` explicitly, so the
+  // order never rests on how either engine — or a given PostgreSQL install —
+  // collates text by default.
+  const text = caseFoldedTextOf(context, field)
+  const key = text === undefined ? sql.identifier(field) : sql`lower(${text})`
   // An empty value sorts last in both directions, on both engines: PostgreSQL
   // defaults NULL to last ascending and first descending, SQLite the reverse,
   // and SQLite (since 3.30) honours the same explicit clause.
-  // sql-literal: identifier -- `field` passed validateColumnName; `dir` is ASC or DESC
-  return sql.raw(`${key} ${dir} NULLS LAST`)
+  // sql-literal: keyword -- `dir` is ASC or DESC
+  return sql`${key} ${sql.raw(dir)} NULLS LAST`
 }
 
 /**

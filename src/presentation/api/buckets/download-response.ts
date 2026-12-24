@@ -25,7 +25,7 @@ import { Effect } from 'effect'
 import { produceTransformedFile } from '@/application/use-cases/buckets/bucket-file-programs'
 import { keepImageVariant, readImageVariant } from '@/application/use-cases/buckets/image-variants'
 import { inferMimeFromKey, isImageKey } from '@/domain/kernel/identity/mime-types'
-import { isChatAttachmentKey } from '@/domain/kernel/identity/storage-key'
+import { isPrivateAttachmentKey } from '@/domain/kernel/identity/storage-key'
 import { buildContentDisposition } from '@/domain/kernel/url/content-disposition'
 import {
   buildTransformCacheKey,
@@ -186,7 +186,7 @@ export function storageFailureResponse(c: Context, failure: StorageError, label:
  */
 export const planDownload = (c: Context, key: string, bucket: string, scope: DownloadCacheScope) =>
   // A chat attachment is served by the chat's route alone: here it is absent.
-  isChatAttachmentKey(key)
+  isPrivateAttachmentKey(key)
     ? notFound(c, 'File not found')
     : serveTransformedDownload(c, key, { bucket, scope })
 

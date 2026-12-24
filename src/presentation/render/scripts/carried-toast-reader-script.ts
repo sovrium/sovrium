@@ -62,9 +62,9 @@ export function compactInlineScript(source: string): string {
  * variant, duration and timestamp, `s`/`r` the store and the raw value); its
  * test holds it to the TypeScript function.
  */
-export const TAKE_CARRIED_TOAST_SOURCE = `function(n=Date.now()){var t=function(k){var m=k.message,v=k.variant,d=k.duration,a=k.at;
+export const TAKE_CARRIED_TOAST_SOURCE = `function(n=Date.now()){var t=function(k){var m=k.message,h=k.title,v=k.variant,d=k.duration,a=k.at;
 if(!(typeof a==="number"&&n>=a&&n-a<=60000)||typeof m!=="string"||m==="")return;
-return{message:m,variant:["default","success","info","warning","error","destructive"].indexOf(v)!==-1?v:void 0,duration:typeof d==="number"&&isFinite(d)&&d>0?d:void 0}};
+return{message:m,title:typeof h==="string"&&h!==""?h:void 0,variant:["default","success","info","warning","error","destructive"].indexOf(v)!==-1?v:void 0,duration:typeof d==="number"&&isFinite(d)&&d>0?d:void 0}};
 try{var s=sessionStorage,r=s.getItem("sovrium:flash-toast");if(r===null)return;s.removeItem("sovrium:flash-toast");return t(JSON.parse(r))}catch(e){}}`
 
 /**
@@ -75,6 +75,6 @@ export const CARRIED_TOAST_READER_SCRIPT = `!function(){var takeCarriedToast=${T
 function raiseCarriedToast(){
 ${compactInlineScript(INLINE_TOAST_POLICY_RUNTIME)}
 var carried=takeCarriedToast();
-if(carried)showToast(carried.message,carried.variant,carried.duration);
+if(carried)showToast(carried.message,carried.variant,carried.duration,carried.title);
 }
 if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",raiseCarriedToast)}else{raiseCarriedToast()}}();`

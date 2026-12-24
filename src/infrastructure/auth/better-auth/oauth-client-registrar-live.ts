@@ -10,8 +10,11 @@ import {
   OAuthClientError,
   OAuthClientRegistrar,
 } from '@/application/ports/services/oauth-client-registrar'
-import { parseJsonText } from '@/domain/kernel/format/json-text'
-import { SIGN_IN_CLIENT_SCOPES } from '@/domain/models/app/automations/actions/auth/oauth-client-validation'
+import {
+  isSignInClientRow,
+  SIGN_IN_CLIENT_MARK,
+  SIGN_IN_CLIENT_SCOPES,
+} from '@/domain/models/app/automations/actions/auth/oauth-client-validation'
 import { Database, type DatabaseService } from '@/infrastructure/database/drizzle/layer'
 import type { Auth } from '@/domain/models/app/auth'
 
@@ -28,13 +31,10 @@ import type { Auth } from '@/domain/models/app/auth'
  *   sign-in client is never a client of the MCP server, so no token it obtains
  *   is accepted at `/mcp`.
  * - **Rotate** and **delete** reach only a client carrying the
- *   {@link REGISTERED_BY} mark — never one an MCP client registered for itself.
+ *   {@link SIGN_IN_CLIENT_MARK} mark — never one an MCP client registered for itself.
  *
  * The engine module is loaded lazily, as `ConfigAccountProvisionerLive` does.
  */
-
-/** The metadata mark a client registered by these steps carries. */
-const REGISTERED_BY = 'sovrium-automation'
 
 /** The client-secret encoding the provider uses beside the JWT plugin: SHA-256, base64url, unpadded. */
 const hashClientSecret = async (secret: string): Promise<string> => {
@@ -81,38 +81,13 @@ const engineFor = async (database: DatabaseService, authConfig: Auth | undefined
   return { adapter: adapter as unknown as ClientAdapter }
 }
 
-/** The metadata a stored client row carries, whether the adapter parsed it or not. */
-const metadataOf = (row: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> => {
-  const raw = row['metadata']
-  if (typeof raw === 'object' && raw !== null) return raw as Readonly<Record<string, unknown>>
-  if (typeof raw !== 'string') return {}
-  const parsed = parseJsonText(raw)
-  return typeof parsed === 'object' && parsed !== null
-    ? (parsed as Readonly<Record<string, unknown>>)
-    : {}
-}
-
-/**
- * Whether a stored client is one these steps registered: it carries the
- * {@link REGISTERED_BY} mark, skips consent — which a dynamic registration is
- * refused — and belongs to no user. The mark alone is metadata; the other two
- * are fields no registration through the provider's API can give a client
- * without an admin, so a client an MCP client or a user registered is never
- * reached, whatever its metadata says.
- */
-const isRegisteredHere = (row: Readonly<Record<string, unknown>>): boolean =>
-  metadataOf(row)['registeredBy'] === REGISTERED_BY &&
-  row['skipConsent'] === true &&
-  (row['userId'] ?? null) === null &&
-  (row['referenceId'] ?? null) === null
-
 /** The client row `clientId` names, when these steps registered it. */
 const findRegistered = async (adapter: ClientAdapter, clientId: string) => {
   const row = await adapter.findOne({
     model: 'oauthClient',
     where: [{ field: 'clientId', value: clientId }],
   })
-  return row !== null && isRegisteredHere(row) ? row : undefined
+  return row !== null && isSignInClientRow(row) ? row : undefined
 }
 
 const register = async (
@@ -138,10 +113,13 @@ const register = async (
       grantTypes: ['authorization_code'],
       responseTypes: ['code'],
       scopes: [...SIGN_IN_CLIENT_SCOPES],
+      // `web` even on a loopback http address: the provider would let a
+      // `native` client's loopback port vary, and this client skips consent.
+      // `oauth-loopback-sign-in-client.ts` admits that exact address alone.
       applicationType: 'web',
       skipConsent: true,
       requirePKCE: true,
-      metadata: JSON.stringify({ registeredBy: REGISTERED_BY }),
+      metadata: JSON.stringify({ registeredBy: SIGN_IN_CLIENT_MARK }),
       createdAt: now,
       updatedAt: now,
     },

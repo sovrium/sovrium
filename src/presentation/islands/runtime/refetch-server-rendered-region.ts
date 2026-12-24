@@ -117,7 +117,8 @@ export function releaseHeldRegions(settled?: unknown): void {
 
 /**
  * Re-render the current page (or `href`, the same page under another
- * address) and return it PARSED, or `undefined`.
+ * address) and return it PARSED, or `undefined`. `asked` adds the headers of a
+ * narrower ask: some of the page's regions alone (`X-Sovrium-Partial: regions`).
  *
  * `cache: 'no-store'` is not belt-and-braces: the document is being re-read in
  * order to observe a write that just landed, and a heuristically cached copy
@@ -131,14 +132,15 @@ export function releaseHeldRegions(settled?: unknown): void {
  * parse cannot run anything.
  */
 export async function fetchRenderedPage(
-  href = window.location.href
+  href = window.location.href,
+  asked?: Readonly<Record<string, string>>
 ): Promise<Document | undefined> {
   try {
     const response = await fetch(href, {
       credentials: 'include',
       cache: 'no-store',
       mode: 'same-origin',
-      headers: { Accept: 'text/html' },
+      headers: { Accept: 'text/html', ...asked },
     })
     if (!response.ok) return undefined
     return new DOMParser().parseFromString(await response.text(), 'text/html')

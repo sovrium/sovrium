@@ -13,6 +13,7 @@ import { RangePanel } from './range-panel'
 import { formatInterval } from './range-value'
 import { useDateRangeState } from './use-range-state'
 import type { SharedFilterPublisherConfig } from '../hooks/use-shared-filter-publisher'
+import type { WeekDay } from '../parts/day-picker'
 import type { ReactElement } from 'react'
 
 /**
@@ -69,6 +70,8 @@ interface DateRangePickerIslandProps {
   readonly uiStrings?: Readonly<Record<string, string>>
   /** The page language's BCP 47 locale, for the calendar's caption, weekdays and day names. */
   readonly locale?: string
+  /** The first day of the week, 0 Sunday to 6 Saturday, worked out on the server. */
+  readonly weekStartsOn?: WeekDay
 }
 
 /**
@@ -173,7 +176,7 @@ export default function DateRangePickerIsland({
   presets = NO_PRESETS,
   publishes,
   uiStrings,
-  locale,
+  ...grid
 }: DateRangePickerIslandProps): ReactElement {
   const state = useDateRangeState({ value, minDate, maxDate })
 
@@ -186,7 +189,7 @@ export default function DateRangePickerIsland({
     <div className={className}>
       <FieldLabel label={label} />
       <span
-        ref={state.containerRef}
+        {...state.surface}
         className="relative block w-full"
       >
         <RangeTrigger
@@ -198,7 +201,7 @@ export default function DateRangePickerIsland({
         {state.open && (
           <RangePanel
             label={label}
-            {...{ locale, words: uiStrings }}
+            {...{ ...grid, words: uiStrings }}
             viewMonth={state.viewMonth}
             months={months}
             presets={presets}

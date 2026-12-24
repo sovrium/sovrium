@@ -5,15 +5,15 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { mkdir, writeFile } from 'node:fs/promises'
-import { basename, join } from 'node:path'
+import { mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
 import { printCodeNotice } from '@/cli/commands/init/code-notice'
-import { generateClaudeMd, scaffoldDefault } from '@/cli/commands/init/default-scaffold'
 import {
-  designRecordsRoadFor,
-  writeDesignRecordsForScaffold,
-  type DesignRecordsRoad,
-} from '@/cli/commands/init/design-records'
+  BLANK_APP_LANGUAGES,
+  isBlankAppLanguage,
+  scaffoldDefault,
+  type BlankAppLanguage,
+} from '@/cli/commands/init/default-scaffold'
 import { assertNotABundleUrl } from '@/cli/commands/init/from-bundle-source'
 import {
   isWebFacingTemplate,
@@ -31,6 +31,8 @@ import { writeForkedConfig } from '@/cli/commands/init/from-url-provenance'
 import { initGitRepository } from '@/cli/commands/init/git'
 import { resolveInitFolder } from '@/cli/commands/init/home-guard'
 import { printInitSummary } from '@/cli/commands/init/init-summary'
+import { projectRoadFor, type ProjectRoad } from '@/cli/commands/init/product-record'
+import { writeProjectNotes } from '@/cli/commands/init/project-notes'
 import {
   isRemoteTemplateRef,
   scaffoldFromRemoteTemplate,
@@ -41,7 +43,7 @@ import {
   writePublicDirIfMissing,
 } from '@/cli/commands/init/support-files'
 import { demoNotice } from '@/cli/commands/init/template-demo'
-import { writeSkillsForScaffold } from '@/cli/commands/skills-files'
+import { writeSkillsForScaffold } from '@/cli/commands/skills-scaffold'
 import { defineFlags, flag } from '@/cli/runtime/flag-schema'
 import { refuseCommand, stopCommand, withFlagsAsync } from '@/cli/runtime/run-command'
 import { printDocument, printStderr } from '@/infrastructure/logging/cli-output'
@@ -75,6 +77,8 @@ export interface InitCommandOptions {
   readonly allowCode?: boolean
   /** `--no-demo` — with `--template`, leave out the demo the template declares. See `init/template-demo.ts`. */
   readonly noDemo?: boolean
+  /** `--language <code>` — a blank app's own words in that language. See `init/default-scaffold.ts`. */
+  readonly language?: string
 }
 
 const assertNoConflict = async (targetPath: string, forceFlag: boolean): Promise<void> => {
@@ -89,11 +93,9 @@ const knownConfigName = (forkTarget: ForkTarget | undefined, typescript: boolean
   forkTarget ? forkTarget.filename : configFilenameFor(typescript)
 
 /**
- * The forked-config scaffold: the published bytes verbatim, its provenance,
- * and the same CLAUDE.md a bare `init` writes.
- *
- * A forked project is a first-class project, not a bare config file — which is
- * why this writes the bundle rather than only the document it fetched.
+ * The forked-config scaffold: the published bytes verbatim and its provenance.
+ * The brief and the other notes every project gets follow in
+ * {@link scaffoldSupportFiles}, as on every road.
  */
 const scaffoldFromUrl = async (
   forked: ForkedConfig,
@@ -101,8 +103,7 @@ const scaffoldFromUrl = async (
 ): Promise<readonly string[]> => {
   const written = await writeForkedConfig(forked, targetDir)
   printCodeNotice(forked.code, 'This project contains code — read it before you start it.')
-  await writeFile(join(targetDir, 'CLAUDE.md'), generateClaudeMd(basename(targetDir)))
-  return [...written, join(targetDir, 'CLAUDE.md')]
+  return written
 }
 
 /**
@@ -121,6 +122,7 @@ const scaffoldTree = async (params: {
   readonly forked: ForkedConfig | undefined
   readonly allowCode: boolean
   readonly demo: boolean
+  readonly language: BlankAppLanguage | undefined
 }): Promise<readonly string[]> => {
   const { templateName, targetDir, forceFlag, appName, typescript, forked, allowCode, demo } =
     params
@@ -134,7 +136,17 @@ const scaffoldTree = async (params: {
     return []
   }
   if (templateName) return scaffoldFromTemplate(templateName, targetDir, { forceFlag, demo })
-  return scaffoldDefault(targetDir, appName, typescript)
+  return scaffoldDefault(targetDir, appName, typescript, params.language)
+}
+
+/** The language `--language` names, refused when a blank app cannot be written in it. */
+const blankLanguageOf = (code: string | undefined): BlankAppLanguage | undefined => {
+  if (code === undefined || isBlankAppLanguage(code)) return code
+  return refuseCommand({
+    headline: `Cannot write a new app in "${code}".`,
+    detail: [`A new app can be written in: ${Object.keys(BLANK_APP_LANGUAGES).join(', ')}.`],
+    guidance: 'Name one of them:\n  sovrium init --language fr',
+  })
 }
 
 /**
@@ -200,6 +212,7 @@ const scaffoldProject = async (options: InitCommandOptions): Promise<void> => {
   const targetDir = positionalDir || outputDir || process.cwd()
 
   assertFlagsCompatible(templateName, typescript, options.noDemo === true)
+  const language = blankLanguageOf(options.language)
   assertFromUrlAlone(options.fromUrl, templateName, typescript)
 
   // Pure refusals (scheme, a remote `.ts`, a bundle's address) before any request or write.
@@ -234,6 +247,7 @@ const scaffoldProject = async (options: InitCommandOptions): Promise<void> => {
     forked,
     allowCode: options.allowCode === true,
     demo: options.noDemo !== true,
+    language,
   })
 
   // Scaffold the additive support files (`.gitignore`, `.env.example`,
@@ -241,7 +255,8 @@ const scaffoldProject = async (options: InitCommandOptions): Promise<void> => {
   const supportFiles = await scaffoldSupportFiles(
     targetDir,
     isWebFacingTemplate(templateName),
-    designRecordsRoadFor(templateName, forked !== undefined)
+    projectRoadFor(templateName, forked !== undefined, options.noDemo !== true),
+    appName
   )
 
   // AFTER the support files: the commit below stages what is on disk, and the
@@ -254,36 +269,35 @@ const scaffoldProject = async (options: InitCommandOptions): Promise<void> => {
 }
 
 /**
- * Write the additive support files (`.gitignore`, `.env.example`, and
- * conditionally `public/`) into the target directory unless they already
- * exist, reporting each one created. Extracted from `handleInitCommand` to
- * keep it within statement/complexity limits.
+ * Write the files every project gets, whatever road made it, unless they
+ * already exist, reporting each one created: `.gitignore`, `.env.example`,
+ * `public/` for a web-facing scaffold, the agent skills in `[internal ref]`
+ * and `.agents/skills/`, and the portable notes (`AGENTS.md`, `CLAUDE.md`,
+ * `.mcp.json`, `PRODUCT.md`).
  *
- * `scaffoldPublicDir` only fires for web-facing templates (`isWebFacing`) so
- * a headless template (`supabase`) doesn't grow an inert public/.
- * All three writers are additive — a pre-existing file is preserved verbatim.
+ * Every road funnels through here: bare, `--template`, a remote template,
+ * `--from-url`, `--from-bundle` and `--from`. All of it is add-only: a file
+ * that is there is kept byte for byte, `--force` included, which governs the
+ * config alone.
  */
 export const scaffoldSupportFiles = async (
   targetDir: string,
   isWebFacing: boolean,
-  records: DesignRecordsRoad
+  road: ProjectRoad,
+  nameHint?: string
 ): Promise<readonly string[]> => {
   const wroteGitignore = await writeGitignoreIfMissing(targetDir)
   const wroteEnvExample = await writeEnvExampleIfMissing(targetDir)
   const publicCreated = isWebFacing ? await writePublicDirIfMissing(targetDir) : []
-  // Every scaffold path funnels through here — bare, `--template`, a remote
-  // template and `--from-url` alike — so this one call is how each of them gets
-  // the agent skills. Add-only, like the other support files.
   const skillsCreated = await writeSkillsForScaffold(targetDir)
-  // PRODUCT.md, and DESIGN.md with its records when `init` wrote the config itself.
-  const recordsCreated = await writeDesignRecordsForScaffold(targetDir, records)
+  const notesCreated = await writeProjectNotes(targetDir, road, nameHint)
 
   return [
     ...(wroteGitignore ? [join(targetDir, '.gitignore')] : []),
     ...(wroteEnvExample ? [join(targetDir, '.env.example')] : []),
     ...publicCreated,
     ...skillsCreated,
-    ...recordsCreated,
+    ...notesCreated,
   ]
 }
 
@@ -298,6 +312,7 @@ export const initFlags = defineFlags({
   withDemoData: flag.switch('--with-demo-data'),
   allowCode: flag.switch('--allow-code'),
   noDemo: flag.switch('--no-demo'),
+  language: flag.value('--language'),
   from: flag.value('--from'),
   tokenEnv: flag.value('--token-env'),
   ciWorkflow: flag.named('--ci-workflow'),

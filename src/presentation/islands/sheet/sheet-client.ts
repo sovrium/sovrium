@@ -7,8 +7,9 @@
 
 /**
  * The sheet island's two requests: a batch sent to the operations endpoint,
- * the one road a document is written by, and the record read that reloads the
- * document after a conflict. Same origin, the reader's own session.
+ * the one road a document is written by, as a write of the page, and the
+ * record read that reloads the document after a conflict. Same origin, the
+ * reader's own session.
  */
 
 import { readAddress } from '../runtime/island-read'
@@ -50,30 +51,50 @@ const refusalCode = (body: unknown): string | undefined => {
   return typeof code === 'string' && code !== '' ? code : undefined
 }
 
-/** Send one batch made on `version`. A network failure is answered `failed`, never thrown. */
+/** What a batch's answer means to the sheet, read from the write's answer. */
+const batchAnswerOf = (status: number | undefined, body: unknown): BatchAnswer => {
+  if (status === 409) return { kind: 'conflict' }
+  if (status === 400) return { kind: 'refused', code: refusalCode(body) }
+  const stored = body as { version?: unknown; rebased?: unknown; cells?: unknown } | undefined
+  if (status !== 200 || typeof stored?.version !== 'number') return { kind: 'failed' }
+  return {
+    kind: 'stored',
+    version: stored.version,
+    rebased: stored.rebased === true,
+    cells: (stored.cells ?? {}) as Extract<BatchAnswer, { kind: 'stored' }>['cells'],
+  }
+}
+
+/**
+ * Send one batch made on `version`, through the page's write
+ * (`runtime/apply-write.ts`), loaded on the first batch: every other element
+ * reading the record's table (a grid naming the plan's sheets, say) shows the
+ * change from the write's own answer. The sheet says its own refusals and
+ * conflicts. A network failure is answered `failed`, never thrown.
+ */
 export async function sendSheetBatch(
   target: SheetTarget,
   version: number,
   operations: readonly SheetOperation[]
 ): Promise<BatchAnswer> {
   try {
+    const { beginWrite, answerOf } = await import('../runtime/apply-write')
+    const write = beginWrite({
+      table: target.table,
+      kind: 'update',
+      ids: [target.recordId],
+      quiet: true,
+    })
     const response = await fetch(operationsPath(target), {
       method: 'POST',
       credentials: 'same-origin',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', ...write.headers },
       body: JSON.stringify({ version, operations }),
-    })
-    const body: unknown = await response.json().catch(() => undefined)
-    if (response.status === 409) return { kind: 'conflict' }
-    if (response.status === 400) return { kind: 'refused', code: refusalCode(body) }
-    const stored = body as { version?: unknown; rebased?: unknown; cells?: unknown } | undefined
-    if (response.status !== 200 || typeof stored?.version !== 'number') return { kind: 'failed' }
-    return {
-      kind: 'stored',
-      version: stored.version,
-      rebased: stored.rebased === true,
-      cells: (stored.cells ?? {}) as Extract<BatchAnswer, { kind: 'stored' }>['cells'],
-    }
+    }).catch(() => undefined)
+    const answer = await answerOf(response)
+    // The page refreshes from the answer while the sheet goes on: its next batch never waits for it.
+    void write.settle(answer).catch(() => false)
+    return batchAnswerOf(answer.status, answer.body)
   } catch {
     return { kind: 'failed' }
   }
@@ -82,7 +103,8 @@ export async function sendSheetBatch(
 /** The document as the records API serves it to this reader, or `undefined` when it cannot be read. */
 export async function readSheetDocument(target: SheetTarget): Promise<SheetDocument | undefined> {
   try {
-    const response = await readAddress(recordPath(target))
+    // Read again inside the sheet's own exchange, which no reader leaves half way.
+    const response = await readAddress(recordPath(target), { signal: undefined })
     if (response.status !== 200) return undefined
     const body = (await response.json()) as { readonly fields?: Readonly<Record<string, unknown>> }
     const document = body.fields?.[target.field] as SheetDocument | null | undefined

@@ -2,7 +2,15 @@
 
 > The whole AI layer is off until one environment variable is set, and the line between what an operator controls and what a schema author declares.
 
-Every AI capability is off until you set `AI_PROVIDER`. Once on, AI goes through the same roles and field permissions as everyone else.
+Use when the person asks: "turn on the AI in my app", "can my app use Claude or a local model?", "why does it say AI is disabled?", "what can the AI do in my app?".
+
+## Operation
+
+No operation ships for this yet: the operator sets the environment variables below; the config never names a provider.
+
+## Config
+
+Every AI capability is off until `AI_PROVIDER` is set. A local model takes an address:
 
 ```bash
 AI_PROVIDER=ollama
@@ -10,7 +18,7 @@ AI_BASE_URL=http://localhost:11434
 AI_MODEL=llama3.1
 ```
 
-A cloud provider takes a key instead of a local address:
+A cloud provider takes a key instead:
 
 ```bash
 AI_PROVIDER=anthropic
@@ -20,11 +28,9 @@ AI_MODEL=claude-sonnet-4-5
 
 ## Who decides what
 
-The operator picks the infrastructure with environment variables. The schema declares what AI may touch.
-
 | Concern                               | Decided by   | Expressed as                               |
 | ------------------------------------- | ------------ | ------------------------------------------ |
-| Which provider, model and key to use  | The operator | `AI_PROVIDER`, `AI_MODEL`, `AI_API_KEY`    |
+| Which provider, model and key         | The operator | `AI_PROVIDER`, `AI_MODEL`, `AI_API_KEY`    |
 | Provider routing precedence           | The operator | `ECO_AI_PROVIDER_PRECEDENCE`               |
 | Whether the MCP server mounts         | The operator | `MCP_ENABLED` and its siblings             |
 | What a connected AI client may do     | The schema   | the tables' and automations' `permissions` |
@@ -33,39 +39,30 @@ The operator picks the infrastructure with environment variables. The schema dec
 
 ## The building blocks
 
-| Capability      | Does                                                                     |
-| --------------- | ------------------------------------------------------------------------ |
-| Providers       | Picks the language and embedding backend                                 |
-| Eco routing     | Prefers a local model and falls back to cloud                            |
-| AI fields       | Computed columns that summarise, categorise, extract or translate        |
-| AI chat         | A conversational interface over your data                                |
-| AI agents       | Autonomous users with scoped tools, approval gates, schedules and limits |
-| RAG knowledge   | Grounds answers in your tables and documents through semantic search     |
-| Agent memory    | Conversation history, knowledge, and persistent learned facts            |
-| MCP integration | Exposes Sovrium as an MCP server, and lets agents consume external tools |
+| Capability      | Does                                                                                           |
+| --------------- | ---------------------------------------------------------------------------------------------- |
+| Providers       | Picks the language and embedding backend                                                       |
+| Eco routing     | Prefers a local model and falls back to cloud                                                  |
+| AI fields       | Computed columns that summarise, categorise, extract or translate (with the other field types) |
+| AI chat         | A conversational interface over your data                                                      |
+| AI agents       | Autonomous users with scoped tools, approval gates, schedules and limits                       |
+| RAG knowledge   | Grounds answers in your tables and documents through semantic search                           |
+| Agent memory    | Conversation history, knowledge, and persistent learned facts                                  |
+| MCP integration | Exposes Sovrium as an MCP server, and lets agents consume external tools                       |
 
-The `ai-*` field types are documented with the other field types.
+## Constraints
 
-## When `AI_PROVIDER` is not set
+- `AI_PROVIDER` unset, or blank: AI fields skip computation, the chat shows a disabled state instead of an error, agents do not run, no embeddings are built. The app still starts.
+- Fields, chat, agents and MCP share one authorization layer. A chat reads as the person, agent or not; a lone agent run, as its role; an MCP client, as its token's role.
+- Agents are stored as users, and chat and MCP need roles, so they need authentication. AI fields work without it.
+- RAG embeddings live in PostgreSQL with pgvector, or in SQLite, never in an external database.
 
-AI fields skip computation, the chat answers with a disabled state, agents do not run and no embeddings are built. The app still starts.
+## Prove it live
 
-If your config declares an AI surface (an `ai-*` field, an agent, an AI automation action or an AI component), the startup banner warns:
+With an AI surface declared (an `ai-*` field, an agent, an AI automation action or an AI component) and `AI_PROVIDER` unset, `sovrium start` prints this warning in its startup banner:
 
 ```text
 ⚠ AI disabled — AI_PROVIDER not set (agents are inert, ai-* fields fall back to their baseline)
 ```
 
-A blank value counts as unset.
-
-## Permissions
-
-Fields, chat, agents and MCP share one authorization layer. A chat reads as the person, agent or not; a lone agent run, as its role. An MCP client is bounded by its token's role.
-
-## What each capability needs
-
-| Requirement            | Why                                                                                |
-| ---------------------- | ---------------------------------------------------------------------------------- |
-| `AI_PROVIDER` set      | The master switch; without it the whole layer is dormant                           |
-| Authentication, mostly | Agents are stored as users, and chat and MCP need roles; AI fields work without    |
-| A vector store         | RAG embeddings use PostgreSQL with pgvector, or SQLite, never an external database |
+Set the variables and restart: the warning is gone.

@@ -61,6 +61,12 @@ export interface ServerInstance {
    * handler was reacting to something the contract denied could happen.
    */
   readonly stop: Effect.Effect<void, ServerStopError>
+  /**
+   * {@link stop} for a `--watch` restart in this process: the desktop app's
+   * sessions are kept for the server booted in this one's place, which takes
+   * over its state, instead of being deleted.
+   */
+  readonly stopHandingOver: Effect.Effect<void, ServerStopError>
   readonly app: HttpApp
   /**
    * Replace the request handler of the LIVE listener with one built from

@@ -30,6 +30,7 @@ import { tablesRateLimitCallerKey } from '@/presentation/api/middleware/request-
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import { rateLimitedResponse } from '@/presentation/api/runtime/rate-limit-response'
+import { readRequestQuery } from '@/presentation/api/runtime/request-query'
 import {
   runHandlerEffect,
   shapedJson,
@@ -56,7 +57,7 @@ async function handleReadModel(c: Context, app: App): Promise<Response> {
   c.header('Cache-Control', 'no-store')
   const name = c.req.param('name') ?? ''
   const session = getSessionContext(c) ?? visitorSession()
-  const read = { app, name, query: c.req.query(), session }
+  const read = { app, name, query: readRequestQuery(c), session }
   // The read budget's caller: an API key, else an account, else an address.
   const caller = { key: tablesRateLimitCallerKey(c), visitor: isGuestSession(session.userId) }
   // Each kind runs its own ladder; a name no read model has is the query ladder's 404.

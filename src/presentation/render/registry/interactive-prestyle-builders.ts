@@ -19,6 +19,8 @@
  */
 
 import { type ButtonVariant } from '@/presentation/design/button-default-classes'
+import { CARD_CONDITIONAL_BLOCK_PADDING } from '@/presentation/design/card-default-classes'
+import { cn } from '@/presentation/design/class-merge'
 import { floorGivingWayTo } from '@/presentation/design/component-floor'
 import { resolveClasses } from '@/presentation/design/resolve-classes'
 import { yieldOutlineToAuthor } from '@/presentation/render/styling/outline-yield'
@@ -99,6 +101,28 @@ export const mergePrestyle = (
   replaceDefaults = false
 ): string =>
   yieldOutlineToAuthor(resolveClasses(replaceDefaults ? '' : defaults, undefined, authorClassName))
+
+/**
+ * {@link mergePrestyle} for a card surface (a card, a KPI tile): the recipe's
+ * conditional block padding (zero under a footer, zero over a leading image)
+ * is first dropped on each side `authorClassName` pads itself. That padding
+ * carries a variant prefix `tailwind-merge` does not match against a plain
+ * `p-6`, and its `:has()` selector would otherwise outweigh it.
+ */
+export const mergeCardSurface = (recipe: string, authorClassName: string | undefined): string => {
+  const authored = authorClassName ?? ''
+  const dropped = new Set(
+    CARD_CONDITIONAL_BLOCK_PADDING.filter(
+      ({ side }) =>
+        authored.trim() !== '' && !cn(`${side}-0`, authored).split(' ').includes(`${side}-0`)
+    ).flatMap(({ tokens }) => tokens)
+  )
+  const yielded = recipe
+    .split(' ')
+    .filter((token) => !dropped.has(token))
+    .join(' ')
+  return mergePrestyle(yielded, authorClassName)
+}
 
 /**
  * Build the merged className for a `link` component: the link recipe under the

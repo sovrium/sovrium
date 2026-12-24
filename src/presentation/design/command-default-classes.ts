@@ -17,6 +17,15 @@
  * so a specimen wears exactly the classes the live menu does.
  */
 
+/**
+ * The palette's slots an app styles through `design.components.command`, each
+ * a whole class list the server merged over its recipe: the shape the renderer
+ * hands the island and the island's slots read.
+ */
+export type CommandSlotClasses = Readonly<
+  Partial<Record<'dialog' | 'input' | 'group' | 'item' | 'shortcut', string>>
+>
+
 /** `command`: the menu's box. */
 export const COMMAND_ROOT_CLASSES =
   'flex size-full flex-col overflow-hidden rounded-xl bg-popover p-1 text-popover-foreground'

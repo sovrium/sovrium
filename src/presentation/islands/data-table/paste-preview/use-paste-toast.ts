@@ -19,18 +19,18 @@ export interface PasteToastState {
 interface UsePasteToastParams {
   /** Target table name used by the Undo batch-delete. */
   readonly tableName: string
-  /** Called after Undo deletes the records so the table can refresh. */
-  readonly onImported?: () => void
 }
 
 /**
  * Owns the post-paste confirmation toast: the created-record count, the ids
- * needed for Undo, and the in-flight Undo flag.
+ * needed for Undo, and the in-flight Undo flag. The Undo is a write of the
+ * page, so every element reading the table drops the records without a re-read
+ * asked for here.
  *
  * Lives in a `.ts` module (no JSX) so `useCallback` here is exempt from the
  * island JSX lint rules.
  */
-export function usePasteToast({ tableName, onImported }: UsePasteToastParams) {
+export function usePasteToast({ tableName }: UsePasteToastParams) {
   const [toast, setToast] = useState<PasteToastState | undefined>(undefined)
   const [isUndoing, setIsUndoing] = useState(false)
 
@@ -43,13 +43,12 @@ export function usePasteToast({ tableName, onImported }: UsePasteToastParams) {
       setIsUndoing(true)
       try {
         await undoPastedRecords(tableName, toast.recordIds)
-        onImported?.()
         setToast(undefined)
       } finally {
         setIsUndoing(false)
       }
     })()
-  }, [toast, tableName, onImported])
+  }, [toast, tableName])
 
   return { toast, isUndoing, show, dismiss, onUndo }
 }

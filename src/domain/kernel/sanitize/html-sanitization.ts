@@ -37,6 +37,8 @@
  */
 
 import sanitizeHtml from 'sanitize-html'
+import { cellSpanBounded } from './cell-span'
+import { commentOptionsFrom } from './comment-content-profile'
 import { emailOptionsFrom } from './email-sanitize-profile'
 import { DEFAULT_LINK_SCHEMES, linkSchemesWith } from './link-schemes'
 import { listStartOnly } from './list-start'
@@ -80,6 +82,7 @@ const ALLOWED_TAGS: readonly string[] = [
   'ol',
   'li',
   'table',
+  'caption',
   'thead',
   'tbody',
   'tr',
@@ -95,6 +98,10 @@ const ALLOWED_TAGS: readonly string[] = [
  *  - `a`   — `href` (scheme-filtered via `allowedSchemes`) plus link metadata.
  *  - `img` — `src` (scheme-filtered) plus descriptive/size attributes.
  *  - `ol`  — `start`, kept only as a number (`list-start.ts`).
+ *  - `th`/`td` — the attributes that tie a cell to its headers and spans
+ *    (`scope`, `colspan`, `rowspan`, `headers`, `abbr`), so a table keeps
+ *    what assistive technology reads it by; a span is bounded to 1..100
+ *    (`cell-span.ts`).
  *  - `'*'` — `class`/`id` on every tag, so customHTML can be located by
  *    selector (`.custom`, `#sandbox-target`).
  */
@@ -103,6 +110,8 @@ const ALLOWED_ATTRIBUTES: sanitizeHtml.IOptions['allowedAttributes'] = {
   a: ['href', 'title', 'target', 'rel'],
   img: ['src', 'alt', 'title', 'width', 'height'],
   ol: ['start'],
+  th: ['scope', 'colspan', 'rowspan', 'headers', 'abbr'],
+  td: ['colspan', 'rowspan', 'headers'],
   '*': ['class', 'id'],
 }
 
@@ -116,7 +125,7 @@ const RICH_TEXT_OPTIONS: sanitizeHtml.IOptions = {
   allowProtocolRelative: false,
   // These tags are dropped *together with* their text content.
   nonTextTags: ['script', 'style', 'textarea', 'option', 'noscript'],
-  transformTags: { ol: listStartOnly },
+  transformTags: { ol: listStartOnly, td: cellSpanBounded, th: cellSpanBounded },
 }
 
 /**
@@ -144,6 +153,10 @@ const RECORD_OPTIONS: sanitizeHtml.IOptions = recordOptionsFrom(RICH_TEXT_OPTION
 // eslint-disable-next-line functional/prefer-immutable-types -- sanitize-html options are mutable by library design (see RICH_TEXT_OPTIONS)
 const FORM_OPTIONS: sanitizeHtml.IOptions = formOptionsFrom(RECORD_OPTIONS)
 
+/** The comment profile: a record comment's formatted text (`comment-content-profile.ts`). */
+// eslint-disable-next-line functional/prefer-immutable-types -- sanitize-html options are mutable by library design (see RICH_TEXT_OPTIONS)
+const COMMENT_OPTIONS: sanitizeHtml.IOptions = commentOptionsFrom(RICH_TEXT_OPTIONS)
+
 /**
  * Which allowlist a sanitize runs: `rich-text` (content the operator writes:
  * `customHTML`, markdown, help texts — no `style`), `record` (a record's rich
@@ -151,10 +164,11 @@ const FORM_OPTIONS: sanitizeHtml.IOptions = formOptionsFrom(RECORD_OPTIONS)
  * `record-content-profile.ts`), `form` (a hosted form's rich-text answer,
  * written by whoever opens the form: the record profile less `img`), or `email` (a message body the operator
  * authored — inline `style` and the table-layout attributes email clients
- * need, each style value checked against an allowlist). A `<style>` element is
+ * need, each style value checked against an allowlist), or `comment` (a record
+ * comment's formatted text; see `comment-content-profile.ts`). A `<style>` element is
  * never kept, in any profile.
  */
-export type SanitizeProfile = 'rich-text' | 'record' | 'form' | 'email'
+export type SanitizeProfile = 'rich-text' | 'record' | 'form' | 'email' | 'comment'
 
 /** What a sanitize runs with: its profile, and the link schemes it keeps beside the profile's. */
 export interface SanitizeOptions {
@@ -169,6 +183,7 @@ const PROFILE_OPTIONS: Readonly<Record<SanitizeProfile, sanitizeHtml.IOptions>> 
   record: RECORD_OPTIONS,
   form: FORM_OPTIONS,
   email: EMAIL_OPTIONS,
+  comment: COMMENT_OPTIONS,
 }
 
 /** The sanitize-html options a sanitize runs: the profile's, with links widened to the extra schemes. */

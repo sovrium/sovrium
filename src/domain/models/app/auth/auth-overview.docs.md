@@ -1,92 +1,49 @@
 # Authentication Overview
 
-> One `auth` block gives an app users, sessions, roles and admin user management, and its mere presence is the switch.
+> One `auth` block gives an app users, sessions, roles and admin user management; its presence is the switch.
 
-Add an `auth` block and your app has users. Leave it out and every authentication route answers `404`: the app is fully public. There is no `enabled` flag.
+Use when the person asks: "people must log in", "add a login page", "only my team can open the app", "who is the first admin?".
+
+## Operation
+
+No operation only turns sign-in on. `set_access` with `who: signed-in` or `roles`, and `add_page` with `who: signed-in` (its default), turn it on when the app has none:
+
+```bash
+sovrium op add_page --json '{"pattern": "list", "entity": "Invoices", "who": "signed-in"}'
+```
+
+They write `auth: { strategies: [{ type: emailAndPassword }] }` alone: email and password, sign-up closed, nothing opened to visitors. Every other `auth` key: edit the config below.
+
+## Config
 
 ```yaml
 auth:
-  strategies:
-    - type: emailAndPassword
+  strategies: [{ type: emailAndPassword }] # the only required key
+  loginPage: /account/sign-in # default /login
   defaultRole: member
 ```
 
-Those four lines give email-and-password sign-up and sign-in, sessions, the three built-in roles and the admin user-management endpoints. `strategies` is the only required key.
+## Constraints
 
-## Sign-in page
+- Without an `auth` block every authentication route answers `404` and the app is fully public. There is no `enabled` flag.
+- Sign-up stays closed until `allowSignUp: true`.
+- `loginPage` must be a path on the app: one leading `/`, no scheme, host, `?`, `#`, backslash or whitespace. `sovrium validate` names the value it refuses.
+- A signed-out visitor is sent to `loginPage` with the way back attached from an OAuth authorize request, the OAuth consent screen and the sign-in link of the library header (`block/navbar-simple`). A page's own `access.redirectTo` is unaffected. The operator console keeps its own page at `/_admin/login`.
+- User management, role assignment and impersonation are on as soon as `auth` exists. Signing up never grants admin.
+- The first admin: `sovrium dev` prints one; a started app prints a one-time token in its banner (one hour, also in container logs); or `sovrium admin create`, or `AUTH_ADMIN_EMAIL` with `AUTH_ADMIN_PASSWORD`.
+- Three built-in roles exist in every app and cannot be redefined: `admin` (level 80: users, roles, settings, every table permission), `member` (40, the default for a new user), `viewer` (10, read-only). A custom role takes a `level` between them; higher is more privileged.
 
-`auth.loginPage` is the path of your sign-in page. It defaults to `/login`.
+## Constraints on `BASE_URL` and `AUTH_SECRET`
 
-```yaml
-auth:
-  loginPage: /account/sign-in
-  strategies:
-    - type: emailAndPassword
-```
-
-Sovrium sends a signed-out visitor there with the way back attached: an OAuth authorize request, the OAuth consent screen, and the sign-in link of the library header (`block/navbar-simple`). A page's own `access.redirectTo` is unaffected. The operator console keeps its own page at `/_admin/login`.
-
-:::details When `loginPage` is refused
-
-- The value must be a path on your app: one leading `/`, no scheme, host, `?`, `#`, backslash or whitespace. `sovrium validate` names the value it refuses.
-
-:::
-
-## The first admin
-
-User management, role assignment and impersonation are on as soon as `auth` exists. Signing up never grants admin: every new account gets `defaultRole`. Create the first admin through environment variables, the CLI or a one-time bootstrap token.
-
-## Built-in roles
-
-These three roles exist in every app and cannot be redefined. A custom role takes its own `level` between them; higher is more privileged.
-
-| Role     | Level | Access                                                    |
-| -------- | ----- | --------------------------------------------------------- |
-| `admin`  | 80    | Manages users, roles and settings; every table permission |
-| `member` | 40    | Standard access, and the default for a new user           |
-| `viewer` | 10    | Read-only                                                 |
-
-## Environment variables
-
-| Variable      | Purpose                                                                                         |
-| ------------- | ----------------------------------------------------------------------------------------------- |
-| `BASE_URL`    | The app's public origin, for callback URLs and email links. Defaults to `http://localhost:PORT` |
-| `AUTH_SECRET` | Signs tokens and session cookies. Derived from the app's root key when unset                    |
-
-Neither is needed to boot. Set `BASE_URL` before the app is reachable from another machine.
-
-:::details What goes wrong with these variables
-
+- `BASE_URL` is the app's public origin, for callback URLs and email links; default `http://localhost:PORT`. Neither variable is needed to boot; set `BASE_URL` before the app is reachable from another machine.
 - `BASE_URL` left at the localhost default on a deployed app breaks every OAuth round trip and puts `localhost` links in verification emails. It is also the one origin the app trusts as its own.
-- An unset `AUTH_SECRET` is as strong as a set one. Set it only to keep sessions alive across a root-key change.
+- `AUTH_SECRET` signs tokens and session cookies; unset, it is derived from the app's root key and is as strong. Set it only to keep sessions alive across a root-key change.
 - Setting or rotating `AUTH_SECRET` signs out every active session. Store it like a database password.
 - Provider credentials and signing keys always go in environment variables, never in `auth`: the config is committed and reviewed.
 
-:::
+## Prove it live
 
-## A complete example
-
-```yaml
-auth:
-  strategies:
-    - type: emailAndPassword
-      minPasswordLength: 12
-      requireEmailVerification: true
-    - type: oauth
-      providers: [google, github]
-  allowSignUp: true
-  defaultRole: viewer
-  roles:
-    - name: editor
-      description: Can edit content
-      level: 30
-  groups:
-    - name: marketing
-    - name: finance
-  twoFactor:
-    issuer: MyApp
-    backupCodes: true
-```
+`sovrium dev` prints the first admin's address and password. Signed out, `GET /api/auth/get-session` answers `null`.
 
 ## Configuration
 

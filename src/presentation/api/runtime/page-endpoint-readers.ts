@@ -7,11 +7,14 @@
 
 import { SystemReadFailedError } from '@/domain/errors/system-read-failed-error'
 import { isReadableOwnApiEndpoint } from '@/domain/kernel/url/readable-own-api-endpoint'
+import { DEFAULT_PAGE_READ_WAIT_MS } from '@/domain/models/process-env/page-read-wait'
+import { servedRequest } from '@/infrastructure/logging/request-effect'
 import {
   callerReadSender,
   type CallerReadOptions,
   type CallerReadSend,
 } from './caller-read-dispatch'
+import type { PageReadWidth } from './page-read-width'
 import type { HonoAppConfig } from '@/application/ports/contracts/hono-app-config'
 import type {
   ReadEndpointAnswer,
@@ -38,22 +41,20 @@ import type { Context, Hono } from 'hono'
  * What a read answers, as the render reads it: a 2xx, its JSON body; a 3xx or
  * any 4xx, no data for this reader (a refusal, an absence and an address naming
  * nothing are deliberately the same answer, S1); a 5xx, a dispatch that failed
- * or the deadline passing, a failed read, which rejects with
- * `SystemReadFailedError` (the page answers 503, a section its own "could not
- * load" alert). Only one of this app's read endpoints is ever read, and one
+ * or the page's own wait ending first (`page-read-wait.ts`), a failed read,
+ * which rejects with `SystemReadFailedError` (the page answers 503, a section
+ * its own "could not load" alert, a grid its loading state). Only one of this app's read endpoints is ever read, and one
  * that keeps the path the page declares when the reader knows it
  * (`isReadableOwnApiEndpoint`): an endpoint on another origin, outside `/api/`,
  * one a filled-in value was refused for, or whose path would resolve elsewhere
  * is never read and answers no data.
  */
 
-/** The longest one render read may take: past it the read has failed, and is aborted. */
-const RENDER_READ_TIMEOUT_MS = 8000
-
 type OwnApiAnswer =
   | { readonly kind: 'answered'; readonly body: unknown }
   | { readonly kind: 'none' }
   | { readonly kind: 'failed' }
+  | { readonly kind: 'unwaited' }
 
 /**
  * The reads one request has made, by reader and address: one read per endpoint
@@ -74,14 +75,34 @@ const queryOf = (target: URL): Readonly<Record<string, readonly string[]>> =>
     [...new Set(target.searchParams.keys())].map((name) => [name, target.searchParams.getAll(name)])
   )
 
-/** `send`'s answer, or a failure once the deadline passes (the read is then aborted). */
-const answerWithin = async (send: CallerReadSend, target: URL): Promise<OwnApiAnswer> => {
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), RENDER_READ_TIMEOUT_MS)
-  const deadline = new Promise<OwnApiAnswer>((resolve) => {
-    controller.signal.addEventListener('abort', () => resolve({ kind: 'failed' }), { once: true })
+/** Resolved with `answer` once `signal` aborts (at once if it has). */
+const onceAborted = (signal: AbortSignal, answer: OwnApiAnswer): Promise<OwnApiAnswer> =>
+  new Promise<OwnApiAnswer>((resolve) => {
+    if (signal.aborted) resolve(answer)
+    else signal.addEventListener('abort', () => resolve(answer), { once: true })
   })
-  const read = send(target.pathname, queryOf(target), controller.signal).then(
+
+/** When a page made without a served request (a static render) stops waiting for a read. */
+const unservedWait = (): AbortSignal => AbortSignal.timeout(DEFAULT_PAGE_READ_WAIT_MS)
+
+/**
+ * `send`'s answer; a failure once the page's own request is abandoned
+ * (`abandoned`: its reader left, or the server answered in its place, before it
+ * wrote anything), the read then aborted and its statements stopped with it;
+ * or `unwaited` once the page stops waiting for its reads (`waitEnds`,
+ * `page-read-wait.ts`): the page arrives without it, and the read goes on,
+ * bounded by the request deadline, so the element that reads the same rows
+ * once loaded joins it (an identical read in flight is shared). A read asked
+ * once the page has stopped waiting (a page admitted late) is never sent: the
+ * page arrives without it all the same, and nothing would wait for it.
+ */
+const answerWithin = async (
+  send: CallerReadSend,
+  target: URL,
+  page: { readonly abandoned: AbortSignal | undefined; readonly waitEnds: AbortSignal }
+): Promise<OwnApiAnswer> => {
+  if (page.waitEnds.aborted && page.abandoned?.aborted !== true) return { kind: 'unwaited' }
+  const read = send(target.pathname, queryOf(target), page.abandoned).then(
     ({ status, body }): OwnApiAnswer =>
       status >= 500
         ? { kind: 'failed' }
@@ -90,11 +111,11 @@ const answerWithin = async (send: CallerReadSend, target: URL): Promise<OwnApiAn
           : { kind: 'none' },
     (): OwnApiAnswer => ({ kind: 'failed' })
   )
-  try {
-    return await Promise.race([read, deadline])
-  } finally {
-    clearTimeout(timer)
-  }
+  return Promise.race([
+    read,
+    onceAborted(page.waitEnds, { kind: 'unwaited' }),
+    ...(page.abandoned === undefined ? [] : [onceAborted(page.abandoned, { kind: 'failed' })]),
+  ])
 }
 
 /** How a render's read is timed in the page's timings (`HonoAppConfig.recordEndpointRead`). */
@@ -106,6 +127,10 @@ interface ReadChannel {
   readonly record: RecordEndpointRead
   /** Who `send` reads as, as a memo key: `visitor`, or the reader's own tag. */
   readonly reader: string
+  /** Aborted once the page's own request is abandoned: every read of it is then given up. */
+  readonly abandoned?: AbortSignal
+  /** Aborted once the page stops waiting for its reads; a timer of the default wait when absent. */
+  readonly waitEnds?: AbortSignal
 }
 
 /**
@@ -118,7 +143,7 @@ interface ReadChannel {
  */
 const readOnce = (
   c: Context,
-  { send, record, reader }: ReadChannel,
+  { send, record, reader, abandoned, waitEnds }: ReadChannel,
   endpoint: string,
   configuredEndpoint: string | undefined
 ): Promise<OwnApiAnswer> => {
@@ -134,7 +159,8 @@ const readOnce = (
   const known = reads.get(key)
   if (known !== undefined) return known
   const start = performance.now()
-  const answer = answerWithin(send, target).then((settled) => {
+  const page = { abandoned, waitEnds: waitEnds ?? unservedWait() }
+  const answer = answerWithin(send, target, page).then((settled) => {
     record({ start, end: performance.now() }, configuredEndpoint)
     return settled
   })
@@ -146,6 +172,7 @@ const readOnce = (
 const bodyOf = async (answer: Promise<OwnApiAnswer>, endpoint: string): Promise<unknown> => {
   const settled = await answer
   if (settled.kind === 'failed') throw new SystemReadFailedError(endpoint)
+  if (settled.kind === 'unwaited') throw new SystemReadFailedError(endpoint, true)
   return settled.kind === 'answered' ? settled.body : undefined
 }
 
@@ -240,19 +267,24 @@ export const planReaderOf = (
  * The readers a page's render reads its own API's endpoints with, as the
  * page's reader (`planReaderOf`), in process through the app its page routes
  * remembered: `undefined` for a render no such app serves, which then reads
- * no endpoint (as a static render without a server would).
+ * no endpoint (as a static render without a server would). Each read takes a
+ * place in the page request's `width`, when it has one.
  */
 export const pageEndpointReadersOf = (
   c: Context,
   config: Pick<HonoAppConfig, 'resolvedSession' | 'recordEndpointRead'>,
-  session: SessionInfo | undefined
+  session: SessionInfo | undefined,
+  width?: PageReadWidth
 ): PageEndpointReaders | undefined => {
   const hono = pageReadAppOf(c)
   if (hono === undefined) return undefined
   const reader = planReaderOf(c, config, session)
   return pageEndpointReaders(c, {
-    send: callerReadSender(c, hono, reader),
+    send: callerReadSender(c, hono, width === undefined ? reader : { ...reader, width }),
     record: config.recordEndpointRead ?? (() => undefined),
     reader: reader.asVisitor === true ? 'visitor' : `user:${reader.session?.userId ?? ''}`,
+    // The page's own request, as it stands where its readers are made.
+    abandoned: servedRequest()?.abandoned,
+    waitEnds: servedRequest()?.waitEnds,
   })
 }

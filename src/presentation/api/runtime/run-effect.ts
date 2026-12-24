@@ -12,7 +12,12 @@ import { decodeSafe } from '@/domain/kernel/config-parsing/decode'
 import { redactSecretPath } from '@/domain/kernel/url/secret-path-redaction'
 import { errorResponseSchema } from '@/domain/models/api/error'
 import { logError } from '@/infrastructure/logging/logger'
-import { isApiPath, provideDomain, runRequestEffect } from '@/infrastructure/logging/request-effect'
+import {
+  isApiPath,
+  provideDomain,
+  readerLeft,
+  runRequestEffect,
+} from '@/infrastructure/logging/request-effect'
 import { reportRequestFailure } from '@/infrastructure/logging/request-failure-report'
 import { sanitizeError, statusOf } from './error-sanitizer'
 import { DEFAULT_SANITIZER_LOG, type SanitizerLog } from './error-sanitizer-log'
@@ -51,17 +56,26 @@ const sanitizerLogFor = (
   report: (error) => reportRequestFailure(c.req.raw, error, report),
 })
 
+/** The status logged for a read whose reader closed the connection first (nginx's own 499). */
+const READER_LEFT_STATUS = 499
+
 /**
- * The status of an answer already sent in the handler's place, for a failure
- * that only follows from it, or `undefined`. A body let go once its request was
- * decided (`503`), and a write stopped because a deadline answered first
- * (`504`, logged once where it stopped): this answer is never sent, so nothing
+ * The status of an answer nobody will read, for a failure that only follows
+ * from it, or `undefined`: a read whose reader left (`499`, its program
+ * interrupted; only the access log names it), a body let go once its request
+ * was decided (`503`), and a write stopped because a deadline answered first
+ * (`504`, logged once where it stopped). This answer is never sent, so nothing
  * is logged or reported.
  */
-const answeredAlready = (error: unknown): 503 | 504 | undefined => {
+const answeredAlready = (error: unknown): 499 | 503 | 504 | undefined => {
+  if (readerLeft()) return READER_LEFT_STATUS
   if (isReleasedBodyFailure(error)) return 503
   return isAnsweredRollback(error) ? 504 : undefined
 }
+
+/** The empty answer of a request nobody reads: `499` is no status Hono's own types know. */
+const emptyAnswer = (c: Context, status: 499 | 503 | 504): Response =>
+  status === READER_LEFT_STATUS ? new Response(null, { status }) : c.body(null, status)
 
 /**
  * Render ANY error as the canonical Sovrium error envelope, sanitized.
@@ -108,7 +122,7 @@ export function toErrorResponse(
   // A body let go once its request was decided: the caller has its answer
   // already, and this one is never sent, so nothing is logged or reported.
   const answeredBefore = answeredAlready(error)
-  if (answeredBefore !== undefined) return c.body(null, answeredBefore)
+  if (answeredBefore !== undefined) return emptyAnswer(c, answeredBefore)
   const requestId = (c.get('requestId') as string | undefined) ?? crypto.randomUUID()
 
   // Sanitize error (removes internal details, logs full error server-side)
@@ -194,9 +208,20 @@ export function respondWith<T, E, R, S extends Schema.Top = Schema.Top>(
     onSuccess: (value) =>
       schema
         ? shapedJson(c, value, schema, successStatus)
-        : c.json(value, successStatus as ContentfulStatusCode),
+        : unshapedJson(c, value, successStatus as ContentfulStatusCode),
   })
 }
+
+/**
+ * Answer a value no schema shapes. A program that succeeds with nothing (a
+ * `void` write) answers an empty JSON body, as it always has; `c.json` refuses
+ * a value JSON cannot serialise, so that case is said here rather than left to
+ * turn a successful write into a 500.
+ */
+const unshapedJson = (c: Context, value: unknown, status: ContentfulStatusCode): Response =>
+  value === undefined
+    ? c.body(null, status, { 'Content-Type': 'application/json' })
+    : c.json(value, status)
 
 /**
  * Run a handler's WHOLE program once, on the request's services, under the
@@ -217,6 +242,8 @@ export async function runHandlerEffect(
   try {
     return await runRequestEffect(c, provideDomain(c, program))
   } catch (error) {
+    // Interrupted because its reader left: the answer reaches nobody.
+    if (readerLeft()) return new Response(null, { status: READER_LEFT_STATUS })
     if (!isApiPath(c.req.path)) throw error
     return toErrorResponse(c, error)
   }

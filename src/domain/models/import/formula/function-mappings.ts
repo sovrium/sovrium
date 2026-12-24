@@ -127,7 +127,7 @@ const AIRTABLE: readonly FunctionMapping[] = [
   degraded('MIN', BLANK_AWARE_MIN_MAX),
   degraded(
     'AVERAGE',
-    'Averaging skips blank operands in Airtable; a formula cannot tell how many were blank'
+    "A Sovrium formula cannot tell how many operands were blank, so with a blank operand the average may differ from the source's"
   ),
   conditional('VALUE', 'value', [1, 1], WHEN_NUMBER_OR_LITERAL),
   unsupported('COUNT', 'Counting the numeric arguments of a call has no counterpart'),
@@ -158,7 +158,7 @@ const AIRTABLE: readonly FunctionMapping[] = [
   conditional('DATETIME_DIFF', 'daysBetween', [2, 3], WHEN_DAY_UNITS),
   degraded(
     'TIMESTR',
-    'Airtable prints the milliseconds, which SQLite and PostgreSQL write differently'
+    "SQLite and PostgreSQL write milliseconds differently, so the result may differ from the source's"
   ),
   degraded('TONOW', NO_CLOCK_ARITHMETIC),
   degraded('FROMNOW', NO_CLOCK_ARITHMETIC),
@@ -232,7 +232,7 @@ const NOTION: readonly FunctionMapping[] = [
     'ROUND',
     'round',
     [1, 2],
-    'A value exactly halfway rounds away from zero, where Notion rounds a negative one up'
+    'A value exactly halfway rounds away from zero, which may differ from the source for a negative value'
   ),
   special('PI', 'pi', [0, 0]),
   special('E', 'e', [0, 0]),
@@ -240,7 +240,7 @@ const NOTION: readonly FunctionMapping[] = [
   degraded('MAX', BLANK_AWARE_MIN_MAX),
   degraded(
     'MEAN',
-    'Averaging skips blank operands in Notion; a formula cannot tell how many were blank'
+    "A Sovrium formula cannot tell how many operands were blank, so with a blank operand the average may differ from the source's"
   ),
   degraded('MEDIAN', 'A median of the arguments of a call has no portable counterpart'),
   unsupported('CBRT', 'Sovrium formulas have no cube root'),
@@ -257,10 +257,7 @@ const NOTION: readonly FunctionMapping[] = [
   degraded('DATEADD', NO_DAY_ARITHMETIC),
   degraded('DATESUBTRACT', NO_DAY_ARITHMETIC),
   degraded('DATEBETWEEN', NO_DAY_ARITHMETIC),
-  degraded(
-    'FORMATDATE',
-    "Notion's formatDate tokens are not documented consistently, so no format translates exactly"
-  ),
+  degraded('FORMATDATE', 'The import does not map formatDate tokens, so no format is translated'),
   degraded('PARSEDATE', NOTION_TIME_ZONE),
   degraded('TIMESTAMP', NO_DAY_ARITHMETIC),
   degraded('FROMTIMESTAMP', NO_DAY_ARITHMETIC),
@@ -272,7 +269,7 @@ const NOTION: readonly FunctionMapping[] = [
   unsupported('EMAIL', PEOPLE),
   degraded(
     'ID',
-    'Notion does not document whether id() keeps the hyphens of the page id the import keeps in source_id'
+    'The import does not check whether id() keeps the hyphens of the page id kept in source_id'
   ),
   ...[
     'AT',

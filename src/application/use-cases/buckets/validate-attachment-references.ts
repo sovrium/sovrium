@@ -48,7 +48,7 @@ import {
 } from '@/application/ports/services/storage-service'
 import { loadBucketFileRuleContext } from '@/application/use-cases/buckets/file-rule-judgement'
 import { resolveDownloadBucket } from '@/application/use-cases/buckets/resolve-bucket'
-import { isChatAttachmentKey } from '@/domain/kernel/identity/storage-key'
+import { isPrivateAttachmentKey } from '@/domain/kernel/identity/storage-key'
 import { permitsBucketFileRead } from '@/domain/models/app/buckets/bucket-file-access-validation'
 import {
   declaresBucketFileRule,
@@ -113,7 +113,7 @@ const writerMayDownload = (
   key: string
 ): boolean => {
   const { scope, writer, publicAccess } = input
-  if (isChatAttachmentKey(key)) return false
+  if (isPrivateAttachmentKey(key)) return false
   const bucket = resolveDownloadBucket(scope.app, bucketName)
   if (bucket === undefined) return false
   if (writer.app !== undefined) return writer.app.wroteThisRun(bucketName, key)

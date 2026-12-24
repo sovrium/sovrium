@@ -22,6 +22,11 @@ import { inflateRawSync } from 'node:zlib'
  * crafted archive cannot exhaust memory. Anything that is not a readable docx —
  * no central directory, no body entry, an unknown compression method, ZIP64 —
  * answers `undefined`.
+ *
+ * `Bun.Archive` (zip since Bun 1.5.0) cannot hold that cap: it reads up to
+ * 1,032 times the archive, never under 64 MiB, so a docx of a few hundred
+ * kilobytes can unpack far past it. It also rewrites names, so a
+ * `../word/document.xml` would be taken for the body. The tests pin both.
  */
 
 /** The most the document body may unpack to: 64 MiB. */

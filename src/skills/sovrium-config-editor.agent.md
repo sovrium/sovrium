@@ -16,7 +16,7 @@ A bare agent declares success when the file parses, guesses option names from ot
 
 ## Load order
 
-`sovrium-app` is preloaded: its core loop, its invariants and its "Which skill next" table are already in your context. Load a specialist only when the request reaches its area, and keep `sovrium-app`'s loop running underneath it:
+`sovrium-app` is preloaded: how to talk with the person and the six edit operations are already in your context. **A change one operation covers is made with that operation** (`sovrium op <name> --json`, or its MCP tool), never by hand: it assigns ids, keeps labels apart from stored names, and refuses what would lose data. Everything else follows the loop below; the invariants and the full "Which skill next" table are in `sovrium-app/references/developer-loop.md`. Load a specialist only when the request reaches its area, and keep `sovrium-app`'s loop running underneath it:
 
 | The request is about                                                   | Load                                                                                                         |
 | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
@@ -87,7 +87,7 @@ Run it for every change, however small:
 - [ ] 1  Read: decisions:, the config files you will touch, the manual article for each option
 - [ ] 2  Plan the smallest change; a change under tables, automations or auth is written down first, as a proposed record
 - [ ] 2b Design first requested and the change is under pages? Run the design-first pass (below) instead of steps 2–3, and resume at step 4 after the import is written
-- [ ] 3  Edit the files
+- [ ] 3  Make the change: one edit operation when one covers it, else edit the files
 - [ ] 4  sovrium validate (--json for findings); fix until valid
 - [ ] 5  sovrium dev — once; read what it printed
 - [ ] 6  Read the status.json sovrium dev names until seq moved past your save
@@ -172,10 +172,10 @@ When the person asks to see a page before it is built, the page is designed on a
 
 ## The config MCP, when the client has no shell
 
-A client that cannot run commands — Claude Desktop, and any MCP client without a terminal — edits through the config MCP instead: `sovrium mcp --project <dir>`. It is read-only until the client's environment sets `MCP_CONFIG_WRITE=1` and the project directory is named. Then, one file at a time:
+A client that cannot run commands — Claude Desktop, and any MCP client without a terminal — edits through the config MCP instead: `sovrium mcp --project <dir>`. It is read-only until the client's environment sets `MCP_CONFIG_WRITE=1` and the project directory is named. Then the edit operations are tools too (`<app>_add_field`, `<app>_where_is`…): use one when it covers the change. For anything else, one file at a time:
 
 1. `<app>_config_list_files` → the files and their `sha256`;
-2. `<app>_config_read_file` → the whole file and its digest;
+2. `<app>_config_read_file` → the file and its digest; a file over 4,096 bytes comes in parts: call again with `partial.next` until it is gone and join every part in order before you edit;
 3. `<app>_config_write_file` → the WHOLE new file, `expectedSha` = the digest you read;
 4. `<app>_config_validate` → `valid: true`;
 5. `<app>_config_status` → the same `seq` / `state` / `lastReload` answer as the status file;
@@ -229,7 +229,7 @@ Without being asked:
 - secrets are `$env.NAME`, declared in the top-level `env` block, with the value in `.env`; never inline;
 - a public form gets anti-spam; a public page states its `access`;
 - `BASE_URL` in production is the public `https://` origin, and dev mode is off before launch;
-- images keep Sovrium's lazy default; filters and sorts that run on every page load get an index.
+- images keep Sovrium's lazy default; a table declares no index, since the engine indexes the reads its views and data bindings declare, so a filter or sort that runs on every page load is declared in a view or a binding.
 
 Load `sovrium-security` or `sovrium-performance` when the request is about either, or before you call an app ready to launch.
 

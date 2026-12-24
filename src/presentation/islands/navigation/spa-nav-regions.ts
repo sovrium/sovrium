@@ -42,6 +42,9 @@ import type { SwapContext } from './spa-nav-swap'
 
 const REGION = 'data-sovrium-region'
 
+/** An element that keeps the page's own record as it stands, drawn by the server (`spreadsheet-component.tsx`). */
+const HOLDS_RECORD = '[data-holds-record]'
+
 /** How many tables one request may name; past it the page is drawn again whole. */
 const MAX_TABLES = 20
 
@@ -139,14 +142,18 @@ const tellsOfWrite = (request: PageRequest): boolean =>
  * record's id as `data-record`); one that names none concerns every record of
  * the table, and a write that names no table and could not name every one it
  * changed (a person's account, shown on any table holding a person) concerns
- * every record.
+ * every record. A page whose main region holds an element that keeps the record
+ * as it stands (`data-holds-record`: a spreadsheet, which saves as the reader
+ * types) is never drawn again for it: that would mount the element afresh,
+ * closing what it has open and dropping a change it has not sent yet. The
+ * element shows the change itself, and the parts reading the table still do.
  */
 export function ownRecordWritten(
   wrote: Wrote,
   main = document.getElementById('main-content')
 ): boolean {
   const drawn = main?.getAttribute('data-reads')
-  if (!drawn || wrote.deleted === true) return false
+  if (!drawn || wrote.deleted === true || main?.querySelector(HOLDS_RECORD)) return false
   if (wrote.tables.length === 0) return wrote.incomplete === true
   const reads = new Set(drawn.toLowerCase().split(','))
   const record = main?.getAttribute('data-record') ?? ''
@@ -166,14 +173,39 @@ const waiting = new Map<
 let turns = 0
 const drawnAt = new Map<string, number>()
 
-/** `fresh` in the place of `live`, the focus put back and the scroll kept. */
+/** What says the reader moved the page herself: a wheel, a touch, a key. */
+const READER_MOVES = ['wheel', 'touchmove', 'keydown'] as const
+
+/**
+ * `fresh` in the place of `live`, the focus put back and the scroll kept; for
+ * a part that is itself an island's host, again once that island has drawn
+ * itself (`data-island-ready`), when its mount took the focus away, unless the
+ * reader has moved the page since. Any other part is not watched at all.
+ */
 async function swap(live: HTMLElement, fresh: HTMLElement, context: SwapContext): Promise<void> {
   const { scrollX, scrollY } = window
   const refocus = keepFocus(live)
   const islands = await context.islands(fresh)
   if (!live.isConnected) return
-  refocus(await replace(live, fresh, { context, islands }))
-  window.scrollTo(scrollX, scrollY)
+  const kept = (): void => {
+    refocus(fresh)
+    window.scrollTo(scrollX, scrollY)
+  }
+  await replace(live, fresh, { context, islands })
+  kept()
+  if (!fresh.hasAttribute('data-island')) return
+  let moved = false
+  const move = (): void => {
+    moved = true
+  }
+  READER_MOVES.forEach((type) => window.addEventListener(type, move, { passive: true, once: true }))
+  // Only ever set, once, when the island has drawn itself (`island-ready-signal.tsx`).
+  const drawn = new MutationObserver(() => {
+    drawn.disconnect()
+    READER_MOVES.forEach((type) => window.removeEventListener(type, move))
+    if (!moved && document.activeElement === document.body) kept()
+  })
+  drawn.observe(fresh, { attributeFilter: ['data-island-ready'] })
 }
 
 /**

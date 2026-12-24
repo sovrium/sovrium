@@ -77,6 +77,7 @@ export const PROTECTED_SYSTEM_TABLES = new Set([
   'system.ai_knowledge_sources',
   'system.ai_field_cache',
   'system.ai_tool_calls',
+  'system.ai_tool_call_records',
   'system.ai_member_usage',
   'system.ai_agent_daily_usage',
   // The email trigger's ledger of received messages (no body)

@@ -40,6 +40,16 @@ export function cardPathClick(path: string): (() => void) | undefined {
 }
 
 /**
+ * Whether a card's or an item's filled navigate path opens the page being
+ * read: the same-site path, its query and hash set aside, is the address bar's
+ * path. A path that leaves the site is never current.
+ */
+export function opensCurrentPage(path: string): boolean {
+  const target = toSafeRedirectPath(path)
+  return target !== undefined && target.split(/[?#]/)[0] === globalThis.location?.pathname
+}
+
+/**
  * Open the drawer `id` on a card's record. `table` is the card's bound table,
  * which the drawer needs to bind the record only to the forms editing it.
  */

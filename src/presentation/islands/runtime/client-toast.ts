@@ -36,6 +36,8 @@ import {
 // would break that self-containment, so the two stay separate by design.
 
 type ToastOptions = {
+  /** A first line, read before the message. */
+  title?: string
   variant?: string
   duration?: number
   actionLabel?: string
@@ -106,7 +108,7 @@ export function showToast(message: string, options: ToastOptions = {}): Element 
   // the whole of the message-node contract here — the three other renderers had
   // to grow one, because a dismiss control inside `[data-toast]` joins the
   // element's `textContent` and merges with a bare text node.
-  appendToastMessage(toast, message)
+  appendToastMessage(toast, message, options.title)
 
   appendToastControl(toast, options)
 
@@ -142,4 +144,16 @@ export function showToast(message: string, options: ToastOptions = {}): Element 
     toast.remove()
   }, dismissAfter)
   return place()
+}
+
+/**
+ * Show the toast a button's `data-on-<outcome>-*` attributes declare, if any:
+ * its message, its title and its variant. `started` is the server's own words
+ * for an awaited run that outlasts the request.
+ */
+export function showOutcomeToast(button: Element, outcome: 'success' | 'error' | 'started'): void {
+  const read = (part: string): string | undefined =>
+    button.getAttribute(`data-on-${outcome}-${part}`) ?? undefined
+  const message = read('message')
+  if (message) showToast(message, { variant: read('variant'), title: read('title') })
 }

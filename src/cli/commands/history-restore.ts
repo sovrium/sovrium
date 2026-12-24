@@ -26,7 +26,7 @@ import { lazyImportSchema } from '@/cli/runtime/lazy-modules'
 import { CliExit, fromAsyncValue, type CliStop } from '@/cli/runtime/run-command'
 import { detectFormat } from '@/domain/kernel/config-parsing/format-detection'
 import { readGraphFiles, readRegularFile } from './config-history-copy'
-import { differingFiles, type KeptVersion } from './config-history-store'
+import { splitDiffering, type KeptVersion } from './config-history-store'
 import {
   formatRecordedAt,
   parseVersionName,
@@ -48,6 +48,11 @@ import {
   say,
 } from './history'
 import { checkDestination, writeSequentially, type WriteOutcome } from './history-restore-write'
+import {
+  isSharedVersionFile,
+  versionListedFolders,
+  type ListedFolder,
+} from './history-shared-files'
 import { isTypeScriptRoot } from './history-text-diff'
 import { outsideRefs, outsideSafeReport } from './history-version-refs'
 
@@ -169,12 +174,15 @@ const parseAsRestored = async (
   if (format === 'typescript')
     return { parsed: await loadSchemaFromFile(root), refSources: new Map() }
   const projectDir = dirname(configFile)
+  const folders = await versionListedFolders(version.directory, version.root)
   const texts = new Map(
     await Promise.all(
-      version.files.map(async (file) => {
-        const bytes = await readRegularFile(join(version.directory, file))
-        return [join(projectDir, file), Buffer.from(bytes ?? []).toString('utf-8')] as const
-      })
+      version.files
+        .filter((file) => !isSharedVersionFile(folders, file))
+        .map(async (file) => {
+          const bytes = await readRegularFile(join(version.directory, file))
+          return [join(projectDir, file), Buffer.from(bytes ?? []).toString('utf-8')] as const
+        })
     )
   )
   const { parseJsonContent, parseYamlContent } =
@@ -195,16 +203,25 @@ const parseAsRestored = async (
 const sayRestoreNotes = async (
   ref: string,
   version: KeptVersion,
-  projectDir: string
+  projectDir: string,
+  folders: readonly ListedFolder[]
 ): Promise<void> => {
   sayProjectNote(ref, version, projectDir)
-  const outside = await outsideRefs(version.directory, version.files)
+  const outside = await outsideRefs(version.directory, version.files, folders)
   outside.forEach((path) =>
     say(
       `Version ${ref} refers to ${path} outside the project; the restore leaves that file as it is now.`
     )
   )
 }
+
+/** Name each shared file whose copy in the version differs from it: the restore never writes one. */
+const saySharedNotes = (ref: string, paths: readonly string[]): void =>
+  paths.forEach((path) =>
+    say(
+      `Version ${ref} holds another copy of ${path}, from a shared folder other apps may read; the restore leaves that file as it is now.`
+    )
+  )
 
 /** The version that undoes a restore: its hash, or `undefined` when nothing was on disk. */
 interface Undo {
@@ -325,13 +342,17 @@ export const historyRestore = (
     const refused = yield* fromAsyncValue(() => shapeRefusal(ref, version, configFile))
     if (refused !== undefined) return yield* refused
     const projectDir = dirname(configFile)
-    const files = yield* fromAsyncValue(() => differingFiles(version, projectDir))
+    const { files, shared, folders } = yield* fromAsyncValue(() =>
+      splitDiffering(version, projectDir)
+    )
     if (files.length === 0) {
+      saySharedNotes(ref, shared)
       return say(`Nothing to restore: the project already holds version ${ref}.`)
     }
     const unsafe = yield* fromAsyncValue(() => destinationRefusal(ref, projectDir, files))
     if (unsafe !== undefined) return yield* unsafe
-    yield* fromAsyncValue(() => sayRestoreNotes(ref, version, projectDir))
+    yield* fromAsyncValue(() => sayRestoreNotes(ref, version, projectDir, folders))
+    saySharedNotes(ref, shared)
     const runsCode = yield* requireValid(ref, version, configFile, dryRun)
     if (dryRun) {
       say(`Would write ${files.join(', ')}.`)

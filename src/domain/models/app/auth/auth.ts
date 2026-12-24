@@ -345,15 +345,15 @@ const validateGroupNames = (config: AuthConfigForValidation): string | undefined
 
 export const AuthSchema = Schema.Struct({
   // ============================================================================
-  // Registration Control (optional, defaults to true)
+  // Registration Control (optional, defaults to false)
   // ============================================================================
 
   /**
-   * Allow self-registration (optional, defaults to true)
+   * Allow self-registration (optional, defaults to false)
    *
    * Controls whether users can self-register:
-   * - true: Anyone can sign up via enabled strategies (default, backward compatible)
-   * - false: Self-registration disabled, only admins create users
+   * - true: Anyone can sign up via enabled strategies
+   * - false: Self-registration disabled, only admins create users (default)
    */
   allowSignUp: Schema.optional(AllowSignUpSchema),
 

@@ -25,12 +25,18 @@ import { readCommentSummaries } from '@/infrastructure/database/table-queries/qu
 import { cachedLinkPreviews } from '@/infrastructure/egress/link-preview-cache'
 import { getSovriumVersion } from '@/infrastructure/process/version'
 import { keptPageRowsOfRequest } from '@/infrastructure/server/cache/kept-reads-scope'
+import { rememberedForPageReader } from '@/infrastructure/server/cache/page-reader-memory'
 import { buildIslands } from '@/infrastructure/server/route-setup/island-assets'
 import {
   timedPageReader,
   timeServerTimingPhase,
 } from '@/infrastructure/telemetry/server-timing-tracer'
-import { overlaidReader, pageDataReaderFor } from '@/presentation/render/page/page-data-reader'
+import {
+  overlaidReader,
+  pageDataReaderFor,
+  withReadsInTurn,
+  type ReadInTurn,
+} from '@/presentation/render/page/page-data-reader'
 import { atRenderInstant } from '@/presentation/render/page/render-clock'
 import { withRenderEnv } from '@/presentation/render/page/render-env'
 import { renderErrorPage, renderNotFoundPage } from '@/presentation/render/page/render-error-pages'
@@ -107,9 +113,12 @@ function createDataSourceDbAdapter(
     fetchOneToManyLinks: (input) => run(repo.fetchOneToManyLinks(input)),
     fetchUserAssignments: (userId, tableSlug, role) =>
       run(repo.fetchUserAssignments(userId, tableSlug, role)),
-    // [internal ref] / a pages collection spec: overlay user_access roles onto the
-    // Better Auth session role so page access checks see the engineer role.
-    fetchUserAccessRoles: (userId) => run(repo.fetchUserAccessRoles(userId)),
+    // Her `user_access` roles, overlaid on her session role for the page's access
+    // checks; answered from what the stamp vouched for her when it did.
+    fetchUserAccessRoles: (userId) =>
+      run(
+        rememberedForPageReader({ kind: 'accessRoles' }, userId, repo.fetchUserAccessRoles(userId))
+      ),
     // The accounts an embedded form's `user` picker offers a signed-in visitor.
     fetchAccountChoices: (limit, roles) => run(auth.listAccountChoices(limit, roles)),
     // A `page.invitation` page's lookup of the token in its address.
@@ -123,8 +132,8 @@ function createDataSourceDbAdapter(
     // The link-preview cards already read for a stored message; reads nothing.
     readLinkPreviews: async (addresses) => cachedLinkPreviews(addresses),
     // A conversation turn's reply summary: approved comments only.
-    readCommentSummaries: (table, recordIds) =>
-      readCommentSummaries(client, commentTableKeysOf(table), recordIds),
+    readCommentSummaries: (table, recordIds, read) =>
+      readCommentSummaries(client, commentTableKeysOf(table), recordIds, read),
   }
 }
 
@@ -178,6 +187,7 @@ const splitCallerReaders = (db: DataSourceDb, requestContext: RenderRequestConte
     specimen,
     specimenSeed,
     drawnAt,
+    readInTurn,
     ...context
   } = requestContext ?? {}
   const readers: Partial<OutsideReadingDb> = {
@@ -208,7 +218,7 @@ const splitCallerReaders = (db: DataSourceDb, requestContext: RenderRequestConte
     ...db,
     ...Object.fromEntries(Object.entries(readers).filter(([, reader]) => reader !== undefined)),
   }
-  return { specimen, specimenSeed, drawnAt, context, callerDb, readPublicFile }
+  return { specimen, specimenSeed, drawnAt, context, callerDb, readPublicFile, readInTurn }
 }
 
 /** The rows of a page read are kept as the engine serialises a value, so a date stays a date. */
@@ -290,17 +300,24 @@ const renderTimed = (
   {
     context,
     callerDb,
+    readInTurn,
     islandBuilder,
     engineVersion,
   }: {
     readonly context: ReturnType<typeof splitCallerReaders>['context']
     readonly callerDb: DataSourceDb
+    readonly readInTurn: ReadInTurn | undefined
     readonly islandBuilder: NonNullable<Parameters<typeof renderPage>[2]>['islandBuilder']
     readonly engineVersion: string
   }
 ) => {
-  const kept = keepingTableReads(callerDb, app, context.session, keepRows)
-  const guarded = pageDataReaderFor(kept, app, overlaidOnce(callerDb, context.session))
+  // Each direct read takes its place in the request's read width, a kept answer
+  // included: no read waiting for its place is ever shared with another request.
+  const kept = withReadsInTurn(
+    keepingTableReads(callerDb, app, context.session, keepRows),
+    readInTurn
+  )
+  const guarded = pageDataReaderFor(kept, app, overlaidOnce(kept, context.session))
   const db = timedPageReader(guarded)
   return timeServerTimingPhase('page', () =>
     renderPage(app, path, { ...context, db, islandBuilder, engineVersion })
@@ -347,7 +364,7 @@ export const PageRendererLive = Layer.effect(
     return {
       renderPage: (app, path, requestContext) =>
         inEnv(() => {
-          const { specimen, specimenSeed, drawnAt, context, callerDb, readPublicFile } =
+          const { specimen, specimenSeed, drawnAt, context, callerDb, readPublicFile, readInTurn } =
             splitCallerReaders(db, requestContext)
           // A specimen reads nothing of the instance: sample readers (or a seed
           // folder's rows) only, none of the caller's own readers, and the sample
@@ -372,7 +389,7 @@ export const PageRendererLive = Layer.effect(
             )
           }
           const render = () =>
-            renderTimed(app, path, { context, callerDb, islandBuilder, engineVersion })
+            renderTimed(app, path, { context, callerDb, readInTurn, islandBuilder, engineVersion })
           return drawnAt === undefined ? render() : atRenderInstant(drawnAt, render)
         }),
       // The `/404` page is a page: it gets the same process facts a page render

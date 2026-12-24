@@ -28,14 +28,16 @@
  * | `tokens.generated.ts` | the `TOKENS` island fallback catalogue |
  * | `inherited-tokens.generated.ts` | the console's inherited-token projection |
  * | `desktop/src/tokens.generated.css` | the desktop shell's light + dark custom properties |
+ * | `desktop/src/theme.generated.css` | the desktop shell's `@theme inline` map from token to Tailwind utility |
  *
- * The fifth output is the odd one out and says why in its own banner: it is CSS
- * rather than TypeScript, and it lands in a tree that may not import from
- * `src/`. The desktop shell is a separate program with its own bundler, so it
- * cannot reach the token modules the way the engine's own islands do — and the
+ * The last two outputs are the odd ones out and say why in their own banners:
+ * they are CSS rather than TypeScript, and they land in the desktop shell's
+ * tree. The shell is a separate program with its own bundler; since [internal ref] A2
+ * it compiles an allow-listed set of the engine's browser-safe recipes and
+ * islands from source, but a stylesheet is not a module it can import, and the
  * window around an app must not be a different colour from the app inside it.
- * A generated file is how the two stay one design without one importing the
- * other.
+ * The custom properties and the `@theme inline` map that turns them into
+ * utilities are therefore generated from the same source as the engine's.
  *
  * The four hand-written modules survive as thin re-export shims that keep their
  * own JSDoc — the prose explaining WHY a token exists belongs beside the module
@@ -70,6 +72,7 @@ import { writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { formatText } from '../lib/format'
+import { desktopThemeCss } from './default-design-desktop'
 import { RETIRED_SV_ROLE_TWINS, defaultDesignSource } from './shadcn-registry-to-design-source'
 import type {
   BlockItem,
@@ -102,6 +105,7 @@ export const OUTPUT_PATHS = {
   tokens: 'src/presentation/design/tokens.generated.ts',
   inherited: 'src/domain/models/app/design/inherited-tokens.generated.ts',
   desktopTokens: 'desktop/src/tokens.generated.css',
+  desktopTheme: 'desktop/src/theme.generated.css',
 } as const
 
 const COPYRIGHT = `/**
@@ -350,13 +354,15 @@ export const tokenCatalogueValues = (): ReadonlyMap<string, string> => {
  */
 const tsString = (value: string): string => JSON.stringify(value)
 
-const themeLayerFile = (): string => {
+/**
+ * The non-colour `@theme` registrations — type ladder, spacing, radii, shadows,
+ * motion — one declaration per line at the layer's four-space indent. Shared by
+ * the engine's token layer and the desktop shell's theme map, so the utilities
+ * the shell compiles from the engine's recipes resolve to the same rungs.
+ */
+const nonColorThemeLines = (): readonly string[] => {
   const s = SOURCE
-  const colorSafelist = renderSafelist(s.safelist.colorUtilities)
-  const fontSafelist = renderSafelist(s.safelist.fontUtilities)
-
-  const nonColor = [
-    '@theme {',
+  return [
     '    /* ---------- Typography ---------- */',
     renderFamilies(s.scales.fontFamilies),
     '',
@@ -381,8 +387,15 @@ const themeLayerFile = (): string => {
     renderScale('duration-', s.scales.durations),
     '',
     renderScale('ease-', s.scales.easings),
-    '  }',
-  ].join('\n')
+  ]
+}
+
+const themeLayerFile = (): string => {
+  const s = SOURCE
+  const colorSafelist = renderSafelist(s.safelist.colorUtilities)
+  const fontSafelist = renderSafelist(s.safelist.fontUtilities)
+
+  const nonColor = ['@theme {', ...nonColorThemeLines(), '  }'].join('\n')
 
   const floorNonColor = [
     '@theme {',
@@ -738,10 +751,11 @@ const desktopTokensFile = (): string => {
  * Regenerate: \`bun run build:default-design\`
  *
  * Why this file exists at all: the shell is a separate program with its own
- * bundler and may not import from \`src/\`, so it cannot reach the token modules
- * the engine's own islands read. Without a generated copy the window around an
- * app would be a different colour from the app inside it, and the drift would
- * be invisible until someone looked at both at once.
+ * bundler. It compiles an allow-listed set of the engine's recipes from source
+ * (ADR-092 A2), but not the engine's stylesheet, so the values those recipes
+ * name arrive here. Without a generated copy the window around an app would be
+ * a different colour from the app inside it, and the drift would be invisible
+ * until someone looked at both at once.
  */
 
 :root {
@@ -767,6 +781,16 @@ ${darkLines}
 `
 }
 
+/* ─────────────────────────── file: desktop theme ────────────────────────── */
+
+/** The shell's `@theme inline` map: the engine's registrations, rendered by `default-design-desktop.ts`. */
+const desktopThemeFile = (): string =>
+  desktopThemeCss({
+    sourcePath: SOURCE_PATH,
+    colourLines: renderBlock(SOURCE.colorRegistrations).split('\n').slice(1, -1),
+    scaleLines: nonColorThemeLines(),
+  })
+
 /* ──────────────────────────────── driver ────────────────────────────────── */
 
 // Formatted with the repository formatter (bun fmt, [internal ref]). `ignore: 'none'`
@@ -784,6 +808,7 @@ export const generateDefaultDesign = async (): Promise<readonly string[]> => {
   await write(OUTPUT_PATHS.tokens, tokensFile())
   await write(OUTPUT_PATHS.inherited, inheritedFile())
   await write(OUTPUT_PATHS.desktopTokens, desktopTokensFile())
+  await write(OUTPUT_PATHS.desktopTheme, desktopThemeFile())
   return Object.values(OUTPUT_PATHS)
 }
 

@@ -10,6 +10,7 @@ import { Effect } from 'effect'
 import { executeRawOn, executeRawTypedOn } from '@/infrastructure/database/sql/dialect-execute'
 import { type RawSqlRunner } from './dialect-execute'
 import { sqliteSystemTableName } from './dialect-sql'
+import { sharedStatementWork, type SharedStatementWork } from './shared-statement-work'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
 
 /**
@@ -128,13 +129,25 @@ const readTableColumns = async (
  *
  * - Forgotten with the client (`db-bun.ts`), so a process serving another
  *   database next (the in-process test harness) never reads an earlier answer.
- * - Holds the in-flight PROMISE, so concurrent first readers share one lookup.
+ * - Holds the in-flight PROMISE, so concurrent first readers share one lookup,
+ *   stopped only once every one of them has left.
  * - An EMPTY answer (an unknown table, or a table not created yet, such as a
  *   config-gated one) is never kept: the next caller asks again, so a table
  *   created later is seen as soon as it exists.
  * - A rejected lookup is evicted, so a transient failure is not remembered.
  */
-const columnCache = new Map<string, Promise<ReadonlyArray<IntrospectedColumn>>>()
+const columnCache = new Map<string, ColumnLookup>()
+
+/**
+ * A lookup in the column cache: its answer, whether it has settled, and the
+ * shared work its first reader started, which only stops once every reader
+ * waiting on it has left (`statement-abandonment.ts`).
+ */
+interface ColumnLookup {
+  readonly columns: Promise<ReadonlyArray<IntrospectedColumn>>
+  readonly work: SharedStatementWork
+  settled: boolean
+}
 
 /**
  * Forget every cached column list. Called by the schema initializer (before
@@ -176,16 +189,25 @@ export const listTableColumns = (
 ): Promise<ReadonlyArray<IntrospectedColumn>> => {
   const key = `${dialect}\u0000${tableName}`
   const hit = columnCache.get(key)
-  if (hit !== undefined) return hit
+  if (hit !== undefined && (hit.settled || !hit.work.abandoned())) {
+    if (!hit.settled) hit.work.join()
+    return hit.columns
+  }
 
-  const pending = readTableColumns(runner, dialect, tableName)
-  columnCache.set(key, pending)
+  // Shared by every concurrent first reader: it stops only once all of them left.
+  const work = sharedStatementWork()
+  work.join()
+  const pending = work.run(() => readTableColumns(runner, dialect, tableName))
+  const lookup: ColumnLookup = { columns: pending, work, settled: false }
+  columnCache.set(key, lookup)
   pending.then(
     (columns) => {
-      if (columns.length === 0 && columnCache.get(key) === pending) columnCache.delete(key)
+      lookup.settled = true
+      if (columns.length === 0 && columnCache.get(key) === lookup) columnCache.delete(key)
     },
     () => {
-      if (columnCache.get(key) === pending) columnCache.delete(key)
+      lookup.settled = true
+      if (columnCache.get(key) === lookup) columnCache.delete(key)
     }
   )
   return pending

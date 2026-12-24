@@ -11,13 +11,8 @@ import { adminRoleNamesFor } from '@/domain/models/app/auth/roles/role-write-val
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { logInfo, logWarning } from '@/infrastructure/logging/logger'
 import { settleAuditTrail } from './account-purge-audit'
-import {
-  erasureReach,
-  removeFromEveryUserList,
-  sweepAppTableAuthorship,
-} from './account-purge-authorship'
+import { erasureReach, removeFromEveryUserList } from './account-purge-authorship'
 import { deleteAddressKeyedRows } from './account-purge-email-suppressions'
-import { deleteFormSubmissionsOf, type ErasedAccount } from './account-purge-form-submissions'
 import { announceErasedTables } from './account-purge-generations'
 import { deleteCensusAndInboundEmailRows } from './account-purge-inbound-emails'
 import {
@@ -34,6 +29,7 @@ import {
   type ErasedApp,
   type PurgeOutcome,
 } from './account-purge-rail'
+import { eraseRecordsOf } from './account-purge-records'
 import { collectErasedRecords } from './account-purge-runs'
 import { settleErasedSignatures } from './account-purge-signatures'
 import {
@@ -47,6 +43,7 @@ import {
 } from './account-purge-steps'
 import { scrubWhatErasureReaches } from './account-purge-webhooks'
 import type { PurgeTableAuthorship } from './account-purge-authorship'
+import type { ErasedAccount } from './account-purge-form-submissions'
 import type { TransactionOn } from './drizzle/layer'
 import type { PortableTx } from '@/infrastructure/database'
 
@@ -102,7 +99,8 @@ const runOn = ({ tx, dialect }: TransactionOn, query: SQL) => executeRawOn(diale
  *
  *   1. App-table records a `created-by` field, or a person field she cannot be
  *      removed from, names her in; then `updated_by` / `deleted_by` NULL-ified on
- *      what survived (see `SHED_AUTHORSHIP_FIELDS` in `account-purge-authorship.ts`)
+ *      what survived (see `SHED_AUTHORSHIP_FIELDS` in `account-purge-authorship.ts`);
+ *      the comments on the records removed go too, whoever wrote them
  *   2. `system.form_submissions` rows where `submitter_user_id = userId`, and
  *      the `draft` rows saved under their address
  *   3. `system.record_comments` rows where `user_id = userId`, and the guest
@@ -154,29 +152,26 @@ const runOn = ({ tx, dialect }: TransactionOn, query: SQL) => executeRawOn(diale
 async function eraseAccountRows(
   { tx, dialect }: TransactionOn,
   userId: string,
-  { email: erasedEmail, appId, forms }: ErasedAccount,
+  account: ErasedAccount,
   appTables: readonly PurgeTableAuthorship[]
 ): Promise<readonly string[]> {
-  // 0. The automation runs that read her records, a record naming her, or a
-  //    record removed with hers — collected BEFORE anything below deletes or
-  //    empties them — keep their steps and lose every value (`account-purge-runs.ts`).
-  //    The table-webhook deliveries about her (`webhook_outbox`, found by
-  //    `webhook_outbox_subjects.user_id` or by such a record) and their
-  //    delivery-log rows are hard-deleted, so a pending one is never sent.
-  await scrubWhatErasureReaches(
+  const { email: erasedEmail, erasedBy } = account
+  // 0. The runs that read her records, a record naming her or one removed with hers
+  //    (collected BEFORE anything below deletes them) lose every value; the webhook
+  //    deliveries about her and their log rows go, so a pending one is never sent.
+  const reached = await scrubWhatErasureReaches(
     { tx, dialect },
     userId,
     await collectErasedRecords({ tx, dialect }, userId, erasureReach(appTables))
   )
 
-  // 1. App-table records authored by the user, then the authorship stamps left
-  //    on records authored by SOMEBODY ELSE — two deliberately different
-  //    verdicts, see {@link sweepAppTableAuthorship}.
-  await sweepAppTableAuthorship({ tx, dialect }, userId, appTables, appId)
-
-  // 2. The bookings and ledger rows the user submitted, and the drafts saved
-  //    under their address — see `deleteFormSubmissionsOf`.
-  await deleteFormSubmissionsOf({ tx, dialect }, userId, erasedEmail, { appTables, appId, forms })
+  // 1-2. The records the user authored, the stamps left on records authored by
+  //    SOMEBODY ELSE, the bookings and ledger rows she submitted, and the drafts
+  //    saved under her address: see {@link eraseRecordsOf}.
+  const commentFiles = await eraseRecordsOf({ tx, dialect }, userId, account, {
+    appTables,
+    reached,
+  })
 
   // 3. Comments the user authored, signed in or as a guest under her address
   //    (`deleteCommentsOf`). `moderated_by` is NOT matched: moderating another's
@@ -276,14 +271,15 @@ async function eraseAccountRows(
   // 9b-10. The audit trail: the user's address leaves the entries they made,
   //    and the `account.deletion.purged` entry is written — both while the
   //    user row still exists. See {@link settleAuditTrail}.
-  await settleAuditTrail({ tx, dialect }, userId, erasedEmail)
+  await settleAuditTrail({ tx, dialect }, userId, erasedEmail, erasedBy)
 
   // 11. The parent auth.user row — FK fires on commit, null-ifying actor_id
   //    and shedding every `type: 'user'` assignment on records this user did
   //    not author.
   //    12. Then her id leaves every list of people, once no write can still store it.
   await deleteAccountRow({ tx, dialect }, userId, appTables)
-  return erasedObjectKeys
+  // The files of the comments on her deleted records go with hers, once this commits.
+  return [...erasedObjectKeys, ...commentFiles]
 }
 
 /**
@@ -380,7 +376,7 @@ export async function purgeAccount(
         // `account.deletion.purged` metadata so operators can answer "who was
         // erased?" once the row and the audit `actor_id`s are gone.
         erase: async (subject) => {
-          const erased = { email: subject?.email, appId: app.name, forms: app.forms }
+          const erased = { ...app, email: subject?.email, appId: app.name }
           objectKeys = await eraseAccountRows(on(tx), userId, erased, appTables)
         },
       })

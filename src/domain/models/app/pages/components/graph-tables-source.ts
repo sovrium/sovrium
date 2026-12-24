@@ -107,7 +107,8 @@ export const GraphTablesLinkEdgeSchema = Schema.Struct({
   ),
   opsField: Schema.optional(
     Schema.String.annotate({
-      description: 'Field holding the operations an edge grants, read by a matrix `cell.opsField`',
+      description:
+        'Field holding the operations an edge grants, read by a matrix `cell.opsField`; a multi-select reads as a list in words, in the page language',
     })
   ),
   flagField: Schema.optional(

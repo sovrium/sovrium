@@ -39,7 +39,7 @@ const NEVER_IMPORTABLE = [
   {
     what: 'Zapier connections',
     reason:
-      'No Zapier export carries a credential: each app the Zaps used is reconnected in Sovrium, from the env names the report lists.',
+      "Zapier's export carries no credentials: each app the Zaps used is reconnected in Sovrium, from the env names the report lists.",
   },
 ]
 

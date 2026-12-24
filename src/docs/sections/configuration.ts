@@ -10,6 +10,7 @@ import configurationTypescriptBody from '@/cli/commands/configuration-typescript
 import jsonSchemaEditorsBody from '@/cli/commands/json-schema-editors.docs.md' with { type: 'file' }
 import configurationFilesBody from '@/domain/kernel/config-parsing/configuration-files.docs.md' with { type: 'file' }
 import jsonSchemaBody from '@/domain/models/app/json-schema.docs.md' with { type: 'file' }
+import sharedFoldersBody from '@/domain/models/app/shared-folders/shared-folders.docs.md' with { type: 'file' }
 import configurationRefsBody from '@/infrastructure/config/configuration-refs.docs.md' with { type: 'file' }
 import { envVarsArticles } from './configuration-env-vars'
 import { defineArticle, defineSection } from './define'
@@ -24,7 +25,7 @@ export const configuration = defineSection({
       slug: 'configuration-files',
       title: 'Config Files: YAML and JSON',
       description:
-        'Writing the configuration object as a YAML or JSON file — how the format is decided, and the order in which a command looks for it.',
+        'Writing the configuration object as a YAML or JSON file: how the format is decided, and the order in which a command looks for it.',
       keywords: [
         'sovrium',
         'app.yaml',
@@ -79,12 +80,31 @@ export const configuration = defineSection({
       documents: [],
       stories: ['US-CLI-MULTI-FILE-CONFIG'],
     }),
+    defineArticle({
+      slug: 'configuration-shared-folders',
+      title: 'Shared Folders',
+      description:
+        'Letting several apps of one repository read one brand kit and one set of shared config files, by listing the folders outside the app it may read.',
+      keywords: [
+        'sovrium',
+        'sharedFolders',
+        'monorepo',
+        'brand kit',
+        'shared config',
+        'shared public files',
+      ],
+      order: 1209,
+      sidebarLabel: 'Shared Folders',
+      body: sharedFoldersBody,
+      documents: [],
+      stories: ['US-CLI-SHARED-CONFIG-FOLDERS-001'],
+    }),
     ...envVarsArticles,
     defineArticle({
       slug: 'json-schema',
       title: 'JSON Schema',
       description:
-        'The config schema published as a standard JSON Schema document — where it comes from, how to generate it, and which URL to point a pipeline at.',
+        'The config schema published as a standard JSON Schema document: where it comes from, how to generate it, and which URL to point a pipeline at.',
       keywords: [
         'sovrium',
         'JSON Schema',
@@ -103,7 +123,7 @@ export const configuration = defineSection({
       slug: 'json-schema-editors',
       title: 'Editor Setup',
       description:
-        'Wiring the JSON Schema into VS Code or a JetBrains IDE for autocomplete and inline errors — and what that structural check cannot catch.',
+        'Wiring the JSON Schema into VS Code or a JetBrains IDE for autocomplete and inline errors, and what that structural check cannot catch.',
       keywords: [
         'sovrium',
         'editor setup',
@@ -123,7 +143,7 @@ export const configuration = defineSection({
       slug: 'config-validation',
       title: 'Validating a Config',
       description:
-        'The decode that runs without a database, port or environment: the four classes of error it reports, and the rule that nothing in a config is silently ignored.',
+        'The decode that runs without a database, port or environment: what a failure prints, its exit codes, and how a pipeline stops on it.',
       keywords: [
         'sovrium validate',
         'validation',

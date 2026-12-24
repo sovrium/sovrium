@@ -6,7 +6,7 @@
  */
 
 import { answerOf } from '../../runtime/apply-write-words'
-import { renderToast } from '../../runtime/toast'
+import { renderToast, type ActionToast } from '../../runtime/toast'
 import type { DataTableInstance } from './table-features'
 import type { DataTableBulkAction } from '@/domain/models/app/pages/components/component-types/data/table/schema'
 
@@ -15,8 +15,8 @@ type BulkCrudAction = {
   readonly table: string
   readonly operation: 'delete' | 'update' | string
   readonly data?: unknown
-  readonly onSuccess?: { readonly toast?: { readonly message?: string; readonly variant?: string } }
-  readonly onError?: { readonly toast?: { readonly message?: string; readonly variant?: string } }
+  readonly onSuccess?: { readonly toast?: ActionToast }
+  readonly onError?: { readonly toast?: ActionToast }
 }
 
 /**
@@ -64,10 +64,8 @@ const isValues = (data: unknown): data is Readonly<Record<string, unknown>> =>
  */
 function renderBulkToast(crudAction: BulkCrudAction, outcome: 'success' | 'error'): void {
   const slot = outcome === 'success' ? crudAction.onSuccess : crudAction.onError
-  const message = slot?.toast?.message
-  if (message) {
-    renderToast(message, slot?.toast?.variant)
-  }
+  const toast = slot?.toast
+  if (toast?.message) renderToast(toast.message, toast.variant, toast.duration, toast)
 }
 
 /**

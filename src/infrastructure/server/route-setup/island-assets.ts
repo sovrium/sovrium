@@ -145,6 +145,9 @@ export const buildIslands = (() => {
       format: 'esm',
       splitting: true,
       minify: isProduction,
+      // Bun 1.5 builds for production unless told otherwise: a server not run
+      // with NODE_ENV=production keeps React's development build, as before.
+      development: !isProduction,
       // Force a single @codemirror/@lezer instance across the island bundle;
       // duplicate copies otherwise crash the CodeMirror editor on mount.
       plugins: [codemirrorDedupePlugin],

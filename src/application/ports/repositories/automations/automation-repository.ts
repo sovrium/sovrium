@@ -43,5 +43,7 @@ export class AutomationRepository extends Context.Service<
       data: Record<string, unknown>
     ) => Effect.Effect<Record<string, unknown>, AutomationDatabaseError>
     readonly delete: (id: string) => Effect.Effect<void, AutomationDatabaseError>
+    /** Forget what is kept of the definition named `name`: its next lookup reads the table. */
+    readonly forgetName: (name: string) => Effect.Effect<void>
   }
 >()('AutomationRepository') {}

@@ -73,7 +73,7 @@ import {
   settleDelivery,
   type OutboxCandidate,
   type OutboxRow,
-} from './webhook-outbox-queries'
+} from './webhook-outbox-leases'
 import { purgeSettled } from './webhook-outbox-retention'
 import type { App } from '@/domain/models/app'
 import type { Webhook } from '@/domain/models/app/tables/webhooks'
@@ -277,7 +277,8 @@ const seriesEffect = (
 const refillFrom = (database: DatabaseService): Refill<OutboxCandidate> => ({
   read: (webhook, limit, excludeIds) =>
     outboxStep(() => listDueDeliveriesOf(database, webhook, limit, excludeIds)),
-  fork: (refill) => Effect.asVoid(Effect.forkDetach(trackBackgroundRun(refill))),
+  fork: (refill) =>
+    Effect.asVoid(Effect.forkDetach(trackBackgroundRun('webhook-delivery', refill))),
 })
 
 /**
@@ -370,7 +371,9 @@ const deliverInBackground = (
   deliveryIds: readonly string[],
   mode: 'await' | 'background'
 ): Effect.Effect<void> =>
-  Effect.forkDetach(trackBackgroundRun(deliverRecorded(engine, app, deliveryIds))).pipe(
+  Effect.forkDetach(
+    trackBackgroundRun('webhook-delivery', deliverRecorded(engine, app, deliveryIds))
+  ).pipe(
     Effect.flatMap((fiber) =>
       mode === 'await'
         ? Effect.asVoid(Fiber.await(fiber).pipe(Effect.timeoutOption(DELIVERY_TIMEOUT_MS)))

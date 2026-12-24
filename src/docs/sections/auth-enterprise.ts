@@ -16,6 +16,8 @@ import {
 import authPasskeysBody from '@/domain/models/app/auth/auth-passkeys.docs.md' with { type: 'file' }
 import authPresenceBody from '@/domain/models/app/auth/auth-presence.docs.md' with { type: 'file' }
 import authScimBody from '@/domain/models/app/auth/auth-scim.docs.md' with { type: 'file' }
+import authSsoDomainsBody from '@/domain/models/app/auth/auth-sso-domains.docs.md' with { type: 'file' }
+import authSsoRolesBody from '@/domain/models/app/auth/auth-sso-roles.docs.md' with { type: 'file' }
 import authSsoBody from '@/domain/models/app/auth/auth-sso.docs.md' with { type: 'file' }
 import { defineArticle } from './define'
 import type { DocArticle } from './define'
@@ -26,7 +28,7 @@ export const enterpriseArticles: readonly DocArticle[] = [
     slug: 'auth-sso',
     title: 'Single Sign-On (OIDC & SAML)',
     description:
-      'Declare OpenID Connect and SAML 2.0 identity providers in config — the sign-in buttons, email-domain routing, role mapping from a claim, and who may sign up.',
+      'Declare OpenID Connect and SAML 2.0 identity providers in config: the sign-in buttons, email-domain routing, role mapping from a claim, and who may sign up.',
     keywords: [
       'sovrium',
       'single sign-on',
@@ -56,10 +58,39 @@ export const enterpriseArticles: readonly DocArticle[] = [
     ],
   }),
   defineArticle({
+    slug: 'auth-sso-roles',
+    title: 'SSO Roles & Sign-up',
+    description:
+      "Take each person's role from a claim of the identity provider, decide who may sign up through it, and cap the session length.",
+    keywords: ['sovrium', 'roleMapping', 'SSO roles', 'sessionLength', 'SSO sign-up'],
+    order: 7022.3,
+    sidebarLabel: 'SSO Roles',
+    body: authSsoRolesBody,
+    documents: [],
+    stories: [],
+  }),
+  defineArticle({
+    slug: 'auth-sso-domains',
+    title: 'SSO Domains & Account Linking',
+    description:
+      "What a provider's domains close to other sign-ins, and when an existing account is linked to the provider instead of duplicated.",
+    keywords: [
+      'sovrium',
+      'SSO domains',
+      'account linking',
+      'EMAIL_DOMAIN_OWNED_BY_IDENTITY_PROVIDER',
+    ],
+    order: 7022.6,
+    sidebarLabel: 'SSO Domains',
+    body: authSsoDomainsBody,
+    documents: [],
+    stories: [],
+  }),
+  defineArticle({
     slug: 'auth-passkeys',
     title: 'Passkeys',
     description:
-      'Enable passkey (WebAuthn) sign-in beside the other strategies — registering a passkey, the passkey sign-in button, and requiring one for administrators.',
+      'Enable passkey (WebAuthn) sign-in beside the other strategies: registering a passkey, the passkey sign-in button, and requiring one for administrators.',
     keywords: [
       'sovrium',
       'passkeys',
@@ -80,7 +111,7 @@ export const enterpriseArticles: readonly DocArticle[] = [
     slug: 'auth-presence',
     title: 'Presence',
     description:
-      'Show who is online, when each person was last seen and who is typing — to the roles you name, never to anonymous visitors.',
+      'Show who is online, when each person was last seen and who is typing, to the roles you name and never to anonymous visitors.',
     keywords: [
       'sovrium',
       'presence',

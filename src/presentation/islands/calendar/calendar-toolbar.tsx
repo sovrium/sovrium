@@ -41,9 +41,10 @@ import {
 import {
   computeToggleGroupClasses,
   computeToggleGroupItemClasses,
-} from '../form-controls/toggle-default-classes'
+} from '@/presentation/design/toggle-default-classes'
 import type { CalendarCaptions } from './calendar-captions'
 import type { CalendarView } from '@/domain/models/app/pages/components/component-types/data/calendar/schema'
+import type { CalendarPartClasses } from '@/presentation/design/calendar-part-classes'
 import type { CSSProperties, KeyboardEvent, MouseEvent, ReactElement } from 'react'
 
 /** View items in the order the switch draws them. */
@@ -81,8 +82,12 @@ export interface CalendarToolbarProps {
   readonly agenda?: boolean
   /** Draw the agenda; given with {@link phone}. */
   readonly onAgenda?: () => void
-  /** The toolbar's classes with the author's `toolbar` part merged in; the recipe's when absent. */
-  readonly className?: string
+  /**
+   * The toolbar's classes with the author's `toolbar` part merged in, and its
+   * arrows', Today's and view switch's with their types' entries, each resolved
+   * on the server; the recipe's where absent.
+   */
+  readonly classes?: CalendarPartClasses
 }
 
 type ViewItem = CalendarView | 'agenda'
@@ -116,10 +121,12 @@ function ArrowButton({
   label,
   path,
   onClick,
+  className = ARROW_CLASSES,
 }: {
   readonly label: string
   readonly path: string
   readonly onClick: () => void
+  readonly className?: string | undefined
 }): ReactElement {
   return (
     <button
@@ -128,7 +135,7 @@ function ArrowButton({
       data-slot="button"
       data-variant="outline"
       data-size="icon-sm"
-      className={ARROW_CLASSES}
+      className={className}
       aria-label={label}
       onClick={onClick}
     >
@@ -167,10 +174,11 @@ function CalendarViewSwitch({
   phone,
   agenda,
   onAgenda,
+  className = VIEW_GROUP_CLASSES,
 }: Pick<
   CalendarToolbarProps,
   'activeView' | 'onViewChange' | 'captions' | 'phone' | 'agenda' | 'onAgenda'
->): ReactElement {
+> & { readonly className?: string | undefined }): ReactElement {
   const handleViewClick = (event: MouseEvent<HTMLButtonElement>): void => {
     const next = event.currentTarget.dataset['calendarView']
     if (next === 'agenda') onAgenda?.()
@@ -188,7 +196,7 @@ function CalendarViewSwitch({
       data-size="sm"
       data-spacing="0"
       data-orientation="horizontal"
-      className={VIEW_GROUP_CLASSES}
+      className={className}
       style={JOINED}
       onKeyDown={moveViewFocus}
     >
@@ -214,6 +222,38 @@ function CalendarViewSwitch({
   )
 }
 
+/** The previous and next arrows, joined in one button group. */
+function PeriodArrows({
+  captions,
+  onPrev,
+  onNext,
+  className,
+}: Pick<CalendarToolbarProps, 'captions' | 'onPrev' | 'onNext'> & {
+  readonly className?: string | undefined
+}): ReactElement {
+  return (
+    <div
+      role="group"
+      data-slot="button-group"
+      data-orientation="horizontal"
+      className={NAV_GROUP_CLASSES}
+    >
+      <ArrowButton
+        label={captions.previousPeriod}
+        path="m15 18-6-6 6-6"
+        onClick={onPrev}
+        className={className}
+      />
+      <ArrowButton
+        label={captions.nextPeriod}
+        path="m9 18 6-6-6-6"
+        onClick={onNext}
+        className={className}
+      />
+    </div>
+  )
+}
+
 export function CalendarToolbar({
   title,
   activeView,
@@ -225,37 +265,26 @@ export function CalendarToolbar({
   phone,
   agenda,
   onAgenda,
-  className,
+  classes,
 }: CalendarToolbarProps): ReactElement {
   return (
     <div
-      className={className ?? TOOLBAR_CLASSES}
+      className={classes?.toolbar ?? TOOLBAR_CLASSES}
       data-calendar-toolbar=""
     >
-      <div
-        role="group"
-        data-slot="button-group"
-        data-orientation="horizontal"
-        className={NAV_GROUP_CLASSES}
-      >
-        <ArrowButton
-          label={captions.previousPeriod}
-          path="m15 18-6-6 6-6"
-          onClick={onPrev}
-        />
-        <ArrowButton
-          label={captions.nextPeriod}
-          path="m9 18 6-6-6-6"
-          onClick={onNext}
-        />
-      </div>
+      <PeriodArrows
+        captions={captions}
+        onPrev={onPrev}
+        onNext={onNext}
+        className={classes?.arrow}
+      />
       <button
         type="button"
         data-component-type="button"
         data-slot="button"
         data-variant="outline"
         data-size="sm"
-        className={TODAY_CLASSES}
+        className={classes?.today ?? TODAY_CLASSES}
         onClick={onToday}
       >
         {captions.today}
@@ -269,6 +298,7 @@ export function CalendarToolbar({
         phone={phone}
         agenda={agenda}
         onAgenda={onAgenda}
+        className={classes?.viewGroup}
       />
     </div>
   )

@@ -22,6 +22,7 @@ import { EnvironmentLayer } from '@/infrastructure/layers/server-env-layer'
 import { formatRuntimeError } from '@/infrastructure/logging'
 import { LoggerLive } from '@/infrastructure/logging/logger'
 import { ContentDirReaderLive } from '@/infrastructure/markdown/content-dir-reader-live'
+import { RunOwnerLive } from '@/infrastructure/process/server-life'
 import { ServerFactoryLive } from '@/infrastructure/server/server-factory-live'
 import { StaticSiteGeneratorLive } from '@/infrastructure/server/static-site-generator-live'
 import type { Auth as AuthConfig } from '@/domain/models/app/auth'
@@ -55,7 +56,9 @@ import type { Auth as AuthConfig } from '@/domain/models/app/auth'
  */
 export const createAppLayer = (authConfig?: AuthConfig) =>
   Layer.mergeAll(createAppServicesLayer(authConfig), ServerFactoryLive, EnvironmentLayer).pipe(
-    Layer.provide(DatabaseUnownedLive)
+    // The runs a CLI verb or a boot step writes are owned under a name of this
+    // composition's own; a server's runtime draws its own (`domain-runtime.ts`).
+    Layer.provide(Layer.merge(DatabaseUnownedLive, RunOwnerLive))
   )
 
 /**

@@ -14,6 +14,8 @@ import {
 } from '../../design/interactive-content-default-classes'
 import { resolveClasses } from '../../design/resolve-classes'
 import * as Renderers from '../elements'
+import { drawnMediaPlayerOf, mediaPlayerPartClass } from '../elements/media-player-renderer'
+import { drawsMediaPlayer } from '../elements/media-renderers'
 import { inlineDrawingOf } from '../resolve/inline-svg-resolver'
 import { mergePrestyle } from './interactive-prestyle-builders'
 import { qrCodeComponent } from './qr-code-component'
@@ -100,16 +102,51 @@ export const mediaComponents: Partial<Record<DispatchableComponentType, Componen
       : Renderers.renderInlineDrawing(elementProps, drawing)
   },
 
-  video: ({ elementProps, renderedChildren }) => {
+  // With `controls`, a self-hosted player is drawn by Sovrium (`media-player-renderer.tsx`):
+  // a video keeps its classes on the picture and its `player` part goes on the box around it.
+  video: ({ elementProps, renderedChildren, designStyles, currentLang, languages }) => {
     const authorClassName = elementProps['className'] as string | undefined
     const mergedClassName = mergePrestyle(computeVideoPlayerClasses(), authorClassName)
-    return Renderers.renderVideo({ ...elementProps, className: mergedClassName }, renderedChildren)
+    const player = drawsMediaPlayer(elementProps)
+      ? drawnMediaPlayerOf({
+          kind: 'video',
+          box: mediaPlayerPartClass(designStyles, 'player'),
+          props: elementProps,
+          design: designStyles,
+          lang: currentLang,
+          languages,
+        })
+      : undefined
+    return Renderers.renderVideo(
+      { ...elementProps, className: mergedClassName },
+      renderedChildren,
+      player
+    )
   },
 
-  audio: ({ elementProps, renderedChildren }) => {
+  // An audio draws nothing of its own, so its drawn player's box takes its classes (`root`).
+  audio: ({ elementProps, renderedChildren, designStyles, currentLang, languages }) => {
     const authorClassName = elementProps['className'] as string | undefined
     const mergedClassName = mergePrestyle(computeAudioPlayerClasses(), authorClassName)
-    return Renderers.renderAudio({ ...elementProps, className: mergedClassName }, renderedChildren)
+    if (!drawsMediaPlayer(elementProps)) {
+      return Renderers.renderAudio(
+        { ...elementProps, className: mergedClassName },
+        renderedChildren
+      )
+    }
+    const player = drawnMediaPlayerOf({
+      kind: 'audio',
+      box: mergedClassName,
+      props: elementProps,
+      design: designStyles,
+      lang: currentLang,
+      languages,
+    })
+    return Renderers.renderAudio(
+      { ...elementProps, className: computeAudioPlayerClasses() },
+      renderedChildren,
+      player
+    )
   },
 
   iframe: ({ elementProps, renderedChildren }) => {

@@ -41,6 +41,7 @@ import { SIGNED_OUT_VISITOR_ROLE } from '@/domain/models/app/auth/permission-eva
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles/role'
 import {
   bucketFileRowRules,
+  bucketFileRuleContext,
   declaresBucketFileRule,
   permitsBucketFileUnderRule,
   type BucketFileFacts,
@@ -55,7 +56,10 @@ import type { DataSourceRepository } from '@/application/ports/repositories/tabl
 import type { StorageError } from '@/application/ports/services/storage-service'
 import type { App } from '@/domain/models/app'
 import type { Bucket } from '@/domain/models/app/buckets'
-import type { CurrentUserContext } from '@/domain/models/app/tables/row-level-evaluator-service'
+import type {
+  CurrentUserContext,
+  ReaderFacts,
+} from '@/domain/models/app/tables/row-level-evaluator-service'
 
 /** Who a file condition is judged for: the signed-in account, or nobody. */
 export interface BucketFileRuleCaller {
@@ -82,7 +86,7 @@ const isReservedId = (userId: string | undefined): boolean =>
  * and writers say so where they are called), built without any read; a
  * signed-out visitor otherwise.
  */
-const reservedIdContext = (caller: BucketFileRuleCaller): CurrentUserContext =>
+const reservedIdFacts = (caller: BucketFileRuleCaller): ReaderFacts =>
   caller.role !== undefined && isAdminEquivalent(caller.role, caller.app)
     ? {
         userId: caller.userId ?? GUEST_USER_ID,
@@ -99,13 +103,17 @@ export const loadBucketFileRuleContext = (
 ): Effect.Effect<CurrentUserContext, AuthDatabaseError, AuthRepository | DataSourceRepository> =>
   Effect.gen(function* () {
     const { app, bucket, userId } = caller
-    if (userId === undefined || isReservedId(userId)) return reservedIdContext(caller)
+    if (userId === undefined || isReservedId(userId)) {
+      return bucketFileRuleContext(reservedIdFacts(caller))
+    }
     const role = caller.role ?? (yield* getUserRole(userId, app))
     const projection = toSessionProjection(
       { userId },
       { role, isUnrestricted: isAdminEquivalent(role, app) }
     )
-    return yield* loadCurrentUserContext(projection, bucketFileRowRules(bucket))
+    return bucketFileRuleContext(
+      yield* loadCurrentUserContext(projection, bucketFileRowRules(bucket))
+    )
   }).pipe(Effect.withSpan('buckets.load-file-rule-context'))
 
 /**

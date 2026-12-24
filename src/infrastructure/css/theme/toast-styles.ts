@@ -25,17 +25,50 @@
  * inline style would make impossible to move. A region the page draws in its
  * own flow is not positioned, and `bottom` does nothing to it.
  *
+ * A toast with a title draws it on a line of its own, in bold, over the
+ * message and any control beside it.
+ *
  * Every rule sits in the components layer, under the utilities: the classes
  * `design.components.toast` puts on a toast (`parts.root` on every toast,
  * `variants.<variant>.root` on that variant's) must win over these defaults,
  * and an unlayered rule would beat any utility whatever its specificity.
  */
-const toneRule = (variants: readonly string[], role: string): string =>
-  `${variants.map((variant) => `[data-sonner-toaster] [data-toast][data-variant='${variant}']`).join(',\n      ')} {
+/**
+ * A tone's icon as a mask: lucide's drawing (the one shadcn/ui's Sonner and a
+ * placed toast draw), served by the engine as a file of its own at
+ * `/assets/glyphs/<file>` rather than inlined into every stylesheet, so the
+ * icon element paints it in the toast's text colour and a design's `icon` part
+ * can resize it. The URL is RELATIVE to the stylesheet, as the self-hosted
+ * fonts' are (`web-font-files.ts`): the stylesheet is served from `/assets/`,
+ * so `glyphs/<file>` reaches `/assets/glyphs/<file>` and keeps doing so under a
+ * base path, which a root-absolute URL inside the CSS would not.
+ */
+const TONE_ICONS = {
+  success: 'url(glyphs/circle-check.svg)',
+  error: 'url(glyphs/octagon-x.svg)',
+  warning: 'url(glyphs/triangle-alert.svg)',
+  info: 'url(glyphs/info.svg)',
+} as const
+
+const toneRule = (
+  variants: readonly string[],
+  role: string,
+  icon: keyof typeof TONE_ICONS
+): string => {
+  const toasts = variants.map(
+    (variant) => `[data-sonner-toaster] [data-toast][data-variant='${variant}']`
+  )
+  return `${toasts.join(',\n      ')} {
         background-color: var(--color-${role}-bg);
         color: var(--color-${role}-fg);
         border-color: var(--color-${role}-border);
+      }
+
+      ${toasts.map((toast) => `${toast} > [data-slot='toast-icon']`).join(',\n      ')} {
+        display: block;
+        mask-image: ${TONE_ICONS[icon]};
       }`
+}
 
 const TOAST_RULES = `@layer components {
       [data-sonner-toaster] {
@@ -63,13 +96,32 @@ const TOAST_RULES = `@layer components {
         line-height: var(--text-sm--line-height);
       }
 
-      ${toneRule(['error', 'destructive'], 'error')}
+      [data-sonner-toaster] [data-toast]:has(> [data-slot='toast-title']) {
+        flex-wrap: wrap;
+        row-gap: 2px;
+      }
 
-      ${toneRule(['success'], 'success')}
+      [data-sonner-toaster] [data-toast] > [data-slot='toast-title'] {
+        flex-basis: 100%;
+        font-weight: 600;
+      }
 
-      ${toneRule(['warning'], 'warning')}
+      [data-sonner-toaster] [data-toast] > [data-slot='toast-icon'] {
+        display: none;
+        width: 1rem;
+        height: 1rem;
+        flex-shrink: 0;
+        background-color: currentColor;
+        mask: center / contain no-repeat;
+      }
 
-      ${toneRule(['info'], 'info')}
+      ${toneRule(['error', 'destructive'], 'error', 'error')}
+
+      ${toneRule(['success'], 'success', 'success')}
+
+      ${toneRule(['warning'], 'warning', 'warning')}
+
+      ${toneRule(['info'], 'info', 'info')}
     }`
 
 /**

@@ -203,17 +203,15 @@ const engineSegmentsOf = (hono: Readonly<Hono>): ReadonlySet<string> => {
  * happens to equal one is still served by the telemetry route (which marks
  * the request itself); it is merely counted against the ceiling as well.
  */
+const isSentryIngest = (hono: Readonly<Hono>, c: Context): boolean =>
+  c.req.method === 'POST' &&
+  isSentryEnvelopePath(c.req.path) &&
+  !engineSegmentsOf(hono).has(c.req.path.split('/')[2] ?? '')
+
 const markSentryIngestOf =
   (hono: Readonly<Hono>): MiddlewareHandler =>
   async (c, next) => {
-    const { path } = c.req
-    if (
-      c.req.method === 'POST' &&
-      isSentryEnvelopePath(path) &&
-      !engineSegmentsOf(hono).has(path.split('/')[2] ?? '')
-    ) {
-      markIngestRequest(c.req.raw)
-    }
+    if (isSentryIngest(hono, c)) markIngestRequest(c.req.raw)
     await next()
   }
 
@@ -262,8 +260,64 @@ export const applyApiIpCeiling = <T extends Hono>(
   )
 }
 
+/** The methods that only read: off the API, a request sent with one waits as a page load. */
+const READ_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD'])
+
+/** A `POST /v1/logs` the app ingests: each sender has its own budget, never its address's. */
+const isOtlpIngest = (app: App, c: Context): boolean =>
+  c.req.method.toUpperCase() === 'POST' &&
+  c.req.path === '/v1/logs' &&
+  declaresTelemetryProtocol(app.automations, 'otlp-logs')
+
+/**
+ * Whether the ceiling counts `c` ahead of the line: every API request the
+ * `/api/*` mount below would count, and every write off the API that carries
+ * a credential, which admission ranks as the reader's own action (a form
+ * post, a function endpoint, a short link: each counted by its own mount
+ * otherwise, after the line). The credential is read by presence, so one
+ * sent with any value buys that ranking only within its address's budget.
+ */
+const countsAheadOfAdmission = (hono: Readonly<Hono>, app: App, c: Context): boolean => {
+  const method = c.req.method.toUpperCase()
+  const { path } = c.req
+  if (method === 'OPTIONS') return false
+  if (!path.startsWith('/api/')) {
+    return !READ_METHODS.has(method) && carriesCredential(c) && !isOtlpIngest(app, c)
+  }
+  const ingests = declaresTelemetryProtocol(app.automations, 'sentry') && isSentryIngest(hono, c)
+  return path !== '/api/health' && !ingests
+}
+
+/**
+ * The ceiling ahead of the instance's admission line, mounted by the guard
+ * chain right before it: a request is counted when it ARRIVES, in memory and
+ * reading nothing, and past its address's budget it is answered `429` at once
+ * instead of taking a place in line. It counts what a later mount would count
+ * ({@link countsAheadOfAdmission}), once (that mount then passes it on):
+ * never the health probe, a preflight, a telemetry envelope or log batch the
+ * app ingests, nor a request the MCP endpoint counts itself. The chain keeps
+ * the paths outside admission away from it.
+ */
+export const apiIpCeilingAheadOfAdmission =
+  (hono: Readonly<Hono>, app: App): MiddlewareHandler =>
+  async (c, next) => {
+    if (!countsAheadOfAdmission(hono, app, c)) return next()
+    const refused = ipCeilingOf(hono).admit(c)
+    if (refused !== undefined) return refused
+    await next()
+  }
+
 /** The methods the MCP endpoint answers (Hono answers `HEAD` with the `GET` route). */
 const MCP_METHODS: ReadonlySet<string> = new Set(['POST', 'GET', 'HEAD', 'DELETE'])
+
+/**
+ * Whether `c` is a request the MCP endpoint mounted at `mountPath` answers: the
+ * exact path its routes match (Hono is strict about a trailing slash) and a
+ * method they serve. Any other request to that path is no MCP call: it is
+ * counted and ranked as every other request is.
+ */
+export const isMcpEndpointRequest = (c: Context, mountPath: string): boolean =>
+  MCP_METHODS.has(c.req.method) && c.req.path === mountPath
 
 /**
  * The MCP endpoint's own count against the ceiling, wherever `MCP_MOUNT_PATH`
@@ -278,10 +332,9 @@ export const mcpAddressCounterOf = (
   hono: Readonly<Hono>,
   mountPath: string
 ): ((c: Context) => number | undefined) => {
-  // The exact path the routes match (Hono is strict about a trailing slash), so
-  // a request no MCP route answers is never let past the other mounts uncounted.
-  const isMcpRequest = (c: Context): boolean =>
-    MCP_METHODS.has(c.req.method) && c.req.path === mountPath
+  // Only what an MCP route answers, so a request no MCP route answers is never
+  // let past the other mounts uncounted.
+  const isMcpRequest = (c: Context): boolean => isMcpEndpointRequest(c, mountPath)
   deferrals.set(hono, [...(deferrals.get(hono) ?? []), isMcpRequest])
   const ceiling = ipCeilingOf(hono)
   return (c) => ceiling.consume(c)

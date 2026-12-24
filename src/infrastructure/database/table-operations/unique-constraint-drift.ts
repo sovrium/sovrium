@@ -38,6 +38,7 @@ import {
   liveUniqueIndexName,
 } from '../sql/sql-key-constraints'
 import { type DeclaredLanguageIndex } from '../sql/sql-language-unique-indexes'
+import { liveUniqueIndexNameOf } from '../sql/sql-shared-unique-names'
 import { languageUniqueRefusals, liveMapColumns } from './language-unique-preflight'
 import { readUniqueShapeDrift } from './live-unique-shape'
 import { sqliteCheckClausesStale } from './sqlite-check-drift'
@@ -257,10 +258,12 @@ export const guardUniqueDuplicates = (params: {
 export const uniquePlanLines = (params: {
   readonly physicalTableName: string
   readonly columns: readonly string[]
+  /** The table as `applyUniqueDefaults` marks it, for a field whose plain name is shared. */
+  readonly table?: Table
 }): readonly string[] =>
   params.columns.map(
     (column) =>
-      `CREATE UNIQUE INDEX ${liveUniqueIndexName(params.physicalTableName, column)} ON ${params.physicalTableName} (${quoteSqlIdentifier(column)}) WHERE ${LIVE_ROWS_PREDICATE}`
+      `CREATE UNIQUE INDEX ${params.table === undefined ? liveUniqueIndexName(params.physicalTableName, column) : liveUniqueIndexNameOf(params.table, params.physicalTableName, column)} ON ${params.physicalTableName} (${quoteSqlIdentifier(column)}) WHERE ${LIVE_ROWS_PREDICATE}`
   )
 
 /**

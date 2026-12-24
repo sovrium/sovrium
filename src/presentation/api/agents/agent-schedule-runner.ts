@@ -35,12 +35,14 @@ import {
   runAgentTurnToEnd,
   type AgentTurnResult,
 } from '@/application/use-cases/agents/agent-runtime'
+import { computerReachOf } from '@/application/use-cases/agents/computer-reach'
 import { resolveAgentLimits } from '@/domain/models/app/agents/agent-gate-validation'
 import {
   buildAgentActionTools,
   buildAgentSystemPrompt,
   isAgentActionName,
 } from '@/domain/models/app/agents/agent-turn-service'
+import { agentOfferedUnder } from '@/domain/models/app/agents/computer-agent-service'
 import { isAiProviderConfigured } from '@/domain/models/process-env/ai/ai-providers'
 import { logError, logWarning } from '@/infrastructure/logging/logger'
 import { runOnDomain } from '@/infrastructure/logging/request-effect'
@@ -93,34 +95,41 @@ interface ScheduledTurn {
 
 /** The scheduled run itself, on the agent runtime, each model call admitted by the agent's day. */
 const scheduledTurn = (agent: Agent, taskPrompt: string, app: App, chargeMember: MemberCharge) =>
-  runAgentTurnToEnd({
-    surface: 'schedule',
-    agent,
-    app,
-    chargeMember,
-    tools: {
-      runAction: (action, props) =>
-        dispatchAgentAction({ app, agentName: agent.name, action, props }),
-    },
-    messages: [
-      { role: 'system', content: buildAgentSystemPrompt(agent, app.name) },
-      { role: 'user', content: taskPrompt },
-    ],
-    toolDefinitions: buildAgentActionTools(agent),
-    maxSteps: SCHEDULE_MAX_STEPS,
-    model: { temperature: agent.temperature, maxTokens: agent.maxTokens },
-  }).pipe(
-    Effect.map((turn): ScheduledTurn => ({ turn, refused: turn.refused, beforeFirstCall: false })),
-    Effect.catchTag('AgentCallRefused', (refused) =>
-      Effect.succeed<ScheduledTurn>({ refused, beforeFirstCall: true })
-    ),
-    Effect.tapCause((cause) =>
-      Effect.sync(() => {
-        logError('[agents] scheduled run failed', cause, { agent: agent.name })
-      })
-    ),
-    // effect-swallow: a run whose provider failed is still a run the schedule fired — it is recorded like any other, and the failure is logged above.
-    Effect.catchCause(() => Effect.succeed<ScheduledTurn>({}))
+  Effect.flatMap(ProcessEnv, (env) =>
+    runAgentTurnToEnd({
+      surface: 'schedule',
+      agent,
+      app,
+      chargeMember,
+      tools: {
+        runAction: (action, props) =>
+          dispatchAgentAction({ app, agentName: agent.name, action, props }),
+      },
+      messages: [
+        { role: 'system', content: buildAgentSystemPrompt(agent, app.name) },
+        { role: 'user', content: taskPrompt },
+      ],
+      // Its computer tools only where they can act.
+      toolDefinitions: buildAgentActionTools(agentOfferedUnder(agent, computerReachOf(env))),
+      maxSteps: SCHEDULE_MAX_STEPS,
+      model: { temperature: agent.temperature, maxTokens: agent.maxTokens },
+    }).pipe(
+      Effect.map((turn): ScheduledTurn => ({
+        turn,
+        refused: turn.refused,
+        beforeFirstCall: false,
+      })),
+      Effect.catchTag('AgentCallRefused', (refused) =>
+        Effect.succeed<ScheduledTurn>({ refused, beforeFirstCall: true })
+      ),
+      Effect.tapCause((cause) =>
+        Effect.sync(() => {
+          logError('[agents] scheduled run failed', cause, { agent: agent.name })
+        })
+      ),
+      // effect-swallow: a run whose provider failed is still a run the schedule fired — it is recorded like any other, and the failure is logged above.
+      Effect.catchCause(() => Effect.succeed<ScheduledTurn>({}))
+    )
   )
 
 /**

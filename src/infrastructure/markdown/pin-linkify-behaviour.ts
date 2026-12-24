@@ -65,8 +65,8 @@ const splitPath = (path: string): readonly [alternatives: string, quantifier: st
  *  3. Any Unicode punctuation ended a URL path, so `https://example.com/«x»`
  *     lost its `«x»`. linkify-it 5 ended a path only on whitespace, controls,
  *     the `<` `>` `｜` separators and a closed set of ASCII punctuation.
- *  4. A schemaless host lost its `:port` — the host was built without one,
- *     and the host terminator then refused `:8080`, dropping the whole link.
+ *  4. A schemaless host lost its `:port` — the TLD search and the host were
+ *     built without one, and the terminator then refused `:8080`.
  *  5. Schemaless emails switched to the RFC 5322 local-part characters and
  *     to ANY trailing label as host: `'foo@bar.com` linked with its quote,
  *     `foo@bar.c` linked, and `連絡はfoo@bar.comまで` got a mangled
@@ -95,7 +95,13 @@ const splitPath = (path: string): readonly [alternatives: string, quantifier: st
  * What is NOT restored, because upstream fixed a defect: IPv6 hosts now
  * autolink, an IPv6 literal keeps its brackets in an href, balanced nested
  * parentheses in a path are read as a pair, and a code span made only of
- * spaces keeps them.
+ * spaces keeps them. Since linkify-it 6.1.1: a path drops a `.` before `)`,
+ * keeps `'` before `:` and a letter or digit, and an astral punctuation
+ * character ends a host; a schemaless host is found from its TLD, so one with
+ * 64 or more characters before it, or a label ending in `-` (`xn--a-.com`),
+ * no longer links. The last two are upstream's DoS fixes and stay. All five
+ * were accepted as the new reading; `pin-linkify-behaviour.test.ts` records
+ * each one, so a later bump that moves it again shows.
  *
  * One rule is added on top of both versions: 7. text glued after a NESTED
  * balanced `)` stays outside the link — see {@link NESTED_PAIR_GUARD}.
@@ -112,12 +118,20 @@ export const pinLinkifyBehaviour = (md: MarkdownIt): void => {
 
   re.get_path_terminator = () =>
     new RegExp(`${re.src_ZCc}|${re.get_text_separators().source}|[()[\\]{}.,"'?!\\-;]`)
-  re.get_fuzzy_url_host_port = () =>
+  // Rule 4. linkify-it 6.1.2 finds a schemaless host by searching for its TLD,
+  // then validates the host that ends there: both need the optional `:port`
+  // before the host terminator, or `example.com:8080` matches neither.
+  re.get_fuzzy_url_host = () =>
     new RegExp(
-      `(?:${re.opts.fuzzyIP === true ? `${re.get_ipv4_addr().source}|` : ''}` +
-        `(?:(?:(?:${re.get_domain().source})\\.){1,10}(?:${re.get_tld().source})))` +
-        `${re.get_port().source}${re.get_host_terminator().source}`
+      `(?:(?:${re.get_domain().source})\\.){1,10}(?:${re.get_tld().source})` +
+        `${re.get_port().source}${re.get_host_terminator().source}`,
+      'i'
     )
+  re.get_tld_search = () =>
+    (re.cache['tld_search'] ??= new RegExp(
+      `\\.(?:${re.get_tld().source})${re.get_port().source}${re.get_host_terminator().source}`,
+      'ig'
+    ))
   re.get_mail_name = () => /[-;:&=+$,.\w][-;:&=+$,".\w]{0,63}/
   re.get_fuzzy_mail_host = () =>
     new RegExp(

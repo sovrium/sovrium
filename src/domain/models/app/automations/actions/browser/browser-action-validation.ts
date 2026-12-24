@@ -30,7 +30,7 @@ import { validateBrowserRuns } from './browser-run-validation'
 type RawRecord = Readonly<Record<string, unknown>>
 
 /** One browser action, with the automation it belongs to. */
-interface BrowserActionAt {
+export interface BrowserActionAt {
   readonly automation: string
   readonly action: RawRecord
 }
@@ -47,7 +47,7 @@ function browserActionsOf(value: unknown): readonly RawRecord[] {
   return [...self, ...nested]
 }
 
-const browserActionsOfConfig = (config: unknown): readonly BrowserActionAt[] => {
+export const browserActionsOfConfig = (config: unknown): readonly BrowserActionAt[] => {
   const automations = isRecord(config) ? config['automations'] : undefined
   if (!Array.isArray(automations)) return []
   return automations.filter(isRecord).flatMap((automation) =>
@@ -58,9 +58,10 @@ const browserActionsOfConfig = (config: unknown): readonly BrowserActionAt[] => 
   )
 }
 
-const propsOf = (action: RawRecord): RawRecord => (isRecord(action['props']) ? action['props'] : {})
+export const propsOf = (action: RawRecord): RawRecord =>
+  isRecord(action['props']) ? action['props'] : {}
 
-const actionName = (at: BrowserActionAt): string =>
+export const actionName = (at: BrowserActionAt): string =>
   `Automation '${at.automation}', action '${String(at.action['name'] ?? '(unnamed)')}'`
 
 /** Why a step's `heal: true` is refused, or `undefined`. */

@@ -18,6 +18,7 @@
  */
 
 import { Effect } from 'effect'
+import { ProcessEnv } from '@/application/ports/services/process-env'
 import { projectionsWithRows } from '@/application/use-cases/ai/status-projection'
 import { sheetFieldNamesOf } from '@/domain/models/app/tables/fields/field-types/advanced/sheet-document-service'
 import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
@@ -27,6 +28,7 @@ import {
   reshapeShortcutAggregations,
   type AggregateConfig,
 } from './aggregation-helpers'
+import { readCalendarDays, type DayWindowRequest } from './calendar-day-window'
 import { buildProjectionColumns } from './field-projection'
 import { withLookupKeyColumns } from './hidden-lookup-omission'
 import { DEFAULT_PAGE_SIZE } from './list-helpers'
@@ -92,6 +94,10 @@ export interface ListRecordsConfig {
   readonly offset?: number
   readonly aggregate?: AggregateConfig
   readonly groupBy?: string
+  /** With `groupBy`: the first level's first groups by value, and how many it holds. */
+  readonly groupLimit?: number
+  /** The days a calendar draws: each day's first records and count (`calendar-day-window.ts`). */
+  readonly dayWindow?: DayWindowRequest | undefined
   /**
    * Absolute origin (e.g. `http://127.0.0.1:3000`) of the incoming request.
    * Threaded through so `'attachment'` field values can be decorated with
@@ -144,6 +150,8 @@ export function computeListRecordsAggregations(params: {
       includeDeleted,
       aggregate,
       lookupMasks: params.lookupMasks,
+      // A table with computed columns: its figures are computed on its stored rows.
+      tables: params.app.tables,
     })
     const raw = answerOrderedAggregations(computed, orderedAnswerFor(params.app, tableName))
     return aggregate.shortcut ? reshapeShortcutAggregations(raw, aggregate) : raw
@@ -160,7 +168,8 @@ export function computeListRecordsAggregations(params: {
  * row the filter matches, in the order the list's sort first meets it. The
  * page itself is still one `LIMIT`/`OFFSET` window — grouping and aggregating
  * are two questions about the same view, not two modes, and neither reads the
- * rows it does not return.
+ * rows it does not return. With `groupLimit`, the first level is its first
+ * groups by value, and `groupTotal` says how many it holds.
  */
 export const listGroups = (
   config: ListRecordsConfig,
@@ -176,6 +185,7 @@ export const listGroups = (
     lookupMasks,
     levels: levels.map((field) => ({ field })),
     ...(config.aggregate === undefined ? {} : { aggregate: config.aggregate }),
+    ...(config.groupLimit === undefined ? {} : { firstLevelLimit: config.groupLimit }),
     order: {
       kind: 'first-seen',
       sort: config.sort,
@@ -184,7 +194,10 @@ export const listGroups = (
       ...(primaryKey ? { primaryKey } : {}),
     },
   }).pipe(
-    Effect.map(({ groups }) => groups),
+    Effect.map(({ groups, levelTotal }) => ({
+      groups,
+      ...(config.groupLimit === undefined ? {} : { groupTotal: levelTotal ?? 0 }),
+    })),
     Effect.withSpan('tables.records-list-groups', { attributes: { tableName: config.tableName } })
   )
 }
@@ -216,6 +229,7 @@ const countMatchingRecords = (
     readonly filter?: QueryFilter
     readonly includeDeleted?: boolean
     readonly lookupMasks: readonly LookupReadMask[]
+    readonly tables?: App['tables']
   },
   fallback: number
 ): Effect.Effect<number, TableReadError> =>
@@ -226,6 +240,38 @@ const countMatchingRecords = (
     const total = Number(result.count)
     return Number.isFinite(total) ? total : fallback
   })
+
+/** The repository's question for a list's window. */
+type ListWindow = Parameters<TableRepository['Service']['listRecords']>[0]
+
+/**
+ * The rows of a list's window: a calendar's days (each day's first records,
+ * each day counted, in one read), else its page.
+ */
+const readWindowRows = (
+  config: ListRecordsConfig,
+  repo: TableRepository['Service'],
+  window: ListWindow
+) =>
+  Effect.gen(function* () {
+    if (config.dayWindow === undefined) return { rows: yield* repo.listRecords(window) }
+    const env = yield* ProcessEnv
+    // One day is read on from the list's own offset, a page at most the asked limit.
+    const request = { ...config.dayWindow, offset: config.offset, limit: config.limit }
+    const days = yield* readCalendarDays(repo, { app: config.app, env, request }, window)
+    return { rows: days.rows, days, page: days.page }
+  })
+
+/** How many records the list's filter matches: the page's length when none is asked. */
+const listTotal = (
+  config: ListRecordsConfig,
+  repo: TableRepository['Service'],
+  counted: Parameters<typeof countMatchingRecords>[1],
+  pageLength: number
+) =>
+  config.withoutTotal === true
+    ? Effect.succeed(pageLength)
+    : countMatchingRecords(repo, counted, pageLength)
 
 /**
  * Read the page a list request needs, and say how many matched overall.
@@ -279,19 +325,19 @@ export const readListRows = (config: ListRecordsConfig, repo: TableRepository['S
       ...(primaryKey ? { primaryKey } : {}),
       // A sheet's document is never read by a list: the summary recorded beside it is.
       omitColumns: sheetFieldNamesOf(findTableByName(config.app.tables, tableName)?.fields ?? []),
+      // A table with computed columns: the window and the total are chosen on its stored rows.
+      tables: config.app.tables,
     }
     // AI values and statuses from one statement after the rows: they agree, and no second pass.
-    const rows = withRecordedSheetSummaries(config.app, tableName, yield* repo.listRecords(window))
+    const { rows: listed, days, page } = yield* readWindowRows(config, repo, window)
+    const rows = withRecordedSheetSummaries(config.app, tableName, listed)
     const { reader } = linkReadOptions(config)
     const withProposals = config.withProposals === true
     const ai = yield* projectionsWithRows(app, tableName, { ...reader, withProposals }, rows)
-    const total =
-      config.withoutTotal === true
-        ? ai.rows.length
-        : yield* countMatchingRecords(
-            repo,
-            { session, tableName, filter, includeDeleted, lookupMasks },
-            ai.rows.length
-          )
-    return { records: ai.rows, total, preSliced: true, lookupMasks, first: ai.projections }
+    const counted = { session, tableName, filter, includeDeleted, lookupMasks, tables: app.tables }
+    const total = days?.total ?? (yield* listTotal(config, repo, counted, ai.rows.length))
+    const first = ai.projections
+    const read = { records: ai.rows, total, preSliced: true, lookupMasks, first, days: days?.days }
+    // A day window's answer says the page it is (`dayWindowPage`), never the list's default page.
+    return { ...read, page }
   }).pipe(Effect.withSpan('tables.read-list-rows', { attributes: { tableName: config.tableName } }))

@@ -93,7 +93,7 @@ export function createViewAggregateProgram(
     // A relative date (`$today`, `$now-1h`) reads as of this request.
     const env = yield* ProcessEnv
     const clock = relativeDateClockAt(serverNow(env), instanceZoneId(env))
-    const viewFilters = viewFiltersForReader(view.filters, reader, clock, table.fields)
+    const viewFilters = viewFiltersForReader(view.filters, reader, clock, table)
     const { ratio } = config
     return yield* createAggregateRecordsProgram({
       ...config,

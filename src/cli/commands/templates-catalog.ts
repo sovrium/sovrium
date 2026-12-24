@@ -26,6 +26,7 @@ import { readFileSync } from 'node:fs'
 import { Data, Effect, Schema } from 'effect'
 import { ImportSourceToolSchema } from '@/domain/models/import/import-source'
 import { embeddedTemplateRootFile } from '@/infrastructure/assets/embedded-static-assets'
+import { TEMPLATE_NEEDS } from './templates-needs'
 import type { ImportSourceTool } from '@/domain/models/import/import-source'
 
 /**
@@ -34,9 +35,27 @@ import type { ImportSourceTool } from '@/domain/models/import/import-source'
  */
 export const TEMPLATE_ARCHETYPES = ['tables-base', 'automations', 'forms', 'none'] as const
 
+/** What a template does, in one language: a short name and one sentence. */
+const TemplateJobTextSchema = Schema.Struct({
+  name: Schema.NonEmptyString,
+  does: Schema.NonEmptyString,
+})
+
 /**
- * One catalogue entry. Required: `name`, `description`, `category`, `topics`.
- * Optional:
+ * What a template does, in words its reader uses: the need it answers (absent
+ * when it is not offered by need), and its name and sentence in English and
+ * French.
+ */
+const TemplateJobsSchema = Schema.Struct({
+  need: Schema.optionalKey(Schema.Literals(TEMPLATE_NEEDS)),
+  en: TemplateJobTextSchema,
+  fr: TemplateJobTextSchema,
+})
+
+/**
+ * One catalogue entry. Required: `name`, `description`, `category`, `topics`,
+ * and `jobs` (what the template does, by need; the catalogue is generated and
+ * every entry carries it). Optional:
  *
  * - `headless` — an API or MCP template, with no `public/` (see
  *   {@link isHeadlessEntry}).
@@ -44,8 +63,11 @@ export const TEMPLATE_ARCHETYPES = ['tables-base', 'automations', 'forms', 'none
  * - `importFrom` — the `sovrium import` tools whose data this template is the
  *   landing place for; `sovrium init <dir> --from <tool>:…` picks the template
  *   whose list holds the tool ({@link templateForImportTool}).
- * - `replaces` — retired template names that now resolve to this one, each
- *   for one minor version after its retirement.
+ * - `replaces` — earlier template names this one took over from, listed by
+ *   `sovrium templates --json`; `init` never opens a template by one of them.
+ * - the former names — names this template shipped under before a rename; `init`
+ *   still opens it by one of them, with a notice, until the next minor
+ *   release, when the name moves to `replaces`. Never listed.
  */
 const TemplateCatalogEntrySchema = Schema.Struct({
   name: Schema.NonEmptyString,
@@ -56,6 +78,8 @@ const TemplateCatalogEntrySchema = Schema.Struct({
   archetype: Schema.optionalKey(Schema.Literals(TEMPLATE_ARCHETYPES)),
   importFrom: Schema.optionalKey(Schema.Array(ImportSourceToolSchema)),
   replaces: Schema.optionalKey(Schema.Array(Schema.NonEmptyString)),
+  formerly: Schema.optionalKey(Schema.Array(Schema.NonEmptyString)),
+  jobs: TemplateJobsSchema,
 })
 
 /** The catalogue: template slug → entry, in gallery order. */

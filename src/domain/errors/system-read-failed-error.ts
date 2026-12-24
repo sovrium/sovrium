@@ -25,7 +25,15 @@
 export class SystemReadFailedError extends Error {
   readonly _tag = 'SystemReadFailedError'
 
-  constructor(endpoint: string) {
+  /**
+   * `stillReading`: the page stopped waiting for the read before it answered
+   * (`page-read-wait.ts`). The read goes on, and an element drawn from it can
+   * be drawn in its loading state and read it after load.
+   */
+  constructor(
+    endpoint: string,
+    readonly stillReading = false
+  ) {
     super(`The read of ${endpoint} failed`)
     // eslint-disable-next-line functional/no-expression-statements -- Required for Error subclass
     this.name = 'SystemReadFailedError'

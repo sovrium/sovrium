@@ -50,17 +50,21 @@
  * Every component list the renderer draws: a node's own `children`, each slot
  * its type declares (a card's `footer` and `action`, an item's `header` …, read
  * from the slot table through `walkComponentSlots`, never restated here) and
- * each `responsive` breakpoint's `children`. A field that happens to hold a
+ * each `responsive` breakpoint's `children`, and a card template's lists (a
+ * board's `card.children`, a gallery's `galleryCard.children` and its hover
+ * overlay), whose `$record.*` tokens stay for each card and whose data
+ * components are left out. A field that happens to hold a
  * `{ component }` shape elsewhere (a specimen's `subject`) is not a child. Every
  * one of those lists is rendered server-side, so a reference left unexpanded in
  * any of them would reach the renderer AFTER the page passes (the visibility
  * gates, the record substitution) and be drawn as none of them saw it.
  */
 
+import { isDataComponent } from '@/domain/models/app/pages/components/component-types/data/card-slot-validation'
 import { EXPORT_NODE_ID_KEY, exportNodeIdOf } from '@/domain/models/app/pages/node-identity'
 import { extractComponentReference } from '@/presentation/render/registry/component-reference-handler'
 import { resolveComponent } from '@/presentation/render/registry/component-resolution'
-import { stampAuthoredEmptyTexts } from '@/presentation/render/resolve/authored-empty-text'
+import { stampAsWritten } from '@/presentation/render/resolve/authored-empty-text'
 import {
   EXPANDED_REFERENCE_KEY,
   isComponentReferenceNode,
@@ -70,7 +74,10 @@ import {
   rewriteComponent,
   type ComponentEntry,
 } from '@/presentation/render/resolve/component-rewrite'
-import { rewriteComponentSlots } from '@/presentation/render/resolve/component-slot-walk'
+import {
+  rewriteComponentSlots,
+  rewriteTemplateLists,
+} from '@/presentation/render/resolve/component-slot-walk'
 import {
   fillTemplateSlot,
   placementChildrenOf,
@@ -139,9 +146,48 @@ function expandComponent(
   templates: Components,
   path: ReadonlySet<string>
 ): Component {
-  return rewriteComponentSlots(expandOwnChildren(component, templates, path), (entries) =>
-    expandItems(entries, templates, path)
+  return rewriteComponentSlots(
+    expandCards(expandOwnChildren(component, templates, path), templates, path),
+    (entries) => expandItems(entries, templates, path)
   )
+}
+
+/**
+ * The references a board's, a gallery's or a carousel's card template places
+ * (`card.children`, `galleryCard.children`, its `hoverOverlay.children`): a
+ * template is expanded with its variables, and the `$record.*` tokens they
+ * carry stay for the island to fill per card. A specimen's `component` is a
+ * subject shown as written, never expanded.
+ */
+function expandCards(
+  component: Component,
+  templates: Components,
+  path: ReadonlySet<string>
+): Component {
+  if (component.type === 'specimen') return component
+  return rewriteTemplateLists(component, (entries) =>
+    withoutDataComponents(expandItems(entries, templates, path))
+  )
+}
+
+/**
+ * A card list with every data component a template brought in left out, at
+ * any depth: a card draws components bound to its own record, as earlier
+ * releases drew it. One written in the card is refused before it gets here.
+ * By reference when nothing was left out.
+ */
+function withoutDataComponents(entries: readonly Item[]): readonly Item[] {
+  const kept = entries.flatMap((entry): readonly Item[] => {
+    if (typeof entry !== 'object' || entry === null) return [entry]
+    if (isDataComponent(entry)) return []
+    const { children } = entry as { readonly children?: unknown }
+    if (!Array.isArray(children)) return [entry]
+    const inner = withoutDataComponents(children as readonly Item[])
+    return [inner === children ? entry : ({ ...entry, children: inner } as Item)]
+  })
+  return kept.length === entries.length && kept.every((entry, index) => entry === entries[index])
+    ? entries
+    : kept
 }
 
 /** Expand the references among a node's own `children`. */
@@ -200,15 +246,15 @@ function expandPageReferences(page: Page, templates: Components | undefined): Pa
 /**
  * {@link expandPageReferences} over a route match, passing a miss through —
  * the shape `renderPageByPath` holds at the point the page is first read. The
- * texts written empty are stamped on the expanded tree, the one moment they
- * can still be told from a reference that will resolve to nothing
- * (`authored-empty-text.ts`).
+ * texts written empty and the HTML files named in full are stamped on the
+ * expanded tree, the one moment they can still be told from what a reference
+ * will resolve to (`authored-empty-text.ts`, `written-html-source.ts`).
  */
 export function expandMatchedPageReferences<T extends { readonly page: Page }>(
   match: T | undefined,
   templates: Components | undefined
 ): T | undefined {
   if (match === undefined) return undefined
-  const page = stampAuthoredEmptyTexts(expandPageReferences(match.page, templates))
+  const page = stampAsWritten(expandPageReferences(match.page, templates))
   return page === match.page ? match : { ...match, page }
 }

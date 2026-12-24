@@ -125,6 +125,11 @@ export interface BackupConfigGraph {
   readonly name: string | undefined
   /** Absolute paths, root first, each file once. */
   readonly files: readonly string[]
+  /**
+   * The folders outside the app its root lists under `sharedFolders` (real
+   * paths, each with the name archives label it by); empty without the key.
+   */
+  readonly sharedFolders: readonly { readonly label: string; readonly root: string }[]
 }
 
 /**
@@ -167,6 +172,12 @@ export class BackupWorkspace extends Context.Service<
     ) => Effect.Effect<readonly string[], BackupIoError>
     /** A path with every symbolic link resolved, or `undefined` when nothing is there. */
     readonly realPath: (path: string) => Effect.Effect<string | undefined, BackupIoError>
+    /** Whether a page of the project may read `path`: no hidden name, nor the data directory. */
+    readonly isPageContent: (
+      projectDir: string,
+      path: string,
+      env: Readonly<Record<string, string | undefined>>
+    ) => Effect.Effect<boolean, BackupIoError>
     /** Whether a directory exists and holds anything at all. */
     readonly isDirectoryOccupied: (directory: string) => Effect.Effect<boolean, BackupIoError>
     /** Whether anything exists at a path. */

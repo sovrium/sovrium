@@ -20,6 +20,7 @@ import {
   INHERITED_COLOR_TOKENS,
   canonicalColorName,
 } from '@/domain/models/app/design/inherited-tokens'
+import { withPaintedPalette } from './role-color-tokens-service'
 import type { DesignSystemMode } from '@/domain/models/api/admin/design-system'
 import type { FlatTokenRow } from '@/domain/models/api/admin/design-system/component-types'
 import type { App } from '@/domain/models/app'
@@ -72,7 +73,7 @@ const declaredNamesOf = (
   app: App,
   mode: DesignSystemMode
 ): Readonly<Record<string, ReadonlySet<string>>> => {
-  const { design } = app
+  const { design } = withPaintedPalette(app)
   // Destructured rather than read through eight optional chains: each `?.` is a
   // branch, and one `?? {}` says the same thing once.
   const { colors, spacing, radius, breakpoints, typeScale, motion, code } = design ?? {}

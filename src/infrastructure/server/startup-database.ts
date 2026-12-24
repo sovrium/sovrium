@@ -34,6 +34,7 @@ import { runMigrations } from '@/infrastructure/database/drizzle/migrate'
 import { runLegacyRunScrub } from '@/infrastructure/database/legacy-run-scrub'
 import { runLinkShadowSweep } from '@/infrastructure/database/link-shadow-sweep'
 import { BootLedgerRepositoryLive } from '@/infrastructure/database/repositories/admin/boot-ledger-repository-live'
+import { reconcileEngineDateColumns } from '@/infrastructure/database/schema/engine-date-column-reconciler'
 import { initializeOwnSchema } from '@/infrastructure/database/schema/own-schema-initializer'
 import { reconcileUserForeignKeys } from '@/infrastructure/database/schema/user-foreign-key-reconciler'
 import { reconcileUserListColumns } from '@/infrastructure/database/schema/user-list-column-reconciler'
@@ -155,47 +156,46 @@ export const runDatabaseStartup = (
     Effect.tap(() => Effect.promise(() => prepareReadReplicas())),
     // `ephemeral` (render and exit) builds the derived indexes here; a server, once it listens.
     Effect.flatMap(() => initializeOwnSchema(app, options)),
-    // Unify declared `created-at` / `updated-at` / `deleted-at` columns on
-    // TIMESTAMPTZ, behind an operator opt-in. NOT best-effort: when the operator
-    // has opted in and the `TimeZone` preflight refuses, that abort IS the
-    // feature. With the gate off (the default) it emits no DDL and only warns.
+    // Unify declared `created-at` / `updated-at` / `deleted-at` columns on TIMESTAMPTZ, behind an
+    // operator opt-in. NOT best-effort: when the operator has opted in and the `TimeZone`
+    // preflight refuses, that abort IS the feature. With the gate off (the default) it emits no
+    // DDL and only warns.
     //
-    // It sits HERE and not inside `initializeSchema` for the same reason as the
-    // attachment-URL repair below: that path is guarded by a checksum computed
-    // from `app.tables` alone, so an operator upgrading the binary without
-    // editing their config never reaches it — exactly the install whose columns
-    // drifted.
+    // It sits HERE and not inside `initializeSchema` for the same reason as the attachment-URL
+    // repair below: that path is guarded by a checksum computed from `app.tables` alone, so an
+    // operator upgrading the binary without editing their config never reaches it — exactly the
+    // install whose columns drifted.
     Effect.flatMap(() => reconcileTimestamptzColumns(own)),
-    // Put `ON DELETE SET NULL` on every `type: 'user'` foreign key that predates
-    // it, so an account assigned on somebody else's record can be erased at all.
-    // Unlike the timestamptz step above this one is NOT gated: on Postgres the
-    // swap is catalog-only, and on SQLite — the zero-config default — a gate
-    // defaulting to off would leave most self-hosted installs unerasable.
+    // Put `ON DELETE SET NULL` on every `type: 'user'` foreign key that predates it, so an account
+    // assigned on somebody else's record can be erased at all. Unlike the timestamptz step above
+    // this one is NOT gated: on Postgres the swap is catalog-only, and on SQLite — the zero-config
+    // default — a gate defaulting to off would leave most self-hosted installs unerasable.
     //
-    // Same placement and same reason as its two neighbours: the checksum
-    // guarding `executeMigrationSteps` is computed from `app.tables` alone, so an
-    // operator upgrading the binary without editing their config never reaches
-    // it — exactly the install still carrying the unerasable key.
+    // Same placement and same reason as its two neighbours: the checksum guarding
+    // `executeMigrationSteps` is computed from `app.tables` alone, so an operator upgrading the
+    // binary without editing their config never reaches it — exactly the install still carrying
+    // the unerasable key.
     Effect.flatMap(() => reconcileUserForeignKeys(own)),
-    // Turn a `user` field with `allowMultiple` an older binary stored as one
-    // account into the list column it is now — same placement, same reason.
-    Effect.flatMap(() => reconcileUserListColumns(own)),
+    // Turn a list `user` field an older binary stored as one account into a list column, and give
+    // the record dates it built from a field of another type their default and stamp — same reason.
+    Effect.flatMap(() =>
+      Effect.andThen(reconcileUserListColumns(own), reconcileEngineDateColumns(own))
+    ),
     // Record this boot in `system.boot_ledger` ([internal ref] amendment A6) — one row
     // per start whose app version or config hash differs from the row before
     // it, and NO row when neither did.
     //
-    // It sits HERE, and the position is the whole reason the step is
-    // deterministic. `runMigrations` has finished, so `__drizzle_migrations` is
-    // complete for this boot and the ledger's own table exists;
-    // `initializeSchema` and both reconcilers have finished, so the app tables
-    // match the configuration the row is about to claim. And it is PRE-BIND, so
-    // no request can read a ledger the boot has not finished writing.
+    // It sits HERE, and the position is the whole reason the step is deterministic. `runMigrations`
+    // has finished, so `__drizzle_migrations` is complete for this boot and the ledger's own table
+    // exists; `initializeSchema` and the reconcilers have finished, so the app tables match the
+    // configuration the row is about to claim. And it is PRE-BIND, so no request can read a ledger
+    // the boot has not finished writing.
     //
     // Non-fatal like its best-effort neighbours — an observability row is not
     // worth an outage, and `captureBootLedgerEntry` absorbs its own failure
     // after logging the cause. But it keeps its ORDERING inside the fatal
     // chain rather than being appended after the seeders, because what it
-    // records is the state those two reconcilers just finished establishing.
+    // records is the state the reconcilers just finished establishing.
     //
     // And it is the one step in this chain a render-and-exit command skips.
     // `sovrium build` emits a site and starts nothing, so it has no boot to

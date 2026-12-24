@@ -64,6 +64,8 @@ export interface RuleWrite {
   readonly existing?: StoredRow
   /** The fields the write sends (none for a delete). */
   readonly change: StoredRow
+  /** Whether the change's many-to-many lists are the whole set to keep, not links to add. */
+  readonly replacesLinks?: boolean
   /** Position of the row in a bulk write, reported with its violations. */
   readonly index?: number
   /** Id of the row in a bulk write, reported with its violations. */
@@ -129,6 +131,7 @@ const refusalOf = (
         op: write.op,
         existing: write.existing ?? {},
         change: write.change,
+        ...(write.replacesLinks === undefined ? {} : { replacesLinks: write.replacesLinks }),
         ctx,
       }
     )

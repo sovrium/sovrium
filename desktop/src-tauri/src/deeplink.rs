@@ -41,8 +41,10 @@
 //! # The one narrowing: `bundle=` (ADR-036 A1)
 //!
 //! For `template=` and `url=` a link alone still causes nothing: a native
-//! dialog asks about the link, then the window asks for a folder, and only then
-//! does the engine run. For `bundle=` the order is different, by founder ruling
+//! dialog asks about the link, and only a yes goes on, through Welcome's own
+//! start path (DEC-1955 point 3): a ready-made app (`start:link`, see
+//! `start_doors.rs`) is made once Welcome calls `app_create`, an address only
+//! after the engine's inspection and Welcome's one confirmation. For `bundle=` the order is different, by founder ruling
 //! (A1, "The deep-link flow"): the consent dialog has to show whether the
 //! publisher is verified, and only the engine can know that. So once the shape
 //! checks pass, the engine downloads and inspects the bundle **into its own
@@ -53,7 +55,7 @@
 //! dialog — host, verdict, name, size, demo data and folder together — and a
 //! declined bundle's download is deleted. The flow lives in `bundle_import.rs`.
 
-use tauri::{AppHandle, Emitter, Runtime, Url};
+use tauri::{AppHandle, Runtime, Url};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
 /// The maximum length of a deep link the shell will look at.
@@ -283,34 +285,17 @@ pub fn parse_config_url(raw: &str) -> Result<(String, String), Refusal> {
 pub fn confirmation_prompt(intent: &Intent) -> Option<String> {
     match intent {
         Intent::NewFromTemplate { template } => Some(format!(
-            "A link is asking Sovrium to create a new project from the “{template}” template, \
-             one of the templates Sovrium ships.\n\n\
-             Nothing is created until you choose a folder."
+            "A link is asking Sovrium to make the “{}” app, one of the apps Sovrium ships.\n\n\
+             Nothing is made until you say yes.",
+            crate::start_doors::ready_name(template).unwrap_or(template)
         )),
         Intent::NewFromUrl { host, url } => Some(format!(
             "A link is asking Sovrium to create a new project from a configuration hosted at {host}.\n\n\
              Full address:\n{url}\n\n\
-             Only continue if you trust {host}. Nothing is downloaded or created until you choose a folder."
+             Only continue if you trust {host}. Nothing is made until you say yes."
         )),
         Intent::NewFromBundle { .. } => None,
     }
-}
-
-/// The event the frontend listens on once a link has been confirmed.
-pub const INTENT_EVENT: &str = "sovrium://deep-link";
-
-/// What the frontend receives for a confirmed link. It still has to ask the
-/// user for a folder before anything is written — the shell has confirmed the
-/// *link*, not the *write*.
-/// Exactly one of the two is `Some` — [`parse`] refuses a link naming both.
-/// They stay separate rather than collapsing into one string because they take
-/// different paths into the engine, and re-deciding which is which in the
-/// frontend would repeat a classification already made under review here.
-#[derive(Debug, Clone, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ConfirmedIntent {
-    pub template: Option<String>,
-    pub url: Option<String>,
 }
 
 /// Handle one incoming link, start to finish.
@@ -323,62 +308,85 @@ pub fn handle<R: Runtime>(app: &AppHandle<R>, raw: String) {
         let intent = match parse(&raw) {
             Ok(intent) => intent,
             Err(refusal) => {
-                log::info!("deep link refused: {refusal:?}");
-                app.dialog()
-                    .message(refusal.message())
-                    .title("Sovrium cannot open that link")
-                    .kind(MessageDialogKind::Warning)
-                    .buttons(MessageDialogButtons::Ok)
-                    .blocking_show();
+                refuse(&app, &refusal);
                 return;
             }
         };
 
-        crate::windows::show_main(&app);
+        if let Intent::NewFromTemplate { template } = &intent {
+            // Only an app Welcome offers: a link names nothing else.
+            if !crate::start_doors::is_template(template) {
+                refuse(&app, &Refusal::BadTemplate(template.clone()));
+                return;
+            }
+        }
         if let Intent::NewFromBundle { url, host } = intent {
-            // No native dialog: the engine inspects first, then the window
-            // shows the one consent dialog with the verdict in it (A1).
+            // No native dialog: the engine inspects first, then Welcome shows
+            // the one consent dialog with the verdict in it (A1).
+            crate::app_windows::link_window(&app);
             crate::bundle_import::begin(&app, url, host);
             return;
         }
         let Some(prompt) = confirmation_prompt(&intent) else {
             return;
         };
-        let confirmed = app
-            .dialog()
-            .message(prompt)
-            .title("Open this link in Sovrium?")
-            .kind(MessageDialogKind::Info)
-            .buttons(MessageDialogButtons::OkCancelCustom(
-                "Continue".into(),
-                "Cancel".into(),
-            ))
-            .blocking_show();
+        let confirmed = confirm_link(&app, prompt);
         if !confirmed {
             return;
         }
 
-        // The frontend now asks for a folder and calls `create_project`, or
-        // `inspect_from_url`, whose consent dialog asks for the folder after
-        // the engine has said what the document contains. Nothing has been
-        // written at this point, and nothing will be until the user has picked
-        // where — the dialog above confirmed the LINK, not the write. A URL
-        // intent is carried no further than this: the shell never fetches it,
-        // and `init --from-url` does the retrieving behind its own SSRF guard.
-        let confirmed_intent = match intent {
-            Intent::NewFromTemplate { template } => ConfirmedIntent {
-                template: Some(template),
-                url: None,
-            },
-            Intent::NewFromUrl { url, .. } => ConfirmedIntent {
-                template: None,
-                url: Some(url),
-            },
+        // Nothing has been written at this point: the dialog above confirmed
+        // the LINK. A URL intent is carried no further than the engine's
+        // inspection: the shell never fetches it, and `init --from-url` does
+        // the retrieving behind its own SSRF guard. Both go on through Welcome's own start path (DEC-1955 point 3): a
+        // ready-made app as that door with the app chosen, an address through
+        // the engine's inspection and Welcome's one confirmation.
+        match intent {
+            Intent::NewFromTemplate { template } => {
+                crate::start_doors::deliver_ready_link(&app, template);
+            }
+            Intent::NewFromUrl { url, host } => {
+                crate::app_windows::link_window(&app);
+                crate::bundle_import::begin_document(&app, url, host);
+            }
             // Handed to `bundle_import::begin` above, before the dialog.
-            Intent::NewFromBundle { .. } => return,
-        };
-        let _ = app.emit(INTENT_EVENT, confirmed_intent);
+            Intent::NewFromBundle { .. } => {}
+        }
     });
+}
+
+/// The person's yes or no to a link's native confirmation. A scripted run
+/// answers from its session folder, as there is no one to click.
+fn confirm_link<R: Runtime>(app: &AppHandle<R>, prompt: String) -> bool {
+    #[cfg(feature = "scripted-ui")]
+    if let Some(answer) = crate::scripted_ui::scripted_link_answer() {
+        return answer;
+    }
+    app.dialog()
+        .message(prompt)
+        .title("Open this link in Sovrium?")
+        .kind(MessageDialogKind::Info)
+        .buttons(MessageDialogButtons::OkCancelCustom(
+            "Continue".into(),
+            "Cancel".into(),
+        ))
+        .blocking_show()
+}
+
+/// Tell the person a link was refused, and why.
+fn refuse<R: Runtime>(app: &AppHandle<R>, refusal: &Refusal) {
+    log::info!("deep link refused: {refusal:?}");
+    // A scripted run has no one to close a dialog: the refusal is logged only.
+    #[cfg(feature = "scripted-ui")]
+    if crate::scripted_ui::config().is_some() {
+        return;
+    }
+    app.dialog()
+        .message(refusal.message())
+        .title("Sovrium cannot open that link")
+        .kind(MessageDialogKind::Warning)
+        .buttons(MessageDialogButtons::Ok)
+        .blocking_show();
 }
 
 /// Pick the `sovrium://` link out of a process's arguments, if there is one.
@@ -482,10 +490,11 @@ mod tests {
 
     #[test]
     fn a_template_prompt_names_the_bundled_source() {
-        let intent = parse("sovrium://new?template=crm").unwrap();
+        let intent = parse("sovrium://new?template=fillout-alternative").unwrap();
         let prompt = confirmation_prompt(&intent).unwrap();
-        assert!(prompt.contains("“crm” template"));
-        assert!(prompt.contains("one of the templates Sovrium ships"));
+        assert!(prompt.contains("“Hiring” app"), "{prompt}");
+        assert!(!prompt.contains("fillout"), "{prompt}");
+        assert!(prompt.contains("one of the apps Sovrium ships"));
     }
 
     #[test]
@@ -710,23 +719,6 @@ mod tests {
         let (url, host) = parse_config_url("https://example.com/app.yaml").expect("https passes");
         assert_eq!(url, "https://example.com/app.yaml");
         assert_eq!(host, "example.com");
-    }
-
-    #[test]
-    fn a_confirmed_url_link_carries_the_url_and_no_template() {
-        // The two stay separate all the way to the frontend: re-deciding which
-        // is which there would repeat a classification made under review here.
-        let intent = parse("sovrium://new?url=https%3A%2F%2Fexample.com%2Fapp.yaml").unwrap();
-        let Intent::NewFromUrl { url, .. } = intent else {
-            panic!("expected a URL intent")
-        };
-        let confirmed = ConfirmedIntent {
-            template: None,
-            url: Some(url),
-        };
-        let json = serde_json::to_string(&confirmed).unwrap();
-        assert!(json.contains(r#""url":"https://example.com/app.yaml""#));
-        assert!(json.contains(r#""template":null"#));
     }
 
     #[test]

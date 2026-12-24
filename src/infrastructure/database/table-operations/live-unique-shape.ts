@@ -47,13 +47,13 @@ import { executeSQL, type SQLExecutionError, type TransactionLike } from '../sql
 import {
   isBtreeUniqueField,
   isLiveUniqueField,
-  liveUniqueIndexName,
   tableConstraintPrefix,
 } from '../sql/sql-key-constraints'
 import {
   declaredLanguageIndexes,
   type DeclaredLanguageIndex,
 } from '../sql/sql-language-unique-indexes'
+import { liveUniqueIndexNameOf } from '../sql/sql-shared-unique-names'
 import { uniqueIndexesOf } from '../sql/sql-unique-indexes'
 import { sqliteCheckClausesCurrent } from './sqlite-check-drift'
 import type { Table } from '@/domain/models/app/tables'
@@ -177,7 +177,7 @@ export const uniqueShapeDrift = (
   const isLiveIndex = (index: CatalogIndex): boolean =>
     index.origin === 'c' &&
     index.partial &&
-    index.name === liveUniqueIndexName(relation, String(index.col))
+    index.name === liveUniqueIndexNameOf(table, relation, String(index.col))
   const enforced = (col: string): boolean =>
     singles.some((index) =>
       index.col !== col
@@ -194,7 +194,7 @@ export const uniqueShapeDrift = (
     index.partial &&
     index.name.startsWith(`${tableConstraintPrefix(relation)}_`) &&
     index.name.endsWith('_key') &&
-    index.name !== liveUniqueIndexName(relation, String(index.col)) &&
+    index.name !== liveUniqueIndexNameOf(table, relation, String(index.col)) &&
     !uniqueIndexNames(table).has(index.name)
   const languages = languageIndexDrift(table, relation, indexes)
   return {

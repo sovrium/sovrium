@@ -118,7 +118,7 @@ const startQueuedRun =
       }).pipe(Effect.asVoid)
       const bridge = yield* AutomationFiberBridge
       // Tracked by the server's background-run registry, which drains it at a stop.
-      yield* Effect.forkDetach(bridge.trackBackground(execution))
+      yield* Effect.forkDetach(bridge.trackBackground('config-applied', execution))
     }).pipe(
       Effect.tapCause((cause) =>
         Effect.logError('[automation:config-applied] a queued run was not started', cause)

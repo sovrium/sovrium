@@ -30,8 +30,11 @@ import {
 import { type ActionHandler, type ActionOutcome } from '../action-handlers'
 import { actionAttributes } from '../action-handlers/shared'
 import { tallyStepFileInputs } from '../action-handlers/step-file-inputs'
+import { attemptClientErrorsOf } from './client-error'
+import { maskSecretText } from './redacted-text'
 import { isTransientFailure, requestedRetryDelayMs } from './retry-classification'
 import { decideStepRetry, resolveRetryForAction, type RetryWaitPolicy } from './retry-schedule'
+import { clientErrorOf } from './step-record'
 import { type ResolvedRetryConfig, type StepContext, type StepRequirements } from './types'
 import { undoRunWrites } from './undo-run-writes'
 import type { App } from '@/domain/models/app'
@@ -91,10 +94,16 @@ interface AttemptRecord {
   readonly error?: string
 }
 
+/** One settled attempt: its record, and the error its run's starter is shown when that differs. */
+interface SettledAttempt {
+  readonly record: AttemptRecord
+  readonly clientError?: string
+}
+
 /** Everything {@link dispatchWithRetry} knows once the retry loop has settled. */
 interface RetryOutcome {
   readonly outcome: ActionOutcome
-  readonly attempts: ReadonlyArray<AttemptRecord>
+  readonly attempts: ReadonlyArray<SettledAttempt>
 }
 
 const buildAttemptRecord = (outcome: ActionOutcome, attemptNumber: number): AttemptRecord => ({
@@ -111,25 +120,33 @@ const buildAttemptRecord = (outcome: ActionOutcome, attemptNumber: number): Atte
  *
  * `retryCount` counts RETRIES, not attempts — one fewer than the number of
  * recorded attempts — so `maxAttempts: 2` reports `retryCount: 1`, which is
- * what the failure-handler fan-out reads as `trigger.data.attempt`.
+ * what the failure-handler fan-out reads as `trigger.data.attempt`. What each
+ * attempt shows its run's starter rides beside `output`, never in it. An
+ * attempt's error is masked here (`mask`), as `output` is answered as it is.
  */
-const projectRetryResult = (result: RetryOutcome, retry: ResolvedRetryConfig): ActionOutcome => {
+const projectRetryResult = (
+  result: RetryOutcome,
+  retry: ResolvedRetryConfig,
+  mask: (text: string) => string
+): ActionOutcome => {
+  const attempts = result.attempts.map(({ record }) =>
+    record.error === undefined ? record : { ...record, error: mask(record.error) }
+  )
+  const shown = attemptClientErrorsOf(result.attempts)
   if (result.outcome.status !== 'failure') {
-    return {
-      ...result.outcome,
-      output: { ...(result.outcome.output ?? {}), attempts: result.attempts },
-    }
+    return { ...result.outcome, ...shown, output: { ...(result.outcome.output ?? {}), attempts } }
   }
   // Exhausted means the budget was SPENT. A failure the loop declined to retry
   // (a non-transient 4xx, or a Retry-After that would end past the run's deadline)
   // ends the run as an ordinary failure instead.
-  const isExhausted = retry.maxAttempts > 1 && result.attempts.length >= retry.maxAttempts
+  const isExhausted = retry.maxAttempts > 1 && attempts.length >= retry.maxAttempts
   return {
     ...result.outcome,
+    ...shown,
     output: {
       ...(result.outcome.output ?? {}),
-      retryCount: Math.max(0, result.attempts.length - 1),
-      attempts: result.attempts,
+      retryCount: Math.max(0, attempts.length - 1),
+      attempts,
       ...(isExhausted ? { exhausted: true } : {}),
     },
   }
@@ -221,14 +238,21 @@ const afterDecidedWait = Schedule.addDelay(everyRetry, ({ input }) =>
  */
 const runWithRetrySchedule = (
   plan: RetryPlan,
+  automation: StepContext['automation'],
   invoke: (attempt: number) => Effect.Effect<ActionOutcome, never, StepRequirements>
 ): Effect.Effect<RetryOutcome, never, StepRequirements> =>
   Effect.gen(function* () {
-    const log = yield* Ref.make<ReadonlyArray<AttemptRecord>>([])
+    const log = yield* Ref.make<ReadonlyArray<SettledAttempt>>([])
     const attempt = Ref.get(log).pipe(
       Effect.flatMap((prior) => invoke(prior.length + 1)),
       Effect.tap((outcome) =>
-        Ref.update(log, (prior) => [...prior, buildAttemptRecord(outcome, prior.length + 1)])
+        Ref.update(log, (prior) => [
+          ...prior,
+          {
+            record: buildAttemptRecord(outcome, prior.length + 1),
+            ...clientErrorOf(outcome, { automation }),
+          },
+        ])
       ),
       Effect.flatMap((outcome) =>
         Ref.get(log).pipe(Effect.flatMap((prior) => settleAttempt(outcome, prior.length, plan)))
@@ -339,14 +363,15 @@ export const dispatchWithRetry = (input: {
     const invoke = (attempt: number): Effect.Effect<ActionOutcome, never, StepRequirements> =>
       Effect.andThen(undoPriorAttempt(attempt), invokeAttempt(attempt))
     if (retry === undefined) return yield* invoke(1)
-    const result = yield* runWithRetrySchedule(retryPlanOf(retry, env, input.deadlineAt), invoke)
+    const plan = retryPlanOf(retry, env, input.deadlineAt)
+    const result = yield* runWithRetrySchedule(plan, automation, invoke)
     // A first-attempt success is returned VERBATIM — no `attempts` key. Only a
     // run that actually retried carries the attempt log, which is what keeps
     // `computeAttemptCount` reporting 1 for ordinary successful runs.
     if (result.outcome.status !== 'failure' && result.attempts.length <= 1) {
       return result.outcome
     }
-    return projectRetryResult(result, retry)
+    return projectRetryResult(result, retry, (text) => maskSecretText(text, app, env))
   }).pipe(
     Effect.withSpan('automations.dispatch-with-retry', {
       attributes: actionAttributes(input.action),

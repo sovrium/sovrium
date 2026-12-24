@@ -140,7 +140,7 @@ export const filterRagKnowledgeByRole = (app: App): ReadonlyArray<RagAgent> =>
   })
 
 /**
- * The `pg` boundary, injectable so the acquire/release contract can be unit
+ * The driver boundary, injectable so the acquire/release contract can be unit
  * tested without `mock.module`. Nothing in production passes a driver.
  */
 export type AiKnowledgeListenerDriver = PgNotifyListenerDriver

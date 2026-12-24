@@ -48,9 +48,14 @@ import type { SessionInfo } from '@/domain/models/app/auth/session-info'
  * page has stopped following other people's changes.
  *
  * Hand-minified and inlined, like the analytics beacon: it must run on a page
- * that loads no other script. It reconnects after a dropped connection, a few
- * times, further apart each time. A visitor without an account is never sent
- * it, so nothing on her page names presence or follows a table.
+ * that loads no other script. It reconnects after a dropped connection, five
+ * times at most, the k-th attempt k times a spread the page draws once, from
+ * `Math.random`, between 1 s and 3 s: pages a restart dropped together do not
+ * all come back in the same instant. Once it gave up, it tries nothing on its
+ * own: the network coming back (`online`) or its tab shown again
+ * (`visibilitychange`) starts one new series of five, spread the same way;
+ * a signal while a series runs starts none. A visitor without an account is never
+ * sent it, so nothing on her page names presence or follows a table.
  *
  * Every thread and conversation drawn with `data-follow-table` /
  * `data-follow-record` is followed on the same connection, for its comment
@@ -67,7 +72,7 @@ import type { SessionInfo } from '@/domain/models/app/auth/session-info'
  * shows again a page it kept for her.
  */
 const appConnectionScript = (since: string): string =>
-  `(function(){var n=0,c=0,s=null,p="",h=[],d=document,l=location,k=Date.now(),t=window.sovriumTyping={},e=encodeURIComponent,y="readyState";function F(){return[].map.call(d.querySelectorAll("[data-follow-table][data-follow-record]"),function(f){return f.getAttribute("data-follow-table")+":"+f.getAttribute("data-follow-record")}).join(",")}function u(){p=l.pathname;return(l.protocol==="https:"?"wss://":"ws://")+l.host+"/api/realtime/connection?"+(c?"":"since=${since}&")+"page="+e(p)+"&follow="+e(F())}function v(m){d.dispatchEvent(new CustomEvent("sovrium:row-event",{detail:m}))}function w(){if(s&&s[y]===1&&p!==l.pathname){p=l.pathname;s.send(JSON.stringify({type:"follow",page:p,follow:F()}))}}function q(x){d.documentElement.setAttribute("data-page-connection",x);d.dispatchEvent(new CustomEvent("sovrium:page-connection",{detail:{status:x}}))}function o(){s=new WebSocket(u());s.onopen=function(){n=0;q("connected");if(c++)v({type:"reconnect"});w()};s.onmessage=function(x){try{var m=JSON.parse(x.data);if(m&&m.type==="typing"){t[m.userId]={frame:m,at:Date.now()};d.dispatchEvent(new CustomEvent("sovrium:typing-frame",{detail:m}))}else if(m&&/^(change|delete|resync|comment)$/.test(m.type)){if(m.replay||d.querySelector("[data-island]:not([data-island-ready])"))h.push(m);v(m)}}catch(z){}};s.onclose=function(x){if(x.code===4401||x.code===4001){d.documentElement.setAttribute("data-reader-changed","");d.dispatchEvent(new CustomEvent("sovrium:reader-changed",{detail:{code:x.code}}))}if(x.code!==1008&&n<5){n++;q("reconnecting");setTimeout(o,2000*n)}else q("disconnected")}}new MutationObserver(function(){if(Date.now()-k<3e4)h.forEach(v)}).observe(d,{subtree:!0,attributes:!0,attributeFilter:["data-island-ready"]});d.addEventListener("sovrium:navigated",w);d.addEventListener("sovrium:typing",function(x){if(s&&s[y]===1)s.send(JSON.stringify({type:"typing",typing:!!(x.detail&&x.detail.typing)}))});o()})();`
+  `(function(){var a="addEventListener",E=document.documentElement,n=0,c=0,r=1+2*Math.random(),s=null,p="",h=[],d=document,l=location,k=Date.now(),t=window.sovriumTyping={},e=encodeURIComponent,y="readyState";function F(){return[].map.call(d.querySelectorAll("[data-follow-table][data-follow-record]"),function(f){return f.getAttribute("data-follow-table")+":"+f.getAttribute("data-follow-record")}).join(",")}function u(){p=l.pathname;return(l.protocol==="https:"?"wss://":"ws://")+l.host+"/api/realtime/connection?"+(c?"":"since=${since}&")+"page="+e(p)+"&follow="+e(F())}function C(x,m){d.dispatchEvent(new CustomEvent(x,{detail:m}))}function v(m){C("sovrium:row-event",m)}function w(){if(s&&s[y]===1&&p!==l.pathname){p=l.pathname;s.send(JSON.stringify({type:"follow",page:p,follow:F()}))}}function q(x){E.setAttribute("data-page-connection",x);C("sovrium:page-connection",{status:x})}function o(){s=new WebSocket(u());s.onopen=function(){n=0;q("connected");if(c++)v({type:"reconnect"});w()};s.onmessage=function(x){try{var m=JSON.parse(x.data);if(m&&m.type==="typing"){t[m.userId]={frame:m,at:Date.now()};C("sovrium:typing-frame",m)}else if(m&&/^(change|delete|resync|comment)$/.test(m.type)){if(m.replay||d.querySelector("[data-island]:not([data-island-ready])"))h.push(m);v(m)}}catch(z){}};s.onclose=function(x){if(x.code===4401||x.code===4001){E.setAttribute("data-reader-changed","");C("sovrium:reader-changed",{code:x.code})}if(x.code!==1008&&n<5)b();else{if(n>4)n=6;q("disconnected")}}}function b(){n++;q("reconnecting");setTimeout(o,1e3*n*r)}function g(){if(n>5&&!d.hidden){n=0;b()}}new MutationObserver(function(){if(Date.now()-k<3e4)h.forEach(v)}).observe(d,{subtree:!0,attributeFilter:["data-island-ready"]});d[a]("sovrium:navigated",w);d[a]("sovrium:typing",function(x){if(s&&s[y]===1)s.send(JSON.stringify({type:"typing",typing:!!(x.detail&&x.detail.typing)}))});self[a]("online",g);d[a]("visibilitychange",g);o()})();`
 
 /** The tables a binding reads: its table and the ones stamped on it (lookups, rollups); none for a system source. */
 const sourceTables = (source: Readonly<Record<string, unknown>>): readonly string[] => {
@@ -109,8 +114,11 @@ const treeTables = (node: unknown): readonly string[] => {
   const record = node
   const source = record['dataSource']
   const own = isRecord(source) ? sourceTables(source) : []
+  // A thread's keys are accepted at the top of its node and under its `props`.
+  const threadTable =
+    record['table'] ?? (isRecord(record['props']) ? record['props']['table'] : undefined)
   const thread =
-    record['type'] === 'comments' && typeof record['table'] === 'string' ? [record['table']] : []
+    record['type'] === 'comments' && typeof threadTable === 'string' ? [threadTable] : []
   return [
     ...own,
     ...thread,

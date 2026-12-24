@@ -19,6 +19,7 @@ import { SHARED_ROW_COUNTS_ENV_KEY } from '@/application/ports/services/shared-r
 import { parseJsonOr } from '@/domain/kernel/format/json-text'
 import { readKeyOf } from '@/domain/models/api/tables/read-key'
 import { withoutAuthCookies } from '@/domain/models/app/auth/session-cookie'
+import { servedRequest } from '@/infrastructure/logging/request-effect'
 import {
   admitBatchedReads,
   admitBatchedReadsAs,
@@ -27,6 +28,12 @@ import { publishedCallerFacts } from '@/presentation/api/middleware/stamped-sess
 import { notFoundBody } from '@/presentation/api/runtime/auth-helpers'
 import { batchedReadCallerEnv } from '@/presentation/api/runtime/batched-read-caller'
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
+import { noteUnwaited } from '@/presentation/api/runtime/late-page-reads'
+import {
+  asPageOwnRead,
+  isTopLevelDocumentNavigation,
+} from '@/presentation/api/runtime/page-navigation-read'
+import { PageReadEndedError, type PageReadWidth } from '@/presentation/api/runtime/page-read-width'
 import { requestRowCounts } from '@/presentation/api/runtime/shared-row-counts'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { CallerFact, CallerFacts } from '@/application/ports/services/identity-stamp'
@@ -79,7 +86,10 @@ const readHeadersOf = (c: Context, asVisitor: boolean): Headers => {
     if (cookie === undefined) headers.delete('cookie')
     else headers.set('cookie', cookie)
   }
-  return headers
+  // A page the reader's browser navigated to reads as the page, wherever the link was.
+  return isTopLevelDocumentNavigation(c.req.method, (name) => c.req.header(name))
+    ? asPageOwnRead(headers)
+    : headers
 }
 
 /** The query of a read as the search part of its address, a repeated parameter repeated. */
@@ -120,6 +130,8 @@ export interface CallerReadOptions {
   readonly groups?: readonly string[]
   /** The reads are a page's own (its drawing, its data plan): its records reads are kept. */
   readonly pageRead?: boolean
+  /** The page request's one read width: each read sent takes a place in it (`page-read-width.ts`). */
+  readonly width?: PageReadWidth
 }
 
 /**
@@ -233,6 +245,35 @@ const rowCountsOf = (c: Context, tag: string): SharedRowCounts['Service'] => {
 const readerTagOf = (options: CallerReadOptions): string =>
   options.asVisitor === true ? 'visitor' : `user:${options.session?.userId ?? ''}`
 
+/** The status of an in-process read stopped because its sender gave it up (`run-effect.ts`). */
+const READER_LEFT_STATUS = 499
+
+/**
+ * `ask`, where a later asker of a read already asked (`asked`) is never handed
+ * the first asker's giving up: when the read was stopped for its sender
+ * (`499`, or its turn in the page's read width given up) and this asker is
+ * still waiting, she sends it again for herself.
+ */
+const askedAgainWhenGivenUp =
+  (
+    ask: CallerReadSend,
+    asked: (path: string, query: Readonly<Record<string, BatchedReadQueryValue>>) => boolean
+  ): CallerReadSend =>
+  (path, query, signal) => {
+    const first = !asked(path, query)
+    const answer = ask(path, query, signal)
+    if (first) return answer
+    const stillAsked = (): boolean => signal?.aborted !== true
+    return answer.then(
+      (settled) =>
+        settled.status === READER_LEFT_STATUS && stillAsked() ? ask(path, query, signal) : settled,
+      (error: unknown) =>
+        error instanceof PageReadEndedError && stillAsked()
+          ? ask(path, query, signal)
+          : Promise.reject(error)
+    )
+  }
+
 /** One GET of the app, in process, as a dispatch's caller: its status and body. */
 export type CallerReadSend = (
   path: string,
@@ -249,7 +290,14 @@ export const callerReadSender = (
   c: Context,
   hono: Hono,
   options: CallerReadOptions = {}
-): CallerReadSend => {
+): CallerReadSend => callerReads(c, hono, options).send
+
+/** {@link callerReadSender}'s sender, and the `env` every read it sends is handed. */
+const callerReads = (
+  c: Context,
+  hono: Hono,
+  options: CallerReadOptions
+): { readonly send: CallerReadSend; readonly env: object } => {
   const headers = readHeadersOf(c, options.asVisitor === true)
   const peer = peerOf(c)
   // The caller, resolved once and reused by every read (`batched-read-caller.ts`).
@@ -264,8 +312,10 @@ export const callerReadSender = (
   }
   const sent = sentByRequest.get(c.req.raw) ?? new Map<string, Promise<BatchedReadAnswer>>()
   sentByRequest.set(c.req.raw, sent)
-  return (path, query, signal) => {
-    const key = `${tag}\u0000${readKeyOf(path, query)}`
+  const keyOf = (path: string, query: Readonly<Record<string, BatchedReadQueryValue>>) =>
+    `${tag}\u0000${readKeyOf(path, query)}`
+  const ask: CallerReadSend = (path, query, signal) => {
+    const key = keyOf(path, query)
     const known = sent.get(key)
     if (known !== undefined) return known
     const url = new URL(path, c.req.url)
@@ -275,17 +325,26 @@ export const callerReadSender = (
       headers: new Headers(headers),
       ...(signal === undefined ? {} : { signal }),
     })
-    const answer = Promise.resolve(hono.fetch(request, env)).then(
+    const fetched = () => Promise.resolve(hono.fetch(request, env))
+    const answer = (options.width?.take(fetched, signal) ?? fetched()).then(
       async (response): Promise<BatchedReadAnswer> => ({
         status: response.status,
         body: bodyOf(await response.text()),
       })
     )
-    // A read that failed is not kept: whoever asks next sends it again.
+    // A read that failed is not kept: whoever asks next sends it again. Nor is
+    // one its sender gave up (`499`, its signal aborted): it was stopped for
+    // that sender alone, and a later asker reads again.
     sent.set(key, answer)
-    answer.catch(() => sent.delete(key))
+    answer.then(
+      ({ status }) => {
+        if (status === READER_LEFT_STATUS && sent.get(key) === answer) sent.delete(key)
+      },
+      () => sent.delete(key)
+    )
     return answer
   }
+  return { send: askedAgainWhenGivenUp(ask, (path, query) => sent.has(keyOf(path, query))), env }
 }
 
 /**
@@ -293,14 +352,16 @@ export const callerReadSender = (
  * caller, as the page's resolved reader (`session`), or as a visitor with
  * `asVisitor` (a page drawn without a session). Its admission spends the read
  * budget of that same caller. A read the plan stops waiting for (its deadline)
- * is not aborted: it runs to its end and its answer is discarded.
+ * is not aborted: it runs to its end, and when it only fed the page's data
+ * block its answer is held for its island until the page's wait ends
+ * (`unwaited`); any other is discarded.
  */
 export const callerReadDispatch = (
   c: Context,
   hono: Hono,
   options: CallerReadOptions = {}
 ): BatchedReadDispatch['Service'] => {
-  const send = callerReadSender(c, hono, options)
+  const { send, env } = callerReads(c, hono, options)
   const handedReader = options.asVisitor === true || options.session !== undefined
   return {
     admit: (reads) =>
@@ -323,5 +384,9 @@ export const callerReadDispatch = (
         catch: (cause) => new BatchedReadDispatchError({ cause }),
       }),
     unknownAddress: { status: 404, body: notFoundBody() },
+    unwaited: (keys) =>
+      Effect.sync(() => {
+        if (options.pageRead === true) noteUnwaited(env, keys, servedRequest()?.waitEnds)
+      }),
   }
 }

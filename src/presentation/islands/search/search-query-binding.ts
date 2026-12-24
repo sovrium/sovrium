@@ -164,6 +164,8 @@ export interface UnboundQuery {
   readonly onChange: (e: ChangeEvent<HTMLInputElement>) => void
   /** Enter applies what was typed at once. */
   readonly onKeyDown: (e: ReactKeyboardEvent<HTMLInputElement>) => void
+  /** Take `typed` as typed and applied at once: what was typed before the box was live. */
+  readonly adopt: (typed: string) => void
 }
 
 /** A paste or a drop ends a term, as Enter does: none of them waits. */
@@ -208,5 +210,13 @@ export function useUnboundQuery(setQuery: (value: string) => void): UnboundQuery
     [dispatch, setQuery]
   )
 
-  return { value, onChange, onKeyDown }
+  const adopt = useCallback(
+    (typed: string) => {
+      setValue(typed)
+      dispatch(0, () => setQuery(typed))
+    },
+    [dispatch, setQuery]
+  )
+
+  return { value, onChange, onKeyDown, adopt }
 }

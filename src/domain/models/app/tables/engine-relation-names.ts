@@ -22,10 +22,9 @@
  *   always-created relations under its own `system` schema on PostgreSQL and
  *   its `system_` prefix on SQLite, out of the app's way. The list stays as
  *   the place such a name would go.
- * - WARNED now: a configuration using the name works on some engine today, so
- *   it is warned about in this release and refused from 0.50.0, the way a
- *   deprecated value is. A start on an engine that cannot create it is refused
- *   at once ({@link engineThatCannotCreate}).
+ * - HELD on some engine or on demand: a configuration using the name would
+ *   start on one engine and not on the other, so it is refused on every
+ *   engine when the config is read (`engine-relation-name-validation.ts`).
  *
  * Every name is lowercased and compared with the name a table is stored as,
  * the way both engines compare. Names under the `auth_` and `system_` prefixes
@@ -48,7 +47,8 @@
 export const REFUSED_ENGINE_RELATION_NAMES: ReadonlyMap<string, string> = new Map<string, string>()
 
 /**
- * The names warned now and refused from 0.50.0: every other engine relation
+ * The names held on some engine or on demand, refused on every engine when
+ * the config is read: every other engine relation
  * an app table could be stored under. Most are the indexes over the engine's
  * tables, which SQLite keeps in one namespace with the app's tables, letter
  * case ignored, and PostgreSQL keeps in its `auth` and `system` schemas, out
@@ -88,6 +88,7 @@ export const WARNED_ENGINE_RELATION_NAMES: ReadonlySet<string> = new Set([
   'ai_member_usage_user_id_idx',
   'ai_messages_conversationid_idx',
   'ai_messages_createdat_idx',
+  'ai_tool_call_records_record_idx',
   'ai_tool_calls_callerid_idx',
   'ai_tool_calls_callerrole_idx',
   'ai_tool_calls_createdat_idx',
@@ -113,7 +114,7 @@ export const WARNED_ENGINE_RELATION_NAMES: ReadonlySet<string> = new Set([
   'automation_approval_tables_requestid_position_idx',
   'automation_approval_tables_tablename_idx',
   'automation_approval_votes_requestid_userid_idx',
-  'automation_definitions_name_idx',
+  'automation_definitions_name_uidx',
   'automation_delayed_steps_resumeat_idx',
   'automation_digest_buckets_automation_key_idx',
   'automation_digest_buckets_status_idx',
@@ -127,6 +128,7 @@ export const WARNED_ENGINE_RELATION_NAMES: ReadonlySet<string> = new Set([
   'automation_runs_automationid_createdat_idx',
   'automation_runs_automationid_failurekey_idx',
   'automation_runs_automationid_idx',
+  'automation_runs_automationid_status_idx',
   'automation_runs_createdat_idx',
   'automation_runs_status_createdat_idx',
   'automation_runs_status_idx',
@@ -215,6 +217,8 @@ export const WARNED_ENGINE_RELATION_NAMES: ReadonlySet<string> = new Set([
   'phonecodesend_kind_createdat_idx',
   'phonecodesend_subjecthash_idx',
   'read_state_user_record_unique',
+  'record_comment_attachments_comment_idx',
+  'record_comment_attachments_user_idx',
   'record_comments_deleted_at_idx',
   'record_comments_guest_email_status_idx',
   'record_comments_parentid_idx',
@@ -290,7 +294,7 @@ export const refusedEngineRelationOf = (stored: string): string | undefined =>
   REFUSED_ENGINE_RELATION_NAMES.get(stored.toLowerCase())
 
 /**
- * Whether `stored` is warned about now and refused from 0.50.0: one of
+ * Whether `stored` is held by the engine on some engine or on demand: one of
  * {@link WARNED_ENGINE_RELATION_NAMES}, or a name under the prefix SQLite keeps
  * for its own objects.
  */
@@ -299,7 +303,7 @@ export const isWarnedEngineRelationName = (stored: string): boolean => {
   return WARNED_ENGINE_RELATION_NAMES.has(name) || name.startsWith(SQLITE_RESERVED_PREFIX)
 }
 
-/** Where the engine holds a warned name, as a warning says it. */
+/** Where the engine holds a held name, as a refusal says it. */
 export type EngineHolding = 'sqlite' | 'postgres' | 'on-demand'
 
 /** Where the engine holds `stored`, or `undefined` when it is not a warned name. */
@@ -309,14 +313,4 @@ export const engineHoldingOf = (stored: string): EngineHolding | undefined => {
   if (POSTGRES_HELD_ENGINE_RELATION_NAMES.has(name)) return 'postgres'
   if (ON_DEMAND_ENGINE_RELATION_NAMES.has(name)) return 'on-demand'
   return 'sqlite'
-}
-
-/**
- * The engine on which a relation stored under the warned name `stored` cannot
- * be created whatever the app declares, so a start there is refused at once;
- * `undefined` when none (an unwarned name, or one held only on demand).
- */
-export const engineThatCannotCreate = (stored: string): 'sqlite' | 'postgres' | undefined => {
-  const holding = engineHoldingOf(stored)
-  return holding === 'on-demand' ? undefined : holding
 }

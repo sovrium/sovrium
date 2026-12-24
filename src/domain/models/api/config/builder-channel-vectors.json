@@ -1,0 +1,1460 @@
+{
+  "$comment": "Shared test vectors of the desktop builder channel. Read by src/domain/models/api/config/builder-channel.test.ts (the engine) and by the desktop native side's contract test: both must classify every frame the same way. kind is the frame type, \"foreign\" when it decodes but carries another key than `key`, \"invalid\" when it does not decode. Change a vector only with a new product decision.",
+  "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "inbound": [
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "hello",
+        "locale": "fr",
+        "transcriptDir": "/Users/camille/Library/Application Support/Sovrium/apps/k3d9"
+      },
+      "kind": "hello",
+      "why": "the first frame"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "hello",
+        "locale": "en",
+        "transcriptDir": "C:\\Users\\camille\\AppData\\Roaming\\Sovrium\\apps\\k3d9"
+      },
+      "kind": "hello",
+      "why": "a Windows folder is absolute"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "hello",
+        "locale": "de",
+        "transcriptDir": "/Users/camille/Library/Application Support/Sovrium/apps/k3d9"
+      },
+      "kind": "invalid",
+      "why": "French and English only at launch"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "hello",
+        "locale": "en",
+        "transcriptDir": "apps/k3d9"
+      },
+      "kind": "invalid",
+      "why": "a relative transcript folder"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "provider",
+        "provider": {
+          "kind": "ollama",
+          "baseUrl": "http://127.0.0.1:11434",
+          "model": "ministral-3:8b"
+        }
+      },
+      "kind": "provider",
+      "why": "a local model on loopback"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "provider",
+        "provider": {
+          "kind": "ollama",
+          "baseUrl": "http://[::1]:11434",
+          "model": "ministral-3:8b"
+        }
+      },
+      "kind": "provider",
+      "why": "IPv6 loopback"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "provider",
+        "provider": {
+          "kind": "ollama",
+          "baseUrl": "http://localhost:11434",
+          "model": "ministral-3:8b"
+        }
+      },
+      "kind": "invalid",
+      "why": "a host name, not a loopback literal"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "provider",
+        "provider": {
+          "kind": "ollama",
+          "baseUrl": "http://192.168.1.20:11434",
+          "model": "ministral-3:8b"
+        }
+      },
+      "kind": "invalid",
+      "why": "a local model off the machine"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "provider",
+        "provider": {
+          "kind": "anthropic",
+          "model": "claude-sonnet-4-5",
+          "apiKey": "sk-ant-api03-EXAMPLEEXAMPLEEXAMPLE"
+        }
+      },
+      "kind": "provider",
+      "why": "the person's own key"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "provider",
+        "provider": {
+          "kind": "openai-compatible",
+          "model": "my-model",
+          "apiKey": "sk-local-example",
+          "baseUrl": "https://llm.example.com/v1"
+        }
+      },
+      "kind": "provider",
+      "why": "an openai-compatible address"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "provider",
+        "provider": {
+          "kind": "openai-compatible",
+          "model": "my-model",
+          "apiKey": "sk-local-example",
+          "baseUrl": "https://localhost:8443/v1"
+        }
+      },
+      "kind": "provider",
+      "why": "an https address on this computer is accepted, and its owner checked before use"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "provider",
+        "provider": {
+          "kind": "openai-compatible",
+          "model": "my-model",
+          "apiKey": "sk-local-example",
+          "baseUrl": "https://[::1]:8443/v1"
+        }
+      },
+      "kind": "provider",
+      "why": "an https IPv6 loopback address is accepted, and its owner checked before use"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "provider",
+        "provider": {
+          "kind": "openai-compatible",
+          "model": "my-model",
+          "apiKey": "sk-local-example",
+          "baseUrl": "https://0.0.0.0:8443/v1"
+        }
+      },
+      "kind": "provider",
+      "why": "an https unspecified address is accepted, and its owner checked before use"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "provider",
+        "provider": {
+          "kind": "openai-compatible",
+          "model": "my-model",
+          "apiKey": "sk-local-example",
+          "baseUrl": "http://localhost:1234/v1"
+        }
+      },
+      "kind": "provider",
+      "why": "an http name on this computer is accepted; the builder calls the loopback address the person's own server holds"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "provider",
+        "provider": {
+          "kind": "openai-compatible",
+          "model": "my-model",
+          "apiKey": "sk-local-example",
+          "baseUrl": "http://api.localhost:1234/v1"
+        }
+      },
+      "kind": "provider",
+      "why": "an http name under .localhost is accepted as localhost is"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "provider",
+        "provider": {
+          "kind": "openai-compatible",
+          "model": "my-model",
+          "apiKey": "sk-local-example",
+          "baseUrl": "http://localhost.:1234/v1"
+        }
+      },
+      "kind": "provider",
+      "why": "localhost with a trailing dot is the same name"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "provider",
+        "provider": {
+          "kind": "openai-compatible",
+          "model": "my-model",
+          "apiKey": "sk-local-example",
+          "baseUrl": "http://0.0.0.0:1234/v1"
+        }
+      },
+      "kind": "provider",
+      "why": "the http IPv4 wildcard is on this computer"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "provider",
+        "provider": {
+          "kind": "openai-compatible",
+          "model": "my-model",
+          "apiKey": "sk-local-example",
+          "baseUrl": "http://[::]:1234/v1"
+        }
+      },
+      "kind": "provider",
+      "why": "the http IPv6 wildcard is on this computer"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "provider",
+        "provider": {
+          "kind": "openai-compatible",
+          "model": "my-model",
+          "apiKey": "sk-local-example",
+          "baseUrl": "http://localhost.example.com:1234/v1"
+        }
+      },
+      "kind": "invalid",
+      "why": "a name that only begins like localhost is off the machine, and off the machine is https"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "provider",
+        "provider": {
+          "kind": "openai-compatible",
+          "model": "my-model",
+          "apiKey": "sk-local-example",
+          "baseUrl": "http://localhost/v1"
+        }
+      },
+      "kind": "invalid",
+      "why": "an http address on this computer names its port, as the loopback literals do"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "provider",
+        "provider": {
+          "kind": "openai-compatible",
+          "model": "my-model",
+          "apiKey": "sk-local-example",
+          "baseUrl": "http://127.0.0.2:1234/v1"
+        }
+      },
+      "kind": "invalid",
+      "why": "in http only 127.0.0.1 among the 127.0.0.0/8 literals"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "provider",
+        "provider": {
+          "kind": "openai-compatible",
+          "model": "my-model",
+          "apiKey": "sk-local-example",
+          "baseUrl": "https://localhost.:8443/v1"
+        }
+      },
+      "kind": "provider",
+      "why": "in https too, localhost with one trailing dot is the same name"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "provider",
+        "provider": {
+          "kind": "openai-compatible",
+          "model": "my-model",
+          "apiKey": "sk-local-example",
+          "baseUrl": "https://localhost..:8443/v1"
+        }
+      },
+      "kind": "invalid",
+      "why": "a host with an empty label is not an address: two trailing dots"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "provider",
+        "provider": {
+          "kind": "openai-compatible",
+          "model": "my-model",
+          "apiKey": "sk-local-example",
+          "baseUrl": "http://localhost..:1234/v1"
+        }
+      },
+      "kind": "invalid",
+      "why": "a host with an empty label is not an address, in http too"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "provider",
+        "provider": {
+          "kind": "openai-compatible",
+          "model": "my-model",
+          "apiKey": "sk-local-example",
+          "baseUrl": "https://a..localhost:8443/v1"
+        }
+      },
+      "kind": "invalid",
+      "why": "a host with an empty label is not an address: two dots in a row"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "provider",
+        "provider": {
+          "kind": "openai-compatible",
+          "model": "my-model",
+          "apiKey": "sk-local-example",
+          "baseUrl": "http://a..localhost:1234/v1"
+        }
+      },
+      "kind": "invalid",
+      "why": "two dots in a row in an http name on this computer"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "provider",
+        "provider": {
+          "kind": "openai-compatible",
+          "model": "my-model",
+          "apiKey": "sk-local-example",
+          "baseUrl": "https://.localhost:8443/v1"
+        }
+      },
+      "kind": "invalid",
+      "why": "a host with an empty label is not an address: a leading dot"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "provider",
+        "provider": {
+          "kind": "openai-compatible",
+          "model": "my-model",
+          "apiKey": "sk-local-example",
+          "baseUrl": "http://.localhost:1234/v1"
+        }
+      },
+      "kind": "invalid",
+      "why": "a leading dot in an http name on this computer"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "provider",
+        "provider": {
+          "kind": "openai-compatible",
+          "model": "my-model",
+          "apiKey": "sk-local-example",
+          "baseUrl": "https://..:8443/v1"
+        }
+      },
+      "kind": "invalid",
+      "why": "a host of empty labels only is not an address"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "provider",
+        "provider": {
+          "kind": "anthropic",
+          "model": "claude-sonnet-4-5"
+        }
+      },
+      "kind": "invalid",
+      "why": "a key provider without its key"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "provider",
+        "provider": {
+          "kind": "openai",
+          "model": "gpt-5-mini",
+          "apiKey": "sk-proj-EXAMPLEEXAMPLE",
+          "baseUrl": "https://llm.example.com/v1"
+        }
+      },
+      "kind": "invalid",
+      "why": "a first-party key is never pointed at another address"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "provider",
+        "provider": {
+          "kind": "openai-compatible",
+          "model": "my-model",
+          "apiKey": "sk-local-example"
+        }
+      },
+      "kind": "invalid",
+      "why": "an openai-compatible key needs its address"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "provider",
+        "provider": {
+          "kind": "openai-compatible",
+          "model": "my-model",
+          "apiKey": "sk-local-example",
+          "baseUrl": "http://llm.example.com/v1"
+        }
+      },
+      "kind": "invalid",
+      "why": "an address off the machine is https"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "provider",
+        "provider": {
+          "kind": "sovrium-cloud",
+          "model": "default"
+        }
+      },
+      "kind": "invalid",
+      "why": "Sovrium Cloud AI is not a provider value yet"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "provider",
+        "provider": null
+      },
+      "kind": "provider",
+      "why": "no AI may be used: the kept choice cannot be handed over yet"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "provider"
+      },
+      "kind": "invalid",
+      "why": "a provider frame names a provider or null, never nothing"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "message",
+        "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "text": "Add a due date to invoices"
+      },
+      "kind": "message",
+      "why": "a request"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "message",
+        "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "text": "Next 30 days",
+        "inReplyTo": "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d"
+      },
+      "kind": "message",
+      "why": "a chosen answer"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "message",
+        "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "text": ""
+      },
+      "kind": "invalid",
+      "why": "an empty message"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "message",
+        "id": "3F1C2B4A-5D6E-4F70-8A9B-0C1D2E3F4A5B",
+        "text": "Add a due date"
+      },
+      "kind": "invalid",
+      "why": "ids are lower-case"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "stop",
+        "turnId": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b"
+      },
+      "kind": "stop",
+      "why": "stop a request"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "finish",
+        "turnId": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b"
+      },
+      "kind": "finish",
+      "why": "finish a stopped request"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "consent",
+        "planId": "c1d2e3f4-a5b6-4c7d-8e9f-a0b1c2d3e4f5",
+        "planHash": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+        "token": "5e884898da28047151d0e56f8dc6292773603d0d6aabbdd62a11ef721d1542d8"
+      },
+      "kind": "consent",
+      "why": "a click, minted into a token"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "consent",
+        "planId": "c1d2e3f4-a5b6-4c7d-8e9f-a0b1c2d3e4f5",
+        "planHash": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+      },
+      "kind": "invalid",
+      "why": "consent without a token"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "consent",
+        "planId": "c1d2e3f4-a5b6-4c7d-8e9f-a0b1c2d3e4f5",
+        "planHash": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+        "token": "yes"
+      },
+      "kind": "invalid",
+      "why": "a token that is not 64 hex"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "decline",
+        "planId": "c1d2e3f4-a5b6-4c7d-8e9f-a0b1c2d3e4f5"
+      },
+      "kind": "decline",
+      "why": "the person said no"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "undo",
+        "changeId": "e5f6a7b8-c9d0-4e1f-9a2b-3c4d5e6f7a8b"
+      },
+      "kind": "undo",
+      "why": "undo from a card"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "restore",
+        "checkpointId": "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e"
+      },
+      "kind": "restore",
+      "why": "go back to a checkpoint"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "read",
+        "id": "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d",
+        "what": "context"
+      },
+      "kind": "read",
+      "why": "the Context tab"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "read",
+        "id": "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d",
+        "what": "conversation"
+      },
+      "kind": "read",
+      "why": "the app's previous conversation, when its window opens again"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "read",
+        "id": "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d",
+        "what": "settings"
+      },
+      "kind": "invalid",
+      "why": "only history, context and the conversation are read"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "check",
+        "id": "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e"
+      },
+      "kind": "check",
+      "why": "check a provider before keeping it"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "check"
+      },
+      "kind": "invalid",
+      "why": "a check without its id"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "rename",
+        "id": "5d6e7f80-1a2b-4c3d-8e4f-5a6b7c8d9e0f",
+        "name": "Atelier Lune & Fils"
+      },
+      "kind": "rename",
+      "why": "rename the app by hand, the name trimmed"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "rename",
+        "id": "5d6e7f80-1a2b-4c3d-8e4f-5a6b7c8d9e0f",
+        "name": "   "
+      },
+      "kind": "rename",
+      "why": "a blank name still crosses, so the builder answers why it is refused"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "rename",
+        "id": "5d6e7f80-1a2b-4c3d-8e4f-5a6b7c8d9e0f",
+        "name": ""
+      },
+      "kind": "invalid",
+      "why": "an empty rename is no rename"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "rename",
+        "id": "5d6e7f80-1a2b-4c3d-8e4f-5a6b7c8d9e0f",
+        "name": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      },
+      "kind": "invalid",
+      "why": "a name past 1,000 characters never crosses"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "rename",
+        "name": "Atelier Lune"
+      },
+      "kind": "invalid",
+      "why": "a rename without its id"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "type": "message",
+        "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "text": "Add a due date to invoices"
+      },
+      "kind": "foreign",
+      "why": "another key: never acted on"
+    },
+    {
+      "frame": {
+        "v": 2,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "stop",
+        "turnId": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b"
+      },
+      "kind": "invalid",
+      "why": "another version"
+    },
+    {
+      "frame": {
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "stop",
+        "turnId": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b"
+      },
+      "kind": "invalid",
+      "why": "no version"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "shutdown"
+      },
+      "kind": "invalid",
+      "why": "an unknown type"
+    }
+  ],
+  "outbound": [
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "ready",
+        "app": {
+          "name": "Atelier Lune",
+          "logo": {
+            "mediaType": "image/png",
+            "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+          }
+        },
+        "locale": "fr",
+        "provider": {
+          "kind": "ollama",
+          "model": "ministral-3:8b"
+        },
+        "endpoint": {
+          "version": "0.40.24"
+        }
+      },
+      "kind": "ready",
+      "why": "name, logo, provider and endpoint"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "ready",
+        "app": {
+          "name": "Boulangerie Martin",
+          "logo": null
+        },
+        "locale": "en",
+        "provider": null,
+        "endpoint": null
+      },
+      "kind": "ready",
+      "why": "no logo: the window shows Sovrium's"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "ready",
+        "app": {
+          "name": "Garage Dupont",
+          "logo": {
+            "mediaType": "image/gif",
+            "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+          }
+        },
+        "locale": "en",
+        "provider": null,
+        "endpoint": null
+      },
+      "kind": "invalid",
+      "why": "a media type outside the list"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "plan",
+        "turnId": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "text": "I will add a due date to each invoice."
+      },
+      "kind": "plan",
+      "why": "the plan in plain words"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "content",
+        "turnId": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "text": "Done: invoices now have a due date."
+      },
+      "kind": "content",
+      "why": "the assistant speaks"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "question",
+        "turnId": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "questionId": "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d",
+        "text": "When is an invoice due?",
+        "choices": ["On receipt", "Next 30 days", "End of month"]
+      },
+      "kind": "question",
+      "why": "a question with chips"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "question",
+        "turnId": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "questionId": "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d",
+        "text": "What should this page be called?",
+        "choices": []
+      },
+      "kind": "question",
+      "why": "a free answer"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "question",
+        "turnId": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "questionId": "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d",
+        "text": "Which one?",
+        "choices": ["a", "b", "c", "d", "e", "f", "g"]
+      },
+      "kind": "invalid",
+      "why": "more than six choices"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "confirm",
+        "turnId": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "planId": "c1d2e3f4-a5b6-4c7d-8e9f-a0b1c2d3e4f5",
+        "planHash": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+        "kind": "open-to-anyone",
+        "text": "Anyone with the link will see your 212 clients.",
+        "losses": [
+          {
+            "what": "clients shown to anyone",
+            "count": 212
+          }
+        ],
+        "expiresAt": "2026-12-19T10:05:00Z"
+      },
+      "kind": "confirm",
+      "why": "opening records to anyone asks first"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "confirm",
+        "turnId": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "planId": "c1d2e3f4-a5b6-4c7d-8e9f-a0b1c2d3e4f5",
+        "planHash": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+        "kind": "open-to-anyone",
+        "text": "Anyone, signed in or not, could see an unknown number of clients. Allow it?",
+        "losses": [
+          {
+            "what": "clients",
+            "count": null
+          }
+        ],
+        "expiresAt": "2026-12-19T10:05:00Z"
+      },
+      "kind": "confirm",
+      "why": "records that could not be counted still ask, about an unknown number"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "confirm",
+        "planId": "c1d2e3f4-a5b6-4c7d-8e9f-a0b1c2d3e4f5",
+        "planHash": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+        "kind": "restore",
+        "text": "Going back removes 3 invoices added since.",
+        "losses": [
+          {
+            "what": "invoices added since",
+            "count": 3
+          }
+        ],
+        "expiresAt": "2026-12-19T10:05:00.000Z"
+      },
+      "kind": "confirm",
+      "why": "a restore outside a request"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "confirm",
+        "planId": "c1d2e3f4-a5b6-4c7d-8e9f-a0b1c2d3e4f5",
+        "planHash": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+        "kind": "restore",
+        "text": "Go back to how your app was before this change? Nothing you added since will be lost.",
+        "losses": [],
+        "expiresAt": "2026-12-19T10:05:00Z"
+      },
+      "kind": "confirm",
+      "why": "a restore with nothing to lose counts no loss"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "confirm",
+        "turnId": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "planId": "c1d2e3f4-a5b6-4c7d-8e9f-a0b1c2d3e4f5",
+        "planHash": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+        "kind": "send-outside",
+        "text": "This automation would email details of your records to an address outside your app, each time it runs. It starts only once you say yes.",
+        "losses": [
+          {
+            "what": "Invoices sent to compta@cabinet-morel.fr",
+            "count": 2
+          }
+        ],
+        "expiresAt": "2026-12-19T10:05:00Z"
+      },
+      "kind": "confirm",
+      "why": "an automation emailing records outside the app asks first"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "confirm",
+        "turnId": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "planId": "c1d2e3f4-a5b6-4c7d-8e9f-a0b1c2d3e4f5",
+        "planHash": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+        "kind": "send-outside",
+        "text": "This automation would email details of your records to an address outside your app, each time it runs. It starts only once you say yes.",
+        "losses": [],
+        "expiresAt": "2026-12-19T10:05:00Z"
+      },
+      "kind": "invalid",
+      "why": "a send-outside card that counts no send"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "confirm",
+        "planId": "c1d2e3f4-a5b6-4c7d-8e9f-a0b1c2d3e4f5",
+        "planHash": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+        "kind": "data-loss",
+        "text": "This removes phone numbers.",
+        "losses": [],
+        "expiresAt": "2026-12-19T10:05:00Z"
+      },
+      "kind": "invalid",
+      "why": "a card that counts nothing"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "confirm",
+        "planId": "c1d2e3f4-a5b6-4c7d-8e9f-a0b1c2d3e4f5",
+        "planHash": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+        "kind": "data-loss",
+        "text": "This removes 212 phone numbers.",
+        "losses": [
+          {
+            "what": "phone numbers",
+            "count": 212
+          }
+        ],
+        "expiresAt": "2026-12-19T10:05:00+01:00"
+      },
+      "kind": "invalid",
+      "why": "expiry not in UTC"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "progress",
+        "turnId": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "steps": [
+          {
+            "text": "Added a due date to invoices",
+            "state": "done"
+          },
+          {
+            "text": "Showing it on the invoice list",
+            "state": "doing"
+          }
+        ]
+      },
+      "kind": "progress",
+      "why": "steps in business words"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "change",
+        "turnId": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "changeId": "e5f6a7b8-c9d0-4e1f-9a2b-3c4d5e6f7a8b",
+        "text": "Invoices now have a due date.",
+        "show": {
+          "path": "/invoices"
+        },
+        "touchedData": false,
+        "undoable": true
+      },
+      "kind": "change",
+      "why": "a change with Show me"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "change",
+        "turnId": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "changeId": "e5f6a7b8-c9d0-4e1f-9a2b-3c4d5e6f7a8b",
+        "text": "Only managers can now see salaries.",
+        "touchedData": false,
+        "undoable": true
+      },
+      "kind": "change",
+      "why": "a change seen on no page"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "change",
+        "turnId": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "changeId": "e5f6a7b8-c9d0-4e1f-9a2b-3c4d5e6f7a8b",
+        "text": "Invoices now have a due date.",
+        "show": {
+          "path": "http://127.0.0.1:4000/invoices"
+        },
+        "touchedData": false,
+        "undoable": true
+      },
+      "kind": "invalid",
+      "why": "Show me is a path, never an address"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "stopped",
+        "turnId": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "done": ["Invoices now have a due date."],
+        "notDone": ["Show the due date on the invoice list"]
+      },
+      "kind": "stopped",
+      "why": "a stop keeps and lists"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "stopped",
+        "turnId": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "checkpointId": "c1d2e3f4-a5b6-4c7d-8e9f-a0b1c2d3e4f5",
+        "done": ["Invoices now have a due date."],
+        "notDone": ["Show the due date on the invoice list"]
+      },
+      "kind": "stopped",
+      "why": "a stop names the checkpoint Go back returns to"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "done",
+        "turnId": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b"
+      },
+      "kind": "done",
+      "why": "the request is over"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "error",
+        "turnId": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "code": "provider-unreachable",
+        "text": "The AI on this computer is not answering. Check that Ollama is running, then try again."
+      },
+      "kind": "error",
+      "why": "an unreachable provider is said, never rerouted"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "error",
+        "code": "switched-provider",
+        "text": "Using another AI."
+      },
+      "kind": "invalid",
+      "why": "there is no reroute to report"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "history",
+        "id": "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d",
+        "entries": [
+          {
+            "id": "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e",
+            "at": "2026-12-19T09:00:00Z",
+            "text": "Before removing sample data",
+            "kind": "checkpoint",
+            "touchedData": false,
+            "canGoBack": true
+          }
+        ]
+      },
+      "kind": "history",
+      "why": "the History tab"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "conversation",
+        "id": "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d",
+        "entries": [
+          {
+            "at": "2026-12-18T17:02:11.204Z",
+            "kind": "message",
+            "text": "Garde la liste des producteurs chez qui j'achète"
+          },
+          {
+            "at": "2026-12-18T17:02:14Z",
+            "kind": "change",
+            "text": "Producteurs ajoutés. Tu le verras au prochain démarrage de l’app."
+          },
+          {
+            "at": "2026-12-18T17:02:15Z",
+            "kind": "answer",
+            "text": "Tu peux maintenant suivre tes producteurs."
+          }
+        ]
+      },
+      "kind": "conversation",
+      "why": "the app's previous conversation, oldest first"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "conversation",
+        "id": "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d",
+        "entries": []
+      },
+      "kind": "conversation",
+      "why": "an app with no conversation yet"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "conversation",
+        "id": "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d",
+        "entries": [
+          {
+            "at": "2026-12-18T17:02:11Z",
+            "kind": "message",
+            "text": "Garde la liste des producteurs chez qui j'achète"
+          },
+          {
+            "at": "2026-12-18T17:02:14Z",
+            "kind": "change",
+            "text": "Producteurs ajoutés.",
+            "show": { "path": "/producteurs" },
+            "checkpointId": "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e"
+          },
+          {
+            "at": "2026-12-18T17:05:40Z",
+            "kind": "change",
+            "text": "Les commandes ont une date de livraison.",
+            "show": { "path": "/commandes" }
+          }
+        ]
+      },
+      "kind": "conversation",
+      "why": "a replayed change card names its page, and its checkpoint while it is kept"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "conversation",
+        "id": "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d",
+        "entries": [
+          {
+            "at": "2026-12-18T17:02:12Z",
+            "kind": "call",
+            "text": "sovrium_add_entities"
+          }
+        ]
+      },
+      "kind": "invalid",
+      "why": "a call to an operation is never an entry"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "conversation",
+        "id": "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d",
+        "entries": [
+          {
+            "kind": "message",
+            "text": "Bonjour"
+          }
+        ]
+      },
+      "kind": "invalid",
+      "why": "an entry carries its time"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "context",
+        "id": "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d",
+        "terms": [
+          {
+            "term": "Devis",
+            "meaning": "A quote sent to a client before the work starts.",
+            "learnedAt": "2026-12-18T14:30:00Z"
+          }
+        ],
+        "rules": [
+          {
+            "text": "A quote expires after 30 days.",
+            "learnedAt": "2026-12-18T14:31:00Z"
+          }
+        ]
+      },
+      "kind": "context",
+      "why": "the Context tab"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "context",
+        "id": "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e",
+        "terms": [
+          {
+            "term": "Job",
+            "meaning": "Your word for Bookings. Not: gig."
+          }
+        ],
+        "rules": []
+      },
+      "kind": "context",
+      "why": "a word written before the app kept its history has no date"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "checked",
+        "id": "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e",
+        "ok": true
+      },
+      "kind": "checked",
+      "why": "a provider that may be kept"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "checked",
+        "id": "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e",
+        "ok": false,
+        "code": "provider-refused-key",
+        "text": "The AI refused your key. Check it, then try again."
+      },
+      "kind": "checked",
+      "why": "a refused key is said, nothing kept"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "checked",
+        "id": "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e",
+        "ok": false,
+        "code": "internal",
+        "text": "Something went wrong."
+      },
+      "kind": "invalid",
+      "why": "a check answers only what the person can act on"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "checked",
+        "id": "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e",
+        "ok": false
+      },
+      "kind": "invalid",
+      "why": "a refused check says why"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "renamed",
+        "id": "5d6e7f80-1a2b-4c3d-8e4f-5a6b7c8d9e0f",
+        "ok": true
+      },
+      "kind": "renamed",
+      "why": "a rename written; ready follows with the new name"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "renamed",
+        "id": "5d6e7f80-1a2b-4c3d-8e4f-5a6b7c8d9e0f",
+        "ok": false,
+        "code": "invalid-name",
+        "text": "A name can be at most 100 characters long."
+      },
+      "kind": "renamed",
+      "why": "a refused name is said, the file unchanged"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "renamed",
+        "id": "5d6e7f80-1a2b-4c3d-8e4f-5a6b7c8d9e0f",
+        "ok": false,
+        "code": "busy",
+        "text": "Wait."
+      },
+      "kind": "invalid",
+      "why": "a rename answers only the codes it declares"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "renamed",
+        "id": "5d6e7f80-1a2b-4c3d-8e4f-5a6b7c8d9e0f",
+        "ok": false
+      },
+      "kind": "invalid",
+      "why": "a refused rename says why"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "type": "content",
+        "turnId": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "text": "Done."
+      },
+      "kind": "foreign",
+      "why": "another key: logged as text, never shown"
+    },
+    {
+      "frame": {
+        "v": 1,
+        "k": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "type": "tool_call",
+        "turnId": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+        "name": "add_field"
+      },
+      "kind": "invalid",
+      "why": "the person sees no machinery"
+    }
+  ]
+}

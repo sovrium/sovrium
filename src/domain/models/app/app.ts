@@ -49,6 +49,8 @@ import { DisplayNameSchema } from './display-name'
 import { EnvVarsSchema } from './env'
 import { FormsSchema } from './forms'
 import { validateAllFormsReferences } from './forms/forms-validation'
+import { GlossarySchema } from './glossary'
+import { validateGlossaryReferences } from './glossary/glossary-validation'
 import { InstallSchema } from './install'
 import { LanguagesSchema } from './languages'
 import { LinksSchema } from './links'
@@ -61,6 +63,7 @@ import { PaletteSchema } from './palette'
 import { PostgresSchema } from './postgres'
 import { ReadModelsSchema } from './read-models'
 import { RedirectsSchema } from './redirects'
+import { SharedFoldersSchema } from './shared-folders'
 import { SignaturesSchema } from './signatures'
 import { SystemSourceCatalogSchema } from './system-sources'
 import { TablesSchema } from './tables'
@@ -228,6 +231,16 @@ export const AppSchema = Schema.Struct({
   assets: Schema.optional(AssetsSchema),
 
   /**
+   * Folders outside the app that it may read (optional): a brand kit or shared
+   * config used by several apps of one repository. Written in the root config
+   * file itself, never through a `$ref`. A `$ref` may point into a listed
+   * folder, and a listed folder's `public/` is served after the app's own;
+   * every other file outside the app is refused. A bundle inlines what the
+   * folders contribute and does not carry this key.
+   */
+  sharedFolders: Schema.optional(SharedFoldersSchema),
+
+  /**
    * Standalone forms (optional).
    *
    * Top-level form definitions addressable by name. Forms can be rendered as
@@ -310,6 +323,16 @@ export const AppSchema = Schema.Struct({
    * console paints them as a link a reader follows.
    */
   decisions: Schema.optional(DecisionsSchema),
+
+  /**
+   * The business's own words (optional).
+   *
+   * What the business calls things, what each word means, what in the app it
+   * names (a table, a field of it, a page or a role, by stored name) and the
+   * words it does not use. AI assistants answer in these words and find things
+   * by them; nothing the app shows or does changes.
+   */
+  glossary: Schema.optional(GlossarySchema),
 
   /**
    * Named storage buckets (optional).
@@ -457,7 +480,15 @@ export const AppSchema = Schema.Struct({
       return needsAuth === true ? validateAllAgentApprovalRules(app) : needsAuth
     })
   ),
-  Schema.check(Schema.makeFilter(validateAppDeclarations))
+  // The glossary last: each refused word is reported at its own path under `glossary`.
+  Schema.check(
+    Schema.makeFilter((app) => {
+      const declared = validateAppDeclarations(app)
+      if (declared !== true) return declared
+      const glossaryIssues = validateGlossaryReferences(app)
+      return glossaryIssues.length === 0 ? true : glossaryIssues
+    })
+  )
 )
 
 /**

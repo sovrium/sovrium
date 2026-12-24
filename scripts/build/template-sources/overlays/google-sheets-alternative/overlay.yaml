@@ -1,0 +1,23 @@
+# The self-hosted alternative to a shared spreadsheet: an expenses sheet you type
+# into, a budgets sheet that adds up the spend, free-form workbooks of cells
+# and formulas, and a summary that is the monthly report, built on the shared
+# tables-base archetype.
+archetype: tables-base
+name: 'Google Sheets alternative'
+description: 'Harbourline Studio: an expense sheet, budgets, workbooks and a monthly report.'
+category: tables
+topics: ['sovrium', 'template', 'self-hosted', 'tables', 'spreadsheet', 'expenses']
+importFrom: [google-sheets]
+replaces: [expenses]
+formerly: [google-sheets]
+jobs:
+  need: keep-track
+  en:
+    name: 'Expenses and budgets'
+    does: 'Note each expense and see where each budget stands.'
+  fr:
+    name: 'Dépenses et budgets'
+    does: 'Note chaque dépense et vois où en est chaque budget.'
+substitutions:
+  'Tables Base App': 'Harbourline Studio'
+  'tables-base-app': 'harbourline'

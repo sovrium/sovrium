@@ -32,6 +32,8 @@ import {
 import { buildGuestSession, buildSystemSession } from '../../build-guest-session'
 import { CALLER_REFUSAL, runLinkReader, runReadAccess, type RunReadAccess } from './caller-gate'
 import { declaredFieldNames } from './filter-shape'
+import { errorMessageOf } from './filters'
+import { linksReadForRun } from './link-conditions'
 import type { RunReadScope } from '../run-read-admission'
 import type { ActionOutcome, AutomationContext } from '../shared'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
@@ -79,6 +81,43 @@ export const scopedListFilter = (
   if (access.scope.clause === 'nothing') return 'nothing'
   return { and: [...(queryFilter?.and ?? []), access.scope.clause] }
 }
+
+/**
+ * The filter a set-shaped read (`record.list`, `record.aggregate`) runs with:
+ * its links read for the run (`link-conditions.ts`), then the caller's
+ * row-level rule ({@link scopedListFilter}); or the outcome refusing a
+ * condition that cannot be judged, before any row is read.
+ */
+export const filterForRun = (input: {
+  /** The operator name used in a refusal message, e.g. `record.list`. */
+  readonly operator: string
+  readonly app: App
+  readonly automation: AutomationContext
+  readonly tableName: string
+  readonly queryFilter: QueryFilter | undefined
+  readonly access: RunReadAccess
+}): Effect.Effect<
+  | { readonly resolved: true; readonly filter: QueryFilter | undefined | 'nothing' }
+  | { readonly resolved: false; readonly outcome: ActionOutcome },
+  never,
+  AuthRepository | TableRepository | DataSourceRepository
+> =>
+  Effect.gen(function* () {
+    const { operator, app, automation, tableName, queryFilter, access } = input
+    if (queryFilter === undefined) {
+      return { resolved: true, filter: scopedListFilter(undefined, access) } as const
+    }
+    const linked = yield* Effect.result(
+      linksReadForRun({ app, automation, tableName, filter: queryFilter, use: 'reads' })
+    )
+    if (linked._tag === 'Success') {
+      return { resolved: true, filter: scopedListFilter(linked.success, access) } as const
+    }
+    const error = `${operator} could not resolve its filter: ${errorMessageOf(linked.failure)}`
+    return { resolved: false, outcome: { status: 'failure', error } } as const
+  }).pipe(
+    Effect.withSpan('automations.filter-for-run', { attributes: { 'table.name': input.tableName } })
+  )
 
 /** The columns a run's list selects, or `undefined` for the whole row (see {@link listForRun}). */
 const projectionForRun = (

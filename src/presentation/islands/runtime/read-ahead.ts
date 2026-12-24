@@ -35,16 +35,20 @@ const readAheadAt = new Map<string, number>()
  * turn never draws rows from before the write. A failure is dropped silently:
  * the turn reads the page as usual.
  *
- * `queryFn` is handed {@link READ_AHEAD_HEADERS} to send with its request. Only
- * this read carries them: a turn served from the answer sends nothing, and a
- * turn after the answer was dropped reads through the element's own query,
- * unmarked.
+ * `queryFn` is handed {@link READ_AHEAD_HEADERS} to send with its request, and
+ * the query's `signal`, which only a cancel of the read ahead itself aborts (a
+ * write dropping it): no interaction replaces a read ahead. Only this read
+ * carries the headers: a turn served from the answer sends nothing, and a turn
+ * after the answer was dropped reads through the element's own query, unmarked.
  */
 export function readAhead<TQueryFnData>(
   client: QueryClient,
   options: {
     readonly queryKey: readonly unknown[]
-    readonly queryFn: (headers: Readonly<Record<string, string>>) => Promise<TQueryFnData>
+    readonly queryFn: (context: {
+      readonly headers: Readonly<Record<string, string>>
+      readonly signal: AbortSignal
+    }) => Promise<TQueryFnData>
     readonly meta: PlannedReads
   }
 ): void {
@@ -55,7 +59,7 @@ export function readAhead<TQueryFnData>(
   readAheadAt.set(hashKey(options.queryKey), now)
   void client.prefetchQuery<TQueryFnData>({
     queryKey: options.queryKey,
-    queryFn: () => options.queryFn(READ_AHEAD_HEADERS),
+    queryFn: ({ signal }) => options.queryFn({ headers: READ_AHEAD_HEADERS, signal }),
     meta: { ...options.meta, ahead: true },
     staleTime: READ_AHEAD_FRESH_MS,
     retry: false,

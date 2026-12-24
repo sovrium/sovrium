@@ -28,8 +28,10 @@ import { applyRecordLocks, withHeldLabels } from './crud-form-record-locks'
 import { readFormSections, renderSectionedFields } from './crud-form-sections'
 import { renderSkeletonField, renderUpdateSkeletonField } from './crud-form-skeleton'
 import { withWriteOnlyControls, writeOnlyNamesOf } from './crud-form-write-only'
+import { crudFormParts } from './island-form-parts'
 import type { ElementProps } from '../html-element-renderer'
 import type {
+  AutomationFormAction,
   CrudFieldOverride,
   CrudFormAction,
   CrudFormRenderContext,
@@ -92,16 +94,21 @@ function formUiStrings(
  * The author's `id`, `data-testid` and `className` belong to the `<form>` a
  * reader fills in, not the island host around it: the island draws them on its
  * own form, so a host carrying them too would give one page two elements per
- * name. The `className` is merged over the form's layout classes.
+ * name. The `className` is merged over the form's layout classes, or is
+ * already inside the form's finished `body` part when the app declares one.
  */
-function formNames(props: ElementProps): {
+function formNames(
+  props: ElementProps,
+  body?: string
+): {
   readonly id?: string
   readonly 'data-testid'?: string
   readonly className: string
 } {
   const { id, 'data-testid': testId, className } = props
   return {
-    className: resolveClasses(computeFormLayoutClasses(), undefined, authorClass(className)),
+    className:
+      body ?? resolveClasses(computeFormLayoutClasses(), undefined, authorClass(className)),
     ...(typeof id === 'string' && { id }),
     ...(typeof testId === 'string' && { 'data-testid': testId }),
   }
@@ -215,7 +222,11 @@ export function renderCrudUpdateForm(
   const locked = isReadOnly
     ? rawFields.map((f) => ({ ...f, disabled: true }))
     : applyRecordLocks(rawFields, record)
-  const fields = withHeldLabels(locked, props._heldLabels)
+  const { fields, formParts } = crudFormParts(
+    withHeldLabels(locked, props._heldLabels),
+    context.designStyles,
+    authorClass(restProps['className'])
+  )
   const recordId = String(record['id'] ?? '')
   const layout = readLayout(component)
   const sections = readFormSections(component, (text) => localize(text, context))
@@ -240,6 +251,7 @@ export function renderCrudUpdateForm(
     // refusal beside the field it names, where a native post could only answer
     // with the refusal itself.
     submitInPlace: (table?.rules ?? []).length > 0,
+    ...(formParts === undefined ? {} : { formParts }),
   })
   const formAction = buildUpdateFormAction(action.table, recordId)
 
@@ -251,7 +263,7 @@ export function renderCrudUpdateForm(
     >
       <form
         aria-label={formName}
-        {...formNames(restProps)}
+        {...formNames(restProps, formParts?.body)}
         method="POST"
         action={formAction}
         data-action-type="crud"
@@ -280,21 +292,6 @@ export function renderCrudUpdateForm(
 // ---------------------------------------------------------------------------
 // Automation form
 // ---------------------------------------------------------------------------
-
-export type AutomationFormAction = {
-  readonly type: string
-  readonly name: string
-  readonly inputData?: Record<string, unknown>
-  readonly await?: boolean
-  readonly onSuccess?: {
-    readonly navigate?: string
-    readonly toast?: {
-      readonly message: string
-      readonly variant?: string
-      readonly duration?: number
-    }
-  }
-}
 
 export function renderAutomationForm(
   props: ElementProps,
@@ -327,6 +324,8 @@ export function renderAutomationForm(
     fields,
     redirectUrl: action.onSuccess?.navigate,
     successToast: action.onSuccess?.toast,
+    errorToast: action.onError?.toast,
+    pendingLabel: action.pendingLabel,
     buttonLabel: submitBtn.label,
     variant: submitBtn.variant,
     testId: props['data-testid'],

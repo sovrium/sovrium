@@ -20,6 +20,7 @@ import reindexBody from '@/cli/commands/reindex.docs.md' with { type: 'file' }
 import storageBody from '@/cli/commands/storage.docs.md' with { type: 'file' }
 import translationsBody from '@/cli/commands/translations.docs.md' with { type: 'file' }
 import usageBody from '@/cli/commands/usage.docs.md' with { type: 'file' }
+import { cliShipDetailArticles } from './cli-api-operate-detail'
 import { defineArticle, defineSection } from './define'
 import type { DocArticle } from './define'
 
@@ -78,12 +79,8 @@ export const operateCliArticles: readonly DocArticle[] = [
     keywords: [
       'sovrium admin create',
       'sovrium admin reset-password',
-      'sovrium secret generate',
-      'sovrium secret adopt',
-      'sovrium update',
-      'SOVRIUM_INSTALL_METHOD',
-      'AUTH_SECRET',
-      'SOVRIUM_ENCRYPTION_KEY',
+      'first admin',
+      'forgotten password',
     ],
     order: 1430,
     sidebarLabel: 'Admin & Maintenance',
@@ -296,7 +293,7 @@ export const cliShip = defineSection({
       sidebarLabel: 'Deploy',
       body: deployBody,
       documents: [],
-      stories: ['US-CLI-COMMANDS-DEPLOY', 'US-CLI-COMMANDS-SEED-REMOTE'],
+      stories: ['US-CLI-COMMANDS-DEPLOY'],
     }),
     defineArticle({
       slug: 'deploy-ci',
@@ -330,6 +327,7 @@ export const cliShip = defineSection({
         'sovrium env push',
         'sovrium env list',
         'sovrium env unset',
+        'sovrium env declared',
         'environment variables',
         'secrets',
         '--overwrite',
@@ -366,5 +364,6 @@ export const cliShip = defineSection({
       documents: [],
       stories: ['US-CLI-COMMANDS-PREVIEW'],
     }),
+    ...cliShipDetailArticles,
   ],
 })

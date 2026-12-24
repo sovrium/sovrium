@@ -6,7 +6,7 @@
  */
 
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
-import { getConnInfo } from 'hono/bun'
+import { getConnInfo } from '@hono/bun'
 import { relayedRequestHeaderNames } from '@/domain/kernel/url/client-ip'
 import { toSafeRedirectPath } from '@/domain/kernel/url/redirect-safety'
 import { redactSecretPath } from '@/domain/kernel/url/secret-path-redaction'

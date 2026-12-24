@@ -14,10 +14,12 @@ import { isBatchableReadPath } from '@/domain/models/api/tables/batch-read-paths
 import { BATCH_READS_MAX_ENTRIES } from '@/domain/models/api/tables/batch-reads'
 import { readOfKey } from '@/domain/models/api/tables/read-key'
 import {
+  PAGE_DATA_PLAN_WIDTH,
   answersUnderCeiling,
   type PlannedAnswer,
 } from '@/domain/models/app/pages/data-plan/planned-reads-service'
 import { isReadModelEndpoint } from '@/domain/models/app/pages/data-plan/read-model-read-service'
+import { DEFAULT_PAGE_READ_WAIT_MS } from '@/domain/models/process-env/page-read-wait'
 import { logError } from '@/infrastructure/logging'
 import type { PlannedReadMade } from '@/application/ports/services/page-endpoint-reads'
 
@@ -45,25 +47,30 @@ import type { PlannedReadMade } from '@/application/ports/services/page-endpoint
  *   as the GET answers it; a `5xx`, a `429`, a redirect, a dispatch failure and
  *   a read still running at the deadline are left out, and their islands read
  *   after load. So is a read model's refusal of a param (`400`).
- * - **Deadline.** One for the whole plan, {@link PAGE_DATA_PLAN_DEADLINE} from
- *   its start. It ends the plan's wait, never a read: a read not answered by
- *   then is left out and its late answer discarded, while the read itself runs
- *   to its end (its statement is not cancelled), and the answers ready before
- *   it are carried. A page plans at most {@link PAGE_DATA_PLAN_MAX_READS} reads,
+ * - **Deadline.** The page's own wait for its reads (`page-read-wait.ts`),
+ *   counted from the page's arrival and handed by its request
+ *   ({@link PlannedReadTally} `stopsWaiting`); {@link PAGE_DATA_PLAN_DEADLINE}
+ *   from the plan's start when none is handed. It ends the plan's wait, never a
+ *   read: a read not answered by then is left out (one that only feeds the
+ *   block is held for its island), while the read runs to its end (its statement is not
+ *   cancelled), and the answers ready before it are carried. A read the draw
+ *   never asked for only feeds a data block (a chart's, a board's): the page
+ *   gives it as long past its draw as the draw took, at least
+ *   {@link DATA_BLOCK_ONLY_WAIT}, never past {@link BLOCK_ONLY_HORIZON} from the
+ *   start of the draw ({@link blockOnlyAllowance}), and the island joins it
+ *   after load, or takes its answer once it settled. A page sent in parts follows the same rule for its frame and
+ *   each later part, the horizon counted from the page's draw. A page plans at most {@link PAGE_DATA_PLAN_MAX_READS} reads,
  *   so it can leave at most that many running.
  *
  * The runner provides nothing and runs nothing (E1): the page's request
  * provides the dispatch and runs the program.
  */
 
-/** How many planned reads of one page run at once. */
-export const PAGE_DATA_PLAN_WIDTH = 6
-
 /** The most distinct reads one page plans: a batch's own cap. Later ones are read after load. */
 export const PAGE_DATA_PLAN_MAX_READS = BATCH_READS_MAX_ENTRIES
 
-/** The plan's one deadline, from its start: a read not answered by then is left out. */
-export const PAGE_DATA_PLAN_DEADLINE = Duration.seconds(5)
+/** The plan's deadline when its page hands no wait of its own: the page's default wait. */
+export const PAGE_DATA_PLAN_DEADLINE = Duration.millis(DEFAULT_PAGE_READ_WAIT_MS)
 
 /**
  * Answers a data block carries: the reader's own successes, and her refusals
@@ -145,22 +152,106 @@ export const admitPageDataPlan = Effect.fn('pages.admit-data-plan')(function* (r
 /** An admission of nothing: nothing to hand back. */
 const NOTHING_ADMITTED: ReadAdmission = { release: () => Effect.succeed(0) }
 
-/** The answers ready at the deadline, in page order. */
-const answersByDeadline = (keys: readonly string[]) =>
+/**
+ * The least a page still gives, once its draw has ended, the reads that only
+ * feed a data block (a chart's, a board's: reads its draw did not ask for): the
+ * same brief allowance a page sent in parts gives the sections not ready with
+ * its frame. Past it, such a read is given as long again as the draw took,
+ * within {@link BLOCK_ONLY_HORIZON}: a read answered by then rides in the
+ * document, one still running is left to the island, which joins it after
+ * load. The allowance follows the draw, so a loaded server that draws slowly
+ * does not lose its fast reads.
+ */
+export const DATA_BLOCK_ONLY_WAIT = Duration.millis(50)
+
+/**
+ * How long after the start of its draw a page may still be waiting for a read
+ * that only feeds a data block: the first-content promise, which this wait is
+ * never the reason to miss. {@link DATA_BLOCK_ONLY_WAIT} is given past it all the same.
+ */
+export const BLOCK_ONLY_HORIZON = Duration.seconds(1)
+
+/**
+ * How long, past the end of a draw that took `drewFor`, a page waits for the
+ * reads that only feed a data block, `sinceDrawStarted` after its own draw
+ * started: as long as the draw took, at least {@link DATA_BLOCK_ONLY_WAIT},
+ * and never past {@link BLOCK_ONLY_HORIZON} from that start (the floor
+ * aside). A page drawn whole ends its draw `drewFor` after it started; a part
+ * of a page sent in parts, later. Pure: the clock is read by the caller.
+ */
+export const blockOnlyAllowance = (
+  drewFor: Duration.Duration,
+  sinceDrawStarted: Duration.Duration = drewFor
+): Duration.Duration => {
+  const left = Duration.toMillis(BLOCK_ONLY_HORIZON) - Duration.toMillis(sinceDrawStarted)
+  return Duration.millis(
+    Math.max(Duration.toMillis(DATA_BLOCK_ONLY_WAIT), Math.min(Duration.toMillis(drewFor), left))
+  )
+}
+
+/** Whether the draw asked for a key; a key it did not ask for only feeds a data block. */
+type DrawNeeds = (key: string) => boolean
+
+/** The reads of a drawn piece of a page that only feed a data block, and how long past its draw they are waited for. */
+export interface BlockOnlyReads {
+  readonly drawNeeds: DrawNeeds
+  /** The wait past the draw ({@link blockOnlyAllowance}). */
+  readonly allowance: Duration.Duration
+}
+
+/** Every read counted as one its draw needs: the page waits for all of them. */
+const ALL_DRAWN: BlockOnlyReads = { drawNeeds: () => true, allowance: DATA_BLOCK_ONLY_WAIT }
+
+/**
+ * The answers ready once the page stops waiting, in page order: a read its
+ * draw needs until `stopsWaiting`; a read that only feeds the block for its
+ * `allowance` ({@link blockOnlyAllowance}), never past `stopsWaiting`.
+ */
+const answersByDeadline = (
+  keys: readonly string[],
+  stopsWaiting: Effect.Effect<void>,
+  { drawNeeds, allowance }: BlockOnlyReads
+) =>
   Effect.gen(function* () {
     const ready = yield* Ref.make<ReadonlyMap<number, PlannedAnswer>>(new Map())
-    yield* Effect.forEach(
-      keys,
-      (key, index) =>
-        settledRead(key).pipe(
-          Effect.flatMap((answer) =>
-            answer === undefined
-              ? Effect.void
-              : Ref.update(ready, (map) => new Map([...map, [index, answer]]))
-          )
+    const blockOnlyEnds = stopsWaiting.pipe(
+      Effect.timeoutOrElse({ duration: allowance, orElse: () => Effect.void })
+    )
+    const readInto = (key: string, index: number) =>
+      settledRead(key).pipe(
+        Effect.flatMap((answer) =>
+          answer === undefined
+            ? Effect.void
+            : Ref.update(ready, (map) => new Map([...map, [index, answer]]))
+        )
+      )
+    const indexed = keys.map((key, index) => ({ key, index }))
+    const group = (entries: Readonly<typeof indexed>, ends: Effect.Effect<void>) =>
+      entries.length === 0
+        ? Effect.void
+        : Effect.forEach(entries, ({ key, index }) => readInto(key, index), {
+            concurrency: PAGE_DATA_PLAN_WIDTH,
+            discard: true,
+          }).pipe(Effect.raceFirst(ends))
+    // Noted as it stops waiting: a late read settling while drawn reads run is held.
+    const noteLate = (entries: Readonly<typeof indexed>) =>
+      Effect.gen(function* () {
+        const answered = yield* Ref.get(ready)
+        const late = entries.filter(({ index }) => !answered.has(index)).map(({ key }) => key)
+        const { unwaited } = yield* BatchedReadDispatch
+        if (unwaited !== undefined && late.length > 0) yield* unwaited(late)
+      })
+    const blockOnly = indexed.filter(({ key }) => !drawNeeds(key))
+    yield* Effect.all(
+      [
+        group(
+          indexed.filter(({ key }) => drawNeeds(key)),
+          stopsWaiting
         ),
-      { concurrency: PAGE_DATA_PLAN_WIDTH, discard: true }
-    ).pipe(Effect.timeoutOption(PAGE_DATA_PLAN_DEADLINE))
+        group(blockOnly, blockOnlyEnds).pipe(Effect.andThen(noteLate(blockOnly))),
+      ],
+      { concurrency: 2, discard: true }
+    )
     const answered = yield* Ref.get(ready)
     return keys.flatMap((_, index) => {
       const answer = answered.get(index)
@@ -174,10 +265,12 @@ const answersByDeadline = (keys: readonly string[]) =>
  * block's answers: each key once, under the ceiling. Nothing is spent here.
  */
 export const answerAdmittedReads = Effect.fn('pages.answer-admitted-reads')(function* (
-  keys: readonly string[]
+  keys: readonly string[],
+  stopsWaiting: Effect.Effect<void> = Effect.sleep(PAGE_DATA_PLAN_DEADLINE),
+  blockOnly: BlockOnlyReads = ALL_DRAWN
 ) {
   if (keys.length === 0) return { answers: {} }
-  const settled = yield* answersByDeadline(keys)
+  const settled = yield* answersByDeadline(keys, stopsWaiting, blockOnly)
   const carried = settled.filter(isCarriedAnswer)
   return { answers: answersUnderCeiling(carried) }
 })
@@ -209,6 +302,14 @@ export interface PlannedReadTally {
   readonly made: PlannedReadMade
   readonly answered: (named: readonly string[]) => readonly string[]
   readonly dispatched: () => number
+  /** Completes once the page stops waiting for its reads; the plan's own deadline when absent. */
+  readonly stopsWaiting?: Effect.Effect<void>
+  /**
+   * Whether the draw asked for `key` (a read it draws from); a key the drawn
+   * page names that the draw never asked for only feeds a data block, and the
+   * page does not wait for it past its draw. Every key counts as drawn when absent.
+   */
+  readonly drawNeeds?: DrawNeeds
 }
 
 /** A page draw that threw or failed: the render's own failure, carried as it is. */
@@ -230,11 +331,28 @@ export interface PageWithPlan<P> {
   readonly answers?: Readonly<Record<string, { readonly status: number; readonly body: unknown }>>
 }
 
+/**
+ * The reads of `reads` a draw that took `drewFor`, ending `sinceDrawStarted`
+ * after its page's draw started, did not ask for, as the block waits for them.
+ */
+export const blockOnlyOf = (
+  reads: PlannedReadTally | undefined,
+  drewFor: Duration.Duration,
+  sinceDrawStarted: Duration.Duration = drewFor
+): BlockOnlyReads =>
+  reads?.drawNeeds === undefined
+    ? ALL_DRAWN
+    : { drawNeeds: reads.drawNeeds, allowance: blockOnlyAllowance(drewFor, sinceDrawStarted) }
+
 /** Draw once making the admitted reads, then answer them for the block. */
 const drawAdmitted = <P>(plan: PlannedPageDraw<P>, reads: PlannedReadTally) =>
   Effect.gen(function* () {
-    const page = yield* plan.draw(reads.made)
-    const { answers } = yield* answerAdmittedReads(reads.answered(plan.keysIn(page)))
+    const [drewFor, page] = yield* Effect.timed(plan.draw(reads.made))
+    const { answers } = yield* answerAdmittedReads(
+      reads.answered(plan.keysIn(page)),
+      reads.stopsWaiting,
+      blockOnlyOf(reads, drewFor)
+    )
     return { page, answers } satisfies PageWithPlan<P>
   })
 

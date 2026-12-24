@@ -181,7 +181,7 @@ export default {
   'admin.organisation.reach.region': 'Access graph as text',
   'admin.organisation.reach.blurb':
     'Every relationship, one per row: the same facts as the matrix and the map, as text you can sort and copy. Sort by Route to see what is open to everyone.',
-  'admin.organisation.reach.things': 'Things',
+  'admin.organisation.reach.things': 'Items on the map',
   'admin.organisation.reach.relationships': 'Relationships',
   'admin.organisation.reach.from': 'Source',
   'admin.organisation.reach.kind': 'Relationship',

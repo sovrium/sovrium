@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { retryAfterSeconds } from './retry-after'
 import { renderToast } from './toast'
 
 /**
@@ -28,11 +29,36 @@ const RETRY_IN = 'Too many requests, retry in {seconds} s.'
 /** The English words of any other failure (`form.operationFailed` in the catalogue). */
 const FAILED = 'Operation failed'
 
-/** The seconds a refusal asks to wait: its `Retry-After`, at least one. */
-const retryAfterOf = (response: Response): number => {
-  const seconds = Number(response.headers.get('retry-after'))
-  return Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : 1
-}
+/** The English words of a server too busy to take a write (`forms.busy` in the catalogue). */
+const BUSY = 'This app is busy right now. Try again in {seconds} s.'
+
+/**
+ * The longest wait the engine itself asks for: `MAX_RETRY_AFTER_SECONDS` in
+ * `infrastructure/server/request-admission-queue.ts`, mirrored here (an island
+ * never imports server code). A longer `Retry-After` is shown as this one.
+ */
+const MAX_WAIT_S = 60
+
+/**
+ * `words` naming the wait a refusal asks for: its `Retry-After`, a number of
+ * seconds or an HTTP date, in whole seconds, from one to {@link MAX_WAIT_S}.
+ */
+const withWait = (words: string, retryAfter: string | null | undefined): string =>
+  words.replace('{seconds}', String(retryAfterSeconds(retryAfter, MAX_WAIT_S) || 1))
+
+/** What a refusal for too many writes (`429`) says: too many requests, and the wait. */
+export const retryInWords = (
+  retryAfter: string | null | undefined,
+  strings?: Readonly<Record<string, string>> | undefined
+): string => withWait(strings?.['rateLimit.retryIn'] ?? RETRY_IN, retryAfter)
+
+/**
+ * What a write the server was too busy to take (`503`) says after "not saved":
+ * the app is busy, and the wait. Never "too many requests": the load is the
+ * server's, not the person's. `own` is the page's `forms.busy`, else English.
+ */
+export const busyWords = (retryAfter: string | null | undefined, own?: string): string =>
+  withWait(own ?? BUSY, retryAfter)
 
 /**
  * When `response` refused a write because the writes were too many, say so in
@@ -43,8 +69,7 @@ export function toastWriteRefusal(
   strings?: Readonly<Record<string, string>> | undefined
 ): boolean {
   if (response.status !== 429) return false
-  const words = strings?.['rateLimit.retryIn'] ?? RETRY_IN
-  renderToast(words.replace('{seconds}', String(retryAfterOf(response))), 'warning')
+  renderToast(retryInWords(response.headers.get('retry-after'), strings), 'warning')
   return true
 }
 

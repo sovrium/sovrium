@@ -32,7 +32,8 @@
  *                                              no AI provider, and 404 when the
  *                                              agent is undeclared, carries no
  *                                              schedule, or the caller may not
- *                                              trigger it.
+ *                                              trigger it or holds a role below
+ *                                              the agent's.
  *
  * The trigger runs under EXACTLY the gates `/execute` runs under, and shares
  * their implementation (`agent-execution-gates.ts`). Until it did, an operator
@@ -50,6 +51,7 @@
 
 import { Cron, DateTime, Effect, Result } from 'effect'
 import { ProcessEnv } from '@/application/ports/services/process-env'
+import { getUserRole } from '@/application/use-cases/tables/user-role'
 import { agentScheduleResponseSchema } from '@/domain/models/api/agents/agents'
 import { ApiErrorCode } from '@/domain/models/api/error'
 import { isAiProviderConfigured } from '@/domain/models/process-env/ai/ai-providers'
@@ -62,6 +64,7 @@ import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import { requestEnv } from '@/presentation/api/runtime/request-env'
 import { answerFailures, runHandlerEffect, shapedJson } from '@/presentation/api/runtime/run-effect'
 import { chargeRun, checkExecutionGates, withinLimitGates } from './agent-execution-gates'
+import { resolveRoleLevel } from './agent-roles'
 import { scheduledAgentTask } from './agent-schedule-runner'
 import { answerCompleted, answerPendingApproval } from './approval-presenter'
 import { agentAllowanceRefusal, memberTurnCharge } from './member-allowance-gate'
@@ -103,6 +106,19 @@ const resolveScheduleTarget = (c: Context, app: App | undefined) =>
     const { schedule } = agent
     if (schedule === undefined) return { refusal: agentNotFound(c) }
     return { agent, schedule }
+  })
+
+/**
+ * May the caller start the agent's run by hand? Signed in, with a role level
+ * at least the agent's: the run acts with the agent's role, so starting it is
+ * acting with that role. Anyone else is answered as for an undeclared agent.
+ */
+const callerMayStartRun = (c: Context, app: App | undefined, agent: Agent) =>
+  Effect.gen(function* () {
+    const userId = getSessionContext(c)?.userId
+    if (userId === undefined) return false
+    const role = yield* getUserRole(userId, app ?? {})
+    return resolveRoleLevel(app, role) >= resolveRoleLevel(app, agent.role)
   })
 
 const handleGetSchedule = (app: App | undefined) => (c: Context) =>
@@ -161,6 +177,7 @@ const triggerProgram = (c: Context, app: App | undefined) =>
     const target = yield* resolveScheduleTarget(c, app)
     if (target.refusal) return target.refusal
     const { agent, schedule } = target
+    if (!(yield* callerMayStartRun(c, app, agent))) return agentNotFound(c)
 
     // An agent on a deployment with no AI provider is INERT —
     // declared and discoverable but not runnable. Degrade with 503 rather than

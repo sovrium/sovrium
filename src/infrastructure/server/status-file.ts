@@ -101,6 +101,12 @@ export interface StatusReloadRecord {
   readonly phase?: ReloadPhase
   /** Why it was refused, in the vocabulary `sovrium validate --json` speaks. */
   readonly findings: readonly ConfigFinding[]
+  /**
+   * What a successful save changed, in the app's own words and at most 500
+   * bytes: the line an assistant relays to a person who does not read
+   * configuration. Present on a success only.
+   */
+  readonly summary?: string
 }
 
 /** The whole document. */
@@ -116,6 +122,11 @@ export interface ServerStatusDocument {
   readonly configPath: string
   readonly updatedAt: string
   readonly lastReload?: StatusReloadRecord
+  /**
+   * Whether a save of the config reloads this instance (`--watch`, `sovrium
+   * dev`). Absent from an instance older than the field: a reader cannot tell.
+   */
+  readonly reloadsOnSave?: boolean
 }
 
 /** What one publisher learned. Everything omitted is carried over. */
@@ -154,6 +165,9 @@ const sequence = new Map<'seq', number>()
  */
 export const getStatusFilePath = (): string => join(dirname(getLockFilePath()), STATUS_FILE_NAME)
 
+/** The status file beside the lock file of `lockDir`, for a caller naming another project's. */
+export const statusFilePathIn = (lockDir: string): string => join(lockDir, STATUS_FILE_NAME)
+
 /** Merge a patch over what was last published. */
 /** One listener, recorded once: a socket path replaces the port. */
 const mergedListener = (
@@ -177,11 +191,21 @@ const nextDocument = (patch: ServerStatusPatch): ServerStatusDocument => {
     ...((patch.lastReload ?? previous.lastReload) !== undefined && {
       lastReload: patch.lastReload ?? previous.lastReload,
     }),
+    ...(previous.reloadsOnSave !== undefined && { reloadsOnSave: previous.reloadsOnSave }),
   }
   retained.set('status', merged)
   const seq = (sequence.get('seq') ?? 0) + 1
   sequence.set('seq', seq)
   return { seq, ...merged, updatedAt: new Date().toISOString() }
+}
+
+/**
+ * Say whether a save reloads this instance, before its first publish, so the
+ * very first `serving` document already carries it: a writer reading it decides
+ * at once whether to wait for a reload or to ask for a restart.
+ */
+export const declareReloadsOnSave = (reloadsOnSave: boolean): void => {
+  retained.set('status', { ...(retained.get('status') ?? INITIAL), reloadsOnSave })
 }
 
 /**
@@ -222,9 +246,11 @@ export const publishServerStatus = async (patch: ServerStatusPatch): Promise<voi
  * poller must not be handed an exception for a sidecar, and the writer is
  * best-effort for the same reason.
  */
-export const readStatusDocument = async (): Promise<ServerStatusDocument | undefined> => {
+export const readStatusDocument = async (
+  path: string = getStatusFilePath()
+): Promise<ServerStatusDocument | undefined> => {
   try {
-    const text = await Bun.file(getStatusFilePath()).text()
+    const text = await Bun.file(path).text()
     return parseJsonRecord(text) as ServerStatusDocument | undefined
   } catch {
     return undefined

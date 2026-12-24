@@ -2,146 +2,63 @@
 
 > A trigger (or a list of them) paired with an ordered list of actions. This page covers how data flows between steps, and what the whole run is bounded by.
 
-An automation pairs a **trigger**, the event that starts it, with an ordered list of **actions**. The actions run in sequence and pass data forward through template variables.
+Use when the person asks: "when X happens, do Y", "automate this for me", "send an email when an order arrives", "every morning, do something".
+
+## Operation
+
+`add_automation` covers one step on a kind of thing: on `added`, `changed` (with `if`) or a `schedule`, `do: email` (`to`, `subject`, `message`) or `do: set` (a detail to a value):
+
+```bash
+sovrium op add_automation --json '{"name": "New order alert", "entity": "Orders", "when": "added", "do": "email", "to": "sales@riverside.studio", "subject": "New order {Reference}", "message": "A new order arrived."}'
+```
+
+Anything else (several steps, a webhook, another action): edit the config.
+
+## Config
 
 ```yaml
+tables:
+  - name: orders
+    fields:
+      [{ id: 1, name: reference, type: single-line-text }, { id: 2, name: amount, type: decimal }]
 automations:
   - name: new-order-alert
     label: Notify the team about new orders
-    trigger:
-      type: record
-      table: orders
-      events: [create]
+    trigger: { type: record, table: orders, events: [create] }
     actions:
       - name: notifyTeam
         type: email
         operator: send
         props:
-          to: '{{trigger.data.owner_email}}'
-          subject: 'New order {{trigger.data.id}}'
-          body: 'Amount: {{trigger.data.amount}}'
+          to: sales@riverside.studio
+          subject: 'New order {{trigger.data.record.reference}}'
+          body: 'Amount: {{trigger.data.record.amount}}'
     timeout: 60000 # milliseconds for the whole run
 ```
 
-## Anatomy
-
-An automation needs `trigger` (or a `triggers` list of up to ten, never both) and at least one action. `name` is its identity: its webhook URL and the target of a call from another automation use it.
-
-`timeout` bounds the run, from 1000 to 3600000 milliseconds. Without one, a run gets 15 minutes; **Retry & Failure Handling** covers timeouts.
-
-An automation with a `manual` trigger is also an MCP tool. An AI client connected to an account may start it exactly when that account may start it by name.
-
-:::details When an automation is refused
-
-- `sovrium import` writes each missing parameter as `{{todo.<name>}}` and sets `enabled: false`. Once you switch the automation on, `sovrium validate` and startup refuse it until every placeholder holds a real value, naming the step and the parameter.
-
-:::
-
 <!-- sovrium:options AutomationInputSchema depth=1 -->
 
-## Template variables
+## Constraints
 
-Every string property of an action can insert runtime values.
+- Needs `trigger` (or a `triggers` list of up to ten, never both) and at least one action. The actions run in order.
+- `name` is the identity: the webhook address and a call from another automation use it.
+- `timeout` bounds the run, 1000 to 3600000 milliseconds; without it, 15 minutes (**Retry & Failure Handling**).
+- A `manual` trigger also makes the automation an MCP tool, which an AI client may start exactly when its account may start it by name.
+- `sovrium import` writes each missing parameter as `{{todo.<name>}}` and sets `enabled: false`. Switched on, `sovrium validate` and startup refuse it until every placeholder holds a value, naming the step and parameter.
+- Who a run acts as, and how many run at once: **Run Identity and Concurrency**. The blocks it reaches for: `actions` (reusable templates for the `ref` action), `connections` (stored credentials), `env` (variables and secrets).
 
-| Source           | Syntax                     | Notes                                                                                                         |
-| ---------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Trigger payload  | `{{trigger.data.field}}`   | What the trigger carried: a record row, a webhook body, form values                                           |
-| Trigger          | `{{trigger.name}}`         | The trigger that started the run: its `name`, else its type; `{{trigger.type}}` is its type                   |
-| Previous step    | `{{stepName.result}}`      | The output of any earlier action, by its `name`                                                               |
-| Environment      | `$env.VAR_NAME`            | Resolved from the declared `env` block in the text you wrote, never in a value a template brings in           |
-| Connection       | `$connection.NAME`         | Resolved credentials for an external service                                                                  |
-| Helper functions | `{{helperName arg "lit"}}` | Text, number, date, logic and list helpers; nest with parentheses. Every helper is listed in Template Helpers |
+## Constraints on templates
 
-A path that does not resolve renders empty. **Triggers Overview** lists what each trigger puts under `trigger`.
+- `{{trigger.data.<field>}}`: what the trigger carried (**Triggers Overview**). `{{trigger.name}}`: the trigger's `name`, else its type; `{{trigger.type}}` its type.
+- `{{stepName.result}}`: the output of an earlier step, by `name`.
+- `$env.VAR_NAME`: from the declared `env` block, resolved in the text you wrote, never in a value a template brings in. `$connection.NAME`: a connection's credentials.
+- `{{helperName arg "lit"}}`: text, number, date, logic and list helpers, nested with parentheses (**Template Helpers**).
+- A path that does not resolve renders empty, without an error.
+- Every step that ran exposes `steps.<name>.durationMs`, `steps.<name>.status` (`completed`, or `failed` under `continueOnError`) and `steps.<name>.error.message`; an `http` step adds `error.code`.
+- `durationMs` counts every retry and wait: measure one request on a step with no retry policy.
+- `error.message` is the full reason the operator sees, even when the person who started the run sees only `Resource not found`: write it only where every reader may know why.
+- An output already holding `status` or `error` keeps its own, so `{{steps.ship.status}}` reads what a `code` step returned.
 
-### What a later step reads about an earlier one
+## Prove it live
 
-Every named step that ran also exposes `steps.<name>.durationMs`, `steps.<name>.status` (`completed`, or `failed` under `continueOnError`) and `steps.<name>.error.message`.
-
-```yaml
-- name: logFailure
-  type: record
-  operator: create
-  props:
-    table: sync_log
-    data: { status: '{{steps.ship.status}}', took_ms: '{{steps.ship.durationMs}}' }
-```
-
-:::details Surprises in step values
-
-- `durationMs` counts every retry attempt and wait. Measure one request on a step with no retry policy.
-- `error.message` is the full reason the operator sees, even when the person who started the run sees only `Resource not found`. Write it only where every reader may know why the step failed. An `http` step adds `error.code`.
-- An output that already holds `status` or `error` keeps its own, so `{{steps.ship.status}}` reads what a `code` step returned.
-
-:::
-
-## Who a run acts as
-
-A run a person starts by hand (a manual trigger, a button, a webhook behind her session) acts as her: her table permissions, row rules and field audiences apply, and her account authors its writes. Any other run acts as the system. `runAs` names an account for those runs instead:
-
-```yaml
-automations:
-  - name: file-orders
-    runAs: ops-bot@acme.example # a literal address, never a template
-    trigger: { type: webhook, method: POST }
-    actions:
-      - name: fileOrder
-        type: record
-        operator: create
-        props: { table: orders, data: { reference: '{{trigger.data.body.reference}}' } }
-```
-
-A step that account may not do fails with `Resource not found` and writes nothing. A called automation acts as its own `runAs`, else as its caller.
-
-:::details When `runAs` is refused
-
-- The account must be active, verified, hold a role and not be waiting to enrol in two-factor. Until it is, each run fails before its next step with `Run refused: no active account holds '<address>' (runAs).`, and the server logs a warning at start.
-- A `scope: user` connection is refused beside `runAs`. Auth steps such as `inviteUser` still act as the automation.
-
-:::
-
-## Concurrency
-
-Each automation runs at most `concurrency.limit` runs at once and queues the rest in order. Without the block, `AUTOMATION_CONCURRENCY_DEFAULT` applies, `5` by default.
-
-### Holding a burst
-
-`concurrency.floodProtection` holds the runs past a threshold for an operator to review, for a partner that replays its whole queue at once.
-
-```yaml
-automations:
-  - name: file-lead
-    concurrency:
-      floodProtection: { runs: 100, withinSeconds: 60 }
-    trigger: { type: webhook, method: POST }
-```
-
-A held run reads `held`, runs no step and keeps its trigger data. A held webhook call answers `202` with `{ id, status: 'held' }`. Only starts nobody made by hand are held: webhooks, schedules, record events and form submissions.
-
-Release or discard held runs from the shell:
-
-```bash
-sovrium automations held file-lead            # list them
-sovrium automations held file-lead --release  # run them in arrival order
-sovrium automations held file-lead --discard  # cancel them
-```
-
-`floodProtection.approvers` (`all-admins`, email addresses or role names) opens one approval request per burst instead. Approving releases the burst; rejecting discards it.
-
-:::details Limits of flood protection
-
-- A run held longer than `SOVRIUM_AUTOMATION_HELD_RUN_DAYS` (7 by default, 1 to 90) is discarded.
-- A confidential automation cannot declare flood protection.
-- Several server processes on one database may each admit one start at the threshold at the same instant.
-- There is no HTTP route or console button to release held runs.
-
-:::
-
-## The blocks automations reach for
-
-| Block         | Holds                                                     |
-| ------------- | --------------------------------------------------------- |
-| `automations` | The workflows themselves                                  |
-| `actions`     | Reusable action templates, referenced by the `ref` action |
-| `connections` | Stored credentials for authenticated HTTP and AI calls    |
-| `env`         | Declared environment variables and secrets                |
+Create an order: the run history of `new-order-alert` shows one completed run, and sales receives the email.

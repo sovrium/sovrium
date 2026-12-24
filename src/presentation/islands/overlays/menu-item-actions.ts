@@ -8,8 +8,8 @@
 /**
  * What a menu item DOES when it is picked, for the actions that run in the
  * browser without turning the row into something else: a `toast`, an
- * `automation` press and a `fetch`. (`navigate` makes the row an anchor and
- * `auth` logout signs out; both are drawn by their own entries.)
+ * `automation` press, a `fetch` and an `auth` logout. (`navigate` makes the
+ * row an anchor, drawn by its own entry.)
  *
  * Each runs through the same contract a button on the page speaks:
  *
@@ -29,11 +29,15 @@
  *    so the table's import opens and writes through the button's own island;
  *  - `print` presses the hidden print button the page carries for the row
  *    (`action.trigger`, `menu-print-buttons.ts`), so the page prints as a print
- *    button does, with the row's paper. Only a print button is pressed.
+ *    button does, with the row's paper. Only a print button is pressed;
+ *  - `auth` logout signs out, then follows `onSuccess.navigate` when it is a
+ *    safe web address (`followAddress`) and the home page otherwise; a sign-out
+ *    the server did not confirm stays on the page and says so.
  */
 
 import { executeFetchAction } from '../runtime/action-executor'
 import { pressAutomationAction } from '../runtime/automation-action-press'
+import { followAddress } from '../runtime/follow-address'
 import { renderToast } from '../runtime/toast'
 import type { MenuItemAction } from './menu-item-types'
 import type { FetchAction } from '@/domain/models/app/pages/components/action'
@@ -43,6 +47,7 @@ const RUNNABLE_TYPES: ReadonlySet<string> = new Set(['toast', 'automation', 'fet
 
 /** True when picking an item with this action runs it in the browser. */
 export function isRunnableMenuAction(action: MenuItemAction | undefined): boolean {
+  if (action?.type === 'auth') return action.method === 'logout'
   if (action?.action === 'openImport' || action?.type === 'print')
     return action.trigger !== undefined
   return action?.type !== undefined && RUNNABLE_TYPES.has(action.type)
@@ -63,13 +68,46 @@ function pressPrint(action: MenuItemAction | undefined): boolean {
   return true
 }
 
-/** Press the hidden page button an `openImport` or a `print` item stands for, if it is one. */
+/**
+ * What a sign-out row says when the server did not sign the reader out: built
+ * in, in the page's language (English unless it is French).
+ */
+const STILL_SIGNED_IN: Readonly<Record<string, string>> = {
+  en: 'You are still signed in: the sign-out did not go through. Try again.',
+  fr: 'Votre session est toujours ouverte : la déconnexion n’a pas abouti. Réessayez.',
+}
+
+/**
+ * Sign out, then go to `redirectTo`, only once the server said the session is
+ * over. Better Auth's client answers a refusal or a server that did not answer
+ * with a resolved `{ error }` (and a dropped network with a rejection): either
+ * way the page stays where it is and says she is still signed in, since a page
+ * that moves on reads as signed out on a shared computer. The auth client loads
+ * with the pick, not with every menu that may hold the row; when it cannot load,
+ * the rejection reaches the runner (`menu-row-run.ts`), which takes the update.
+ */
+async function signOutAndLeave(redirectTo: string): Promise<void> {
+  const { authClient } = await import('../runtime/auth-client')
+  const signedOut = await authClient.signOut().then(
+    (result) => result.error === null || result.error === undefined,
+    () => false
+  )
+  if (!signedOut) {
+    const lang = document.documentElement.lang.split('-')[0] ?? ''
+    renderToast(STILL_SIGNED_IN[lang] ?? STILL_SIGNED_IN['en'] ?? '', 'error')
+    return
+  }
+  // Forget this browser's language choice: the next person reads the default
+  localStorage.removeItem('sovrium_language')
+  if (!followAddress(redirectTo)) followAddress('/')
+}
+
+/** Press the hidden page button an `openImport` or a `print` item stands for. */
 const pressHiddenButton = (action: MenuItemAction | undefined): boolean =>
   pressImport(action) || pressPrint(action)
 
-/** Run the action of a picked menu item (a no-op for any type not run here). */
-export function runMenuItemAction(action: MenuItemAction | undefined, origin?: Element): void {
-  if (pressHiddenButton(action)) return
+/** Run a `toast`, an `automation` or a `fetch` item, as a button on the page would. */
+function runPageAction(action: MenuItemAction | undefined, origin?: Element): void {
   if (action?.type === 'toast' && action.message !== undefined) {
     renderToast(action.message, action.variant, action.duration)
     return
@@ -84,4 +122,17 @@ export function runMenuItemAction(action: MenuItemAction | undefined, origin?: E
       ...(origin === undefined ? {} : { origin }),
     })
   }
+}
+
+/**
+ * Run the action of a picked menu item (a no-op for any type not run here). A
+ * sign-out answers with its promise, so a sign-out code that could not load
+ * reaches the runner.
+ */
+export function runMenuItemAction(
+  action: MenuItemAction | undefined,
+  origin?: Element
+): Promise<void> | void {
+  if (action?.type === 'auth') return signOutAndLeave(action.onSuccess?.navigate ?? '/')
+  if (!pressHiddenButton(action)) runPageAction(action, origin)
 }

@@ -65,6 +65,14 @@ function createHomePageContent(app: App): ReadonlyArray<Component | string> {
   ]
 }
 
+/** The app's own language, spelled as it declares it; English for an app that declares none. */
+const homeLanguageOf = (app: App): string => {
+  const { languages } = app
+  if (languages === undefined) return 'en-US'
+  const declared = languages.supported.find((language) => language.code === languages.default)
+  return declared?.locale ?? languages.default
+}
+
 /**
  * Creates a Page configuration for the default home page
  *
@@ -83,7 +91,7 @@ export function createDefaultHomePageConfig(app: App): Page {
     name: 'home',
     path: '/',
     meta: {
-      lang: 'en-US',
+      lang: homeLanguageOf(app),
       title: `${displayNameOf(app)} - Powered by Sovrium`,
       description: app.description ?? `Welcome to ${displayNameOf(app)}`,
     },

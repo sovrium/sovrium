@@ -5,14 +5,20 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import assistBody from '@/cli/commands/assist.docs.md' with { type: 'file' }
+import mcpAppsBody from '@/cli/commands/mcp-apps.docs.md' with { type: 'file' }
 import mcpConfigWriteBody from '@/cli/commands/mcp-write.docs.md' with { type: 'file' }
 import mcpConfigBody from '@/cli/commands/mcp.docs.md' with { type: 'file' }
+import automationsFiguresBody from '@/cli/commands/op-automations-figures.docs.md' with { type: 'file' }
+import changeRemoveBody from '@/cli/commands/op-change-remove.docs.md' with { type: 'file' }
+import editOperationsBody from '@/cli/commands/op.docs.md' with { type: 'file' }
 import mcpClientModeBody from '@/presentation/api/mcp/mcp-client-mode.docs.md' with { type: 'file' }
 import mcpClientsBody from '@/presentation/api/mcp/mcp-clients.docs.md' with { type: 'file' }
 import mcpIntegrationBody from '@/presentation/api/mcp/mcp-integration.docs.md' with { type: 'file' }
 import mcpSecurityBody from '@/presentation/api/mcp/mcp-security.docs.md' with { type: 'file' }
 import mcpServerBody from '@/presentation/api/mcp/mcp-server.docs.md' with { type: 'file' }
 import { defineArticle, defineSection } from './define'
+import { mcpDetailArticles } from './mcp-detail'
 
 /**
  * Model Context Protocol — the section manifest.
@@ -32,7 +38,7 @@ export const mcp = defineSection({
       slug: 'mcp-integration',
       title: 'MCP Overview',
       description:
-        'Sovrium speaks the Model Context Protocol in both directions: what separates server mode from client mode, and the environment that turns the server on.',
+        'Sovrium speaks MCP in both directions: assistants reaching your app, or your agents reaching other servers. Which one the person wants, and the switches.',
       keywords: [
         'sovrium',
         'MCP',
@@ -52,7 +58,7 @@ export const mcp = defineSection({
       slug: 'mcp-server',
       title: 'Server Mode',
       description:
-        'What becomes a tool once the server is running, who is offered each tool, and the risk hints a client reads before deciding whether to ask its user first.',
+        'What becomes a tool once the MCP server runs, how each tool is named and titled, and the risk hints a client reads before asking its user.',
       keywords: [
         'sovrium',
         'MCP tools',
@@ -68,10 +74,7 @@ export const mcp = defineSection({
       documents: [],
       stories: [
         'US-AI-MCP-SERVER-ACTIONS',
-        'US-AI-MCP-SERVER-ADMIN-READS',
         'US-AI-MCP-SERVER-ANNOTATIONS',
-        'US-AI-MCP-SERVER-AUTOMATIONS',
-        'US-AI-MCP-SERVER-FIELD-PERMISSIONS',
         'US-AI-MCP-SERVER-TABLES',
       ],
     }),
@@ -79,7 +82,7 @@ export const mcp = defineSection({
       slug: 'mcp-clients',
       title: 'Connecting a Client',
       description:
-        'Point an assistant at the app: the configuration block every client shares, which header carries which credential, and the request that proves filtering works.',
+        'Point an assistant at a deployed app over HTTP: the block every client shares, the protocol revisions it may speak, and a request that proves it.',
       keywords: [
         'sovrium',
         'mcpServers',
@@ -98,7 +101,7 @@ export const mcp = defineSection({
       slug: 'mcp-config',
       title: 'Your Config over MCP',
       description:
-        'Run `sovrium mcp` so your AI client reads your config, its findings, schema and run state over a pipe, with no server or credentials, and the skills as prompts.',
+        'Run `sovrium mcp` so your AI client reads your config over a pipe, with no server or credentials: the command, the client entry, and which config it reads.',
       keywords: [
         'sovrium mcp',
         'stdio',
@@ -113,17 +116,120 @@ export const mcp = defineSection({
         '--project',
         'SOVRIUM_PROJECT_DIR',
       ],
-      order: 6425,
+      order: 6424,
       sidebarLabel: 'Config over MCP',
       body: mcpConfigBody,
       documents: [],
-      stories: ['US-AI-MCP-SERVER-CONFIG-TOOLS', 'US-CLI-COMMANDS-MCP'],
+      stories: ['US-CLI-COMMANDS-MCP'],
+    }),
+    defineArticle({
+      slug: 'edit-operations',
+      title: 'Changing the App in Business Terms',
+      description:
+        'The eleven typed operations that change an app from what the person says: add, correct, rename, find or remove what it tracks, or remember a word.',
+      keywords: [
+        'sovrium op',
+        'edit operations',
+        'where_is',
+        'rename_label',
+        'add_field',
+        'add_entities',
+        'set_access',
+        'add_page',
+        'MCP_CONFIG_WRITE',
+      ],
+      order: 6425,
+      sidebarLabel: 'Edit Operations',
+      body: editOperationsBody,
+      documents: [],
+      stories: ['US-CLI-COMMANDS-OP', 'US-AI-EDIT-OPERATIONS'],
+    }),
+    defineArticle({
+      slug: 'edit-operations-automations-figures',
+      title: 'Automations and Figures in Business Terms',
+      description:
+        'Have the app email someone or set a detail by itself, or show a figure or a chart of its records on a page, from what the person says.',
+      keywords: [
+        'sovrium op',
+        'add_automation',
+        'add_summary',
+        'automation',
+        'schedule',
+        'reminder email',
+        'dashboard',
+        'chart',
+      ],
+      order: 6426,
+      sidebarLabel: 'Automations and Figures',
+      body: automationsFiguresBody,
+      documents: [],
+      stories: [],
+    }),
+    defineArticle({
+      slug: 'edit-operations-change-remove',
+      title: 'Changing and Removing What the App Has',
+      description:
+        'Correct what was built: one setting of a detail, page, automation or the app, or one part taken out, asking first when records would lose values.',
+      keywords: [
+        'sovrium op',
+        'change',
+        'remove',
+        'unique',
+        'required',
+        'add-role',
+        'out-of-reach',
+      ],
+      order: 6429,
+      sidebarLabel: 'Change and Remove',
+      body: changeRemoveBody,
+      documents: [],
+      stories: ['US-AI-EDIT-OPERATIONS-COVERAGE'],
+    }),
+    defineArticle({
+      slug: 'mcp-several-apps',
+      title: 'One AI Connection for All Your Apps',
+      description:
+        'One `sovrium mcp --apps` entry reaches every app in "Your apps": how the AI lists them, names one per change, and why it never reaches an app it was not given.',
+      keywords: [
+        'sovrium mcp --apps',
+        'apps.json',
+        'sovrium_apps',
+        'several apps',
+        'MCP_CONFIG_WRITE',
+        'ambiguous-name',
+      ],
+      order: 6428,
+      sidebarLabel: 'All Your Apps over MCP',
+      body: mcpAppsBody,
+      documents: [],
+      stories: ['US-CLI-COMMANDS-MCP-SEVERAL-APPS'],
+    }),
+    defineArticle({
+      slug: 'desktop-builder',
+      title: "The Desktop App's Builder",
+      description:
+        'What `sovrium assist` does for a desktop app window: the one AI it asks, the operations it changes the app through, and what only the person may allow.',
+      keywords: [
+        'sovrium assist',
+        'desktop app',
+        'builder',
+        'local model',
+        'Ollama',
+        'consent',
+        'stop',
+        'transcript',
+      ],
+      order: 6435,
+      sidebarLabel: 'The Desktop Builder',
+      body: assistBody,
+      documents: [],
+      stories: ['US-CLI-COMMANDS-ASSIST'],
     }),
     defineArticle({
       slug: 'mcp-config-write',
       title: 'Letting Your AI Edit the Config',
       description:
-        'Switch on the four `sovrium mcp` tools that read, replace and undo your config files: what turns them on, every reason a write is refused, and how to go back.',
+        'Switch on the four `sovrium mcp` tools that read, replace and undo your config files: what turns them on, what each tool answers, and why they may not appear.',
       keywords: [
         'MCP_CONFIG_WRITE',
         'config_list_files',
@@ -139,13 +245,13 @@ export const mcp = defineSection({
       sidebarLabel: 'Editing the Config over MCP',
       body: mcpConfigWriteBody,
       documents: [],
-      stories: ['US-CLI-COMMANDS-MCP-CONFIG-WRITE'],
+      stories: ['US-CLI-COMMANDS-MCP-CONFIG-WRITE', 'US-CLI-COMMANDS-MCP-CONFIG-WRITE-PLACES'],
     }),
     defineArticle({
       slug: 'mcp-security',
       title: 'Auth, RBAC and Rate Limiting',
       description:
-        'An MCP connection is an authenticated actor calling your data: the two credentials, the four layers a call passes through, and what auditing and limits catch.',
+        'An MCP connection is an authenticated user: the two credentials, the four layers every call passes, and why an assistant sees no more than its account.',
       keywords: [
         'sovrium',
         'MCP auth',
@@ -161,11 +267,8 @@ export const mcp = defineSection({
       body: mcpSecurityBody,
       documents: [],
       stories: [
-        'US-AI-MCP-SERVER-AUDIT',
         'US-AI-MCP-SERVER-AUTH-OAUTH',
         'US-AI-MCP-SERVER-AUTH-TOKENS',
-        'US-AI-MCP-SERVER-INTERNALS',
-        'US-AI-MCP-SERVER-RATE-LIMIT',
         'US-AI-MCP-SERVER-RBAC',
       ],
     }),
@@ -173,7 +276,7 @@ export const mcp = defineSection({
       slug: 'mcp-client-mode',
       title: 'Client Mode',
       description:
-        'Your own agents reaching tools hosted on external MCP servers — how the operator names those servers, how an agent picks them, and what the status routes show.',
+        'Let your agents reach tools on external MCP servers: how the operator declares the servers and credentials, and how an agent picks its own.',
       keywords: [
         'sovrium',
         'MCP client',
@@ -187,7 +290,8 @@ export const mcp = defineSection({
       sidebarLabel: 'Client Mode',
       body: mcpClientModeBody,
       documents: [],
-      stories: ['US-AI-MCP-CLIENT', 'US-AI-MCP-CLIENT-ELICITATION'],
+      stories: ['US-AI-MCP-CLIENT'],
     }),
+    ...mcpDetailArticles,
   ],
 })

@@ -16,8 +16,10 @@
  * done (the page's access, its redirects and its own record are settled), the
  * page is resolved and drawn with a mark in each late section's place, and
  * each late section is resolved and drawn on its own, at the same position
- * among the page's components, every other position marked. All of them start
- * together, once the page around them is known to be drawn.
+ * among the page's components, every other position marked. They start in
+ * page order once the page around them is known to be drawn; their reads take
+ * their places in the page request's one read width, with every other read of
+ * the page (`presentation/api/runtime/page-read-width.ts`).
  *
  * A section whose outcome could change the answer's status never leaves the
  * page: one holding a record binding (a missing record is the page's 404), a
@@ -187,6 +189,9 @@ export interface PageStages<S, R> {
   readonly isPage: (resolved: S) => boolean
 }
 
+/** A section that never started: its turn came once the answer was over. */
+const UNSTARTED: unique symbol = Symbol('unstarted section')
+
 /** What a section's Retry opens, and the words of its failure. */
 export interface SectionFailureWords {
   readonly retryAddress: string
@@ -203,7 +208,7 @@ export interface SectionFailureWords {
  * The page around its sections is resolved FIRST, since its components can
  * still decide the status: a page that will not be drawn starts none of its
  * sections, so no section's source is called for it. The sections of a page
- * that will be drawn then start together, beside its drawing.
+ * that will be drawn then start beside its drawing, in page order.
  *
  * A request for the status and headers alone is finished around its late
  * sections like any other, and starts none of them: everything that decides
@@ -239,14 +244,21 @@ export async function finishInSections<S, R>(
         readFailureAlert('page.sectionReadFailed', failure.retryAddress, failure.words)
       )
     )
+  // A section whose reads come once the answer is over is neither read nor drawn.
+  const ended = (): boolean => sections.ended?.() === true
   slots.forEach((slot) => {
-    const document = finish(pageOfSection(bound, slot, sections.nonce))
-      .then((drawn) =>
-        typeof drawn === 'string' ? drawn : Promise.reject(new Error('no document'))
+    const started: Promise<R | typeof UNSTARTED> = ended()
+      ? Promise.resolve(UNSTARTED)
+      : finish(pageOfSection(bound, slot, sections.nonce))
+    const document = started
+      .then((drawn): R | typeof UNSTARTED | Promise<never> =>
+        typeof drawn === 'string' || drawn === UNSTARTED
+          ? drawn
+          : Promise.reject(new Error('no document'))
       )
-      .catch((error: unknown) => {
+      .catch<R | typeof UNSTARTED>((error: unknown) => {
         sections.failed(slot, error)
-        return failed(slot)
+        return ended() ? UNSTARTED : failed(slot)
       })
       .then((drawn) => (typeof drawn === 'string' ? request.sealed(drawn) : drawn))
     sections.hold(slot, document)

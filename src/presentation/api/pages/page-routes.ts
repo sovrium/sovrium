@@ -14,6 +14,7 @@ import {
 import { applyCredentialedPageIpCeiling } from '@/presentation/api/middleware/api-ip-ceiling'
 import { rememberPageReadApp } from '@/presentation/api/runtime/page-endpoint-readers'
 import { answerRenderFailure } from '@/presentation/api/runtime/render-failure-answer'
+import { readRequestQuery } from '@/presentation/api/runtime/request-query'
 import { varyOnAcceptLanguage } from '@/presentation/api/runtime/vary'
 import { callerTableReaders } from './caller-table-reader'
 import { setupContentDirIndexRedirectRoutes } from './content-dir-index-redirect-routes'
@@ -50,7 +51,7 @@ export function setupHomepageRoute(honoApp: Readonly<Hono>, config: HonoAppConfi
         session,
         cookies,
         previewMode,
-        requestQuery: c.req.query(),
+        requestQuery: readRequestQuery(c),
         ...(urlLanguage ? { urlLanguage } : {}),
       }
       // Both non-redirecting exits below are the same one; naming it once keeps
@@ -154,7 +155,7 @@ function handleLanguageHomepageRoute(config: HonoAppConfig) {
         session,
         cookies,
         previewMode: resolvePreviewMode(c, session),
-        requestQuery: c.req.query(),
+        requestQuery: readRequestQuery(c),
         urlLanguage,
       }
       const exact = await renderInLanguage(
@@ -202,7 +203,7 @@ function handleLanguagePageRoute(config: HonoAppConfig) {
       session,
       cookies,
       previewMode: resolvePreviewMode(c, session),
-      requestQuery: c.req.query(),
+      requestQuery: readRequestQuery(c),
       urlLanguage,
     }
     try {
@@ -251,7 +252,7 @@ export function setupDynamicPageRoutes(
     const cookies = getCookie(c)
     const detectedLanguage = detectLanguageIfEnabled(app, c.req.header('Accept-Language'))
     const previewMode = resolvePreviewMode(c, session)
-    const requestQuery = c.req.query()
+    const requestQuery = readRequestQuery(c)
     const urlLanguage = preferredLanguageFor(config, cookies, c, session)
     // A bare address the browser's language chooses: Vary, and its language's address.
     const negotiated = negotiatedPageAddress(config, c, urlLanguage)

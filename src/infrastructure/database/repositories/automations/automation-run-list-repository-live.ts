@@ -30,11 +30,13 @@ import {
 import type {
   ListRunsOptions,
   PersistedRun,
+  PersistedStep,
   RunReaderScope,
 } from '@/application/ports/repositories/automations/automation-run-repository'
 import type { KeptWriteMark } from '@/application/ports/services/write-context'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 import type { Dialect } from '@/infrastructure/database/drizzle/layer'
+import type { automationRunSteps } from '@/infrastructure/database/drizzle/schema/automation'
 
 const automationDefinitions = resolveDialectSchema(
   automationDefinitionsPg,
@@ -45,6 +47,25 @@ const automationRuns = resolveDialectSchema(automationRunsPg, automationRunsSqli
 /** A nullable Date as ISO 8601 (or null): the run timestamps are present-or-null, never absent. */
 export const toIso = (value: Readonly<Date> | null | undefined): string | null =>
   value instanceof Date ? value.toISOString() : null
+
+/** A step row, as the runs API reads it. */
+export const toStep = (row: Readonly<typeof automationRunSteps.$inferSelect>): PersistedStep => ({
+  id: row.id,
+  runId: row.runId,
+  actionName: row.actionName,
+  stepIndex: row.stepIndex,
+  status: row.status,
+  input: row.input,
+  output: row.output,
+  startedAt: toIso(row.startedAt),
+  completedAt: toIso(row.completedAt),
+  durationMs: row.durationMs,
+  error: row.error,
+  logs: row.logs,
+  reads: row.reads,
+  nested: row.nested,
+  clientError: row.clientError,
+})
 
 /** The values a run was handed, as stored: absent when it holds none. */
 const handedValuesOf = (stored: unknown): { readonly handedValues?: readonly string[] } => {

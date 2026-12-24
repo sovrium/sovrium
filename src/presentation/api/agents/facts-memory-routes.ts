@@ -36,6 +36,7 @@ import { checkTriggerPermission } from '@/presentation/api/agents/agent-trigger-
 import { resolveUserPrincipal } from '@/presentation/api/agents/chat-read-scope'
 import { withChatTurnReads } from '@/presentation/api/agents/chat-reader-rows'
 import { keepListedBy } from '@/presentation/api/agents/chat-replay-scope'
+import { applyChatRateLimit } from '@/presentation/api/agents/chat-request'
 import { agentBoundChatTurn } from '@/presentation/api/agents/chat-routes'
 import { agentNotFound } from '@/presentation/api/runtime/agent-lookup'
 import { errorBody } from '@/presentation/api/runtime/auth-helpers'
@@ -192,6 +193,10 @@ const factsChatProgram = (c: Context, app?: App) =>
         400
       )
     }
+
+    // The same per-user limit as `POST /api/ai/chat`: one counter, whichever address.
+    const limited = yield* applyChatRateLimit(c)
+    if ('rejected' in limited) return limited.rejected
 
     const turn = agentBoundChatTurn(c, app, { message, sessionId, agentName })
     const program = Effect.tap(turn, (response) => storeFactFromTurn(c, agent, response))

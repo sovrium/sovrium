@@ -27,13 +27,57 @@ import type { Agent } from '@/domain/models/app/agents/agent'
 import type { AgentAction } from '@/domain/models/app/agents/tools'
 
 /**
+ * The actions that change the owner's computer: a file written, moved or
+ * copied in her folders, a document or a page opened on her screen, text put
+ * on her clipboard over what she had copied. Each waits for a person whatever
+ * the agent's approval rule says ([internal ref] D5).
+ */
+const ALWAYS_HELD_ACTIONS: ReadonlySet<string> = new Set([
+  'computer.write',
+  'computer.move',
+  'computer.copy',
+  'computer.open',
+  'computer.clipboard',
+])
+
+/**
+ * Is this call held alone, the turn going on without it? A change to the
+ * owner's computer waits for a person while the agent carries on: its
+ * approval runs that call and nothing after it.
+ */
+export const isHeldAlone = (action: string): boolean => ALWAYS_HELD_ACTIONS.has(action)
+
+/**
+ * The first folder a `computer.*` call names that the agent's
+ * `tools.computer.folders` does not grant, or `undefined` when it names only
+ * granted folders (or is not a computer call). Read before the call runs, so a
+ * folder outside the grant is never touched. A folder the model writes as
+ * anything but text (a list, a number) is refused too: the step would read it
+ * as its text, and `["payroll"]` would name a folder this check never saw.
+ */
+export const ungrantedComputerFolder = (
+  agent: Agent,
+  action: string,
+  args: Readonly<Record<string, unknown>>
+): string | undefined => {
+  if (!action.startsWith('computer.')) return undefined
+  const granted: readonly string[] = agent.tools?.computer?.folders ?? []
+  return [args['folder'], args['toFolder']]
+    .filter((folder) => folder !== undefined && folder !== null)
+    .map((folder) => (typeof folder === 'string' ? folder : JSON.stringify(folder)))
+    .find((folder) => !granted.includes(folder))
+}
+
+/**
  * Does the agent's approval rule hold this action for a human?
  *
  * `mode: 'all'` holds every action, `mode: 'selective'` the actions it lists,
- * `mode: 'none'` (the default) none. The rule is per TOOL CALL: the action is
+ * `mode: 'none'` (the default) none. A change to the owner's computer is
+ * always held ({@link ALWAYS_HELD_ACTIONS}). The rule is per TOOL CALL: the action is
  * the call's name (`record.create`), on every surface alike.
  */
 export const requiresApproval = (agent: Agent, action: string): boolean => {
+  if (ALWAYS_HELD_ACTIONS.has(action)) return true
   const mode = agent.approval?.mode ?? 'none'
   if (mode === 'all') return true
   if (mode === 'selective') return (agent.approval?.required ?? []).includes(action)
@@ -100,14 +144,40 @@ export const requiresApprovalAnsweringPerson = (agent: Agent, action: string): b
 export const waitsForHuman = (agent: Agent, action: string, answeringPerson: boolean): boolean =>
   answeringPerson ? requiresApprovalAnsweringPerson(agent, action) : requiresApproval(agent, action)
 
+/** What a held call says about who asked for it and how. */
+export interface HeldCallRequest {
+  readonly action: string
+  /** What set the agent in motion: `chat`, `execute`, a schedule, an automation, mail. */
+  readonly originKind: string | undefined
+  /** The account that asked, when a person did. */
+  readonly requestedById: string | undefined
+}
+
 /**
- * May the person who asked for a held call approve it herself? Not for a side
- * effect of {@link isPersonHeldSideEffect}, unless she is admin-equivalent:
- * otherwise the hold would only ask her to repeat what she asked for. She may
- * always reject it.
+ * May the person who asked for a held call approve it herself? Not a call she
+ * asked for through the execute endpoint, nor a side effect of
+ * {@link isPersonHeldSideEffect} she asked for in a chat, unless she is
+ * admin-equivalent: otherwise the hold would only ask her to repeat what she
+ * asked for. She may always reject it.
  */
-export const mayApproveOwnRequest = (action: string, adminEquivalent: boolean): boolean =>
-  adminEquivalent || !isPersonHeldSideEffect(action)
+export const mayApproveOwnRequest = (
+  request: Pick<HeldCallRequest, 'action' | 'originKind'>,
+  adminEquivalent: boolean
+): boolean =>
+  adminEquivalent || (request.originKind !== 'execute' && !isPersonHeldSideEffect(request.action))
+
+/**
+ * May this reader list, read or decide a held call? A call held in someone's
+ * chat belongs to her conversation: only she and admin-equivalent readers see
+ * it. Any other held call is seen by whoever reaches the agent's approvals.
+ */
+export const mayReadHeldCall = (
+  request: Pick<HeldCallRequest, 'originKind' | 'requestedById'>,
+  reader: { readonly userId: string | undefined; readonly adminEquivalent: boolean }
+): boolean =>
+  request.originKind !== 'chat' ||
+  reader.adminEquivalent ||
+  (reader.userId !== undefined && reader.userId === request.requestedById)
 
 /**
  * The CRUD verb each record action needs on its table.

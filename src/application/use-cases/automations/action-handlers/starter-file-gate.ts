@@ -21,7 +21,7 @@ import {
   resolveUploadBucket,
 } from '@/application/use-cases/buckets/resolve-bucket'
 import { getUserRole } from '@/application/use-cases/tables/user-role'
-import { isChatAttachmentKey } from '@/domain/kernel/identity/storage-key'
+import { isPrivateAttachmentKey } from '@/domain/kernel/identity/storage-key'
 import { isGuestSession } from '@/domain/models/app/auth/guest-session'
 import { NO_GRANT_ROLE } from '@/domain/models/app/auth/permission-evaluation'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles'
@@ -251,7 +251,7 @@ export const starterMayReach = (
   if (automation.writtenFiles?.has(bucket ?? UNATTRIBUTED_BUCKET, key) === true) return true
   if (bucket === undefined) return false
   // A chat attachment is its uploader's alone, served by the chat's own route.
-  if (isChatAttachmentKey(key)) return false
+  if (isPrivateAttachmentKey(key)) return false
   if (automation.readFiles?.has(bucket, key) === true) return true
   return (
     !attachmentFieldBuckets(app).has(bucket) &&
@@ -346,7 +346,7 @@ export const starterMayRemove = (
   if (standing.kind === 'open') return true
   const { bucket, key } = entry
   if (automation.writtenFiles?.has(bucket ?? UNATTRIBUTED_BUCKET, key) === true) return true
-  if (bucket === undefined || isChatAttachmentKey(key)) return false
+  if (bucket === undefined || isPrivateAttachmentKey(key)) return false
   if (attachmentFieldBuckets(app).has(bucket)) return false
   return filesApiMayDelete(app, automation.userId, { ...entry, bucket }, standing.caller)
 }

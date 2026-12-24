@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { comparesLinks } from '@/presentation/render/resolve/page-collection-filter'
 import { readRowsForCaller } from '@/presentation/render/resolve/record-read-gate'
 import type { App } from '@/domain/models/app'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
@@ -14,7 +15,7 @@ import type { DataSourceDb } from '@/presentation/render/resolve/data-source-con
 import type { RowLevelReadCheck } from '@/presentation/render/resolve/row-rule-read-check'
 
 /** The part of a collection's read gate the filter check reads and extends. */
-interface ListedFilterGate {
+export interface ListedFilterGate {
   readonly refuseRecord?: true
   readonly rowLevelReadCheck?: RowLevelReadCheck
 }
@@ -23,8 +24,10 @@ interface ListedFilterGate {
  * The gate, with the collection's filter also judged as the visitor's records
  * list judges it wherever it names a count or lookup her list reads narrowed
  * (`db.readQueryMasks`): a record that list leaves out answers as a missing
- * one, as the feed, the sitemap and the list leave it out. A filter naming no
- * such field is judged on the stored row alone, as before.
+ * one, as the feed, the sitemap and the list leave it out. A condition on
+ * many-to-many links, which the stored row does not carry, is judged there too
+ * (`linksJudged`). A filter naming no such field is judged on the stored row
+ * alone.
  */
 export function withListedFilter<G extends ListedFilterGate>(
   gate: G,
@@ -34,16 +37,18 @@ export function withListedFilter<G extends ListedFilterGate>(
     readonly session: SessionInfo | undefined
     readonly db: DataSourceDb
   }
-): G {
+): G & { readonly linksJudged?: true } {
   const { page, app, session, db } = ctx
   const filter = page.collection?.filter as readonly DataFilter[] | undefined
   const readMasks = db.readQueryMasks
   if (gate.refuseRecord === true || page.collection === undefined) return gate
   if (filter === undefined || filter.length === 0 || readMasks === undefined) return gate
   const tableName = page.collection.table
+  const table = (app.tables ?? []).find((candidate) => candidate.name === tableName)
+  const namesLinks = filter.some((condition) => comparesLinks(table, condition))
   const listed = async (record: Readonly<Record<string, unknown>>): Promise<boolean> => {
     const masks = await readMasks(app, tableName, session, { filter })
-    if (masks.length === 0) return true
+    if (masks.length === 0 && !namesLinks) return true
     const own = { field: 'id', operator: 'in' as const, value: [String(record['id'])] }
     const query = { filter: [...filter, own], pageSize: 1, page: 1 }
     // The masks just read steer the one-row read too: computed once per record.
@@ -55,6 +60,7 @@ export function withListedFilter<G extends ListedFilterGate>(
   const rowCheck = gate.rowLevelReadCheck
   return {
     ...gate,
+    ...(namesLinks ? { linksJudged: true as const } : {}),
     rowLevelReadCheck: async (record) =>
       (await listed(record)) && (rowCheck === undefined || (await rowCheck(record))),
   }

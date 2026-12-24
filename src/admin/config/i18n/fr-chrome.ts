@@ -89,6 +89,7 @@ export default {
   'admin.crumb.links': 'Liens',
   'admin.crumb.templates': 'Modèles',
   'admin.crumb.decisions': 'Décisions',
+  'admin.crumb.glossary': 'Glossaire',
   'admin.crumb.footprint': 'Empreinte',
 
   // The app's own name (`$app.label`) opens every title, as in English: it is
@@ -127,6 +128,7 @@ export default {
   'admin.meta.templates': '$app.label — Modèles',
   'admin.meta.footprint': '$app.label — Empreinte',
   'admin.meta.decisions': '$app.label — Décisions',
+  'admin.meta.glossary': '$app.label — Glossaire',
   'admin.meta.decision': '$app.label — Décision',
   'admin.meta.login': '$app.label — Connexion',
   'admin.meta.forgotPassword': '$app.label — Mot de passe oublié',

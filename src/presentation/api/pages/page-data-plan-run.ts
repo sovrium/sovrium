@@ -19,7 +19,7 @@ import {
   pageReadBound,
   pageReadBounds,
 } from '@/domain/models/app/pages/data-plan/read-bound-service'
-import { runDomainPromise } from '@/infrastructure/logging/request-effect'
+import { runDomainPromise, servedRequest } from '@/infrastructure/logging/request-effect'
 import { isStaticBuildPage } from '@/presentation/api/middleware/api-ip-ceiling'
 import { callerReadDispatch } from '@/presentation/api/runtime/caller-read-dispatch'
 import { insertAtRegionEnd } from '@/presentation/api/runtime/content-partial'
@@ -38,6 +38,7 @@ import { drawWithKeptRows } from './kept-page-rows'
 import type { HonoAppConfig } from '@/application/ports/contracts/hono-app-config'
 import type { PlannedReadMade } from '@/application/ports/services/page-endpoint-reads'
 import type { SessionInfo } from '@/domain/models/app/auth/session-info'
+import type { PageReadWidth } from '@/presentation/api/runtime/page-read-width'
 import type { Context } from 'hono'
 
 /**
@@ -133,7 +134,8 @@ const htmlOf = (page: DrawnPage): string | undefined =>
  * (`answered`) the keys the drawn page names, those it asked for first and the
  * rest in page order, up to the same bound; and how many distinct planned
  * reads were dispatched, by the draw or for the block (`dispatched`), each of
- * which spends its unit whatever its answer.
+ * which spends its unit whatever its answer; a key the draw never asked for
+ * only feeds a data block (`drawNeeds`).
  */
 export const admittedReads = (bound: number): PlannedReadTally => {
   const asked = new Set<string>()
@@ -151,7 +153,8 @@ export const admittedReads = (bound: number): PlannedReadTally => {
     keys.forEach((key) => sent.add(key))
     return keys
   }
-  return { made, answered, dispatched: () => new Set([...asked, ...sent]).size }
+  const dispatched = (): number => new Set([...asked, ...sent]).size
+  return { made, answered, dispatched, drawNeeds: (key) => asked.has(key) }
 }
 
 /** The read bounds of each decoded app's pages, compiled once per app (`read-bound-service.ts`). */
@@ -195,6 +198,12 @@ export const planRunInputsOf = (
   withheld: (key) => withheldFromPlan(config.app, key),
 })
 
+/** `inputs` whose planned reads take their places in the page request's `width`, with its render's. */
+export const withReadWidth = (inputs: PlanRunInputs, width: PageReadWidth): PlanRunInputs => ({
+  ...inputs,
+  reader: { ...inputs.reader, width },
+})
+
 /** `page` with the data block carrying `answers` at the end of its main region. */
 export const withDataBlock = <P extends DrawnPage>(page: P, answers: PageDataAnswers): P => {
   const html = htmlOf(page)
@@ -203,6 +212,15 @@ export const withDataBlock = <P extends DrawnPage>(page: P, answers: PageDataAns
     insertAtRegionEnd(html, MAIN_REGION_ID, pageDataBlockHtml(answers), MAIN_REGION_TAG) ?? html
   return { ...(page as object), html: blocked } as P
 }
+
+/** Completes once `signal` aborts (at once if it has). */
+const abortedOf = (signal: AbortSignal): Effect.Effect<void> =>
+  Effect.callback<void>((resume) => {
+    const done = (): void => resume(Effect.void)
+    if (signal.aborted) done()
+    else signal.addEventListener('abort', done, { once: true })
+    return Effect.sync(() => signal.removeEventListener('abort', done))
+  })
 
 /**
  * The planned reads of one request, as every way of answering a page takes
@@ -228,10 +246,14 @@ export const planReadsOf = (c: Context, inputs: PlanRunInputs) => {
   const planned = (keys: readonly string[]): readonly string[] =>
     keys.filter((key) => !withheld(key))
   const tally = admittedReads(inputs.bound)
+  const waitEnds = servedRequest()?.waitEnds
   const reads: PlannedReadTally = {
     made: (key) => !withheld(key) && tally.made(key),
     answered: (named) => tally.answered(planned(named)),
     dispatched: tally.dispatched,
+    ...(tally.drawNeeds === undefined ? {} : { drawNeeds: tally.drawNeeds }),
+    // The block is waited for no longer than the page waits for its reads.
+    ...(waitEnds === undefined ? {} : { stopsWaiting: abortedOf(waitEnds) }),
   }
   return {
     reads,

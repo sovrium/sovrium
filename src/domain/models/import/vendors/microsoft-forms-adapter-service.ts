@@ -26,7 +26,7 @@
  *
  * The report says the definition was inferred, and what was recognised: the
  * question types, choice lists, required answers, sections and branching are
- * not in the export.
+ * not in the responses workbook.
  */
 
 import { convertCell, inferColumnKind, isEmptyCell, type RawCell } from '../inferred-types-service'
@@ -244,14 +244,14 @@ const inferredNote = (columns: readonly Column[]): string => {
         : []
   )
   return (
-    `Microsoft Forms exports responses only, so the form was inferred from the response columns: ${String(questions)} questions, each typed from its answers` +
+    `The import reads Microsoft Forms from its responses workbook, so the form was inferred from the response columns: ${String(questions)} questions, each typed from its answers` +
     (details.length === 0 ? '' : `, and ${details.join(', ')} kept as response details`) +
-    '. The question types, choice lists, required answers, sections and branching are not in the export: review the form.'
+    '. The question types, choice lists, required answers, sections and branching are not in the responses workbook: review the form.'
   )
 }
 
 const QUIZ_GRADING =
-  'Quiz grading has no Sovrium equivalent: the points and feedback of each response are kept as columns, and the correct answers are not in the export.'
+  'Quiz grading has no Sovrium equivalent: the points and feedback of each response are kept as columns, and the correct answers are not imported.'
 
 /** Read a Microsoft Forms responses grid (header row first) into a `CanonicalForm`. */
 export const adaptMicrosoftFormsGrid = (

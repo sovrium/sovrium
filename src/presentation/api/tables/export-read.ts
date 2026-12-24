@@ -36,6 +36,7 @@ import { toErrorResponse } from '@/presentation/api/runtime/run-effect'
 import { readerExportColumns } from './export-columns'
 import { languageColumnsOf } from './export-language-columns'
 import { validateFilterParam } from './field-permission-validation'
+import { boundRefusal } from './list-bounds-validation'
 import { requestDateClock, withoutMaskedComparisons } from './list-records-filter'
 import {
   guardForTable,
@@ -81,6 +82,8 @@ export interface ExportAsk {
   readonly view?: TableView | undefined
   /** At most this many rows; one more is read so a cut can be told apart from an exact fit. */
   readonly maxRows?: number | undefined
+  /** Why the caller's own parameters are over their bounds: refused once the gates admit her. */
+  readonly overBound?: string | undefined
 }
 
 /** The rows and columns one reader's export holds. */
@@ -144,7 +147,7 @@ const conditionsOf = (ask: ExportAsk): FilterStructure => {
     isGuestSession(reader.session.userId)
   )
   return mergeViewFilter(
-    viewFiltersForReader(view.filters, facts, requestDateClock(ask.c), table.fields),
+    viewFiltersForReader(view.filters, facts, requestDateClock(ask.c), table),
     own as { readonly and: readonly never[] } | undefined
   ) as FilterStructure
 }
@@ -155,14 +158,17 @@ const viewColumns = (ask: ExportAsk): readonly string[] | undefined =>
 
 /**
  * Every gate one export clears, in order: the table's read and `export`
- * grants, the view's own grant, then the field check on a caller-supplied
- * filter. A `Response` refuses; `undefined` lets the read through.
+ * grants, the view's own grant, the bounds of the caller's own parameters
+ * (after the grants, so a bound never confirms a table exists), then the field
+ * check on a caller-supplied filter. A `Response` refuses; `undefined` lets the
+ * read through.
  */
 const exportGate = (ask: ExportAsk, guard: RowLevelGuardContext | undefined) =>
   Effect.gen(function* () {
     const { c, app, table, reader } = ask
     if (!passesExportGate(app, table, reader, guard)) return notFound(c)
     if (!(yield* viewAdmits(ask))) return notFound(c)
+    if (ask.overBound !== undefined) return boundRefusal(c, ask.overBound)
     return validateFilterParam(ask.filter, {
       app,
       tableName: table.name,

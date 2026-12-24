@@ -38,9 +38,12 @@ import {
   runHandlerEffect,
   toErrorResponse,
 } from '@/presentation/api/runtime/run-effect'
+import { attemptsOfSteps } from './run-client-error'
 import {
   listedRuns,
   readListRunsQuery,
+  runsFilterRefusal,
+  runsPageSizeRefusal,
   runOriginOf,
   runTriggerDataOf,
   runTriggerFields,
@@ -169,10 +172,10 @@ const runsByNameProgram = (c: Context, app: App, name: string) =>
  *   - `status`         — filter by run status (e.g. `completed`, `failed`)
  *   - `triggerName`    — filter by the trigger entry that started the run
  *   - `page`           — 1-indexed page number (paired with `pageSize`)
- *   - `pageSize`       — items per page; when present, `pagination` envelope
- *                        is included in the response
+ *   - `pageSize`       — items per page, at most 100 (more is a 400); the
+ *                        list asked without it is its first page of 100
  *
- * The response is `{ runs, pagination? }`.
+ * The response is `{ runs, pagination }`, with the true total.
  */
 export function handleListRuns(c: Context, app: App): Promise<Response> {
   return runHandlerEffect(c, answerFailures(c, listRunsProgram(c, app)))
@@ -191,8 +194,8 @@ const listRunsOptionsOf = (
     ...(triggerName === undefined
       ? {}
       : { triggerName: triggerNameFilterOf(app, automationName, triggerName) }),
-    ...(page !== undefined ? { page } : {}),
-    ...(pageSize !== undefined ? { pageSize } : {}),
+    page,
+    pageSize,
     ...(readableBy !== undefined ? { readableBy } : {}),
   }
 }
@@ -205,6 +208,10 @@ const listRunsProgram = (c: Context, app: App) =>
     // In the query, not after it: the total must count only the runs listed.
     const access = yield* gateRunAccess(c, app)
     if (!access.ok) return access.response
+    const tooLarge = runsPageSizeRefusal(pageSize) ?? runsFilterRefusal(c)
+    if (tooLarge !== undefined) {
+      return c.json({ success: false, message: tooLarge, code: 'VALIDATION_ERROR' }, 400)
+    }
     const readableBy = access.value.kind === 'scoped' ? access.value.scope : undefined
 
     // Steps are fetched per-run so `attempt` reflects retry history
@@ -227,43 +234,14 @@ const listRunsProgram = (c: Context, app: App) =>
         runs: listedRuns(app, runs, stepsPerRun),
       }),
     }
-    if (pageSize !== undefined) {
-      const effectivePage = page !== undefined && page >= 1 ? page : 1
-      const pagination = {
-        page: effectivePage,
-        pageSize,
-        total,
-        totalPages: Math.max(1, Math.ceil(total / pageSize)),
-      }
-      return yield* respondWith(
-        c,
-        Effect.succeed({ ...runsBody, pagination }),
-        listRunsResponseSchema
-      )
-    }
-    return yield* respondWith(c, Effect.succeed(runsBody), listRunsResponseSchema)
+    const totalPages = Math.max(1, Math.ceil(total / pageSize))
+    const pagination = { page, pageSize, total, totalPages }
+    return yield* respondWith(
+      c,
+      Effect.succeed({ ...runsBody, pagination }),
+      listRunsResponseSchema
+    )
   })
-
-/**
- * Pull per-attempt history off the last failing step's `output.attempts`
- * (populated by `dispatchWithRetry` when an action's retry budget is in
- * play — an automation retry spec). Returns an empty array when no step
- * has attempt records (most non-retrying runs).
- */
-const extractAttempts = (
-  steps: ReadonlyArray<{ readonly output?: unknown; readonly status?: string }>
-): ReadonlyArray<Readonly<Record<string, unknown>>> => {
-  const lastWithAttempts = steps.findLast(
-    (s) =>
-      s.output !== undefined &&
-      s.output !== null &&
-      typeof s.output === 'object' &&
-      Array.isArray((s.output as { attempts?: unknown }).attempts)
-  )
-  if (!lastWithAttempts) return []
-  const out = lastWithAttempts.output as { readonly attempts: ReadonlyArray<unknown> }
-  return out.attempts as ReadonlyArray<Readonly<Record<string, unknown>>>
-}
 
 /** The runDetailSchema body of a run row and its step rows (`type: ''`: rows do not keep it). */
 export const buildDbRunDetailBody = (
@@ -280,7 +258,7 @@ export const buildDbRunDetailBody = (
   completedAt: run.completedAt,
   durationMs: run.durationMs,
   attempt: 1,
-  attempts: extractAttempts(steps),
+  attempts: attemptsOfSteps(steps),
   error: run.error,
   valuesErasedAt: run.valuesErasedAt,
   resumeAt: run.resumeAt,

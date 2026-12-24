@@ -50,7 +50,7 @@ export const readsWholeEnvelope = (request: WholeEnvelopeRequest, pageIndex: num
 export async function fetchWholeEnvelope(system: SystemSource): Promise<FetchResult> {
   const result = await getPageQueryClient().fetchQuery({
     queryKey: systemEnvelopeQueryKey(system),
-    queryFn: () => fetchSystemEnvelope(system),
+    queryFn: ({ signal }) => fetchSystemEnvelope(system, signal),
     staleTime: SHARED_ENVELOPE_WINDOW_MS,
     // The page's data block answers the first read when the plan did.
     ...seededSystemEnvelope(system),

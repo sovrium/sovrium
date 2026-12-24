@@ -170,6 +170,21 @@ export const pastTheAnswer = <A, E, R>(program: Effect.Effect<A, E, R>): Effect.
       : Effect.provideService(program, WriteContext, { ...context, answered: undefined })
   )
 
+/**
+ * Run `program` as work a write set off but did not make: the runs a record
+ * trigger starts. They carry no mutation id, so their change events reach
+ * every page, the writer's included, as anyone else's change, and a run that
+ * pauses keeps no mark of the write. Everything else of the context stays.
+ */
+export const withoutMutationId = <A, E, R>(
+  program: Effect.Effect<A, E, R>
+): Effect.Effect<A, E, R> =>
+  Effect.flatMap(WriteContext, (context) =>
+    context.mutationId === undefined
+      ? program
+      : Effect.provideService(program, WriteContext, { ...context, mutationId: undefined })
+  )
+
 /** The request variable the request edge keeps its write context under. */
 export const WRITE_CONTEXT_VARIABLE = 'sovriumWriteContext'
 

@@ -25,9 +25,9 @@ export const isApiPath = (path: string): boolean => path === '/api' || path.star
  * Keyed on status rather than on the thrown value because `.onError` is the
  * LAST-RESORT boundary: by the time an error reaches it, the only reliable
  * signal is the status an `HTTPException` chose (routes that know more return
- * their envelope directly via the `auth-helpers` helpers). 504 maps to
- * `SERVICE_UNAVAILABLE` — the enum's "upstream did not answer" category; there
- * is deliberately no separate `GATEWAY_TIMEOUT` code.
+ * their envelope directly via the `auth-helpers` helpers). 504 is the
+ * deadline's answer, `GATEWAY_TIMEOUT`: the request took too long, which a
+ * retry does not cure; `503` alone says "busy, come back later".
  */
 const API_ERROR_CODE_BY_STATUS: Readonly<Record<number, ApiErrorCode>> = {
   400: 'BAD_REQUEST',
@@ -39,7 +39,7 @@ const API_ERROR_CODE_BY_STATUS: Readonly<Record<number, ApiErrorCode>> = {
   415: 'UNSUPPORTED_MEDIA_TYPE',
   429: 'RATE_LIMITED',
   503: 'SERVICE_UNAVAILABLE',
-  504: 'SERVICE_UNAVAILABLE',
+  504: 'GATEWAY_TIMEOUT',
 }
 
 export const apiErrorCodeForStatus = (status: number): ApiErrorCode =>

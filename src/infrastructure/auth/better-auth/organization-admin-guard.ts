@@ -6,11 +6,17 @@
  */
 
 import { getSessionFromCtx } from 'better-auth/api'
+import { adminPlaneAdmits } from '@/domain/models/app/auth/passkeys-service'
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles/role'
 import { logError } from '@/infrastructure/logging/logger'
 import { notFoundError } from './auth-not-found'
-import { sessionUserId, type AuthMiddlewareCtx } from './hook-context'
-import { ensureOwnerMembership } from './org-team-seeder'
+import {
+  endpointSucceeded,
+  readTargetUserId,
+  sessionUserId,
+  type AuthMiddlewareCtx,
+} from './hook-context'
+import { ensureOwnerMembership, ensurePlainMembership } from './org-team-seeder'
 import type { AdminRoleResolvable } from '@/domain/models/app/auth/roles/role'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 
@@ -20,7 +26,8 @@ import type { PortableDb } from '@/infrastructure/database/drizzle/db'
  * `remove-team`, so the guard sees the plugin's own names.
  *
  * Left out on purpose: every read (`list-*`, `get-*`, `has-permission`,
- * `check-slug`) and the routes where a caller acts on their own state
+ * `check-slug`; the reads about other accounts are
+ * {@link ORGANIZATION_ACCOUNT_READ_PATHS}) and the routes where a caller acts on their own state
  * (`set-active`, `set-active-team`, `leave`, `accept-invitation`,
  * `reject-invitation`).
  */
@@ -41,6 +48,43 @@ export const ORGANIZATION_MUTATION_PATHS: ReadonlySet<string> = new Set([
   '/organization/update-role',
   '/organization/delete-role',
 ])
+
+/**
+ * The organisation plugin's reads that answer about OTHER accounts: every
+ * member with their address and organisation role, the organisation in full
+ * (its members included), and every invitation it sent. In Sovrium the
+ * organisation is the whole app, so these list every account of the app.
+ *
+ * The reads that name the account they are about are judged apart
+ * ({@link ORGANIZATION_NAMED_ACCOUNT_READ_PATHS}): asked about the caller
+ * herself they stay open.
+ */
+export const ORGANIZATION_ACCOUNT_READ_PATHS: ReadonlySet<string> = new Set([
+  '/organization/list-members',
+  '/organization/get-full-organization',
+  '/organization/list-invitations',
+])
+
+/**
+ * The organisation plugin's reads about ONE account, named by `?userId=`: its
+ * organisation role, and the groups it is in. Without a `userId`, or with the
+ * caller's own, the plugin answers about the caller.
+ */
+export const ORGANIZATION_NAMED_ACCOUNT_READ_PATHS: ReadonlySet<string> = new Set([
+  '/organization/get-active-member-role',
+  '/organization/list-user-teams',
+])
+
+/** Whether a read about one account names an account other than the caller's. */
+const readsAnotherAccount = (ctx: AuthMiddlewareCtx, userId: string): boolean => {
+  if (!ORGANIZATION_NAMED_ACCOUNT_READ_PATHS.has(ctx.path ?? '')) return false
+  const asked = (ctx.query as { readonly userId?: unknown } | undefined)?.userId
+  return typeof asked === 'string' && asked !== '' && asked !== userId
+}
+
+/** Whether the request reads about accounts other than the caller's. */
+export const readsOtherAccounts = (ctx: AuthMiddlewareCtx, userId: string): boolean =>
+  ORGANIZATION_ACCOUNT_READ_PATHS.has(ctx.path ?? '') || readsAnotherAccount(ctx, userId)
 
 type UserLookup = {
   readonly internalAdapter?: {
@@ -72,12 +116,19 @@ const currentRole = async (ctx: AuthMiddlewareCtx, userId: string): Promise<stri
  *
  * - a caller who is not admin-equivalent gets 404 on every changing route, the
  *   answer a route that does not exist gives (the same anti-enumeration answer
- *   as every other refused door), whatever their organisation role says; their
- *   reads are left to the plugin, untouched;
+ *   as every other refused door), whatever their organisation role says. The
+ *   same 404 answers the reads about other accounts
+ *   ({@link readsOtherAccounts}): the member list, the full organisation, the
+ *   invitation list, another account's role and the groups it is in. Reads about the caller's own
+ *   standing and about groups are left to the plugin, untouched;
  * - an admin-equivalent caller is made the organisation's `owner` first, on
  *   every organisation route, reads included (idempotent: no write when they
  *   already are), so an administrator created after other accounts — or
- *   promoted later — reads and manages groups as well as the first one.
+ *   promoted later — reads and manages groups as well as the first one;
+ * - with a passkey required of administrators
+ *   (`auth.passkeys.requireForAdmin`), an administrator whose session no
+ *   passkey opened is answered as any other account, as at every other
+ *   administrator door.
  *
  * No session: the route answers 401 on its own, so it is let through. An API
  * key carries no session here (see `applyApiKeyAdminPlaneGuard`, which runs
@@ -97,11 +148,36 @@ export async function applyOrganizationAdminGuard(
   if (userId === undefined) return
 
   const role = await currentRole(ctx, userId)
-  if (role === undefined || !isAdminEquivalent(role, app)) {
-    if (changing) throw notFoundError()
+  const administers = role !== undefined && isAdminEquivalent(role, app)
+  if (!adminPlaneAdmits(administers, app, session?.session.signInMethod)) {
+    if (changing || readsOtherAccounts(ctx, userId)) throw notFoundError()
     return
   }
   // A hook set built with no client reads no row: it refuses instead.
   if (client === undefined) throw notFoundError()
   await ensureOwnerMembership(client, userId)
+}
+
+/** The administrator routes that can take an account's administrator role away. */
+const ROLE_CHANGING_PATHS: ReadonlySet<string> = new Set(['/admin/set-role', '/admin/update-user'])
+
+/**
+ * Once a role change stood, an account that no longer administers the app is
+ * no longer the organisation's `owner` either ({@link ensurePlainMembership}).
+ * A promotion needs nothing here: the guard makes an administrator the owner
+ * on her next organisation request. Runs after the last-admin rail, which may
+ * have put the previous role back: the role is read as stored now.
+ */
+export async function settleOrganizationRole(
+  ctx: AuthMiddlewareCtx,
+  app: AdminRoleResolvable,
+  client: PortableDb | undefined
+): Promise<void> {
+  if (client === undefined || !ROLE_CHANGING_PATHS.has(ctx.path ?? '')) return
+  if (!endpointSucceeded(ctx.context.returned)) return
+  const userId = readTargetUserId(ctx)
+  if (userId === undefined) return
+  const role = await currentRole(ctx, userId)
+  if (role === undefined || isAdminEquivalent(role, app)) return
+  await ensurePlainMembership(client, userId)
 }

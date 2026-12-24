@@ -11,6 +11,7 @@ import {
   computeCommentPagerClasses,
   computeCommentSignedOutClasses,
 } from '@/presentation/design/comments-default-classes'
+import { CommentGuestForm } from './comment-guest-form'
 import { NumberedPagination } from './comment-thread-controls'
 import { CommentThreadForm } from './comment-thread-form'
 import { CommentList } from './comment-thread-list'
@@ -45,22 +46,40 @@ export function CommentThreadBody({
     )
   }
   return (
-    <CommentList
-      comments={thread.visible}
-      currentUserId={props.currentUserId}
-      mayWrite={props.canComment !== false}
-      currentUserIsAdmin={props.currentUserIsAdmin}
-      threading={props.threading === true}
-      isSaving={editMutation.isPending}
-      isDeleting={deleteMutation.isPending}
-      isReplying={replyMutation.isPending}
-      onSaveEdit={(commentId, content) =>
-        editMutation.mutateAsync({ commentId, content }).then(() => undefined)
-      }
-      onConfirmDelete={(commentId) => deleteMutation.mutateAsync(commentId).then(() => undefined)}
-      onSubmitReply={(parentCommentId, content) =>
-        replyMutation.mutateAsync({ parentCommentId, content }).then(() => undefined)
-      }
+    <>
+      {thread.hasOlder && <ScrollSentinel thread={thread} />}
+      <CommentList
+        comments={thread.visible}
+        currentUserId={props.currentUserId}
+        mayWrite={props.canComment !== false}
+        currentUserIsAdmin={props.currentUserIsAdmin}
+        threading={props.threading === true}
+        isSaving={editMutation.isPending}
+        isDeleting={deleteMutation.isPending}
+        isReplying={replyMutation.isPending}
+        onSaveEdit={(commentId, content) =>
+          editMutation.mutateAsync({ commentId, content }).then(() => undefined)
+        }
+        onConfirmDelete={(commentId) => deleteMutation.mutateAsync(commentId).then(() => undefined)}
+        onSubmitReply={(parentCommentId, content) =>
+          replyMutation.mutateAsync({ parentCommentId, content }).then(() => undefined)
+        }
+      />
+    </>
+  )
+}
+
+/**
+ * The mark whose arrival in view asks for the next page: below the list for a
+ * newest-first thread, above it for an upward one, where the older comments are.
+ */
+function ScrollSentinel({ thread }: { readonly thread: CommentThreadState }): ReactElement {
+  return (
+    <div
+      ref={thread.sentinelRef}
+      data-comments-sentinel=""
+      aria-hidden="true"
+      className={computeCommentPagerClasses()}
     />
   )
 }
@@ -82,15 +101,8 @@ export function CommentThreadPager({
   readonly paginationStyle: CommentThreadIslandProps['paginationStyle']
 }): ReactElement | undefined {
   const { pagination } = thread
-  if (paginationStyle === 'loadMore' && pagination?.hasMore === true) {
-    return (
-      <div
-        ref={thread.sentinelRef}
-        data-comments-sentinel=""
-        aria-hidden="true"
-        className={computeCommentPagerClasses()}
-      />
-    )
+  if (paginationStyle === 'loadMore' && !thread.upward && pagination?.hasMore === true) {
+    return <ScrollSentinel thread={thread} />
   }
   if (paginationStyle !== 'numbered' || pagination === undefined) return undefined
   return (
@@ -107,7 +119,8 @@ export function CommentThreadPager({
 
 /**
  * The composer for a signed-in reader who may write; nothing for one who may
- * not; a sign-in link for anyone signed out.
+ * not; the guest form for a signed-out reader where the table takes guest
+ * comments; a link to the app's sign-in page for any other signed-out reader.
  */
 export function CommentThreadComposer({
   thread,
@@ -123,18 +136,31 @@ export function CommentThreadComposer({
     return (
       <CommentThreadForm
         placeholder={props.placeholder}
+        initialText={props.initialValues?.['content']}
         isSubmitting={createMutation.isPending}
-        onSubmit={(content) => createMutation.mutateAsync(content).then(() => undefined)}
+        onSubmit={(content) => createMutation.mutateAsync({ content }).then(() => undefined)}
       />
     )
   }
-  return (
+  if (props.guestForm !== undefined) {
+    return (
+      <CommentGuestForm
+        form={props.guestForm}
+        placeholder={props.placeholder}
+        values={props.initialValues}
+        isSubmitting={createMutation.isPending}
+        onSubmit={(content, guest) => createMutation.mutateAsync({ content, guest })}
+      />
+    )
+  }
+  const { signIn } = props
+  return signIn === undefined ? undefined : (
     <p className={computeCommentSignedOutClasses()}>
       <a
-        href="/sign-in"
+        href={signIn.href}
         className={computeCommentActionClasses()}
       >
-        Sign in to comment
+        {signIn.label}
       </a>
     </p>
   )

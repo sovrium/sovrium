@@ -54,7 +54,7 @@ const noteFor = (store: string): Unmapped => ({
   source: `Make data store ${store}`,
   kind: 'other',
   reason:
-    'A Make data store is not in a blueprint: its structure and records stay in Make. Export the data store as CSV from Make, then run `sovrium import <file>.csv` to create the table and its records.',
+    "The data store's structure and records were not in the blueprint, so they are not imported. To bring its records, give `sovrium import` a CSV of them: `sovrium import <file>.csv` creates the table and its records.",
   fallback: 'not imported; the modules that use it are TODO steps',
 })
 

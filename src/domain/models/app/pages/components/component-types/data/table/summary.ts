@@ -45,5 +45,4 @@ export const DataTableSummaryItemSchema = Schema.Struct({
   description: 'Single aggregate computation for the summary row',
 })
 
-export type SummaryFunction = Schema.Schema.Type<typeof SummaryFunctionSchema>
 export type DataTableSummaryItem = Schema.Schema.Type<typeof DataTableSummaryItemSchema>

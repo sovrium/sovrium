@@ -20,6 +20,7 @@ export const FORM_WORDS_HR: Readonly<Record<string, string>> = {
   'form.invalidUrlNamed': 'Polje {label} mora sadržavati valjan URL',
   'form.takenNamed': 'Vrijednost polja {label} već se koristi',
   'form.requiredLegend': 'Polja označena s * su obavezna',
+  'form.optional': 'Neobavezno',
   'form.npsMinLabel': 'Nimalo vjerojatno',
   'form.npsMaxLabel': 'Vrlo vjerojatno',
   'form.moveUp': 'Pomakni {label} gore',
@@ -49,6 +50,7 @@ export const FORM_WORDS_HR: Readonly<Record<string, string>> = {
   'form.belowMinNamed': 'Vrijednost polja {label} mora biti najmanje {min}',
   'form.aboveMaxNamed': 'Vrijednost polja {label} smije biti najviše {max}',
   'form.tooLongNamed': 'Najveći broj znakova u polju {label}: {max}',
+  'form.tooShortNamed': 'Najmanji broj znakova u polju {label}: {min}',
   'form.invalidNumberNamed': 'Polje {label} mora sadržavati broj',
   'form.wholeNumberNamed': 'Polje {label} mora sadržavati cijeli broj',
   'form.invalidPhoneNamed': 'Polje {label} mora sadržavati valjan broj telefona',
@@ -253,6 +255,8 @@ export const FORM_WORDS_HR: Readonly<Record<string, string>> = {
   'forms.limitReached': 'Ovaj je obrazac dosegnuo najveći broj odgovora',
   'forms.closed': 'Ovaj obrazac više ne prima odgovore',
   'forms.rateLimited': 'Previše slanja. Pokušajte ponovno za trenutak.',
+  'forms.busy':
+    'Aplikacija je trenutačno zauzeta. Pokušajte ponovno uskoro (broj sekundi: {seconds}).',
   'forms.rejected': 'Ovo je slanje odbijeno',
   'form.rankingUnset':
     'Poredajte ove stavke po svom redoslijedu ili označite Zadrži ovaj redoslijed.',

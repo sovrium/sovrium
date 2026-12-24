@@ -18,6 +18,7 @@ import {
   refuseUnreachableAccount,
 } from './account-creation-guard'
 import { writablePreferenceLanguages } from './account-preferences'
+import { eraseOnAdminRemoval } from './admin-removal-erasure'
 import { refuseAccountOutsideAllowedDomains } from './allowed-domains-guard'
 import { dispatchAuthEvent, emailVerifiedHooks } from './auth-event-hooks'
 import { keepsSignUpPassword, withoutRoleWhenCaptured } from './domain-capture-hooks'
@@ -290,7 +291,10 @@ export function buildDatabaseHooks(
       // tokens still name her: once the row goes, a stored access token keeps
       // no account (`ON DELETE SET NULL`) and nothing could find it again.
       delete: {
-        before: async (user: Readonly<{ id: string; email?: string | null }>): Promise<void> => {
+        before: async (
+          user: Readonly<{ id: string; email?: string | null }>,
+          ctx: unknown
+        ): Promise<void> => {
           const { database } = hookContext
           await endConnectionsOn(database.client, database.dialect, user.id)
           await inReadWriteTransaction(database, (tx) =>
@@ -298,6 +302,11 @@ export function buildDatabaseHooks(
               { tx, dialect: database.dialect },
               { userId: user.id, email: user.email ?? undefined }
             )
+          )
+          // An administrator's removal is the full erasure (`admin-removal-erasure.ts`).
+          await eraseOnAdminRemoval({ authConfig, appMeta: hookContext.appMeta, database })(
+            user,
+            ctx
           )
         },
       },

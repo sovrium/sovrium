@@ -8,6 +8,7 @@
 import { Schema } from 'effect'
 import { ComponentClassesSchema } from '../component-style'
 import { CssLengthSchema } from '../css-length'
+import { isProjectFilePathCheck } from './page-file-path'
 
 // ─── Table of Contents ───────────────────────────────────────────────────────
 
@@ -144,8 +145,11 @@ export const MarkdownSchema = Schema.Struct({
   /** Path to a markdown file relative to the project root */
   file: Schema.optional(
     Schema.String.pipe(
-      Schema.annotate({ description: 'Path to a markdown file (e.g., content/docs.md)' }),
-      Schema.check(Schema.isMinLength(1))
+      Schema.annotate({
+        description:
+          "Markdown file the page body is read from, such as 'content/docs.md'. Relative to the folder that holds the config, and inside it: no leading '/', no '..' segment.",
+      }),
+      Schema.check(Schema.isMinLength(1), isProjectFilePathCheck)
     )
   ),
 

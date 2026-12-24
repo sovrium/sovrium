@@ -22,7 +22,8 @@ import type { BetterAuthPlugin } from 'better-auth'
  * (`/sign-in/email`, `/sign-in/username`, `/sign-in/phone-number`) when the
  * account turned two-step on, and nothing else: a sign-in link, a sign-in code,
  * or the automatic sign-in after an address verified by code opened a full
- * session past the second step. The roads below now run the plugin's own
+ * session past the second step, and so did following the address-verification
+ * link, which signs the account in. The roads below now run the plugin's own
  * `after` hook, unchanged — the same trusted-device check, the same deleted
  * session, the same `two_factor` cookie and attempt rows, the same
  * `{ twoFactorRedirect, twoFactorMethods }` answer — so they end exactly where
@@ -37,6 +38,41 @@ export const PASSWORDLESS_SIGN_IN_PATHS: ReadonlySet<string> = new Set([
   '/phone-number/verify',
   '/sign-in/wallet',
 ])
+
+/**
+ * The roads that sign a person in only on some answers: following the
+ * address-verification link signs the account in when it holds no session yet,
+ * and otherwise only refreshes the session the request already carries (her
+ * own, already past any second step). Held back only when the request opened
+ * a session ({@link opensSession}).
+ */
+export const SOMETIMES_SIGN_IN_PATHS: ReadonlySet<string> = new Set(['/verify-email'])
+
+/** What the matcher reads of a request: its path, and the sessions it carried and opened. */
+export interface HookMatchContext {
+  readonly path?: string
+  readonly context?: {
+    readonly session?: { readonly session?: { readonly token?: unknown } } | null
+    readonly newSession?: { readonly session?: { readonly token?: unknown } } | null
+  }
+}
+
+/**
+ * Whether the request opened a session of its own, rather than refreshing the
+ * one it came with: a session was set, and it is not the request's.
+ */
+export const opensSession = (ctx: HookMatchContext): boolean => {
+  const opened = ctx.context?.newSession?.session?.token
+  if (typeof opened !== 'string' || opened === '') return false
+  return opened !== ctx.context?.session?.session?.token
+}
+
+/** Whether the second step is owed after this request, given its road. */
+export const holdsForSecondStep = (ctx: HookMatchContext): boolean => {
+  const path = ctx.path ?? ''
+  if (PASSWORDLESS_SIGN_IN_PATHS.has(path)) return true
+  return SOMETIMES_SIGN_IN_PATHS.has(path) && opensSession(ctx)
+}
 
 /** One `after` hook of a Better Auth plugin. */
 interface AfterHook {
@@ -56,7 +92,7 @@ export const owesSecondStep = (returned: unknown): boolean =>
   (returned as { readonly twoFactorRedirect?: unknown }).twoFactorRedirect === true
 
 /**
- * A followed sign-in link answers with a redirect to where it was headed. When
+ * A followed sign-in or address-verification link answers with a redirect to where it was headed. When
  * the account still owes its code, that page would open signed out, so the
  * redirect goes to the app's sign-in page instead, the sign-in waiting in its
  * cookie: a `verifyTwoFactor` form there finishes it, and the destination the
@@ -110,12 +146,12 @@ export const buildPasswordlessTwoFactorPlugin = (
       hooks: {
         after: [
           {
-            matcher: (ctx: { readonly path?: string }) =>
-              PASSWORDLESS_SIGN_IN_PATHS.has(ctx.path ?? ''),
+            matcher: holdsForSecondStep,
             handler: signInHook.handler as ReturnType<typeof createAuthMiddleware>,
           },
           {
-            matcher: (ctx: { readonly path?: string }) => ctx.path === '/magic-link/verify',
+            matcher: (ctx: { readonly path?: string }) =>
+              ctx.path === '/magic-link/verify' || ctx.path === '/verify-email',
             handler: redirectToSecondStep(loginPageOf(authConfig)),
           },
         ],

@@ -38,9 +38,13 @@ const ACTION_KEY: Readonly<Record<HistoryEntry['action'], string>> = {
   restore: 'activityRestored',
 }
 
-async function fetchHistory(table: string, recordId: string): Promise<readonly HistoryEntry[]> {
+async function fetchHistory(
+  table: string,
+  recordId: string,
+  signal: AbortSignal
+): Promise<readonly HistoryEntry[]> {
   const url = `/api/tables/${encodeURIComponent(table)}/records/${encodeURIComponent(recordId)}/history?sort=createdAt:desc`
-  const res = await readAddress(url)
+  const res = await readAddress(url, { signal })
   if (!res.ok) return []
   const body = (await res.json()) as { readonly history?: readonly HistoryEntry[] }
   return body.history ?? []
@@ -109,7 +113,7 @@ export function ActivityPanel({
     queryKey: ['record-drawer', 'history', table, recordId],
     // Read when the tab opens, as before: no write of the page reads it again.
     meta: { reads: [], class: 'derived' },
-    queryFn: () => fetchHistory(table, recordId),
+    queryFn: ({ signal }) => fetchHistory(table, recordId, signal),
     retry: false,
     refetchOnWindowFocus: false,
   })

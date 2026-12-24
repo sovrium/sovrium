@@ -28,10 +28,9 @@
  *    message names the view the condition belongs on;
  *  - a view written as a query — it is never served as records, so the
  *    binding would draw nothing its author meant;
- *  - a page's own `mode: single` binding whose `param` names a field the view
- *    leaves out — no address could ever name a record through it. On a
- *    component the same binding is only warned about
- *    ({@link collectViewParamWarnings}), and refused from 0.50.0.
+ *  - a `mode: single` binding, a page's own or a component's, whose `param`
+ *    names a field the view leaves out — no address could ever name a record
+ *    through it.
  *
  * A binding whose TABLE does not resolve is left to the table-name rule, which
  * already names it; a `$param.<name>` table is resolved per request and cannot
@@ -222,36 +221,13 @@ const paramLeftOutSentence = (
 
 /**
  * Report every `dataSource.view` that names no declared view, or sits where no
- * view can be read, and a page's own binding addressing its record by a field
+ * view can be read, and every single binding addressing its record by a field
  * its view leaves out.
  */
 export function validateDataSourceViewReferences(config: unknown): readonly string[] {
   const declared = collectDeclaredTables(config)
   return collectViewBindings(config, '', false).flatMap((binding) => {
-    const refusal =
-      checkBinding(binding, declared) ??
-      (binding.page ? paramLeftOutSentence(binding, declared) : undefined)
+    const refusal = checkBinding(binding, declared) ?? paramLeftOutSentence(binding, declared)
     return refusal === undefined ? [] : [refusal]
-  })
-}
-
-/** A component's `mode: single` binding addressing its record by a field its view leaves out. */
-export interface ViewParamWarning {
-  readonly message: string
-}
-
-/**
- * Warn for every component (not a page's own binding, which is refused) whose
- * `mode: single` binding addresses its record by a field its view leaves out.
- * It still loads, and finds no record; it is refused from 0.50.0.
- */
-export function collectViewParamWarnings(config: unknown): readonly ViewParamWarning[] {
-  const declared = collectDeclaredTables(config)
-  return collectViewBindings(config, '', false).flatMap((binding) => {
-    if (binding.page || checkBinding(binding, declared) !== undefined) return []
-    const sentence = paramLeftOutSentence(binding, declared)
-    return sentence === undefined
-      ? []
-      : [{ message: `${sentence} This combination will be refused from 0.50.0.` }]
   })
 }

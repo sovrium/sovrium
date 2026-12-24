@@ -1,0 +1,24 @@
+# The self-hosted alternative to a page-by-page form builder with uploads, signatures
+# and approvals: a public patient intake in several steps, with a file upload
+# and a signature, and behind a sign-in the shared inbox where the team reviews
+# each intake and books the visit, with the forms a practice runs around it.
+# Built on the shared forms archetype.
+archetype: forms
+name: 'Jotform alternative'
+description: 'Brightwell Clinic: a patient intake with upload, signature, review and booking.'
+category: forms
+topics: ['sovrium', 'template', 'self-hosted', 'forms', 'intake', 'approvals']
+importFrom: [jotform]
+replaces: [helpdesk, people]
+formerly: [jotform]
+jobs:
+  need: collect-answers
+  en:
+    name: 'Intake form'
+    does: 'Take in requests with files, a signature and a booking.'
+  fr:
+    name: 'Formulaire d’accueil'
+    does: 'Reçois des demandes avec fichiers, signature et rendez-vous.'
+substitutions:
+  'Forms App': 'Brightwell Clinic'
+  'forms-app': 'brightwell'

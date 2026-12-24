@@ -86,6 +86,7 @@ import {
   projectWhenToFilter,
   type CurrentUserContext,
   type RowLevelFilterNode,
+  type RowLevelLeafClause,
 } from './row-level-evaluator-service'
 import { isWriteOnlyField, writeOnlyFieldNames } from './write-only-field-service'
 import type { App } from '@/domain/models/app'
@@ -226,11 +227,7 @@ export const TRASH_READ_POLICY: ReadAccessPolicy = {
 // ---------------------------------------------------------------------------
 
 /** A single flat filter clause emitted by `projectPredicateToFilter`. */
-export interface ProjectedClause {
-  readonly field: string
-  readonly operator: 'equals' | 'notEquals' | 'in'
-  readonly value: unknown
-}
+export type ProjectedClause = RowLevelLeafClause
 
 /**
  * The row-level read predicate, projected.

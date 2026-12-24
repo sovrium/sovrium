@@ -154,7 +154,7 @@ const sqliteBlock = buildDialect('drizzle/sqlite')
 
 // Templates — recursively walk `src/templates/` ([internal ref] A4), embedding every
 // non-source file. Keys use the path relative to the templates ROOT, not the
-// repository (e.g. `airtable/app.yaml`, `airtable/config/tables/contacts.yaml`), so they
+// repository (e.g. `airtable-alternative/app.yaml`, `airtable-alternative/config/tables/contacts.yaml`), so they
 // did not change when the tree moved under `src/` and init enumerates
 // per-template directory trees exactly as before. A `.ts` is never embedded:
 // the tree holds none (its layout policy forbids code), and embedding one would
@@ -164,7 +164,7 @@ const TEMPLATES_ROOT_REL = 'src/templates'
 const TEMPLATES_ROOT = join(PROJECT_ROOT, TEMPLATES_ROOT_REL)
 
 /** One parsed `.gitignore` line. */
-interface IgnoreRule {
+export interface IgnoreRule {
   readonly re: RegExp
   readonly negated: boolean
   readonly dirOnly: boolean
@@ -195,7 +195,7 @@ const globToRegExpBody = (pattern: string): string =>
  * `!` negation, a trailing `/` for directory-only, a leading or embedded `/`
  * for root-anchoring, and `*` / `**` / `?` / `[…]` globs.
  */
-const parseGitignore = (contents: string): readonly IgnoreRule[] =>
+export const parseGitignore = (contents: string): readonly IgnoreRule[] =>
   contents
     .split('\n')
     .map((line) => line.replace(/\r$/, '').trimEnd())
@@ -262,6 +262,7 @@ export const isTemplateDesignRecord = (relPath: string): boolean =>
 const walkTemplates = (
   dir: string,
   root: string,
+  ignorePrefix: string,
   rules: readonly IgnoreRule[]
 ): readonly string[] => {
   const entries = readdirSync(dir, { withFileTypes: true }).toSorted((a, b) =>
@@ -269,11 +270,17 @@ const walkTemplates = (
   )
   return entries.flatMap((entry): readonly string[] => {
     const abs = join(dir, entry.name)
-    // Match on the path relative to the templates root, in POSIX form, so the
-    // rules read in `.gitignore`'s own vocabulary on every platform.
+    // `rel` is relative to the templates root, in POSIX form: the key the
+    // manifest uses and what the design-record predicate reads. The ignore rules
+    // see the same path spelled the way GIT sees it (`src/templates/<rel>`), so
+    // an anchored rule (`!src/templates/*/public/**/*.webm`) means here exactly
+    // what it means to `git status`. Matching the bare `rel` made every anchored
+    // rule unreachable while unanchored ones (`*.webm`) still matched: a file
+    // git tracks through a scoped negation was silently left out of the binary.
     const rel = posixRelative(root, abs)
-    if (isIgnored(rel, entry.isDirectory(), rules) || isTemplateDesignRecord(rel)) return []
-    if (entry.isDirectory()) return walkTemplates(abs, root, rules)
+    const gitPath = ignorePrefix.length === 0 ? rel : `${ignorePrefix}/${rel}`
+    if (isIgnored(gitPath, entry.isDirectory(), rules) || isTemplateDesignRecord(rel)) return []
+    if (entry.isDirectory()) return walkTemplates(abs, root, ignorePrefix, rules)
     if (entry.isFile() && !entry.name.endsWith('.ts')) return [abs]
     return []
   })
@@ -306,11 +313,20 @@ const walkTemplates = (
  * tarball with no git binary and no `.git` directory. Parsing also keeps the
  * function pure and root-parameterized. An ignored DIRECTORY is not descended
  * into — how git itself behaves, and what stops nested uploads from leaking.
+ *
+ * `ignorePrefix` is where `templatesRoot` sits relative to the `.gitignore`
+ * holding `rules` (`src/templates` for the repository's own). The rules are
+ * matched against `<ignorePrefix>/<path>`, never the bare template-relative
+ * path, so ANCHORED rules agree with git — the same property
+ * {@link collectSampleFiles} gets from its `ignoreRoot`. It is a prefix rather
+ * than a root directory so a synthetic tree outside the repository (the tests')
+ * is still judged as if it lived at `src/templates`.
  */
 export const collectTemplateFiles = (
   templatesRoot: string,
+  ignorePrefix: string = TEMPLATES_ROOT_REL,
   rules: readonly IgnoreRule[] = readProjectIgnoreRules()
-): readonly string[] => walkTemplates(templatesRoot, templatesRoot, rules)
+): readonly string[] => walkTemplates(templatesRoot, templatesRoot, ignorePrefix, rules)
 
 /**
  * The `licenses/` file of every font a template self-hosts, keyed by its path
@@ -322,7 +338,7 @@ export const collectTemplateFiles = (
  * {@link templateFontLicense}), so a new one cannot ship unattributed.
  */
 export const TEMPLATE_FONT_LICENSES: Readonly<Record<string, string>> = {
-  'typeform/public/fonts/inter-latin.woff2': 'OFL-1.1-inter.txt',
+  'typeform-alternative/public/fonts/inter-latin.woff2': 'OFL-1.1-inter.txt',
 }
 
 const TEMPLATE_FONT_FILE = /\.(?:woff2?|ttf|otf)$/
@@ -367,8 +383,8 @@ const SAMPLES_ROOT = join(PROJECT_ROOT, 'src', 'admin', 'assets', 'samples')
  * TWO THINGS THIS WALK GETS RIGHT ON PURPOSE.
  *
  * 1. **It matches the ignore rules against a REPO-ROOT-relative path**, not a
- *    path relative to its own root — which is where {@link collectTemplateFiles}
- *    differs, and the difference is load-bearing rather than stylistic. The
+ *    path relative to its own root ({@link collectTemplateFiles} does the same
+ *    through its `ignorePrefix`), and that is load-bearing rather than stylistic. The
  *    repository ignores `*.mp3` and `*.webm` outright (media recordings are
  *    never committed) and re-includes this one folder with two anchored `!`
  *    lines, `!src/admin/assets/samples/*.webm` and `…/*.mp3`. An anchored rule
@@ -525,6 +541,70 @@ const brandMarkEntries = collectBrandMarkFiles(BRAND_LOGO_ROOT).map((abs) => {
   return `  ${JSON.stringify(key)}: ${addImport(`assets/logo/${key}`)},`
 })
 
+// Engine glyphs — small drawings the engine's own UI paints through a CSS
+// `mask`, served at `/assets/glyphs/<file>` and fetched only when a rule that
+// names one first applies (a toast's tone icon is the first). Keyed by
+// BASENAME, named after the drawing rather than its first use, so the next
+// glyph is a file here, not a new family.
+const ENGINE_GLYPH_ROOT = join(PROJECT_ROOT, 'src', 'infrastructure', 'assets', 'glyphs')
+
+/** The glyphs the engine's stylesheet names; their absence is a blank mask on every toast. */
+const REQUIRED_ENGINE_GLYPHS: readonly string[] = [
+  'circle-check.svg',
+  'info.svg',
+  'octagon-x.svg',
+  'triangle-alert.svg',
+]
+
+/**
+ * Absolute paths of the engine glyphs to embed, rooted at `glyphRoot`.
+ *
+ * FLAT AND `.svg` ONLY, like {@link collectSampleFiles}: the route is flat
+ * (`/assets/glyphs/<file>`), so a subdirectory THROWS rather than embedding a
+ * key nothing serves, and any other file is left out (a README documents the
+ * folder, it is not served).
+ *
+ * MISSING REQUIRED GLYPHS THROW. The stylesheet names them by path, so a rename
+ * that emptied this family would ship toasts whose tone icon masks nothing —
+ * visible only once compiled, since a checkout serves the same map. The build
+ * is the cheap place to notice.
+ *
+ * Exported and root-parameterized so the rules are testable against a
+ * synthetic tree — see `generate-embedded-static-assets.test.ts`.
+ */
+export const collectEngineGlyphFiles = (
+  glyphRoot: string,
+  required: readonly string[] = REQUIRED_ENGINE_GLYPHS
+): readonly string[] => {
+  const collected = readdirSync(glyphRoot, { withFileTypes: true })
+    .toSorted((a, b) => a.name.localeCompare(b.name))
+    .flatMap((entry): readonly string[] => {
+      if (entry.isDirectory()) {
+        throw new Error(
+          `Unexpected subdirectory in the engine-glyph folder: ${entry.name}. Glyphs are ` +
+            `keyed by basename and served from one flat route, so a nested file would be ` +
+            `embedded under a key that never resolves.`
+        )
+      }
+      return entry.isFile() && entry.name.endsWith('.svg') ? [join(glyphRoot, entry.name)] : []
+    })
+  const names = new Set(collected.map((abs) => posixRelative(glyphRoot, abs)))
+  const missing = required.filter((name) => !names.has(name))
+  if (missing.length > 0) {
+    throw new Error(
+      `Engine glyph(s) missing from ${glyphRoot}: ${missing.join(', ')}. The stylesheet names ` +
+        `these by path, so embedding nothing here ships a mask that draws nothing — visible ` +
+        `only once compiled.`
+    )
+  }
+  return collected
+}
+
+const engineGlyphEntries = collectEngineGlyphFiles(ENGINE_GLYPH_ROOT).map((abs) => {
+  const key = posixRelative(ENGINE_GLYPH_ROOT, abs)
+  return `  ${JSON.stringify(key)}: ${addImport(`src/infrastructure/assets/glyphs/${key}`)},`
+})
+
 // The admin console used to be embedded here as a YAML file read at request
 // time. It is now authored as `src/admin/` and frozen into a generated
 // TypeScript module by `scripts/build/generate-admin-preset.ts`, which is a
@@ -574,6 +654,11 @@ ${sampleEntries.join('\n')}
 export const BRAND_MARK_FILES = {
 ${brandMarkEntries.join('\n')}
 }
+
+/** Engine glyph basename → embedded path (served at \`/assets/glyphs/<file>\`). */
+export const ENGINE_GLYPH_FILES = {
+${engineGlyphEntries.join('\n')}
+}
 `
 
 // Guarded so importing this module (from its unit test) never rewrites the
@@ -586,6 +671,6 @@ if (import.meta.main) {
     `embedded-static-assets.generated.ts — ${imports.length} files (` +
       `${migrationFolders('drizzle').length} pg + ${migrationFolders('drizzle/sqlite').length} sqlite migrations, ` +
       `${templateEntries.length} templates, ${sampleEntries.length} design-system samples, ` +
-      `${brandMarkEntries.length} brand marks)`
+      `${brandMarkEntries.length} brand marks, ${engineGlyphEntries.length} engine glyphs)`
   )
 }

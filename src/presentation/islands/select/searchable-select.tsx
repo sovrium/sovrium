@@ -26,9 +26,9 @@ import {
 } from '../../design/select-default-classes'
 import { useAnnouncedValue, useFieldTurnedOff } from '../hooks/use-announced-value'
 import { useSharedFilterPublisher } from '../hooks/use-shared-filter-publisher'
-import { ComboboxChipsField } from './combobox-chips'
-import { ChevronDown } from './select-icons'
-import { ComboboxPopupContent } from './select-option-renderers'
+import { ComboboxChipsField } from '../parts/combobox/combobox-chips'
+import { ComboboxPopupContent } from '../parts/combobox/combobox-popup'
+import { ChevronDown } from '../parts/select-icons'
 import { useComboboxCustomValue } from './use-combobox-custom-value'
 import { useOfferedOptions } from './use-offered-options'
 import type { OptionItem, SelectIslandProps } from './select-island-types'
@@ -196,7 +196,7 @@ function useStartingValue(
   return useMemo(
     () =>
       multiple === true
-        ? items.filter((o) => defaultValues?.includes(o.value) === true)
+        ? (defaultValues ?? []).flatMap((v) => items.filter((o) => o.value === v))
         : items.find((o) => o.value === defaultValue),
     [items, defaultValue, defaultValues, multiple]
   )

@@ -136,6 +136,7 @@ export const MCP_TOOL_UI_STRINGS: Readonly<Record<string, Readonly<Record<string
   'mcpTool.console.connection_read': { en: 'read a connection', fr: 'lire une connexion' },
   'mcpTool.console.connections_list': { en: 'list connections', fr: 'lister les connexions' },
   'mcpTool.console.decisions_list': { en: 'list decisions', fr: 'lister les décisions' },
+  'mcpTool.console.glossary_list': { en: 'list the glossary', fr: 'lister le glossaire' },
   'mcpTool.console.env_list': {
     en: 'list environment variables',
     fr: 'lister les variables d’environnement',

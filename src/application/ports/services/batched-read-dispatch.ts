@@ -70,6 +70,13 @@ export class BatchedReadDispatch extends Context.Service<
     ) => Effect.Effect<BatchedReadAnswer, BatchedReadDispatchError>
     /** The answer to a read naming any other path: the app's unknown-address answer. */
     readonly unknownAddress: BatchedReadAnswer
+    /**
+     * Told the keys of a page's reads its page stopped waiting for while they
+     * still run, and only then: each such read's answer is held for its
+     * island once it settles. A dispatch that is no page's
+     * leaves it out.
+     */
+    readonly unwaited?: (keys: readonly string[]) => Effect.Effect<void>
   }
 >()('sovrium/BatchedReadDispatch') {}
 

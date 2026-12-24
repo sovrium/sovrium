@@ -29,6 +29,7 @@ import { migrationHintForRemovedDataSourceKey } from './pages/components/data-so
 import { fileUploadCaptureKeyHint } from './pages/file-upload-capture-validation'
 import { migrationHintForRemovedPageMetaKey } from './pages/meta/removed-keys'
 import { printActionKeyHint } from './pages/page-print-validation'
+import { subMenuReadGateKeyHint } from './pages/read-state-gate-validation'
 import { migrationHintForRemovedPagesKey } from './pages/removed-keys'
 import { migrationHintForRemovedSelectionFieldKey } from './tables/fields/field-types/selection/removed-keys'
 import { migrationHintForRemovedTablesKey } from './tables/removed-keys'
@@ -91,6 +92,7 @@ const HINT_LOOKUPS: readonly HintLookup[] = [
   revealKeyHint,
   (_path, discriminant, key) => fileUploadCaptureKeyHint(discriminant, key),
   printActionKeyHint,
+  subMenuReadGateKeyHint,
   readModelKeyHint,
   (path, _discriminant, key) => migrationHintForRemovedTablesKey(path, key),
   (path, _discriminant, key) => migrationHintForRemovedAuthKey(path, key),

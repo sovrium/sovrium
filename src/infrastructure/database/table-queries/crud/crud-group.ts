@@ -7,8 +7,8 @@
 
 import { sql, type SQL } from 'drizzle-orm'
 import { Effect } from 'effect'
+import { readInOneSnapshot } from '@/infrastructure/database/read-in-one-snapshot'
 import { executeRawTypedOn } from '@/infrastructure/database/sql/dialect-execute'
-import { withTransaction } from '@/infrastructure/database/transaction'
 import { traceDbQuery } from '@/infrastructure/telemetry/db-query-trace'
 import {
   buildAggregationSelects,
@@ -20,6 +20,7 @@ import { whereClauseOf } from '../query-helpers/filter-clause-effect'
 import { maskedRelation, type LookupReadMaskSpec } from '../query-helpers/lookup-read-mask'
 import {
   buildOrderByClause,
+  caseFoldedTextOf,
   type OrderByAppView,
   type OrderByPrimaryKey,
 } from '../query-helpers/order-by-helpers'
@@ -31,6 +32,7 @@ import {
 import { buildValueCountSelects, parseValueCountResult } from '../query-helpers/value-count-selects'
 import { wrapDatabaseError } from '../statement/error-handling'
 import { validateColumnName } from '../statement/validation'
+import { calendarBucket } from './crud-group-buckets'
 import type { TableReadError } from '@/application/ports/repositories/tables/table-repository'
 import type {
   PercentileFields,
@@ -41,7 +43,7 @@ import type {
   ValueCountFigures,
 } from '@/domain/models/app/tables/aggregate-value-count-service'
 import type { CaseFoldedSortField } from '@/domain/models/app/tables/text-sort-service'
-import type { DatabaseError, PortableTx } from '@/infrastructure/database'
+import type { DatabaseError } from '@/infrastructure/database'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 import type { Dialect } from '@/infrastructure/database/drizzle/layer'
 
@@ -95,6 +97,8 @@ export interface GroupedAggregationRow {
     ValueCountFigures
   /** Per averaged field, how many of the group's rows carried a value. */
   readonly valued: Readonly<Record<string, number>>
+  /** With `firstLevelLimit`, on a first-level row: how many groups the level holds. */
+  readonly levelTotal?: number
 }
 
 /** How the groups are ordered: in the order the list's sort first meets them, or by value. */
@@ -122,49 +126,21 @@ export interface GroupedAggregationConfig {
    * so a caller can tell "exactly the cap" from "over it" without a count.
    */
   readonly maxGroups?: number
+  /**
+   * Answer only the first this many groups of the first level, ordered by
+   * value, each row carrying how many groups the level holds (`levelTotal`),
+   * counted by the same statement before its `LIMIT`.
+   */
+  readonly firstLevelLimit?: number
 }
 
 const ROW_NUMBER = '__sovrium_rn'
 const GROUP_COUNT = '__sovrium_group_count'
+const LEVEL_TOTAL = '__sovrium_level_total'
+const LEVEL_RANK = '__sovrium_level_rank'
 const groupAlias = (index: number): string => `__sovrium_g${String(index)}`
 const valuedAlias = (field: string): string => `__sovrium_valued_${field}`
 const binAlias = (index: number): string => `__sovrium_bin${String(index)}`
-
-const INTERVALS: ReadonlySet<GroupInterval> = new Set(['day', 'week', 'month', 'quarter', 'year'])
-
-/**
- * PostgreSQL: the bucket's first day, as ISO date text — or, for an hour or a
- * minute, its first UTC instant as an ISO timestamp. The unit is spliced as a
- * literal — it comes from a closed list, checked here — because a bound
- * parameter leaves `date_trunc`'s overload to be guessed.
- */
-const pgBucket = (column: Readonly<SQL>, interval: GroupInterval): Readonly<SQL> => {
-  if (interval === 'hour') {
-    return sql`to_char(date_trunc('hour', ${column} AT TIME ZONE 'UTC'), 'YYYY-MM-DD"T"HH24:00:00.000"Z"')`
-  }
-  if (interval === 'minute') {
-    return sql`to_char(date_trunc('minute', ${column} AT TIME ZONE 'UTC'), 'YYYY-MM-DD"T"HH24:MI:00.000"Z"')`
-  }
-  const unit = INTERVALS.has(interval) ? interval : 'day'
-  // sql-literal: keyword -- `unit` is checked against the closed INTERVALS list above
-  return sql`to_char(date_trunc(${sql.raw(`'${unit}'`)}, ${column}), 'YYYY-MM-DD')`
-}
-
-/**
- * SQLite: the bucket's first day, as ISO date text (a week starts on Monday, as
- * on PostgreSQL) — or an hour's or a minute's first UTC instant, as stored.
- */
-const sqliteBucket = (column: Readonly<SQL>, interval: GroupInterval): Readonly<SQL> => {
-  if (interval === 'hour') return sql`strftime('%Y-%m-%dT%H:00:00.000Z', ${column})`
-  if (interval === 'minute') return sql`strftime('%Y-%m-%dT%H:%M:00.000Z', ${column})`
-  if (interval === 'day') return sql`date(${column})`
-  if (interval === 'month') return sql`strftime('%Y-%m-01', ${column})`
-  if (interval === 'year') return sql`strftime('%Y-01-01', ${column})`
-  if (interval === 'week') {
-    return sql`date(${column}, '-' || ((CAST(strftime('%w', ${column}) AS INTEGER) + 6) % 7) || ' days')`
-  }
-  return sql`printf('%s-%02d-01', strftime('%Y', ${column}), ((CAST(strftime('%m', ${column}) AS INTEGER) - 1) / 3) * 3 + 1)`
-}
 
 /**
  * A row's range index under `bin`, on each engine. The quotient is rounded to
@@ -204,9 +180,7 @@ const levelExpression = (dialect: Dialect, level: GroupLevelSpec, index: number)
   if (level.bin !== undefined) return sql`${sql.identifier(binAlias(index))}`
   const column = sql`${sql.identifier(level.field)}`
   if (level.interval === undefined) return column
-  return dialect.kind === 'sqlite'
-    ? sqliteBucket(column, level.interval)
-    : pgBucket(column, level.interval)
+  return calendarBucket(dialect, column, level.interval)
 }
 
 /** Non-null counts beside each average, so two partial groups can be merged into one true average. */
@@ -249,6 +223,10 @@ const groupStatement = (
   )
   // SQLite ranks each percentile field within this depth's groups first.
   const ranked = rankForPercentiles(source, config.aggregate, expressions, dialect.kind)
+  const grouped = sql`SELECT ${keys}, ${figures} FROM ${ranked} GROUP BY ${sql.join(expressions, sql`, `)}`
+  if (depth === 1 && config.firstLevelLimit !== undefined) {
+    return boundedFirstLevel(dialect, grouped, config)
+  }
   const orderBy =
     config.order.kind === 'first-seen'
       ? // sql-literal: identifier -- ROW_NUMBER is a module constant
@@ -258,7 +236,40 @@ const groupStatement = (
           ` ORDER BY ${expressions.map((_, index) => `"${groupAlias(index)}" ASC NULLS LAST`).join(', ')}`
         )
   const limit = config.maxGroups === undefined ? sql`` : sql` LIMIT ${config.maxGroups + 1}`
-  return sql`SELECT ${keys}, ${figures} FROM ${ranked} GROUP BY ${sql.join(expressions, sql`, `)}${orderBy}${limit}`
+  return sql`${grouped}${orderBy}${limit}`
+}
+
+/**
+ * The first level's first `firstLevelLimit` groups, each carrying how many the
+ * level holds, in one statement over the groups (never the rows). They come in
+ * the order a list sorts the field: a text field by its value with capitals
+ * ignored, then two values that differ only by them by their characters (code
+ * point: SQLite's binary order, `COLLATE "C"` on PostgreSQL, never a
+ * collation), so both engines keep the same first groups; any other field by
+ * its own value. An empty value and a missing one read as ONE group
+ * (`record-groups.ts` folds them), so they share a rank, sorted last together.
+ */
+const boundedFirstLevel = (
+  dialect: Dialect,
+  grouped: Readonly<SQL>,
+  config: GroupedAggregationConfig
+): Readonly<SQL> => {
+  // sql-literal: identifier -- group alias and rank names are module constants
+  const value = sql.raw(`"${groupAlias(0)}"`)
+  const empty = sql`(${value} IS NULL OR CAST(${value} AS TEXT) = '')`
+  const caseFolded = config.order.kind === 'first-seen' ? config.order.caseFoldedSortFields : []
+  const text = caseFoldedTextOf({ dialect, caseFolded }, config.levels[0]!.field, groupAlias(0))
+  const codePoint = (key: Readonly<SQL>) =>
+    dialect.sql.byEngine({ sqlite: key, postgres: sql`${key} COLLATE "C"` })
+  const keys = text === undefined ? [value] : [codePoint(sql`lower(${text})`), codePoint(text)]
+  const byValue = sql.join(
+    keys.map((key) => sql`CASE WHEN ${empty} THEN NULL ELSE ${key} END ASC NULLS LAST`),
+    sql`, `
+  )
+  const rank = sql`DENSE_RANK() OVER (ORDER BY CASE WHEN ${empty} THEN 1 ELSE 0 END, ${byValue})`
+  // sql-literal: identifier -- LEVEL_RANK and LEVEL_TOTAL are module constants
+  const [byRank, total] = [sql.raw(`"${LEVEL_RANK}"`), sql.raw(`"${LEVEL_TOTAL}"`)]
+  return sql`SELECT * FROM (SELECT *, MAX(${byRank}) OVER () AS ${total} FROM (SELECT *, ${rank} AS ${byRank} FROM (${grouped}) AS "__sovrium_level") AS "__sovrium_ranked") AS "__sovrium_bounded" WHERE ${byRank} <= ${config.firstLevelLimit} ORDER BY ${byRank}`
 }
 
 /** The filtered relation every depth groups — numbered in list order when groups keep first-seen order. */
@@ -269,7 +280,9 @@ const groupSource = (
   config: GroupedAggregationConfig
 ): Readonly<SQL> => {
   const bins = binColumns(dialect, config)
-  if (config.order.kind !== 'first-seen') {
+  // A single level bounded by value never reads the list order: no row is numbered.
+  const byValueOnly = config.firstLevelLimit !== undefined && config.levels.length === 1
+  if (config.order.kind !== 'first-seen' || byValueOnly) {
     return sql`(SELECT *${bins} FROM ${relation}${whereClause}) AS "__sovrium_grouped"`
   }
   const { sort, app, primaryKey, caseFoldedSortFields } = config.order
@@ -290,6 +303,7 @@ const toGroupRow = (
 ): GroupedAggregationRow => ({
   values: Array.from({ length: depth }, (_, index) => row[groupAlias(index)]),
   count: Number(row[GROUP_COUNT]),
+  ...(row[LEVEL_TOTAL] === undefined ? {} : { levelTotal: Number(row[LEVEL_TOTAL]) }),
   aggregations: {
     ...parseAggregationResult(row, aggregate),
     ...parsePercentileResult(row, aggregate),
@@ -300,44 +314,62 @@ const toGroupRow = (
   ),
 })
 
-const runGroupsInTx = (
-  tx: Readonly<PortableTx>,
+/**
+ * Each depth's `GROUP BY` statement, the outermost level alone first, built
+ * from the catalog answers (trash column, read masks) the shared client gives.
+ */
+const groupStatementsOf = (
+  db: Readonly<PortableDb>,
   dialect: Dialect,
-  config: GroupedAggregationConfig,
-  onFailure: (error: unknown) => DatabaseError
-): Effect.Effect<readonly (readonly GroupedAggregationRow[])[], TableReadError> =>
+  config: GroupedAggregationConfig
+): Effect.Effect<readonly Readonly<SQL>[], TableReadError> =>
   Effect.gen(function* () {
-    const hasDeletedAt = yield* checkDeletedAtColumn({ runner: tx, dialect }, config.tableName)
+    const hasDeletedAt = yield* checkDeletedAtColumn({ runner: db, dialect }, config.tableName)
     const whereClause = yield* whereClauseOf(dialect.kind, config.tableName, {
       hasDeletedAt,
       includeDeleted: config.includeDeleted,
       filter: config.filter,
     })
     const relation = yield* maskedRelation(
-      { runner: tx, dialect },
+      { runner: db, dialect },
       config.tableName,
       config.lookupMasks
     )
     const source = groupSource(dialect, relation, whereClause, config)
-    return yield* Effect.forEach(
-      config.levels.map((_, index) => index + 1),
-      (depth) =>
-        Effect.tryPromise({
-          try: () =>
-            executeRawTypedOn(dialect.kind, tx, groupStatement(dialect, source, config, depth)),
-          catch: onFailure,
-        }).pipe(Effect.map((rows) => rows.map((row) => toGroupRow(row, depth, config.aggregate))))
-    )
+    return config.levels.map((_, index) => groupStatement(dialect, source, config, index + 1))
   })
+
+/**
+ * Every depth's rows: one depth is one statement, a plain read; two or more
+ * are read on one snapshot, so a write landing between two depths can never
+ * give inner groups that do not add up to their outer group.
+ */
+const readDepths = (
+  db: Readonly<PortableDb>,
+  dialect: Dialect,
+  statements: readonly Readonly<SQL>[],
+  onFailure: (error: unknown) => DatabaseError
+): Effect.Effect<readonly (readonly Record<string, unknown>[])[], DatabaseError> =>
+  statements.length > 1
+    ? readInOneSnapshot(db, dialect.kind, statements, onFailure)
+    : Effect.forEach(statements, (statement) =>
+        Effect.tryPromise({
+          try: () => executeRawTypedOn(dialect.kind, db, statement),
+          catch: onFailure,
+        })
+      )
 
 /**
  * Compute every group of every depth of a grouping, in the database.
  *
  * Returns one array per depth (the outermost level alone, then the first two
- * levels, …), each holding one row per distinct value combination. All depths
- * run in one transaction, against the same filter and soft-delete clause the
- * listing and the total use, so the groups describe exactly the rows the page
- * and `pagination.total` describe.
+ * levels, …), each holding one row per distinct value combination. Several
+ * depths are read on one snapshot (`readInOneSnapshot`), against the same
+ * filter and soft-delete clause the listing and the total use, so the groups
+ * describe exactly the rows the page and `pagination.total` describe. One
+ * depth is one statement, which agrees with itself. Either way, on SQLite they
+ * run on a reader beside the server ([internal ref] D1, D6) instead of holding the
+ * server's thread for as long as they compute.
  */
 export function computeGroupedAggregations(
   db: PortableDb,
@@ -348,6 +380,12 @@ export function computeGroupedAggregations(
   return traceDbQuery(
     'select',
     config.tableName,
-    withTransaction(db, (tx) => runGroupsInTx(tx, dialect, config, onFailure), onFailure)
+    Effect.gen(function* () {
+      const statements = yield* groupStatementsOf(db, dialect, config)
+      const depths = yield* readDepths(db, dialect, statements, onFailure)
+      return depths.map((rows, index) =>
+        rows.map((row) => toGroupRow(row, index + 1, config.aggregate))
+      )
+    })
   )
 }

@@ -12,6 +12,7 @@ import type {
   ChoiceOption,
   TypedColumnConfig,
 } from '@/presentation/design/field-control-attributes'
+import type { ComponentDesignResolution } from '@/presentation/design/resolve-component-classes'
 
 /**
  * A success-page action button (`reset` or `navigate`). Mirrors the
@@ -77,7 +78,7 @@ export type ResolvedFieldDef = TypedColumnConfig & {
    * The author's `control` over a text column: drawn masked (`password`) or as
    * a multi-line box (`textarea`), the value still saved as the column's text.
    */
-  readonly control?: 'password' | 'textarea'
+  readonly control?: 'password' | 'textarea' | 'switch'
   /** A write-only field: drawn empty, an empty save keeps it (`crud-form-write-only.ts`). */
   readonly writeOnly?: true
   /** Narrowed to the domain field-type union so every dispatch over it is total. */
@@ -114,6 +115,8 @@ export type ResolvedFieldDef = TypedColumnConfig & {
   // ── rich-text / code editor pass-throughs ──────────────────────────────
   /** Maximum character count (rich-text). Forwarded to the editor character-count plugin. */
   readonly maxLength?: number
+  /** The form entry's `minLength`: the fewest characters checked before the form sends. */
+  readonly minLength?: number
   /** Toolbar action tokens (rich-text). Drives which toolbar buttons render. */
   readonly toolbar?: readonly string[]
   /** Storage bucket name used by the rich-text image button. Resolved from `app.buckets`. */
@@ -184,4 +187,29 @@ export type ResolvedFieldDef = TypedColumnConfig & {
 export interface CrudFormRenderContext {
   readonly lang?: string
   readonly languages?: Languages
+  /** The form's `design.components.form` resolution: its `input` part reaches the island. */
+  readonly designStyles?: ComponentDesignResolution
+}
+
+/** The `action` of a form whose submit runs an automation. */
+export type AutomationFormAction = {
+  readonly type: string
+  readonly name: string
+  readonly inputData?: Record<string, unknown>
+  readonly await?: boolean
+  /** The submit's word while the run is on its way. */
+  readonly pendingLabel?: string
+  readonly onSuccess?: {
+    readonly navigate?: string
+    readonly toast?: AutomationFormToast
+  }
+  /** What a refused press or a run that ends `failed` shows. */
+  readonly onError?: { readonly toast?: AutomationFormToast }
+}
+
+/** A toast an automation form's outcome shows. */
+type AutomationFormToast = {
+  readonly message: string
+  readonly variant?: string
+  readonly duration?: number
 }

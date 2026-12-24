@@ -8,9 +8,11 @@
 import { useMemo } from 'react'
 import { DrawnGrid } from '@/presentation/design/drawn-grid'
 import { RowMarksProvider } from '../account-sessions'
+import { ActionIconsContext } from '../action-icons-context'
 import { usePasteImport } from '../paste-preview/use-paste-import'
 import { PlacedViewSwitcher } from '../view-options/toolbar-view-options'
 import { useViewLayout } from '../view-options/view-layout'
+import { useAddressedOpeningList } from './addressed-opening-list'
 import {
   isReadOnlyBinding,
   resolveRowClickAction,
@@ -22,7 +24,7 @@ import { useGridCaption } from './grid-caption'
 import { GridScope } from './grid-scope'
 import { GridStringsContext, type GridStrings } from './grid-strings'
 import { usePhoneRowOpen, useReadsAsItems } from './phone-row-open'
-import { ReadErrorNotice } from './read-error-notice'
+import { ReadErrorNotice, UpdatingPaused } from './read-error-notice'
 import { readFailureWiring } from './read-failure-wiring'
 import { useClipboardCopy } from './use-clipboard-copy'
 import { useDataTableIslandSetup } from './use-island-setup'
@@ -30,7 +32,7 @@ import { usePublishedSelection } from './use-published-selection'
 import { DataTableView } from './view/data-table-view'
 import { toDataTableViewProps } from './view-wiring'
 import type { DataTableIslandProps } from './island-props'
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 
 /** The provider value of a grid whose host sent no strings: every control keeps its English. */
 const NO_UI_STRINGS: GridStrings = {}
@@ -72,6 +74,31 @@ function columnLabelOf(props: DataTableIslandProps, id: string | undefined): str
 }
 
 /**
+ * The grid's read notice: the failure the reader has not acted on, else the
+ * quiet "Updating paused" mark while a read the instance answered busy waits.
+ */
+function ReadNotice({
+  props,
+  setup,
+  clear,
+}: {
+  readonly props: DataTableIslandProps
+  readonly setup: ReturnType<typeof useDataTableIslandSetup>
+  readonly clear: ReturnType<typeof readFailureWiring>['clear']
+}): ReactElement | null {
+  if (setup.readError === undefined) return setup.paused ? <UpdatingPaused /> : null
+  return (
+    <ReadErrorNotice
+      error={setup.readError}
+      onRetry={setup.retryRead}
+      sortColumnLabel={columnLabelOf(props, setup.refusedSortColumn)}
+      named={props.tableReadFailure}
+      {...clear}
+    />
+  )
+}
+
+/**
  * What sits above the grid: the read-failure notice and the view switcher.
  *
  * A failed read is TOLD, not enacted. This used to `return <ErrorBanner/>` in
@@ -97,15 +124,11 @@ function GridHeader({
   const configuredView = props.isViewBound === true ? props.dataSource.view : undefined
   return (
     <>
-      {setup.readError !== undefined && (
-        <ReadErrorNotice
-          error={setup.readError}
-          onRetry={setup.handleRefresh}
-          sortColumnLabel={columnLabelOf(props, setup.refusedSortColumn)}
-          named={props.tableReadFailure}
-          {...clear}
-        />
-      )}
+      <ReadNotice
+        props={props}
+        setup={setup}
+        clear={clear}
+      />
       {props.viewSwitcher !== undefined && tableName !== '' && (
         <PlacedViewSwitcher
           inToolbar={props.viewOptions === 'toolbar'}
@@ -128,6 +151,28 @@ function GridHeader({
  * view-layout and selection hooks. Its view's whole prop bag is built by
  * {@link toDataTableViewProps}.
  */
+/** A grid whose actions name no icon. */
+const NO_ICONS: Readonly<Record<string, unknown>> = {}
+
+/** The grid's words and the geometry of its actions' icons, for every part below. */
+function GridProviders({
+  strings,
+  icons,
+  children,
+}: {
+  readonly strings: GridStrings
+  readonly icons: Readonly<Record<string, unknown>> | undefined
+  readonly children: ReactNode
+}) {
+  return (
+    <GridStringsContext.Provider value={strings}>
+      <ActionIconsContext.Provider value={icons ?? NO_ICONS}>
+        {children}
+      </ActionIconsContext.Provider>
+    </GridStringsContext.Provider>
+  )
+}
+
 export default function DataTableIsland(islandProps: DataTableIslandProps) {
   // On a phone a row opens like its Open action, and the action column is dropped.
   const props = usePhoneRowOpen(useColumnDisplayFieldMeta(islandProps))
@@ -135,13 +180,13 @@ export default function DataTableIsland(islandProps: DataTableIslandProps) {
   const setup = useDataTableIslandSetup(toSetupParams(props))
   const gridStrings = useGridStrings(props.uiStrings, setup.resultSummary)
   const caption = useGridCaption(props.caption)
-  // Clipboard + paste-import: cell/row selection + Ctrl/Cmd+C / +V handlers.
-  // Paste-import (CSV-via-clipboard) targets a DB table; for a system source
-  // there is no records table to write to, so it is gated OFF.
-  const clipboardRef = useClipboardCopy()
-  const paste = usePasteImport(toPasteParams(props, clipboardRef, setup.handleRefresh, isReadOnly))
+  // Clipboard + paste-import (cell/row selection, Ctrl/Cmd+C / +V); paste-import targets
+  // a DB table, so for a system source (no records table to write to) it is gated OFF.
+  const gridRef = useClipboardCopy()
+  const paste = usePasteImport(toPasteParams(props, gridRef, isReadOnly))
   const applyViewLayout = useViewLayout(setup.table, setup.ui, props.columns)
   usePublishedSelection(props.publishes, setup.table, setup.rowSelection)
+  useAddressedOpeningList(gridRef, props.onRowClick, setup.table.getRowModel().rows)
 
   const searching = setup.searchQuery.trim() !== ''
   const failure = readFailureWiring({
@@ -163,12 +208,12 @@ export default function DataTableIsland(islandProps: DataTableIslandProps) {
     failure,
     readOnly: isReadOnly,
     searching,
-    containerRef: clipboardRef,
+    containerRef: gridRef,
     onRowClickAction: resolveRowClickAction(props.onRowClick),
   })
 
   return (
-    <GridStringsContext.Provider value={gridStrings}>
+    <GridProviders {...{ strings: gridStrings, icons: props.actionIcons }}>
       {paste.dialog}
       {paste.toast}
       <GridHeader
@@ -185,6 +230,6 @@ export default function DataTableIsland(islandProps: DataTableIslandProps) {
           <DataTableView {...viewProps} />
         </GridScope>
       </RowMarksProvider>
-    </GridStringsContext.Provider>
+    </GridProviders>
   )
 }

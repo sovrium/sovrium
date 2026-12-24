@@ -40,14 +40,20 @@
  * `Library Operations` gate reconciles this table against the pinned sources
  * and the generated directory in both directions, so adding a provider fails
  * the build until its line is here.
+ *
+ * ─── THIRD-PARTY NOTICES ───────────────────────────────────────────────────
+ *
+ * A set is derived from its vendor's published API description, and four of
+ * those descriptions carry a licence whose notice must travel with copies:
+ * Stripe (licenses/MIT-stripe-openapi.txt), Brevo (licenses/MIT-brevo-api.txt),
+ * Lucca (licenses/Apache-2.0-lucca-api.txt) and WhatsApp (licenses/MIT-facebook-openapi.txt).
+ * `sovrium licenses` prints them and the public mirror carries `licenses/`.
  */
 
 import brevo from '../generated/brevo.json.gz' with { type: 'file' }
-import hubspot from '../generated/hubspot.json.gz' with { type: 'file' }
 import lemlist from '../generated/lemlist.json.gz' with { type: 'file' }
 import lucca from '../generated/lucca.json.gz' with { type: 'file' }
 import mistral from '../generated/mistral.json.gz' with { type: 'file' }
-import pennylane from '../generated/pennylane.json.gz' with { type: 'file' }
 import stripe from '../generated/stripe.json.gz' with { type: 'file' }
 import whatsapp from '../generated/whatsapp.json.gz' with { type: 'file' }
 import type { ConnectionOperation } from '@/domain/models/app/connections/operations'
@@ -55,11 +61,9 @@ import type { ConnectionOperation } from '@/domain/models/app/connections/operat
 /** Provider slug → the embedded path of its gzipped set. */
 const SET_PATHS = {
   brevo,
-  hubspot,
   lemlist,
   lucca,
   mistral,
-  pennylane,
   stripe,
   whatsapp,
 } as const satisfies Readonly<Record<string, string>>
@@ -103,6 +107,10 @@ export interface LibraryOperationSet {
     /** Empty when the vendor states no licence for its specification. */
     readonly licence: readonly OperationSetLicence[]
     readonly files: readonly { readonly url: string; readonly sha256: string }[]
+    /** The version of the generator that wrote the set. */
+    readonly generator?: number
+    /** The sha256 of the decoded overrides the set was generated with. */
+    readonly overrides?: string
   }
   /** Group (the vendor's tag, or the path's resource) → operation names, both sorted. */
   readonly groups: Readonly<Record<string, readonly string[]>>

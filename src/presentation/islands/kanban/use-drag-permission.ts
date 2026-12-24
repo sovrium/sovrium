@@ -48,9 +48,13 @@ interface ResolveDragPermissionInput {
  * which is not the same as a visitor of an app that has it. The request is
  * shared with any identical one in flight on the page.
  */
-async function probeAuthSession(): Promise<SessionProbeResult> {
+async function probeAuthSession({
+  signal,
+}: {
+  readonly signal: AbortSignal
+}): Promise<SessionProbeResult> {
   try {
-    const res = await fetchCoalesced('/api/auth/get-session')
+    const res = await fetchCoalesced('/api/auth/get-session', signal)
     if (res.status === 404) return { authEnabled: false, signedIn: false }
     if (!res.ok) return { authEnabled: true, signedIn: false }
     const body = (await res.json()) as { readonly user?: unknown } | null
@@ -141,11 +145,12 @@ export function useDragPermission(
     enabled: enabled && authEnabled && Boolean(tableName),
     retry: false,
     staleTime: 5 * 60 * 1000,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       if (!tableName) return undefined
-      const res = await tableApiClient.api.tables[':tableId'].permissions.$get({
-        param: { tableId: tableName },
-      })
+      const res = await tableApiClient.api.tables[':tableId'].permissions.$get(
+        { param: { tableId: tableName } },
+        { init: { signal } }
+      )
       if (!res.ok) return undefined
       return res.json() as Promise<PermissionsResult>
     },

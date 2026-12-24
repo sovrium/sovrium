@@ -31,8 +31,9 @@ export const byteaUploadCreateOnlyIn =
     mimeType: string,
     target: UploadTarget
   ): Effect.Effect<'written' | 'taken', unknown> => {
-    const { bucket, uploadedById, generatedBy } = uploadTargetParts(target)
-    const filename = key.split('/').at(-1) ?? key
+    const parts = uploadTargetParts(target)
+    const { bucket, uploadedById, generatedBy } = parts
+    const filename = parts.filename ?? key.split('/').at(-1) ?? key
     const pinned = pinnedCreatedAtSql()
     return withPromiseTransaction(
       client,

@@ -55,9 +55,13 @@ $ref resolves outside the project directory: ../../secrets.yaml
 The project directory is /srv/my-app, and the whole config graph must stay inside it.
 ```
 
-Leave `SOVRIUM_PROJECT_DIR` unset when you run the binary yourself.
+A path counts where it really lands: a link inside the project that leads outside it is outside. To read files kept outside the project, list their folder under `sharedFolders`. Leave `SOVRIUM_PROJECT_DIR` unset when you run the binary yourself.
 
 :::
+
+## Folders shared by several apps
+
+A `$ref` may point into a folder outside the app once the app lists it under `sharedFolders`. **Shared Folders** has the rules.
 
 ## Errors name their file
 
@@ -97,7 +101,7 @@ That fits `tables: { $ref: ./config/tables.yaml }`. No per-key schema describes 
 
 ## The `config/` convention
 
-Scaffolds and templates keep one file per entity, one per singleton, and scalars inline, so the root file reads as a table of contents. Nothing enforces it. Split a section once it grows past a couple of entries; the `design` block is often the first.
+Keep one purpose per file. A collection (tables, pages, automations, components) gets one file per entity once it has more than one member, under `config/<collection>/` (`config/tables/contacts.yaml`, `config/pages/home.yaml`, `config/automations/welcome.yaml`, `config/components/hero.yaml`); a collection with one member stays inline. A singleton (`auth`, `design`) gets one file at `config/<singleton>.yaml`. Scalars stay in the root file, which then reads as a table of contents. Nothing enforces it.
 
 ```text
 app.yaml               # name, version, and the $ref map
@@ -108,7 +112,12 @@ config/
     companies.yaml     # one entity per file
     contacts.yaml
   pages/
+    home.yaml
     sign-in.yaml
+  automations/
+    welcome.yaml
+  components/
+    hero.yaml
 ```
 
 ## Imports write into the right file

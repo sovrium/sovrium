@@ -10,6 +10,7 @@ import { AutomationRepository } from '@/application/ports/repositories/automatio
 import { firstTrigger } from '@/domain/models/app/automations/trigger-entries-service'
 import { logError } from '@/infrastructure/logging/logger'
 import { defaultActionHandlers } from './action-handlers'
+import { handedSignals } from './run/follower-signals'
 import {
   executeAutomationRun,
   type ExecuteAutomationRunInput,
@@ -113,12 +114,16 @@ export const dispatchAutomationOnce = (input: {
   readonly startedByHand?: boolean
   /** The press had no session: the run acts as a visitor who is not signed in. */
   readonly startedAsGuest?: boolean
+  /** The press was made in an app with no sign-in: the system runs it, its presser reads the answer. */
+  readonly shownToPresser?: true
   /** A page press's manual reveal (`run/manual-reveal.ts`), granted once its role was checked. */
   readonly writeOnly?: WriteOnlyInheritance
   /** Told the run's id once its `'queued'` row lands (`ExecuteAutomationRunInput.onPersisted`). */
   readonly onPersisted?: (runId: string) => void
   /** Told the run's id once it holds a slot and runs (`ExecuteAutomationRunInput.onAdmitted`). */
   readonly onAdmitted?: (runId: string) => void
+  /** Told instead of `onPersisted` when no row was recorded (`ExecuteAutomationRunInput`). */
+  readonly onUnrecorded?: () => void
   /** The mail mark of the run whose write emitted the event (`mail-origin-service.ts`). */
   readonly mailOrigin?: MailOrigin
   /**
@@ -150,9 +155,9 @@ export const dispatchAutomationOnce = (input: {
       ...(input.callDepth === undefined ? {} : { callDepth: input.callDepth }),
       ...(input.startedByHand === true ? { startedByHand: true } : {}),
       ...(input.startedAsGuest === true ? { startedAsGuest: true } : {}),
+      ...(input.shownToPresser === true ? { shownToPresser: true } : {}),
       ...(input.writeOnly === undefined ? {} : { writeOnly: input.writeOnly }),
-      ...(input.onPersisted === undefined ? {} : { onPersisted: input.onPersisted }),
-      ...(input.onAdmitted === undefined ? {} : { onAdmitted: input.onAdmitted }),
+      ...handedSignals(input),
       ...(input.mailOrigin === undefined ? {} : { mailOrigin: input.mailOrigin }),
       ...input.handOver,
     })

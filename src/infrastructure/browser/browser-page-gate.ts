@@ -8,7 +8,13 @@
 import { parseUrl } from '@/domain/kernel/url/parse-url'
 import { sleep, StepError, type CdpSend } from './browser-cdp'
 import { settle } from './browser-page-find'
-import { decideSend, gatesSends, isExemptGesture, isSend } from './browser-send-gate'
+import {
+  decideSend,
+  gatesSends,
+  isExemptGesture,
+  isSend,
+  sendsToCredentialHosts,
+} from './browser-send-gate'
 import type { Paused, PageState } from './browser-page-state'
 import type { BrowserSend, BrowserSends } from '@/application/ports/services/browser-driver'
 
@@ -66,6 +72,17 @@ const gestureNow = (state: PageState): { readonly exempt: boolean } | undefined 
   return { exempt: gate.gesture.exempt }
 }
 
+/**
+ * The gesture a send to `url` belongs to: a sign-in typed from credentials
+ * goes out unapproved only to a host every credential typed belongs to.
+ */
+const gestureFor = (state: PageState, url: string): { readonly exempt: boolean } | undefined => {
+  const gesture = gatesSends(state.gate.policy) ? gestureNow(state) : undefined
+  return gesture === undefined
+    ? undefined
+    : { exempt: gesture.exempt && sendsToCredentialHosts(state.gate.typed, url) }
+}
+
 /** Continue, hold or fail a request the host guard let through. */
 export const gateRequest = async (
   state: PageState,
@@ -79,7 +96,7 @@ export const gateRequest = async (
     (paused.redirectedRequestId !== undefined && gate.released.has(paused.redirectedRequestId))
   const decision = decideSend(
     { method: paused.method, resourceType: paused.resourceType, continuesReleased },
-    { gate: gate.policy, gesture: gatesSends(gate.policy) ? gestureNow(state) : undefined }
+    { gate: gate.policy, gesture: gestureFor(state, paused.url) }
   )
   if (decision.kind === 'hold') {
     gate.held = [...gate.held, { ...sendOf(paused), requestId: paused.requestId, topDocument }]
@@ -109,12 +126,17 @@ export type GestureTyping = 'secret' | 'plain' | undefined
 export const asGesture = async <A>(
   state: PageState,
   typing: GestureTyping,
-  act: () => Promise<A>
+  act: () => Promise<A>,
+  hosts?: readonly string[]
 ): Promise<A> => {
   const { gate } = state
   if (!gatesSends(gate.policy)) return act()
   if (typing !== undefined) {
-    gate.typed = { ...gate.typed, [typing]: gate.typed[typing] + 1 }
+    gate.typed = {
+      ...gate.typed,
+      [typing]: gate.typed[typing] + 1,
+      ...(hosts === undefined ? {} : { hosts: [...(gate.typed.hosts ?? []), hosts] }),
+    }
   }
   gate.gesture = { exempt: undefined }
   try {
@@ -173,6 +195,8 @@ export const releaseSends = async (state: PageState, timeoutMs: number): Promise
     if (gate.held.length === 0) await sleep(GESTURE_GRACE_MS)
   } finally {
     gate.gesture = undefined
+    // The released navigation committed or failed: what it carried is spent.
+    if (gate.held.length === 0) state.pendingCarry = undefined
   }
 }
 

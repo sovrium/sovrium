@@ -113,7 +113,7 @@ export const readPasswordLengthRefusal = (
     const password = readPasswordOfTable(table, app.tables)
     if (password === undefined) return []
     const variable = password.replace(/^\$env\./, '')
-    const value = values[variable] ?? env[variable] ?? ''
+    const value = values[variable] ?? ''
     if (value === '' || value.length >= MIN_READ_PASSWORD_LENGTH) return []
     const minimum = String(MIN_READ_PASSWORD_LENGTH)
     return [

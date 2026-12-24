@@ -50,6 +50,7 @@ import { resolveInterpreterString } from '@/domain/models/app/languages/translat
 import { GraphIslandHost } from '@/presentation/render/registry/graph-island-host'
 import { islandLoadingLabel } from '@/presentation/render/registry/island-loading-label'
 import type { ComponentRenderer } from './component-dispatch-config'
+import type { Design } from '@/domain/models/app/design'
 import type { GraphComponent } from '@/presentation/render/registry/graph-island-host'
 import type { GraphView } from '@/presentation/render/resolve/graph-view'
 import type { ReactElement } from 'react'
@@ -82,6 +83,12 @@ const noticeMessage = (view: GraphView, word: GraphWord): string | undefined => 
   if (view.kind === 'unavailable') return word('graph.unavailable')
   if (view.degraded.length === 0) return undefined
   return fillPlaceholders(word('graph.degraded'), { sources: view.degraded.join(', ') })
+}
+
+/** Whether a design's base corner is none at all: `0`, `0px`, `0rem`. */
+const isSquareDesign = (design: Design | undefined): boolean => {
+  const corner = design?.radius?.['base']
+  return corner !== undefined && /^0+(\.0+)?[a-z%]*$/i.test(corner.trim())
 }
 
 export const islandGraphComponent: ComponentRenderer = (config): ReactElement => {
@@ -126,6 +133,7 @@ export const islandGraphComponent: ComponentRenderer = (config): ReactElement =>
             islandLoadingLabel('map.loading', config.currentLang, config.languages).status
           }
           twinHeadings={TWIN_HEADING_KEYS.map(word)}
+          square={isSquareDesign(config.design)}
         />
       )}
     </div>

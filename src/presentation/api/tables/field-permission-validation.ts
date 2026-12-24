@@ -20,6 +20,7 @@ import {
 } from '@/domain/models/app/tables/field-read-filter-service'
 import { minMaxKindOf } from '@/domain/models/app/tables/min-max-order-service'
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
+import { dayFieldCountRefusal, dayWindowFields, dayWindowRefusal } from './day-window-validation'
 import type { App } from '@/domain/models/app'
 import type { Context } from 'hono'
 
@@ -187,14 +188,14 @@ export function validateFilterParam(filter: unknown, access: FieldAccessContext)
  */
 export function validateGroupByParam(groupBy: string | undefined, access: FieldAccessContext) {
   const { app, tableName, c } = access
+  const tooManyDayFields = dayFieldCountRefusal(c)
+  if (tooManyDayFields) return tooManyDayFields
 
-  if (!groupBy) return undefined
-
-  const fieldNames = groupBy
-    .split(',')
+  // The fields a day window places records by reach her as each day's count, as a level would.
+  const fieldNames = [...(groupBy ?? '').split(','), ...dayWindowFields(c)]
     .map((name) => name.trim())
     .filter((name) => name.length > 0)
-  if (fieldNames.length === 0) return undefined
+  if (fieldNames.length === 0) return dayWindowRefusal(c, app, tableName)
 
   const table = app.tables?.find((t) => t.name === tableName)
 
@@ -210,7 +211,7 @@ export function validateGroupByParam(groupBy: string | undefined, access: FieldA
       !canRead(access, fieldName) ||
       masked.has(fieldName)
   )
-  return refused ? fieldPermissionDenied(c) : undefined
+  return refused ? fieldPermissionDenied(c) : dayWindowRefusal(c, app, tableName)
 }
 
 /**

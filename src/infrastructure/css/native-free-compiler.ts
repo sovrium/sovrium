@@ -45,6 +45,8 @@ import {
   componentClassesCandidates,
   designComponentClassCandidates,
 } from '@/domain/models/app/design/components'
+import { compiledEntries } from '@/domain/models/app/design/entry-reach-service'
+import { partElementVariantCandidates } from '@/domain/models/app/design/part-element-variant-service'
 import { validateFormClassList } from '@/domain/models/app/forms/classes'
 import { collectDeclaredComponentTypes } from '@/domain/models/app/pages/declared-component-types'
 import { responsiveClassCandidates } from '@/domain/models/app/pages/responsive-service'
@@ -205,12 +207,17 @@ const isOfferedToEngine = (token: string): boolean => validateFormClassList(toke
  * shape and the same blind spot, so `componentClassesCandidates` walks them.
  * The `responsive` blocks are the third: the renderer composes their
  * visibility and breakpoint-prefixed classes at run time, so
- * `responsiveClassCandidates` offers them.
+ * `responsiveClassCandidates` offers them. An entry whose type the engine draws
+ * only where the config places it is offered only when `placed` names it.
  */
-export const collectAppCandidates = (app?: App): readonly string[] =>
+export const collectAppCandidates = (
+  app?: App,
+  placed: ReadonlySet<string> | 'all' = 'all'
+): readonly string[] =>
   [
     ...collectClassStrings(app),
-    ...designComponentClassCandidates(app?.design?.components),
+    ...designComponentClassCandidates(compiledEntries(app?.design?.components, placed)),
+    ...partElementVariantCandidates(compiledEntries(app?.design?.components, placed)),
     ...componentClassesCandidates(app),
     ...responsiveClassCandidates(app),
   ].filter(isOfferedToEngine)
@@ -232,7 +239,7 @@ const narrowedCandidates = (app: App, declared: ReadonlySet<string>): readonly s
     ...COMPONENT_CSS_GROUPS.filter((group) => group.types.some((type) => declared.has(type))).map(
       (group) => group.classes
     ),
-    collectAppCandidates(app)
+    collectAppCandidates(app, declared)
   )
 
 /** The two config readers the candidate resolution depends on — a seam for its test. */

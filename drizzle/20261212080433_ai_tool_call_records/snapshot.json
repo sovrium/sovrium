@@ -1,0 +1,198 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "37531d06-824e-4a58-a42f-4b8c3d124516",
+  "prevIds": [
+    "0d284fd1-ce98-4d67-afba-378217fa81a3"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "system",
+        "ai_tool_call_records"
+      ],
+      "writes": [
+        "s|tbl|system.ai_tool_call_records",
+        "n|tbl|system.ai_tool_call_records",
+        "e|tbl|system.ai_tool_call_records",
+        "n|rel|system.ai_tool_call_records",
+        "n|type|system.ai_tool_call_records",
+        "n|rel|system.ai_tool_call_records_pkey"
+      ],
+      "reads": [
+        "n|sch|system"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "system",
+        "ai_tool_call_records",
+        "ai_tool_call_records_record_idx"
+      ],
+      "writes": [
+        "s|idx|system.ai_tool_call_records_record_idx",
+        "n|idx|system.ai_tool_call_records_record_idx",
+        "e|idx|system.ai_tool_call_records_record_idx",
+        "n|rel|system.ai_tool_call_records_record_idx"
+      ],
+      "reads": [
+        "n|tbl|system.ai_tool_call_records",
+        "n|sch|system",
+        "n|col|system.ai_tool_call_records.table_name",
+        "n|col|system.ai_tool_call_records.record_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "system",
+        "ai_tool_call_records"
+      ],
+      "writes": [
+        "s|fk|system.ai_tool_call_records.ai_tool_call_records_call_id_ai_tool_calls_id_fkey",
+        "n|fk|system.ai_tool_call_records.ai_tool_call_records_call_id_ai_tool_calls_id_fkey",
+        "e|fk|system.ai_tool_call_records.ai_tool_call_records_call_id_ai_tool_calls_id_fkey",
+        "n|con|system.ai_tool_call_records.ai_tool_call_records_call_id_ai_tool_calls_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|system.ai_tool_call_records",
+        "n|sch|system",
+        "n|tbl|system.ai_tool_calls",
+        "n|sch|system",
+        "n|col|system.ai_tool_call_records.call_id",
+        "n|col|system.ai_tool_calls.id",
+        "e|uniqueness|system.ai_tool_calls.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "name": "ai_tool_call_records",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "ai_tool_call_records",
+        "name": "call_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "ai_tool_call_records",
+        "name": "table_name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "ai_tool_call_records",
+        "name": "record_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "ai_tool_call_records",
+        "name": "ai_tool_call_records_record_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "table_name",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "record_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "ai_tool_call_records",
+        "name": "ai_tool_call_records_call_id_ai_tool_calls_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "call_id"
+        ],
+        "schemaTo": "system",
+        "tableTo": "ai_tool_calls",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "system",
+        "table": "ai_tool_call_records",
+        "name": "ai_tool_call_records_pkey",
+        "columns": [
+          "call_id",
+          "table_name",
+          "record_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

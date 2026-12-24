@@ -26,6 +26,12 @@
 import { dirname, extname, resolve } from 'node:path'
 import { Effect } from 'effect'
 import { writeStdout } from '@/cli/commands/document-output'
+import {
+  announceStarted,
+  importErrorEvent,
+  landedEvents,
+  printImportEvent,
+} from '@/cli/commands/import/ci-events'
 import { readImportInput, type ImportInput } from '@/cli/commands/import/input'
 import { prepareOfficeInput, readOfficeSource } from '@/cli/commands/import/office-sources'
 import { MigratedPagesLive } from '@/cli/commands/import/pages-converter'
@@ -59,6 +65,7 @@ import {
   parseImportDocumentCeilings,
   type ImportDocumentCeilings,
 } from '@/domain/models/process-env/import-document'
+import { printStderr } from '@/infrastructure/logging/cli-output'
 import { refuse } from './app-prelude'
 import { loadConfigForValidationWithSources } from './validate'
 import type { ImportSourceTool } from '@/domain/models/import/import-source'
@@ -256,6 +263,22 @@ const readDocumentOf = async (
 }
 
 /**
+ * Print a finished run: the report on standard output (one JSON document
+ * under `--json`) and in `--report`'s file; under `--ci`, the report on
+ * standard error and the landed tables as events on standard output.
+ */
+const printOutcome = async (request: ConvertRequest, report: ImportReport): Promise<void> => {
+  const json = `${JSON.stringify(report, undefined, 2)}\n`
+  if (request.report !== undefined) await Bun.write(resolve(process.cwd(), request.report), json)
+  if (request.ci === true) {
+    printStderr(renderImportReport(report))
+    landedEvents(report.written?.applied).forEach(printImportEvent)
+    return
+  }
+  await writeStdout(request.json ? json : renderImportReport(report))
+}
+
+/**
  * Convert one snapshot or export file into a config, and — with `write` and
  * `apply` — write and seed it, then print the report. Shared by `sovrium import`
  * and `sovrium init --from`, which hands it the snapshot it just fetched.
@@ -267,6 +290,7 @@ export const runConvert = async (request: ConvertRequest, inputPath: string): Pr
   await refusePagesWithoutAuth(request)
   const ceilings = ceilingsAtStart(inputPath)
   const read = await readImportInput(inputPath, ceilings?.maxBytes)
+  announceStarted(request)
   const configPath = await resolveConfig(request.config)
   // Judged once, with the migration in place (`planMigration`): a config that only
   // validates once the imported tables exist — a trigger on one of them — is accepted.
@@ -303,10 +327,7 @@ export const runConvert = async (request: ConvertRequest, inputPath: string): Pr
         { plan, library: await libraryWriteOf(plan, library, loaded.parsed) }
       )
     : undefined
-  const report = reportOf({ request, read, tool, forced, plan, written })
-  const json = `${JSON.stringify(report, undefined, 2)}\n`
-  if (request.report !== undefined) await Bun.write(resolve(process.cwd(), request.report), json)
-  await writeStdout(request.json ? json : renderImportReport(report))
+  await printOutcome(request, reportOf({ request, read, tool, forced, plan, written }))
 }
 
 /**
@@ -329,7 +350,11 @@ const runImport = async (args: {
   const request = readConvertRequest(flags, positional)
   // Before a fetch writes its snapshot, so a refused run leaves nothing behind
   await refusePagesWithoutAuth(request)
-  await runConvert(request, await inputOf(flags, request))
+  await runConvert(request, await inputOf(flags, request)).catch((stop: unknown) => {
+    // Under --ci the stop is one `error` event too; the runner still prints it and exits.
+    if (request.ci === true) printImportEvent(importErrorEvent(stop))
+    throw stop
+  })
 }
 
 /** Handle `sovrium import`. */

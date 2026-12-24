@@ -33,7 +33,7 @@ import { printStderr } from '@/infrastructure/logging/cli-output'
  * written to stand on its own.
  *
  * Beside the skills, the project's OWN brief: a root `PROMPT.md` and/or
- * `CLAUDE.md` (what a starter ships for the AI that builds it) is offered as
+ * `AGENTS.md` (or `CLAUDE.md` where there is no `AGENTS.md`) is offered as
  * the `project-brief` prompt. It is read from disk on every `prompts/list` and
  * `prompts/get`, so an edit shows without a restart and `listChanged` can stay
  * false; with neither file it is absent, exactly like an unknown name.

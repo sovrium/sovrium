@@ -95,6 +95,8 @@ interface FieldInputProps {
   readonly error?: string | undefined
   /** Every value of the record as edited so far: what a link's `selection` reads. */
   readonly values?: Readonly<Record<string, string>>
+  /** The value as the records API answered it: an attachment's addresses ride on it. */
+  readonly stored?: unknown
 }
 
 /** A single schema-derived editable form control (one per editable non-structured field). */
@@ -105,6 +107,7 @@ export function FieldInput({
   onChange,
   error,
   values,
+  stored,
 }: FieldInputProps): ReactElement {
   if (isLinkField(field)) {
     return (
@@ -143,6 +146,7 @@ export function FieldInput({
       disabled={disabled}
       onChange={onChange}
       error={error}
+      stored={stored}
       {...(values && { values })}
     >
       <EntryDescription field={field} />

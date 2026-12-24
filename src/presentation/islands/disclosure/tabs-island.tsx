@@ -84,6 +84,8 @@ interface TabsIslandProps {
    * the host's templates, so switching stays instant and offline-safe.
    */
   readonly lazyParam?: string
+  /** A busy panel's words (`datatable.updatingPaused`, `.retry`) where the page is not English. */
+  readonly uiStrings?: Readonly<Record<string, string>>
   /** `responsive.<bp>.defaultTab`: the tab open on arrival from that width up. */
   readonly arrivalTabs?: Readonly<Record<string, string>>
 }
@@ -235,6 +237,8 @@ export default function TabsIsland(props: TabsIslandProps): ReactElement {
         items={items}
         ssrPanels={ssrPanels}
         fetched={lazy.fetched}
+        paused={lazy.paused}
+        words={props.uiStrings}
         lazyParam={lazyParam}
         className={parts.panel}
       />

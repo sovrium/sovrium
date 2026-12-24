@@ -23,6 +23,25 @@ on:
       - 'desktop/**'
       - 'scripts/build/stage-desktop-sidecar.ts'
       - 'scripts/build/smoke-desktop-app.ts'
+      # The engine sources the shell compiles at build time (ADR-092 A2): the
+      # allow-list is SHARED_DIRECTORIES / SHARED_FILES in
+      # desktop/vite-plugin-engine-source.ts, and a change there can break the
+      # shell's build or its fence.
+      - 'scripts/build/generate-default-design.ts'
+      - 'scripts/baselines/shadcn-registry/tailwind.css'
+      - 'src/presentation/design/**'
+      - 'src/presentation/islands/ai-chat-island/**'
+      - 'src/presentation/islands/parts/**'
+      - 'src/presentation/islands/overlays/**'
+      - 'src/presentation/islands/disclosure/**'
+      - 'src/presentation/islands/runtime/**'
+      - 'src/presentation/islands/questionnaire-island.tsx'
+      - 'src/domain/models/import/code-credential-redaction-service.ts'
+      - 'src/domain/models/import/credential-redaction-service.ts'
+      - 'src/domain/models/import/capability-url-service.ts'
+      - 'src/domain/models/process-env/ai/ai-providers.ts'
+      - 'src/domain/models/api/**'
+      - 'src/domain/kernel/**'
       - '.github/workflows/desktop-build.yml'
 
 permissions:
@@ -158,6 +177,14 @@ jobs:
       - name: Unit-test the shell
         shell: bash
         run: cargo test --manifest-path desktop/src-tauri/Cargo.toml --locked
+
+      # The `@desktop-bundle` tier's driver (`scripted_ui.rs`) is compiled only
+      # with the `scripted-ui` feature, which no shipped build enables: this is
+      # the one place it is compiled and its own tests run on all three
+      # operating systems. Test build only; nothing here is bundled.
+      - name: Unit-test the shell with the test tier's driver
+        shell: bash
+        run: cargo test --manifest-path desktop/src-tauri/Cargo.toml --locked --features scripted-ui
 
       # Ad-hoc, because this workflow has no certificate. The entitlements are
       # NOT optional even here: JavaScriptCore is a JIT, and without `allow-jit`

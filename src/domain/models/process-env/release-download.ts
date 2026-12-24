@@ -12,11 +12,18 @@ import {
   startedReleaseKeys,
   type ReleaseSigningKey,
 } from '@/domain/kernel/identity/release-signature'
+import { parseUrl } from '@/domain/kernel/url/parse-url'
 import { parsePublicKeyring } from './host-actions'
 
 /**
- * Where Sovrium releases are downloaded from, and which keys judge them —
- * read by `sovrium update` and by the `instance/engineInstall` step alike.
+ * Where Sovrium releases are read and downloaded from, and which keys judge
+ * them — read by `sovrium update`, its `--check`, the startup release check and
+ * the `instance/engineInstall` step alike.
+ *
+ * `SOVRIUM_UPDATE_API_HOST` names a stand-in for `api.github.com`, where the
+ * newest release and the published advisories are read. A GitHub token from
+ * the environment goes to `https://api.github.com` itself and nowhere else:
+ * never to a stand-in API host, never to the download host.
  *
  * `SOVRIUM_UPDATE_DOWNLOAD_HOST` names a mirror in place of `github.com`. A
  * mirror carries no trust: a release is accepted only when signed by a key the
@@ -39,6 +46,43 @@ export const SOVRIUM_UPDATE_SIGNING_KEYS_VAR = 'SOVRIUM_UPDATE_SIGNING_KEYS'
 
 /** The instant an override key is valid from: always already in the past. */
 const OVERRIDE_VALID_FROM = '1970-01-01T00:00:00.000Z'
+
+/** Replaces `api.github.com` for both reads: the newest release and the advisories. */
+export const SOVRIUM_UPDATE_API_HOST_VAR = 'SOVRIUM_UPDATE_API_HOST'
+
+/** GitHub's API host: the default for both release reads, and the one host a token goes to. */
+export const GITHUB_API_HOST = 'api.github.com'
+
+/** The API host both release reads go to: `SOVRIUM_UPDATE_API_HOST`, else `api.github.com`. */
+export const resolveReleaseApiHost = (env: Env): string =>
+  env[SOVRIUM_UPDATE_API_HOST_VAR] || GITHUB_API_HOST
+
+/**
+ * The GitHub token in the environment: `GH_TOKEN`, then `GITHUB_TOKEN` (the
+ * `gh` CLI's order); empty is unset.
+ */
+const githubTokenFrom = (env: Env): string | undefined =>
+  [env['GH_TOKEN'], env['GITHUB_TOKEN']].map((value) => value?.trim() ?? '').find(Boolean)
+
+/** Whether `url` is GitHub's own API: https, host exactly `api.github.com`, default port. */
+const isGitHubApiUrl = (url: string): boolean => {
+  const parsed = parseUrl(url)
+  return (
+    parsed !== undefined &&
+    parsed.protocol === 'https:' &&
+    parsed.hostname === GITHUB_API_HOST &&
+    parsed.port === ''
+  )
+}
+
+/**
+ * The GitHub token a request to `url` may carry: the environment's token when
+ * `url` is GitHub's own API over https, else none. A mirror named by
+ * `SOVRIUM_UPDATE_API_HOST`, a look-alike host, plain http, a redirect hop
+ * elsewhere and the download host never receive it.
+ */
+export const githubTokenFor = (url: string, env: Env): string | undefined =>
+  isGitHubApiUrl(url) ? githubTokenFrom(env) : undefined
 
 /** The download host releases come from: `SOVRIUM_UPDATE_DOWNLOAD_HOST`, else `github.com`. */
 export const resolveReleaseDownloadHost = (env: Env): string =>

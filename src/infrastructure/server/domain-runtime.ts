@@ -79,8 +79,12 @@ import { buildEnvLookup } from '@/domain/models/app/env-reference-service'
 import { makeMcpClientLayer } from '@/infrastructure/ai/mcp-client/mcp-client-live'
 import { makeDesignKitAssetsLive } from '@/infrastructure/assets/design-kit-assets-live'
 import { makeIdentityStampLive } from '@/infrastructure/auth/identity-stamp-live'
+import { AutomationSchedulerLive } from '@/infrastructure/automations/automation-scheduler-live'
 import { CodeReadModelAdmissionLive } from '@/infrastructure/automations/code-read-model-admission-live'
+import { makeRunHoldLayer } from '@/infrastructure/automations/run-hold-check-live'
 import { AutomationRuntimeLayer } from '@/infrastructure/automations/runtime-layer'
+import { FolderWatchLive } from '@/infrastructure/computer/computer-folder-watch-live'
+import { makeComputerFoldersAnnounceLayer } from '@/infrastructure/computer/computer-folders-announce'
 import { SmsSenderLive } from '@/infrastructure/connections/sms-sender-live'
 import { makeTableSourceLayer } from '@/infrastructure/connections/sql-source/table-source-live'
 import { TimestampAuthorityLive } from '@/infrastructure/crypto/timestamp-authority-live'
@@ -126,6 +130,7 @@ import { FormResultsCacheLive } from '@/infrastructure/forms/form-results-cache-
 import { createAppServicesLayer } from '@/infrastructure/layers/app-services-layer'
 import { EnvironmentLayer } from '@/infrastructure/layers/server-env-layer'
 import { logError } from '@/infrastructure/logging/logger'
+import { RunOwnerLive } from '@/infrastructure/process/server-life'
 import { OnlinePeopleLive } from '@/infrastructure/realtime/online-people-live'
 import { realtimeHubLiveFor } from '@/infrastructure/realtime/realtime-hub-live'
 import { MetricsExpositionLive } from '@/infrastructure/telemetry/metrics-exposition-live'
@@ -133,6 +138,7 @@ import { SecurityEventStreamLive } from '@/infrastructure/telemetry/security-eve
 import { makeBusyTimesLayer } from './busy-times-prefetch'
 import { foreignWritesLayerFor } from './cache/foreign-writes-live'
 import { readSetCacheLayerFor } from './cache/read-set-cache-live'
+import { readsInFlightLayerFor } from './cache/reads-in-flight-live'
 import { makeFormClockSweepLayer } from './form-clock-sweep'
 import { recordShareLayers } from './record-share-sweep'
 import { serverStateLayer, type ServerStateShape } from './server-state'
@@ -207,11 +213,48 @@ const PerServerLimits = LayerModule.mergeAll(
 
 /**
  * The answers a server keeps between writes, with what makes them safe to keep:
- * what other processes wrote to its database. Both at a server's own boot only;
- * anywhere else nothing is kept and nothing is trusted.
+ * what other processes wrote to its database; and the reads it is computing
+ * now, shared by identical readers. All at a server's own boot only; anywhere
+ * else nothing is kept, shared or trusted.
  */
 const keptAnswersLayerFor = (host: DomainRuntimeHost) =>
-  LayerModule.mergeAll(foreignWritesLayerFor(host), readSetCacheLayerFor(host))
+  LayerModule.mergeAll(
+    foreignWritesLayerFor(host),
+    readSetCacheLayerFor(host),
+    readsInFlightLayerFor(host)
+  )
+
+/**
+ * What runs at a server's own boot only: the sweep of the clocks of forms no longer
+ * timed, and, on a shared PostgreSQL database, the renewed hold on the runs this
+ * server works on and the check before a run's next step (`run-hold-check-live.ts`).
+ */
+const atServerBootLayersFor = (app: App | undefined, host: DomainRuntimeHost) => {
+  const atServerBoot = host.atServerBoot === true
+  return LayerModule.mergeAll(
+    makeFormClockSweepLayer(app, { atServerBoot }),
+    makeRunHoldLayer({ atServerBoot }),
+    // The folder names the config uses, told to the desktop app ([internal ref] D4).
+    makeComputerFoldersAnnounceLayer(app, { atServerBoot }),
+    // The clock the folder triggers look at their folders on, held for the server's life (D7).
+    FolderWatchLive
+  )
+}
+
+/**
+ * What this runtime alone holds: its in-memory state (carried over from the
+ * server a `--watch` restart replaces), and the name it owns its automation runs
+ * under, drawn with it and never carried (`server-life.ts`): another runtime of
+ * this process, or the one a restart boots, has its own.
+ */
+const perRuntimeLayerFor = (host: DomainRuntimeHost) =>
+  LayerModule.mergeAll(serverStateLayer(host.carriedState), RunOwnerLive)
+
+/**
+ * The scrape reading, given this server's scheduler: the same instance the
+ * runs take their slots from (a layer named twice in one runtime is built once).
+ */
+const MetricsScrapeLive = MetricsExpositionLive.pipe(LayerModule.provide(AutomationSchedulerLive))
 
 const domainLayerFor = (
   app: App | undefined,
@@ -250,7 +293,7 @@ const domainLayerFor = (
     // What the engine saw of each form an `event: opened` trigger watches; the places of
     // appointment questions, and their private links' digests.
     LayerModule.mergeAll(FormOpeningRepositoryLive, BookingRepositoryLive),
-    makeFormClockSweepLayer(app, { atServerBoot: host.atServerBoot === true }),
+    atServerBootLayersFor(app, host),
     // The AI route folder's repositories. `AiService` itself already arrives
     // through `createAppServicesLayer`.
     AiMemoryRepositoryLive,
@@ -301,7 +344,7 @@ const domainLayerFor = (
     // Read with the environment: a session whose identity provider is no longer on has ended.
     realtimeHubLiveFor(sessionLimitsOf(app?.auth, buildEnvLookup(app?.env, process.env))),
     // The visitor secret, the scrape reading, and (a server's boot) what other processes wrote.
-    LayerModule.mergeAll(VisitorSecretLive, MetricsExpositionLive, keptAnswersLayerFor(host)),
+    LayerModule.mergeAll(VisitorSecretLive, MetricsScrapeLive, keptAnswersLayerFor(host)),
     // The design-system bundle's files, able to read this server's public
     // directory (the app's logo). LAST, so it replaces the directory-less
     // adapter `createAppServicesLayer` names: a later layer's service wins.
@@ -309,8 +352,8 @@ const domainLayerFor = (
   ).pipe(
     // This server's in-memory state (`server-state.ts`): the bounds, queues and
     // clocks the Lives above read, built once per runtime and released with it
-    // (carried over from the server a `--watch` restart replaces).
-    LayerModule.provideMerge(serverStateLayer(host.carriedState)),
+    // (carried over from the server a `--watch` restart replaces); and its name.
+    LayerModule.provideMerge(perRuntimeLayerFor(host)),
     // The database client, owned by this runtime: acquired first, released
     // last, so the pool exists before any layer above builds and closes only
     // after every one of them has released (`drizzle/layer.ts`).

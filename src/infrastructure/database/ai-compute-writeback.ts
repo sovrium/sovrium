@@ -28,6 +28,7 @@ import { recordRefinedStatus } from '@/infrastructure/database/ai-compute-status
 import { asEngineWrite } from '@/infrastructure/database/engine-write'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { columnExists } from '@/infrastructure/database/sql/dialect-introspection'
+import { lockRecords } from '@/infrastructure/database/table-queries/mutation-helpers/rule-judgement'
 import { withPromiseTransaction } from '@/infrastructure/database/transaction'
 import { publishRecordChange } from '@/infrastructure/realtime/record-change-publisher'
 import { bumpWriteGenerations } from '@/infrastructure/server/cache/write-generations'
@@ -287,6 +288,9 @@ export const writeBackRefinedValue = (
   return withPromiseTransaction(
     db,
     async (tx) => {
+      // The record's write lock, as a single-record update takes it: that update never
+      // reads the row before this write and changes it after (`rule-judgement.ts`).
+      await lockRecords({ tx, dialect }, tableName, [recordId])
       // An engine write: a record frozen by an approval still gets its AI value.
       const rows = await asEngineWrite(dialect.kind, tx, sanitizeTableName(tableName), () =>
         executeRawOn(dialect.kind, tx, conditionalWriteBack(dialect, params))

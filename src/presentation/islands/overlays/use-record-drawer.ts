@@ -150,16 +150,16 @@ export function useRecordDrawer(binding: RecordDrawerBinding) {
     [id]
   )
 
+  // Nothing to save: an opened record whose controls still hold what it loaded.
+  const unchanged = !creating && holdsLoadedValues(values, read.baseline, entries)
+  // What closing would lose: a new record's values once one differs from its declared
+  // defaults; a loaded record's edit (one still loading holds nothing to lose).
+  const holdsEdit = creating
+    ? !holdsLoadedValues(values, defaultValues(entries), entries)
+    : !unchanged && read.baseline !== undefined && !read.loading
   return {
-    open,
-    setOpen: close,
-    recordId,
-    creating,
-    record: read.record,
-    values,
-    setValues,
-    // Nothing to save: an opened record whose controls still hold what it loaded.
-    unchanged: !creating && holdsLoadedValues(values, read.baseline, entries),
+    ...{ open, setOpen: close, recordId, creating, record: read.record, values, setValues },
+    ...{ unchanged, holdsEdit },
     ...{ loaded: read.baseline, loading: read.loading },
     ...{ notFound: read.notFound, readFailed: read.readFailed, retry: read.retry },
   }

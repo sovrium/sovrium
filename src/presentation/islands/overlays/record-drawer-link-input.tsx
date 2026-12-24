@@ -33,6 +33,7 @@ import { RequiredMark } from '../parts/crud-form/field-label'
 import { PickerControl } from '../parts/crud-form/record-picker-chrome'
 import { useRecordPicker } from '../parts/crud-form/use-record-picker'
 import { RefusalLine } from './record-drawer-refusal-line'
+import { useEntryHeadingClass } from './use-record-drawer-form-parts'
 import type { FieldDef } from '../parts/crud-form/field-def'
 import type { LinkSelectionMeta } from '@/domain/models/app/tables/fields/field-types/relational/relationship-selection-service'
 
@@ -52,6 +53,9 @@ export interface DrawerLinkEntry {
   readonly clearName?: string
   /** The accessible name of the button listing the records, in the page language; English when absent. */
   readonly showOptionsName?: string
+  /** The search box's and its group's classes with the form's `input` part, resolved by the server. */
+  readonly inputClass?: string
+  readonly groupClass?: string
 }
 
 /** What the drawer hands a link entry's control. */
@@ -125,7 +129,7 @@ function LinkPickerGroup({
   return (
     <span
       data-slot="input-group"
-      className={computeInputGroupClasses()}
+      className={field.groupClass ?? computeInputGroupClasses()}
     >
       <span className="min-w-0 flex-1">
         <PickerControl
@@ -134,7 +138,7 @@ function LinkPickerGroup({
           picker={picker}
           allowMultiple={false}
           componentType="record-picker"
-          controlClassName={PICKER_CLASS}
+          controlClassName={field.inputClass ?? PICKER_CLASS}
           {...(error === undefined ? {} : { invalid: true, errorId: refusal })}
         />
       </span>
@@ -183,7 +187,7 @@ export function LinkField({
     >
       <label
         htmlFor={inputId}
-        className="text-muted-foreground"
+        className={useEntryHeadingClass()}
       >
         {label}
         <RequiredMark marked={field.requiredMark} />

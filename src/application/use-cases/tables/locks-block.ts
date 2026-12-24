@@ -30,7 +30,7 @@ import { ruleMessageText } from './permissions/business-rule-gate'
 import { rowRuleScopeOf, withWhenMatches } from './permissions/row-rule-chain-matches'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
 import type { App } from '@/domain/models/app'
-import type { CurrentUserContext } from '@/domain/models/app/tables/row-level-evaluator-service'
+import type { ReaderFacts } from '@/domain/models/app/tables/row-level-evaluator-service'
 
 const tableOf = (app: App | undefined, tableName: string) => findTableByName(app?.tables, tableName)
 
@@ -43,7 +43,7 @@ export const locksReaderContext = (input: {
   readonly app?: App | undefined
   readonly tableName: string
   readonly userRole?: string | undefined
-}): Effect.Effect<CurrentUserContext | undefined, never, DataSourceRepository> => {
+}): Effect.Effect<ReaderFacts | undefined, never, DataSourceRepository> => {
   const table = tableOf(input.app, input.tableName)
   if (table?.rules === undefined || table.rules.length === 0) return Effect.undefined
   const bare = bareRuleContext('', input.userRole)
@@ -64,7 +64,7 @@ export const locksBlock = (input: {
   readonly userRole?: string | undefined
   readonly userGroups?: readonly string[] | undefined
   readonly record: Readonly<Record<string, unknown>>
-  readonly rulesContext?: CurrentUserContext | undefined
+  readonly rulesContext?: ReaderFacts | undefined
 }): { readonly _locks?: LocksBlock } => {
   const { app, tableName } = input
   const table = tableOf(app, tableName)

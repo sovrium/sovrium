@@ -234,6 +234,25 @@ const READS_NOTHING: ReadonlySet<string> = new Set([
   'transfer/delete',
   // A command on the team's own host: what the host's program printed, never this app's data.
   'ssh/command',
+  // The machine Sovrium runs on: `{ shown: true }` and `{ heldUntil }`, never this app's data.
+  'computer/notify',
+  'computer/keepAwake',
+  // Its power source, battery level and whether it is online: numbers about the machine.
+  'computer/status',
+  // `{ copied, length }`: the text went to the clipboard, never back into the run.
+  'computer/clipboard',
+  // A person's own folders and screen: their files and what they opened, never this app's data.
+  // `import` writes into a bucket and returns the stored file's key, nothing it read.
+  'computer/list',
+  'computer/read',
+  'computer/write',
+  'computer/move',
+  'computer/copy',
+  'computer/import',
+  'computer/open',
+  // File names and sizes of a person's folder; `print` returns `{ sent: true }`, nothing it read.
+  'computer/search',
+  'computer/print',
   // The supervised app's unit state, a release written, a probe: never this app's data.
   'instance/status',
   // Byte counts of the supervised app's database and files: numbers, never its data.
@@ -285,6 +304,7 @@ const UNJUDGED_READS: ReadonlyMap<string, string> = new Map([
   ['code/runTypescript', 'its script may call any action'],
   ['digest/release', 'returns what other runs collected'],
   ['file/download', 'reads a stored file'],
+  ['computer/export', 'reads a stored file'],
   ['file/parseCsv', 'reads a stored file'],
   ['file/parseXlsx', 'reads a stored file'],
   ['file/extractText', 'reads a stored file'],

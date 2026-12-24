@@ -6,15 +6,21 @@
  */
 
 import FullCalendar from '@fullcalendar/react'
-import { useInsertionEffect, useMemo } from 'react'
+import { useInsertionEffect, useMemo, useRef } from 'react'
 import { writeWord } from '../runtime/apply-write-words'
 import { PENDING_ID_PREFIX } from '../runtime/planned-query'
 import { CalendarAgenda } from './calendar-agenda'
 import { CalendarCreateModal } from './calendar-create-modal'
+import { answerOrder } from './calendar-day-events'
+import { CalendarDayList } from './calendar-day-list'
+import { dayMoreHeader, useDayLists, type DayMoreHeader } from './calendar-day-more'
 import { calendarPartOptions } from './calendar-dom-classes'
 import { buildEventDropHandler, resolveCreateTable } from './calendar-interactions'
+import { moreLinkOptions } from './calendar-more-link'
 import {
   CALENDAR_LOCALES,
+  DAY_SHOWN,
+  EVENT_STACK,
   CALENDAR_PLUGINS,
   CALENDAR_VIEWS,
   GRID_GEOMETRY,
@@ -35,6 +41,7 @@ import {
 } from './use-calendar-state'
 import type { ZoneOf } from './calendar-interactions'
 import type { CalendarEvent } from './record-to-event'
+import type { DayContinuation } from './use-calendar-records'
 import type {
   CalendarEventConfig,
   CalendarInteraction,
@@ -49,7 +56,7 @@ import type {
   EventDisplayInfo,
   MountInfo,
 } from '@fullcalendar/react'
-import type { ReactElement, RefObject } from 'react'
+import type { ReactElement, ReactNode, RefObject } from 'react'
 
 /**
  * A month chip's content: FullCalendar's own (`true`) except where it dropped
@@ -95,8 +102,8 @@ interface CalendarViewProps {
   readonly defaultView?: CalendarView
   /**
    * Maximum number of events visible per day cell (month view) before a
-   * "+N more" link replaces the overflow. Maps to FullCalendar's
-   * `dayMaxEvents` option.
+   * "+N more" link counts the rest; {@link DAY_SHOWN} when absent. Maps to
+   * FullCalendar's `dayMaxEvents` option.
    */
   readonly maxEventsPerDay?: number
   readonly calendarEvent?: CalendarEventConfig
@@ -119,6 +126,14 @@ interface CalendarViewProps {
   readonly openerKey?: readonly unknown[]
   /** Told the days FullCalendar draws, on mount and on every move: what the calendar reads. */
   readonly onDrawn?: (drawn: ReadWindow) => void
+  /** How many events of a day the server counted that the calendar has not read. */
+  readonly unreadOn?: (day: string) => number
+  /** Reads a day on, when its "+N more" opens on events not read yet. */
+  readonly openDay?: (day: string) => void
+  /** Stops reading the open day on (only `day`, when named): its list or popover closed. */
+  readonly closeDay?: (day?: string) => void
+  /** The rest of the opened day, read a page at a time as its list scrolls. */
+  readonly continuation?: DayContinuation
 }
 
 /**
@@ -143,17 +158,18 @@ export function CalendarViewComponent(props: CalendarViewProps): ReactElement {
   const { calendarRef, handleDatesSet, toolbar, pageLocale, period } =
     useCalendarToolbar(defaultView)
   const { agenda, phoneToolbar } = usePhoneAgenda(toolbar)
+  const lists = useDayLists(props, calendarRef, { locale: pageLocale, ...toolbar.captions })
   const onDatesSet = (arg: DatesSetInfo): void => {
     handleDatesSet(arg)
+    lists.closeList()
     props.onDrawn?.(drawnWindow(arg.view.activeStart, arg.view.activeEnd))
   }
-  useInsertionEffect(ensureCalendarStylesheet, [])
 
   return (
     <div className="w-full">
       <CalendarToolbar
         {...phoneToolbar}
-        className={props.calendarClasses?.toolbar}
+        classes={props.calendarClasses}
       />
       {agenda && (
         <CalendarAgenda
@@ -161,6 +177,7 @@ export function CalendarViewComponent(props: CalendarViewProps): ReactElement {
           period={period}
           locale={pageLocale}
           onPick={onAgendaPick}
+          more={lists.agendaMore}
         />
       )}
       <CalendarGrid
@@ -171,7 +188,15 @@ export function CalendarViewComponent(props: CalendarViewProps): ReactElement {
         onDatesSet={onDatesSet}
         onEventClick={onEventClick}
         onDateClick={handleDateClick}
-      />
+        more={lists.more}
+      >
+        <CalendarDayList
+          list={agenda ? undefined : lists.list}
+          {...lists.listProps}
+          events={events}
+          onPick={onAgendaPick}
+        />
+      </CalendarGrid>
       <CalendarCreateModal
         open={open}
         tableName={resolveCreateTable(calendarInteraction, props.tableName) ?? ''}
@@ -182,6 +207,44 @@ export function CalendarViewComponent(props: CalendarViewProps): ReactElement {
       />
     </div>
   )
+}
+
+/**
+ * The grid's options read from the calendar's own settings: its classes, the
+ * "+N more" of a month cell and of a time grid's day, the order of a day's
+ * events, and the drop that saves a moved event.
+ */
+function useGridOptions(
+  view: CalendarViewProps,
+  more: Omit<DayMoreHeader, 'frame'>,
+  frame: RefObject<HTMLDivElement | null>
+) {
+  const { tableName, dateField, endDateField, zoneOf, unreadOn, openDay, closeDay, events } = view
+  const domClasses = useMemo(
+    () => calendarPartOptions(view.calendarClasses),
+    [view.calendarClasses]
+  )
+  const { open, opened, listId, words, reading, loadingText } = more
+  const moreLinks = useMemo(
+    () => moreLinkOptions(unreadOn, { openDay, closeDay }, words),
+    [unreadOn, openDay, closeDay, words]
+  )
+  // Drawn again when the open list changes: its "+N more" is the expanded one.
+  const dayHeader = useMemo(
+    () => dayMoreHeader(unreadOn, { open, frame, opened, listId, words, reading, loadingText }),
+    [unreadOn, open, frame, opened, listId, words, reading, loadingText]
+  )
+  // At an equal start and length, the order the server answered: never the title.
+  const eventOrder = useMemo(() => answerOrder(events), [events])
+  const eventDrop = buildEventDropHandler({ tableName, dateField, endDateField, zoneOf })
+  return {
+    ...domClasses,
+    ...moreLinks,
+    ...dayHeader,
+    eventOrder,
+    editable: Boolean(eventDrop),
+    eventDrop,
+  }
 }
 
 /**
@@ -197,6 +260,8 @@ function CalendarGrid({
   onDatesSet,
   onEventClick,
   onDateClick,
+  more,
+  children,
 }: {
   readonly view: CalendarViewProps
   readonly calendarRef: RefObject<CalendarRef | null>
@@ -205,19 +270,21 @@ function CalendarGrid({
   readonly onDatesSet: (arg: DatesSetInfo) => void
   readonly onEventClick: ((info: EventClickInfo) => void) | undefined
   readonly onDateClick: (info: DateClickInfo) => void
+  readonly more: Omit<DayMoreHeader, 'frame'>
+  readonly children: ReactNode
 }): ReactElement {
-  const { tableName, dateField, endDateField, calendarInteraction, zoneOf } = view
-  const handleEventDrop = buildEventDropHandler({ tableName, dateField, endDateField, zoneOf })
-  const domClasses = useMemo(
-    () => calendarPartOptions(view.calendarClasses),
-    [view.calendarClasses]
-  )
+  // The shell's stylesheet, inserted before it draws; the shell stays mounted under an agenda.
+  useInsertionEffect(ensureCalendarStylesheet, [])
+  const frame = useRef<HTMLDivElement>(null)
+  const options = useGridOptions(view, more, frame)
   return (
-    <div className={agenda ? 'hidden' : undefined}>
+    <div
+      ref={frame}
+      className={agenda ? 'hidden' : 'relative'}
+    >
       <FullCalendar
         ref={calendarRef}
         plugins={CALENDAR_PLUGINS}
-        {...domClasses}
         {...GRID_GEOMETRY}
         views={CALENDAR_VIEWS}
         initialView={VIEW_TO_FULLCALENDAR[view.defaultView ?? 'month']}
@@ -228,19 +295,20 @@ function CalendarGrid({
         events={agenda ? NO_EVENTS : (view.events as CalendarEvent[])}
         height="auto"
         firstDay={1}
-        nowIndicator={calendarInteraction?.showCurrentTimeIndicator !== false}
+        nowIndicator={view.calendarInteraction?.showCurrentTimeIndicator !== false}
         {...nowProp(view.pageZone)}
-        dayMaxEvents={view.maxEventsPerDay ?? false}
+        dayMaxEvents={view.maxEventsPerDay ?? DAY_SHOWN}
+        eventMaxStack={EVENT_STACK}
+        {...options}
         eventClick={onEventClick}
         dateClick={onDateClick}
-        editable={Boolean(handleEventDrop)}
-        eventDrop={handleEventDrop}
-        {...slotDurationProp(calendarInteraction?.timeSlotInterval)}
+        {...slotDurationProp(view.calendarInteraction?.timeSlotInterval)}
         slotHeaderFormat={SLOT_HEADER_FORMAT}
         eventTimeFormat={SLOT_HEADER_FORMAT}
         eventContent={chipContent}
         eventDidMount={nameChip}
       />
+      {children}
     </div>
   )
 }

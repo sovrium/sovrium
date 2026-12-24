@@ -18,6 +18,7 @@ import {
 } from '@/presentation/render/page/page-main-layout'
 import { drawnSections } from '@/presentation/render/page/page-sections'
 import { SectionRenderer } from '@/presentation/render/page/section-renderer'
+import { sheetTabMarker } from '@/presentation/render/page/sheet-tab-marker'
 import { resolveFrontmatterInComponents } from '@/presentation/render/resolve/frontmatter-components-resolver'
 import { withSigningPage } from '@/presentation/render/resolve/signing-page-stamp'
 import type { RouteParams } from '@/domain/kernel/matching/route-matcher'
@@ -86,6 +87,8 @@ function MainShell({
     'data-page-name': page.name,
     'data-page-id': page.id,
     'data-sovrium-search-body': true,
+    // A page owning `tab` names the tab its record sheets write `drawerTab`.
+    ...sheetTabMarker(page),
     // A page only a whole document load can show (the server never answers it
     // as a partial, `page-partial.ts`): in-page navigation never keeps it to
     // show again from memory, not even when a document opened on it.
@@ -173,13 +176,14 @@ type PageMainProps = {
 /** The renderer of a run of the page's components, with everything the page threads to them. */
 function sectionsRenderer(
   props: PageMainProps
-): (sections: PageSections) => Readonly<ReactElement> {
+): (sections: PageSections, placeOffset: number) => Readonly<ReactElement> {
   const { page, components } = props
   // A pad inside a component template is stamped too: it is drawn on this page once placed.
   const templates = components === undefined ? undefined : withSigningPage(components, page.name)
-  const renderSections = (sections: PageSections): Readonly<ReactElement> => (
+  const renderSections = (sections: PageSections, placeOffset: number): Readonly<ReactElement> => (
     <SectionRenderer
       sections={withSigningPage(sections, page.name)}
+      placeOffset={placeOffset}
       pageVars={page.vars}
       design={props.design}
       components={templates}
@@ -224,9 +228,9 @@ export function PageMain(input: PageMainProps): Readonly<ReactElement> {
   const bannerCount = leadingBannerCount(pageComponents, components)
   const banner = pageComponents.slice(0, bannerCount)
   const shell = { page, ownRegion, record }
-  const chrome = (edge: 'banner' | 'footer', sections: PageSections) =>
+  const chrome = (edge: 'banner' | 'footer', sections: PageSections, placeOffset: number) =>
     sections.length > 0 ? (
-      <PageChrome edge={edge}>{renderSections(sections)}</PageChrome>
+      <PageChrome edge={edge}>{renderSections(sections, placeOffset)}</PageChrome>
     ) : undefined
   const split = ownRegion
     ? { content: pageComponents.slice(bannerCount), footer: [] }
@@ -238,9 +242,9 @@ export function PageMain(input: PageMainProps): Readonly<ReactElement> {
   if (!markdownPayload) {
     return (
       <>
-        {chrome('banner', banner)}
-        <MainShell {...shell}>{renderSections(body)}</MainShell>
-        {chrome('footer', split.footer)}
+        {chrome('banner', banner, 0)}
+        <MainShell {...shell}>{renderSections(body, bannerCount)}</MainShell>
+        {chrome('footer', split.footer, bannerCount + body.length)}
       </>
     )
   }
@@ -252,16 +256,17 @@ export function PageMain(input: PageMainProps): Readonly<ReactElement> {
   const trailingSections = banner.length > 0 ? body : body.slice(1)
   return (
     <>
-      {chrome('banner', banner)}
+      {chrome('banner', banner, 0)}
       <MainShell {...shell}>
-        {headerSections.length > 0 && renderSections(headerSections)}
+        {headerSections.length > 0 && renderSections(headerSections, bannerCount)}
         <MarkdownArticle
           markdown={markdownPayload}
           languages={languages}
         />
-        {trailingSections.length > 0 && renderSections(trailingSections)}
+        {trailingSections.length > 0 &&
+          renderSections(trailingSections, bannerCount + headerSections.length)}
       </MainShell>
-      {chrome('footer', split.footer)}
+      {chrome('footer', split.footer, bannerCount + body.length)}
     </>
   )
 }

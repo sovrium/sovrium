@@ -8,7 +8,7 @@
 import { useState } from 'react'
 import { renderResultsBody } from './search-list-renderers'
 import { useBoundQuery, useUnboundQuery } from './search-query-binding'
-import { rowMatchesQuery, type RowMatchInput } from './search-row-match'
+import { rowMatchesQuery, rowMatchesWithinOneEdit, type RowMatchInput } from './search-row-match'
 import { useServerSearch, type ServerSearch } from './search-server-query'
 import type { ChildTemplate, ItemTemplate } from './search-list-renderers'
 import type React from 'react'
@@ -38,9 +38,14 @@ interface FilterOptions extends RowMatchInput {
 
 function filterRecords(options: FilterOptions): readonly Record<string, unknown>[] {
   const { records, query, limit } = options
-  const matched = query
+  const exact = query
     ? records.filter((record) => rowMatchesQuery(record, query, options))
     : records
+  // Nothing matched exactly: the second try tolerates one typo per word, as the server's does.
+  const matched =
+    exact.length === 0 && query
+      ? records.filter((record) => rowMatchesWithinOneEdit(record, query, options))
+      : exact
   return limit > 0 ? matched.slice(0, limit) : matched
 }
 

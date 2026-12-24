@@ -16,6 +16,7 @@ import { validateAiConfiguration } from '@/application/use-cases/ai/validate-ai-
 import { validateEcoAiRouting } from '@/application/use-cases/ai/validate-eco-ai-routing'
 import { checkBreachListAtBoot } from '@/application/use-cases/auth/breached-password-boot'
 import { reapInterruptedRuns } from '@/application/use-cases/automations/reap-interrupted-runs'
+import { settleOwedUndos } from '@/application/use-cases/automations/run/settle-write-journal'
 import { decodeAppConfigObject } from '@/application/use-cases/config/decode-app-config'
 import {
   validateTelemetryConfiguration,
@@ -148,7 +149,9 @@ const runBootSequenceAndBootstrap = (
     // the same boundary.
     const bootedAt = yield* serverFactory.publishBootInstant
     const { port } = yield* migrateOrHoldListener(validatedApp, options, serverFactory, logger)
-    const bootstrapToken = yield* bootstrapAdminAndToken(validatedApp, logger)
+    // A `--watch` reload (or a takeover carrying the replaced server's state) mints no token.
+    const reload = options.reload === true || options.carriedState !== undefined
+    const bootstrapToken = yield* bootstrapAdminAndToken(validatedApp, logger, { reload })
     // After the admin bootstrap, so a first boot's admin is already a recipient
     // of the interrupted-run alerts this may send.
     yield* sweepInterruptedRuns(validatedApp, logger, bootedAt)
@@ -159,7 +162,8 @@ const runBootSequenceAndBootstrap = (
 /**
  * Close the automation runs a previous server left `running` or `queued` —
  * rows that started before this boot, which nothing will ever finish because
- * the queues they waited in died with that server — and alert each one.
+ * the queues they waited in died with that server — and alert each one; then
+ * undo what a run that already ended still owes (`settleOwedUndos`).
  *
  * Best-effort: a sweep that cannot run costs the operator a stale "running" row
  * in the console, never the boot. The failure is logged with its cause.
@@ -177,6 +181,8 @@ const sweepInterruptedRuns = (
             `Closed ${closed.length} automation run(s) interrupted when the server last stopped`
           )
     ),
+    // Then the undo a run that ended still owes (a stop between a close and its undo).
+    Effect.andThen(settleOwedUndos(validatedApp)),
     Effect.tapCause((cause) =>
       logger.warn(`Interrupted-run sweep skipped: ${Cause.pretty(cause)}`)
     ),
@@ -273,6 +279,7 @@ const createServerInstance = (
     port: options.port,
     hostname: options.hostname,
     publicDir: options.publicDir,
+    ...(options.publicDirOptOut === true ? { publicDirOptOut: true } : {}),
     configHash: options.configHash,
     configPath: options.configPath,
     reload: options.reload,

@@ -27,8 +27,8 @@
  *    must guard on `reason === 'completed'`.
  */
 
+import { getBunServer } from '@hono/bun'
 import { Data, Duration, Effect, Stream } from 'effect'
-import { getBunServer } from 'hono/bun'
 import { streamSSE } from 'hono/streaming'
 import { logDebug, logError } from '@/infrastructure/logging/logger'
 import {

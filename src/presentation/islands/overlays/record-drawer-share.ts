@@ -31,8 +31,12 @@ export interface ShareWords {
 
 type Received = { readonly table?: unknown; readonly recordId?: unknown; readonly level?: unknown }
 
-async function fetchReceived(): Promise<readonly Received[]> {
-  const res = await readAddress('/api/shares')
+async function fetchReceived({
+  signal,
+}: {
+  readonly signal: AbortSignal
+}): Promise<readonly Received[]> {
+  const res = await readAddress('/api/shares', { signal })
   if (!res.ok) return []
   return ((await res.json()) as { readonly shares?: readonly Received[] }).shares ?? []
 }

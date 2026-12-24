@@ -44,14 +44,16 @@ import { CALENDAR_DAY_FLOOR_RULES } from './calendar-day-floor-styles'
  */
 
 /**
- * The `--fc-classic-*` → theme-role bridge, scoped to the calendar root.
+ * The `--fc-classic-*` → theme-role bridge, scoped to the calendar root and
+ * to a month cell's popover, which FullCalendar draws at the end of the page.
  *
  * `--fc-classic-event` is the theme's `primary`, which a timed event's dot
  * reads. A block event (`EVENT_RULES`) rebinds it to the `secondary` surface on
  * its own element: FullCalendar writes `--fc-event-color: var(--fc-classic-event)`
  * inline on every event root, so the rebinding resolves per element.
  */
-const FC_VAR_BRIDGE = `.fc {
+const FC_VAR_BRIDGE = `.fc,
+    .fc-popover[data-date] {
       --fc-classic-button: var(--color-background);
       --fc-classic-button-border: var(--color-border);
       --fc-classic-button-strong: var(--color-muted);
@@ -85,20 +87,29 @@ const FC_VAR_BRIDGE = `.fc {
  * The grid's hairlines — one weight, the `border` role, as shadcn/ui's table
  * and calendar draw them — and the weekday heads.
  *
- * `!important` because FullCalendar's skeleton zeroes the edges a cell shares
- * with its neighbour through `!important` shorthands (`border-top: 0`), which
- * also reset that edge's colour to `currentColor`. The width stays zero; the
- * colour comes back, so every edge of the grid reports the hairline role.
+ * In the components layer, under every utility, so a `design.components.event-calendar`
+ * entry drawing a line on a day wins without `!`. FullCalendar's skeleton
+ * zeroes the edges a cell shares with its neighbour through shorthands
+ * (`border-top: 0`), which also reset that edge's colour to `currentColor`;
+ * the island delivers those resets in the same layer, without their
+ * `!important` (`islands/calendar/calendar-stylesheet.ts`), and this rule
+ * outranks them there. The width stays zero; the colour comes back, so every
+ * edge of the grid reports the hairline role.
  *
  * `text-decoration: none` on the cushion is not cosmetic: it is an `<a>` when
  * `navLinks` is on, and its default underline reappears the moment an author
  * enables them.
+ *
+ * The same layer gives an event's inner elements the ink of an event whose
+ * `event` part names one (`sv-event-ink`), over FullCalendar's own layered
+ * ink and under an author's utility aimed at them (`[&>*]:text-*`).
  */
-const GRID_RULES = `.fc .fc-daygrid-day,
+const GRID_RULES = `@layer components {
+    .fc .fc-daygrid-day,
     .fc .fc-timegrid-slot,
     .fc .fc-timegrid-col,
     .fc .fc-col-header-cell {
-      border-color: var(--color-border) !important;
+      border-color: var(--color-border);
     }
 
     .fc .fc-col-header-cell {
@@ -115,6 +126,11 @@ const GRID_RULES = `.fc .fc-daygrid-day,
       padding: 0;
       color: inherit;
       text-decoration: none;
+    }
+
+    .fc .sv-event-ink * {
+      color: inherit;
+    }
     }`
 
 /**
@@ -174,10 +190,12 @@ const DAY_CELL_RULES = `.fc .fc-daygrid-day {
  * the page's text colour.
  *
  * An event the author styles through the calendar's `event` part is marked
- * per property its classes name (`sv-event-fill`, `sv-event-ink`,
- * `sv-event-edge`, `sv-event-edge-ink`), and only those properties step back
- * to the layered utilities (`revert-layer`): both sheets here are unlayered
- * and would otherwise win. What no class names keeps the calendar's drawing.
+ * per property its classes name that an unlayered rule here or in
+ * FullCalendar's skeleton paints (`sv-event-ink`, `sv-event-edge`,
+ * `sv-event-edge-ink`), and only those properties step back to the layered
+ * utilities (`revert-layer`). A fill needs no mark: only FullCalendar's
+ * layered theme paints an event's ground, and a utility outranks it. What no
+ * class names keeps the calendar's drawing.
  *
  * A dot chip in a day cell too narrow for FullCalendar's own time (its time
  * marked `sv-chip-micro` by the island) gives back its side padding and the
@@ -254,13 +272,7 @@ const EVENT_RULES = `.fc .fc-daygrid-block-event,
       font-size: var(--text-xs);
     }
 
-    .fc .sv-event-fill,
-    .fc .sv-event-fill * {
-      background-color: revert-layer;
-    }
-
-    .fc .sv-event-ink,
-    .fc .sv-event-ink * {
+    .fc .sv-event-ink {
       color: revert-layer;
     }
 

@@ -129,6 +129,8 @@ export interface SimpleServer {
    */
   readonly config: App
   stop: () => Promise<void>
+  /** `stop` for a `--watch` restart: the desktop app's sessions go to the server booted next. */
+  stopHandingOver?: () => Promise<void>
   /**
    * Swap the request handler in place, keeping the listener bound. The
    * Promise-shaped view of `ServerInstance.reload` — see that member for what
@@ -150,6 +152,7 @@ const toSimpleServer = (server: Readonly<ServerInstance>, config: App): SimpleSe
   port: server.server.port ?? 0,
   config,
   stop: () => Effect.runPromise(server.stop),
+  stopHandingOver: () => Effect.runPromise(server.stopHandingOver),
   reload: (app, configHash) => Effect.runPromise(server.reload(app, configHash)),
   ...(server.carriedState === undefined ? {} : { carriedState: server.carriedState }),
   ...(server.startupReport === undefined ? {} : { startupReport: server.startupReport }),

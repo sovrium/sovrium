@@ -52,11 +52,15 @@ export const buildSignatureEventChannel = (ctx: ChannelContext): SignatureEventC
       depth: ctx.recordEventDepth + 1,
     })
     // eslint-disable-next-line functional/no-expression-statements -- background dispatch; see the module doc for why the step does not wait
-    ctx.runProgram(AutomationFiberBridge.use((bridge) => bridge.trackBackground(program))).then(
-      () => undefined,
-      (error: unknown) => {
-        logError('[automation:signature] background dispatch from a step rejected', error)
-      }
-    )
+    ctx
+      .runProgram(
+        AutomationFiberBridge.use((bridge) => bridge.trackBackground('signature-event', program))
+      )
+      .then(
+        () => undefined,
+        (error: unknown) => {
+          logError('[automation:signature] background dispatch from a step rejected', error)
+        }
+      )
   },
 })

@@ -41,6 +41,12 @@ import type { SystemSource } from '@/domain/models/app/pages/components/system-s
 export interface FetchResult {
   readonly records: readonly TableRecord[]
   readonly total: number
+  /** A table read's groups as sent, when it asked `groupBy` (a board's columns): counted by the server. */
+  readonly countedGroups?: unknown
+  /** How many first-level groups the server counted, when it answered only the first ones. */
+  readonly groupTotal?: number | undefined
+  /** A table read's days as sent, when it asked `days` (a calendar's period): counted by the server. */
+  readonly countedDays?: unknown
   /** When the server read a first page it drew, on one its island may take as its first read. */
   readonly at?: number
   /**
@@ -321,16 +327,19 @@ export const failedReadCause = async (response: {
  * `{ [rowsKey]: [...] }` envelope to the consumer's `{ records, total }` shape.
  * Sends the session cookie so admin read endpoints authorize the request.
  */
-export async function fetchSystemEndpoint({
-  system,
-  systemQuery,
-  sourceId,
-  pagination,
-  sortParam,
-  globalFilter,
-  cursor,
-  unnumbered,
-}: SystemFetchQuery): Promise<FetchResult> {
+export async function fetchSystemEndpoint(
+  {
+    system,
+    systemQuery,
+    sourceId,
+    pagination,
+    sortParam,
+    globalFilter,
+    cursor,
+    unnumbered,
+  }: SystemFetchQuery,
+  signal: AbortSignal | undefined
+): Promise<FetchResult> {
   const suffix = buildSystemQueryString({
     system,
     systemQuery,
@@ -342,7 +351,7 @@ export async function fetchSystemEndpoint({
   })
   const url = `${system.endpoint}${suffix ? `?${suffix}` : ''}`
   // Grids reading one envelope for different arrays share the request in flight.
-  const res = await fetchCoalesced(url)
+  const res = await fetchCoalesced(url, signal)
 
   if (!res.ok) {
     // The MESSAGE (the grid's alert) carries the status and nothing else. `cause`

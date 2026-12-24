@@ -14,10 +14,15 @@
  * Split out of `migration-statements.ts`, which keeps the ALTER generation.
  */
 
+import { escapeRegExp } from '@/domain/kernel/sanitize/escape-regexp'
 import { isPhysicalColumnField } from '../sql/sql-field-predicates'
 import { generateColumnDefinition } from '../sql/sql-generators'
 import { generateCreateTableSQL, type TableDdlInputs } from '../table-operations/create-table-sql'
-import { findDriftedFormulaColumns } from './type-utils'
+import {
+  doesColumnTypeMatch,
+  findDriftedFormulaColumns,
+  isGatedTimestamptzConversion,
+} from './type-utils'
 import type { Table } from '@/domain/models/app/tables'
 import type { Fields } from '@/domain/models/app/tables/fields'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
@@ -130,10 +135,44 @@ export const hasDriftedFormulaColumns = (
     new Map([...existingColumns].map(([name, column]) => [name, column.dataType]))
   ).length > 0
 
+/** Whether `name` appears as an identifier, quoted or not, in `sql`. */
+const readsIdentifier = (sql: string, name: string): boolean =>
+  new RegExp(`(^|[^\\w$])"?${escapeRegExp(name)}"?([^\\w$]|$)`).test(sql)
+
+/**
+ * Whether a generated formula column reads a column whose type changes.
+ * PostgreSQL refuses `ALTER COLUMN … TYPE` on such a column (`cannot alter type
+ * of a column used by a generated column`), so the table is rebuilt instead:
+ * the rebuild converts the column's values and computes the formula again.
+ * PostgreSQL only. A relationship's type follows another table's key and is
+ * left to that table.
+ */
+export const generatedColumnReadsRetypedColumn = (
+  table: Table,
+  existingColumns: ReadonlyMap<string, { readonly dataType: string }>,
+  dialect: DatabaseDialect
+): boolean => {
+  if (dialect === 'sqlite') return false
+  const generated = table.fields.flatMap((field) => {
+    if (field.type !== 'formula' || !isPhysicalColumnField(field, table.fields)) return []
+    const definition = formulaColumnDefinition(field, table.fields, dialect)
+    return definition?.includes('GENERATED ALWAYS') === true ? [definition] : []
+  })
+  if (generated.length === 0) return false
+  return table.fields.some((field) => {
+    if (field.type === 'formula' || field.type === 'relationship') return false
+    const live = existingColumns.get(field.name)?.dataType
+    if (live === undefined || !isPhysicalColumnField(field, table.fields)) return false
+    if (doesColumnTypeMatch(field, live) || isGatedTimestamptzConversion(field, live)) return false
+    return generated.some((definition) => readsIdentifier(definition, field.name))
+  })
+}
+
 /**
  * Whether the table's formula columns force a rebuild: one changed shape since
- * the previous migration ({@link formulaColumnsReshaped}), or one is of a type
- * an earlier version converted it to ({@link hasDriftedFormulaColumns}).
+ * the previous migration ({@link formulaColumnsReshaped}), one is of a type an
+ * earlier version converted it to ({@link hasDriftedFormulaColumns}), or one is
+ * generated from a column whose type changes ({@link generatedColumnReadsRetypedColumn}).
  */
 export const formulaColumnsNeedRebuild = (
   table: Table,
@@ -142,7 +181,8 @@ export const formulaColumnsNeedRebuild = (
   dialect: DatabaseDialect
 ): boolean =>
   formulaColumnsReshaped(table, previousTable, dialect) ||
-  hasDriftedFormulaColumns(table, existingColumns, dialect)
+  hasDriftedFormulaColumns(table, existingColumns, dialect) ||
+  generatedColumnReadsRetypedColumn(table, existingColumns, dialect)
 
 /**
  * The previous definition of `table`: the snapshot entry of the same name, or

@@ -109,7 +109,7 @@ export interface TableChange {
  * database into existence by describing it. (An absent file never gets here;
  * see {@link planConfigTableChanges}.)
  */
-const withReadOnlyTx = <A>(
+export const withReadOnlyTx = <A>(
   config: DatabaseDialectConfig,
   use: (tx: TransactionLike) => Effect.Effect<A, never>
 ): Effect.Effect<A, never> =>

@@ -117,6 +117,16 @@ export const KPI_FOOTER_CLASSES = `${CARD_PART_CLASSES.footer} flex-col items-st
 /** A skeleton — base-nova's `Skeleton`. */
 export const KPI_SKELETON_CLASSES = 'animate-pulse rounded-md bg-muted'
 
+/**
+ * The skeleton standing in for the figure: one line of the figure's own type
+ * (`valueClassName`, the classes the server resolved for it, else the
+ * default), holding a blank, so it is exactly as tall as the figure on every
+ * card width and size. The card does not grow when the figure comes, and a
+ * reader who scrolled past it is not moved.
+ */
+export const computeKpiFigureSkeletonClasses = (valueClassName?: string): string =>
+  `${valueClassName ?? computeKpiValueClasses()} ${KPI_SKELETON_CLASSES} w-24`
+
 // ──────────────────────────────────────────────────────────────────────────────
 // VALUE SIZE — the KPI's `size`, per breakpoint
 // ──────────────────────────────────────────────────────────────────────────────

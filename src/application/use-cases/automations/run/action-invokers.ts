@@ -19,7 +19,7 @@ import { Duration, Effect } from 'effect'
 import { ProcessEnv } from '@/application/ports/services/process-env'
 import { announceRecordWrites } from '@/application/use-cases/tables/record-change-announcement'
 import { actionKey, missingActionHandler } from '../action-handlers'
-import { callRejectionError } from '../action-handlers/call-rejection'
+import { failedCallError } from '../action-handlers/call-rejection'
 import { tallyStepFileInputs } from '../action-handlers/step-file-inputs'
 import {
   authoredReferenceRoots,
@@ -32,6 +32,7 @@ import { messageDestinationRefusal } from './message-destination-gate'
 import { findTemplate, renderAuthoredTemplateProps } from './prop-substitution'
 import { recordedViewOf } from './recorded-view'
 import { withinStepBudget } from './step-budget'
+import { unlessStoppedBeforeStep } from './step-cancellation'
 import { withStepMetadata } from './step-metadata'
 import {
   buildStep,
@@ -184,7 +185,7 @@ const dispatchActionAsPromise = (input: DispatchActionInput): Promise<unknown> =
       // A failed request carries why in fields (`code`, `status`, `headers`)
       // beside its unchanged message, for the script to read on the rejection.
       // eslint-disable-next-line functional/no-throw-statements -- inside .then; throw-as-rejection is the unicorn-preferred form
-      throw callRejectionError(outcome.error ?? `${failureLabel} failed`, outcome.rejection)
+      throw failedCallError(outcome, failureLabel)
     }
     return outcome.output
   })
@@ -342,13 +343,12 @@ const nestedFillOf = (input: Parameters<NestedStepInvoker>[0]): Partial<ActionRu
  * Build the dispatcher a `path` or a `loop` runs each nested action through
  * (`ActionRunContext.runNestedStep`). Unlike {@link buildNativeActionInvoker},
  * which hands a script only the `output`, it resolves with the WHOLE outcome
- * and the nested step's record:
- * the branch or loop decides what a failure, a `flow/stop` (`returnData`), a
- * stopping filter or a pause does to the rest of its actions and to the run.
- *
- * The nested action keeps its own name and runs with the outputs the caller
- * passes as `previousSteps` — the run's, plus what earlier nested actions of
- * the same path or item produced — so `{{<step>.*}}` reads them.
+ * and the nested step's record: the branch or loop decides what a failure, a
+ * `flow/stop` (`returnData`), a stopping filter or a pause does to the rest of
+ * its actions and to the run. Each is checked as a top-level step is (a server
+ * that stalled past its hold starts none of a run it lost), keeps its own name
+ * and runs with the outputs the caller passes as `previousSteps` (the run's, plus
+ * what earlier nested actions of the same path or item produced).
  */
 export const buildNestedStepInvoker = (
   ctx: StepContext,
@@ -384,10 +384,10 @@ export const buildNestedStepInvoker = (
       ...dispatchedContext(ctx, acc, invocationStack, { ...scope, priorOutputs: previousSteps }),
     }
     const ran = inRunEnvironment(ctx, handler(rawAction, ctx.app, ctx.automation, subRunContext))
-    const program = announceRecordWrites(ctx.app)(
-      tallyStepFileInputs(withinStepBudget(ctx.stepBudget, name, ran))
-    )
-    return ctx.runProgram(Effect.timed(program)).then(([elapsed, outcome]) => {
+    const budgeted = tallyStepFileInputs(withinStepBudget(ctx.stepBudget, name, ran))
+    const program = announceRecordWrites(ctx.app)(budgeted)
+    const checked = unlessStoppedBeforeStep(ctx.automation.runId, program)
+    return ctx.runProgram(Effect.timed(checked)).then(([elapsed, outcome]) => {
       scope.tracker.dispatched(ctx.app, rawAction, outcome.output)
       // Recorded, and masked, exactly as a top-level step is — timed from
       // dispatch to settle, which the steps after it in its path or item read.

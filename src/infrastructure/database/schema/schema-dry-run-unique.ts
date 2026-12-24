@@ -40,7 +40,7 @@ export const withUniquePlan = (params: {
       if (plan.columns.length === 0 && plan.languageIndexes.length === 0) return change
       const relation = change.relation ?? table.name
       const lines = [
-        ...uniquePlanLines({ physicalTableName: relation, columns: plan.columns }),
+        ...uniquePlanLines({ physicalTableName: relation, columns: plan.columns, table }),
         ...plan.languageIndexes.map((index) =>
           languageUniqueIndexStatement(relation, index, tx.dialect)
         ),

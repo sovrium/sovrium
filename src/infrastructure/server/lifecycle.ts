@@ -15,8 +15,8 @@ import type { ServerInstance } from '@/application/ports/services/server-instanc
  * Hard ceiling on a graceful stop.
  *
  * Every supervisor that sends SIGTERM already runs a grace timer of its own
- * (`docker stop` 10 s, systemd `TimeoutStopSec` 90 s, the E2E fixture 500 ms)
- * and follows it with SIGKILL. Exiting ourselves a little sooner keeps the
+ * (`docker stop` 10 s, systemd `TimeoutStopSec` 90 s, the E2E harness 6 s for a
+ * stop a spec asks for) and follows it with SIGKILL. Exiting ourselves a little sooner keeps the
  * shutdown path OURS: the lock file is removed, the exit code is meaningful,
  * and the operator sees a reason instead of a signal.
  */

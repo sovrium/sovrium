@@ -35,6 +35,10 @@
  * being read.
  */
 
+import {
+  readPageAgain,
+  type PageRead,
+} from '@/presentation/islands/runtime/apply-write-answer-drawn'
 import { runInjectedScripts } from '@/presentation/islands/runtime/injected-scripts'
 import { keepFocus } from './spa-nav-focus'
 import { runFullNavigation } from './spa-nav-leave'
@@ -54,31 +58,6 @@ export const DEFERRED = 'data-refresh-deferred'
 /** A field whose value someone types, as opposed to a button or a box to tick. */
 const TEXT_ENTRY =
   'input:not([type=button]):not([type=submit]):not([type=reset]):not([type=checkbox]):not([type=radio]):not([type=hidden]),textarea,select,[contenteditable="true"],[contenteditable=""]'
-
-/** This page read again: the document, and whether its answer said no cache may store it. */
-interface Read {
-  readonly page: Document
-  readonly noStore: boolean
-}
-
-/** Read this page again, as a document, or `undefined` when it cannot be had here. */
-async function readPage(): Promise<Read | undefined> {
-  try {
-    const response = await fetch(window.location.href, {
-      credentials: 'include',
-      cache: 'no-store',
-      headers: { Accept: 'text/html' },
-    })
-    if (!response.ok || response.redirected) return undefined
-    // SECURITY: the page is server-rendered through the same trusted pipeline
-    // as the document on screen. `DOMParser` builds it inert: nothing in it
-    // runs until `runInjectedScripts` brings the region's own scripts to life.
-    const page = new DOMParser().parseFromString(await response.text(), 'text/html')
-    return { page, noStore: /no-store/i.test(response.headers.get('Cache-Control') ?? '') }
-  } catch {
-    return undefined
-  }
-}
 
 /**
  * Whether a field outside any island holds a value other than the one it was
@@ -124,7 +103,12 @@ interface Drawing {
   readonly reread?: boolean
 }
 
-/** Replace `live` with `fresh`, the islands of the one unmounted and of the other mounted. */
+/**
+ * Replace `live` with `fresh`, the islands of the one unmounted and of the
+ * other mounted, an island hosted on the part itself (a tab set that is an
+ * address) included: `live` is scanned from a fragment holding it, `fresh` from
+ * the page, keeping only what it holds.
+ */
 export async function replace(
   live: HTMLElement,
   fresh: HTMLElement,
@@ -132,12 +116,16 @@ export async function replace(
 ): Promise<HTMLElement> {
   // Parsed with scripting off, a `<noscript>` would come out as live markup.
   fresh.querySelectorAll('noscript').forEach((fallback) => fallback.remove())
-  islands?.unmountIslandsWithin(live)
-  // Explicitly asked for (`reload: true`): what the islands held is read again too.
-  if (reread) islands?.staleInactivePageQueries()
   live.replaceWith(fresh)
-  await islands?.preloadIslandsWithin(fresh)
-  islands?.mountIslandsWithin(fresh)
+  if (islands !== undefined) {
+    const gone = new DocumentFragment()
+    gone.append(live)
+    islands.unmountIslandsWithin(gone)
+    // Explicitly asked for (`reload: true`): what the islands held is read again too.
+    if (reread) islands.staleInactivePageQueries()
+    await islands.preloadIslandsWithin(fresh)
+    islands.mountIslandsWithin(document.body, (host) => fresh.contains(host))
+  }
   runInjectedScripts(fresh)
   context.fillSession(fresh)
   return fresh
@@ -275,14 +263,20 @@ const foreign = (html: string, reader: string | undefined, kept: KeptPages): boo
  * reader; else it is kept as the page seen there, unless no cache may store
  * it, or `emptied` (the store was emptied while it was read: a write came).
  */
-function take(read: Read, key: string, kept: KeptPages, emptied: boolean): boolean {
+function take(read: PageRead, key: string, kept: KeptPages, emptied: boolean): boolean {
   const html = read.page.getElementById(REGION_ID)?.outerHTML ?? ''
   const opened = readOpening(REGION_ID, html, read.page).kept
   if (foreign(html, opened?.reader, kept)) {
     kept.forgetEverything()
     return false
   }
-  if (opened === undefined || read.noStore || emptied) return true
+  if (
+    opened === undefined ||
+    /no-store/i.test(read.headers.get('Cache-Control') ?? '') ||
+    emptied
+  ) {
+    return true
+  }
   const { answer, reader } = opened
   if (reader === undefined) kept.store.keepOpening(key, answer)
   else kept.store.keep(key, { ...answer, reader })
@@ -290,7 +284,7 @@ function take(read: Read, key: string, kept: KeptPages, emptied: boolean): boole
 }
 
 /** Forget every page kept when `read` names another session or reader than they were kept for. */
-function dropIfForeign(read: Read, kept: KeptPages): void {
+function dropIfForeign(read: PageRead, kept: KeptPages): void {
   const html = read.page.getElementById(REGION_ID)?.outerHTML ?? ''
   if (foreign(html, readOpening(REGION_ID, html, read.page).kept?.reader, kept)) {
     kept.forgetEverything()
@@ -306,10 +300,13 @@ function dropIfForeign(read: Read, kept: KeptPages): void {
 async function readLatest(
   kept: KeptPages,
   at: RefreshTurn
-): Promise<{ readonly read: Read | undefined } | undefined> {
+): Promise<{ readonly read: PageRead | undefined } | undefined> {
   refreshes += 1
   const turn = refreshes
-  const read = await readPage()
+  // The page is read by the write runtime's one reader of it, which this chunk
+  // already holds; its document is inert until `runInjectedScripts` runs the
+  // region's own scripts.
+  const read = await readPageAgain()
   if (!stillOn(at)) return undefined
   if (turn === refreshes) return { read }
   if (read !== undefined) dropIfForeign(read, kept)
@@ -317,7 +314,7 @@ async function readLatest(
 }
 
 /** Whether `read` can be drawn in place: it holds a main region, in the language on screen. */
-const drawable = (read: Read | undefined): read is Read =>
+const drawable = (read: PageRead | undefined): read is PageRead =>
   read !== undefined &&
   read.page.getElementById(REGION_ID) !== null &&
   read.page.documentElement.lang === document.documentElement.lang

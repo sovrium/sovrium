@@ -73,6 +73,7 @@ export const ServerFactoryLive = Layer.effect(
         port: config.port,
         hostname: config.hostname,
         publicDir: config.publicDir,
+        ...(config.publicDirOptOut === true ? { publicDirOptOut: true } : {}),
         silent: config.silent,
         reload: config.reload,
         deferBanner: config.deferBanner,

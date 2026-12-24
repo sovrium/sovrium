@@ -25,6 +25,7 @@
  */
 
 import { fillPlaceholders } from '@/domain/kernel/format/placeholder-format'
+import { LOCAL_ZONE, toLocalInputValue } from '@/domain/kernel/time/zoned-datetime'
 import { timeStartingValue } from '@/domain/models/app/forms/form-date-time-answer-service'
 import { parseSovriumTimezone } from '@/domain/models/process-env/timezone'
 import {
@@ -45,7 +46,6 @@ import {
   computeFormCheckboxTextClasses,
 } from '@/presentation/design/forms-default-classes'
 import { RatingGlyph } from '@/presentation/design/rating-glyph'
-import { toLocalInputValue } from '@/presentation/design/zoned-datetime'
 import { renderEnv } from '@/presentation/render/page/render-env'
 import { FieldLabelText } from './form-answer-recall'
 import {
@@ -57,15 +57,24 @@ import {
 } from './form-field-chrome'
 import { DescriptionText, HelpText } from './form-help-text'
 import { FormMediaItem } from './form-media'
+import { OptionalMark } from './form-optional-mark'
+import { useOptionalWord } from './form-optional-word'
 import type { ResolvedFormField } from './form-resolved-field'
 
 /**
  * The mark beside a required field's label. `aria-hidden` because the control
  * itself carries `aria-required`, so a screen reader already announces it; the
  * leading space keeps the mark off the last word of the label. The inline
- * runtime adds and removes the same span when a `requiredWhen` rule flips.
+ * runtime adds and removes the same span when a `requiredWhen` rule flips. In
+ * a form that marks its optional fields, the optional word stands in its place.
  */
 export function RequiredMark({ required }: { readonly required: boolean }) {
+  // A form marking its optional fields (`display.requiredMark: optional`) writes
+  // its word after each optional label and draws no `*`.
+  const optionalWord = useOptionalWord()
+  if (optionalWord !== undefined) {
+    return required ? undefined : <OptionalMark word={optionalWord} />
+  }
   if (!required) return undefined
   return (
     <span
@@ -291,8 +300,8 @@ export function zonedValue(
   if (field.inputElement === 'time' && value !== undefined) return timeStartingValue(value)
   if (field.inputElement !== 'datetime-local' || value === undefined) return value
   if (WALL_CLOCK_MINUTE.test(value)) return value
-  return toLocalInputValue(
-    value,
-    field.column?.timeZone ?? parseSovriumTimezone(renderEnv()).zoneId
-  )
+  // A `local` column is drawn on the operator clock, the one a post without the script is read on.
+  const declared = field.column?.timeZone
+  const zone = declared === undefined || declared === LOCAL_ZONE ? undefined : declared
+  return toLocalInputValue(value, zone ?? parseSovriumTimezone(renderEnv()).zoneId)
 }

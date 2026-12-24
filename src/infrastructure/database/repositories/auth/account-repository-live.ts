@@ -20,8 +20,10 @@ import {
   type AuthoredTableColumn,
 } from '@/application/ports/repositories/auth/account-repository'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
+import { DESKTOP_SIGN_IN_METHOD } from '@/domain/models/app/auth/passkeys-service'
 import { auditLog } from '@/infrastructure/audit-log/audit-log-table'
 import { readAiFootprint } from '@/infrastructure/database/account-export-ai-reads'
+import { readEngineRows } from '@/infrastructure/database/account-export-engine-reads'
 import { readEntityLists } from '@/infrastructure/database/account-export-entity-list-reads'
 import { readEmailSuppressions } from '@/infrastructure/database/account-purge-email-suppressions'
 import {
@@ -197,7 +199,9 @@ const members: MembersOverDatabase<typeof AccountRepository> = {
         sql`SELECT id, user_id AS "userId", expires_at AS "expiresAt",
                ip_address AS "ipAddress", user_agent AS "userAgent",
                created_at AS "createdAt", updated_at AS "updatedAt"
-        FROM ${dialect.sql.authTableRef('session')} WHERE user_id = ${userId}`
+        FROM ${dialect.sql.authTableRef('session')}
+        WHERE user_id = ${userId}
+          AND (sign_in_method IS NULL OR sign_in_method <> ${DESKTOP_SIGN_IN_METHOD})`
       )
     ),
 
@@ -276,6 +280,8 @@ const members: MembersOverDatabase<typeof AccountRepository> = {
   loadAiFootprint: (db) => (userId, email) => wrap(() => readAiFootprint(db, userId, email)),
 
   loadEntityLists: (db) => (userId) => wrap(() => readEntityLists(db, userId)),
+  loadEngineRows: (db, dialect) => (userId, address) =>
+    wrap(() => readEngineRows(db, dialect.kind, userId, address)),
 
   loadEmailSuppressions: (db) => (email) => wrap(() => readEmailSuppressions(db, email)),
 
@@ -335,6 +341,24 @@ const members: MembersOverDatabase<typeof AccountRepository> = {
           dialect.kind,
           tx,
           sql`DELETE FROM ${dialect.sql.authTableRef('session')} WHERE user_id = ${userId}`
+        )
+        // And every API key of hers, as a password reset revokes them: each
+        // leaves its trace (`api-key-tombstones.ts`), then its row goes, so no
+        // key outlives the sessions this request ends. Cancelling brings none back.
+        await executeRawOn(
+          dialect.kind,
+          tx,
+          sql`INSERT INTO ${dialect.sql.authTableRef('api_key_tombstone')}
+                (id, reference_id, name, start, key_hash, reason, revoked_at, refused_count)
+              SELECT id, reference_id, name, start, key, 'revoked', ${dialect.sql.bindInstant(new Date())}, 0
+              FROM ${dialect.sql.authTableRef('api_key')}
+              WHERE reference_id = ${userId}
+              ON CONFLICT (id) DO NOTHING`
+        )
+        await executeRawOn(
+          dialect.kind,
+          tx,
+          sql`DELETE FROM ${dialect.sql.authTableRef('api_key')} WHERE reference_id = ${userId}`
         )
       },
       toError

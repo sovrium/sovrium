@@ -18,6 +18,7 @@ import {
   type SkillsTarget,
   type TargetPlan,
 } from '@/cli/commands/skills-files'
+import { SHARED_SKILLS_FOLDER_LINE, sharesOneSkillsFolder } from '@/cli/commands/skills-symlinks'
 import { defineFlags, flag } from '@/cli/runtime/flag-schema'
 import { refuseCommand, withFlagsAsync } from '@/cli/runtime/run-command'
 import { printDocument, printStderr, type CliLine } from '@/infrastructure/logging/cli-output'
@@ -116,9 +117,11 @@ const legacyAgentLines = async (projectDir: string): Promise<readonly CliLine[]>
 const reportWritten = async (
   plans: readonly TargetPlan[],
   catalogue: SkillsCatalogue,
-  projectDir: string
+  projectDir: string,
+  shared: boolean
 ): Promise<void> => {
   const notices = [
+    ...(shared ? [{ glyph: 'ok', text: SHARED_SKILLS_FOLDER_LINE } satisfies CliLine] : []),
     ...keptEditedLines(plans),
     ...keptRetiredLines(plans),
     ...(await legacyAgentLines(projectDir)),
@@ -169,12 +172,19 @@ const refuse = (plans: readonly TargetPlan[]): never => {
  * missing, stale, retired, foreign or a link — an edited file alone is the
  * state a refresh keeps on purpose, so it is named and the check passes.
  */
-const reportCheck = (plans: readonly TargetPlan[], catalogue: SkillsCatalogue): void => {
+const reportCheck = (
+  plans: readonly TargetPlan[],
+  catalogue: SkillsCatalogue,
+  shared: boolean
+): void => {
   const rows = plans.flatMap((plan) => plan.findings.map((finding) => findingRow(plan, finding)))
   if (plans.every((plan) => failingCheckFindings(plan).length === 0)) {
     const edited = rows.map((text): CliLine => ({ glyph: 'warn', text }))
     printDocument([
-      successLines(plans, catalogue),
+      [
+        ...successLines(plans, catalogue),
+        ...(shared ? [{ text: SHARED_SKILLS_FOLDER_LINE } satisfies CliLine] : []),
+      ],
       ...(edited.length > 0
         ? [
             [
@@ -204,8 +214,9 @@ export interface SkillsCommandOptions {
   readonly force?: boolean
 }
 
+/** With no `--target`, both folders: a project `init` made holds both. */
 const resolveTargets = (raw: string | undefined): readonly SkillsTarget[] => {
-  const value = raw ?? 'claude'
+  const value = raw ?? 'all'
   if (value === 'all') return ['claude', 'agents']
   if (value === 'claude' || value === 'agents') return [value]
   return refuseCommand({
@@ -215,7 +226,7 @@ const resolveTargets = (raw: string | undefined): readonly SkillsTarget[] => {
       'Pick where your agent reads skills from:\n' +
       '  claude  .claude/skills/ (Claude Code, Cursor)\n' +
       '  agents  .agents/skills/ (Codex, Copilot, Gemini CLI, OpenCode, Cursor)\n' +
-      '  all     both',
+      '  all     both (the default)',
   })
 }
 
@@ -238,21 +249,35 @@ const planAll = async (
   })
 
 /**
+ * The targets to plan: when both are asked for and `[internal ref]` links to
+ * `.agents/skills`, the one folder is planned once, under the `claude` target
+ * that also carries the agent file.
+ */
+const distinctTargets = async (
+  targets: readonly SkillsTarget[],
+  projectDir: string
+): Promise<{ readonly targets: readonly SkillsTarget[]; readonly shared: boolean }> =>
+  targets.length === 2 && (await sharesOneSkillsFolder(projectDir))
+    ? { targets: ['claude'], shared: true }
+    : { targets, shared: false }
+
+/**
  * Handle `sovrium skills` — write, refresh or check the agent skills.
  *
  * Plans every target before writing any, so a refusal in one directory leaves
- * both untouched: `--target all` either succeeds everywhere or writes nothing.
+ * both untouched: with no `--target` (both folders) or `--target all`, the run
+ * either succeeds everywhere or writes nothing.
  */
 export const handleSkillsCommand = async (options: SkillsCommandOptions = {}): Promise<void> => {
-  const targets = resolveTargets(options.target)
   const projectDir = options.outputDir ?? process.cwd()
+  const { targets, shared } = await distinctTargets(resolveTargets(options.target), projectDir)
   const force = options.force === true
   const catalogue = await loadSkillsCatalogue()
   if (isDevStamp(catalogue.version)) printStderr(devStampNotice(catalogue.version))
   const plans = await planAll(catalogue, targets, projectDir, force)
 
   if (options.check === true) {
-    reportCheck(plans, catalogue)
+    reportCheck(plans, catalogue, shared)
     return
   }
   if (plans.some((plan) => blockingFindings(plan).length > 0)) return refuse(plans)
@@ -266,7 +291,7 @@ export const handleSkillsCommand = async (options: SkillsCommandOptions = {}): P
         '  sovrium skills --output <dir>',
     })
   })
-  await reportWritten(plans, catalogue, projectDir)
+  await reportWritten(plans, catalogue, projectDir, shared)
 }
 
 /** The flags `sovrium skills` reads beyond the shared ones. */

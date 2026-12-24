@@ -41,7 +41,7 @@
 import { Effect } from 'effect'
 import { ProcessEnv } from '@/application/ports/services/process-env'
 import { readAgentDay } from '@/application/use-cases/agents/agent-daily-budget'
-import { listKeptApprovals, readKeptApproval } from '@/application/use-cases/agents/kept-approvals'
+import { listKeptApprovals } from '@/application/use-cases/agents/kept-approvals'
 import { readMemberAllowance } from '@/application/use-cases/agents/member-allowance'
 import { getUserRoleColumn } from '@/application/use-cases/tables/user-role'
 import {
@@ -72,7 +72,10 @@ import { serializeAgent } from './agent-presenter'
 import {
   approvalConflict,
   decideAsApprover,
+  keepVisibleApprovals,
   readerMayDecide,
+  readVisibleApproval,
+  unknownApproval,
   type Decision,
 } from './approval-decision'
 import { answerApproval, answerApprovals } from './approval-presenter'
@@ -334,7 +337,8 @@ const handleListApprovals = (app: App | undefined) =>
       const target = yield* resolveApprovalsAgent(c, app)
       if (target.refusal) return target.refusal
       const statusFilter = c.req.query('status')
-      const all = yield* listKeptApprovals(target.agent.name, app)
+      const kept = yield* listKeptApprovals(target.agent.name, app)
+      const all = yield* keepVisibleApprovals(c, app, kept)
       const filtered =
         statusFilter === undefined ? all : all.filter((record) => record.status === statusFilter)
       return answerApprovals(c, filtered, yield* readerMayDecide(c, app, target.agent))
@@ -346,11 +350,8 @@ const handleGetApproval = (app: App | undefined) =>
     Effect.gen(function* () {
       const target = yield* resolveApprovalsAgent(c, app)
       if (target.refusal) return target.refusal
-      const approvalId = c.req.param('id') ?? ''
-      const record = yield* readKeptApproval(approvalId, app)
-      if (!record || record.agentName !== target.agent.name) {
-        return c.json(notFoundBody(`Approval '${approvalId}' not found.`), 404)
-      }
+      const record = yield* readVisibleApproval(c, app, target.agent, c.req.param('id') ?? '')
+      if (!record) return unknownApproval(c)
       return answerApproval(c, record, yield* readerMayDecide(c, app, target.agent))
     })
   )
@@ -363,13 +364,10 @@ const handleDecision = (app: App | undefined, decision: Decision) =>
       const target = yield* resolveApprovalsAgent(c, app)
       if (target.refusal) return target.refusal
       const { agent } = target
-      const approvalId = c.req.param('id') ?? ''
-      const record = yield* readKeptApproval(approvalId, app)
-      if (!record || record.agentName !== agent.name) {
-        return c.json(notFoundBody(`Approval '${approvalId}' not found.`), 404)
-      }
+      const record = yield* readVisibleApproval(c, app, agent, c.req.param('id') ?? '')
+      if (!record) return unknownApproval(c)
 
-      if (record.status !== 'pending') return approvalConflict(c, approvalId, record.status)
+      if (record.status !== 'pending') return approvalConflict(c, record.id, record.status)
 
       return yield* decideAsApprover(c, { app, agent, record, decision })
     })

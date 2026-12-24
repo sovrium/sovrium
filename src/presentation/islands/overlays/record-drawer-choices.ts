@@ -10,9 +10,7 @@
  * `record-drawer-choice-input.tsx`.
  */
 
-import { useQuery } from '@tanstack/react-query'
 import { fieldWidgetOf } from '@/presentation/design/field-type-behavior'
-import { fetchUserDirectoryPage, USER_DIRECTORY_SOURCE_KEY } from '../parts/user-directory'
 
 /** One choice of a drawer select: the value written and the text shown. */
 export interface DrawerChoice {
@@ -32,14 +30,11 @@ export const isPeopleField = (field: {
   readonly allowMultiple?: boolean
 }): boolean => field.type === 'user' && field.allowMultiple === true
 
-/** Whether an editable entry is a choice control rather than a text box. */
+/** Whether an editable entry is a choice of its declared options rather than a text box. */
 export const isChoiceField = (field: {
   readonly type: string
   readonly options?: ReadonlyArray<DrawerChoice>
-  readonly allowMultiple?: boolean
-}): boolean =>
-  (field.type === 'user' && !isPeopleField(field)) ||
-  (OPTION_FIELD_TYPES.has(field.type) && field.options !== undefined)
+}): boolean => OPTION_FIELD_TYPES.has(field.type) && field.options !== undefined
 
 /**
  * Whether an editable entry is a single-valued link the drawer offers as a
@@ -69,25 +64,3 @@ export const isFormControlEntry = (field: {
 }): boolean =>
   FORM_WIDGETS.has(fieldWidgetOf(field.type)) ||
   (field.type === 'relationship' && field.allowMultiple === true)
-
-const NO_CHOICES: ReadonlyArray<DrawerChoice> = []
-
-/**
- * The accounts a `user` entry may hold — the directory the form's people
- * picker reads, so the two cannot disagree about who is offered or how an
- * account is named. Read only while the drawer is open and edits one.
- */
-export function useAccountChoices(enabled: boolean): ReadonlyArray<DrawerChoice> {
-  const query = useQuery({
-    queryKey: [USER_DIRECTORY_SOURCE_KEY, 'record-drawer'],
-    queryFn: async ({ signal }) =>
-      (await fetchUserDirectoryPage('', signal)).candidates.map(({ value, label }) => ({
-        value,
-        label,
-      })),
-    enabled,
-    retry: false,
-    refetchOnWindowFocus: false,
-  })
-  return query.data ?? NO_CHOICES
-}

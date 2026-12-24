@@ -55,3 +55,13 @@ export type InTransactionRuleJudge = (
 export type UpsertRuleJudge = (
   rows: JudgedRows
 ) => Readonly<BusinessRuleViolationError | DatabaseError> | undefined
+
+/**
+ * The values an update adds to its own change once its transaction has read
+ * the row it replaces: on SQLite, the AI first drafts the PostgreSQL trigger
+ * would compute, judged against that row (`undefined` before a missing row).
+ * Pure and synchronous, like the judge: it issues no statement.
+ */
+export type InTransactionDrafts = (
+  row: Readonly<Record<string, unknown>> | undefined
+) => Readonly<Record<string, unknown>>

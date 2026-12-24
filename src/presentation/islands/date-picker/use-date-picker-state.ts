@@ -10,6 +10,7 @@ import {
   useMemo,
   useState,
   type Dispatch,
+  type KeyboardEvent,
   type RefObject,
   type SetStateAction,
 } from 'react'
@@ -28,7 +29,8 @@ interface DatePickerStateInput {
   readonly dateFormat: string | undefined
   readonly datePickerMode: 'single' | 'range'
   readonly disabled: boolean
-  readonly label: string | undefined
+  /** The picker's own words in the page language, shown when nothing else is. */
+  readonly ownWords: string | undefined
   readonly placeholder: string | undefined
 }
 
@@ -43,12 +45,19 @@ export interface DatePickerState {
   readonly triggerLabel: string
   /**
    * Goes on the element that counts as "inside" the control — trigger and
-   * calendar together — so a press anywhere else shuts it.
+   * calendar together — so a press anywhere else shuts it, and Escape there
+   * closes the open calendar and goes no further.
    */
-  readonly containerRef: RefObject<HTMLSpanElement | null>
+  readonly surface: ControlSurface
   readonly toggleOpen: () => void
   readonly handleDayClick: (day: Date) => void
   readonly handleMonthChange: (month: Date) => void
+}
+
+/** The control's own element: what counts as inside it, and its Escape. */
+interface ControlSurface {
+  readonly ref: RefObject<HTMLSpanElement | null>
+  readonly onKeyDown: (event: KeyboardEvent) => void
 }
 
 interface DisplayInput {
@@ -56,7 +65,7 @@ interface DisplayInput {
   readonly singleValue: Date | undefined
   readonly rangeValue: DateRange | undefined
   readonly dateFormat: string | undefined
-  readonly label: string | undefined
+  readonly ownWords: string | undefined
   readonly placeholder: string | undefined
 }
 
@@ -65,7 +74,7 @@ function useDisplayValues({
   singleValue,
   rangeValue,
   dateFormat,
-  label,
+  ownWords,
   placeholder,
 }: DisplayInput): { readonly triggerLabel: string; readonly hiddenInputValue: string } {
   const displayValue = useMemo(() => {
@@ -74,12 +83,12 @@ function useDisplayValues({
     return formatDate(singleValue, dateFormat)
   }, [datePickerMode, singleValue, rangeValue, dateFormat])
 
-  const triggerLabel = useMemo(() => {
-    const base = label ?? 'Pick a date'
-    if (displayValue) return `${base} — ${displayValue}`
-    if (placeholder) return `${base} — ${placeholder}`
-    return base
-  }, [label, displayValue, placeholder])
+  // One thing at a time: the picked date, else the placeholder, else the
+  // picker's own words. A `label` names the control; it is never shown here.
+  const triggerLabel = useMemo(
+    () => displayValue || placeholder || ownWords || 'Pick a date',
+    [displayValue, placeholder, ownWords]
+  )
 
   const hiddenInputValue = useMemo(() => {
     if (datePickerMode === 'range') return formatRange(rangeValue, dateFormat)
@@ -145,18 +154,32 @@ function useDatePickerCallbacks({
 }
 
 /**
- * Shut the calendar when the reader presses somewhere that is not the control.
+ * Shut the calendar when the reader presses somewhere that is not the control,
+ * or presses Escape while it is open.
  *
- * A thin wrapper because the shared hook wants a stable `close` and this hook
- * holds a `setOpen`; naming the pairing once keeps the composition root below
- * reading as a list of concerns rather than as plumbing.
+ * Escape is heard on the control itself, trigger and calendar together, where
+ * the focus is while the calendar is open, and goes no further: inside a
+ * drawer or a dialog it closes the calendar alone, never what it sits in.
+ * Closing on Escape hands focus back to the trigger, so a keyboard reader is
+ * not left on a removed day.
  */
 function useOutsideDismissal(
   open: boolean,
   setOpen: Dispatch<SetStateAction<boolean>>
-): RefObject<HTMLSpanElement | null> {
+): ControlSurface {
   const close = useCallback(() => setOpen(false), [setOpen])
-  return useDismissOnOutsidePointerDown<HTMLSpanElement>(open, close)
+  const ref = useDismissOnOutsidePointerDown<HTMLSpanElement>(open, close)
+  const onKeyDown = useCallback(
+    (event: KeyboardEvent) => {
+      if (!open || event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      setOpen(false)
+      ref.current?.querySelector<HTMLElement>('button')?.focus()
+    },
+    [open, setOpen, ref]
+  )
+  return useMemo(() => ({ ref, onKeyDown }), [ref, onKeyDown])
 }
 
 /**
@@ -170,7 +193,7 @@ export function useDatePickerState({
   dateFormat,
   datePickerMode,
   disabled,
-  label,
+  ownWords,
   placeholder,
 }: DatePickerStateInput): DatePickerState {
   const minDateObj = useMemo(() => parseIso(minDate), [minDate])
@@ -188,7 +211,7 @@ export function useDatePickerState({
     singleValue,
     rangeValue,
     dateFormat,
-    label,
+    ownWords,
     placeholder,
   })
 
@@ -203,11 +226,11 @@ export function useDatePickerState({
     setViewMonth,
   })
 
-  const containerRef = useOutsideDismissal(open, setOpen)
+  const surface = useOutsideDismissal(open, setOpen)
 
   return {
     open,
-    containerRef,
+    surface,
     singleValue,
     rangeValue,
     viewMonth,

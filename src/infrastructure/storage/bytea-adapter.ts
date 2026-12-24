@@ -203,6 +203,8 @@ export interface CatalogWrite {
   readonly uploadedById?: string
   /** The automation behind the write, recorded only when the key is new. */
   readonly generatedBy?: string
+  /** The name the catalog records, when the key does not end with it. */
+  readonly filename?: string
   /**
    * The store the bytes are written to (`store-identity.ts`), never a
    * credential: what a delete after a change of store is owed on.
@@ -213,7 +215,7 @@ export interface CatalogWrite {
 /** The catalog row `file` inserts: its basename, its MIME type without parameters. */
 export const catalogRowValues = (file: CatalogWrite) => ({
   key: file.key,
-  filename: file.key.split('/').at(-1) ?? file.key,
+  filename: file.filename ?? file.key.split('/').at(-1) ?? file.key,
   // "text/plain;charset=utf-8" → "text/plain": the stored value is the base type.
   mimeType: (file.mimeType.split(';').at(0) ?? file.mimeType).trim(),
   size: file.size,

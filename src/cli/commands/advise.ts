@@ -10,7 +10,7 @@
  *
  * Reads the configuration exactly as `sovrium validate` does, runs the advisors
  * over it and prints what to change. With `--database` it also reads the
- * database the app runs on, read-only, for the performance rules. It sends
+ * database the app runs on, read-only, for `superseded-index`. It sends
  * nothing over the network and prints no value it found: a secret is named by
  * its path, a URL by its host.
  *
@@ -50,8 +50,11 @@ export const adviseFlags = defineFlags({
   strict: flag.switch('--strict'),
 })
 
-/** Printed once in the human report when `--database` is not given. */
-export const PERFORMANCE_NOTE = 'Performance rules need --database.'
+/**
+ * Printed once in the human report when `--database` is not given: only
+ * `superseded-index` reads the database; `derived-index-overflow` still reports.
+ */
+export const PERFORMANCE_NOTE = 'superseded-index needs --database.'
 
 /**
  * The configuration as written, once it validates; otherwise a stop printing

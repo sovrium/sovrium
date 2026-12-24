@@ -19,10 +19,14 @@ import {
   resolveInterpreterString,
   resolveInterpreterStringOverrides,
 } from '@/domain/models/app/languages/translation-resolver'
+import { cn } from '@/presentation/design/class-merge'
+import { recordPickerPartRecipe } from '@/presentation/design/record-picker-default-classes'
 import { hostComponentType } from '@/presentation/render/registry/island-host-attributes'
-import { baseProps, pickFromComponent } from './island-form-props'
+import { STARTING_LINKS_KEY } from '@/presentation/render/resolve/record-picker-starting-links'
+import { baseProps, pickFromComponent, standInClass } from './island-form-props'
 import type { ComponentRenderer } from './component-dispatch-config'
 import type { ElemProps, RawProps } from './island-form-props'
+import type { ComponentDesignResolution } from '@/presentation/design/resolve-component-classes'
 
 /**
  * The `record-picker` island props.
@@ -48,9 +52,30 @@ function buildRecordPickerProps(rawProps: RawProps, elementProps: ElemProps, com
     maxLinked: pickFromComponent(c, rawProps, 'maxLinked'),
     placeholder: pickFromComponent(c, rawProps, 'placeholder') ?? rawProps?.placeholder,
     readOnly: pickFromComponent(c, rawProps, 'readOnly'),
+    // The records it starts on, named as the reader may read them (`record-picker-starting-links.ts`).
+    startingLinks: pickFromComponent(c, undefined, STARTING_LINKS_KEY),
     label: rawProps?.label,
     ...baseProps(elementProps),
   }
+}
+
+/**
+ * The open list's part classes — the `content`, `item` and `count` parts of
+ * `design.components.record-picker` with their floors — merged here over the
+ * picker's own, so an author's class wins its conflict (a `p-4` beats the row's
+ * padding) and the island puts each finished string on its element in place
+ * of its own classes. Absent when no part is styled.
+ */
+function pickerPartClasses(
+  design: ComponentDesignResolution | undefined,
+  multiple: boolean
+): Readonly<Record<string, string>> | undefined {
+  const entries = (['content', 'item', 'count'] as const).flatMap((part) => {
+    const authored = [design?.parts?.[part], design?.partFloors?.[part]].filter(Boolean).join(' ')
+    if (authored === '') return []
+    return [[part, cn(recordPickerPartRecipe(part, multiple), authored)] as const]
+  })
+  return entries.length === 0 ? undefined : Object.fromEntries(entries)
 }
 
 export const recordPickerComponent: ComponentRenderer = ({
@@ -59,9 +84,13 @@ export const recordPickerComponent: ComponentRenderer = ({
   component,
   currentLang,
   languages,
+  designStyles,
 }) => {
+  const built = buildRecordPickerProps(rawProps, elementProps, component)
+  const parts = pickerPartClasses(designStyles, built.multiple === true)
   const pickerProps = {
-    ...buildRecordPickerProps(rawProps, elementProps, component),
+    ...built,
+    ...(parts === undefined ? {} : { parts }),
     uiStrings: resolveInterpreterStringOverrides(
       ['recordPicker.', 'picker.'],
       currentLang,
@@ -88,7 +117,10 @@ export const recordPickerComponent: ComponentRenderer = ({
           resolveInterpreterString('recordPicker.search', currentLang, languages)
         }
         placeholder={pickerProps.placeholder as string | undefined}
-        className="border-border bg-background text-foreground w-full rounded-md border px-3 py-2 text-sm"
+        className={standInClass(
+          elementProps,
+          'border-border bg-background text-foreground w-full rounded-md border px-3 py-2 text-sm'
+        )}
       />
     </div>
   )

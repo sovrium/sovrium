@@ -8,8 +8,10 @@
 import { defineLibraryEntry, type LibraryOperations } from '@/library/manifest/define'
 
 /**
- * The starter operation, byte-for-byte the one the generated Pennylane set
- * carries, so installing that operation later over this connection is a no-op.
+ * The starter operation, written by hand: the library ships no generated
+ * Pennylane set, so this list is the provider's whole operation set and
+ * `library add pennylane/get-customer-invoices` resolves here, a no-op once
+ * the connection is installed.
  */
 const OPERATIONS: LibraryOperations = [
   {
@@ -44,7 +46,7 @@ export const entry = defineLibraryEntry({
     'Authenticated calls to the Pennylane company API with a company API token, starting with the list of customer invoices.',
   notes: [
     'Generate a company API token in Pennylane under Settings, Connectivity, Developers, choose the scopes it may use (read access to customer invoices for the operation installed here) and set it as the environment variable. Pennylane sends it as `Authorization: Bearer <token>`.',
-    'The connection ships with `get-customer-invoices`, paginated by cursor: call it with `paginate: all` to read every invoice. Every other endpoint of the Pennylane API can be added to it one by one with `sovrium library add pennylane/<operation>`.',
+    'The connection ships with `get-customer-invoices`, paginated by cursor: call it with `paginate: all` to read every invoice. To call another endpoint of the Pennylane API, add it yourself to the `operations` list of the connection, with the method, path and parameters Pennylane documents for it.',
   ],
   params: [],
   env: ['PENNYLANE_API_TOKEN'],

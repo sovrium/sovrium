@@ -15,8 +15,10 @@ import type { Component } from '@/domain/models/app/pages/components'
  * A labelled field whose control has no id is given one, ONCE, on the control
  * in the component tree ({@link withFieldControlId}), before either the field's
  * label or the control is drawn: both then read the same id. The id is built
- * from the render's own unique id, so two fields with the same label on one
- * page never share it (RGAA 8.2), and from the control's name or the label as a
+ * from the field's place in the page, so two fields with the same label on one
+ * page never share it (RGAA 8.2), even drawn in two separately rendered parts
+ * (two popovers' panels), and it is the same on every serve; then from the
+ * control's name or the label as a
  * readable tail, accents folded (`Prénom` → `prenom`), never empty.
  */
 
@@ -78,6 +80,15 @@ function mintedControlId(field: Node, control: Node, renderId: string): string {
   return tail === '' ? `field-${unique}` : `field-${unique}-${tail}`
 }
 
+/**
+ * The id a component's generated ids are built from: its place in the page
+ * (`placePath`), the same on every serve and in every render root (a popover's
+ * panel, a drawer, is drawn apart, where React's `useId` counter starts again);
+ * off a page, React's own id.
+ */
+export const placeIdOf = (placePath: string | undefined, reactId: string): string =>
+  placePath === undefined ? reactId : `place-${placePath}`
+
 /** Write `id` onto the control, through any layout wrapper around it. */
 function withIdOnControl(node: Node, id: string): Node {
   if (!isLayoutWrapper(node)) return { ...node, props: { ...((node['props'] as Node) ?? {}), id } }
@@ -87,8 +98,8 @@ function withIdOnControl(node: Node, id: string): Node {
 
 /**
  * A labelled `field` whose control has no id, with one minted on the control;
- * any other component unchanged. `renderId` is the render's own unique id
- * (React `useId`), which is what keeps two such fields apart on one page.
+ * any other component unchanged. `renderId` names the field's place in the
+ * page (React `useId` off a page), which is what keeps two such fields apart.
  */
 export function withFieldControlId(component: Component, renderId: string): Component {
   const field = componentFields(component)

@@ -64,6 +64,7 @@ import {
   withViewColors,
 } from './view-record-colors'
 import type { AggregateConfig } from './aggregation-helpers'
+import type { DayWindowRequest } from './calendar-day-window'
 import type { RequestedLabel } from './relationship-display-fields'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
@@ -98,6 +99,8 @@ export interface ViewRecordsQuery {
   readonly ratio?: { readonly numerator?: QueryFilter; readonly denominator?: QueryFilter }
   /** The language translatable fields are served in: a declared code, or `*`. */
   readonly language?: string | undefined
+  /** The days a calendar draws over the view (`calendar-day-window.ts`). */
+  readonly dayWindow?: DayWindowRequest | undefined
 }
 
 interface ViewRecordsConfig {
@@ -282,7 +285,7 @@ export function getViewRecordsProgram(config: ViewRecordsConfig): Effect.Effect<
     const reader = yield* readerWithAttributes(config)
     const env = yield* ProcessEnv
     const clock = relativeDateClockAt(serverNow(env), instanceZoneId(env))
-    const readerFilters = viewFiltersForReader(view.filters, reader, clock, table.fields)
+    const readerFilters = viewFiltersForReader(view.filters, reader, clock, table)
     const filter = mergeViewFilter(readerFilters, query.filter)
     const coloured = colouredRead(config, table, view)
     const page = yield* createListRecordsProgram({
@@ -301,7 +304,7 @@ export function getViewRecordsProgram(config: ViewRecordsConfig): Effect.Effect<
       ...(query.aggregate !== undefined && { aggregate: query.aggregate }),
       ...(groupBy !== undefined && { groupBy }),
       origin: config.origin,
-      language: query.language,
+      ...{ language: query.language, dayWindow: query.dayWindow },
     }).pipe(
       // A reader who may read no row of the table is answered as if it did not exist.
       Effect.catchTag('NotFoundError', failTableNotFound)
@@ -318,11 +321,12 @@ type ViewRecord = ListRecordsResponse['records'][number]
 /** The list program's page as this route answers it. */
 const servedPage = (
   page: ListRecordsResponse
-): Pick<ListRecordsResponse, 'records' | 'pagination' | 'aggregations' | 'groups'> => ({
+): Pick<ListRecordsResponse, 'records' | 'pagination' | 'aggregations' | 'groups' | 'days'> => ({
   records: page.records.map(withServedAiCompute),
   pagination: page.pagination,
   ...(page.aggregations !== undefined && { aggregations: page.aggregations }),
   ...(page.groups !== undefined && { groups: page.groups }),
+  ...(page.days !== undefined && { days: page.days }),
 })
 
 /**

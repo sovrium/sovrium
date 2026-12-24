@@ -55,7 +55,48 @@ export interface BrowserLocator {
   readonly selector?: string
   readonly exact?: boolean
   readonly nth?: number
+  /**
+   * The engine's own: the element {@link BrowserSession.pinTargets} kept at
+   * this position, acted on as it was found then. Never a model's: a locator a
+   * model writes is checked against the keys it may use.
+   */
+  readonly pinned?: number
 }
+
+/** One element a typing turn names, found before anything of it is typed. */
+export interface BrowserTurnTarget {
+  readonly target: BrowserLocator
+  /** Found only once nothing covers it, as a click or a fill needs it. */
+  readonly uncovered: boolean
+}
+
+/** What the engine learns of an element {@link BrowserSession.pinTargets} found. */
+export interface BrowserPinnedTarget {
+  /**
+   * A single-line text field: an `<input>` with no type or of type `text`,
+   * `password`, `email`, `tel`, `number`, `search` or `url`.
+   */
+  readonly singleLine: boolean
+  /**
+   * The host of the document holding it, as the browser committed the top
+   * document; `undefined` when the element sits in a document of another
+   * origin, or the host cannot be told.
+   */
+  readonly host: string | undefined
+  /** The first position of the same list naming the same element (its own when none before does). */
+  readonly sameAs: number
+}
+
+/** What {@link BrowserSession.pinTargets} answers: every element found, or the first missing. */
+export type BrowserPinned =
+  | { readonly found: readonly BrowserPinnedTarget[] }
+  | { readonly missing: number; readonly failure: BrowserFailure }
+
+/**
+ * What became of the document a secret was typed into, once the gesture that
+ * typed it was played ({@link BrowserSession.leaveTyped}).
+ */
+export type BrowserLeft = 'not-typed' | 'left' | 'reopened'
 
 /** A file handed to a file field. */
 export interface BrowserUploadFile {
@@ -136,11 +177,22 @@ export interface BrowserSession {
     timeoutMs: number,
     onFound?: Effect.Effect<void, never, R>
   ) => Effect.Effect<void, BrowserFailure, R>
-  /** Click into the field, clear it, type `text`. `sensitive` masks the field in later screenshots. */
+  /**
+   * Click into the field, clear it, type `text`. `sensitive` masks the field in
+   * later screenshots, and every place the page shows `text`. `secretParts`
+   * are the secret values `text` was built from (each `$env` value it holds):
+   * a later screenshot also covers each of them shown alone.
+   */
   readonly fill: (input: {
     readonly target: BrowserLocator
     readonly text: string
     readonly sensitive: boolean
+    readonly secretParts?: readonly string[]
+    /**
+     * The hosts a credential typed here belongs to: a send of the gesture
+     * goes out unapproved only to one of them. Unset, any allowed host.
+     */
+    readonly hosts?: readonly string[]
     readonly timeoutMs: number
   }) => Effect.Effect<void, BrowserFailure>
   readonly select: (
@@ -191,9 +243,71 @@ export interface BrowserSession {
    * What the page offers, as an outline a model reads: one line per heading,
    * control, link and block of text, with the role and accessible name a
    * locator uses. A field holding a sensitive value (or a password) shows
-   * `***`. At most `maxChars` characters.
+   * `***`, and so does every place the page shows a value typed as a secret
+   * on it, as a screenshot covers it. At most `maxChars` characters.
    */
   readonly outline: (maxChars: number) => Effect.Effect<string, BrowserFailure>
+  /**
+   * `text` (an address, a message quoting the page) with every value typed
+   * as a secret on the current page read `***`, as the outline hides it.
+   */
+  readonly hideSecrets: (text: string) => Effect.Effect<string>
+  /**
+   * Whether `text` holds a value remembered as a secret for the current page,
+   * or any secret typed earlier in the run, found as {@link hideSecrets} finds
+   * it, case aside. A yes or no, for the engine to refuse a model's text
+   * before it is used: never the value, never logged. Fails when the page does
+   * not answer what the check needs of it (or the browser was closed): the
+   * caller fails the step on that, never treating it as a secret written.
+   */
+  readonly holdsSecret: (text: string) => Effect.Effect<boolean, BrowserFailure>
+  /**
+   * Find every element of `targets`, in order, each waiting at most
+   * `timeoutMs`, and keep each as it was found: a locator then carrying
+   * `pinned: <position>` acts on that element, never on one found later. The
+   * last call keeps the list; a list of none forgets it.
+   */
+  readonly pinTargets: (
+    targets: readonly BrowserTurnTarget[],
+    timeoutMs: number
+  ) => Effect.Effect<BrowserPinned, BrowserFailure>
+  /**
+   * Whether the element `target` names, or the focused one when it names
+   * none, is a field the engine typed a secret into, or holds a value
+   * remembered as a secret. A yes or no: never the value, never logged.
+   */
+  readonly keyLandsOnSecret: (
+    target: BrowserLocator | undefined,
+    timeoutMs: number
+  ) => Effect.Effect<boolean, BrowserFailure>
+  /** Fail as a `goto` would refuse `url` before the browser moves; nothing is opened. */
+  readonly checkAddress: (url: string) => Effect.Effect<void, BrowserFailure>
+  /**
+   * After a gesture that may have typed a secret: `not-typed` when no secret
+   * was typed into a document since the last call; `left` when the document it
+   * was typed into is gone (waiting at most `timeoutMs` when `awaitLeave`);
+   * otherwise its address is opened anew (a `GET`, the cookies kept) and the
+   * answer is `reopened`. Fails when it cannot be opened anew.
+   */
+  readonly leaveTyped: (
+    awaitLeave: boolean,
+    timeoutMs: number
+  ) => Effect.Effect<BrowserLeft, BrowserFailure>
+  /**
+   * Remember what a model's call played as action `step` wrote (its
+   * arguments), for {@link writtenHolding}. Kept in this session's memory
+   * only, for the life of the run: never persisted, never logged.
+   */
+  readonly rememberWritten: (
+    step: number,
+    written: Readonly<Record<string, unknown>>
+  ) => Effect.Effect<void>
+  /**
+   * The actions whose remembered arguments hold `secret`, found as
+   * {@link hideSecrets} finds a secret (and in the spellings an address gives
+   * it). A list of action numbers, never the value.
+   */
+  readonly writtenHolding: (secret: string) => Effect.Effect<readonly number[]>
   /**
    * The kind of the one visible element `target` names. Fails as a click
    * would: nothing found within `timeoutMs`, or several elements matched.
@@ -215,6 +329,13 @@ export interface BrowserSession {
   readonly releaseSends: (timeoutMs: number) => Effect.Effect<void, BrowserFailure>
   /** The address of the top document, read from the page. */
   readonly currentUrl: Effect.Effect<string, BrowserFailure>
+  /**
+   * The address a step ended on. On the `navigation-only` guard it is
+   * established by the browser, never taken from the page's word, waiting up to
+   * `timeoutMs` for it; one that cannot be established fails with
+   * `host_not_allowed`. On the `full` guard, {@link currentUrl}.
+   */
+  readonly endAddress: (timeoutMs: number) => Effect.Effect<string, BrowserFailure>
   /** The dialogs answered since the last call. */
   readonly takeDialogs: Effect.Effect<readonly BrowserDialog[]>
   /**

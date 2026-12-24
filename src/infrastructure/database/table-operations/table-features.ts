@@ -224,7 +224,7 @@ export const backfillTriggerFormulas = (
   executeSQLStatements(tx, triggerFormulaBackfillStatements(table, tx.dialect))
 
 /**
- * SQLite: rewrite the datetimes, times and durations written before the write
+ * SQLite: rewrite the dates, datetimes, times and durations written before the write
  * path stored them in one form (see `sqlite-date-normalisation.ts`). A no-op on PostgreSQL,
  * which has always stored both as native values, and a scan that writes
  * nothing on a table whose values are already in the stored form.

@@ -7,6 +7,7 @@
 
 import { Schema, SchemaGetter } from 'effect'
 import { isLoopbackHostname } from '@/domain/kernel/url/loopback-host'
+import { ConfigWriteFromString, configWriteIsOn } from './mcp-write-mode'
 import { resolveBindHost } from './server-lifecycle'
 
 /**
@@ -131,10 +132,10 @@ export const McpEnvSchema = Schema.Struct({
     )
   ),
   configWrite: Schema.optional(
-    BooleanFromString.pipe(
+    ConfigWriteFromString.pipe(
       Schema.annotate({
         description:
-          'Register the four stdio config WRITE tools (MCP_CONFIG_WRITE). Default: false. Honoured only by `sovrium mcp` AND only when the project directory was named explicitly; an HTTP-served instance registers no write tool whatever this says.',
+          'Register the stdio config WRITE tools (MCP_CONFIG_WRITE): the edit operations, and with `files` or a true value the whole-file config tools beside them. Default: false. Honoured only by `sovrium mcp` AND only when the project directory was named explicitly; an HTTP-served instance registers no write tool whatever this says.',
       })
     )
   ),
@@ -204,7 +205,7 @@ export const resolveMcpEnv = (parsed: McpEnvConfig): ResolvedMcpEnvConfig => ({
  * @public
  */
 export const parseMcpConfigWrite = (env: Readonly<Record<string, string | undefined>>): boolean =>
-  TRUTHY_ENV_VALUES.has(env.MCP_CONFIG_WRITE ?? '')
+  configWriteIsOn(env.MCP_CONFIG_WRITE)
 
 /** `MCP_ENABLED` as the schema decodes it, read alone: sign-in needs the switch only. */
 export const parseMcpEnabled = (env: Readonly<Record<string, string | undefined>>): boolean =>

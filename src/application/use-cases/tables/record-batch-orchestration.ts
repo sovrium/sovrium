@@ -83,7 +83,7 @@ import {
 import { orchestrateBulkWrite } from './record-bulk-write-order'
 import { engineMergesAiBaseline, mergeCreateAiBaseline } from './record-create-orchestration'
 import { fieldsOfRows } from './record-event-loop-gate'
-import { mergeAiBaseline } from './record-update-orchestration'
+import { mergeAiBaseline } from './record-update-judged-row'
 import { bothJudges, upsertRowsAsWritten } from './record-upsert-masked-echoes'
 import { checkedWriteRows, writerMaskedChange } from './record-write-values'
 import type { LinkReader } from './linked-row-visibility'

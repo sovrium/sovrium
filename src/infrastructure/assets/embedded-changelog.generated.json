@@ -3,6 +3,2197 @@
   "schemaVersion": 1,
   "releases": [
     {
+      "version": "0.51.0",
+      "date": "2026-12-23",
+      "compareUrl": "https://github.com/sovrium/sovrium/compare/v0.50.0...v0.51.0",
+      "sections": [
+        {
+          "kind": "breaking",
+          "heading": "BREAKING CHANGES",
+          "entries": [
+            {
+              "scope": "server",
+              "text": "stop reading HOSTNAME as the bind address and keep the desktop app's engine on loopback"
+            },
+            {
+              "scope": "mcp",
+              "text": "answer the schema root as an index and read large config files in parts"
+            },
+            {
+              "scope": "automations",
+              "text": "a browser agent credential is typed only on the hosts it belongs to"
+            },
+            {
+              "scope": "automations",
+              "text": "the browser agent never reads the page a credential is typed into"
+            },
+            {
+              "scope": "languages",
+              "text": "refuse an interface text override under the old name sovrium.forms.notYetOpen"
+            },
+            {
+              "scope": "tables",
+              "text": "refuse a view or computed-field filter value that is not a relative date"
+            },
+            {
+              "scope": "links",
+              "text": "refuse a short-link destination that leaves the site as a path"
+            },
+            {
+              "scope": "pages",
+              "text": "refuse a filled value placed where page HTML reads it as code"
+            },
+            {
+              "scope": "automations",
+              "text": "refuse action templates that reach each other through $ref"
+            },
+            {
+              "scope": "tables",
+              "text": "refuse a control condition on a write-only field's own value"
+            },
+            {
+              "scope": "pages",
+              "text": "refuse a component's single binding whose param its view leaves out"
+            },
+            {
+              "scope": "tables",
+              "text": "refuse a table or view stored under an engine name on every engine"
+            },
+            {
+              "scope": "tables",
+              "text": "refuse a unique rule whose index name is already taken"
+            }
+          ]
+        },
+        {
+          "kind": "features",
+          "heading": "Features",
+          "entries": [
+            {
+              "scope": "ai",
+              "text": "say where a held change can be allowed, and let component templates describe"
+            },
+            {
+              "scope": "ai",
+              "text": "ask before a whole-file write changes anything that runs or sends by itself"
+            },
+            {
+              "scope": "ai",
+              "text": "ask before a whole-file write adds or changes an automation"
+            },
+            {
+              "scope": "ai",
+              "text": "give the app's description with the builder's instructions"
+            },
+            {
+              "scope": "ai",
+              "text": "hold every new step that sends a run's data outside the app"
+            },
+            {
+              "scope": "ai",
+              "text": "clean choice labels and keep the refused call in its example"
+            },
+            {
+              "scope": "ai",
+              "text": "read conditions as text, the operations' common words, and unique on add_field"
+            },
+            {
+              "scope": "ai",
+              "text": "offer the readings of an unclear change as choices the person taps"
+            },
+            {
+              "scope": "ai",
+              "text": "accept a colour word for the app's main colour"
+            },
+            {
+              "scope": "ai",
+              "text": "change one setting or remove a part through the edit operations"
+            },
+            {
+              "scope": "ai",
+              "text": "widen the words the edit operations take"
+            },
+            {
+              "scope": "admin",
+              "text": "read an app's glossary from GET /api/admin/glossary"
+            },
+            {
+              "scope": "cli",
+              "text": "follow an import with sovrium import --ci, one JSON event per line"
+            },
+            {
+              "scope": "cli",
+              "text": "say what a reload changed, in the app's words, in status.json"
+            },
+            {
+              "scope": "cli",
+              "text": "keep the keys an app declares with sovrium secret set, list and remove"
+            },
+            {
+              "scope": "cli",
+              "text": "list the desktop's edit operations within 4 KB, and keep the whole-file tools with MCP_CONFIG_WRITE=files"
+            },
+            {
+              "scope": "cli",
+              "text": "bring back a removed detail's values when an acknowledged removal is undone"
+            },
+            {
+              "scope": "ai",
+              "text": "ask before an automation emails records to an outside address"
+            },
+            {
+              "scope": "ai",
+              "text": "remember a word or a rule of the business in one call"
+            },
+            {
+              "scope": "cli",
+              "text": "`sovrium init --language fr` writes a new app's own text in that language"
+            },
+            {
+              "scope": "desktop",
+              "text": "make and change an app by chatting with an AI in the desktop app"
+            },
+            {
+              "scope": "desktop",
+              "text": "wire the AI chat editor to the builder"
+            },
+            {
+              "scope": "cli",
+              "text": "add the desktop app's builder command for one app window"
+            },
+            {
+              "scope": "mcp",
+              "text": "show a figure or a chart of an app's records through add_summary"
+            },
+            {
+              "scope": "agents",
+              "text": "give agents computer search and clipboard tools"
+            },
+            {
+              "scope": "automations",
+              "text": "find, print, copy to the clipboard and read the machine's state"
+            },
+            {
+              "scope": "cli",
+              "text": "check who can see and change what, as one role or a visitor"
+            },
+            {
+              "scope": "mcp",
+              "text": "have the app do one thing by itself through add_automation"
+            },
+            {
+              "scope": "mcp",
+              "text": "each kind of thing added to an app gets its own list page"
+            },
+            {
+              "scope": "config",
+              "text": "refuse glossary words that stand for nothing in the app"
+            },
+            {
+              "scope": "config",
+              "text": "find and rename things by the business's own words"
+            },
+            {
+              "scope": "agents",
+              "text": "let an unattended agent list, read and file in granted folders, behind guards"
+            },
+            {
+              "scope": "automations",
+              "text": "start a run when a file finishes arriving in a granted folder"
+            },
+            {
+              "scope": "cli",
+              "text": "scaffold an AGENTS.md brief every AI tool reads, with the skills in both folders"
+            },
+            {
+              "scope": "templates",
+              "text": "name the tool templates <tool>-alternative"
+            },
+            {
+              "scope": "automations",
+              "text": "work with files in folders the person chose, and open documents on screen"
+            },
+            {
+              "scope": "mcp",
+              "text": "serve every app from one sovrium mcp connection"
+            },
+            {
+              "scope": "cli",
+              "text": "install an optional AI tool with sovrium add"
+            },
+            {
+              "scope": "automations",
+              "text": "notify and keep awake on the computer Sovrium runs on"
+            },
+            {
+              "scope": "docs",
+              "text": "find the manual page from a person's own words"
+            },
+            {
+              "scope": "cli",
+              "text": "change an app through typed edit operations"
+            },
+            {
+              "scope": "pages",
+              "text": "search several tables from one box, results grouped by table"
+            },
+            {
+              "scope": "tables",
+              "text": "find a record when the search has one typo per word"
+            },
+            {
+              "scope": "pages",
+              "text": "every raised toast shows its title and its tone's icon"
+            },
+            {
+              "scope": "pages",
+              "text": "draw Sovrium's own player for audio and video with controls"
+            },
+            {
+              "scope": "pages",
+              "text": "a toast takes a title, and a status toast shows its icon"
+            },
+            {
+              "scope": "pages",
+              "text": "draw the icon of a row action and a bulk action"
+            },
+            {
+              "scope": "pages",
+              "text": "ask before a destructive bulk action runs"
+            },
+            {
+              "scope": "pages",
+              "text": "let a slider pick a range with a pair default"
+            },
+            {
+              "scope": "pages",
+              "text": "say who speaks in each turn of an AI chat"
+            },
+            {
+              "scope": "pages",
+              "text": "write values on a bar chart's bars with dataLabels"
+            },
+            {
+              "scope": "pages",
+              "text": "offer a consent choice as two buttons, grant and refuse"
+            },
+            {
+              "scope": "cli",
+              "text": "remember whether the development panel was closed"
+            },
+            {
+              "scope": "pages",
+              "text": "let the language menu's button read the language code"
+            },
+            {
+              "scope": "pages",
+              "text": "draw a bulk action in the weight its author names"
+            },
+            {
+              "scope": "pages",
+              "text": "draw an icon beside each file preview tool"
+            },
+            {
+              "scope": "auth",
+              "text": "let a sign-in client registered on a loopback http address sign in"
+            },
+            {
+              "scope": "tables",
+              "text": "open a comment's files to a share recipient where the comment opens"
+            },
+            {
+              "scope": "account",
+              "text": "list each comment's files in the personal data export"
+            },
+            {
+              "scope": "pages",
+              "text": "attach files to a comment from the comment box"
+            },
+            {
+              "scope": "tables",
+              "text": "attach files to a comment through the records API"
+            },
+            {
+              "scope": "pages",
+              "text": "serve the comment formatting toolbar to guests who may comment"
+            },
+            {
+              "scope": "pages",
+              "text": "serve a formatting toolbar with the comment box"
+            },
+            {
+              "scope": "pages",
+              "text": "draw comments as formatted text from their Markdown"
+            },
+            {
+              "scope": "design",
+              "text": "style the command palette from design.components.command"
+            },
+            {
+              "scope": "pages",
+              "text": "remember a signed-in reader's filter-bar conditions"
+            },
+            {
+              "scope": "pages",
+              "text": "build filter-bar conditions as rows"
+            },
+            {
+              "scope": "pages",
+              "text": "mark a comment awaiting review or turned down in its thread"
+            },
+            {
+              "scope": "design",
+              "text": "mark the list row and board card that open the page being read"
+            },
+            {
+              "scope": "design",
+              "text": "a record picker's open list takes the content, item and count parts"
+            },
+            {
+              "scope": "design",
+              "text": "tabs, toggle-group items and toggles carry their label in data-label"
+            },
+            {
+              "scope": "pages",
+              "text": "oldest-first comment threads read like a conversation"
+            },
+            {
+              "scope": "pages",
+              "text": "open a list of the allowed times under a time picker"
+            },
+            {
+              "scope": "cli",
+              "text": "seed comment threads from seed/comments.yaml"
+            },
+            {
+              "scope": "pages",
+              "text": "start a record picker on its default records, named with the page"
+            },
+            {
+              "scope": "pages",
+              "text": "draw a multiple record picker's links as chips inside its search box"
+            },
+            {
+              "scope": "pages",
+              "text": "word a comment count per plural form"
+            },
+            {
+              "scope": "forms",
+              "text": "mark a form's optional fields instead of its required ones"
+            },
+            {
+              "scope": "pages",
+              "text": "start a multiple combobox from a list of values"
+            },
+            {
+              "scope": "cli",
+              "text": "copy the public files of shared folders into a static build"
+            },
+            {
+              "scope": "mcp",
+              "text": "read shared config folders and never write into them"
+            },
+            {
+              "scope": "cli",
+              "text": "keep shared config files in the config history"
+            },
+            {
+              "scope": "cli",
+              "text": "back up the shared files an app reads, and check them on restore"
+            },
+            {
+              "scope": "server",
+              "text": "serve and bundle the public files of shared folders"
+            },
+            {
+              "scope": "cli",
+              "text": "bundle an app that reads config from shared folders"
+            },
+            {
+              "scope": "server",
+              "text": "answer 503 with Retry-After at once past the server's capacity, serve a reader's own action and page loads first, and show a busy page that reloads by itself"
+            },
+            {
+              "scope": "server",
+              "text": "stop an API request's database statements when its deadline passes, answer 504 GATEWAY_TIMEOUT, and count stopped and timed-out statements on /api/metrics"
+            },
+            {
+              "scope": "cli",
+              "text": "report a release status with security advisories, add `sovrium update --check`"
+            }
+          ]
+        },
+        {
+          "kind": "fixes",
+          "heading": "Bug Fixes",
+          "entries": [
+            {
+              "scope": "cli",
+              "text": "a config version recorded on a reload holds what the server applied"
+            },
+            {
+              "scope": "automations",
+              "text": "an attempt or a loop item that fails on a database statement keeps none of its values"
+            },
+            {
+              "scope": "automations",
+              "text": "an error a code step's script does not handle reads as its own message"
+            },
+            {
+              "scope": "automations",
+              "text": "answer a page press in an app with no sign-in like any refused write"
+            },
+            {
+              "scope": "auth",
+              "text": "keep the groups another account is in to administrators"
+            },
+            {
+              "scope": "automations",
+              "text": "show a script's refused write to its starter as any refused write"
+            },
+            {
+              "scope": "cli",
+              "text": "an unknown flag is named by its name alone"
+            },
+            {
+              "scope": "cli",
+              "text": "a value on --check, --dry-run, --help or --version never lets the command act"
+            },
+            {
+              "scope": "automations",
+              "text": "show each attempt of a retried run to its starter as the run's detail does"
+            },
+            {
+              "scope": "account",
+              "text": "erase a booking from the table it was made in"
+            },
+            {
+              "scope": "automations",
+              "text": "fail a record step whose filter leaves out nothing"
+            },
+            {
+              "scope": "account",
+              "text": "erasing an account removes the comments on the records it deletes"
+            },
+            {
+              "scope": "automations",
+              "text": "read a many-to-many filter of a record step through its links"
+            },
+            {
+              "scope": "automations",
+              "text": "press only named keys for a browser agent"
+            },
+            {
+              "scope": "forms",
+              "text": "fill a form from its page's record by the links the page shows"
+            },
+            {
+              "scope": "pages",
+              "text": "read a row rule on a field holding several values in feeds and not-found pages"
+            },
+            {
+              "scope": "realtime",
+              "text": "judge an open connection again when the rows its read rule looks up change"
+            },
+            {
+              "scope": "pages",
+              "text": "filter a collection by each value a field holds"
+            },
+            {
+              "scope": "design",
+              "text": "draw a page's records under a row rule on a field holding several people"
+            },
+            {
+              "scope": "account",
+              "text": "take an erased person out of a list of people whatever its field is called"
+            },
+            {
+              "scope": "tables",
+              "text": "on SQLite, read a list or translated field whatever its name is"
+            },
+            {
+              "scope": "tables",
+              "text": "a record deleted for good takes its comments and their files"
+            },
+            {
+              "scope": "comments",
+              "text": "moderate a comment through its own record"
+            },
+            {
+              "scope": "permissions",
+              "text": "judge a row rule on a field holding several values by the values it holds"
+            },
+            {
+              "scope": "tables",
+              "text": "compare a field holding several values by the values it holds"
+            },
+            {
+              "scope": "mcp",
+              "text": "declare assets from the project's ordinary folders only"
+            },
+            {
+              "scope": "pages",
+              "text": "fill the path of a custom HTML block with HTML files only"
+            },
+            {
+              "scope": "pages",
+              "text": "read page files from the app's ordinary folders only"
+            },
+            {
+              "scope": "mcp",
+              "text": "keep every part of the config an edit operation does not read"
+            },
+            {
+              "scope": "templates",
+              "text": "name the cookies the survey sets and how to change a cookie choice"
+            },
+            {
+              "scope": "mcp",
+              "text": "keep the config tools out of names starting with a dot"
+            },
+            {
+              "scope": "auth",
+              "text": "answer group and member management by the account and the way it signed in"
+            },
+            {
+              "scope": "automations",
+              "text": "fail a browser fill when the page changes before anything is typed"
+            },
+            {
+              "scope": "auth",
+              "text": "stop the server cleanly while a sign-in email is still being sent"
+            },
+            {
+              "scope": "mcp",
+              "text": "keep one root config per app, and config apart from protected folders"
+            },
+            {
+              "scope": "database",
+              "text": "answer reads during a slow function call on a small connection pool"
+            },
+            {
+              "scope": "automations",
+              "text": "hold every browser step to its allowed hosts on the desktop app"
+            },
+            {
+              "scope": "mcp",
+              "text": "judge every file a config write or an undo reaches by where it really is"
+            },
+            {
+              "scope": "tables",
+              "text": "take comments from signed-out visitors only where a table opens `comment` to everyone"
+            },
+            {
+              "scope": "automations",
+              "text": "check where each browser step ends on the desktop app's built-in browser"
+            },
+            {
+              "scope": "mcp",
+              "text": "judge a config write by the file it opens"
+            },
+            {
+              "scope": "env",
+              "text": "refuse a config that reads an address holding the server's login"
+            },
+            {
+              "scope": "cli",
+              "text": "a manual page found through a guessed word must be about the other words too"
+            },
+            {
+              "scope": "env",
+              "text": "keep the server's own variables out of a config's reach"
+            },
+            {
+              "scope": "automations",
+              "text": "read only the fields a value itself holds in templates"
+            },
+            {
+              "scope": "ai",
+              "text": "end the request when a page asks for a kind of thing in an app that tracks nothing"
+            },
+            {
+              "scope": "ai",
+              "text": "tell the person sign-in is already on whenever a sign-in page is asked for"
+            },
+            {
+              "scope": "pages",
+              "text": "read a page's HTML and Markdown files from the project folder only"
+            },
+            {
+              "scope": "ai",
+              "text": "send an added automation's email only to one address or an email detail"
+            },
+            {
+              "scope": "ai",
+              "text": "keep refusal reasons whole and read French page kinds and dates"
+            },
+            {
+              "scope": "ai",
+              "text": "show only whole calls, refuse unfit defaults, hold every way out of the app"
+            },
+            {
+              "scope": "ai",
+              "text": "change nothing more in a builder request once something cannot be done"
+            },
+            {
+              "scope": "ai",
+              "text": "ask before removing a kind of thing, and read two more call shapes"
+            },
+            {
+              "scope": "ai",
+              "text": "carry out an edit call that has one reading, and refuse a condition that can never hold"
+            },
+            {
+              "scope": "ai",
+              "text": "answer edit refusals with the next step a small model can take"
+            },
+            {
+              "scope": "ai",
+              "text": "make every edit-operation refusal hand the assistant its next step"
+            },
+            {
+              "scope": "ai",
+              "text": "answer out of reach when an automation would post to Slack or Teams"
+            },
+            {
+              "scope": "mcp",
+              "text": "keep the config tools named after the app while a file its config references is missing"
+            },
+            {
+              "scope": "ai",
+              "text": "answer a page the app already has with its address instead of making a duplicate"
+            },
+            {
+              "scope": "ai",
+              "text": "hand over a working call when choices are asked of a plain detail"
+            },
+            {
+              "scope": "config",
+              "text": "read a project's root config where it really lands in the config tools"
+            },
+            {
+              "scope": "api",
+              "text": "refuse a combined Content-Type on JSON routes"
+            },
+            {
+              "scope": "config",
+              "text": "judge the root config file by where it really lands"
+            },
+            {
+              "scope": "config",
+              "text": "follow a relative link target from the folder it really sits in"
+            },
+            {
+              "scope": "config",
+              "text": "judge a config reference by where it really lands"
+            },
+            {
+              "scope": "database",
+              "text": "keep AI fields refining on PostgreSQL after the database connection drops"
+            },
+            {
+              "scope": "cli",
+              "text": "`sovrium dev` also asks for a development password of your own when it is served through a Unix socket, behind a declared proxy or at a public `BASE_URL`."
+            },
+            {
+              "scope": "auth",
+              "text": "a new start replaces the previous one-time administrator token"
+            },
+            {
+              "scope": "cli",
+              "text": "stop a corrected word from making a docs search easier to answer"
+            },
+            {
+              "scope": "cli",
+              "text": "ask for a dev password of your own when serving off loopback"
+            },
+            {
+              "scope": "tables",
+              "text": "key a reader's own shared read by her full permissions on apps with row rules"
+            },
+            {
+              "scope": "automations",
+              "text": "hold every step that names a table to the app's own tables"
+            },
+            {
+              "scope": "agents",
+              "text": "refuse a tool call whose table is not text"
+            },
+            {
+              "scope": "desktop",
+              "text": "open the app only at the one local address the desktop starts it on"
+            },
+            {
+              "scope": "desktop",
+              "text": "keep the desktop app's engine on loopback"
+            },
+            {
+              "scope": "cli",
+              "text": "run connection-bound steps in automations test on a database no server has started on"
+            },
+            {
+              "scope": "mcp",
+              "text": "hand over the rename call when a name holds one the app has"
+            },
+            {
+              "scope": "mcp",
+              "text": "hand over the next call where a detail was asked the long way"
+            },
+            {
+              "scope": "import",
+              "text": "state only verified API facts in the form import reasons"
+            },
+            {
+              "scope": "import",
+              "text": "state only verified API facts about other tools in the import report"
+            },
+            {
+              "scope": "library",
+              "text": "stop listing HubSpot and Pennylane API operations"
+            },
+            {
+              "scope": "mcp",
+              "text": "keep stdio MCP answers within 4,096 bytes and answer unserved tools as tool errors"
+            },
+            {
+              "scope": "admin",
+              "text": "stop an ended session from redirecting to sign-in twice"
+            },
+            {
+              "scope": "mcp",
+              "text": "stop two config writes sent at once from overwriting each other"
+            },
+            {
+              "scope": "mcp",
+              "text": "ask before a config write drops a column from a table that allows destructive changes"
+            },
+            {
+              "scope": "tables",
+              "text": "name the field and its range when a whole number does not fit its PostgreSQL column"
+            },
+            {
+              "scope": "pages",
+              "text": "hold a page's late read for its island whenever it settles"
+            },
+            {
+              "scope": "tables",
+              "text": "hand a page's late read to its own island on apps with row rules"
+            },
+            {
+              "scope": "automations",
+              "text": "the browser agent never goes back to a page it typed a credential into"
+            },
+            {
+              "scope": "automations",
+              "text": "browser secret checks ignore case, and self-healing names elements as the agent does"
+            },
+            {
+              "scope": "tables",
+              "text": "decide AI refinement and overrides from the record as the update applies it"
+            },
+            {
+              "scope": "automations",
+              "text": "a browser secret follows only a request that carries it, and names leave out hidden text"
+            },
+            {
+              "scope": "automations",
+              "text": "values a browser agent goal inserts reach the model as data"
+            },
+            {
+              "scope": "tables",
+              "text": "take at most 100 records in a bulk change from a page"
+            },
+            {
+              "scope": "automations",
+              "text": "the browser agent presses only named keys, and only Enter, Tab or Escape in a field holding a secret"
+            },
+            {
+              "scope": "automations",
+              "text": "start an update automation once when a batch update meets a computed-field write"
+            },
+            {
+              "scope": "automations",
+              "text": "a browser agent run ended for a credential already written keeps none of what followed it"
+            },
+            {
+              "scope": "automations",
+              "text": "a browser agent's locator matches the page as its model reads it throughout"
+            },
+            {
+              "scope": "automations",
+              "text": "find an update's own row change under any spelling of the record id"
+            },
+            {
+              "scope": "automations",
+              "text": "start an update automation only for the fields its write changed"
+            },
+            {
+              "scope": "automations",
+              "text": "three corrections to how browser steps and the agent report failures"
+            },
+            {
+              "scope": "automations",
+              "text": "compare a credential with everything the browser agent wrote before typing it"
+            },
+            {
+              "scope": "automations",
+              "text": "the browser agent's locators match the page as its model reads it"
+            },
+            {
+              "scope": "automations",
+              "text": "the browser agent no longer points at elements with a CSS selector"
+            },
+            {
+              "scope": "automations",
+              "text": "compare the origins the browser committed before handing a carried value to a page"
+            },
+            {
+              "scope": "automations",
+              "text": "check a browser agent's address as the browser reads its host"
+            },
+            {
+              "scope": "automations",
+              "text": "give a browser agent the page as screen readers get it"
+            },
+            {
+              "scope": "automations",
+              "text": "keep typed secrets out of a browser action's run history"
+            },
+            {
+              "scope": "automations",
+              "text": "keep a typed secret hidden on the page the run's own gesture opened"
+            },
+            {
+              "scope": "automations",
+              "text": "find an element outside components before looking inside them"
+            },
+            {
+              "scope": "automations",
+              "text": "never try a self-healing suggestion that holds a typed secret"
+            },
+            {
+              "scope": "automations",
+              "text": "show a browser agent the text it typed as it typed it"
+            },
+            {
+              "scope": "automations",
+              "text": "end a browser agent run when a call writes a typed secret"
+            },
+            {
+              "scope": "pages",
+              "text": "hold no batch for a read the page carried or can no longer seed"
+            },
+            {
+              "scope": "server",
+              "text": "count a channel as listened on only by the subscription in use"
+            },
+            {
+              "scope": "automations",
+              "text": "hide a typed secret in an address however the browser encoded it"
+            },
+            {
+              "scope": "automations",
+              "text": "click a component inside a same-origin frame without waiting for it to uncover"
+            },
+            {
+              "scope": "automations",
+              "text": "list the fields of a component nested in another component to the browser agent"
+            },
+            {
+              "scope": "automations",
+              "text": "hide a typed secret split over several elements in the page description"
+            },
+            {
+              "scope": "pages",
+              "text": "send a page's late reads in one batch after load, even on a slow device"
+            },
+            {
+              "scope": "server",
+              "text": "trust the write listener only once its write channel has re-listened"
+            },
+            {
+              "scope": "server",
+              "text": "keep cached answers when a PostgreSQL heartbeat is only late"
+            },
+            {
+              "scope": "automations",
+              "text": "find fields inside a component's open shadow root"
+            },
+            {
+              "scope": "automations",
+              "text": "hide a typed secret wherever the page description shows it"
+            },
+            {
+              "scope": "automations",
+              "text": "describe a page whose content is placed out of flow to the browser agent"
+            },
+            {
+              "scope": "automations",
+              "text": "refuse sign-in client steps behind a start anyone can make"
+            },
+            {
+              "scope": "automations",
+              "text": "join the boxes of one form inside components or named by form="
+            },
+            {
+              "scope": "automations",
+              "text": "type a credential only on the page its field was marked on"
+            },
+            {
+              "scope": "automations",
+              "text": "cover a secret spread over separately wrapped fields in screenshots"
+            },
+            {
+              "scope": "automations",
+              "text": "compare a typed field's value on the engine's side"
+            },
+            {
+              "scope": "pages",
+              "text": "state the bounds each thumb of a range slider can reach"
+            },
+            {
+              "scope": "pages",
+              "text": "start a calendar's week on the day the server reads from the page language"
+            },
+            {
+              "scope": "pages",
+              "text": "refuse a one-thumb slider given the range publisher"
+            },
+            {
+              "scope": "pages",
+              "text": "name a chat reader with no account name You, never by email"
+            },
+            {
+              "scope": "pages",
+              "text": "close only the date-range picker's panel on Escape"
+            },
+            {
+              "scope": "auth",
+              "text": "refuse sign-in client addresses no browser returns to as written"
+            },
+            {
+              "scope": "pages",
+              "text": "make chart values readable on any fill and give them to screen readers"
+            },
+            {
+              "scope": "pages",
+              "text": "make a file preview's Rotate one switch"
+            },
+            {
+              "scope": "pages",
+              "text": "keep what a reader typed before the comment thread loaded"
+            },
+            {
+              "scope": "tables",
+              "text": "keep a record's comment count out of every cache"
+            },
+            {
+              "scope": "tables",
+              "text": "refuse a comment file without a usable name"
+            },
+            {
+              "scope": "tables",
+              "text": "serve one cached thumbnail per comment image"
+            },
+            {
+              "scope": "tables",
+              "text": "refuse a comment's files at once when the upload room is full"
+            },
+            {
+              "scope": "automations",
+              "text": "keep screenshot covers of grouped fields with a hidden or box field among them"
+            },
+            {
+              "scope": "tables",
+              "text": "answer a saved comment as created when a later step fails"
+            },
+            {
+              "scope": "automations",
+              "text": "confirm the page's document before a browser screenshot searches it for a typed secret"
+            },
+            {
+              "scope": "cli",
+              "text": "remove a dropped table's comment files when migrate drops it"
+            },
+            {
+              "scope": "automations",
+              "text": "cover a secret typed inside a longer value when a page shows it alone"
+            },
+            {
+              "scope": "automations",
+              "text": "cover a typed secret shown across several elements or fields in browser screenshots"
+            },
+            {
+              "scope": "tables",
+              "text": "open a comment's file only where its thread opens"
+            },
+            {
+              "scope": "pages",
+              "text": "page through a list drawn from its own rows by its address"
+            },
+            {
+              "scope": "pages",
+              "text": "draw the graph with the design's corner"
+            },
+            {
+              "scope": "pages",
+              "text": "start the date pickers' week where the page language does"
+            },
+            {
+              "scope": "tables",
+              "text": "admit a comment's files like a form's uploads"
+            },
+            {
+              "scope": "automations",
+              "text": "cover typed secrets inside open shadow roots in browser screenshots"
+            },
+            {
+              "scope": "automations",
+              "text": "cover every field and text that holds a typed secret in browser screenshots"
+            },
+            {
+              "scope": "automations",
+              "text": "alert the operators when a run cannot start because its history cannot be written"
+            },
+            {
+              "scope": "automations",
+              "text": "keep a browser agent's page state consistent around held submissions"
+            },
+            {
+              "scope": "automations",
+              "text": "pause a browser agent on a held form submission without a five-second stall"
+            },
+            {
+              "scope": "design",
+              "text": "let a design entry's classes win on the record picker's list, rows and count"
+            },
+            {
+              "scope": "auth",
+              "text": "hold a SCIM list filter to a value of 256 characters"
+            },
+            {
+              "scope": "analytics",
+              "text": "hold the events list filters to 256 characters"
+            },
+            {
+              "scope": "automations",
+              "text": "hold the runs list filters to 256 characters"
+            },
+            {
+              "scope": "tables",
+              "text": "hold the remaining record read parameters to written lengths"
+            },
+            {
+              "scope": "search",
+              "text": "refuse a command or page search term over 200 characters"
+            },
+            {
+              "scope": "admin",
+              "text": "hold the console's reads and the people directory to written lengths"
+            },
+            {
+              "scope": "pages",
+              "text": "read a page address within the limits of the list it narrows"
+            },
+            {
+              "scope": "api",
+              "text": "accept the declared public address on booking links, the chat widget and signing"
+            },
+            {
+              "scope": "pages",
+              "text": "keep a reader's view state only for the account the page was drawn for"
+            },
+            {
+              "scope": "automations",
+              "text": "answer the automation runs list a page at a time"
+            },
+            {
+              "scope": "pages",
+              "text": "stop a search box at the term its list accepts"
+            },
+            {
+              "scope": "tables",
+              "text": "hold every records list parameter to a written length"
+            },
+            {
+              "scope": "tables",
+              "text": "hold a live subscription to the limits of the list it reads"
+            },
+            {
+              "scope": "tables",
+              "text": "answer 400 to a records list request over its documented limits"
+            },
+            {
+              "scope": "design",
+              "text": "a focused control no longer shows a band of the page background"
+            },
+            {
+              "scope": "pages",
+              "text": "read a record's comment counts again from the server after a comment is written"
+            },
+            {
+              "scope": "pages",
+              "text": "uncoloured calendar and timeline options take the design's chart colours"
+            },
+            {
+              "scope": "pages",
+              "text": "answer a record's published comment count by its own route"
+            },
+            {
+              "scope": "templates",
+              "text": "give each mailed link of the fillout template its own key, valid for one form"
+            },
+            {
+              "scope": "templates",
+              "text": "let a referee or a candidate answer the fillout template's mailed forms without an account"
+            },
+            {
+              "scope": "pages",
+              "text": "follow a comment thread live when its keys are written under props"
+            },
+            {
+              "scope": "pages",
+              "text": "treat a page drawing comments as reading record data"
+            },
+            {
+              "scope": "pages",
+              "text": "drop a comment deleted elsewhere from an oldest-first thread scrolled up"
+            },
+            {
+              "scope": "automations",
+              "text": "sign the app's comment with its name in a conversation's reply summary and sheet"
+            },
+            {
+              "scope": "pages",
+              "text": "draw an item outside a list as a block, not a bare list item"
+            },
+            {
+              "scope": "pages",
+              "text": "page an item-template list by its binding's pagination"
+            },
+            {
+              "scope": "tables",
+              "text": "keep comments in the order they were written"
+            },
+            {
+              "scope": "automations",
+              "text": "sign a comment the app writes with the app's name"
+            },
+            {
+              "scope": "pages",
+              "text": "draw the true comment count in the page and follow the thread's writes"
+            },
+            {
+              "scope": "pages",
+              "text": "warn about every data component a card leaves out"
+            },
+            {
+              "scope": "templates",
+              "text": "ship the microsoft-forms equipment request video"
+            },
+            {
+              "scope": "templates",
+              "text": "ship the fillout application form's cafés video"
+            },
+            {
+              "scope": "pages",
+              "text": "draw a slider at its value before its script loads"
+            },
+            {
+              "scope": "pages",
+              "text": "refuse a too-short field in the page language"
+            },
+            {
+              "scope": "pages",
+              "text": "give generated ids from the component's place in the page"
+            },
+            {
+              "scope": "pages",
+              "text": "open a private bucket's file from the record sheet by its signed link"
+            },
+            {
+              "scope": "pages",
+              "text": "let a select's own trigger classes set its height"
+            },
+            {
+              "scope": "templates",
+              "text": "ship the tally waitlist's tour video"
+            },
+            {
+              "scope": "migrations",
+              "text": "name the field when PostgreSQL refuses an in-place type change over a value it cannot convert"
+            },
+            {
+              "scope": "pages",
+              "text": "warn about a card template holding a data component, and draw the card without it"
+            },
+            {
+              "scope": "design",
+              "text": "give a record-bound form and the record sheet every form part"
+            },
+            {
+              "scope": "design",
+              "text": "let a card, KPI or event calendar entry win without !"
+            },
+            {
+              "scope": "design",
+              "text": "tint an alert by its alertVariant"
+            },
+            {
+              "scope": "migrations",
+              "text": "keep a retyped column's values when PostgreSQL rebuilds a table, and plan only what PostgreSQL will run"
+            },
+            {
+              "scope": "pages",
+              "text": "keep a record sheet's Previous and Next on the grid as it changes"
+            },
+            {
+              "scope": "pages",
+              "text": "draw a template placed by reference in a board or gallery card"
+            },
+            {
+              "scope": "pages",
+              "text": "fill top-level link and image addresses on a collection page"
+            },
+            {
+              "scope": "pages",
+              "text": "say « Saving… » once for a cell edit on an auto-saved table"
+            },
+            {
+              "scope": "pages",
+              "text": "print the account's name for a user field's `.name` reference"
+            },
+            {
+              "scope": "pages",
+              "text": "fill design colour references in props, styles and text"
+            },
+            {
+              "scope": "pages",
+              "text": "edit grid datetime cells on the operator clock, not the browser's"
+            },
+            {
+              "scope": "pages",
+              "text": "fill a template's sharing tags by the same token rule as its body"
+            },
+            {
+              "scope": "pages",
+              "text": "keep a long breadcrumb on one line on a phone"
+            },
+            {
+              "scope": "pages",
+              "text": "end a chip cut by its column in an ellipsis and name its full value"
+            },
+            {
+              "scope": "admin",
+              "text": "word the console's counts and labels in the reader's language"
+            },
+            {
+              "scope": "pages",
+              "text": "step through the grid when a record sheet opens from its address"
+            },
+            {
+              "scope": "pages",
+              "text": "offer the first record from an empty table's empty state"
+            },
+            {
+              "scope": "design",
+              "text": "let a component entry win over the engine's placement styles without `!`"
+            },
+            {
+              "scope": "design",
+              "text": "mark the side a date picker's and a filter bar's panel opened on"
+            },
+            {
+              "scope": "design",
+              "text": "paint the colour token a colour role with a value defines"
+            },
+            {
+              "scope": "tables",
+              "text": "end a right-aligned column's header label where its figures end"
+            },
+            {
+              "scope": "email",
+              "text": "bound table cell spans in email bodies"
+            },
+            {
+              "scope": "pages",
+              "text": "hold a clicked mailto or tel address to the contact address rule"
+            },
+            {
+              "scope": "pages",
+              "text": "keep the page when a menu sign-out does not go through"
+            },
+            {
+              "scope": "pages",
+              "text": "count media and custom markup in a clickable card as its own controls"
+            },
+            {
+              "scope": "pages",
+              "text": "serve a card or item that navigates on click as a link"
+            },
+            {
+              "scope": "pages",
+              "text": "open a menu row's children as a sub-menu"
+            },
+            {
+              "scope": "pages",
+              "text": "mark the navigation menu link of the page being read"
+            },
+            {
+              "scope": "pages",
+              "text": "keep each resizable's panes its own and stack a vertical one"
+            },
+            {
+              "scope": "pages",
+              "text": "name a popover's trigger by its button and keep every other child in the panel"
+            },
+            {
+              "scope": "pages",
+              "text": "point keyboard signers to the typed name and give a drop zone one tab stop"
+            },
+            {
+              "scope": "pages",
+              "text": "keep a custom HTML table's caption and cell headers"
+            },
+            {
+              "scope": "pages",
+              "text": "tell a guest whose comment awaits moderation so, rather than listing it"
+            },
+            {
+              "scope": "design",
+              "text": "paint a form control's design entry before its script loads"
+            },
+            {
+              "scope": "pages",
+              "text": "read \"Pick a date\" on a date picker whose placeholder is empty"
+            },
+            {
+              "scope": "pages",
+              "text": "show a comment thread's sign-in link and failed-post sentence in the page language"
+            },
+            {
+              "scope": "search",
+              "text": "repair a cut-off palette index when sovrium migrate runs on PostgreSQL"
+            },
+            {
+              "scope": "tables",
+              "text": "leave a derived index another server is building to that server"
+            },
+            {
+              "scope": "design",
+              "text": "style the buttons, toggle group and menus drawn inside a calendar, a filter bar and a spreadsheet"
+            },
+            {
+              "scope": "design",
+              "text": "style the inputs of a record-bound page form and of the record sheet with the form's input part"
+            },
+            {
+              "scope": "design",
+              "text": "draw a field specimen as a field specimen, styled by its entry"
+            },
+            {
+              "scope": "design",
+              "text": "put the progress and skeleton entries on their roots"
+            },
+            {
+              "scope": "design",
+              "text": "put the comments entry on the root of a comments thread and a comment count"
+            },
+            {
+              "scope": "design",
+              "text": "apply a badge's and an alert's variant entry, and the default variant's to an instance with none"
+            },
+            {
+              "scope": "instance",
+              "text": "name the entry and its owner when an instance purge cannot remove it"
+            },
+            {
+              "scope": "search",
+              "text": "build the command palette index on PostgreSQL after the server answers"
+            },
+            {
+              "scope": "pages",
+              "text": "render a page for a signed-in visitor arriving from another site's link"
+            },
+            {
+              "scope": "pages",
+              "text": "keep the guest form on a record's comment thread and send sign-in to the app's page"
+            },
+            {
+              "scope": "pages",
+              "text": "make the default comment count agree with its number"
+            },
+            {
+              "scope": "pages",
+              "text": "say a matrix cell's multi-select operations as a list in words"
+            },
+            {
+              "scope": "pages",
+              "text": "show one thing on a date picker's button"
+            },
+            {
+              "scope": "pages",
+              "text": "start a slider given a pair at the pair's first number"
+            },
+            {
+              "scope": "forms",
+              "text": "read a date and time sent with no zone for a local column on the operator clock"
+            },
+            {
+              "scope": "pages",
+              "text": "store a decimal an auto-saving form saves to the last digit"
+            },
+            {
+              "scope": "forms",
+              "text": "keep a record's own dates when a hosted form or booking link writes it"
+            },
+            {
+              "scope": "migrations",
+              "text": "never issue a deleted record's id again after a table is rebuilt"
+            },
+            {
+              "scope": "forms",
+              "text": "accept in a hidden account filled from the page address any account of the app"
+            },
+            {
+              "scope": "pages",
+              "text": "store a date and time typed on a clock-change day at the offset in force at that reading"
+            },
+            {
+              "scope": "ai",
+              "text": "clear the arguments and answers of MCP tool calls logged before the upgrade"
+            },
+            {
+              "scope": "forms",
+              "text": "accept in a hidden link filled from the address only a record the submitter may read"
+            },
+            {
+              "scope": "cli",
+              "text": "remove the files of tables dropped by migrate --allow-destructive"
+            },
+            {
+              "scope": "pages",
+              "text": "show an automation's follow-up writes on the page that started it"
+            },
+            {
+              "scope": "ai",
+              "text": "clear MCP tool-call trail entries of records deleted for good, and keep the trail one year"
+            },
+            {
+              "scope": "tables",
+              "text": "keep a field named created_at, updated_at or deleted_at as the record's own date"
+            },
+            {
+              "scope": "pages",
+              "text": "keep a page's own tab in the address when a record sheet opens"
+            },
+            {
+              "scope": "pages",
+              "text": "keep an edit form's date and time on its zone, not the browser's"
+            },
+            {
+              "scope": "pages",
+              "text": "ask before a create sheet drops what was typed"
+            },
+            {
+              "scope": "forms",
+              "text": "accept a hidden link filled from the page address"
+            },
+            {
+              "scope": "records",
+              "text": "write an update's activity entry in the update's own transaction"
+            },
+            {
+              "scope": "forms",
+              "text": "let an edit form untick a checkbox without a script"
+            },
+            {
+              "scope": "forms",
+              "text": "treat a failed automation run as a refused form submit"
+            },
+            {
+              "scope": "tables",
+              "text": "give each unique field its own index when two names collide"
+            },
+            {
+              "scope": "pages",
+              "text": "stop an auto-saving form from writing values it only displayed"
+            },
+            {
+              "scope": "signatures",
+              "text": "keep a request on its table when a table without an id is replaced"
+            },
+            {
+              "scope": "tables",
+              "text": "keep a cast's type unqualified when a field shares its name"
+            },
+            {
+              "scope": "server",
+              "text": "warn at start when a Unix-socket server has no public address"
+            },
+            {
+              "scope": "api",
+              "text": "send the admin-only API reference as private"
+            },
+            {
+              "scope": "forms",
+              "text": "keep form pages off shared caches when no base address is declared"
+            },
+            {
+              "scope": "auth",
+              "text": "delete an erased account's pending sign-in links"
+            },
+            {
+              "scope": "auth",
+              "text": "compare an origin's scheme as well as its host"
+            },
+            {
+              "scope": "pages",
+              "text": "send address-bearing pages and feeds as private when no base address is declared"
+            },
+            {
+              "scope": "server",
+              "text": "read the forwarded host and scheme by the declared proxy hops"
+            },
+            {
+              "scope": "auth",
+              "text": "build an invitation's link from the configured server address"
+            },
+            {
+              "scope": "automations",
+              "text": "answer a start failure, not an accepted run, when the run could not be recorded"
+            },
+            {
+              "scope": "automations",
+              "text": "keep a run's records unwritten when its request was answered with a timeout before the run was accepted"
+            },
+            {
+              "scope": "automations",
+              "text": "answer a slow synchronous webhook with its run instead of a timeout"
+            },
+            {
+              "scope": "cli",
+              "text": "send a GitHub token only to GitHub when checking for updates"
+            },
+            {
+              "scope": "tables",
+              "text": "trim spaces around a legacy SQLite date before the start rewrite reads it"
+            },
+            {
+              "scope": "tables",
+              "text": "rewrite a legacy SQLite date at start only when the date rule keeps it"
+            },
+            {
+              "scope": "server",
+              "text": "serve no shared public file when static serving is switched off"
+            },
+            {
+              "scope": "assets",
+              "text": "name the refused asset path when it leaves the app"
+            },
+            {
+              "scope": "tables",
+              "text": "rewrite a legacy SQLite time at start exactly as a write stores it"
+            },
+            {
+              "scope": "cli",
+              "text": "keep an imported date and time of a year below 100 in its year"
+            },
+            {
+              "scope": "tables",
+              "text": "leave a legacy SQLite date and time as stored when the start would round or misread it"
+            },
+            {
+              "scope": "account",
+              "text": "erase the AI-field statuses and translation memory of erased records"
+            },
+            {
+              "scope": "tables",
+              "text": "rewrite a legacy SQLite date and time at start only when it names a real moment"
+            },
+            {
+              "scope": "cli",
+              "text": "name the value that made an imported date, date-time or time column text"
+            },
+            {
+              "scope": "cli",
+              "text": "type an imported date, date-time or time column only when its field keeps every value"
+            },
+            {
+              "scope": "tables",
+              "text": "refuse a time that names no time of day"
+            },
+            {
+              "scope": "tables",
+              "text": "refuse a boolean, an object or a list written to a date or a date and time"
+            },
+            {
+              "scope": "cli",
+              "text": "keep an imported column as text when a value is not a real date and time"
+            },
+            {
+              "scope": "tables",
+              "text": "refuse a date and time that names no real moment"
+            },
+            {
+              "scope": "server",
+              "text": "refuse a Host header that names no valid address"
+            },
+            {
+              "scope": "automations",
+              "text": "close a stalled run when a one-at-a-time automation gives its slot to the next run"
+            },
+            {
+              "scope": "tables",
+              "text": "report an AI field failed from the first read on SQLite with no provider"
+            },
+            {
+              "scope": "server",
+              "text": "refuse a Host header whose port is out of range"
+            },
+            {
+              "scope": "automations",
+              "text": "give back a record a failed run wrote and then deleted as it was before the run"
+            },
+            {
+              "scope": "automations",
+              "text": "finish undoing a failed run's record changes after a server stops mid-undo"
+            },
+            {
+              "scope": "automations",
+              "text": "undo every write of a record when a failed run's undo is resumed"
+            },
+            {
+              "scope": "automations",
+              "text": "keep a one-at-a-time automation from starting a second run while the first is still writing"
+            },
+            {
+              "scope": "pages",
+              "text": "keep a figure card's height when its figure replaces the loading placeholder"
+            },
+            {
+              "scope": "tables",
+              "text": "refuse a date written with a clock time that does not exist"
+            },
+            {
+              "scope": "database",
+              "text": "keep the write listener connected on servers that end idle sessions"
+            },
+            {
+              "scope": "cli",
+              "text": "make sovrium seed judge record values the way a write does"
+            },
+            {
+              "scope": "tables",
+              "text": "start a datetime defaulting to today at midnight in its zone"
+            },
+            {
+              "scope": "tables",
+              "text": "read a date written as midnight UTC, a month name or a one-digit day, and refuse numbers"
+            },
+            {
+              "scope": "api",
+              "text": "name no time zone for a date in the display answer, even one declaring a timeZone"
+            },
+            {
+              "scope": "pages",
+              "text": "draw a slow server-drawn list loading, then fill it in"
+            },
+            {
+              "scope": "tables",
+              "text": "file an upserted record's default date on the operator's day"
+            },
+            {
+              "scope": "api",
+              "text": "name no time zone in a date's display answer"
+            },
+            {
+              "scope": "tables",
+              "text": "file a date on the operator's day and store a day in a date column"
+            },
+            {
+              "scope": "realtime",
+              "text": "apply other people's changes in the order they arrive"
+            },
+            {
+              "scope": "auth",
+              "text": "stop signing a token on every session lookup"
+            },
+            {
+              "scope": "server",
+              "text": "let a page whose data is slow arrive before the idle guard answers it"
+            },
+            {
+              "scope": "server",
+              "text": "answer a page load cut by the idle guard with the busy page"
+            },
+            {
+              "scope": "automations",
+              "text": "answer 409 when a cancel loses the race to the run's own end"
+            },
+            {
+              "scope": "automations",
+              "text": "hold a concurrency limit of 1 across every server sharing the database"
+            },
+            {
+              "scope": "automations",
+              "text": "close a stopped server's runs promptly and stop a run another server took"
+            },
+            {
+              "scope": "pages",
+              "text": "keep the page when a tab opens on a busy app"
+            },
+            {
+              "scope": "automations",
+              "text": "a run stopped by a graceful shutdown keeps its completed steps and undoes its writes"
+            },
+            {
+              "scope": "automations",
+              "text": "a starting server no longer fails the runs another server is still working on"
+            },
+            {
+              "scope": "forms",
+              "text": "date a respondent's earlier submissions on the operator's day"
+            },
+            {
+              "scope": "tables",
+              "text": "show a stored date as its own day in every time zone"
+            },
+            {
+              "scope": "forms",
+              "text": "fill a date field with the day of the operator's time zone"
+            },
+            {
+              "scope": "pages",
+              "text": "reconnect a page that gave up when the network or its tab comes back"
+            },
+            {
+              "scope": "automations",
+              "text": "start a record's automations in the order its writes were made"
+            },
+            {
+              "scope": "pages",
+              "text": "draw at most three overlapping events side by side in a week or day view"
+            },
+            {
+              "scope": "pages",
+              "text": "draw a month day's popover as an opaque list that fits the window"
+            },
+            {
+              "scope": "tables",
+              "text": "describe the answer itself in the pagination of a calendar day window"
+            },
+            {
+              "scope": "pages",
+              "text": "show a \"+N more\" for each busy day in week, day and agenda views"
+            },
+            {
+              "scope": "tables",
+              "text": "bound every calendar day window and give its days one order"
+            },
+            {
+              "scope": "pages",
+              "text": "read a board's counts again whenever its own change cannot be counted in place"
+            },
+            {
+              "scope": "pages",
+              "text": "move a board's column counts with the reader's own changes"
+            },
+            {
+              "scope": "pages",
+              "text": "count another person's new record once when the page hands it over again"
+            },
+            {
+              "scope": "pages",
+              "text": "place another person's new records on a board without reading it again"
+            },
+            {
+              "scope": "forms",
+              "text": "say how long to wait when a sending is answered busy"
+            },
+            {
+              "scope": "server",
+              "text": "rank webhooks, relayed mail, telemetry and MCP calls by what they are"
+            },
+            {
+              "scope": "islands",
+              "text": "show a paused list and offer a retry"
+            },
+            {
+              "scope": "pages",
+              "text": "read a list again when a write was answered while its page was on the way"
+            },
+            {
+              "scope": "pages",
+              "text": "keep a spreadsheet open while it saves on its own record page"
+            },
+            {
+              "scope": "tables",
+              "text": "a relationship's label never names a record in the trash"
+            },
+            {
+              "scope": "tables",
+              "text": "a relationship's label follows the reader's data-protection rules"
+            },
+            {
+              "scope": "server",
+              "text": "answer the listed origins' CORS ahead of the address ceiling and the busy line"
+            },
+            {
+              "scope": "server",
+              "text": "count a signed-in write off the API at the address ceiling ahead of the line"
+            },
+            {
+              "scope": "tables",
+              "text": "leave a group untitled when its key names no record the reader may read"
+            },
+            {
+              "scope": "automations",
+              "text": "drop a minimal-history run's trigger data in the write that ends it"
+            },
+            {
+              "scope": "islands",
+              "text": "ask a busy list, record or page of rows again only once"
+            },
+            {
+              "scope": "pages",
+              "text": "title board columns and timeline lanes by the linked record's label"
+            },
+            {
+              "scope": "pages",
+              "text": "leave records with no start date out of a timeline's read and count"
+            },
+            {
+              "scope": "tables",
+              "text": "order the first groups of a bounded grouping as a list sorts the field"
+            },
+            {
+              "scope": "server",
+              "text": "give API timing only to callers with a credential"
+            },
+            {
+              "scope": "server",
+              "text": "serve a form's submissions export with the other exports under load"
+            },
+            {
+              "scope": "server",
+              "text": "keep visitors behind signed-in people and answer an address's excess before the busy line"
+            },
+            {
+              "scope": "islands",
+              "text": "cap the wait before a busy read is asked again below the browser timer's limit"
+            },
+            {
+              "scope": "tables",
+              "text": "count an empty value and a missing one as one group when a grouping is bounded"
+            },
+            {
+              "scope": "pages",
+              "text": "separate the people a field holds with commas in its button's name"
+            },
+            {
+              "scope": "server",
+              "text": "admit files off the API like a page load, and keep the busy page's Try again on this site"
+            },
+            {
+              "scope": "pages",
+              "text": "bound large boards and timelines, and show only true counts"
+            },
+            {
+              "scope": "pages",
+              "text": "name a people field's button by the field and the people it holds, and open it as a dialog with a searchable list"
+            },
+            {
+              "scope": "automations",
+              "text": "count a scheduled tick skipped because its claim could not be recorded"
+            },
+            {
+              "scope": "pages",
+              "text": "count a kanban column from the server alone, and read a timeline's pages without recopying them"
+            },
+            {
+              "scope": "admin-console",
+              "text": "find every record in the console search, however large its table"
+            },
+            {
+              "scope": "pages",
+              "text": "draw every lane and bar of a timeline, past its first page"
+            },
+            {
+              "scope": "pages",
+              "text": "count every record of a kanban column in its header badge"
+            },
+            {
+              "scope": "account",
+              "text": "erase an account fully from every door and export everything erasure deletes"
+            },
+            {
+              "scope": "auth",
+              "text": "end connected clients when signing out of other devices"
+            },
+            {
+              "scope": "auth",
+              "text": "store one-time links and codes hashed and answer sign-ups alike"
+            },
+            {
+              "scope": "auth",
+              "text": "ask for the second factor when email verification signs the person in"
+            },
+            {
+              "scope": "auth",
+              "text": "hold role changes, invitations and account lists behind the admin passkey"
+            },
+            {
+              "scope": "auth",
+              "text": "keep the organisation's member and invitation reads to administrators"
+            },
+            {
+              "scope": "server",
+              "text": "stay strict behind a declared proxy and warn on a weak AUTH_SECRET"
+            },
+            {
+              "scope": "auth",
+              "text": "warn when auth.defaultRole makes every new account an admin"
+            },
+            {
+              "scope": "ai",
+              "text": "count a named agent's chat against the per-user chat limit"
+            },
+            {
+              "scope": "agents",
+              "text": "refuse a manual scheduled run to a role below the agent's"
+            },
+            {
+              "scope": "agents",
+              "text": "run an approved agent call with the requester's permissions"
+            },
+            {
+              "scope": "cli",
+              "text": "keep the release check's output printable and its reads bounded"
+            },
+            {
+              "scope": "pages",
+              "text": "a user field in the record drawer finds any account by name"
+            },
+            {
+              "scope": "tables",
+              "text": "a paste and an import into a grid refresh every element of the page"
+            },
+            {
+              "scope": "pages",
+              "text": "calendar, timeline, gallery and spreadsheet writes refresh the rest of the page"
+            },
+            {
+              "scope": "forms",
+              "text": "keep a signed-out visitor's idempotency keys to her own browser"
+            },
+            {
+              "scope": "automations",
+              "text": "judge a webhook's caller before its method"
+            },
+            {
+              "scope": "tables",
+              "text": "refuse a hidden field on an outside table as a field it does not have"
+            },
+            {
+              "scope": "tables",
+              "text": "never name a missing required field its writer may not read"
+            },
+            {
+              "scope": "tables",
+              "text": "answer a view query on a field outside the view like any unknown field"
+            },
+            {
+              "scope": "automations",
+              "text": "show a retried run's attempts to its starter with the run's own error"
+            },
+            {
+              "scope": "cli",
+              "text": "say only superseded-index needs --database in sovrium advise"
+            },
+            {
+              "scope": "automations",
+              "text": "run a schedule once per tick across servers sharing a PostgreSQL database"
+            },
+            {
+              "scope": "automations",
+              "text": "keep one definition per automation when its first runs start together"
+            },
+            {
+              "scope": "automations",
+              "text": "never show a run as ended without the steps it ran"
+            },
+            {
+              "scope": "cli",
+              "text": "count every startup release check toward the daily limit"
+            }
+          ]
+        },
+        {
+          "kind": "performance",
+          "heading": "Performance Improvements",
+          "entries": [
+            {
+              "scope": "islands",
+              "text": "drop cmdk's unused dialog from the command menu"
+            },
+            {
+              "scope": "pages",
+              "text": "read the lists nested in a list's rows once when they filter on a number"
+            },
+            {
+              "scope": "pages",
+              "text": "store a reader's view state without a second session read"
+            },
+            {
+              "scope": "pages",
+              "text": "read every comment count of a page together"
+            },
+            {
+              "scope": "design",
+              "text": "compile only the component entries an app can draw, and stop copying the design into every page"
+            },
+            {
+              "scope": "pages",
+              "text": "resolve a page's reader in one statement through the identity stamp"
+            },
+            {
+              "scope": "tables",
+              "text": "keep a signed-in reader's own sorts and filters like her page's reads"
+            },
+            {
+              "scope": "pages",
+              "text": "bound how long a page waits for a chart's or a board's read"
+            },
+            {
+              "scope": "pages",
+              "text": "stop holding a page for a read that only feeds a chart or a board"
+            },
+            {
+              "scope": "server",
+              "text": "answer readers of a failed shared read without one computation each"
+            },
+            {
+              "scope": "server",
+              "text": "keep the read a page arrived without, so its grid joins it"
+            },
+            {
+              "scope": "server",
+              "text": "stop the reads of a request the idle guard answered, whatever the statement timeout"
+            },
+            {
+              "scope": "pages",
+              "text": "stop a superseded island read in the browser"
+            },
+            {
+              "scope": "server",
+              "text": "stop a page's reads once nobody waits for it"
+            },
+            {
+              "scope": "pages",
+              "text": "read every list again in one request after a reconnect"
+            },
+            {
+              "scope": "server",
+              "text": "share identical reads of one record too, through one wrapper of the kept reads"
+            },
+            {
+              "scope": "automations",
+              "text": "overlap the automations of a batch's records"
+            },
+            {
+              "scope": "automations",
+              "text": "announce an automation's writes to open pages as merged bursts"
+            },
+            {
+              "scope": "server",
+              "text": "answer identical reads already on their way with one computation"
+            },
+            {
+              "scope": "pages",
+              "text": "bound every read of a page by one width of six"
+            },
+            {
+              "scope": "automations",
+              "text": "look an automation up once, and start a run in one write"
+            },
+            {
+              "scope": "tables",
+              "text": "count only the asked day when reading one day of a calendar period"
+            },
+            {
+              "scope": "server",
+              "text": "let a freed set-aside SQLite reader slot take a held read"
+            },
+            {
+              "scope": "pages",
+              "text": "spread reconnects per page and read a page once after it reconnects"
+            },
+            {
+              "scope": "pages",
+              "text": "opening a tab asks the server for that tab set alone"
+            },
+            {
+              "scope": "pages",
+              "text": "the closed panels of a tab set that is an address are not read"
+            },
+            {
+              "scope": "pages",
+              "text": "a page starts at most six of its section reads at once"
+            },
+            {
+              "scope": "server",
+              "text": "read a grouping of several levels and a calendar period beside the server on SQLite"
+            },
+            {
+              "scope": "server",
+              "text": "answer an abandoned SQLite read at once and set its reader aside"
+            },
+            {
+              "scope": "server",
+              "text": "run SQLite reads on read-only connections beside the server"
+            },
+            {
+              "scope": "tables",
+              "text": "compute figures of a table keyed on several columns from its stored rows"
+            },
+            {
+              "scope": "pages",
+              "text": "read a calendar period in one request, each day counted by the database"
+            },
+            {
+              "scope": "tables",
+              "text": "sum a rollup for a summary or a figure without reading every record's related rows"
+            },
+            {
+              "scope": "tables",
+              "text": "read only the rows a list shows from a table with lookups and rollups"
+            },
+            {
+              "scope": "automations",
+              "text": "keep a bulk write's reading of the automation pauses for at most 30 seconds"
+            },
+            {
+              "scope": "tables",
+              "text": "answer a SQLite single update from its own RETURNING row"
+            },
+            {
+              "scope": "automations",
+              "text": "read the automation pauses once per batch of record events"
+            },
+            {
+              "scope": "tables",
+              "text": "create a batch of records in a few statements instead of a few per record"
+            },
+            {
+              "scope": "tables",
+              "text": "read a lookup from the linked tables directly"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.50.0",
       "date": "2026-12-07",
       "compareUrl": "https://github.com/sovrium/sovrium/compare/v0.49.0...v0.50.0",

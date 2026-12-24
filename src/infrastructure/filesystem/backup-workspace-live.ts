@@ -40,6 +40,7 @@ import {
 } from '@/infrastructure/database/restored-uploads'
 import { listFilesBelow } from '@/infrastructure/filesystem/list-files-below'
 import { PRIVATE_FILE_MODE } from '@/infrastructure/filesystem/private-modes'
+import { heldWithin } from '@/infrastructure/filesystem/project-files'
 import { scanContentDirFiles } from '@/infrastructure/markdown/content-dir-enumerator'
 import { isProcessRunning, lockFilePathIn } from '@/infrastructure/server/lock-file'
 import { writeLocalMark } from '@/infrastructure/storage/store-mark'
@@ -266,6 +267,7 @@ const loadGraph = async (configPath: string) => {
   return {
     name: typeof name === 'string' && name.length > 0 ? name : undefined,
     files: [...new Set(graph.files)],
+    sharedFolders: (graph.sharedFolders ?? []).map(({ label, root }) => ({ label, root })),
   }
 }
 
@@ -282,6 +284,8 @@ export const BackupWorkspaceLive = Layer.succeed(BackupWorkspace, {
   listContentDirFiles: (directory: string, include: string | undefined) =>
     attempt(`list ${directory}`, () => contentDirFilesOrNone(directory, include)),
   realPath: (path: string) => attempt(`resolve ${path}`, () => realPathIfExists(path)),
+  isPageContent: (projectDir: string, path: string, env) =>
+    attempt(`resolve ${path}`, async () => (await heldWithin(projectDir, path, env)) === undefined),
   isDirectoryOccupied: (directory: string) =>
     attempt(`list ${directory}`, () =>
       readdir(directory).then(

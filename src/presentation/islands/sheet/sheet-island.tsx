@@ -22,6 +22,7 @@
  */
 
 import { useId, useMemo, type ReactElement } from 'react'
+import { SheetDrawnClasses } from './sheet-classes'
 import {
   cancelDraft,
   isCellPlace,
@@ -65,6 +66,8 @@ export interface SheetIslandProps {
   readonly maxBytes: number
   /** The `spreadsheet.*` words in the page language, where they differ from English. */
   readonly uiStrings?: Readonly<Record<string, string>>
+  /** The tool buttons' and menus' classes with their types' entries (`SheetDrawnClasses`). */
+  readonly drawnClasses?: Readonly<Record<string, string>>
 }
 
 /** The selected cell's editor while text is typed into the cell itself. */
@@ -207,37 +210,39 @@ export default function SheetIsland(props: SheetIslandProps): ReactElement | nul
   const { context, menu } = workbook
   if (context === undefined) return null
   return (
-    <div
-      data-slot="spreadsheet-editor"
-      className="relative flex flex-col gap-2"
-      onPointerDownCapture={preloadEngine}
-    >
-      <SheetArea
-        {...{ context, words, workbook, panelId }}
-        area={area}
-      />
-      <SheetTabs
-        {...{ words, writable, panelId, renaming: workbook.renaming }}
-        sheets={document.sheets}
-        active={context.sheet.id}
-        onShow={workbook.show}
-        onRename={workbook.setRenaming}
-        onRenamed={workbook.rename}
-        onAdd={workbook.add}
-        status={statusLineOf(status, saying, words)}
-      />
-      <p
-        role="alert"
-        className="text-destructive min-h-5 text-sm"
+    <SheetDrawnClasses value={props.drawnClasses}>
+      <div
+        data-slot="spreadsheet-editor"
+        className="relative flex flex-col gap-2"
+        onPointerDownCapture={preloadEngine}
       >
-        {notice}
-      </p>
-      {menu !== undefined && (
-        <SheetHeaderMenu
-          menu={menu}
-          onClose={workbook.closeMenu}
+        <SheetArea
+          {...{ context, words, workbook, panelId }}
+          area={area}
         />
-      )}
-    </div>
+        <SheetTabs
+          {...{ words, writable, panelId, renaming: workbook.renaming }}
+          sheets={document.sheets}
+          active={context.sheet.id}
+          onShow={workbook.show}
+          onRename={workbook.setRenaming}
+          onRenamed={workbook.rename}
+          onAdd={workbook.add}
+          status={statusLineOf(status, saying, words)}
+        />
+        <p
+          role="alert"
+          className="text-destructive min-h-5 text-sm"
+        >
+          {notice}
+        </p>
+        {menu !== undefined && (
+          <SheetHeaderMenu
+            menu={menu}
+            onClose={workbook.closeMenu}
+          />
+        )}
+      </div>
+    </SheetDrawnClasses>
   )
 }

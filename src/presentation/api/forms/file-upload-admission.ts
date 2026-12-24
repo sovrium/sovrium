@@ -25,7 +25,7 @@ import {
   type FormFileFieldLimits,
 } from '@/domain/models/app/forms/form-file-upload-validation'
 import { logError } from '@/infrastructure/logging/logger'
-import { SpooledFormFile } from './streamed-form-body'
+import { SpooledFormFile } from '@/presentation/api/runtime/streamed-multipart-body'
 import type { StorageService, UploadContent } from '@/application/ports/services/storage-service'
 import type { ByteSample } from '@/domain/kernel/identity/attachment-content-type'
 import type { App } from '@/domain/models/app'

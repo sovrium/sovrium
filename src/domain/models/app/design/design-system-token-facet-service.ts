@@ -30,6 +30,7 @@ import {
   typographyProjection,
 } from './design-system-token-projection-service'
 import { flattenDesignTokens } from './design-system-token-rows-service'
+import { withPaintedPalette } from './role-color-tokens-service'
 import type { FlatTokenRow } from '@/domain/models/api/admin/design-system/component-types'
 import type {
   DesignTokenFacetResponse,
@@ -158,7 +159,7 @@ export const typeLadderFacet = (): TypeLadderResponse => {
 
 export const designTokenFacet = (app: App, group?: string): DesignTokenFacetResponse => {
   const document = buildDesignSystem(app) as Readonly<Record<string, unknown>>
-  const { design } = app
+  const { design } = withPaintedPalette(app)
   const every = [
     ...withDarkCounterpart(flattenDesignTokens(document, app), design),
     ...shadowRows(document),

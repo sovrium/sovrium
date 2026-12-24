@@ -8,6 +8,7 @@
 import { ContentDirSchema } from '@/domain/models/app/pages/content-dir'
 import { MarkdownSchema } from '@/domain/models/app/pages/markdown'
 import pagesCollectionsBody from '@/domain/models/app/pages/pages-collections.docs.md' with { type: 'file' }
+import pagesContentDirBody from '@/domain/models/app/pages/pages-content-dir.docs.md' with { type: 'file' }
 import pagesMarkdownBody from '@/domain/models/app/pages/pages-markdown.docs.md' with { type: 'file' }
 import { defineArticle } from './define'
 import type { DocArticle } from './define'
@@ -38,22 +39,12 @@ export const contentArticles: readonly DocArticle[] = [
     slug: 'pages-markdown',
     title: 'Markdown & Content Directories',
     description:
-      'Render a page body from markdown with `markdown`, and fan a whole directory of markdown files into a navigable section with `contentDir`.',
-    keywords: [
-      'sovrium',
-      'markdown',
-      'frontmatter',
-      'toc',
-      'contentDir',
-      'content directory',
-      'sidebar',
-      'callout',
-      'details',
-    ],
+      'Render a page body from a markdown file or inline text with `markdown`: frontmatter, reading layouts, the docs frame, callouts and folded details.',
+    keywords: ['sovrium', 'markdown', 'frontmatter', 'toc', 'callout', 'details'],
     order: 3014,
     sidebarLabel: 'Markdown & Content',
     body: pagesMarkdownBody,
-    documents: [MarkdownSchema, ContentDirSchema],
+    documents: [MarkdownSchema],
     stories: [
       'US-PAGES-LAYOUT-MARKDOWN-PAGES-001',
       'US-PAGES-LAYOUT-MARKDOWN-PAGES-002',
@@ -75,5 +66,25 @@ export const contentArticles: readonly DocArticle[] = [
       'US-PAGES-LAYOUT-MARKDOWN-PAGES-018',
       'US-PAGES-LAYOUT-MARKDOWN-PAGES-019',
     ],
+  }),
+  defineArticle({
+    slug: 'pages-content-dir',
+    title: 'Content Directories',
+    description:
+      'Give every markdown file of a directory its own route, with a sidebar, previous and next links, tabs, search and per-article access, with `contentDir`.',
+    keywords: [
+      'sovrium',
+      'contentDir',
+      'content directory',
+      'sidebar',
+      'docs site',
+      'tabs',
+      'handbook',
+    ],
+    order: 3014.5,
+    sidebarLabel: 'Content Directories',
+    body: pagesContentDirBody,
+    documents: [ContentDirSchema],
+    stories: [],
   }),
 ]

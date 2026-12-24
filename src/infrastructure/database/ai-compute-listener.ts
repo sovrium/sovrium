@@ -93,7 +93,7 @@ const CHANNEL = 'sovrium_ai_compute'
  * a PostgreSQL-only feature; the SQLite refinement is enqueued from the write
  * seam directly.
  *
- * The connection itself — a scoped `pg` client, `LISTEN`/`UNLISTEN`, the
+ * The connection itself — a scoped `Bun.SQL` client, `LISTEN`/`UNLISTEN`, the
  * connect deadline — is `makePgNotifyListenerLayer` (`pg-notify-listener.ts`),
  * shared with the knowledge listener; this module keeps the gate and the
  * payload handling.
@@ -146,7 +146,7 @@ const shouldListen = (
   }).pipe(Effect.provide(AiLive))
 
 /**
- * The `pg` boundary, injectable so the acquire/release contract can be unit
+ * The driver boundary, injectable so the acquire/release contract can be unit
  * tested without `mock.module`. Nothing in production passes a driver.
  */
 export type AiComputeListenerDriver = PgNotifyListenerDriver

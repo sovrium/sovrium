@@ -16,6 +16,7 @@ import {
   MAX_SQL_STATEMENT_TIMEOUT_MS,
   type PostgresProps,
 } from '@/domain/models/app/connections/sql-source'
+import { isReservedVariable } from '@/domain/models/app/env-reserved-variables'
 import { parseSqlSourceStatementTimeoutMs } from '@/domain/models/process-env/sql-source-statement-timeout'
 import { isListedSocketHost } from '@/infrastructure/egress/socket-address'
 
@@ -51,10 +52,14 @@ export const isSqlSourceConnection = (connection: {
 
 const ENV_REFERENCE = /^\$env\.([A-Z][A-Z0-9_]*)$/
 
-/** A prop's value: the variable it names, or the literal it is. */
+/**
+ * A prop's value: the variable it names, or the literal it is. A variable the
+ * server keeps for itself reads as unset, as it does in every other connection.
+ */
 const resolved = (written: string, env: Readonly<Record<string, string | undefined>>): string => {
-  const reference = ENV_REFERENCE.exec(written)
-  return reference === null ? written : (env[reference[1] ?? ''] ?? '')
+  const variable = ENV_REFERENCE.exec(written)?.[1]
+  if (variable === undefined) return written
+  return isReservedVariable(variable) ? '' : (env[variable] ?? '')
 }
 
 /** The connection with its variables read and its defaults applied. */

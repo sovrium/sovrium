@@ -15,38 +15,21 @@
 /**
  * Whether the GDPR Art. 15 / 20 export offers a category erasure DELETES.
  *
- * `exported` The export payload carries it today.
- * `withheld` Deliberately absent: credentials only. A bearer token, a TOTP secret or
- *            a passkey in a JSON download is a security defect, not a data-subject
- *            right — as with the passwords and OAuth secrets already withheld.
- * `gap`      Erasure deletes it AS the subject's personal data, and the export
- *            does not offer it: the two contradict, and Art. 15 is the side that loses.
+ * `exported` The export payload carries it, in the section named beside it.
+ * `withheld` Deliberately absent, for a stated reason: a credential (a bearer token,
+ *            a TOTP secret, a passkey or a key's hash in a JSON download is a defect,
+ *            not a data-subject right), or a pure derivation of data the export
+ *            already carries (a search entry, an AI-index chunk of a record).
+ *
+ * There is no third status. The engine owns every one of these tables and states
+ * here what happens to each, so an export that omits a category erasure deletes AS
+ * the subject's data cannot be written down: it is either exported or withheld
+ * with its reason. `account-purge-coverage.test.ts` holds both sides to each other.
  */
-export type ExportStatus = 'exported' | 'withheld' | 'gap'
+export type ExportStatus = 'exported' | 'withheld'
 
-/**
- * The export status of every category erasure deletes.
- *
- * ── Why a ratchet, not an assertion of zero gaps ─────────────────────────────
- *
- * The honest state today is that the export offers the profile, sessions, accounts, authored
- * records, form submissions, audit acts, chat files, the AI footprint, favourites and recent
- * items, while erasure still hard-deletes more — comments, row-level grants, the activity feed,
- * uploaded files. Closing that asymmetry means EXPANDING the published export contract in
- * `src/domain/models/api/auth/account/account.ts`, which is a schema-surface decision and not this
- * change's to make.
- *
- * What this map does make impossible is the asymmetry GROWING silently. The guard asserts the set
- * of `gap` entries equals the baseline recorded here, so adding a table to one side only fails the
- * build — which is the regression that actually recurs, and the reason erasure and export drifted
- * this far apart without anyone noticing.
- *
- * Shrinking the set is always allowed: flipping a `gap` to `exported` when the export learns to
- * carry it fails nothing, because the guard compares against this map, and this map is what the
- * implementer edits.
- */
+/** The export status of every category erasure deletes. */
 export const EXPORT_COVERAGE: Readonly<Record<string, ExportStatus>> = {
-  // Offered today.
   'auth.account': 'exported',
   'system.form_submissions': 'exported',
   'system.ai_chat_attachments': 'exported',
@@ -75,8 +58,30 @@ export const EXPORT_COVERAGE: Readonly<Record<string, ExportStatus>> = {
   'auth.wallet_address': 'exported',
   // Her contact details as a signer, in clear, with each signature she gave (`signatures`).
   'system.signature_subjects': 'exported',
+  // Her organisation role and when she joined (`organisation`); never another member.
+  'auth.member': 'exported',
+  // Each group she belongs to, by name (`groups`); never its other members.
+  'auth.team_member': 'exported',
+  // Those she sent and those addressed to her (`invitations`); never who invited her, no token.
+  'auth.invitation': 'exported',
+  // The clients she registered: name, redirect addresses, when (`oauthClients`); no secret.
+  'auth.oauth_client': 'exported',
+  // Her consents, as her connected apps page names them (`connectedApps`); no token.
+  'auth.oauth_consent': 'exported',
+  // Each change she made: action, table, record, field names, when (`activity`); no value.
+  'system.activity_logs': 'exported',
+  // Each comment thread she read, by table and record, and when (`commentReadState`).
+  'system.comment_read_state': 'exported',
+  // Each file she uploaded, described (`files`); the download route serves the bytes.
+  'system.file_storage_metadata': 'exported',
+  // Each comment she wrote, with its record and text (`comments`).
+  'system.record_comments': 'exported',
+  // Each file she attached to a comment is one of her uploads, described in `files`.
+  'system.record_comment_attachments': 'exported',
+  // Each record a grant opens to her, with its role (`grants`); never who granted it.
+  'system.user_access': 'exported',
 
-  // Deliberately withheld — credentials and pure derivations.
+  // Credentials.
   'auth.two_factor': 'withheld',
   'auth.passkey': 'withheld',
   'auth.verification': 'withheld',
@@ -91,19 +96,13 @@ export const EXPORT_COVERAGE: Readonly<Record<string, ExportStatus>> = {
   'auth.oauth_refresh_token': 'withheld',
   'system.connection_tokens': 'withheld',
   'system.calendar_feed_tokens': 'withheld',
+  // Pure derivations of what the export already carries.
   'system.account_baselines': 'withheld',
   'system._admin_search_index': 'withheld',
+  // A chunk of a record she authored: the record itself is in `authoredRecords`.
+  'system.ai_embeddings': 'withheld',
+  // An AI field's status and a record's translation memory: the record itself is exported.
+  'system.ai_compute_status': 'withheld',
+  'system.record_translations': 'withheld',
   'system.webhook_outbox_subjects': 'withheld',
-
-  // Erasure deletes these as the subject's data; the export denies they exist.
-  'auth.oauth_client': 'gap',
-  'auth.oauth_consent': 'gap',
-  'auth.member': 'gap',
-  'auth.team_member': 'gap',
-  'auth.invitation': 'gap',
-  'system.activity_logs': 'gap',
-  'system.comment_read_state': 'gap',
-  'system.file_storage_metadata': 'gap',
-  'system.record_comments': 'gap',
-  'system.user_access': 'gap',
 }

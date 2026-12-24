@@ -57,13 +57,17 @@ const records = createRecordsClient(typeof window === 'undefined' ? '' : window.
 async function fetchRecord(
   table: string,
   recordId: string,
-  everyLanguage: boolean
+  everyLanguage: boolean,
+  signal: AbortSignal
 ): Promise<RecordRead> {
-  const res = await records.api.tables[':tableId'].records[':recordId'].$get({
-    param: { tableId: table, recordId: encodeURIComponent(recordId) },
-    // A translatable field is edited in every language: its whole map is read.
-    query: everyLanguage ? { lang: '*' } : {},
-  })
+  const res = await records.api.tables[':tableId'].records[':recordId'].$get(
+    {
+      param: { tableId: table, recordId: encodeURIComponent(recordId) },
+      // A translatable field is edited in every language: its whole map is read.
+      query: everyLanguage ? { lang: '*' } : {},
+    },
+    { init: { signal } }
+  )
   if (res.status === 404) return { record: {}, notFound: true }
   if (!res.ok) throw new Error(`Record read failed (${res.status})`)
   const body = (await res.json()) as { readonly record?: RawRecord }
@@ -187,7 +191,8 @@ export function useTableRecordRead(read: {
   const recordQuery = usePlannedQuery({
     queryKey: ['record-drawer', 'table-record', table, recordId],
     meta: recordReads(table ?? ''),
-    queryFn: () => fetchRecord(table ?? '', recordId ?? '', readsEveryLanguage(entries)),
+    queryFn: ({ signal }) =>
+      fetchRecord(table ?? '', recordId ?? '', readsEveryLanguage(entries), signal),
     enabled,
     // One automatic retry: a single dropped read opens on the record; a read
     // that fails twice is reported, with Retry, rather than retried forever.

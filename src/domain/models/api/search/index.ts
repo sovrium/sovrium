@@ -8,3 +8,4 @@
 export * from './command-search'
 export * from './entity-lists'
 export * from './page-search'
+export * from './record-search'

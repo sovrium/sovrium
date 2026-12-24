@@ -1,0 +1,50 @@
+# One row per link the hiring team mails: a reference request to a referee,
+# or an offer to a candidate. The row's id is the link's key
+# (/forms/reference?token=<id>): the primary key is a uuid, so the server
+# draws a random id for every row, and nothing about the candidate goes into
+# it. A key opens only the form it was sent for.
+#
+# The automation that sends an email creates its row first, then mails the
+# row's id (config/automations/request-reference.yaml, send-the-offer.yaml).
+# When an answer comes in, another finds the row by the answer's key and links
+# the answer to the row's candidate (link-the-reference.yaml,
+# link-the-offer-answer.yaml). Sending a second email adds a new row; the
+# earlier link keeps working until the team deletes its row.
+id: 11
+name: candidate_links
+label: Mailed link
+labelPlural: Mailed links
+primaryKey:
+  type: uuid
+  field: id
+fields:
+  - id: 1
+    name: candidate
+    label: Candidate
+    type: relationship
+    relatedTable: candidates
+    relationType: many-to-one
+    displayField: full_name
+    required: true
+  # The form the link opens: an answer to the other form carrying this key is
+  # removed.
+  - id: 2
+    name: form
+    label: Form
+    type: single-select
+    required: true
+    options:
+      - reference
+      - offer-acceptance
+  - id: 3
+    name: sent_at
+    label: Sent
+    type: datetime
+
+# The keys are for the hiring team alone, like the candidates they point to:
+# the accountant, a café owner and every visitor read none.
+permissions:
+  read: [admin, member]
+  create: [admin, member]
+  update: [admin, member]
+  delete: [admin, member]

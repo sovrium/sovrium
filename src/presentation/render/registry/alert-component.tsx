@@ -20,8 +20,9 @@
  * The variant is `alertVariant`, else the older top-level `variant`, else
  * `props.variant`. The
  * `props` bag still reaches the root as it always has, so `props.variant`
- * stays an attribute there and an app's `design.colors.<variant>` (with its
- * `<variant>-light` ground) still tints an alert that names it that way.
+ * stays an attribute there. An app's `design.colors.<variant>` (with its
+ * `<variant>-light` ground) tints the alert by that same key, whichever of the
+ * three names it.
  *
  * The close button toggles the alert through the page's delegated
  * `data-click-toggle-element` script, targeting a server-minted id: there is
@@ -40,19 +41,12 @@ import {
 import { buttonSlotAttributes } from '@/presentation/design/button-default-classes'
 import { computePartButtonClasses } from '@/presentation/design/button-variant-classes'
 import { buildAlertVariantStyles } from '../elements/html-element-helpers'
+import { alertToneOf } from '../elements/rendered-variant'
 import { omitInternalMarkers } from '../props/internal-marker-props'
 import { mergePrestyle } from './interactive-prestyle-builders'
 import type { ComponentRenderer } from './component-dispatch-config'
 import type { Languages } from '@/domain/models/app/languages'
 import type { ReactElement } from 'react'
-
-const ALERT_VARIANTS: ReadonlySet<string> = new Set<AlertVariant>([
-  'default',
-  'destructive',
-  'warning',
-  'info',
-  'success',
-])
 
 /** Each tone's icon: the glyph is what tells the four card-coloured tones apart. */
 const ALERT_ICON: Readonly<Record<AlertVariant, LucideIcon>> = {
@@ -61,18 +55,6 @@ const ALERT_ICON: Readonly<Record<AlertVariant, LucideIcon>> = {
   success: CircleCheck,
   warning: TriangleAlert,
   destructive: CircleAlert,
-}
-
-/**
- * `alertVariant`, else the older top-level `variant`, else `props.variant`;
- * `default` when none of them names a tone.
- */
-const variantOf = (
-  alert: { readonly alertVariant?: unknown; readonly variant?: unknown },
-  propsVariant: unknown
-): AlertVariant => {
-  const raw = alert.alertVariant ?? alert.variant ?? propsVariant
-  return typeof raw === 'string' && ALERT_VARIANTS.has(raw) ? (raw as AlertVariant) : 'default'
 }
 
 /** The close button, in the corner the base string pads for. */
@@ -129,6 +111,16 @@ function styleOf(
   return Object.keys(merged).length === 0 ? {} : { style: merged }
 }
 
+/**
+ * The colour name the alert is tinted by: the same key, in the same order, as
+ * the tone it is drawn in, but kept raw so a palette role outside the five
+ * tones (`brand`) still names its colour.
+ */
+const tintNameOf = (
+  alert: { readonly alertVariant?: unknown; readonly variant?: unknown } | undefined,
+  propsVariant: unknown
+): unknown => alert?.alertVariant ?? alert?.variant ?? propsVariant
+
 export const alertComponent: ComponentRenderer<'alert'> = ({
   elementProps,
   content,
@@ -138,7 +130,7 @@ export const alertComponent: ComponentRenderer<'alert'> = ({
   currentLang,
   languages,
 }) => {
-  const variant = variantOf(component ?? {}, elementProps['variant'])
+  const variant = alertToneOf(component ?? {}, elementProps['variant'])
   const Icon = ALERT_ICON[variant]
   const { dismissible, className, style, ...domProps } = omitInternalMarkers(elementProps)
   const alertId = dismissible === true ? crypto.randomUUID() : undefined
@@ -150,7 +142,7 @@ export const alertComponent: ComponentRenderer<'alert'> = ({
       data-variant={variant}
       role="alert"
       className={mergePrestyle(computeAlertClasses({ variant }), className as string | undefined)}
-      {...styleOf(domProps['variant'], design, style)}
+      {...styleOf(tintNameOf(component, domProps['variant']), design, style)}
     >
       <Icon aria-hidden="true" />
       {titleOf(component?.title, currentLang, languages)}

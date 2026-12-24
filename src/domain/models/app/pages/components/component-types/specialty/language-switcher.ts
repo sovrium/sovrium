@@ -11,7 +11,19 @@ import { visibilityFields } from '../modules/visibility'
 
 export const LanguageSwitcherTypeLiteral = Schema.Literal('language-switcher')
 
+/**
+ * What the menu's trigger reads for the language shown: its name (`English`)
+ * or its code (`EN`). The rows of the opened menu keep the names either way,
+ * and the trigger's accessible name always holds both, code first.
+ */
+const LanguageSwitcherTriggerLabelSchema = Schema.Literals(['name', 'code']).annotate({
+  defaultNote: 'name',
+  description:
+    'What the menu trigger reads for the current language: its name, such as English, or its code, such as EN. The menu rows keep the names.',
+})
+
 export const languageSwitcherFields = {
   ...coreFields,
   ...visibilityFields,
+  triggerLabel: Schema.optional(LanguageSwitcherTriggerLabelSchema),
 } as const

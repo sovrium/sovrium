@@ -104,6 +104,11 @@ export const SURFACE_UI_STRINGS: Readonly<Record<string, Readonly<Record<string,
     en: 'Too many submissions — try again shortly',
     fr: 'Trop d’envois. Réessayez dans quelques instants.',
   },
+  /** A sending the instance answered busy; `{seconds}` is its `Retry-After`. */
+  'forms.busy': {
+    en: 'This app is busy right now. Try again in {seconds} s.',
+    fr: 'Cette application est très demandée en ce moment. Réessayez dans {seconds} s.',
+  },
   'forms.rejected': { en: 'This submission was rejected', fr: 'Cet envoi a été refusé.' },
 
   // ---- A hosted form's refusals of a ranking and a grid, its one-question
@@ -180,7 +185,38 @@ export const SURFACE_UI_STRINGS: Readonly<Record<string, Readonly<Record<string,
   },
   'comments.oneReply': { en: '1 reply', fr: '1 réponse' },
   'comments.replies': { en: '{count} replies', fr: '{count} réponses' },
+  /** A record's comment count with no `format`: the page language's plural rule picks one. */
+  'comments.countOne': { en: '{count} comment', fr: '{count} commentaire' },
+  'comments.countOther': { en: '{count} comments', fr: '{count} commentaires' },
   'comments.anonymous': { en: 'Anonymous', fr: 'Anonyme' },
+  /** The comment box's formatting toolbar, and its five buttons. */
+  'comments.formatting': { en: 'Formatting', fr: 'Mise en forme' },
+  'comments.bold': { en: 'Bold', fr: 'Gras' },
+  'comments.italic': { en: 'Italic', fr: 'Italique' },
+  'comments.link': { en: 'Link', fr: 'Lien' },
+  'comments.bulletedList': { en: 'Bulleted list', fr: 'Liste à puces' },
+  'comments.numberedList': { en: 'Numbered list', fr: 'Liste numérotée' },
+  /** The comment box's file input, and what it says of a file over the storage limit. */
+  'comments.attachFiles': { en: 'Attach files', fr: 'Joindre des fichiers' },
+  'comments.fileTooLarge': {
+    en: '{name} is larger than the {limit} limit',
+    fr: '{name} dépasse la limite de {limit}',
+  },
+  /** A comment not published yet, marked in the thread for whoever may see it. */
+  'comments.awaitingReview': { en: 'Awaiting review', fr: 'En attente de validation' },
+  'comments.turnedDown': { en: 'Turned down', fr: 'Refusé' },
+  /** The thread's link for a signed-out reader who may not post as a guest. */
+  'comments.signInToComment': { en: 'Sign in to comment', fr: 'Connectez-vous pour commenter' },
+  /** A guest's post the server did not take. */
+  'comments.submitFailed': {
+    en: 'Failed to submit comment',
+    fr: 'Votre commentaire n’a pas pu être envoyé. Réessayez.',
+  },
+  /** A guest's comment the server keeps for review before it is listed. */
+  'comments.pendingReview': {
+    en: 'Thanks! Your comment will appear once it has been reviewed.',
+    fr: 'Merci ! Votre commentaire apparaîtra après modération.',
+  },
   /** The guest form's labels, the empty thread with no `emptyText` and the thread's accessible name. */
   'comments.guestName': { en: 'Name', fr: 'Nom' },
   'comments.guestEmail': { en: 'Email', fr: 'E-mail' },

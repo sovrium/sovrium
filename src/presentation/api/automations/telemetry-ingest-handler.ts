@@ -306,8 +306,8 @@ const dispatchRun = (c: Context, app: App, receiver: AcceptedReceiver, body: unk
     Effect.ignoreCause
   )
   outsideIngestScope(() => {
-    Effect.runPromise(provideDomain(c, startInTrackedBackground(run))).catch((error: unknown) =>
-      logError('[automation] telemetry ingest run could not start', error)
+    Effect.runPromise(provideDomain(c, startInTrackedBackground('telemetry-ingest', run))).catch(
+      (error: unknown) => logError('[automation] telemetry ingest run could not start', error)
     )
   })
 }

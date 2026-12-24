@@ -6,7 +6,6 @@
  */
 
 import animationsBody from '@/domain/models/app/design/animations.docs.md' with { type: 'file' }
-import { ColorRoleSchema } from '@/domain/models/app/design/color-roles'
 import { ComponentStyleSchema } from '@/domain/models/app/design/components'
 import { DensitySchema, DensityStepSchema } from '@/domain/models/app/design/density'
 import { DesignSchema } from '@/domain/models/app/design/design'
@@ -20,18 +19,16 @@ import designTypeScaleBody from '@/domain/models/app/design/design-type-scale.do
 import designBody from '@/domain/models/app/design/design.docs.md' with { type: 'file' }
 import { FontConfigItemSchema } from '@/domain/models/app/design/fonts'
 import { ImagerySchema } from '@/domain/models/app/design/imagery'
-import { LogoSchema } from '@/domain/models/app/design/logo'
 import { AnimationConfigObjectSchema, DesignMotionSchema } from '@/domain/models/app/design/motion'
-import { RampSchema } from '@/domain/models/app/design/ramps'
 import responsiveDesignBody from '@/domain/models/app/design/responsive-design.docs.md' with { type: 'file' }
 import themeDarkModeBody from '@/domain/models/app/design/theme-dark-mode.docs.md' with { type: 'file' }
 import themeSpacingBody from '@/domain/models/app/design/theme-spacing.docs.md' with { type: 'file' }
 import themeTypographyBody from '@/domain/models/app/design/theme-typography.docs.md' with { type: 'file' }
 import themeBody from '@/domain/models/app/design/theme.docs.md' with { type: 'file' }
 import { TypeScaleStepSchema } from '@/domain/models/app/design/type-scale'
-import { VoiceSchema } from '@/domain/models/app/design/voice'
 import { DesignZoneSchema } from '@/domain/models/app/design/zones'
 import { defineArticle, defineSection } from './define'
+import { detailArticles } from './theming-details'
 
 /**
  * Theming — the section manifest.
@@ -51,7 +48,7 @@ export const section = defineSection({
       slug: 'design',
       title: 'Design System',
       description:
-        'The `design` key in full — the token categories, the charter that tokens cannot carry, the zone map, and the DTCG and agent-brief exports.',
+        'The `design` key in full: the token categories, the principles and colour roles tokens cannot carry, imagery and the zone map.',
       keywords: [
         'sovrium',
         'design system',
@@ -67,8 +64,8 @@ export const section = defineSection({
       order: 3598,
       sidebarLabel: 'Design System',
       body: designBody,
-      documents: [DesignSchema, LogoSchema, VoiceSchema, ImagerySchema, DesignZoneSchema],
-      stories: ['US-ADMIN-DESIGN-SYSTEM-EXPORT', 'US-THEMING-DESIGN-TOKENS-002'],
+      documents: [DesignSchema, ImagerySchema, DesignZoneSchema],
+      stories: ['US-THEMING-DESIGN-TOKENS-002'],
     }),
     defineArticle({
       slug: 'design-components',
@@ -91,7 +88,7 @@ export const section = defineSection({
       order: 3599,
       sidebarLabel: 'Component Styles',
       body: designComponentsBody,
-      documents: [ComponentStyleSchema, RampSchema, ColorRoleSchema],
+      documents: [ComponentStyleSchema],
       stories: [
         'US-DESIGN-CLASS-OVERRIDE',
         'US-DESIGN-DESIGN-COMPONENTS',
@@ -100,7 +97,6 @@ export const section = defineSection({
         'US-DESIGN-SYSTEM-SCENES-FORMS',
         'US-DESIGN-SYSTEM-SCENES-LAYOUTS',
         'US-DESIGN-SYSTEM-SCENES-NAVIGATION',
-        'US-THEMING-THEME-AWARE-COMPONENTS-001',
         'US-THEMING-THEME-AWARE-COMPONENTS-002',
         'US-THEMING-THEME-AWARE-COMPONENTS-003',
       ],
@@ -227,18 +223,13 @@ export const section = defineSection({
       sidebarLabel: 'Importing Designed Pages',
       body: designPagesImportBody,
       documents: [],
-      stories: [
-        'US-CLI-DESIGN-SYSTEM-PAGES-EXPORT',
-        'US-CLI-DESIGN-SYSTEM-PAGES-IMPORT',
-        'US-CLI-DESIGN-SYSTEM-PAGES-ADAPTERS',
-        'US-CLI-DESIGN-SYSTEM-PAGES-ROUND-TRIP',
-      ],
+      stories: ['US-CLI-DESIGN-SYSTEM-PAGES-IMPORT'],
     }),
     defineArticle({
       slug: 'theme-typography',
       title: 'Typography',
       description:
-        '`design.typeScale.families` maps a role to a typeface — family, fallback stack, tracking and web-font loading — and names the three fields that reach nothing.',
+        '`design.typeScale.families` maps a role to a typeface (family, fallback stack, tracking and web-font loading) and names the three fields that reach nothing.',
       keywords: [
         'sovrium',
         'typography',
@@ -280,7 +271,7 @@ export const section = defineSection({
       slug: 'theme-spacing',
       title: 'Spacing, Radius & Elevation',
       description:
-        'Three ladders that decide how much room things take and how far they sit off the page, plus how code blocks take their colours from the design.',
+        'Three ladders that decide how much room things take, how round corners are, and how far things sit off the page.',
       keywords: [
         'sovrium',
         'spacing',
@@ -307,7 +298,7 @@ export const section = defineSection({
       slug: 'theme-dark-mode',
       title: 'Baseline & Dark Mode',
       description:
-        'What the app looks like before you style anything, and what it looks like at night — `baseline`, `darkColors` and `colorScheme`.',
+        'What the app looks like before you style anything, and what it looks like at night: `baseline`, `darkColors` and `colorScheme`.',
       keywords: [
         'sovrium',
         'dark mode',
@@ -380,5 +371,6 @@ export const section = defineSection({
         'US-THEMING-ISLANDS-SPECIALTY-PRESENCE-INDICATOR',
       ],
     }),
+    ...detailArticles,
   ],
 })

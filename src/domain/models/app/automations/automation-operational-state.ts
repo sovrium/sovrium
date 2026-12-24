@@ -59,6 +59,13 @@
  */
 
 /**
+ * The oldest a batch write's shared reading of the operational pauses may be:
+ * an operator's pause or resume reaches a batch still being dispatched within
+ * this long. An engine constant, never a config key nor an environment variable.
+ */
+export const PAUSE_READING_MAX_AGE_MS = 30_000
+
+/**
  * The operator-visible state of an automation.
  *
  * Exactly one of three values — the console's State column renders this

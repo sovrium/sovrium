@@ -21,7 +21,7 @@
 //! menu built from state cannot disagree with it; a menu patched from state can,
 //! and the symptom would be a Pause item that stops nothing.
 
-use tauri::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
+use tauri::menu::{IsMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tauri::tray::{TrayIcon, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Runtime};
 
@@ -57,6 +57,8 @@ const ID_TOGGLE: &str = "toggle";
 const ID_SETTINGS: &str = "settings";
 const ID_UPDATE: &str = "update";
 const ID_QUIT: &str = "quit";
+/// A quick action's item: this prefix and the automation's name.
+const ID_QUICK_PREFIX: &str = "quick:";
 
 /// Build the menu that matches the shell's current state.
 fn build_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
@@ -88,21 +90,44 @@ fn build_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     let update = MenuItem::with_id(app, ID_UPDATE, update_label, update_enabled, None::<&str>)?;
     let quit = MenuItem::with_id(app, ID_QUIT, "Quit Sovrium", true, None::<&str>)?;
 
-    Menu::with_items(
-        app,
-        &[
-            &open,
-            &browser,
-            &PredefinedMenuItem::separator(app)?,
-            &reveal,
-            &toggle,
-            &settings,
-            &PredefinedMenuItem::separator(app)?,
-            &update,
-            &PredefinedMenuItem::separator(app)?,
-            &quit,
-        ],
-    )
+    // The open app's quick actions, as the person chose them in settings
+    // (ADR-115 W5): greyed while the app is not serving, since a start needs
+    // its server. The labels are the stored ones, so the menu never waits on
+    // the engine.
+    let quick: Vec<MenuItem<R>> = crate::quick_actions_host::current(app)
+        .tray
+        .iter()
+        .map(|item| {
+            MenuItem::with_id(
+                app,
+                format!("{ID_QUICK_PREFIX}{}", item.name),
+                &item.label,
+                running,
+                None::<&str>,
+            )
+        })
+        .collect::<tauri::Result<_>>()?;
+    let separators = [
+        PredefinedMenuItem::separator(app)?,
+        PredefinedMenuItem::separator(app)?,
+        PredefinedMenuItem::separator(app)?,
+        PredefinedMenuItem::separator(app)?,
+    ];
+    let mut items: Vec<&dyn IsMenuItem<R>> = vec![&open, &browser, &separators[0]];
+    if !quick.is_empty() {
+        items.extend(quick.iter().map(|item| item as &dyn IsMenuItem<R>));
+        items.push(&separators[1]);
+    }
+    items.extend([
+        &reveal as &dyn IsMenuItem<R>,
+        &toggle,
+        &settings,
+        &separators[2],
+        &update,
+        &separators[3],
+        &quit,
+    ]);
+    Menu::with_items(app, &items)
 }
 
 /// Create the tray. Called once, from `setup`.
@@ -129,14 +154,14 @@ pub fn init<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<TrayIcon<R>> {
     // The window icon cannot be the source — see [`TRAY_TEMPLATE_PNG`].
     //
     // Windows and Linux keep the coloured app icon. They have no template
-    // concept to opt into: `icon_as_template` is documented "macOS only" and
-    // compiles to a discard on every other platform (tray-icon 0.24
-    // `lib.rs:451-457`). Their trays also sit on a taskbar or panel whose colour
+    // concept to opt into: `icon_templated` (Tauri 2.13, replacing the
+    // deprecated `icon(..).icon_as_template(true)`) is a plain `icon` on every
+    // other platform. Their trays also sit on a taskbar or panel whose colour
     // the app does not control and the system does not recolour for it, so a
     // one-ink black glyph would disappear on a dark one.
     #[cfg(target_os = "macos")]
     match tauri::image::Image::from_bytes(TRAY_TEMPLATE_PNG) {
-        Ok(icon) => builder = builder.icon(icon).icon_as_template(true),
+        Ok(icon) => builder = builder.icon_templated(icon),
         // Decoding bytes compiled into the binary cannot fail in practice. It is
         // still handled rather than unwrapped, because a tray with no icon is an
         // invisible tray, and the tray is the only affordance left once the
@@ -173,8 +198,8 @@ fn on_menu_event<R: Runtime>(app: &AppHandle<R>, event: MenuEvent) {
     match event.id().as_ref() {
         ID_OPEN => crate::windows::show_main(app),
         ID_BROWSER => {
-            // `origin` rather than a composed `http://127.0.0.1:<port>`: the
-            // engine binds one loopback family and the shell discovered which.
+            // `origin` is `http://127.0.0.1:<port>`, the one address the shell
+            // starts the engine on and probes.
             if let ShellState::Serving { origin, .. } = sidecar::snapshot(app).state {
                 use tauri_plugin_opener::OpenerExt;
                 let _ = app.opener().open_url(format!("{origin}/"), None::<&str>);
@@ -206,7 +231,11 @@ fn on_menu_event<R: Runtime>(app: &AppHandle<R>, event: MenuEvent) {
             // the sidecar — this is the ordinary quit path, not a second one.
             app.exit(0);
         }
-        _ => {}
+        id => {
+            if let Some(name) = id.strip_prefix(ID_QUICK_PREFIX) {
+                crate::quick_actions_host::start(app, name.to_string());
+            }
+        }
     }
 }
 

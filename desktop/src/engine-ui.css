@@ -1,0 +1,66 @@
+/*
+ * Copyright (c) 2025-2026 ESSENTIAL SERVICES
+ *
+ * This source code is licensed under the Business Source License 1.1
+ * found in the LICENSE.md file in the root directory of this source tree.
+ *
+ * The stylesheet of the engine components the shell compiles from source
+ * (ADR-092 A2). Import it from the module that mounts a React view; the shell's
+ * own chrome stays on `shell.css`, which this file does not touch.
+ *
+ * Nothing in here is a value: the tokens and their utility map are generated
+ * from the engine's design source (`bun run build:default-design`), and shadcn's
+ * variants and utilities come from the registry snapshot the engine embeds
+ * (`scripts/baselines/shadcn-registry/tailwind.css`, held byte-equal to the
+ * pinned `shadcn` package by the engine's CSS generator).
+ *
+ * `source(none)`: Tailwind scans exactly the directories below, never the whole
+ * shell. They mirror the presentation half of SHARED_DIRECTORIES and
+ * SHARED_FILES in `../vite-plugin-engine-source.ts`, and its unit test holds the
+ * two equal: a shared recipe whose directory is not scanned renders unstyled,
+ * with no error anywhere.
+ *
+ * Dark mode follows the OS, like `tokens.generated.css`: Tailwind's default
+ * `dark:` variant is `prefers-color-scheme`, where the engine keys it off an
+ * operator's class.
+ */
+
+@import 'tailwindcss' source(none);
+@import 'tw-animate-css';
+@import '../../scripts/baselines/shadcn-registry/tailwind.css';
+@import './tokens.generated.css';
+@import './theme.generated.css';
+
+@source '../../src/presentation/design';
+@source '../../src/presentation/islands/ai-chat-island';
+@source '../../src/presentation/islands/parts';
+@source '../../src/presentation/islands/overlays';
+@source '../../src/presentation/islands/disclosure';
+@source '../../src/presentation/islands/runtime';
+@source '../../src/presentation/islands/questionnaire-island.tsx';
+
+/*
+ * Co-located unit tests ship nothing, and their comments name bracket classes
+ * as counter-examples (`shadow-[inset_0_0_0_2px_var(…)]`), which Tailwind would
+ * otherwise read as candidates and warn about while optimising the CSS.
+ */
+@source not '../../src/presentation/**/*.test.{ts,tsx}';
+
+/* The shell's own React views (the editor) and the UI test harness. */
+@source './editor';
+@source './harness';
+
+/*
+ * shadcn's base layer, as the pinned registry writes it (`index.json`, the
+ * style's `css["@layer base"]`): every border and outline reads the theme's
+ * tokens unless a utility says otherwise. Without it, Tailwind's default
+ * border colour (`currentColor`) draws a card footer or an input group in ink.
+ */
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}

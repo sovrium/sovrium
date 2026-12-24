@@ -30,6 +30,7 @@ import {
   expandFormRefs,
   type FormRefExpansionContext,
 } from '@/presentation/render/forms/form-ref-resolver'
+import { hostRecordTableOf } from '@/presentation/render/forms/record-prefill-resolver'
 import { resolvePageLanguage } from '@/presentation/render/page/page-lang-resolver'
 import { renderEnv } from '@/presentation/render/page/render-env'
 import { isSpecimenDrawing } from '@/presentation/render/page/specimen-drawing'
@@ -139,8 +140,10 @@ function formRefContext(
   components: Page['components']
 ): FormRefExpansionContext {
   const { parentRecord, requestQuery, formOptions, formReaders, session } = input
+  const parentTable = hostRecordTableOf(input.rawPage)
   return {
     ...(parentRecord !== undefined ? { parentRecord } : {}),
+    ...(parentTable !== undefined ? { parentTable } : {}),
     session,
     activeLang,
     repeatedForms: repeatedFormNames(components, session, input.app),

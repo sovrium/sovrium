@@ -25,6 +25,7 @@ import {
   type ValueCountFields,
 } from '@/domain/models/app/tables/aggregate-value-count-service'
 import { recordReadLanguageOf } from './record-read-language'
+import type { DayWindowRequest } from '@/application/use-cases/tables/calendar-day-window'
 import type { Context } from 'hono'
 
 type AggregateParams = PercentileFields &
@@ -244,10 +245,14 @@ export function parseListRecordsParams(c: Context): {
   readonly offset: number | undefined
   readonly aggregate: AggregateParams | undefined
   readonly groupBy: string | undefined
+  /** With `groupBy`: how many first-level groups to answer (`validatePaginationParams` checks it). */
+  readonly groupLimit: number | undefined
   readonly labels: readonly RequestedLabel[]
   readonly expand: readonly string[]
   /** The language translatable fields are served in (`servesRecordLanguage`). */
   readonly language: string | undefined
+  /** `?dayField=` with `?days=`: the days a calendar draws (`validateGroupByParam` checks it). */
+  readonly dayWindow: DayWindowRequest | undefined
 } {
   const includeDeleted = c.req.query('includeDeleted') === 'true'
   const format = c.req.query('format') === 'display' ? ('display' as const) : undefined
@@ -259,6 +264,7 @@ export function parseListRecordsParams(c: Context): {
   const offset = resolveOffset(c.req.query('offset'), c.req.query('page'), limit)
   const aggregate = withoutPercentiles(parseAggregateParam(c.req.query('aggregate')))
   const groupBy = c.req.query('groupBy')
+  const groupLimit = c.req.query('groupLimit')
   // Relationship labels a page column asks for. Malformed pairs are dropped
   // here, and pairs naming no relationship later: a label is decoration, and a
   // misspelt one costs the label rather than the page.
@@ -274,8 +280,29 @@ export function parseListRecordsParams(c: Context): {
     offset,
     aggregate,
     groupBy,
+    groupLimit: groupLimit ? Number(groupLimit) : undefined,
     labels,
     expand: readExpandParam(c),
     language: recordReadLanguageOf(c),
+    dayWindow: readDayWindowParam(c),
+  }
+}
+
+/**
+ * The day window `?dayField=` and `?days=` name, `undefined` without both.
+ * Read as sent: `dayWindowRefusal` has refused a malformed one before a read.
+ */
+export function readDayWindowParam(c: Context): DayWindowRequest | undefined {
+  const field = c.req.query('dayField')
+  const [start, end] = (c.req.query('days') ?? '').split('/')
+  if (!field || !start || !end) return undefined
+  const perDay = c.req.query('dayLimit')
+  const day = c.req.query('day')
+  return {
+    fields: field.split(',').map((name) => name.trim()),
+    start,
+    end,
+    ...(perDay ? { perDay: Number(perDay) } : {}),
+    ...(day ? { day } : {}),
   }
 }

@@ -7,6 +7,7 @@
 
 import { Data, Effect } from 'effect'
 import { resolveAutomationMaxStepOutputBytes } from '@/domain/models/process-env/automation-run-ceilings'
+import { maskSecretText } from '../run/redacted-text'
 import { pushLoopScope } from './loop-scope'
 import {
   changedItemRefusal,
@@ -29,6 +30,7 @@ import {
   resolveOwnProp,
 } from './run-context-resolution'
 import { actionAttributes } from './shared'
+import { isShownToStarter } from './starter-answer'
 import type { RenderedActionProps } from '../run/render-action-props'
 import type { ExecutedStep } from '../run/types'
 import type { ActionHandler, ActionOutcome, ActionRunContext } from './shared'
@@ -135,7 +137,8 @@ const foldIteration = (
   outcome: IterationOutcome,
   rule: {
     readonly continueOnItemError: boolean
-    readonly startedByHand: boolean
+    readonly shownToStarter: boolean
+    readonly mask: (text: string) => string
     readonly index: number
     /** The step output bound the kept detail is measured against. */
     readonly bound: number
@@ -160,7 +163,7 @@ const foldIteration = (
     ...ran,
     results: [
       ...tally.results,
-      failedItemResult(outcome.error, outcome.refusedWrite, rule.startedByHand),
+      failedItemResult(rule.mask(outcome.error), outcome.refusedWrite, rule.shownToStarter),
     ],
     failed: tally.failed + 1,
     firstError: tally.firstError ?? outcome.error,
@@ -244,8 +247,10 @@ interface IterationsInput {
   readonly runNested: NonNullable<ActionRunContext['runNestedStep']>
   readonly fill: FillProps
   readonly continueOnItemError: boolean
-  /** Someone started the run by hand: a refused item reads to her as any refused write. */
-  readonly startedByHand: boolean
+  /** The run's starter reads its answer: a refused item reads to her as any refused write. */
+  readonly shownToStarter: boolean
+  /** Masks the configured secret values an item's error quotes, wherever the results are read. */
+  readonly mask: (text: string) => string
   /** The loop's step name, which `{{loops.<name>.*}}` reads its scope by. */
   readonly name: string
   readonly from?: {
@@ -273,7 +278,7 @@ const withItemFrame = (outcome: IterationOutcome, index: number, items: readonly
 /** Run every iteration in order (one Promise chain), its output measured as it grows. */
 const runAllIterations = (input: IterationsInput): Promise<LoopTally> => {
   const { items, limit, actions, runContext, runNested, fill, continueOnItemError, name } = input
-  const { startedByHand } = input
+  const { shownToStarter, mask } = input
   const first = input.from?.item ?? 0
   const bound = resolveAutomationMaxStepOutputBytes(runContext.env ?? {})
   const indices = Array.from({ length: Math.max(0, limit - first) }, (_v, i) => first + i)
@@ -288,7 +293,7 @@ const runAllIterations = (input: IterationsInput): Promise<LoopTally> => {
         resume === undefined ? iteration : { ...iteration, resume }
       )
       const outcome = withItemFrame(ran, i, items)
-      const rule = { continueOnItemError, startedByHand, index: i, bound }
+      const rule = { continueOnItemError, shownToStarter, mask, index: i, bound }
       const folded = foldIteration(tally, outcome, rule)
       const next = withinLoopOutputBound(tally, folded, { name, env: runContext.env })
       return outcome.kind === 'halted'
@@ -317,14 +322,14 @@ const resumeFrom = (
   return refusal ?? resumedLoopState(runContext.resume)
 }
 
-export const handleLoopEach: ActionHandler = (action, _app, automation, runContext) =>
+export const handleLoopEach: ActionHandler = (action, app, automation, runContext) =>
   Effect.gen(function* () {
     if (runContext === undefined || runContext.runNestedStep === undefined) {
       return ok({ results: [], iterations: 0 })
     }
     const props = authoredActionProps(runContext)
     const items = asArray(resolveOwnProp(runContext, props['items']))
-    return yield* loopOverItems({ action, automation, runContext, items })
+    return yield* loopOverItems({ action, app, automation, runContext, items })
   }).pipe(Effect.withSpan('automations.handle-loop-each', { attributes: actionAttributes(action) }))
 
 /**
@@ -333,6 +338,7 @@ export const handleLoopEach: ActionHandler = (action, _app, automation, runConte
  */
 export const loopOverItems = (input: {
   readonly action: Readonly<Record<string, unknown>>
+  readonly app: Parameters<ActionHandler>[1]
   readonly automation: Parameters<ActionHandler>[2]
   readonly runContext: ActionRunContext
   readonly items: readonly unknown[]
@@ -340,7 +346,7 @@ export const loopOverItems = (input: {
   readonly everyItem?: boolean
 }): Effect.Effect<ActionOutcome> =>
   Effect.gen(function* () {
-    const { action, automation, runContext, items } = input
+    const { action, app, automation, runContext, items } = input
     if (runContext.runNestedStep === undefined) return ok({ results: [], iterations: 0 })
     const runNested = runContext.runNestedStep
     const props = authoredActionProps(runContext)
@@ -352,8 +358,7 @@ export const loopOverItems = (input: {
         ? finalNestedActionProps
         : (nested, item) => fillNestedActionProps(nested, item, buildRunContextView(item))
     const actions = asActionList(props['actions'])
-    const limit =
-      input.everyItem === true ? items.length : Math.min(items.length, maxIterationsOf(props))
+    const bound = input.everyItem === true ? items.length : maxIterationsOf(props)
     const continueOnItemError = props['continueOnItemError'] === true
     const from = resumeFrom(action, runContext, items)
     if (typeof from === 'string')
@@ -364,13 +369,14 @@ export const loopOverItems = (input: {
       try: () =>
         runAllIterations({
           items,
-          limit,
+          limit: Math.min(items.length, bound),
           actions,
           runContext,
           runNested,
           fill,
           continueOnItemError,
-          startedByHand: automation?.startedByHand === true,
+          shownToStarter: isShownToStarter(automation),
+          mask: (text) => maskSecretText(text, app, runContext.env ?? {}),
           name: String(action['name'] ?? ''),
           ...(from === undefined ? {} : { from }),
         }),

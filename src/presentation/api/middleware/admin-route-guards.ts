@@ -63,18 +63,18 @@ import {
 } from '@/presentation/api/middleware/design-system-bundle-guards'
 import type { App } from '@/domain/models/app'
 import type { createAuthInstance } from '@/infrastructure/auth/better-auth/auth'
-import type { ContextVariableMap, Hono } from 'hono'
+import type { Hono } from 'hono'
 
 /**
  * The Hono instance type at the point the admin guards are registered.
  *
- * By then the chain has already had `authMiddleware` applied upstream, which
- * widens Hono's env with `ContextVariableMap` (the session variables). Both the
- * auth-enabled and the no-auth arm converge on this same type, so one alias
- * serves both mirrors and the chain type flows through the call sites unchanged.
+ * The guard chain is built on the server's plain `Hono` instance in both the
+ * auth-enabled and the no-auth arm; a handler reads the session through
+ * `ContextWithSession` (`context-helpers.ts`), not through the instance's env.
+ * Hono's env parameter is invariant, so the alias names that one instance type
+ * rather than a wider env neither arm actually carries.
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- mirrors Hono's own env widening verbatim; narrowing to `unknown` breaks assignability at the call site
-export type SessionHono = Hono<{ Variables: ContextVariableMap & Record<string, any> }>
+export type SessionHono = Hono
 
 type AuthInstance = Readonly<ReturnType<typeof createAuthInstance>>
 

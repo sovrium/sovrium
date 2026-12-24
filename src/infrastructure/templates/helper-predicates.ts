@@ -17,7 +17,7 @@ import { createHash } from 'node:crypto'
 import { Result } from 'effect'
 import { firstEmailAddress } from '@/domain/kernel/sanitize/email-redaction'
 import { findPatternMatches } from '@/domain/models/app/automations/comparison-operators'
-import { toStr } from './helper-coercion'
+import { dropOptions, toStr } from './helper-coercion'
 
 // ─── extraction patterns ─────────────────────────────────────────────────
 
@@ -89,6 +89,10 @@ export const inlineIf = (cond: unknown, truthy: unknown, falsy: unknown): unknow
 export const isBlank = (value: unknown): boolean =>
   value === undefined || value === null || value === ''
 
+/** `{{default v fallback}}` / `{{ifEmpty v fallback}}` — the value, or the fallback when it is blank. */
+export const orFallback = (value: unknown, fallback: unknown): unknown =>
+  isBlank(value) ? fallback : value
+
 /**
  * `{{if}}` supporting BOTH calling conventions:
  *   - Inline: `{{if cond truthy falsy}}`
@@ -113,7 +117,8 @@ export const ifHelper = function (this: unknown, ...args: readonly unknown[]): u
     }
     return isTruthyValue(args[0]) ? options.fn(this) : options.inverse(this)
   }
-  return inlineIf(args[0], args[1], args[2])
+  const [condition, truthy, falsy] = dropOptions(args)
+  return inlineIf(condition, truthy, falsy)
 }
 
 // ─── hashing ─────────────────────────────────────────────────────────────

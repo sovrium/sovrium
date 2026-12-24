@@ -5,15 +5,13 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { LIST_MEMBERSHIP_TESTS } from '@/domain/kernel/matching/held-values'
 import {
   isCompilableFilterOperator,
   uncompilableOperatorMessage,
 } from '@/domain/models/app/automations/condition-validation'
 import { findTableByName } from '@/domain/models/app/tables/table-lookup-service'
-import {
-  LIST_MEMBER_OPERATOR,
-  withListMembershipConditions,
-} from '@/domain/models/app/tables/user-list-field-service'
+import { withListMembershipConditions } from '@/domain/models/app/tables/user-list-field-service'
 import type {
   QueryFilter,
   QueryFilterNode,
@@ -154,17 +152,25 @@ export const declaredFilterFields = (
   table: declaredTableFields(app, tableName),
 })
 
-/** Every `{ field, operator }` leaf of a compiled filter tree. */
-const filterLeaves = (
-  node: QueryFilterNode
-): readonly { readonly field: string; readonly operator: string }[] => {
+/** One condition of a compiled filter. */
+export interface FilterLeaf {
+  readonly field: string
+  readonly operator: string
+  readonly value?: unknown
+}
+
+const leavesOfNode = (node: QueryFilterNode): readonly FilterLeaf[] => {
   if ('operator' in node && typeof node.operator === 'string' && typeof node.field === 'string') {
-    return [{ field: node.field, operator: node.operator }]
+    return [{ field: node.field, operator: node.operator, value: node.value }]
   }
-  if ('and' in node && Array.isArray(node.and)) return node.and.flatMap(filterLeaves)
-  if ('or' in node && Array.isArray(node.or)) return node.or.flatMap(filterLeaves)
+  if ('and' in node && Array.isArray(node.and)) return node.and.flatMap(leavesOfNode)
+  if ('or' in node && Array.isArray(node.or)) return node.or.flatMap(leavesOfNode)
   return []
 }
+
+/** Every condition of a compiled filter, in order. */
+export const filterLeaves = (filter: QueryFilter): readonly FilterLeaf[] =>
+  (filter.and ?? []).flatMap(leavesOfNode)
 
 /**
  * The first condition of a compiled filter whose operator no record filter
@@ -173,17 +179,16 @@ const filterLeaves = (
  * The run-time half of the boot-time refusal: a filter a run hands over — a
  * batch item, a `{{template}}` a webhook caller filled — is never decoded, so
  * a misspelt `notEqual` would otherwise reach the SQL compiler. The only other
- * operator allowed is the list-membership test {@link toQueryFilter} writes
- * itself.
+ * operators allowed are the two list-membership tests {@link toQueryFilter}
+ * writes itself.
  */
 export const uncompilableFilterOperator = (
   queryFilter: QueryFilter
 ): { readonly field: string; readonly operator: string; readonly message: string } | undefined => {
-  const refused = (queryFilter.and ?? [])
-    .flatMap(filterLeaves)
-    .find(
-      ({ operator }) => operator !== LIST_MEMBER_OPERATOR && !isCompilableFilterOperator(operator)
-    )
+  const refused = filterLeaves(queryFilter).find(
+    ({ operator }) =>
+      !Object.hasOwn(LIST_MEMBERSHIP_TESTS, operator) && !isCompilableFilterOperator(operator)
+  )
   return refused === undefined
     ? undefined
     : {

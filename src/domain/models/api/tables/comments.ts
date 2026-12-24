@@ -62,6 +62,21 @@ export const commentMentionSchema = Schema.Struct({
  * and, when the thread names her, a `guestName`; an author who was erased, or a
  * row the author join missed, has no `user`.
  */
+/**
+ * A file attached to a comment. Its `url` answers only to a caller who may read
+ * the comments of the record; anyone else gets 404.
+ */
+const commentAttachmentSchema = Schema.Struct({
+  id: Schema.String.annotate({ description: 'Attachment identifier' }),
+  name: Schema.String.annotate({ description: 'File name as uploaded' }),
+  type: Schema.String.annotate({ description: 'MIME type of the file' }),
+  size: Schema.Finite.annotate({ description: 'File size in bytes' }),
+  url: Schema.String.annotate({
+    description:
+      'Address the file is downloaded from; 404 to a caller who may not read the comments',
+  }),
+}).annotate({ identifier: 'CommentAttachment' })
+
 export const commentSchema = Schema.Struct({
   id: Schema.String.annotate({ description: 'Comment identifier' }),
   tableId: Schema.String.annotate({
@@ -98,6 +113,24 @@ export const commentSchema = Schema.Struct({
         'People the content mentions with @[user id] markup, resolved to display names. Lists only people who can read the record; any other token is rendered as an unknown-user placeholder.',
     })
   ),
+  postedByApp: optionalField(
+    Schema.Boolean.annotate({
+      description:
+        'True when the app itself wrote the comment (an automation step running as the system, or a seed comment naming no author); the comment is drawn under the app name. userId and guestName are then null.',
+    })
+  ),
+  contentHtml: optionalField(
+    Schema.String.annotate({
+      description:
+        'The content as formatted HTML, rendered by the server from its Markdown (bold, italic, links, lists, line breaks) and sanitised; raw HTML in the content is shown as text, never run.',
+    })
+  ),
+  attachments: optionalField(
+    Schema.Array(commentAttachmentSchema).annotate({
+      description:
+        'Files the author attached to the comment, in the order attached. Deleting the comment removes them.',
+    })
+  ),
 }).annotate({ identifier: 'Comment' })
 
 /**
@@ -128,6 +161,25 @@ export const listCommentsResponseSchema = Schema.Struct({
     })
   ),
 })
+
+/**
+ * Comment count response schema
+ *
+ * GET /api/tables/:tableId/records/:recordId/comments/count
+ *
+ * The record's published comments: approved and not deleted. It is the same
+ * number for every caller who may read the record's comments, whatever she
+ * wrote or moderates, unlike the list's `pagination.total`, which counts what
+ * THIS caller's thread lists (her own comments awaiting review, and every
+ * pending or rejected one for a moderator). A caller who may not read the
+ * record's comments gets 404. Readable in a batch (`POST /api/reads`).
+ */
+export const commentCountResponseSchema = Schema.Struct({
+  count: Schema.Int.annotate({
+    description:
+      "The record's published comments (approved, not deleted): the same number for every caller who may read them",
+  }).pipe(Schema.check(Schema.isGreaterThanOrEqualTo(0))),
+}).annotate({ identifier: 'CommentCount' })
 
 /**
  * Get single comment response schema
@@ -326,6 +378,14 @@ export const MAX_COMMENT_MENTIONS = 50
  */
 export const MAX_COMMENT_TEXT_LENGTH = 10_000
 
+/**
+ * The most files one comment may carry. A comment with files is posted as
+ * `multipart/form-data` (`content`, optional `parentCommentId` and `mentions`,
+ * and `files` repeated); the comment and its files are stored together or not
+ * at all. A post over the limit is refused whole with a 400.
+ */
+export const MAX_COMMENT_ATTACHMENTS = 10
+
 /** Longest identifier (a parent comment, an author, a mentioned user) a comment carries. */
 export const MAX_COMMENT_ID_LENGTH = 128
 
@@ -457,6 +517,7 @@ export const updateCommentRequestSchema = Schema.Struct({
 // ============================================================================
 
 export type Comment = typeof commentSchema.Type
+export type CommentCount = typeof commentCountResponseSchema.Type
 export type RecordHistoryEntry = typeof recordHistoryEntrySchema.Type
 export type CreateCommentRequest = typeof createCommentRequestSchema.Type
 export type UpdateCommentRequest = typeof updateCommentRequestSchema.Type

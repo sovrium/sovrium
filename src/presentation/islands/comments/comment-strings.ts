@@ -23,6 +23,9 @@ export type CommentStrings = Readonly<Record<string, string>>
 /** Provided once at the thread's root; empty (English) without a provider. */
 export const CommentStringsContext = createContext<CommentStrings>({})
 
+/** The app's name, which a comment the app wrote is signed with; empty when the page sent none. */
+export const CommentAppNameContext = createContext<string>('')
+
 /** One thread interface string: the server-resolved text, or the English literal. */
 export function useCommentString(key: string, english: string): string {
   return useContext(CommentStringsContext)[key] ?? english

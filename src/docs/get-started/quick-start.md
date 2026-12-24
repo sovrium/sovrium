@@ -2,52 +2,67 @@
 
 > Scaffold a project with one command, run it on your machine, and watch the page reload when you edit its config.
 
-Build a first app on your machine. You install the binary, scaffold a project with `sovrium init`, run it with `sovrium dev`, then change its config and watch the page reload.
+Use when the person asks: "make me a new app", "start a project from scratch", "run my app on my computer", "show me something working".
 
-## 1. Install Sovrium
+## Operation
 
-On macOS or Linux, one command installs the binary. Windows, Homebrew and Docker are in **Installation**.
+The person's AI runs three commands: install (macOS or Linux; Windows, Homebrew and Docker are in **Installation**), create the project, run it.
 
 ```bash
 curl -fsSL https://sovrium.com/install | sh
-```
-
-## 2. Create a project
-
-`sovrium init` makes the folder and writes a starter project into it.
-
-```bash
 sovrium init my-app
 cd my-app
+sovrium dev
 ```
+
+The home page heading below has no typed operation: no operation ships for this yet, edit the config below.
+
+## Config
+
+`sovrium init` writes `app.yaml` with sign-in by email and password, sign-up closed. Add a page at `/` and save:
+
+```yaml
+name: my-app
+description: A Sovrium application
+auth:
+  strategies:
+    - type: emailAndPassword
+pages:
+  - name: Home
+    path: /
+    components:
+      - { type: text, element: h1, content: Hello from my app }
+```
+
+## What `init` writes
 
 ```text
 my-app/
 ├── app.yaml        # the whole app: start here
-├── CLAUDE.md       # how an AI agent should work on this app
-├── .claude/        # agent skills for editing the config
-├── PRODUCT.md      # what the app is for, read by design agents
-├── DESIGN.md       # its design system, read by design agents
-├── .impeccable/
+├── AGENTS.md       # how an AI works on this app
+├── CLAUDE.md       # imports AGENTS.md
+├── PRODUCT.md      # what the app is for
+├── .mcp.json       # connects an AI tool to sovrium mcp
+├── .agents/skills/ # agent skills for editing the config
+├── .claude/        # the same skills, for Claude Code
 ├── public/         # static files, served at /
 ├── .env.example    # every optional environment variable
 └── .gitignore
 ```
 
-`app.yaml` starts with two lines:
+## Constraints
 
-```yaml
-name: my-app
-description: A Sovrium application
-```
+- `sovrium dev` finds `app.yaml` in the folder, reloads when you save, and opens the app in the browser.
+- Each `sovrium dev` run starts from fresh seed data, so records added during a session are not kept. Real data lives under `sovrium start`.
+- `app.yaml already exists`: `init` never writes over a config. Pick another folder, or add `--force` to overwrite it.
+- Port 3000 busy: Sovrium starts on a free port and prints that address instead. Set `PORT` to choose one; a port you set that is busy stops the start.
+- No browser opened: over SSH, in a container or with `--no-open`, nothing opens. Open the `App` address yourself.
+- `Sovrium refused this configuration`: the next lines name the problem and where it is, such as `at pages[0].components[0]`. The last good version keeps running. Fix the file and save again.
+- Production, TypeScript and templates: **Start a Project in TypeScript or From a Template**.
 
-## 3. Run it
+## Prove it live
 
-`sovrium dev` starts the app for local work. It finds `app.yaml` in the folder, reloads when you save, and opens the app in your browser.
-
-```bash
-sovrium dev
-```
+`sovrium dev` prints:
 
 ```console
   ✓ Mode: development
@@ -57,76 +72,4 @@ sovrium dev
   → App: http://localhost:3000
 ```
 
-You see a welcome page with your app's name. Once the app declares `auth`, a `Sign in` row also prints an account to use.
-
-Each `sovrium dev` run starts from fresh seed data, so records you add during a session are not kept. Real data lives under `sovrium start`.
-
-## 4. Edit the home page
-
-Add a page at `/` to `app.yaml`, then save.
-
-```yaml
-name: my-app
-description: A Sovrium application
-
-pages:
-  - name: Home
-    path: /
-    components:
-      - type: text
-        element: h1
-        content: Hello from my app
-```
-
-The terminal prints `Server reloaded`, and the open page reloads with your heading. Stop the session with Ctrl+C.
-
-:::details When `init` or `dev` stops
-
-- **`app.yaml already exists`.** `init` never writes over a config. Pick another folder, or add `--force` to overwrite it.
-- **Port 3000 is busy.** Sovrium starts on a free port and prints that address instead. Set `PORT` to choose one: a port you set that is busy stops the start.
-- **No browser opened.** Over SSH, in a container or with `--no-open`, nothing opens. Open the `App` address yourself.
-- **`Sovrium refused this configuration`.** The next lines name the problem and where it is, such as `at pages[0].components[0]`. The last good version keeps running. Fix the file and save again.
-
-:::
-
-## Run it in production
-
-`sovrium start` runs the app on its real data, kept in `.sovrium/` between runs. Use it on a server, behind a supervisor or in a container. **Installation** covers managed hosts and Docker, and **The Dev Session** covers everything `sovrium dev` does.
-
-## Write the config in TypeScript
-
-`--typescript` writes `app.ts` instead of `app.yaml`, with `sovrium.d.ts` and `tsconfig.json` beside it. Your editor then completes every property and flags a wrong value.
-
-```bash
-sovrium init my-app --typescript
-```
-
-```typescript
-import type { AppConfig } from 'sovrium'
-
-export default {
-  name: 'my-app',
-  description: 'A Sovrium application',
-} satisfies AppConfig
-```
-
-`sovrium dev` runs it the same way. See **TypeScript Configs**.
-
-## Start from a template
-
-`sovrium templates` lists the bundled templates. Each one is a complete app to adapt, such as a database, a survey or a website.
-
-```bash
-sovrium templates
-sovrium init my-tables --template airtable
-```
-
-Every option of `init`, including GitHub templates and imports from a tool you use today, is in **Project Commands**.
-
-## What next?
-
-- **Installation**: other systems, Docker, managed hosts and the database.
-- **Core Concepts**: the anatomy of a Sovrium app.
-- **Pages Overview**: the component types pages are built from.
-- **Tables Overview**: field types, permissions and indexes.
-- **Theme Overview & Colors**: colours, fonts, spacing and design tokens.
+The browser shows a welcome page with the app's name, and a `Sign in` row prints a development account to use. After the page edit, the terminal prints `Server reloaded` and the open page shows the heading. Stop the session with Ctrl+C.

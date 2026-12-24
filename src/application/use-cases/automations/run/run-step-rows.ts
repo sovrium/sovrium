@@ -8,14 +8,19 @@
 /** The step rows a run's finalisation and its resumed segments store (`run-persistence.ts`). */
 
 import { onDevTimeline } from '@/infrastructure/process/server-boot-instant'
-import { storedNestedOf } from './nested-step-record'
+import { storedAttemptErrorsOf, storedNestedOf } from './nested-step-record'
 import { toApiStepStatus } from './run-status'
 import { stepWindowColumns } from './step-window'
 import type { ExecutedStep } from './types'
 
-/** The steps a path or a loop ran, kept on its own row (`nested-step-record.ts`). */
-const nestedColumn = (step: ExecutedStep): { readonly nested?: unknown } =>
-  step.paths === undefined && step.iterations === undefined ? {} : { nested: storedNestedOf(step) }
+/**
+ * What a step's row keeps of what ran inside it (`nested-step-record.ts`): the
+ * steps a path or a loop ran, and what its attempts show its run's starter.
+ */
+const nestedColumn = (step: ExecutedStep): { readonly nested?: unknown } => {
+  const nested = { ...storedNestedOf(step), ...storedAttemptErrorsOf(step) }
+  return Object.keys(nested).length === 0 ? {} : { nested }
+}
 
 /** The CreateStepInput[] shared by `finaliseRun`'s primary path and its fallback insert. */
 export const buildStepsInput = (

@@ -251,6 +251,19 @@ export const FormDisplaySchema = Schema.Struct({
       defaultNote: 'false',
     })
   ),
+  /**
+   * Which fields carry a mark: the required ones (`*`, explained by a legend)
+   * or the optional ones (the word « Optional » after the label). Two answers,
+   * because the right one depends on the form; no third that marks neither,
+   * which would leave the reader guessing what they may skip.
+   */
+  requiredMark: Schema.optional(
+    Schema.Literals(['asterisk', 'optional']).annotate({
+      description:
+        "Which fields the form marks. `asterisk` puts `*` after each required field's label and explains it in a line at the top. `optional` writes Optional (in the page language) after each optional field's label instead, and draws no `*` and no legend. A required field is announced as required to a screen reader either way.",
+      defaultNote: 'asterisk',
+    })
+  ),
 }).annotate({
   identifier: 'FormDisplay',
   title: 'Form Display',

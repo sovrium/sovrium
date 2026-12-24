@@ -26,8 +26,8 @@ import {
   type CollectionSlugField,
 } from '@/domain/models/app/pages/collection-slug-field-service'
 import { isPublicPage } from '@/domain/models/app/pages/is-public'
-import { filterWithFieldLiterals } from '@/domain/models/app/tables/checkbox-literal-service'
 import { isFieldReadableByCaller } from '@/domain/models/app/tables/field-read-filter-service'
+import { pageReadFilterOf } from '@/domain/models/app/tables/linked-records-filter-service'
 import type { App } from '@/domain/models/app'
 import type { Page } from '@/domain/models/app/pages'
 import type { DataFilter } from '@/domain/models/app/pages/components/data-source'
@@ -206,11 +206,12 @@ export function resolveSitemapCollectionSource(
     table: collection.table,
     slugField,
     updatedAtField: updatedAt?.name,
-    // A literal compared with a checkbox binds a boolean, as on the page itself.
+    // Read as a server-drawn list of the page reads it for a signed-out visitor: a
+    // checkbox literal binds a boolean, a several-valued field compares the values it holds.
     filter:
       collection.filter === undefined
         ? undefined
-        : filterWithFieldLiterals(collection.filter, table.fields),
+        : pageReadFilterOf(collection.filter, { app, tableName: table.name }),
   }
 }
 

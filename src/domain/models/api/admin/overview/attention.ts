@@ -114,6 +114,7 @@
  *  - `linksConfig` / `linksDb`    ← links grouped by source (config-declared vs stored)
  *  - `usersBanned`         ← users whose `banned` flag is set
  *  - `teams`               ← configured teams
+ *  - `<family>Noun`        ← the word after each tile count, inflected for it in the reader's language
  *
  * @see src/domain/models/api/admin/overview/overview.ts (the sibling headline roll-up)
  * @see src/domain/models/api/admin/config/version.ts (`startedAt` — the `since` anchor)
@@ -149,6 +150,20 @@ const attentionCount = (description: string) =>
  * runs still produce one short line.
  */
 const attentionDetail = (description: string) => Schema.String.annotate({ description })
+
+/**
+ * The noun a tile prints after one of its counts, in the caller's console
+ * language and already inflected for that count by the language's own plural
+ * rule. A string the page binds as it binds a figure, because a declarative
+ * page can print a word and cannot choose one. Optional, like the health keys:
+ * the read always sends it, and a client decoding an older body keeps working.
+ */
+const attentionNoun = (count: string, examples: string) =>
+  optionalField(
+    Schema.String.annotate({
+      description: `The noun printed after ${count}, in the caller's console language and inflected for that exact figure by the language's plural rule, e.g. ${examples}. Optional, so a reader written before it keeps decoding.`,
+    })
+  )
 
 /**
  * Names the sources that could not be read, so their zeros are a FALLBACK
@@ -302,7 +317,7 @@ export const adminAttentionResponseSchema = Schema.Struct({
   ),
 
   // ---- Tile sub-lines (STATE; no detail strings — the tiles render the
-  //      figures inline, e.g. "2 s3 · 1 local") ---------------------------
+  //      figures inline, e.g. "1 local · 2 on S3") ------------------------
   tableFields: attentionCount(
     'Declared fields summed across every configured table — the Tables tile sub-line. `0` when no table is configured.'
   ),
@@ -333,6 +348,40 @@ export const adminAttentionResponseSchema = Schema.Struct({
   teams: attentionCount(
     'Configured teams — the Roles / teams tile sub-line. `0` when the app declares no organization.'
   ),
+
+  // ---- Tile nouns: the word after each count, in the reader's language ---
+  tablesNoun: attentionNoun(
+    'the Tables tile count (the declared tables)',
+    '"table", "tables"; "table", "tables" in French'
+  ),
+  fieldsNoun: attentionNoun('`tableFields`', '"field", "fields"; "champ", "champs" in French'),
+  automationsNoun: attentionNoun(
+    'the Automations tile count (the declared automations)',
+    '"automation", "automations"; "automatisation", "automatisations" in French'
+  ),
+  formsNoun: attentionNoun(
+    'the Forms tile count (the declared forms)',
+    '"form", "forms"; "formulaire", "formulaires" in French'
+  ),
+  agentsNoun: attentionNoun('the Agents tile count (the declared agents)', '"agent", "agents"'),
+  bucketsNoun: attentionNoun(
+    'the Buckets tile count (the declared buckets)',
+    '"bucket", "buckets"'
+  ),
+  pagesNoun: attentionNoun(
+    'the Pages tile count (the declared pages)',
+    '"pages" for 0 in English, "page" for 0 in French'
+  ),
+  linksNoun: attentionNoun(
+    'the Links tile count (`linksConfig + linksDb`)',
+    '"link", "links"; "lien", "liens" in French'
+  ),
+  rolesNoun: attentionNoun(
+    'the Roles tile count (`GET /api/admin/roles`.`total`)',
+    '"role", "roles"; "rôle", "rôles" in French'
+  ),
+  teamsNoun: attentionNoun('`teams`', '"team", "teams"; "équipe", "équipes" in French'),
+  bannedNoun: attentionNoun('`usersBanned`', '"banned"; "banni", "bannis" in French'),
 
   // ---- Instance health: the facts `GET /api/admin/instance` names, under
   //      its names and with its values, so the overview's one record can

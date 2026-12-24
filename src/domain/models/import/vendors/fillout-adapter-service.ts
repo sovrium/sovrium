@@ -39,9 +39,9 @@ type Json = Readonly<Record<string, unknown>>
 type Question = CanonicalForm['questions'][number]
 type Response = CanonicalForm['responses'][number]
 
-/** What Fillout's API does not expose about a form, reported once per form. */
+/** What the import cannot read about a Fillout form, reported once per form. */
 const NOT_EXPOSED =
-  "Fillout's API does not expose the form's pages, conditional logic, required answers or calculation formulas: the form is imported as one page with no rules, and each calculation keeps the values Fillout computed. Recreate them by hand."
+  "Fillout's API does not return the form's conditional logic or calculation formulas, and the import reads no pages or required answers from it: the form is imported as one page with no rules, and each calculation keeps the values Fillout computed. Recreate them by hand."
 
 /** The type a scheduling or a payment field is kept as. */
 const EXTRA_TYPES: Readonly<Record<'scheduling' | 'payments', string>> = {

@@ -84,6 +84,8 @@ export interface ListRowInputs {
    * `data-session-current`, from the row's `current`.
    */
   readonly accountSessions?: boolean
+  /** Whether the item opens the page being read, marked `aria-current="page"`. */
+  readonly currentOf?: (record: Record<string, unknown>) => boolean
 }
 
 export interface ItemTemplate {
@@ -250,6 +252,15 @@ const sessionMarker = (
     ? { 'data-session-current': String(record['current']) }
     : {}
 
+/** The item's marks: the session it is, and `aria-current` when it opens the page being read. */
+const itemMarkers = (
+  record: Record<string, unknown>,
+  inputs: ListRowInputs | undefined
+): Readonly<Record<string, string>> => ({
+  ...sessionMarker(record, inputs),
+  ...(inputs?.currentOf?.(record) === true && { 'aria-current': 'page' }),
+})
+
 /** The row's actions — its badge and its metadata — or nothing when it has neither. */
 function renderItemActions(badge: React.ReactNode, meta: React.ReactNode): React.ReactNode {
   if (!badge && !meta) return undefined
@@ -322,7 +333,7 @@ export function renderItemTemplate(
       data-list-item="true"
       tabIndex={inputs?.onItemEvent && !inputs.titleNode ? 0 : undefined}
       className={classes.item}
-      {...sessionMarker(record, inputs)}
+      {...itemMarkers(record, inputs)}
     >
       {image && (
         <div

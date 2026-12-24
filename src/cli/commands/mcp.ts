@@ -68,11 +68,14 @@ import { withFlagsAsync } from '@/cli/runtime/run-command'
 import { messageAsConfigFinding } from '@/domain/kernel/config-parsing/decode-report-format'
 import { formatDiscoveredConfigNotice } from '@/domain/kernel/config-parsing/default-config-files'
 import { parseConfigFileName } from '@/domain/models/process-env/desktop'
-import { parseMcpConfigWrite } from '@/domain/models/process-env/mcp'
+import { configWriteIsOn, writeModeLines } from '@/domain/models/process-env/mcp-write-mode'
 import { printStderr } from '@/infrastructure/logging/cli-output'
 import { readStatusDocument } from '@/infrastructure/server/status-file'
+import { appDatabaseEnv } from './app-prelude-record-counts'
+import { resolveAppName } from './mcp-app-name'
 import { loadConfigGraph } from './mcp-config-graph'
-import { buildConfigWriteOperations } from './mcp-config-write'
+import { refAdmission } from './mcp-config-write-guards'
+import { configWriteSurface } from './mcp-config-write-operations'
 import { DrainingStdioTransport, buildStdioServer } from './mcp-transport'
 import { getCurrentVersion } from './update'
 import type { App } from '@/domain/models/app'
@@ -82,17 +85,6 @@ export interface McpCommandOptions {
   /** `--project <dir>` — the directory to read the config from. */
   readonly projectDir?: string | undefined
 }
-
-/**
- * The namespace tools fall back to when no config could be read.
- *
- * A directory holding no config is not a crash: the handshake and `tools/list`
- * still answer, and the tools report the missing config in their results. They
- * need SOME namespace to be named in, and an AI pointed at the wrong folder is
- * better served by four tools that explain the problem than by a protocol
- * error it has to catch.
- */
-const FALLBACK_APP_NAME = 'sovrium'
 
 // ---------------------------------------------------------------------------
 // Config discovery
@@ -194,6 +186,15 @@ const discoverConfig = async (projectDir: string): Promise<string | undefined> =
 // The disk-backed reads
 // ---------------------------------------------------------------------------
 
+/** What the two reads below load: a `$ref` to a protected location is refused as in a write. */
+const graphOnDisk = async (configPath: string, projectDir: string) =>
+  loadConfigGraph(
+    configPath,
+    undefined,
+    undefined,
+    refAdmission(projectDir, await appDatabaseEnv(projectDir, process.env))
+  )
+
 /**
  * The verdict on the config ON DISK, in `sovrium validate --json` vocabulary.
  *
@@ -202,11 +203,14 @@ const discoverConfig = async (projectDir: string): Promise<string | undefined> =
  * reported clean here either, and two copies of that rule would be free to
  * disagree about which configs are clean.
  */
-const validateOnDisk = async (configPath: string | undefined): Promise<ConfigValidatePayload> => {
+const validateOnDisk = async ({
+  configPath,
+  projectDir,
+}: Readonly<SessionShape>): Promise<ConfigValidatePayload> => {
   if (configPath === undefined) return missingConfigVerdict()
   const { decodeAppConfigObject } = await import('@/application/use-cases/config/decode-app-config')
   const { runPostDecodeChecks } = await import('./validate-post-decode-checks')
-  const graph = await loadConfigGraph(configPath)
+  const graph = await graphOnDisk(configPath, projectDir)
   const decoded = decodeAppConfigObject(graph.parsed, { refSources: graph.refSources })
   if (!decoded.valid) return { valid: false, findings: decoded.findings, notices: [] }
   const postDecode = await runPostDecodeChecks(decoded, graph.refSources)
@@ -241,11 +245,14 @@ const missingConfigVerdict = (): ConfigValidatePayload => ({
  * `automations[]` carry the same shape encoded as decoded — so the redaction
  * A8 makes a CONDITION of this surface covers the same paths either way.
  */
-const readOnDisk = async (configPath: string | undefined): Promise<ConfigReadPayload> => {
+const readOnDisk = async ({
+  configPath,
+  projectDir,
+}: Readonly<SessionShape>): Promise<ConfigReadPayload> => {
   if (configPath === undefined) return { config: undefined, files: [], configHash: '' }
   const { redactAppConfigForReflection } =
     await import('@/application/use-cases/admin/config/redact-app-config')
-  const graph = await loadConfigGraph(configPath)
+  const graph = await graphOnDisk(configPath, projectDir)
   return {
     config: redactAppConfigForReflection(
       graph.parsed as App, // the authored config on disk: App-shaped, not decoded
@@ -253,26 +260,6 @@ const readOnDisk = async (configPath: string | undefined): Promise<ConfigReadPay
     ),
     files: graph.files,
     configHash: graph.configHash,
-  }
-}
-
-/** The app name the four tools are namespaced under, read once at startup. */
-const resolveAppName = async (configPath: string | undefined): Promise<string> => {
-  if (configPath === undefined) return FALLBACK_APP_NAME
-  try {
-    const { decodeAppConfigObject } =
-      await import('@/application/use-cases/config/decode-app-config')
-    const graph = await loadConfigGraph(configPath)
-    const decoded = decodeAppConfigObject(graph.parsed, { refSources: graph.refSources })
-    if (decoded.valid) return decoded.app.name
-    // An invalid config still has a name on the wire in almost every case —
-    // the tools have to be namespaced under SOMETHING, and the name the author
-    // typed is the one their client already has configured.
-    const named = (graph.parsed as { readonly name?: unknown } | undefined)?.name
-    return typeof named === 'string' && named.length > 0 ? named : FALLBACK_APP_NAME
-  } catch (error) {
-    printStderr(`[mcp] could not read the config: ${String(error)}`)
-    return FALLBACK_APP_NAME
   }
 }
 
@@ -295,17 +282,15 @@ interface SessionShape {
 
 const buildProvider = (session: Readonly<SessionShape>): ConfigToolsProvider => ({
   appName: session.appName,
-  readConfig: async () => readOnDisk(session.configPath),
-  validateConfig: async () => validateOnDisk(session.configPath),
+  readConfig: async () => readOnDisk(session),
+  validateConfig: async () => validateOnDisk(session),
   readStatus: readStatusOrNotRunning,
   ...(session.writeEnabled && session.configPath !== undefined
-    ? {
-        write: buildConfigWriteOperations({
-          appName: session.appName,
-          projectDir: session.projectDir,
-          configPath: session.configPath,
-        }),
-      }
+    ? configWriteSurface({
+        appName: session.appName,
+        projectDir: session.projectDir,
+        configPath: session.configPath,
+      })
     : {}),
 })
 
@@ -329,7 +314,7 @@ const buildProvider = (session: Readonly<SessionShape>): ConfigToolsProvider => 
  * instance runs should not be a surprise to whoever reads the session log.
  */
 const resolveWriteGate = (declared: boolean, configPath: string | undefined): boolean => {
-  if (!parseMcpConfigWrite(process.env)) return false
+  if (!configWriteIsOn(process.env['MCP_CONFIG_WRITE'])) return false
   if (!declared) {
     printStderr(
       '[mcp] MCP_CONFIG_WRITE is set, but no project directory was named. The write tools ' +
@@ -345,7 +330,7 @@ const resolveWriteGate = (declared: boolean, configPath: string | undefined): bo
     )
     return false
   }
-  printStderr('[mcp] config write tools ENABLED (MCP_CONFIG_WRITE=1).')
+  writeModeLines(process.env['MCP_CONFIG_WRITE']).forEach((line) => printStderr(line))
   return true
 }
 
@@ -365,7 +350,7 @@ export const handleMcpCommand = async (options: McpCommandOptions = {}): Promise
   const projectDir = resolveProjectDir(options.projectDir)
   anchorProjectDir(projectDir)
   const configPath = await discoverConfig(projectDir)
-  const appName = await resolveAppName(configPath)
+  const appName = await resolveAppName(configPath, projectDir)
   const version = await getCurrentVersion()
   const provider = buildProvider({
     appName,
@@ -387,9 +372,15 @@ export const handleMcpCommand = async (options: McpCommandOptions = {}): Promise
 }
 
 /** The flags `sovrium mcp` reads. */
-export const mcpFlags = defineFlags({ project: flag.value('--project') })
+export const mcpFlags = defineFlags({
+  project: flag.value('--project'),
+  apps: flag.value('--apps'),
+  app: flag.value('--app'),
+})
 
-/** `sovrium mcp`, as the dispatcher runs it. */
-export const mcpCommand = withFlagsAsync(mcpFlags, ({ flags }) =>
-  handleMcpCommand({ projectDir: flags.project })
-)
+/** `sovrium mcp`: `--apps` serves every listed app, `--app <id>` beside it one app's window. */
+export const mcpCommand = withFlagsAsync(mcpFlags, async ({ flags: { apps, app, project } }) => {
+  if (apps === undefined && app === undefined) return handleMcpCommand({ projectDir: project })
+  const { handleMcpAppsCommand } = await import('./mcp-apps')
+  return handleMcpAppsCommand({ listPath: apps, appId: app, projectDir: project })
+})

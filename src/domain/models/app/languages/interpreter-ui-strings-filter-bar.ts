@@ -41,7 +41,26 @@ export const FILTER_BAR_UI_STRINGS: Readonly<Record<string, Readonly<Record<stri
   'filterBar.range': { en: '{from} and {to}', fr: '{from} et {to}' },
   'filterBar.from': { en: 'From', fr: 'De' },
   'filterBar.to': { en: 'To', fr: 'À' },
-  /** The builder's commit, and its value control's name; `{field}` is the field's label. */
+  /** No longer drawn (a complete row applies at once); kept so an author's rename stays valid. */
   'filterBar.apply': { en: 'Apply', fr: 'Appliquer' },
+  /** A row's value control; `{field}` is the field's label. */
   'filterBar.value': { en: '{field} value', fr: 'Valeur de {field}' },
+  /** A row of the rows panel, `{n}` counting from 1, and its controls. */
+  'filterBar.condition': { en: 'Condition {n}', fr: 'Condition {n}' },
+  'filterBar.field': { en: 'Field', fr: 'Champ' },
+  'filterBar.operator': { en: 'Operator', fr: 'Opérateur' },
+  'filterBar.removeCondition': { en: 'Remove condition', fr: 'Retirer la condition' },
+  /** The « and / or » choice on the second row, and the word itself. */
+  'filterBar.combine': { en: 'Combine conditions', fr: 'Combiner les conditions' },
+  'filterBar.and': { en: 'and', fr: 'et' },
+  'filterBar.or': { en: 'or', fr: 'ou' },
+  'filterBar.addCondition': { en: 'Add a condition', fr: 'Ajouter une condition' },
+  'filterBar.reset': { en: 'Reset filters', fr: 'Réinitialiser les filtres' },
+  /** The polite status line after each change; `{count}` is the number of conditions applied. */
+  'filterBar.applied.none': { en: 'No condition applied', fr: 'Aucune condition appliquée' },
+  'filterBar.applied.one': { en: '1 condition applied', fr: '1 condition appliquée' },
+  'filterBar.applied.other': {
+    en: '{count} conditions applied',
+    fr: '{count} conditions appliquées',
+  },
 }

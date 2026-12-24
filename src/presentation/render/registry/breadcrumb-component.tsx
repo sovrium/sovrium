@@ -8,131 +8,30 @@
 import { Fragment, type ReactElement, type ReactNode } from 'react'
 import { resolveInterpreterString } from '@/domain/models/app/languages/translation-resolver'
 import {
-  BREADCRUMB_ELLIPSIS_CLASSES,
-  BREADCRUMB_ELLIPSIS_TRIGGER_CLASSES,
+  BREADCRUMB_CLASSES,
+  BREADCRUMB_CURRENT_ITEM_CLASSES,
   BREADCRUMB_ITEM_CLASSES,
   BREADCRUMB_LINK_CLASSES,
   BREADCRUMB_LIST_CLASSES,
   BREADCRUMB_PAGE_CLASSES,
+  BREADCRUMB_PHONE_HIDDEN_CLASSES,
+  BREADCRUMB_PHONE_ONLY_CLASSES,
   BREADCRUMB_SEPARATOR_CLASSES,
 } from '../../design/breadcrumb-default-classes'
+import { resolveClasses } from '../../design/resolve-classes'
 import { renderIcon } from '../elements/icon-renderer'
 import { readerZoneSegmentsText } from '../elements/reader-zone-time'
 import { resolveChildTranslation } from '../i18n/translation-handler'
 import { omitInternalMarkers } from '../props/internal-marker-props'
-import { buildDropdownMenuProps } from './island-overlay-props-builders'
+import {
+  collapseTrail,
+  renderCollapsedCrumbs,
+  type CollapsedCrumbs,
+  type CollapsedTrail,
+  type CollapsibleCrumb,
+} from './breadcrumb-collapse'
 import type { Languages } from '@/domain/models/app/languages'
 import type { Component } from '@/domain/models/app/pages/components'
-
-/** One crumb, as the breadcrumb renderer reads it. */
-export interface CollapsibleCrumb {
-  readonly label: string
-  readonly href?: string
-  readonly icon?: string
-}
-
-/** A trail with its middle collapsed: the crumbs drawn, and those the ellipsis stands for. */
-export interface CollapsedTrail {
-  readonly head: readonly CollapsibleCrumb[]
-  readonly hidden: readonly CollapsibleCrumb[]
-  readonly tail: readonly CollapsibleCrumb[]
-}
-
-/**
- * Keep the first crumb and the last `maxItems - 1`, collapsing the middle
- * ones: shadcn/ui's collapsed breadcrumb. A trail no longer than `maxItems`
- * keeps every crumb.
- */
-export function collapseTrail(
-  items: readonly CollapsibleCrumb[],
-  maxItems: number | undefined
-): CollapsedTrail {
-  if (maxItems === undefined || items.length <= maxItems) {
-    return { head: items, hidden: [], tail: [] }
-  }
-  const kept = maxItems - 1
-  return {
-    head: items.slice(0, 1),
-    hidden: items.slice(1, items.length - kept),
-    tail: items.slice(items.length - kept),
-  }
-}
-
-/** The ellipsis glyph, with its name for a screen reader. */
-const ellipsisContent = (label: string): readonly ReactElement[] => [
-  <span
-    key="glyph"
-    aria-hidden="true"
-  >
-    {renderIcon({ name: 'ellipsis', size: 16, 'aria-hidden': 'true' }, [])}
-  </span>,
-  <span
-    key="name"
-    className="sr-only"
-  >
-    {label}
-  </span>,
-]
-
-/**
- * What stands for the collapsed crumbs: an ellipsis that names them, or, with
- * `collapse: menu`, a button opening a menu of them, each going where its
- * crumb goes.
- */
-export function renderCollapsedCrumbs(
-  hidden: readonly CollapsibleCrumb[],
-  collapse: 'ellipsis' | 'menu' | undefined,
-  ctx: { readonly currentLang?: string; readonly languages?: Languages; readonly label: string }
-): ReactElement {
-  if (collapse !== 'menu') {
-    return (
-      <span
-        data-slot="breadcrumb-ellipsis"
-        className={BREADCRUMB_ELLIPSIS_CLASSES}
-      >
-        {ellipsisContent(ctx.label)}
-      </span>
-    )
-  }
-  const menu: Component = {
-    type: 'dropdown-menu',
-    triggerLabel: ctx.label,
-    menuItems: hidden.map((crumb) => ({
-      label: crumb.label,
-      ...(crumb.href === undefined ? {} : { action: { type: 'navigate', path: crumb.href } }),
-    })),
-  }
-  const glyph = (
-    <span
-      key="glyph"
-      aria-hidden="true"
-      className="flex"
-    >
-      {renderIcon({ name: 'ellipsis', size: 16, 'aria-hidden': 'true' }, [])}
-    </span>
-  )
-  const props = buildDropdownMenuProps({}, {}, menu, {
-    currentLang: ctx.currentLang,
-    languages: ctx.languages,
-    renderedChildren: [glyph],
-  })
-  return (
-    <div
-      data-island="dropdown-menu"
-      data-island-props={JSON.stringify(props)}
-      className="flex"
-    >
-      <button
-        type="button"
-        disabled
-        aria-label={ctx.label}
-        className={BREADCRUMB_ELLIPSIS_TRIGGER_CLASSES}
-      >
-        {glyph}
-      </button>
-    </div>
-  )
-}
 
 interface BreadcrumbItem {
   readonly label: string
@@ -189,11 +88,14 @@ function renderBreadcrumbEntry(
     isCurrent ? current.readerZone : undefined
   )
   if (isCurrent) {
+    // Its full name stays in reach when a phone's one line ends it in an ellipsis.
+    const name = resolveChildTranslation(item.label, currentLang, languages)
     return (
       <span
         data-slot="breadcrumb-page"
         aria-current="page"
         className={BREADCRUMB_PAGE_CLASSES}
+        {...(typeof name === 'string' && { title: name })}
       >
         {labelContent}
       </span>
@@ -212,12 +114,14 @@ function renderBreadcrumbEntry(
 }
 
 /** The separator between two crumbs: presentation only, hidden from assistive technology. */
-const breadcrumbSeparator = (separator: string): ReactElement => (
+const breadcrumbSeparator = (separator: string, phone = ''): ReactElement => (
   <li
     data-slot="breadcrumb-separator"
     role="presentation"
     aria-hidden="true"
-    className={BREADCRUMB_SEPARATOR_CLASSES}
+    className={
+      phone === '' ? BREADCRUMB_SEPARATOR_CLASSES : `${BREADCRUMB_SEPARATOR_CLASSES} ${phone}`
+    }
   >
     {separator}
   </li>
@@ -232,36 +136,64 @@ const crumbRenderer =
       readonly currentLang: string | undefined
       readonly languages: Languages | undefined
       readonly readerZone?: unknown
+      /** Below 768px, a trail of more than three crumbs keeps its first and its last. */
+      readonly phoneCollapses?: boolean
     }
   ) =>
   (item: BreadcrumbItem, index: number): ReactElement => {
     const { currentLang, languages, readerZone } = context
     const isCurrent = index === lastIndex
+    const phone = context.phoneCollapses === true && index > 0 && !isCurrent
+    const itemClasses = isCurrent ? BREADCRUMB_CURRENT_ITEM_CLASSES : BREADCRUMB_ITEM_CLASSES
     return (
       <Fragment key={`${index}-${item.label}`}>
         <li
           data-slot="breadcrumb-item"
-          className={BREADCRUMB_ITEM_CLASSES}
+          className={phone ? `${itemClasses} ${BREADCRUMB_PHONE_HIDDEN_CLASSES}` : itemClasses}
         >
           {renderBreadcrumbEntry(item, { isCurrent, readerZone }, currentLang, languages)}
         </li>
-        {!isCurrent && breadcrumbSeparator(separator)}
+        {!isCurrent && breadcrumbSeparator(separator, phone ? BREADCRUMB_PHONE_HIDDEN_CLASSES : '')}
       </Fragment>
     )
   }
 
 /** The crumb standing for the collapsed ones, and the separator after it. */
-const collapsedCrumb = (content: ReactElement, separator: string): ReactElement => (
+const collapsedCrumb = (content: ReactElement, separator: string, phone = ''): ReactElement => (
   <Fragment key="collapsed">
     <li
       data-slot="breadcrumb-item"
-      className={BREADCRUMB_ITEM_CLASSES}
+      className={phone === '' ? BREADCRUMB_ITEM_CLASSES : `${BREADCRUMB_ITEM_CLASSES} ${phone}`}
     >
       {content}
     </li>
-    {breadcrumbSeparator(separator)}
+    {breadcrumbSeparator(separator, phone)}
   </Fragment>
 )
+
+/** Below 768px a trail of more than this many crumbs keeps its first, one ellipsis and its last. */
+const PHONE_CRUMBS = 3
+
+/**
+ * What stands for the collapsed crumbs: the `maxItems` ellipsis, at every
+ * width, which on a phone also stands for the drawn crumbs a phone hides;
+ * else, on a trail a phone collapses, an ellipsis drawn below 768px only, for
+ * the crumbs between the first and the current page.
+ */
+function collapsedEntry(
+  trail: CollapsedTrail,
+  phone: { readonly drawn: readonly CollapsibleCrumb[]; readonly collapses: boolean },
+  render: (crumbs: CollapsedCrumbs) => ReactElement,
+  separator: string
+): ReactElement | undefined {
+  const phoneHidden = phone.collapses ? phone.drawn.slice(1, -1) : []
+  if (trail.hidden.length > 0) {
+    return collapsedCrumb(render({ hidden: trail.hidden, phoneOnly: phoneHidden }), separator)
+  }
+  if (!phone.collapses) return undefined
+  const crumbs = { hidden: phoneHidden, phoneOnly: [] }
+  return collapsedCrumb(render(crumbs), separator, BREADCRUMB_PHONE_ONLY_CLASSES)
+}
 
 /**
  * An enumerated trail's crumbs, ended by its `currentLabel` as the current
@@ -332,32 +264,32 @@ export function renderBreadcrumb({
     resolveInterpreterString('breadcrumb.label', currentLang, languages)
   const trail = collapseTrail(items, comp?.maxItems)
   const drawn = [...trail.head, ...trail.tail]
-  const context = { currentLang, languages, readerZone: currentLabelReaderZoneOf(component) }
+  const phoneCollapses = items.length > PHONE_CRUMBS
+  const zone = currentLabelReaderZoneOf(component)
+  const context = { currentLang, languages, readerZone: zone, phoneCollapses }
   const crumb = crumbRenderer(drawn.length - 1, separator, context)
+  const label = resolveInterpreterString('breadcrumb.more', currentLang, languages)
+  const collapsed = collapsedEntry(
+    trail,
+    { drawn, collapses: phoneCollapses },
+    (crumbs) => renderCollapsedCrumbs(crumbs, comp?.collapse, { currentLang, languages, label }),
+    separator
+  )
   return (
     <nav
       {...rest}
       data-slot="breadcrumb"
       aria-label={ariaLabel}
-      className={className}
+      className={resolveClasses(BREADCRUMB_CLASSES, undefined, className)}
       data-testid={dataTestId as string | undefined}
     >
       <ol
         data-slot="breadcrumb-list"
         className={BREADCRUMB_LIST_CLASSES}
       >
-        {trail.head.map(crumb)}
-        {trail.hidden.length === 0
-          ? undefined
-          : collapsedCrumb(
-              renderCollapsedCrumbs(trail.hidden, comp?.collapse, {
-                currentLang,
-                languages,
-                label: resolveInterpreterString('breadcrumb.more', currentLang, languages),
-              }),
-              separator
-            )}
-        {trail.tail.map((item, index) => crumb(item, trail.head.length + index))}
+        {drawn.slice(0, 1).map(crumb)}
+        {collapsed}
+        {drawn.slice(1).map((item, index) => crumb(item, index + 1))}
       </ol>
     </nav>
   )

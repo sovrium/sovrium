@@ -128,11 +128,21 @@ export const computeBuildStamp = (
 const memo: { stamp?: string } = {}
 
 /**
+ * The stamp a compiled binary carries from its build, or `undefined` on a run
+ * from source. Never spawns anything: a path that must not wait on `git` (the
+ * startup release check) reads this rather than {@link getBuildStamp}.
+ */
+export const compiledBuildStamp = (): string | undefined =>
+  typeof __SOVRIUM_BUILD_STAMP__ === 'undefined' ? undefined : __SOVRIUM_BUILD_STAMP__
+
+/**
  * The running Sovrium's build stamp. A compiled binary carries it from its
- * build; a run from source computes it from the checkout it runs in, once.
+ * build; a run from source computes it from the checkout it runs in, once,
+ * by asking `git` (synchronously).
  */
 export const getBuildStamp = (): string => {
-  if (typeof __SOVRIUM_BUILD_STAMP__ !== 'undefined') return __SOVRIUM_BUILD_STAMP__
+  const compiled = compiledBuildStamp()
+  if (compiled !== undefined) return compiled
   // A process-lifetime memo: the checkout does not change under a running CLI.
   memo.stamp ??= computeBuildStamp(getSovriumVersionSync(), SOVRIUM_PACKAGE_ROOT, process.env)
   return memo.stamp

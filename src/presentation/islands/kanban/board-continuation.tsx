@@ -32,3 +32,27 @@ export function BoardContinuation({
     />
   )
 }
+
+/**
+ * The line a board grouped by a field with open values draws past the
+ * engine's column bound: how many columns it draws, of the number of values
+ * the server counted ("Showing 50 of 312 columns"). Nothing within the bound.
+ */
+export function BoardColumnsLine({
+  shown,
+  total,
+  words,
+}: {
+  readonly shown: number | undefined
+  readonly total: number | undefined
+  readonly words?: Readonly<Record<string, string>> | undefined
+}): ReactElement | undefined {
+  if (shown === undefined || total === undefined || total <= shown) return undefined
+  return (
+    <p className="text-muted-foreground px-1 py-2 text-sm">
+      {(words?.['kanban.columnsShown'] ?? 'Showing {shown} of {total} columns')
+        .replace('{shown}', shown.toLocaleString())
+        .replace('{total}', total.toLocaleString())}
+    </p>
+  )
+}

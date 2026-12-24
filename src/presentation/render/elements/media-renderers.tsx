@@ -6,9 +6,11 @@
  */
 
 import { type ReactElement, useContext } from 'react'
+import { videoEmbedUrlOf } from '@/domain/models/app/pages/components/component-types/content/video-embed-service'
 import { resolveClasses } from '@/presentation/design/resolve-classes'
 import { omitInternalMarkers } from '../props/internal-marker-props'
 import { ImagePriorityContext, type ImagePriorityClaim } from './image-priority'
+import { renderDrawnMediaPlayer, type DrawnMediaPlayer } from './media-player-renderer'
 import type { ElementProps } from './html-element-renderer'
 import type { SvgDrawing } from '@/domain/kernel/sanitize/html-sanitization'
 
@@ -218,25 +220,13 @@ function withStartFragment(src: string | undefined, start: number | undefined): 
 }
 
 /**
- * Detects a YouTube/Vimeo URL and returns its embed URL, or undefined for a
- * direct video file. YouTube `watch?v=` and `youtu.be/` and Vimeo `vimeo.com/`
- * URLs auto-convert to an iframe embed. A `start` second rides in each
- * provider's own address: YouTube's `start=` query, Vimeo's `#t=<n>s`.
+ * Whether Sovrium draws its own player for a media element: it asks for
+ * `controls`, and it is not a YouTube or Vimeo address, which keeps its own.
  */
-function toEmbedUrl(src: string | undefined, start: number | undefined): string | undefined {
-  if (!src) return undefined
-  const whole = start === undefined ? undefined : Math.floor(start)
-  const youtube = src.match(/youtube\.com\/watch\?v=([\w-]+)/) ?? src.match(/youtu\.be\/([\w-]+)/)
-  if (youtube) {
-    const query = whole === undefined ? '' : `?start=${whole}`
-    return `https://www.youtube.com/embed/${youtube[1]}${query}`
-  }
-  const vimeo = src.match(/vimeo\.com\/(\d+)/)
-  if (vimeo) {
-    const fragment = whole === undefined ? '' : `#t=${whole}s`
-    return `https://player.vimeo.com/video/${vimeo[1]}${fragment}`
-  }
-  return undefined
+export function drawsMediaPlayer(props: Readonly<Record<string, unknown>> | undefined): boolean {
+  if (props?.['controls'] !== true) return false
+  const { src } = props
+  return typeof src !== 'string' || videoEmbedUrlOf(src, undefined) === undefined
 }
 
 /**
@@ -252,7 +242,8 @@ function toEmbedUrl(src: string | undefined, start: number | undefined): string 
  */
 export function renderVideo(
   props: ElementProps,
-  children: readonly React.ReactNode[]
+  children: readonly React.ReactNode[],
+  player?: DrawnMediaPlayer
 ): ReactElement {
   const {
     autoplay,
@@ -273,7 +264,7 @@ export function renderVideo(
   }
   const startAt = startSecond(start)
 
-  const embedUrl = toEmbedUrl(src, startAt)
+  const embedUrl = videoEmbedUrlOf(src, startAt)
   if (embedUrl) {
     return (
       <iframe
@@ -298,17 +289,19 @@ export function renderVideo(
     />
   ))
 
-  return (
+  // A drawn player starts the element itself, unless the reader asks for reduced motion.
+  const video = (
     <video
       {...rest}
       src={withStartFragment(src, startAt)}
-      autoPlay={autoplay}
+      autoPlay={player === undefined ? autoplay : undefined}
       data-slot="video"
     >
       {trackChildren}
       {children}
     </video>
   )
+  return player === undefined ? video : renderDrawnMediaPlayer('video', player, video)
 }
 
 /**
@@ -317,22 +310,26 @@ export function renderVideo(
  */
 export function renderAudio(
   props: ElementProps,
-  children: readonly React.ReactNode[]
+  children: readonly React.ReactNode[],
+  player?: DrawnMediaPlayer
 ): ReactElement {
-  const { start, src, ...rest } = omitInternalMarkers(props) as {
+  const { start, src, autoplay, ...rest } = omitInternalMarkers(props) as {
     start?: unknown
     src?: string
+    autoplay?: unknown
     [key: string]: unknown
   }
-  return (
+  const audio = (
     <audio
       {...rest}
+      {...(player === undefined && autoplay !== undefined && { autoplay })}
       {...(src !== undefined && { src: withStartFragment(src, startSecond(start)) })}
-      data-slot="audio"
+      data-slot={player === undefined ? 'audio' : 'audio-media'}
     >
       {children}
     </audio>
   )
+  return player === undefined ? audio : renderDrawnMediaPlayer('audio', player, audio)
 }
 
 /**

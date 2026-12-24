@@ -67,6 +67,19 @@ export const activityForgetStatement = (
 }
 
 /**
+ * The statement clearing the arguments and answers of the MCP tool calls listed
+ * against a record of the table `tableName` names (`system.ai_tool_call_records`);
+ * the call stays, naming its tool, caller and time.
+ */
+export const ledgerForgetStatement = (
+  dialect: DatabaseDialect,
+  tableName: string
+): BoundStatement => ({
+  sql: `UPDATE ${qualifiedSystemTable(dialect, 'ai_tool_calls')} SET input = NULL, output = NULL WHERE (input IS NOT NULL OR output IS NOT NULL) AND id IN (SELECT call_id FROM ${qualifiedSystemTable(dialect, 'ai_tool_call_records')} WHERE table_name = $1)`,
+  params: [tableName],
+})
+
+/**
  * The logged table names whose records a drop removes: a name the config no
  * longer declares whose database relation (`<name>`, or `<name>_base` behind a
  * view-backed table) is among the dropped ones.
@@ -95,7 +108,11 @@ export const carryActivityThroughRenames = (
     { discard: true }
   )
 
-/** Step 4, before the drops: the dropped tables' entries lose their values. */
+/**
+ * Step 4, before the drops: the dropped tables' entries lose their values, and
+ * so do the MCP tool calls listed against their records (their list rows then
+ * go with the table, `table-name-carriers.ts`).
+ */
 export const forgetDroppedTablesActivity = (
   tx: TransactionLike,
   tables: readonly Table[],
@@ -104,19 +121,24 @@ export const forgetDroppedTablesActivity = (
   Effect.gen(function* () {
     const dropped = obsolete.filter((entry) => !entry.engineManaged).map((entry) => entry.table)
     if (dropped.length === 0) return
-    const rows = yield* executeSQL(
+    const rows = (yield* executeSQL(
       tx,
-      `SELECT DISTINCT table_name FROM ${qualifiedSystemTable(tx.dialect, 'activity_logs')}`
-    )
-    const logged = (rows as readonly { readonly table_name: unknown }[]).map((row) =>
-      String(row.table_name)
-    )
+      `SELECT DISTINCT 'activity' AS source, table_name FROM ${qualifiedSystemTable(tx.dialect, 'activity_logs')}
+       UNION SELECT DISTINCT 'trail' AS source, table_name FROM ${qualifiedSystemTable(tx.dialect, 'ai_tool_call_records')}`
+    )) as readonly { readonly source: unknown; readonly table_name: unknown }[]
+    const namesIn = (source: string) =>
+      droppedLoggedNames(
+        rows.filter((row) => row.source === source).map((row) => String(row.table_name)),
+        dropped,
+        tables
+      )
+    const statements = [
+      ...namesIn('activity').map((name) => activityForgetStatement(tx.dialect, name)),
+      ...namesIn('trail').map((name) => ledgerForgetStatement(tx.dialect, name)),
+    ]
     yield* Effect.forEach(
-      droppedLoggedNames(logged, dropped, tables),
-      (name) => {
-        const statement = activityForgetStatement(tx.dialect, name)
-        return executeSQL(tx, statement.sql, statement.params)
-      },
+      statements,
+      (statement) => executeSQL(tx, statement.sql, statement.params),
       { discard: true }
     )
   })

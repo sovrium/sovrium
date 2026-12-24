@@ -17,6 +17,14 @@ export const toastFields = {
   ...coreFields,
   ...contentFields,
   ...i18nFields,
+  /** A first line, in an element of its own, read before the message. */
+  title: Schema.optional(
+    Schema.String.annotate({
+      description:
+        "A first line drawn in an element of its own before the toast's `content`, and read first, such as « Sent. ». A $t: key is translated into the page language.",
+      examples: ['Sent.', '$t:toast.sent'],
+    })
+  ),
   /** The toast's tone, as an action's toast `variant`. */
   toastVariant: Schema.optional(ToastVariantSchema),
   /** How long the toast stays, in milliseconds; it stays until dismissed when omitted. */

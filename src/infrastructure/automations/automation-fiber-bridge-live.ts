@@ -41,6 +41,7 @@ export const AutomationFiberBridgeLive = Layer.succeed(
   AutomationFiberBridge.of({
     promiseRunner: runOnAutomationServices,
     // A background run goes on past its request's answer, whatever answered it.
-    trackBackground: (program) => trackBackgroundRun(pastTheAnswer(program)),
+    trackBackground: (kind, program, awaited) =>
+      trackBackgroundRun(kind, pastTheAnswer(program), awaited),
   })
 )

@@ -9,6 +9,7 @@ import { mapStringsDeep } from '@/domain/kernel/config-parsing/map-strings-deep'
 import { hydratedFieldIdOf } from './hydrated-field-reference'
 import type { TemplateRenderer } from '@/application/ports/services/template-engine'
 import type { RunChainRoot } from '@/domain/models/app/automations/run-chain-root-service'
+import type { FolderTriggerFile } from '@/domain/models/app/automations/trigger/folder-trigger-service'
 
 /**
  * Trigger data accessible to a running automation through `{{trigger.data.X}}`
@@ -78,6 +79,12 @@ export interface TriggerData {
    * distinguish an operator-initiated run from a scheduled fire.
    */
   readonly invokedOnDemand?: boolean
+  /**
+   * The file a `folder` trigger started the run for, at
+   * `{{trigger.data.file.<field>}}`: its folder, path, name, extension, size
+   * and modification time. Run data a stranger may name ([internal ref] D6).
+   */
+  readonly file?: FolderTriggerFile
   /**
    * Single record payload emitted by record-event triggers (create / update
    * / delete). Surfaces as `{{trigger.data.record.<field>}}` so action props

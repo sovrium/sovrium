@@ -44,6 +44,11 @@ export const FORM_MESSAGE_UI_STRINGS: Readonly<Record<string, Readonly<Record<st
     en: '{label} must be at most {max} characters long',
     fr: 'Le champ {label} doit contenir au plus {max} caractères',
   },
+  /** A text shorter than its field's `minLength`, refused before the form is sent. */
+  'form.tooShortNamed': {
+    en: '{label} must be at least {min} characters',
+    fr: 'Le champ {label} doit contenir au moins {min} caractères',
+  },
   /** A number field holding something that is not a number. */
   'form.invalidNumberNamed': {
     en: '{label} must be a number',

@@ -86,6 +86,38 @@ export const layerOverDatabase = <I, S extends object>(
     })
   )
 
+/** {@link MembersOverDatabase}, each member also handed the service `W` its layer reads. */
+export type MembersOverDatabaseWith<Service, W> = {
+  readonly [K in keyof Context.Service.Shape<Service>]: (
+    db: PortableDb,
+    dialect: Dialect,
+    other: W
+  ) => Context.Service.Shape<Service>[K]
+}
+
+/**
+ * {@link layerOverDatabase} for a service whose members also read one other
+ * service of the composition (`other`), resolved once when the layer is built.
+ */
+export const layerOverDatabaseWith = <I, S extends object, OI, O>(
+  service: Context.Key<I, S>,
+  other: Context.Key<OI, O>,
+  members: { readonly [K in keyof S]: (db: PortableDb, dialect: Dialect, other: O) => S[K] }
+): Layer.Layer<I, never, Database | OI> =>
+  Layer.effect(
+    service,
+    Effect.gen(function* () {
+      const { client, dialect } = yield* Database
+      const resolved = yield* other
+      const keys = Object.keys(members).filter(
+        (key): key is Extract<keyof S, string> => key in members
+      )
+      return Object.fromEntries(
+        keys.map((key) => [key, members[key](client, dialect, resolved)])
+      ) as S
+    })
+  )
+
 /**
  * The `Database` layer a server's runtime provides, once: acquiring it takes
  * ownership of the client and resolves the dialect; releasing it, when the

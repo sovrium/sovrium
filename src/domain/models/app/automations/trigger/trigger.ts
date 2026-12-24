@@ -13,6 +13,7 @@ import { CommentTriggerSchema } from './comment'
 import { ConfigAppliedTriggerSchema } from './config-applied'
 import { CronTriggerSchema } from './cron'
 import { EmailTriggerSchema } from './email'
+import { FolderTriggerSchema } from './folder'
 import { FormTriggerSchema } from './form'
 import { ManualTriggerSchema } from './manual'
 import { RecordTriggerSchema } from './record'
@@ -35,12 +36,13 @@ export const TriggerSchema = Schema.Union([
   SignatureTriggerSchema,
   ConfigAppliedTriggerSchema,
   EmailTriggerSchema,
+  FolderTriggerSchema,
 ]).pipe(
   Schema.annotate({
     identifier: 'Trigger',
     title: 'Automation Trigger',
     description:
-      'Event that starts an automation: webhook, cron, record change, auth event, form submission, manual trigger, automation call, automation failure, comment creation, a signing request event, a newly applied configuration, or a received email',
+      'Event that starts an automation: webhook, cron, record change, auth event, form submission, manual trigger, automation call, automation failure, comment creation, a signing request event, a newly applied configuration, a received email, or a file arriving in a granted folder of the computer',
   })
 )
 

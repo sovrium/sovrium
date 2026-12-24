@@ -49,6 +49,8 @@ export interface RunPagePressedAutomationOptions {
   readonly onPersisted?: (runId: string) => void
   /** Told once the run holds a slot and runs. */
   readonly onAdmitted?: (runId: string) => void
+  /** Told instead of `onPersisted` when no row was recorded (`ExecuteAutomationRunInput`). */
+  readonly onUnrecorded?: () => void
   /**
    * A press a request the app sent to itself asked for (`selfCallOf`): the
    * asking run as its relay, what it had read when it asked, its refs handed
@@ -61,14 +63,17 @@ export interface RunPagePressedAutomationOptions {
 /**
  * Who a press is started by: the signed-in presser, or a visitor who is not
  * signed in. An app without sign-in has no visitor to tell apart — its records
- * API serves every caller alike — so a press there runs as the system.
+ * API serves every caller alike — so a press there runs as the system, and only
+ * what its answer shows follows the rule of a run started by hand.
  */
 const pressStarterOf = (
   app: App,
   userId: string | undefined
-): { readonly startedByHand?: true; readonly startedAsGuest?: true } => {
+): Pick<PagePressDispatchInput, 'startedByHand' | 'startedAsGuest' | 'shownToPresser'> => {
   if (userId !== undefined) return { startedByHand: true }
-  return app.auth === undefined ? {} : { startedByHand: true, startedAsGuest: true }
+  return app.auth === undefined
+    ? { shownToPresser: true }
+    : { startedByHand: true, startedAsGuest: true }
 }
 
 /** The hand-over a press a run asked for owes that run, or none. */
@@ -123,6 +128,7 @@ export const runPagePressedAutomationWith =
     press,
     onPersisted,
     onAdmitted,
+    onUnrecorded,
     selfCall,
   }: RunPagePressedAutomationOptions): Effect.Effect<
     RunAutomationResult | undefined,
@@ -159,6 +165,7 @@ export const runPagePressedAutomationWith =
         ...handOverOf(selfCall),
         ...(onPersisted === undefined ? {} : { onPersisted }),
         ...(onAdmitted === undefined ? {} : { onAdmitted }),
+        ...(onUnrecorded === undefined ? {} : { onUnrecorded }),
       })
     })
 

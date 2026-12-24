@@ -8,7 +8,12 @@
 import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parseJsonText } from '@/domain/kernel/format/json-text'
+import { isLoopbackHostname } from '@/domain/kernel/url/loopback-host'
+import { parseUrl } from '@/domain/kernel/url/parse-url'
+import { isBehindDeclaredProxy } from '@/domain/kernel/url/request-base-url'
 import { loginPageOf } from '@/domain/models/app/auth/login-page-service'
+import { resolveTrustedProxyHops } from '@/domain/models/process-env/proxy'
+import { resolveBindHost, resolveListenUnix } from '@/domain/models/process-env/server-lifecycle'
 import type { Auth } from '@/domain/models/app/auth/auth'
 
 /**
@@ -94,6 +99,89 @@ export const externalDatabaseRefusal = (
     )
   }
   return undefined
+}
+
+const OWN_PASSWORD_NEEDED = 'so the dev accounts need a password of your own — nothing was created.'
+
+/** The refusal of one road that publishes the session, naming the variable to unset. */
+const roadRefusal = (said: string, variable: string): string =>
+  `Error: ${said}, ${OWN_PASSWORD_NEEDED}\n\nSet SOVRIUM_DEV_PASSWORD to a password of your own, or unset ${variable}.`
+
+/** The variables the engine reads as the app's address, in the order it reads them. */
+const ADDRESS_VARIABLES = ['BASE_URL', 'SOVRIUM_BASE_URL'] as const
+
+/** An address as its scheme, host, port and path: never the user name or password it carries. */
+const withoutCredentials = (url: Readonly<URL>): string =>
+  `${url.protocol}//${url.host}${url.pathname === '/' ? '' : url.pathname}`
+
+/**
+ * The refusal of one declared address, or `undefined` when it is unset, empty
+ * or loopback. An address the command cannot read says nothing about where the
+ * app is served, so it counts as published, named by its variable alone.
+ */
+const addressRefusal = (
+  env: Readonly<Record<string, string | undefined>>,
+  variable: (typeof ADDRESS_VARIABLES)[number]
+): string | undefined => {
+  const declared = env[variable] || undefined
+  if (declared === undefined) return undefined
+  const url = parseUrl(declared)
+  if (url === undefined)
+    return roadRefusal(`${variable} is set to an address sovrium dev cannot read`, variable)
+  if (isLoopbackHostname(url.hostname)) return undefined
+  return roadRefusal(
+    `${variable}=${withoutCredentials(url)} says this app is reached at an address other machines use`,
+    variable
+  )
+}
+
+/** The first road, after the bind address, that serves the session to other machines. */
+const publishingRoad = (env: Readonly<Record<string, string | undefined>>): string | undefined => {
+  const socket = resolveListenUnix(env)
+  if (socket !== undefined)
+    return roadRefusal(
+      `SOVRIUM_LISTEN_UNIX=${socket} serves this app on a socket a proxy can publish to other machines`,
+      'SOVRIUM_LISTEN_UNIX'
+    )
+  const hops = resolveTrustedProxyHops(env)
+  if (isBehindDeclaredProxy(hops))
+    return roadRefusal(
+      `TRUSTED_PROXY_HOPS=${String(hops)} says a proxy publishes this app to other machines`,
+      'TRUSTED_PROXY_HOPS'
+    )
+  return ADDRESS_VARIABLES.map((variable) => addressRefusal(env, variable)).find(
+    (refusal) => refusal !== undefined
+  )
+}
+
+/**
+ * Why `sovrium dev` refuses to serve where other machines can reach it, or
+ * `undefined` when it may. The session is the developer's own only by the
+ * strict reading the developer-only routes use: anyone on the network reaches
+ * the sign-in page otherwise, and {@link DEV_ADMIN_PASSWORD} is printed in the
+ * manual. So an app that declares `auth` takes a password of the developer's
+ * own on each road that publishes it, the first one found named, in this
+ * order: a bind address off loopback (`SOVRIUM_BIND_HOST` other than
+ * `localhost`, `127.0.0.0/8` or `::1`), a Unix socket (`SOVRIUM_LISTEN_UNIX`),
+ * a declared proxy (`TRUSTED_PROXY_HOPS` of 1 or more), and a `BASE_URL` or
+ * `SOVRIUM_BASE_URL` (each set one, `BASE_URL` first) whose host is not
+ * loopback or that the command cannot read as an address. An app with no
+ * `auth` creates no account, so it needs none. The refusal never prints the
+ * password, nor the user name or password an address carries.
+ */
+export const offLoopbackRefusal = (
+  env: Readonly<Record<string, string | undefined>>,
+  passwordSource: 'default' | 'env',
+  hasAuth: boolean
+): string | undefined => {
+  if (!hasAuth || passwordSource === 'env') return undefined
+  const { host } = resolveBindHost(env)
+  if (!isLoopbackHostname(host))
+    return (
+      `Error: SOVRIUM_BIND_HOST=${host} serves this app to other machines, ${OWN_PASSWORD_NEEDED}\n\n` +
+      'Set SOVRIUM_DEV_PASSWORD to a password of your own, or bind localhost.'
+    )
+  return publishingRoad(env)
 }
 
 /**

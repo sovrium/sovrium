@@ -7,7 +7,7 @@
 
 /**
  * `sovrium env push <file> [config]` · `sovrium env list [config]` ·
- * `sovrium env unset <NAME>… [config]`
+ * `sovrium env unset <NAME>… [config]` · `sovrium env declared [config] --json`
  *
  * Set, list and remove the variables of an app hosted on a Sovrium Cloud. The
  * app is the one `sovrium deploy` would deploy to (`--app`, else the project's
@@ -20,6 +20,7 @@
  * - **list** prints each variable set on the app with its kind, the platform's
  *   names the config declares, then the required ones the app lacks (`--json`).
  * - **unset** removes variables after asking, warning on one still required.
+ * - **declared** prints what the config declares, read locally (`env-declared.ts`).
  */
 
 import { resolve } from 'node:path'
@@ -41,6 +42,7 @@ import { discoverConfigFile } from './app-prelude'
 import { explicitAddress, lookUpAddress, resolveAddress } from './cloud-app-lookup'
 import { assertNetworkAllowed, callCloud, describeUnreachable, say } from './cloud-session'
 import { cloudTargetFlags, signedInCloud } from './cloud-sign-in'
+import { declaredServicesOf } from './env-declared'
 import { callAppEnv, preparePush, readEnvFile, sayPreview, sendPlan } from './env-push'
 import { loadConfigForValidationWithSources, validateParsedConfig } from './validate'
 import type { AddressLookup } from './cloud-app-lookup'
@@ -312,12 +314,23 @@ const unset = (options: EnvCommandOptions) =>
     )
   })
 
+/** The variables the config declares, by name and service: local, never a value. */
+const declared = (options: EnvCommandOptions) =>
+  Effect.flatMap(readProject(options.args[1]), (project) => {
+    const services = declaredServicesOf(project.document)
+    if (options.flags.json) return say(JSON.stringify(services))
+    return Effect.forEach(services, (entry) => say(`  ${entry.name.padEnd(28)}${entry.service}`), {
+      discard: true,
+    })
+  })
+
 const VERBS: Readonly<
   Record<string, (options: EnvCommandOptions) => Effect.Effect<void, CliRefusal>>
 > = {
   push,
   list,
   unset,
+  declared,
 }
 
 /** Handle `sovrium env`: the verb and its arguments, then its flags. */
@@ -333,8 +346,8 @@ export const handleEnvCommand = withFlags(envFlags, (commandArgs) => {
         new CliRefusal({
           headline:
             verb === undefined
-              ? 'sovrium env needs a verb: push, list or unset.'
-              : `"${verb}" is not a verb of sovrium env: push, list or unset.`,
+              ? 'sovrium env needs a verb: push, list, unset or declared.'
+              : `"${verb}" is not a verb of sovrium env: push, list, unset or declared.`,
           guidance: "Run 'sovrium env --help' for the usage.",
         })
       )

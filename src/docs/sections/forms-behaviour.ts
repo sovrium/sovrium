@@ -6,18 +6,13 @@
  */
 
 import {
-  AccessCountriesSchema,
   FormAccessSchema,
   FormAnalyticsSchema,
   FormAvailabilitySchema,
-  FormDisplaySchema,
   FormEditAfterSubmitSchema,
   FormEmbedSchema,
-  FormOnErrorSchema,
-  FormEndingSchema,
   FormOnSuccessSchema,
   FormQuizSchema,
-  FormResultsSchema,
   FormSaveAndResumeSchema,
   FormStepSchema,
   GoToRuleSchema,
@@ -36,6 +31,8 @@ import formQuizzesBody from '@/domain/models/app/forms/form-quizzes.docs.md' wit
 import formSubmissionsBody from '@/domain/models/app/forms/form-submissions.docs.md' with { type: 'file' }
 import { VisibleWhenConditionSchema } from '@/domain/models/app/forms/visible-when'
 import { defineArticle, defineSection } from './define'
+import { formDeliveryExtraArticles } from './forms-delivery-details'
+import { formLogicExtraArticles } from './forms-details'
 
 /**
  * Form behaviour — the `form-logic` and `form-delivery` section manifests.
@@ -78,7 +75,7 @@ export const formLogic = defineSection({
       slug: 'form-multi-step',
       title: 'Multi-Step Forms',
       description:
-        'Multi-step and one-question form layouts — steps, navigation, branching, and per-form display overrides.',
+        'Splitting a form across screens: the three layout modes, step definitions, branching, and one question at a time.',
       keywords: [
         'sovrium',
         'forms',
@@ -97,19 +94,14 @@ export const formLogic = defineSection({
       order: 4210,
       sidebarLabel: 'Multi-Step Forms',
       body: formMultiStepBody,
-      documents: [FormStepSchema, GoToRuleSchema, FormDisplaySchema],
-      stories: [
-        'US-FORMS-DISPLAY',
-        'US-FORMS-MULTI-STEP',
-        'US-FORMS-ONE-QUESTION-AT-A-TIME',
-        'US-FORMS-PROGRESS-AND-NUMBERING',
-      ],
+      documents: [FormStepSchema, GoToRuleSchema],
+      stories: ['US-FORMS-MULTI-STEP', 'US-FORMS-ONE-QUESTION-AT-A-TIME'],
     }),
     defineArticle({
       slug: 'form-on-success-error',
       title: 'Form Success & Error Handling',
       description:
-        'Decide what a submitter sees after the submission lands — a success page, a redirect, a reset, a toast — and what they see when it fails.',
+        'What the submitter sees once the submission commits, the buttons that follow it, and the values it can quote.',
       keywords: [
         'sovrium',
         'onSuccess',
@@ -126,13 +118,8 @@ export const formLogic = defineSection({
       order: 4230,
       sidebarLabel: 'Success & Error',
       body: formOnSuccessErrorBody,
-      documents: [
-        FormOnSuccessSchema,
-        SuccessPageActionSchema,
-        FormEndingSchema,
-        FormOnErrorSchema,
-      ],
-      stories: ['US-FORMS-ONSUCCESS-AND-ONERROR', 'US-FORMS-REFUSED-WRITES'],
+      documents: [FormOnSuccessSchema, SuccessPageActionSchema],
+      stories: ['US-FORMS-ONSUCCESS-AND-ONERROR'],
     }),
     defineArticle({
       slug: 'form-quizzes',
@@ -146,6 +133,7 @@ export const formLogic = defineSection({
       documents: [FormQuizSchema],
       stories: ['US-FORMS-QUIZZES'],
     }),
+    ...formLogicExtraArticles,
   ],
 })
 
@@ -159,7 +147,7 @@ export const formDelivery = defineSection({
       slug: 'form-submissions',
       title: 'Form Submissions',
       description:
-        'How form submissions are stored — the dual-write form_submissions ledger, lifecycle status, and success/error handling.',
+        'The built-in submission ledger, its lifecycle statuses, and the transaction that keeps a ledger row from promising a record that was never written.',
       keywords: [
         'sovrium',
         'form submissions',
@@ -173,14 +161,14 @@ export const formDelivery = defineSection({
       order: 4400,
       sidebarLabel: 'Submissions',
       body: formSubmissionsBody,
-      documents: [FormResultsSchema],
+      documents: [],
       stories: ['US-FORMS-SUBMISSION-FIRES-RECORD-AUTOMATIONS', 'US-FORMS-SUBMISSION-STORAGE'],
     }),
     defineArticle({
       slug: 'form-file-uploads',
       title: 'Form File Uploads',
       description:
-        'Attachment form fields backed by buckets — file pickers, drag-and-drop, accept filters, size limits, and the file metadata shape.',
+        'Attachment form fields backed by buckets: file pickers, drag-and-drop, accept filters, size limits, and the file metadata shape.',
       keywords: [
         'sovrium',
         'forms',
@@ -203,7 +191,7 @@ export const formDelivery = defineSection({
       slug: 'form-access',
       title: 'Form Access Control',
       description:
-        'Decide who may open and submit a form — everyone, any signed-in user, or named roles and groups — with the shared permission model.',
+        'Who may open a form and post to it, and why a role-restricted form answers 404 rather than 403.',
       keywords: [
         'sovrium',
         'form access',
@@ -220,12 +208,8 @@ export const formDelivery = defineSection({
       order: 4420,
       sidebarLabel: 'Access Control',
       body: formAccessBody,
-      documents: [FormAccessSchema, AccessCountriesSchema],
-      stories: [
-        'US-FORMS-ACCESS-CONTROL',
-        'US-FORMS-ACCESS-COUNTRIES-AND-EXPIRY',
-        'US-FORMS-ASSIGNMENTS',
-      ],
+      documents: [FormAccessSchema],
+      stories: ['US-FORMS-ACCESS-CONTROL'],
     }),
     defineArticle({
       slug: 'form-availability',
@@ -296,7 +280,7 @@ export const formDelivery = defineSection({
       slug: 'form-embed',
       title: 'Embedding a Form on Another Website',
       description:
-        'Open a form over another website as a popup, slider, popover, side tab or full page from one script, and hear when it is answered.',
+        'Open a form over another website, as a popup, a slider, a popover, a side tab or a full page, from one script.',
       keywords: [
         'sovrium',
         'embed form',
@@ -314,7 +298,8 @@ export const formDelivery = defineSection({
       sidebarLabel: 'Embedding',
       body: formEmbedBody,
       documents: [FormEmbedSchema],
-      stories: ['US-FORMS-EMBED-LAUNCHER', 'US-FORMS-QUESTION-IN-EMAIL'],
+      stories: ['US-FORMS-EMBED-LAUNCHER'],
     }),
+    ...formDeliveryExtraArticles,
   ],
 })

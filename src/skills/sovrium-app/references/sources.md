@@ -5,7 +5,7 @@ Each entry: title — author or organisation — URL — date — licence (where
 1. **Best practices for Claude Code** — Anthropic — https://code.claude.com/docs/en/best-practices — date not recorded — documentation.
    Lifted: give the agent a way to verify its own work; compare a screenshot against the intended design; report evidence rather than assertions.
 2. **Skill authoring best practices** — Anthropic — https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices — date not recorded — documentation.
-   Lifted: plan → validate → execute for risky changes; name MCP tools as `Server:tool`; match the degree of freedom to how fragile the task is; one level of references.
+   Lifted: plan → validate → execute for risky changes; name MCP tools as `Server:tool`; match the degree of freedom to how fragile the task is (low freedom, one operation per change, for the fragile part); one level of references; a short entry file that points at detail; evaluations written before the prose; test with the weakest model you plan to support.
 3. **`webapp-testing` skill** — Anthropic, `anthropics/skills` — https://github.com/anthropics/skills — date not recorded — Apache-2.0.
    Lifted: recon before action (read the rendered page before interacting); wait for network idle on dynamic pages; treat scripts as black boxes.
 4. **Playwright MCP** — Microsoft — https://github.com/microsoft/playwright-mcp — date not recorded — Apache-2.0.

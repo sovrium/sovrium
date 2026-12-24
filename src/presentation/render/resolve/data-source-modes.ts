@@ -45,6 +45,7 @@ import {
   withManyToManyLinks,
 } from './form-bound-record'
 import { SEARCH_READ_WINDOW, searchWindowOf } from './fts-search-binding'
+import { windowedSectionRows, withDrawnWindow } from './list-window-read'
 import { bindRecordToButtonsWithin } from './page-record-buttons'
 import { withPlannedFirstAnswer } from './planned-first-answer'
 import { gateInheritedRecord, holdsInheritedRecord, withheldFieldsProps } from './read-plan-gates'
@@ -230,7 +231,13 @@ async function resolveListMode(
   const dataSource = tableBindingOf(component)
   const pagination = dataSource?.pagination
   const pageSize = pagination?.pageSize
-  const { rows, total: totalCount, bounded } = await sectionRows(dataSource, tableName, ctx)
+  // A paged list drawn once on its page reads the window its page address names.
+  const windowed = await windowedSectionRows(component, dataSource, tableName, ctx)
+  const {
+    rows,
+    total: totalCount,
+    bounded,
+  } = windowed ?? (await sectionRows(dataSource, tableName, ctx))
 
   // `limit` caps the whole section, so the pager never offers a page it may not draw.
   const total = Math.min(totalCount, dataSource?.limit ?? totalCount)
@@ -241,7 +248,7 @@ async function resolveListMode(
   const addressed = await addressRowAttachments({ ...own, app: ctx.app, tableName, sign })
   const pageRows = await labelledPageRows(addressed.rows, { ...ctx, tableName })
   // A KPI or a grid draws its first answer from these rows (`drawn-island-content.ts`).
-  const drawn = withDrawnContent(addressed.component, pageRows)
+  const drawn = withDrawnWindow(withDrawnContent(addressed.component, pageRows), windowed)
   const expanded = await expandBoundRows(drawn, pageRows, paginationMeta, ctx)
   // Past the engine's bound, the section says how many of her rows it shows.
   return bounded ? withRowsBoundLine(expanded, { shown: rows.length, total }, ctx) : expanded

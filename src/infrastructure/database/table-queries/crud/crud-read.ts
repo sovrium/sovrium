@@ -19,6 +19,12 @@ import {
   type FilterNode,
 } from '../query-helpers/aggregation-helpers'
 import { whereClauseOf } from '../query-helpers/filter-clause-effect'
+import {
+  aggregateRelationOf,
+  figureFieldsOf,
+  keyedByIdAlone,
+  windowIdsCondition,
+} from '../query-helpers/list-window'
 import { maskedRelation, type LookupReadMaskSpec } from '../query-helpers/lookup-read-mask'
 import {
   buildOrderByClause,
@@ -37,6 +43,7 @@ import { wordSearchRelevance } from '../query-helpers/word-search-fragments'
 import { wrapDatabaseError } from '../statement/error-handling'
 import { tableIdentifier } from '../statement/validation'
 import type { TableReadError } from '@/application/ports/repositories/tables/table-repository'
+import type { Table } from '@/domain/models/app/tables'
 import type {
   PercentileFields,
   PercentileFigures,
@@ -92,13 +99,18 @@ const listOrdering = (
     readonly primaryKey?: OrderByPrimaryKey
     readonly caseFoldedSortFields?: readonly CaseFoldedSortField[]
   }
-): { readonly prefix: Readonly<SQL>; readonly orderBy: Readonly<SQL> } => {
+): {
+  readonly prefix: Readonly<SQL>
+  readonly orderBy: Readonly<SQL>
+  readonly relevance: boolean
+} => {
   const { sort, primaryKey } = config
   const relevance =
     sort === undefined
       ? wordSearchRelevance(dialect, config.filter, defaultOrderKeys(primaryKey))
       : undefined
   return {
+    relevance: relevance !== undefined,
     prefix: relevance?.prefix ?? sql``,
     orderBy:
       relevance?.orderBy ??
@@ -108,6 +120,34 @@ const listOrdering = (
         caseFolded: config.caseFoldedSortFields,
       }),
   }
+}
+
+/**
+ * The list's one statement. A window of a table with computed columns chooses
+ * its ids on the stored rows, then reads the view for those ids only, in the
+ * same order (`list-window.ts`); any other list is one read over its relation.
+ */
+const listStatement = (
+  dialect: Dialect,
+  config: Parameters<typeof listRecords>[2],
+  parts: {
+    readonly ordering: ReturnType<typeof listOrdering>
+    readonly selectList: Readonly<SQL>
+    readonly relation: Readonly<SQL>
+    readonly where: Readonly<SQL>
+    readonly page: Readonly<SQL>
+  }
+): Readonly<SQL> => {
+  const { ordering, selectList, relation, where, page } = parts
+  const windowIds = windowIdsCondition(dialect, {
+    ...config,
+    keyedById: keyedByIdAlone(config.primaryKey),
+    relevanceOrdered: ordering.relevance,
+    clauses: { where, orderBy: ordering.orderBy, page },
+  })
+  return windowIds === undefined
+    ? sql`${ordering.prefix}SELECT ${selectList} FROM ${relation}${where}${ordering.orderBy}${page}`
+    : sql`SELECT ${selectList} FROM ${relation} WHERE ${windowIds}${ordering.orderBy}`
 }
 
 export function listRecords(
@@ -137,6 +177,8 @@ export function listRecords(
     readonly primaryKey?: OrderByPrimaryKey
     /** The text columns a sort compares ignoring case. */
     readonly caseFoldedSortFields?: readonly CaseFoldedSortField[]
+    /** The app's tables: a window of a table with computed columns is chosen on its stored rows. */
+    readonly tables?: readonly Table[]
   }
 ): Effect.Effect<readonly Record<string, unknown>[], TableReadError> {
   const { tableName, filter, includeDeleted, limit, offset, columns, lookupMasks } = config
@@ -164,14 +206,16 @@ export function listRecords(
       const named = yield* projectionWithout(runner, tableName, columns, config.omitColumns)
       const selectList = yield* buildSelectListClause(runner, tableName, named)
       const relation = yield* maskedRelation(runner, tableName, lookupMasks)
+      const statement = listStatement(dialect, config, {
+        ordering,
+        selectList,
+        relation,
+        where: whereClause,
+        page: pageClause,
+      })
 
       return yield* Effect.tryPromise({
-        try: () =>
-          executeRawTypedOn(
-            dialect.kind,
-            db,
-            sql`${ordering.prefix}SELECT ${selectList} FROM ${relation}${whereClause}${ordering.orderBy}${pageClause}`
-          ),
+        try: () => executeRawTypedOn(dialect.kind, db, statement),
         catch: onFailure,
       })
     })
@@ -213,6 +257,7 @@ const runAggregations = (
     readonly includeDeleted?: boolean
     readonly aggregate: AggregationSpec
     readonly lookupMasks?: readonly LookupReadMaskSpec[]
+    readonly tables?: readonly Table[]
   },
   onFailure: (error: unknown) => DatabaseError
 ): Effect.Effect<AggregationResult, TableReadError> =>
@@ -239,7 +284,12 @@ const runAggregations = (
       ],
       sql`, `
     )
-    const relation = yield* maskedRelation({ runner: db, dialect }, tableName, lookupMasks)
+    // The stored rows, with only the computed columns the filter and the figures
+    // name: a rollup or a count summed is one grouped read of its source.
+    const fields = figureFieldsOf(aggregate)
+    const narrowed = aggregateRelationOf(dialect, { ...params, fields })
+    const relation =
+      narrowed ?? (yield* maskedRelation({ runner: db, dialect }, tableName, lookupMasks))
     // SQLite ranks each percentile field first; the source is unchanged otherwise.
     const source = rankForPercentiles(sql`${relation}${whereClause}`, aggregate, [], dialect.kind)
     const rows = yield* Effect.tryPromise({
@@ -279,6 +329,8 @@ export function computeAggregations(
     readonly includeDeleted?: boolean
     readonly aggregate: AggregationSpec
     readonly lookupMasks?: readonly LookupReadMaskSpec[]
+    /** The app's tables: an aggregate of a table with computed columns reads its stored rows. */
+    readonly tables?: readonly Table[]
   }
 ): Effect.Effect<AggregationResult, TableReadError> {
   const { tableName, filter, includeDeleted, aggregate, lookupMasks } = config
@@ -287,7 +339,7 @@ export function computeAggregations(
     tableName,
     runAggregations(
       { db, dialect },
-      { tableName, filter, includeDeleted, aggregate, lookupMasks },
+      { tableName, filter, includeDeleted, aggregate, lookupMasks, tables: config.tables },
       onFailure
     )
   )

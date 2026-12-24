@@ -12,6 +12,7 @@ import { getTableContext } from '@/presentation/api/runtime/context-helpers'
 import { answerFailures, runHandlerEffect } from '@/presentation/api/runtime/run-effect'
 import { readExportRows } from './export-read'
 import { CSV_CONTENT_TYPE, csvText, jsonText } from './export-render'
+import { exportParameterRefusal, recordIdsOf } from './list-bounds-validation'
 import type { App } from '@/domain/models/app'
 import type { Context } from 'hono'
 
@@ -61,13 +62,7 @@ function parseExportQuery(c: Context): {
   readonly format: string
   readonly visibleFields: readonly string[] | undefined
 } {
-  const recordIdsParam = c.req.query('recordIds')
-  const recordIds = recordIdsParam
-    ? recordIdsParam
-        .split(',')
-        .map((id) => id.trim())
-        .filter((id) => id !== '')
-    : undefined
+  const recordIds = recordIdsOf(c.req.query('recordIds'))
   const filter = buildExportFilter(
     c.req.query('filterField'),
     c.req.query('filterValue'),
@@ -118,6 +113,7 @@ const exportResponse = (c: Context, app: App) =>
       },
       filter,
       visibleFields,
+      overBound: exportParameterRefusal((parameter) => c.req.query(parameter)),
     })
     if (read instanceof Response) return read
     const date = new Date().toISOString().slice(0, 10)

@@ -68,6 +68,7 @@ const pressedRun = (c: Context, app: App, input: PressedRunInput, progress: RunP
     ...(input.reference === undefined ? {} : { press: input.reference }),
     onPersisted: progress.persisted,
     onAdmitted: progress.admitted,
+    onUnrecorded: progress.unrecorded,
     ...selfCallOf(c, { answered: true }),
   }).pipe(
     Effect.tap((run) =>

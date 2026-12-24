@@ -18,7 +18,8 @@
  * field errors, puts the focus on the first refused field (else on the submit,
  * given back by then), and only then shows `onError` — a refusal the engine
  * names by its `error` slug (`forms.*`) in the page language, any other by the
- * server's own message. A refusal before sending
+ * server's own message; a busy answer says, in the page language, how many
+ * seconds its `Retry-After` asks to wait. A refusal before sending
  * (a required field left empty) shows the field errors and focuses the first,
  * and announces no generic failure: only an `onError` message the form declares.
  *
@@ -76,11 +77,18 @@ export const FORM_RUNTIME_SUBMIT_SCRIPT = `
     'rate limit exceeded': 'forms.rateLimited',
     'invalid request': 'forms.rejected',
     'time is up': 'forms.timeUp',
+    busy: 'forms.busy',
   }
   // A write the table refused naming no field has no engine words worth more
   // than the author's: the form's declared onError message is shown instead.
-  function refusalMessage(body) {
+  // A busy answer says how long to wait, in whole seconds read from Retry-After,
+  // between 1 and 60: a longer wait, or one given as a date, reads 60.
+  function refusalMessage(body, retryAfter) {
     var key = body && REFUSAL_KEYS[body.error]
+    if (key === 'forms.busy') {
+      var seconds = /^\\d+$/.test(retryAfter || '') ? Math.min(60, Math.max(1, +retryAfter)) : 60
+      return (S[key] || 'This app is busy right now. Try again in {seconds} s.').replace('{seconds}', seconds)
+    }
     if (key && S[key]) return S[key]
     var unnamed = body && body.error === 'submission_invalid' && !(body.fieldErrors && body.fieldErrors.length)
     return (unnamed && config.onError && config.onError.message) || (body && body.message)
@@ -116,7 +124,7 @@ export const FORM_RUNTIME_SUBMIT_SCRIPT = `
       if (drawn && !refused[0]) return
       var target = refused[0] ? focusOf(refused[0]) : submitBtn
       if (target) target.focus()
-      if (!drawn) renderOnError(refusalMessage(result.body))
+      if (!drawn) renderOnError(refusalMessage(result.body, result.retryAfter))
       return
     }
     // A booking ends on its own page, which says when and holds its private link.
@@ -242,7 +250,12 @@ export const FORM_RUNTIME_SUBMIT_SCRIPT = `
             return {}
           })
           .then(function (body) {
-            return { ok: response.ok, status: response.status, body: body || {} }
+            return {
+              ok: response.ok,
+              status: response.status,
+              body: body || {},
+              retryAfter: response.headers.get('Retry-After'),
+            }
           })
       })
     }, successLeaves)

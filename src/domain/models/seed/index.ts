@@ -64,6 +64,8 @@ export {
   type SeedAccount,
 } from './seed-users'
 
+export { SeedCommentsFileSchema, isSeedCommentsFile } from './seed-comments'
+
 export {
   collectSeedTableEdges,
   resolveSeedTableOrder,

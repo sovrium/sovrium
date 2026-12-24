@@ -28,8 +28,6 @@
  * draws.
  */
 
-import { labelForPhrase } from '@/domain/kernel/format/phrase-label'
-import { fillPlaceholders } from '@/domain/kernel/format/placeholder-format'
 import { isAdminRole } from '@/domain/models/app/auth/permission-evaluation'
 import {
   hasDeletePermission,
@@ -56,6 +54,7 @@ import {
 } from '@/presentation/render/registry/social-components-helpers'
 import { writeGateRoles } from '@/presentation/render/resolve/write-permission-gates'
 import { boundTableOf } from '../elements/auth-form-fields'
+import { newRecordLabel } from './data-table-interpreter-strings'
 import {
   applyDrawerFieldAccess,
   type DrawerFieldAccess,
@@ -321,21 +320,6 @@ function genericSheetTable(input: GenericSheetInput): Table | undefined {
 }
 
 /**
- * The create-mode heading: "New <label>" for a table that declares a singular
- * `label`, else the plain "New record" — a raw table name is usually plural, and
- * the singular is never derived from it.
- */
-function newRecordLabel(table: Table, locale: GenericSheetInput['locale']): string {
-  const { currentLang, languages } = locale
-  if (table.label === undefined)
-    return resolveInterpreterString('datatable.newRecord', currentLang, languages)
-  const template = resolveInterpreterString('recordDrawer.newRecord', currentLang, languages)
-  // Sentence case: "New quote", the label lowered inside the phrase.
-  const label = labelForPhrase(template, '{label}', tableLabel(table, translatorOf(locale)))
-  return fillPlaceholders(template, { label })
-}
-
-/**
  * The generic sheet's resolution, or `undefined` for a sheet that is not one —
  * bound to a system endpoint, or declaring its own `recordFields` or `related`.
  */
@@ -353,7 +337,7 @@ export function resolveGenericSheet(input: GenericSheetInput): GenericSheet | un
       permissions: isAdmin(input),
     },
     canDelete: mayWrite('delete', table, input),
-    newLabel: newRecordLabel(table, input.locale),
+    newLabel: newRecordLabel(table, input.locale.currentLang, input.locale.languages),
     ...(stamps === undefined ? {} : { stamps }),
     linkedFrom: linkedFromOf(table, input),
     limit: LINKED_FROM_LIMIT,

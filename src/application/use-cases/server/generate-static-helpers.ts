@@ -126,28 +126,35 @@ export const renderingWithPublicDir = (
         buildRenderApp: (config) => serverFactory.buildRenderApp({ ...config, publicDir }),
       }
 
+/** Copy one public folder into the output when it is a directory; a missing one is skipped. */
+const copyPublicFolder = (publicDir: string, outputDir: string) =>
+  Effect.gen(function* () {
+    const exists = yield* publicDirExists(publicDir)
+    if (!exists) {
+      logDebug(`Public directory ${publicDir} not found — skipping asset copy`)
+      return [] as readonly string[]
+    }
+    logDebug(`Copying assets from ${publicDir}...`)
+    return yield* (yield* StaticSiteGenerator).copyDirectory(publicDir, outputDir)
+  })
+
 /**
- * Copy static assets from public directory if provided.
- *
- * Skips silently when `publicDir` is unset OR when it does not resolve to a
- * directory on disk — matching `sovrium start`'s static-asset behavior, where a
- * missing `./public` is a no-op rather than a fatal error.
+ * Copy the public directory and each listed shared folder's `public/` into
+ * the output: shared folders first, in list order, the app's own last, so the
+ * app's file wins a path, as `sovrium start` serves it. A missing folder is
+ * skipped, as `sovrium start` skips a missing `./public`.
  */
-export function copyPublicAssets(publicDir: string | undefined, outputDir: string) {
-  return Effect.suspend(() =>
-    publicDir !== undefined
-      ? Effect.gen(function* () {
-          const exists = yield* publicDirExists(publicDir!)
-          if (!exists) {
-            logDebug(`Public directory ${publicDir} not found — skipping asset copy`)
-            return [] as readonly string[]
-          }
-          logDebug(`Copying assets from ${publicDir}...`)
-          return yield* (yield* StaticSiteGenerator).copyDirectory(publicDir!, outputDir)
-        })
-      : Effect.succeed([] as readonly string[])
-  ).pipe(Effect.withSpan('server.copy-public-assets'))
-}
+export const copyPublicAssets = Effect.fn('server.copy-public-assets')(function* (
+  {
+    publicDir,
+    sharedPublicDirs = [],
+  }: Pick<GenerateStaticOptions, 'publicDir' | 'sharedPublicDirs'>,
+  outputDir: string
+) {
+  const folders = publicDir === undefined ? sharedPublicDirs : [...sharedPublicDirs, publicDir]
+  const copied = yield* Effect.forEach(folders, (folder) => copyPublicFolder(folder, outputDir))
+  return [...new Set(copied.flat())] as readonly string[]
+})
 
 /**
  * Format HTML files with Prettier

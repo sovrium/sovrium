@@ -228,6 +228,12 @@ export const envVarStatusSchema = Schema.Struct({
           description:
             'What the place is, as a singular lower-case noun: the kind of the innermost named entry holding the reference (`webhook`, `action`, `connection`). The Used by count is composed from it (« 2 webhooks »).',
         }),
+        noun: optionalField(
+          Schema.String.annotate({
+            description:
+              "The noun the Used by count prints after its number for this place's kind, in the caller's console language and inflected for how many of this variable's places share the kind: `webhooks` when two webhooks use the value, `connection` for one, `fournisseurs d’identité` in French for two sign-in providers. A kind the console has no noun for reads as a setting (`setting`, `settings`). Words for a reader, never a key to filter on: filter on `kind`, which does not change with the language or the count.",
+          })
+        ),
         words: Schema.String.annotate({
           description:
             'The place in plain words: the outermost named entry by its declared label, else its name made readable, then each inner named entry as its kind and name, then the setting, e.g. "Orders → webhook Billing bearer, Auth token". Never a configuration path.',

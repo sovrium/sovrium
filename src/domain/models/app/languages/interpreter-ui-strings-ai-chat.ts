@@ -18,6 +18,8 @@
 export const AI_CHAT_UI_STRINGS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   'aiChat.failure': { en: 'The assistant is unavailable.', fr: 'L’assistant est indisponible.' },
   'aiChat.retry': { en: 'Retry', fr: 'Réessayer' },
+  /** The reader's turn, named when her account has no name: never her email. */
+  'aiChat.you': { en: 'You', fr: 'Vous' },
   'aiChat.history': { en: 'Earlier conversation', fr: 'Conversation précédente' },
   'aiChat.notSent': { en: 'Not sent to the assistant', fr: 'Non transmis à l’assistant' },
   'aiChat.stop': { en: 'Stop', fr: 'Arrêter' },

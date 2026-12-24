@@ -89,6 +89,8 @@ export const STAMP_PATH = join(PROJECT_ROOT, '.sovrium-binary-build.json')
  * | `package.json`     | `--define=__SOVRIUM_VERSION__` and the dependency set                      |
  * | `bun.lock`         | resolved dependency versions, incl. the `typescript` whose `lib.*.d.ts`    |
  * |                    | corpus is embedded by `generate-embedded-ts-lib-types.ts`                  |
+ * | `patches`          | the patches `bun install` applies; `bun.lock` records their paths, never    |
+ * |                    | their content                                                              |
  *
  * `node_modules` itself is deliberately NOT hashed: it is large, and `bun.lock`
  * is the tractable proxy for it. The residual gap is a hand-edited
@@ -99,7 +101,7 @@ export const STAMP_PATH = join(PROJECT_ROOT, '.sovrium-binary-build.json')
  * Over-triggering costs one rebuild; under-triggering ships a stale artifact
  * behind a green gate, so the asymmetry is taken deliberately.
  */
-const INPUT_ROOTS = ['src', 'drizzle', 'scripts/build'] as const
+const INPUT_ROOTS = ['src', 'drizzle', 'scripts/build', 'patches'] as const
 const INPUT_FILES = ['package.json', 'bun.lock'] as const
 
 /**

@@ -47,7 +47,11 @@ import type {
  * - the person changing her own password and asking to sign out her other
  *   devices (`/change-password` with `revokeOtherSessions`): she is shutting
  *   out whoever else holds the account. A plain password change, which keeps
- *   her other sessions, keeps her connections too.
+ *   her other sessions, keeps her connections too;
+ * - the person signing out of her other devices (`/revoke-other-sessions`),
+ *   the same intent without the password: a connected client acts as her from
+ *   somewhere else. Recorded as her own disconnection. Her API keys stay: each
+ *   is named, listed and revoked on its own, and runs work nobody watches.
  *
  * Deleting or erasing the account ends them before the account row goes
  * (`auth-database-hooks.ts`), so no stored token outlives it. The MCP token
@@ -67,6 +71,12 @@ const ADMIN_ENDING_PATHS: ReadonlyMap<string, OAuthEndingCause> = new Map([
   ['/admin/set-user-password', 'password_set'],
 ])
 
+/** Signing out of the other devices: the person's own act, recorded as her disconnection. */
+const otherDevicesEnding = (ctx: AuthMiddlewareCtx): OAuthConnectionEnding | undefined => {
+  const userId = sessionUserId(ctx.context.session)
+  return userId === undefined ? undefined : { userId, cause: 'disconnected', actorId: userId }
+}
+
 /**
  * The ending this request makes, when it is one that does and it stood: the
  * account, the cause, and who acted (the signed-in administrator, or the
@@ -80,6 +90,7 @@ const endingOf = (ctx: AuthMiddlewareCtx): OAuthConnectionEnding | undefined => 
     const actorId = sessionUserId(ctx.context.session)
     return userId === undefined ? undefined : { userId, cause: adminCause, actorId }
   }
+  if (ctx.path === '/revoke-other-sessions') return otherDevicesEnding(ctx)
   if (ctx.path !== '/change-password') return undefined
   const body = ctx.body as { readonly revokeOtherSessions?: unknown } | undefined
   if (body?.revokeOtherSessions !== true) return undefined
@@ -89,8 +100,8 @@ const endingOf = (ctx: AuthMiddlewareCtx): OAuthConnectionEnding | undefined => 
 
 /**
  * The `after` half: end the account's connections once a ban, an
- * administrator's password set, or a password change signing out every other
- * device has stood. A refused request (a self-ban, an unknown account, a wrong
+ * administrator's password set, a password change signing out every other
+ * device, or signing out of every other device has stood. A refused request (a self-ban, an unknown account, a wrong
  * current password) ends nothing.
  *
  * A ban that stood is answered as one even when ending its connections fails:

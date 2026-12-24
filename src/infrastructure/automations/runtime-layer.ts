@@ -13,6 +13,7 @@ import { ConfigAccountProvisionerLive } from '@/infrastructure/auth/better-auth/
 import { ConfigInvitationIssuerLive } from '@/infrastructure/auth/better-auth/config-invitation-issuer-live'
 import { OAuthClientRegistrarLive } from '@/infrastructure/auth/better-auth/oauth-client-registrar-live'
 import { BrowserDriverLive } from '@/infrastructure/browser/browser-driver-live'
+import { ComputerHostLive } from '@/infrastructure/computer/computer-host-live'
 import { FileTransferLive } from '@/infrastructure/connections/file-transfer-live'
 import { OAuthTokenClientLive } from '@/infrastructure/connections/oauth-token-client-live'
 import { SecretStoreLive } from '@/infrastructure/connections/secret-store-live'
@@ -35,7 +36,9 @@ import { AutomationRunRepositoryLive } from '@/infrastructure/database/repositor
 import { AutomationStateRepositoryLive } from '@/infrastructure/database/repositories/automations/automation-state-repository-live'
 import { AutomationUnkeptRunRepositoryLive } from '@/infrastructure/database/repositories/automations/automation-unkept-run-repository-live'
 import { BrowserSessionRepositoryLive } from '@/infrastructure/database/repositories/automations/browser-session-repository-live'
+import { CronTickClaimRepositoryLive } from '@/infrastructure/database/repositories/automations/cron-tick-claim-repository-live'
 import { EmailDeliverabilityRepositoryLive } from '@/infrastructure/database/repositories/automations/email-deliverability-repository-live'
+import { FolderFileRecordRepositoryLive } from '@/infrastructure/database/repositories/automations/folder-file-record-repository-live'
 import { NotificationRepositoryLive } from '@/infrastructure/database/repositories/automations/notification-repository-live'
 import { ConnectionRepositoryLive } from '@/infrastructure/database/repositories/connections/connection-repository-live'
 import { ConnectionTokenRepositoryLive } from '@/infrastructure/database/repositories/connections/connection-token-repository-live'
@@ -146,6 +149,8 @@ export const AutomationRuntimeLayer = Layer.mergeAll(
   // gate to a new trigger path cannot compile-fail for want of wiring.
   AutomationPauseRepositoryLive,
   AutomationRunRepositoryLive,
+  CronTickClaimRepositoryLive, // the first server to claim a cron tick on a shared database runs it
+  FolderFileRecordRepositoryLive, // the files each folder trigger handled, per automation and folder
   AutomationUnkeptRunRepositoryLive, // the runs counted rather than kept, per automation and hour
   AutomationChainWritesRepositoryLive, // the records a mail-started chain wrote
   // `AutomationRunOutcomeRepository` — the failure history a finished run's
@@ -253,6 +258,10 @@ export const AutomationRuntimeLayer = Layer.mergeAll(
   // with the renderer above. `BrowserSessionRepository` keeps sealed jars.
   BrowserDriverLive,
   BrowserSessionRepositoryLive,
+  // `ComputerHost` — the `computer/*` steps (`SOVRIUM_COMPUTER_*`, [internal ref]): the desktop
+  // app's channel and the OS adapter; building it starts nothing, and the runs'
+  // keep-awake holds are released when the layer is.
+  ComputerHostLive,
   // `SvgRasterizer` — SVG → PNG in the binary (resvg-wasm, loaded on first use).
   SvgRasterizerLive,
   // `PdfToolkit` — PDF structure for `pdf/*` (pure JS, loaded on first use).

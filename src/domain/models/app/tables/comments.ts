@@ -75,8 +75,8 @@ const SpamProtectionSchema = Schema.Struct({
 /**
  * Moderation mode (PG-02 locked decision)
  *
- * - `'manual'` (default): every new comment enters status:"pending" and waits for owner approval.
- * - `'auto'`: comments enter status:"approved" immediately (spam guards may still flip to pending/rejected).
+ * - `'auto'` (default): comments enter status:"approved" immediately (spam guards may still flip to pending/rejected).
+ * - `'manual'`: every new comment enters status:"pending" and waits for owner approval.
  * - `'auth-required'`: only authenticated users may post; comments enter status:"approved" immediately.
  */
 const ModerationModeSchema = Schema.Literals(['auto', 'manual', 'auth-required']).pipe(
@@ -84,7 +84,7 @@ const ModerationModeSchema = Schema.Literals(['auto', 'manual', 'auth-required']
     identifier: 'CommentsModerationMode',
     title: 'Comment Moderation Mode',
     description:
-      "Comment moderation policy: 'manual' (queue, default), 'auto' (publish immediately), 'auth-required' (publish immediately but require sign-in)",
+      "Comment moderation policy: 'auto' (publish immediately, the default), 'manual' (hold each new comment until it is approved), 'auth-required' (publish immediately but require sign-in)",
   })
 )
 
@@ -144,8 +144,8 @@ export const CommentsConfigSchema = Schema.Struct({
   /**
    * Moderation policy (PG-02). A tri-state literal: `'auto'`, `'manual'` or
    * `'auth-required'`. A `boolean` shape was also accepted (`true` ≡ manual,
-   * `false` ≡ auto) and has been removed. Default at the create-pipeline level
-   * is `'manual'`.
+   * `false` ≡ auto) and has been removed. Unset, it behaves as `'auto'`: the
+   * review queue is opt-in.
    */
   moderation: Schema.optional(ModerationModeSchema),
 

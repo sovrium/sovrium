@@ -20,6 +20,7 @@ export const FORM_WORDS_FA: Readonly<Record<string, string>> = {
   'form.invalidUrlNamed': '{label} باید یک نشانی اینترنتی معتبر باشد',
   'form.takenNamed': 'مقدار {label} قبلاً استفاده شده است',
   'form.requiredLegend': 'پر کردن فیلدهای دارای * الزامی است',
+  'form.optional': 'اختیاری',
   'form.npsMinLabel': 'اصلاً محتمل نیست',
   'form.npsMaxLabel': 'بسیار محتمل است',
   'form.moveUp': 'انتقال {label} به بالا',
@@ -48,6 +49,7 @@ export const FORM_WORDS_FA: Readonly<Record<string, string>> = {
   'form.belowMinNamed': '{label} باید دست‌کم {min} باشد',
   'form.aboveMaxNamed': '{label} باید حداکثر {max} باشد',
   'form.tooLongNamed': '{label} حداکثر می‌تواند {max} نویسه داشته باشد',
+  'form.tooShortNamed': '{label} باید دست‌کم {min} نویسه داشته باشد',
   'form.invalidNumberNamed': '{label} باید عدد باشد',
   'form.wholeNumberNamed': '{label} باید عدد صحیح باشد',
   'form.invalidPhoneNamed': '{label} باید یک شمارهٔ تلفن معتبر باشد',
@@ -252,6 +254,7 @@ export const FORM_WORDS_FA: Readonly<Record<string, string>> = {
   'forms.limitReached': 'این فرم به حداکثر تعداد پاسخ رسیده است',
   'forms.closed': 'این فرم دیگر پاسخ نمی‌پذیرد',
   'forms.rateLimited': 'تعداد ارسال‌ها زیاد است. کمی بعد دوباره امتحان کنید.',
+  'forms.busy': 'این برنامه در حال حاضر مشغول است. {seconds} ثانیه دیگر دوباره امتحان کنید.',
   'forms.rejected': 'این ارسال رد شد',
   'form.rankingUnset':
     'این‌ها را به ترتیب دلخواه خود بچینید، یا «همین ترتیب بماند» را علامت بزنید.',

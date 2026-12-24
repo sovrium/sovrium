@@ -79,15 +79,16 @@ const readOnRow = (
 }
 
 /**
- * The column expression of a forward lookup through the table's own rows that
- * reads another lookup of it, or `undefined` for every other lookup — which
- * then reads the joined column as before. A filtered lookup is left to the
+ * The value of a forward lookup through the table's own rows that reads
+ * another lookup of it, on the related row read under `rowAlias`, or
+ * `undefined` for every other lookup. A filtered lookup is left to the
  * ordinary path.
  */
-export const readThroughSelfLookup = (
+export const selfLookupValue = (
   lookupField: Field & { readonly relatedField: string; readonly filters?: unknown },
   relatedTable: string,
-  context: { readonly actualTableName: string; readonly allFields: readonly Field[] }
+  context: { readonly actualTableName: string; readonly allFields: readonly Field[] },
+  rowAlias: string
 ): string | undefined => {
   if (lookupField.filters !== undefined) return undefined
   if (sanitizeTableName(relatedTable) !== context.actualTableName) return undefined
@@ -97,6 +98,24 @@ export const readThroughSelfLookup = (
   ) {
     return undefined
   }
-  const rowAlias = relatedAliasOf(relatedTable, lookupField.name)
-  return `${readOnRow(lookupField.relatedField, rowAlias, context, 0)} AS ${lookupField.name}`
+  return readOnRow(lookupField.relatedField, rowAlias, context, 0)
+}
+
+/**
+ * The column expression of a forward lookup through the table's own rows that
+ * reads another lookup of it, or `undefined` for every other lookup — which
+ * then reads the joined column as before.
+ */
+export const readThroughSelfLookup = (
+  lookupField: Field & { readonly relatedField: string; readonly filters?: unknown },
+  relatedTable: string,
+  context: { readonly actualTableName: string; readonly allFields: readonly Field[] }
+): string | undefined => {
+  const value = selfLookupValue(
+    lookupField,
+    relatedTable,
+    context,
+    relatedAliasOf(relatedTable, lookupField.name)
+  )
+  return value === undefined ? undefined : `${value} AS ${lookupField.name}`
 }

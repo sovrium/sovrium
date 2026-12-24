@@ -64,10 +64,10 @@ const listedViewsOf = (listed: unknown): readonly ListedView[] =>
   Array.isArray(listed) ? (listed as readonly ListedView[]) : []
 
 /** The table's views the reader may open, in declaration order. */
-async function fetchViews(table: string): Promise<readonly ListedView[]> {
+async function fetchViews(table: string, signal: AbortSignal): Promise<readonly ListedView[]> {
   // A refusal the page's data block carries answers the list: none, and nothing is sent.
   if (takeSeededRefusal(viewsAddress(table)) !== undefined) return []
-  const response = await fetchCoalesced(viewsAddress(table))
+  const response = await fetchCoalesced(viewsAddress(table), signal)
   if (!response.ok) return []
   return listedViewsOf((await response.json()) as unknown)
 }
@@ -83,7 +83,7 @@ export function useTableViews(table: string, enabled = true) {
     queryKey: ['data-table-views', table],
     // The views a table declares are its config, not its rows: no write changes them.
     meta: { reads: [], class: 'derived' },
-    queryFn: () => fetchViews(table),
+    queryFn: ({ signal }) => fetchViews(table, signal),
     staleTime: Infinity,
     enabled,
     // The page's data block lists the views when the plan read them.

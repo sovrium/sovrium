@@ -15,6 +15,7 @@
  * allowlist simply has no tool.
  */
 
+import { computerTool } from './computer-agent-service'
 import { AgentActionSchema } from './tools'
 import type { Agent } from './agent'
 import type { ChatToolDefinition } from './ai-chat-tools'
@@ -150,7 +151,7 @@ const manualTool = (action: string, tool: (typeof MANUAL_TOOLS)[string]): ChatTo
 
 /**
  * The tools an agent is offered: one per allowlisted action, scoped to its
- * tables. `tablesFor` names the tables one action's description lists — by
+ * tables; a computer tool names the folders the agent may reach instead. `tablesFor` names the tables one action's description lists — by
  * default the whole allowlist; a turn answering a person narrows it to the
  * tables she may reach with that action, so no description names one she may
  * not.
@@ -164,6 +165,7 @@ export const buildAgentActionTools = (
   return tools.actions.map((action) => {
     const manual = MANUAL_TOOLS[action]
     if (manual !== undefined) return manualTool(action, manual)
+    if (action.startsWith('computer.')) return computerTool(action, tools.computer?.folders ?? [])
     const named = tablesFor(action)
     const tableList = named.length === 0 ? 'none' : named.join(', ')
     return {
@@ -185,9 +187,17 @@ export const buildAgentActionTools = (
   })
 }
 
-/** The table a tool call names, when it names one. */
-export const toolCallTable = (args: Readonly<Record<string, unknown>>): string | undefined =>
-  typeof args['table'] === 'string' ? args['table'] : undefined
+/**
+ * The table a tool call names, when it names one. A table is named as text: a
+ * value the model sends as anything else (a list, a number, an object) is kept
+ * as its JSON text, which names no table the agent is granted, so the gates
+ * refuse it; the record step reads such a value as no table at all.
+ */
+export const toolCallTable = (args: Readonly<Record<string, unknown>>): string | undefined => {
+  const { table } = args
+  if (table === undefined || table === null) return undefined
+  return typeof table === 'string' ? table : JSON.stringify(table)
+}
 
 /** A record id however the model named it, as the string the record actions read. */
 const withRecordId = (

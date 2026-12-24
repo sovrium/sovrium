@@ -23,7 +23,12 @@ import { createElement, useCallback, type ReactNode, type SyntheticEvent } from 
 import { toSafeRedirectPath } from '@/domain/kernel/url/redirect-safety'
 import { substituteRecordVars } from '@/domain/models/app/pages/substitute-record-vars'
 import { useRecordSelectionToggle } from '../hooks/use-lazy-shared-filter-publisher'
-import { cardPathClick, openCardDrawer, seekFromCard } from '../runtime/card-click'
+import {
+  cardPathClick,
+  openCardDrawer,
+  opensCurrentPage,
+  seekFromCard,
+} from '../runtime/card-click'
 import { fillFromCard } from '../runtime/fill-dispatch'
 import type { SharedFilterPublisherConfig } from '../hooks/use-shared-filter-publisher'
 
@@ -84,6 +89,17 @@ export function listItemTitleLink(
     const href = toSafeRedirectPath(substituteRecordVars(click.path as string, record))
     return title && href && createElement('a', { href }, title)
   }
+}
+
+/**
+ * Whether an item opens the page being read, for a list whose click navigates;
+ * `undefined` for any other action. The list and the board mark that item
+ * current, so the reader sees where they are among the records.
+ */
+export function listItemCurrent(onRowClick: unknown): ((record: Row) => boolean) | undefined {
+  const click = onRowClick as RowClick | null | undefined
+  if (click?.type !== 'navigate') return undefined
+  return (record) => opensCurrentPage(substituteRecordVars(click.path as string, record))
 }
 
 /** The item an event landed on, as its index among the list's items. */

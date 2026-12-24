@@ -20,6 +20,7 @@
 import { Effect } from 'effect'
 import { exportAccount } from '@/application/use-cases/auth/account'
 import { loadApprovalAnswerExport } from '@/application/use-cases/auth/account-export-approvals'
+import { loadEngineSectionsExport } from '@/application/use-cases/auth/account-export-engine-sections'
 import { loadRecordShareExport } from '@/application/use-cases/auth/account-export-record-shares'
 import { loadSignatureExport } from '@/application/use-cases/auth/account-export-signatures'
 import { loadSocialExport } from '@/application/use-cases/auth/account-export-social'
@@ -113,6 +114,8 @@ export const exportPersonData = (
     const { recordShares } = yield* loadRecordShareExport(userId)
     // The AI clients she connected, named as her connected apps page names them.
     const { connectedApps } = yield* loadConnectedAppsExport(userId)
+    // Her organisation, groups, invitations, clients, changes, comments, files and grants.
+    const engineSections = yield* loadEngineSectionsExport(userId, app.tables)
     // Every outside table holding her rows, found by an address her account has verified (read
     // now from the account), and every other she may read. A write-only field goes to no one.
     const confirmed = yield* readConfirmedEmail(userId)
@@ -139,5 +142,6 @@ export const exportPersonData = (
       recordShares,
       inboundEmails,
       connectedApps,
+      ...engineSections,
     })
   })

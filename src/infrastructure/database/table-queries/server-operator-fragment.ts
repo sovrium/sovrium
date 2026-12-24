@@ -6,6 +6,10 @@
  */
 
 import { sql, type SQL } from 'drizzle-orm'
+import {
+  LIST_MEMBER_OPERATOR,
+  LIST_NON_MEMBER_OPERATOR,
+} from '@/domain/kernel/matching/held-values'
 import { likePatternOf } from '@/domain/kernel/sql/like-pattern'
 import { LIKE_ESCAPE_CHARACTER } from '@/domain/kernel/sql/sql-formatting'
 import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
@@ -26,7 +30,6 @@ import {
   isRelatedTextValue,
   RELATED_TEXT_OPERATOR,
 } from '@/domain/models/app/tables/related-text-filter-service'
-import { LIST_MEMBER_OPERATOR } from '@/domain/models/app/tables/user-list-field-service'
 import { escapeSqlString } from '../sql/sql-utils'
 import { linkedRecordsFragment } from './linked-records-fragment'
 import { notLoggedCreatorFragment } from './logged-creator-fragment'
@@ -36,12 +39,31 @@ import type { DatabaseDialect } from '@/domain/models/process-env/database/datab
 /**
  * The operators only the server writes into a filter, after rewriting a
  * caller's condition: a text match against a linked record's display field,
- * and membership in a list of people. A caller cannot send either — the records
- * API vocabulary refuses them — so each is compiled here, apart from the
- * operators a caller names. The unread count writes a third: a row not created
+ * and membership in a list column (several people, a multi-select). A caller
+ * cannot send either — the records API vocabulary refuses them — so each is
+ * compiled here, apart from the operators a caller names. The unread count writes a third: a row not created
  * by its reader, as the activity log records it. A page search writes a fourth:
  * a term held by one of the fields its reader may read.
  */
+
+/**
+ * The rest of the SQLite `FROM` clause opened by `(SELECT <the list column>`:
+ * the column read once, under the name `held`, and its entries as `e`. The
+ * column is named in a query of its own because `json_each` has columns too
+ * (`key`, `value`, `type`, `parent`, `path`…): beside it, a field with one of
+ * those names would read the function's column instead of the record's. A text
+ * that is no JSON list, as a single-select leaves behind when it becomes a
+ * multi-select, is read as the one value it is; an empty text holds none
+ * (`heldValuesOf`, the same reading of one record).
+ */
+const SQLITE_LIST_ENTRIES = ` AS held) AS l, json_each(CASE WHEN l.held = '' THEN '[]' WHEN NOT json_valid(l.held) THEN json_array(l.held) WHEN json_type(l.held) = 'array' THEN l.held ELSE json_array(l.held) END) AS e`
+
+/** The entries of a SQLite list `column`, as a `FROM` clause: `e.key` its position, `e.value` its value. */
+export const sqliteListEntries = (
+  column: Readonly<ReturnType<typeof sql.identifier>>
+): Readonly<SQL> =>
+  // sql-literal: keyword -- a fixed clause of this module, no caller value
+  sql`(SELECT ${column}${sql.raw(SQLITE_LIST_ENTRIES)}`
 
 /**
  * "The list column holds `value`" on `dialect`: membership in a `text[]` on
@@ -55,7 +77,7 @@ export const listMemberFragmentOn = (
 ): Readonly<SQL> => {
   const member = String(value)
   return dialect === 'sqlite'
-    ? sql`(json_valid(${column}) AND EXISTS (SELECT 1 FROM json_each(${column}) WHERE json_each.value = ${member}))`
+    ? sql`EXISTS (SELECT 1 FROM ${sqliteListEntries(column)} WHERE CAST(e.value AS TEXT) = ${member})`
     : sql`(${member} = ANY(${column}))`
 }
 
@@ -71,8 +93,62 @@ const listMemberDdlCondition = (
   quotedMember: string
 ): string =>
   dialect === 'sqlite'
-    ? `(json_valid(${column}) AND EXISTS (SELECT 1 FROM json_each(${column}) WHERE json_each.value = ${quotedMember}))`
+    ? `EXISTS (SELECT 1 FROM (SELECT ${column}${SQLITE_LIST_ENTRIES} WHERE CAST(e.value AS TEXT) = ${quotedMember})`
     : `(${quotedMember} = ANY(${column}))`
+
+/** Whether a condition was rewritten into a list membership test. */
+const isListOperator = (operator: string): boolean =>
+  operator === LIST_MEMBER_OPERATOR || operator === LIST_NON_MEMBER_OPERATOR
+
+/** The members a list condition compares: one value, or each entry of a list. */
+const membersOf = (value: unknown): readonly unknown[] => (Array.isArray(value) ? value : [value])
+
+/**
+ * "The list column holds something", the same text on both engines: an empty
+ * list reads `[]` on SQLite and `{}` on PostgreSQL. The bound and the stored
+ * spelling, as `isNotEmpty` spells it (`filter-operators.ts`).
+ */
+const holdsSomething = (column: Readonly<ReturnType<typeof sql.identifier>>): Readonly<SQL> =>
+  sql`(${column} IS NOT NULL AND CAST(${column} AS TEXT) NOT IN ('', '[]', '{}'))`
+
+const holdsSomethingDdl = (column: string): string =>
+  `(${column} IS NOT NULL AND CAST(${column} AS TEXT) NOT IN ('', '[]', '{}'))`
+
+/**
+ * "The list column holds one of the members" ({@link listMemberFragmentOn} for
+ * each), or, `negated`, "holds something and none of them". Compared with no
+ * member at all, the first keeps no row and the second every list holding
+ * something.
+ */
+const listConditionFragment = (
+  dialect: DatabaseDialect,
+  field: string,
+  value: unknown,
+  negated: boolean
+): Readonly<SQL> => {
+  const column = sql.identifier(field)
+  const tests = membersOf(value).map((member) => listMemberFragmentOn(dialect, column, member))
+  if (tests.length === 0) return negated ? holdsSomething(column) : sql`(1 = 0)`
+  const either = sql.join(tests, sql` OR `)
+  const holdsOne = tests.length === 1 ? either : sql`(${either})`
+  return negated ? sql`(${holdsSomething(column)} AND ${holdsOne} IS NOT TRUE)` : holdsOne
+}
+
+/** {@link listConditionFragment} spelled for a view definition, where nothing can be bound. */
+const listConditionDdl = (
+  dialect: DatabaseDialect,
+  column: string,
+  value: unknown,
+  negated: boolean
+): string => {
+  const tests = membersOf(value).map((member) =>
+    // sql-literal: ddl -- a view definition is stored, so its configured value cannot be bound
+    listMemberDdlCondition(dialect, column, `'${escapeSqlString(String(member))}'`)
+  )
+  if (tests.length === 0) return negated ? holdsSomethingDdl(column) : '(1 = 0)'
+  const holdsOne = tests.length === 1 ? tests.join('') : `(${tests.join(' OR ')})`
+  return negated ? `(${holdsSomethingDdl(column)} AND ${holdsOne} IS NOT TRUE)` : holdsOne
+}
 
 /**
  * A page search: one of `search.fields` holds the term, ignoring case on both
@@ -100,8 +176,8 @@ export const serverOperatorFragment = (
   if (operator === RELATED_TEXT_OPERATOR && isRelatedTextValue(value)) {
     return relatedTextFragment(field, value)
   }
-  if (operator === LIST_MEMBER_OPERATOR) {
-    return listMemberFragmentOn(dialect, sql.identifier(field), value)
+  if (isListOperator(operator)) {
+    return listConditionFragment(dialect, field, value, operator === LIST_NON_MEMBER_OPERATOR)
   }
   if (operator === LINKED_RECORDS_OPERATOR && isLinkedRecordsValue(value)) {
     return linkedRecordsFragment(value)
@@ -117,16 +193,15 @@ export const serverOperatorFragment = (
 
 /**
  * The condition of a server-written condition on `field` in a view definition,
- * where nothing can be bound, or `undefined` for any other operator: today,
- * `contains` on a list of people, rewritten into membership by the filter walker.
+ * where nothing can be bound, or `undefined` for any other operator: today, a
+ * condition on a list column, rewritten into membership by the filter walker.
  */
 export const serverOperatorDdlCondition = (
   dialect: DatabaseDialect,
   field: string,
   operator: string,
   value: unknown
-): string | undefined => {
-  if (operator !== LIST_MEMBER_OPERATOR) return undefined
-  // sql-literal: ddl -- a view definition is stored, so its configured value cannot be bound
-  return listMemberDdlCondition(dialect, field, `'${escapeSqlString(String(value))}'`)
-}
+): string | undefined =>
+  isListOperator(operator)
+    ? listConditionDdl(dialect, field, value, operator === LIST_NON_MEMBER_OPERATOR)
+    : undefined

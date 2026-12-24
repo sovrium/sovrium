@@ -72,19 +72,18 @@ const MCP_REASON = 'readable through the Airtable MCP server, not yet imported'
 const BASE_NEVER_IMPORTABLE: CanonicalBase['neverImportable'] = [
   {
     what: 'Airtable Interfaces',
-    reason: `Airtable's Web API does not expose interface pages; they are ${MCP_REASON}.`,
+    reason: `Airtable's Web API does not return interface pages; they are ${MCP_REASON}.`,
   },
   {
     what: 'Airtable scripts',
-    reason:
-      "Neither Airtable's Web API nor its documented MCP tools expose the scripting extension or script actions, so they are not yet imported.",
+    reason: 'The import does not read the scripting extension or script actions.',
   },
 ]
 
 const AUTOMATIONS_NEVER_IMPORTABLE: AirtableAdapterResult['automationsNeverImportable'] = [
   {
     what: 'Airtable automations',
-    reason: `Airtable's Web API does not expose automations; they are ${MCP_REASON}.`,
+    reason: `Airtable's Web API does not return automations; they are ${MCP_REASON}.`,
   },
 ]
 

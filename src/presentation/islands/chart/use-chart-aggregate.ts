@@ -118,9 +118,10 @@ const groupsOf = (body: unknown): AggregateAnswer => {
 
 const fetchGroups = async (
   table: string,
-  query: Readonly<Record<string, string>>
+  query: Readonly<Record<string, string>>,
+  signal: AbortSignal
 ): Promise<AggregateAnswer> => {
-  const res = await fetchBatchedRead(aggregateReadUrl(table, query))
+  const res = await fetchBatchedRead(aggregateReadUrl(table, query), signal)
   if (!res.ok) {
     const body = await res.text()
     throw new Error(`Failed to aggregate records: ${String(res.status)} ${body}`, {
@@ -164,10 +165,10 @@ export function useChartAggregate(
     // A refusal (a spent read budget) is an answer: the chart's Retry, and the
     // page's one re-ask, ask again, never the query client's backoff.
     retry: retryFaultsOnly,
-    queryFn: () =>
+    queryFn: ({ signal }) =>
       table === undefined || query === undefined
         ? Promise.resolve({ groups: [] })
-        : fetchGroups(table, query),
+        : fetchGroups(table, query, signal),
     select: (answer: AggregateAnswer) => ({
       records: config === undefined ? [] : groupRows(answer, config),
     }),

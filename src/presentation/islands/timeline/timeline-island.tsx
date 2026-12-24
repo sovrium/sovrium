@@ -8,9 +8,11 @@
 import { ReadingCue } from '../parts/reading-cue'
 import { ViewEmpty, ViewError, ViewMissing, type ViewStrings } from '../parts/view-states'
 import { hasDataBinding } from '../runtime/data-binding'
+import { BoundLine } from './timeline-bound-line'
 import { buildTimelineItems, type TimelineConfig } from './timeline-compute'
 import { TimelineLoading } from './timeline-skeleton'
 import { TimelineView } from './timeline-view'
+import { countedLanesOf } from './timeline-window'
 import { useTimelineGantt } from './use-timeline-gantt'
 import { TimelineResizeContext, useTimelineData } from './use-timeline-resize'
 import type { TimelineSummary } from '@/domain/models/app/pages/components/component-types/display/timeline/schema'
@@ -35,6 +37,8 @@ interface TimelineIslandProps {
     readonly view?: string
     readonly filter?: readonly DataFilter[]
     readonly sort?: readonly DataSort[]
+    /** The channel a control on the page narrows it by: its line then points at that control. */
+    readonly bindTo?: string
   }
   readonly startField?: string
   readonly endField?: string
@@ -190,13 +194,9 @@ const failureOf = (
  */
 export default function TimelineIsland(props: TimelineIslandProps): ReactElement {
   const { dataSource, startField, endField, emptyMessage, resizeFields, uiStrings } = props
-  const { records, resize, isLoading, isError, error, isPlaceholderData } = useTimelineData(
+  const { records, resize, isLoading, isError, error, isPlaceholderData, data } = useTimelineData(
     dataSource,
-    {
-      startField,
-      endField,
-      resizeFields,
-    }
+    { startField, endField, resizeFields, laneField: props.groupBy }
   )
 
   const strings = uiStrings
@@ -221,9 +221,16 @@ export default function TimelineIsland(props: TimelineIslandProps): ReactElement
   return (
     <TimelineResizeContext.Provider value={resize}>
       <ReadingCue reading={isPlaceholderData} />
+      <BoundLine
+        shown={records.length}
+        read={data}
+        source={dataSource}
+        strings={strings}
+      />
       <TimelineView
         items={items}
         gantt={gantt}
+        laneKeys={countedLanesOf(data)}
         {...viewSwitchesOf(props)}
       />
     </TimelineResizeContext.Provider>

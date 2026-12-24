@@ -41,7 +41,7 @@ export interface FlagOccurrence {
 
 /** How one flag is read. */
 export type FlagSpec =
-  /** `true` when any of the names is on the command line, exactly. */
+  /** `true` when any of the names is on the command line, bare ({@link ANSWER_FLAGS} aside). */
   | { readonly kind: 'switch'; readonly names: readonly string[] }
   /** The token after the flag, whatever it is. */
   | { readonly kind: 'value'; readonly name: string }
@@ -142,6 +142,25 @@ const getFlagValues = (argv: readonly string[], name: string): readonly string[]
 
 const namesFlag = (arg: string, name: string): boolean => arg === name || arg.startsWith(`${name}=`)
 
+/**
+ * The flags that ask a command to answer instead of acting. Each counts however
+ * it is spelled, its value not read: `--dry-run=false` is a dry run.
+ *
+ * A closed list, never the rule for every switch. A flag that lets a command do
+ * MORE counts only bare, or `--force=false` would force.
+ */
+const ANSWER_FLAGS: ReadonlySet<string> = new Set([
+  '--check',
+  '--dry-run',
+  '--help',
+  '-h',
+  '--version',
+  '-v',
+])
+
+const readSwitch = (argv: readonly string[], name: string): boolean =>
+  ANSWER_FLAGS.has(name) ? argv.some((arg) => namesFlag(arg, name)) : argv.includes(name)
+
 const occurrenceOf = (argv: readonly string[], name: string): FlagOccurrence => {
   const bareAt = argv.indexOf(name)
   return {
@@ -156,7 +175,7 @@ const occurrenceOf = (argv: readonly string[], name: string): FlagOccurrence => 
 const readSpec = (argv: readonly string[], spec: FlagSpec): FlagValue<FlagSpec> => {
   switch (spec.kind) {
     case 'switch':
-      return spec.names.some((name) => argv.includes(name))
+      return spec.names.some((name) => readSwitch(argv, name))
     case 'value':
       return getFlagValue(argv, spec.name)
     case 'path':

@@ -31,7 +31,10 @@ import { devTimelineInstant, readSovriumDevClock } from '@/domain/models/process
 
 let bootInstantMs: number = Date.now()
 
-/** Record that a server is starting now, and return the instant recorded. */
+/**
+ * Record that a server is starting now, and return the instant recorded. The
+ * name it owns its runs under is its runtime's, drawn with it (`server-life.ts`).
+ */
 export const publishServerBootInstant = (): Readonly<Date> => {
   bootInstantMs = Date.now()
   return new Date(bootInstantMs)

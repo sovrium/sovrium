@@ -6,7 +6,7 @@
  */
 
 import { Clock, Effect } from 'effect'
-import { isAllowedHost } from '@/domain/models/app/automations/actions/browser/browser-host-service'
+import { isAllowedPage } from '@/domain/models/app/automations/actions/browser/browser-host-service'
 import { pageShot } from './run-support'
 import { runVerbHealing } from './self-heal'
 import { stepTitle } from './step-values'
@@ -20,6 +20,7 @@ import type {
 } from './run-scope'
 import type { BrowserStep } from './settings'
 import type { VerbResult } from './step-actions'
+import type { BrowserDialog, BrowserFailure } from '@/application/ports/services/browser-driver'
 
 /**
  * Playing a `browser/run`'s steps, in order, one at a time.
@@ -44,11 +45,19 @@ const valuesOf = (scope: BrowserRunScope, progress: BrowserProgress) => ({
 const timeoutOf = (scope: BrowserRunScope, step: BrowserStep): number =>
   step.timeoutMs ?? scope.stepTimeoutMs
 
-/** The address the page is on, or the last one known when it cannot be read. */
-const urlAfter = (scope: BrowserRunScope, previous: string | undefined) =>
-  scope.session.currentUrl.pipe(
-    // effect-swallow: a page that cannot say where it is keeps the last address known; the step's own outcome already decided the run.
-    Effect.orElseSucceed(() => previous)
+/**
+ * The address the step ended on, waiting up to `timeoutMs` for the browser to
+ * establish it, every secret remembered for the page hidden: it goes to the
+ * run history. When it cannot be read, `parsed` is absent and the last one
+ * known is shown; {@link offListFailure} refuses that where the guard needs it.
+ */
+const urlAfter = (scope: BrowserRunScope, previous: string | undefined, timeoutMs: number) =>
+  scope.session.endAddress(timeoutMs).pipe(
+    Effect.flatMap((parsed) =>
+      Effect.map(scope.session.hideSecrets(parsed), (shown) => ({ parsed, shown }))
+    ),
+    // effect-swallow: on Chrome a page that cannot say where it is keeps the last address known, every request being decided before it leaves; on WebKit the absent address fails the step (`offListFailure`).
+    Effect.orElseSucceed(() => ({ parsed: undefined, shown: previous }))
   )
 
 /** The trace fields a verb's result adds. */
@@ -121,18 +130,77 @@ const stepShots = (
     return shot === undefined ? [] : [shot]
   })
 
-/** On the WebKit guard, a step that ends off `allowedHosts` fails ([internal ref] D3.2). */
-const offListFailure = (scope: BrowserRunScope, url: string | undefined): string | undefined =>
-  scope.session.guard === 'navigation-only' &&
-  url !== undefined &&
-  /^https?:/i.test(url) &&
-  !isAllowedHost(url, scope.allowedHosts)
-    ? `host_not_allowed: the page went to ${url}, which is not in allowedHosts`
-    : undefined
+/**
+ * On the WebKit guard, a step that ends off `allowedHosts`, or whose address
+ * could not be established, fails ([internal ref] D3.2). The host is read from the
+ * address as the browser established it, never from its form with secrets
+ * hidden, which only the message quotes.
+ */
+export const offListFailure = (
+  scope: Pick<BrowserRunScope, 'session' | 'allowedHosts'>,
+  url: { readonly parsed: string | undefined; readonly shown: string | undefined }
+): string | undefined => {
+  if (scope.session.guard !== 'navigation-only') return undefined
+  if (url.parsed === undefined) {
+    return 'host_not_allowed: the address the step ended on could not be established, so it cannot be held to allowedHosts'
+  }
+  return isAllowedPage(url.parsed, scope.allowedHosts)
+    ? undefined
+    : `host_not_allowed: the page went to ${url.shown ?? ''}, which is not in allowedHosts`
+}
+
+/** Whether a failure is passed over: the step is optional and its element never showed. */
+const isSkipped = (step: BrowserStep, failure: { readonly code: string }): boolean =>
+  step.optional === true && failure.code === 'step_failed'
 
 interface StepOutcome {
   readonly progress: BrowserProgress
   readonly failure?: { readonly error: string; readonly code: string }
+}
+
+/** What every entry of the trace says of a step, before how it ended. */
+const entryOf = (
+  step: BrowserStep,
+  index: number,
+  ended: {
+    readonly ms: number
+    readonly url: string | undefined
+    readonly dialog: BrowserDialog | undefined
+  }
+): TraceEntry => ({
+  step: index + 1,
+  ...(step.label === undefined ? {} : { label: step.label }),
+  do: step.do,
+  status: 'ok',
+  ms: ended.ms,
+  ...(ended.url === undefined ? {} : { url: ended.url }),
+  ...(ended.dialog === undefined
+    ? {}
+    : { dialog: ended.dialog.dialog, answer: ended.dialog.answer }),
+})
+
+/**
+ * How a step fails the run: by its own failure, else by where it ended. The
+ * address is asked of a skipped step too: `optional` says its element may not
+ * show, not where the step may end.
+ */
+const stepFailure = (
+  scope: BrowserRunScope,
+  address: { readonly parsed: string | undefined; readonly shown: string | undefined },
+  own: Pick<BrowserFailure, 'code' | 'message'> | undefined
+): Effect.Effect<StepOutcome['failure']> => {
+  // What the run records of a failure hides the secrets remembered for the page, as an
+  // error quoting the page's text may show one.
+  if (own !== undefined) {
+    return Effect.map(scope.session.hideSecrets(own.message), (error) => ({
+      error,
+      code: own.code,
+    }))
+  }
+  const offList = offListFailure(scope, address)
+  return Effect.succeed(
+    offList === undefined ? undefined : { error: offList, code: 'host_not_allowed' }
+  )
 }
 
 /** Run step `index` and fold it in, or answer how it failed. */
@@ -146,24 +214,19 @@ const runStep = (
     const started = yield* Clock.currentTimeMillis
     const values = valuesOf(scope, progress)
     const timeoutMs = timeoutOf(scope, step)
+    // effect-swallow: the one failure passed over is an optional step whose element never showed, traced as `skipped`; any other ends the run with its message.
     const result = yield* Effect.result(runVerbHealing({ scope, values, step, index, timeoutMs }))
     const dialogs = yield* scope.session.takeDialogs
-    const url = yield* urlAfter(scope, progress.url)
-    const lastDialog = dialogs.at(-1)
-    const base: TraceEntry = {
-      step: index + 1,
-      ...(step.label === undefined ? {} : { label: step.label }),
-      do: step.do,
-      status: 'ok',
-      ms: (yield* Clock.currentTimeMillis) - started,
-      ...(url === undefined ? {} : { url }),
-      ...(lastDialog === undefined ? {} : { dialog: lastDialog.dialog, answer: lastDialog.answer }),
-    }
-    const end: StepEnd = { step, index, progress, base }
-    if (result._tag === 'Failure') return foldFailure(end, result.failure)
-    const offList = offListFailure(scope, url)
-    if (offList !== undefined) {
-      return failedAt(end, { error: offList, code: 'host_not_allowed' })
+    const own =
+      result._tag === 'Failure' && !isSkipped(step, result.failure) ? result.failure : undefined
+    // A step that ends the run by its own failure waits for no address: it is only traced.
+    const address = yield* urlAfter(scope, progress.url, own === undefined ? timeoutMs : 0)
+    const ms = (yield* Clock.currentTimeMillis) - started
+    const base = entryOf(step, index, { ms, url: address.shown, dialog: dialogs.at(-1) })
+    const failure = yield* stepFailure(scope, address, own)
+    if (failure !== undefined) return failedAt({ step, index, progress, base }, failure)
+    if (result._tag === 'Failure') {
+      return { progress: advance(progress, { ...base, status: 'skipped' }, {}, []) }
     }
     const verb = result.success
     const entry: TraceEntry = { ...base, ...verbTrace(verb), status: verb.status ?? 'ok' }
@@ -187,15 +250,6 @@ const failedAt = (
   progress: advance(end.progress, { ...end.base, status: 'failed', error: failure.error }, {}, []),
   failure: { error: `${stepTitle(end.step, end.index)}: ${failure.error}`, code: failure.code },
 })
-
-/** A step's failure: skipped when the step is optional and its element never showed. */
-const foldFailure = (
-  end: StepEnd,
-  failure: { readonly code: string; readonly message: string }
-): StepOutcome =>
-  end.step.optional === true && failure.code === 'step_failed'
-    ? { progress: advance(end.progress, { ...end.base, status: 'skipped' }, {}, []) }
-    : failedAt(end, { error: failure.message, code: failure.code })
 
 /** Whether step `index` is an irreversible click that asks first, and was not approved yet. */
 const asksFirst = (scope: BrowserRunScope, step: BrowserStep, index: number): boolean =>

@@ -87,13 +87,20 @@ const dataSourceOf = async (flags: {
   return { kind: 'input', ...input }
 }
 
-/** The config, read and validated, over a database brought up to it. */
+/**
+ * The config, read and validated, over a database brought up to it, with its
+ * connections registered as a start registers them, so a connection-bound step
+ * runs on a database no server has started on.
+ */
 const preparedApp = async (givenConfigFile: string | undefined): Promise<App> => {
   const configFile = givenConfigFile ?? (await discoverConfigFile())
   const { app, authoredTableIds } = await requireApp(configFile)
   await applyDatabaseMigrations(app, { authoredTableIds }).catch((error: unknown) =>
     refuse(`Error: The database could not be prepared: ${describeError(error)}`)
   )
+  const { registerConfigConnections } =
+    await import('@/infrastructure/server/connection-registration')
+  await registerConfigConnections(app)
   return app
 }
 

@@ -23,9 +23,8 @@
  *   records for good, and each row follows that rule: deleted, unlinked, given
  *   a retention, or kept as it is.
  *
- * A system table a feature creates only when configured is touched only when
- * it exists. Every value is bound (`$n` placeholders on both engines); the only
- * text in a statement is a system table's and a column's own name.
+ * A system table a feature creates only when configured is touched only when it exists. Every
+ * value is bound (`$n` placeholders); a statement's only text is a table's and a column's name.
  */
 
 import { Effect } from 'effect'
@@ -160,6 +159,7 @@ export const TABLE_NAME_CARRIERS: readonly TableNameCarrier[] = [
   },
   { table: 'file_storage_metadata', column: 'table_name', onRename: 'move', onDrop: 'keep' },
   { table: 'automation_run_writes', column: 'table_name', onRename: 'move', onDrop: 'keep' },
+  { table: 'ai_tool_call_records', column: 'table_name', onRename: 'move', onDrop: 'delete' },
 ]
 
 /** The table a carrier's statements address on `dialect`. */

@@ -62,11 +62,29 @@ export async function deleteEmailSuppressionsOf(
 }
 
 /**
+ * Erasure: every organisation invitation addressed to the erased address goes,
+ * whatever its status — it holds her address and the role she was offered. An
+ * invitation she SENT goes by her id (`PURGED_AUTH_TABLES`).
+ */
+export async function deleteInvitationsTo(
+  { tx, dialect }: TransactionOn,
+  email: string | undefined
+): Promise<void> {
+  if (email === undefined || email === '') return
+  await executeRawOn(
+    dialect.kind,
+    tx,
+    sql`DELETE FROM ${dialect.sql.authTableRef('invitation')} WHERE lower(email) = ${email.toLowerCase()}`
+  )
+}
+
+/**
  * The rows erasure finds by the person's id or address: her pending tokens
  * (reset, deletion and invitation links, trusted devices, emailed codes —
  * `deleteVerificationRows`), her address's mailing-list suppressions, the
- * record shares she made or that name her, and the share entries of the
- * activity log that named her as a record's recipient.
+ * invitations addressed to her, the record shares she made or that name her,
+ * and the share entries of the activity log that named her as a record's
+ * recipient.
  */
 export async function deleteAddressKeyedRows(
   { tx, dialect }: TransactionOn,
@@ -75,6 +93,7 @@ export async function deleteAddressKeyedRows(
 ): Promise<void> {
   await deleteVerificationRows({ tx, dialect }, userId, email)
   await deleteEmailSuppressionsOf({ tx, dialect }, email)
+  await deleteInvitationsTo({ tx, dialect }, email)
   await deleteRecordSharesOf({ tx, dialect }, userId)
   await deleteShareEntriesNaming({ tx, dialect }, { userId, email })
 }

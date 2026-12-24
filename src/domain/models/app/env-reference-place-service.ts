@@ -48,9 +48,16 @@ const plural = (noun: string): string => {
   return `${noun}s`
 }
 
+/** How many times each entry appears, entries in the order they first appear. */
+const tally = (entries: readonly string[]): ReadonlyMap<string, number> =>
+  entries.reduce<ReadonlyMap<string, number>>(
+    (counts, entry) => new Map([...counts, [entry, (counts.get(entry) ?? 0) + 1]]),
+    new Map()
+  )
+
 /**
- * How many places use a value, counted by kind in plain nouns, kinds in the
- * order they first appear: « 2 webhooks », « 1 automation, 1 connection ».
+ * How many places use a value, counted by kind in plain English nouns, kinds
+ * in the order they first appear: « 2 webhooks », « 1 automation, 1 connection ».
  * `undefined` when the list is empty or any entry is not a place, so a reader
  * that cannot count every entry shows the entries themselves.
  */
@@ -61,17 +68,22 @@ export const countReferencePlaces = (locations: readonly string[]): string | und
 }
 
 /**
- * How many places there are of each kind, in plain nouns, kinds in the order
- * they first appear: « 2 actions », « 1 automation, 1 connection ».
- * `undefined` for no place at all.
+ * How many places there are of each kind, kinds in the order they first
+ * appear: « 2 actions », « 1 automation, 1 connection ». Counted by `kind`,
+ * the stable singular key; each count prints the noun `nounOf` gives that kind
+ * (the Environment read's `noun`, in the reader's language and already
+ * inflected), else the kind in English, made plural past one. `undefined` for
+ * no place at all.
  */
-export const countPlacesByKind = (kinds: readonly string[]): string | undefined => {
+export const countPlacesByKind = (
+  kinds: readonly string[],
+  nounOf?: (kind: string) => string | undefined
+): string | undefined => {
   if (kinds.length === 0) return undefined
-  const counts = kinds.reduce<ReadonlyMap<string, number>>(
-    (byKind, kind) => new Map([...byKind, [kind, (byKind.get(kind) ?? 0) + 1]]),
-    new Map()
-  )
-  return [...counts]
-    .map(([kind, count]) => `${String(count)} ${count === 1 ? kind : plural(kind)}`)
+  return [...tally(kinds)]
+    .map(([kind, count]) => {
+      const noun = nounOf?.(kind) ?? (count === 1 ? kind : plural(kind))
+      return `${String(count)} ${noun}`
+    })
     .join(', ')
 }

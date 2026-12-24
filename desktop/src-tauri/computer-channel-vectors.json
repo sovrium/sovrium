@@ -1,0 +1,1148 @@
+{
+  "$comment": "Shared test vectors of the ADR-115 D4 channel. Read by desktop/src-tauri/src/computer_tests.rs (the desktop) and specs/fixtures/computer-channel-vectors.test.ts (the E2E harness's desktop fake): both sides must give every answer below. Change a vector only with ADR-115 D4.",
+  "key": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "classify": [
+    {
+      "line": "Server listening on http://localhost:3000",
+      "kind": "text"
+    },
+    {
+      "line": "{\"level\":\"info\",\"msg\":\"booted\"}",
+      "kind": "text"
+    },
+    {
+      "line": "{\"type\":\"request\",\"msg\":\"no version field\"}",
+      "kind": "text"
+    },
+    {
+      "line": "   {not json at all",
+      "kind": "text"
+    },
+    {
+      "line": "[1,2,3]",
+      "kind": "text"
+    },
+    {
+      "line": "",
+      "kind": "text"
+    },
+    {
+      "line": "{\"v\":1,\"k\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"type\":\"request\",\"id\":\"3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b\",\"op\":\"notify\",\"args\":{\"title\":\"Invoice ready\"}}",
+      "kind": "request"
+    },
+    {
+      "line": "  {\"v\":1,\"k\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"type\":\"request\",\"id\":\"3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b\",\"op\":\"notify\",\"args\":{\"title\":\"Invoice ready\"}}",
+      "kind": "request"
+    },
+    {
+      "line": "{\"v\":1,\"k\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"type\":\"request\",\"id\":\"3F1C2B4A-5D6E-4F70-8A9B-0C1D2E3F4A5B\",\"op\":\"notify\",\"args\":{\"title\":\"Invoice ready\"}}",
+      "kind": "request"
+    },
+    {
+      "line": "{\"v\":1.0,\"k\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"type\":\"request\",\"id\":\"3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b\",\"op\":\"notify\",\"args\":{\"title\":\"Invoice ready\"}}",
+      "kind": "request"
+    },
+    {
+      "line": "{\"v\":1,\"k\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"type\":\"folders\",\"names\":[\"invoices\",\"scans\"]}",
+      "kind": "folders"
+    },
+    {
+      "line": "{\"v\":1,\"k\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"type\":\"folders\",\"names\":[]}",
+      "kind": "folders"
+    },
+    {
+      "line": "{\"v\":1,\"k\":\"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\"type\":\"request\",\"id\":\"3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b\",\"op\":\"notify\",\"args\":{\"title\":\"Invoice ready\"}}",
+      "kind": "unkeyed"
+    },
+    {
+      "line": "{\"v\":1,\"type\":\"request\",\"id\":\"3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b\",\"op\":\"notify\",\"args\":{\"title\":\"x\"}}",
+      "kind": "unkeyed"
+    },
+    {
+      "line": "{\"v\":1,\"k\":1,\"type\":\"request\",\"id\":\"3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b\",\"op\":\"notify\",\"args\":{\"title\":\"Invoice ready\"}}",
+      "kind": "unkeyed"
+    },
+    {
+      "line": "{\"v\":1,\"k\":\"0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF\",\"type\":\"request\",\"id\":\"3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b\",\"op\":\"notify\",\"args\":{\"title\":\"Invoice ready\"}}",
+      "kind": "unkeyed"
+    },
+    {
+      "line": "{\"v\":2,\"k\":\"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\",\"type\":\"request\",\"id\":\"nope\",\"op\":\"notify\",\"args\":{\"title\":\"Invoice ready\"}}",
+      "kind": "unkeyed"
+    },
+    {
+      "line": "{\"v\":2,\"k\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"type\":\"request\",\"id\":\"3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b\",\"op\":\"notify\",\"args\":{\"title\":\"Invoice ready\"}}",
+      "kind": "malformed",
+      "reason": "v is 2, not 1"
+    },
+    {
+      "line": "{\"v\":\"1\",\"k\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"type\":\"request\",\"id\":\"3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b\",\"op\":\"notify\",\"args\":{\"title\":\"Invoice ready\"}}",
+      "kind": "malformed",
+      "reason": "v is \"1\", not 1"
+    },
+    {
+      "line": "{\"v\":1,\"k\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"type\":\"request\",\"id\":\"not-a-uuid\",\"op\":\"notify\",\"args\":{\"title\":\"Invoice ready\"}}",
+      "kind": "malformed",
+      "reason": "request.id is not a UUID"
+    },
+    {
+      "line": "{\"v\":1,\"k\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"type\":\"request\",\"id\":\"3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b\",\"op\":\"\",\"args\":{\"title\":\"Invoice ready\"}}",
+      "kind": "malformed",
+      "reason": "request.op is not a name"
+    },
+    {
+      "line": "{\"v\":1,\"k\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"type\":\"request\",\"id\":\"3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b\",\"op\":\"notify\",\"args\":[]}",
+      "kind": "malformed",
+      "reason": "request.args is not an object"
+    },
+    {
+      "line": "{\"v\":1,\"k\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"type\":\"request\",\"id\":\"3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b\",\"op\":\"notify\"}",
+      "kind": "malformed",
+      "reason": "request.args is not an object"
+    },
+    {
+      "line": "{\"v\":1,\"k\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"type\":\"reply\",\"id\":\"3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b\",\"ok\":true}",
+      "kind": "malformed",
+      "reason": "\"reply\" is not an engine frame type"
+    },
+    {
+      "line": "{\"v\":1,\"k\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"type\":\"folders\",\"names\":[1]}",
+      "kind": "malformed",
+      "reason": "folders.names is not a list of names"
+    },
+    {
+      "line": "{\"v\":1,\"k\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"type\":\"folders\"}",
+      "kind": "malformed",
+      "reason": "folders.names is not a list of names"
+    }
+  ],
+  "args": [
+    {
+      "op": "notify",
+      "args": {
+        "title": "Invoice ready",
+        "body": "ACME paid 1,200 EUR"
+      },
+      "offered": ["notify"],
+      "code": null,
+      "rule": null
+    },
+    {
+      "op": "notify",
+      "args": {
+        "title": "x"
+      },
+      "offered": ["notify"],
+      "code": null,
+      "rule": null
+    },
+    {
+      "op": "notify",
+      "args": {
+        "title": "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt"
+      },
+      "offered": ["notify"],
+      "code": null,
+      "rule": null
+    },
+    {
+      "op": "notify",
+      "args": {
+        "title": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+      },
+      "offered": ["notify"],
+      "code": null,
+      "rule": null
+    },
+    {
+      "op": "notify",
+      "args": {
+        "title": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+        "body": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "offered": ["notify"],
+      "code": null,
+      "rule": null
+    },
+    {
+      "op": "notify",
+      "args": {},
+      "offered": ["notify"],
+      "code": "text_too_large",
+      "rule": "notify-args"
+    },
+    {
+      "op": "notify",
+      "args": {
+        "title": ""
+      },
+      "offered": ["notify"],
+      "code": "text_too_large",
+      "rule": "notify-args"
+    },
+    {
+      "op": "notify",
+      "args": {
+        "title": null
+      },
+      "offered": ["notify"],
+      "code": "text_too_large",
+      "rule": "notify-args"
+    },
+    {
+      "op": "notify",
+      "args": {
+        "title": 42
+      },
+      "offered": ["notify"],
+      "code": "text_too_large",
+      "rule": "notify-args"
+    },
+    {
+      "op": "notify",
+      "args": {
+        "title": "ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt"
+      },
+      "offered": ["notify"],
+      "code": "text_too_large",
+      "rule": "notify-args"
+    },
+    {
+      "op": "notify",
+      "args": {
+        "title": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+      },
+      "offered": ["notify"],
+      "code": "text_too_large",
+      "rule": "notify-args"
+    },
+    {
+      "op": "notify",
+      "args": {
+        "title": "ok",
+        "body": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      },
+      "offered": ["notify"],
+      "code": "text_too_large",
+      "rule": "notify-args"
+    },
+    {
+      "op": "notify",
+      "args": {
+        "title": "ok",
+        "body": null
+      },
+      "offered": ["notify"],
+      "code": "text_too_large",
+      "rule": "notify-args"
+    },
+    {
+      "op": "notify",
+      "args": {
+        "title": "ok"
+      },
+      "offered": [],
+      "code": "computer_unsupported",
+      "rule": "op-not-offered"
+    },
+    {
+      "op": "open",
+      "args": {
+        "url": "https://example.com"
+      },
+      "offered": ["notify"],
+      "code": "computer_unsupported",
+      "rule": "op-not-offered"
+    },
+    {
+      "op": "clipboard",
+      "args": {
+        "text": "FR76 3000"
+      },
+      "offered": ["notify"],
+      "code": "computer_unsupported",
+      "rule": "op-not-offered"
+    },
+    {
+      "op": "shell",
+      "args": {
+        "command": "rm -rf /"
+      },
+      "offered": ["notify"],
+      "code": "computer_unsupported",
+      "rule": "op-not-offered"
+    },
+    {
+      "op": "open",
+      "args": {
+        "url": "https://example.com/invoices?id=12"
+      },
+      "offered": ["open"],
+      "code": null,
+      "rule": null
+    },
+    {
+      "op": "open",
+      "args": {
+        "url": "http://localhost:3000/x"
+      },
+      "offered": ["open"],
+      "code": null,
+      "rule": null
+    },
+    {
+      "op": "open",
+      "args": {
+        "url": "mailto:ada@example.com?subject=Invoice%2012"
+      },
+      "offered": ["open"],
+      "code": null,
+      "rule": null
+    },
+    {
+      "op": "open",
+      "args": {
+        "url": "javascript:alert(1)"
+      },
+      "offered": ["open"],
+      "code": "path_refused",
+      "rule": "open-url"
+    },
+    {
+      "op": "open",
+      "args": {
+        "url": "file:///etc/passwd"
+      },
+      "offered": ["open"],
+      "code": "path_refused",
+      "rule": "open-url"
+    },
+    {
+      "op": "open",
+      "args": {
+        "url": "https://user:pw@example.com/"
+      },
+      "offered": ["open"],
+      "code": "path_refused",
+      "rule": "open-url"
+    },
+    {
+      "op": "open",
+      "args": {
+        "url": "https://exa mple.com/"
+      },
+      "offered": ["open"],
+      "code": "path_refused",
+      "rule": "open-url"
+    },
+    {
+      "op": "open",
+      "args": {
+        "url": "https://example.com/",
+        "folder": "invoices"
+      },
+      "offered": ["open"],
+      "code": "path_refused",
+      "rule": "open-args"
+    },
+    {
+      "op": "open",
+      "args": {
+        "url": "https://example.com/",
+        "path": "a.pdf"
+      },
+      "offered": ["open"],
+      "code": "path_refused",
+      "rule": "open-args"
+    },
+    {
+      "op": "open",
+      "args": {
+        "folder": "invoices",
+        "path": "2026/acme.pdf"
+      },
+      "offered": ["open"],
+      "code": null,
+      "rule": null
+    },
+    {
+      "op": "open",
+      "args": {
+        "folder": "Invoices",
+        "path": "a.pdf"
+      },
+      "offered": ["open"],
+      "code": "path_refused",
+      "rule": "open-args"
+    },
+    {
+      "op": "open",
+      "args": {
+        "path": "a.pdf"
+      },
+      "offered": ["open"],
+      "code": "path_refused",
+      "rule": "open-args"
+    },
+    {
+      "op": "open",
+      "args": {
+        "url": 42
+      },
+      "offered": ["open"],
+      "code": "path_refused",
+      "rule": "open-args"
+    },
+    {
+      "op": "open",
+      "args": {
+        "url": 5,
+        "folder": "invoices",
+        "path": "a.pdf"
+      },
+      "offered": ["open"],
+      "code": "path_refused",
+      "rule": "open-args"
+    },
+    {
+      "op": "open",
+      "args": {
+        "url": null,
+        "folder": "invoices",
+        "path": "a.pdf"
+      },
+      "offered": ["open"],
+      "code": "path_refused",
+      "rule": "open-args"
+    },
+    {
+      "op": "open",
+      "args": {
+        "url": "http://good.example\\@evil.example/"
+      },
+      "offered": ["open"],
+      "code": "path_refused",
+      "rule": "open-url"
+    },
+    {
+      "op": "open",
+      "args": {
+        "url": "mailto:ada@example.com?attach=/etc/passwd"
+      },
+      "offered": ["open"],
+      "code": "path_refused",
+      "rule": "open-url"
+    },
+    {
+      "op": "open",
+      "args": {
+        "folder": "invoices",
+        "path": "../secret.pdf"
+      },
+      "offered": ["open"],
+      "code": "path_refused",
+      "rule": "open-path"
+    },
+    {
+      "op": "open",
+      "args": {
+        "folder": "invoices",
+        "path": "/etc/passwd"
+      },
+      "offered": ["open"],
+      "code": "path_refused",
+      "rule": "open-path"
+    },
+    {
+      "op": "open",
+      "args": {
+        "folder": "invoices",
+        "path": "C:\\x.pdf"
+      },
+      "offered": ["open"],
+      "code": "path_refused",
+      "rule": "open-path"
+    },
+    {
+      "op": "open",
+      "args": {
+        "folder": "invoices",
+        "path": "a//b.pdf"
+      },
+      "offered": ["open"],
+      "code": "path_refused",
+      "rule": "open-path"
+    },
+    {
+      "op": "open",
+      "args": {
+        "folder": "invoices",
+        "path": "./a.pdf"
+      },
+      "offered": ["open"],
+      "code": "path_refused",
+      "rule": "open-path"
+    },
+    {
+      "op": "open",
+      "args": {
+        "folder": "invoices",
+        "path": "a\nb.pdf"
+      },
+      "offered": ["open"],
+      "code": "path_refused",
+      "rule": "open-path"
+    },
+    {
+      "op": "open",
+      "args": {
+        "folder": "invoices"
+      },
+      "offered": ["open"],
+      "code": "path_refused",
+      "rule": "open-path"
+    },
+    {
+      "op": "open",
+      "args": {
+        "url": "https://example.com/"
+      },
+      "offered": ["notify"],
+      "code": "computer_unsupported",
+      "rule": "op-not-offered"
+    },
+    {
+      "op": "clipboard",
+      "args": {
+        "text": "FR76 3000 6000 0112 3456 7890 189"
+      },
+      "offered": ["clipboard"],
+      "code": null,
+      "rule": null
+    },
+    {
+      "op": "clipboard",
+      "args": {
+        "text": "line one\nline two\ttabbed"
+      },
+      "offered": ["clipboard"],
+      "code": null,
+      "rule": null
+    },
+    {
+      "op": "clipboard",
+      "args": {
+        "text": " "
+      },
+      "offered": ["clipboard"],
+      "code": null,
+      "rule": null
+    },
+    {
+      "op": "clipboard",
+      "args": {},
+      "offered": ["clipboard"],
+      "code": "text_too_large",
+      "rule": "clipboard-args"
+    },
+    {
+      "op": "clipboard",
+      "args": {
+        "text": ""
+      },
+      "offered": ["clipboard"],
+      "code": "text_too_large",
+      "rule": "clipboard-args"
+    },
+    {
+      "op": "clipboard",
+      "args": {
+        "text": 42
+      },
+      "offered": ["clipboard"],
+      "code": "text_too_large",
+      "rule": "clipboard-args"
+    },
+    {
+      "op": "clipboard",
+      "args": {
+        "text": null
+      },
+      "offered": ["clipboard"],
+      "code": "text_too_large",
+      "rule": "clipboard-args"
+    },
+    {
+      "op": "clipboard",
+      "args": {
+        "text": "FR76"
+      },
+      "offered": ["notify", "open"],
+      "code": "computer_unsupported",
+      "rule": "op-not-offered"
+    }
+  ],
+  "clipboardTexts": [
+    {
+      "repeat": "x",
+      "times": 100000,
+      "code": null
+    },
+    {
+      "repeat": "x",
+      "times": 100001,
+      "code": "text_too_large"
+    },
+    {
+      "repeat": "€",
+      "times": 100000,
+      "code": null
+    },
+    {
+      "repeat": "😀",
+      "times": 100000,
+      "code": null
+    },
+    {
+      "repeat": "😀",
+      "times": 100001,
+      "code": "text_too_large"
+    }
+  ],
+  "split": [
+    {
+      "max": 65536,
+      "chunks": ["hel", "lo\nwor", "ld\n"],
+      "pieces": [
+        {
+          "line": "hello"
+        },
+        {
+          "line": "world"
+        }
+      ]
+    },
+    {
+      "max": 65536,
+      "chunks": ["a\nb\nc\n"],
+      "pieces": [
+        {
+          "line": "a"
+        },
+        {
+          "line": "b"
+        },
+        {
+          "line": "c"
+        }
+      ]
+    },
+    {
+      "max": 65536,
+      "chunksHex": ["e282", "ac0a"],
+      "pieces": [
+        {
+          "line": "€"
+        }
+      ]
+    },
+    {
+      "max": 65536,
+      "chunks": ["abc\r\n"],
+      "pieces": [
+        {
+          "line": "abc"
+        }
+      ]
+    },
+    {
+      "max": 65536,
+      "chunks": ["\n\n"],
+      "pieces": [
+        {
+          "line": ""
+        },
+        {
+          "line": ""
+        }
+      ]
+    },
+    {
+      "max": 8,
+      "chunks": ["12345678\n123456789\n"],
+      "pieces": [
+        {
+          "line": "12345678"
+        },
+        {
+          "oversize": 9
+        }
+      ]
+    },
+    {
+      "max": 8,
+      "chunks": ["1234", "5678", "9abc", "def\nok\n"],
+      "pieces": [
+        {
+          "oversize": 15
+        },
+        {
+          "line": "ok"
+        }
+      ]
+    },
+    {
+      "max": 65536,
+      "chunks": ["tail without newline"],
+      "pieces": [
+        {
+          "line": "tail without newline"
+        }
+      ]
+    },
+    {
+      "max": 4,
+      "chunks": ["123456"],
+      "pieces": [
+        {
+          "oversize": 6
+        }
+      ]
+    },
+    {
+      "max": 4,
+      "chunks": ["12", "34", "\n"],
+      "pieces": [
+        {
+          "line": "1234"
+        }
+      ]
+    }
+  ],
+  "replies": [
+    {
+      "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+      "answer": {
+        "kind": "ok"
+      },
+      "line": "{\"v\":1,\"k\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"type\":\"reply\",\"id\":\"3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b\",\"ok\":true}"
+    },
+    {
+      "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+      "answer": {
+        "kind": "refuse",
+        "code": "computer_rate_limited",
+        "message": "this app showed 10 notifications in the last minute"
+      },
+      "line": "{\"v\":1,\"k\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"type\":\"reply\",\"id\":\"3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b\",\"ok\":false,\"code\":\"computer_rate_limited\",\"message\":\"computer_rate_limited: this app showed 10 notifications in the last minute\"}"
+    },
+    {
+      "id": "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b",
+      "answer": {
+        "kind": "refuse",
+        "code": "computer_permission_denied",
+        "message": "computer_permission_denied: notifications are off for “Sovrium”"
+      },
+      "line": "{\"v\":1,\"k\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"type\":\"reply\",\"id\":\"3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b\",\"ok\":false,\"code\":\"computer_permission_denied\",\"message\":\"computer_permission_denied: notifications are off for “Sovrium”\"}"
+    }
+  ],
+  "hello": [
+    {
+      "os": "macos",
+      "ops": ["notify"],
+      "line": "{\"v\":1,\"k\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"type\":\"hello\",\"os\":\"macos\",\"ops\":[\"notify\"]}"
+    },
+    {
+      "os": "linux",
+      "ops": [],
+      "line": "{\"v\":1,\"k\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"type\":\"hello\",\"os\":\"linux\",\"ops\":[]}"
+    },
+    {
+      "os": "macos",
+      "ops": ["notify", "open"],
+      "line": "{\"v\":1,\"k\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"type\":\"hello\",\"os\":\"macos\",\"ops\":[\"notify\",\"open\"]}"
+    },
+    {
+      "os": "macos",
+      "ops": ["open"],
+      "line": "{\"v\":1,\"k\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"type\":\"hello\",\"os\":\"macos\",\"ops\":[\"open\"]}"
+    },
+    {
+      "os": "macos",
+      "ops": ["notify", "open", "clipboard"],
+      "line": "{\"v\":1,\"k\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"type\":\"hello\",\"os\":\"macos\",\"ops\":[\"notify\",\"open\",\"clipboard\"]}"
+    },
+    {
+      "os": "macos",
+      "ops": ["open", "clipboard"],
+      "line": "{\"v\":1,\"k\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"type\":\"hello\",\"os\":\"macos\",\"ops\":[\"open\",\"clipboard\"]}"
+    }
+  ],
+  "keys": {
+    "shape": [
+      {
+        "text": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "key": true
+      },
+      {
+        "text": "0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF",
+        "key": false
+      },
+      {
+        "text": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcde",
+        "key": false
+      },
+      {
+        "text": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdeg",
+        "key": false
+      },
+      {
+        "text": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0",
+        "key": false
+      }
+    ],
+    "match": [
+      {
+        "candidate": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "matches": true
+      },
+      {
+        "candidate": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "matches": false
+      },
+      {
+        "candidate": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcde",
+        "matches": false
+      },
+      {
+        "candidate": 64,
+        "matches": false
+      },
+      {
+        "candidate": null,
+        "matches": false
+      }
+    ]
+  },
+  "grants": [
+    {
+      "folders": [],
+      "line": "{\"v\":1,\"k\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"type\":\"grants\",\"folders\":[]}"
+    },
+    {
+      "folders": [
+        {
+          "name": "invoices",
+          "path": "/Users/ada/Invoices"
+        }
+      ],
+      "line": "{\"v\":1,\"k\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"type\":\"grants\",\"folders\":[{\"name\":\"invoices\",\"path\":\"/Users/ada/Invoices\"}]}"
+    },
+    {
+      "folders": [
+        {
+          "name": "invoices",
+          "path": "/Users/ada/Factures été"
+        },
+        {
+          "name": "scans",
+          "path": "/Volumes/Scan \"Drive\"/Inbox\\2026"
+        }
+      ],
+      "line": "{\"v\":1,\"k\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"type\":\"grants\",\"folders\":[{\"name\":\"invoices\",\"path\":\"/Users/ada/Factures été\"},{\"name\":\"scans\",\"path\":\"/Volumes/Scan \\\"Drive\\\"/Inbox\\\\2026\"}]}"
+    }
+  ],
+  "openUrls": [
+    {
+      "url": "https://example.com/invoices?id=12",
+      "ok": true
+    },
+    {
+      "url": "http://localhost:3000/x",
+      "ok": true
+    },
+    {
+      "url": "http://[::1]:3000/",
+      "ok": true
+    },
+    {
+      "url": "mailto:ada@example.com",
+      "ok": true
+    },
+    {
+      "url": "mailto:ada@example.com?subject=Invoice%2012&body=Hello",
+      "ok": true
+    },
+    {
+      "url": "HTTPS://example.com/",
+      "ok": false
+    },
+    {
+      "url": "https://",
+      "ok": false
+    },
+    {
+      "url": "https:example.com",
+      "ok": false
+    },
+    {
+      "url": "//example.com/",
+      "ok": false
+    },
+    {
+      "url": "https://user@example.com/",
+      "ok": false
+    },
+    {
+      "url": "https://example.com/\t",
+      "ok": false
+    },
+    {
+      "url": "https://example.com/ x",
+      "ok": false
+    },
+    {
+      "url": "javascript:alert(1)",
+      "ok": false
+    },
+    {
+      "url": "file:///etc/passwd",
+      "ok": false
+    },
+    {
+      "url": "tel:+33123456789",
+      "ok": false
+    },
+    {
+      "url": "mailto:",
+      "ok": false
+    },
+    {
+      "url": "mailto:?subject=x",
+      "ok": false
+    },
+    {
+      "url": "mailto:ada@exämple.com",
+      "ok": false
+    },
+    {
+      "url": "mailto:ada@example.com%2",
+      "ok": false
+    },
+    {
+      "url": "",
+      "ok": false
+    },
+    {
+      "url": "http://good.example\\@evil.example/",
+      "ok": false
+    },
+    {
+      "url": "https://example.com/a\\b",
+      "ok": false
+    },
+    {
+      "url": "https://b\u00fccher.example/",
+      "ok": true
+    },
+    {
+      "url": "https://xn--bcher-kva.example/",
+      "ok": true
+    },
+    {
+      "url": "https://exa\u202emple.com/",
+      "ok": false
+    },
+    {
+      "url": "https://example.com/\u202egnp.pdf",
+      "ok": true
+    },
+    {
+      "url": "https://example.com/a\u2066b",
+      "ok": true
+    },
+    {
+      "url": "mailto:ada@example.com\u202e",
+      "ok": false
+    },
+    {
+      "url": "mailto:ada@example.com?attach=/Users/ada/secret.pdf",
+      "ok": false
+    },
+    {
+      "url": "mailto:ada@example.com?Subject=Hi&cc=bob@example.com",
+      "ok": true
+    },
+    {
+      "url": "mailto:ada@example.com?to=bob@example.com&bcc=eve@example.com",
+      "ok": true
+    },
+    {
+      "url": "mailto:ada@example.com?subject=a&",
+      "ok": false
+    },
+    {
+      "url": "mailto:ada@example.com?",
+      "ok": false
+    },
+    {
+      "url": "mailto:ada@example.com?%73ubject=x",
+      "ok": false
+    }
+  ],
+  "openFileTypes": [
+    "pdf",
+    "doc",
+    "docx",
+    "odt",
+    "rtf",
+    "pages",
+    "xls",
+    "xlsx",
+    "ods",
+    "numbers",
+    "ppt",
+    "pptx",
+    "odp",
+    "key",
+    "png",
+    "jpg",
+    "jpeg",
+    "gif",
+    "webp",
+    "avif",
+    "heic",
+    "heif",
+    "tif",
+    "tiff",
+    "bmp",
+    "mp3",
+    "m4a",
+    "wav",
+    "aac",
+    "flac",
+    "ogg",
+    "mp4",
+    "m4v",
+    "mov",
+    "webm",
+    "txt",
+    "csv",
+    "tsv",
+    "md",
+    "markdown",
+    "text"
+  ],
+  "openFileNames": [
+    {
+      "name": "acme.pdf",
+      "ok": true
+    },
+    {
+      "name": "ACME.PDF",
+      "ok": true
+    },
+    {
+      "name": "a.Markdown",
+      "ok": true
+    },
+    {
+      "name": "photo.HEIC",
+      "ok": true
+    },
+    {
+      "name": "deck.key",
+      "ok": true
+    },
+    {
+      "name": "report.tar.gz",
+      "ok": false
+    },
+    {
+      "name": "notes.html",
+      "ok": false
+    },
+    {
+      "name": "logo.svg",
+      "ok": false
+    },
+    {
+      "name": "run.command",
+      "ok": false
+    },
+    {
+      "name": "Shortcut.webloc",
+      "ok": false
+    },
+    {
+      "name": "macro.xlsm",
+      "ok": false
+    },
+    {
+      "name": ".pdf",
+      "ok": false
+    },
+    {
+      "name": "noext",
+      "ok": false
+    },
+    {
+      "name": "trailing.",
+      "ok": false
+    }
+  ],
+  "folderNames": [
+    {
+      "name": "invoices",
+      "ok": true
+    },
+    {
+      "name": "a",
+      "ok": true
+    },
+    {
+      "name": "scans-2026",
+      "ok": true
+    },
+    {
+      "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "ok": true
+    },
+    {
+      "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "ok": false
+    },
+    {
+      "name": "Invoices",
+      "ok": false
+    },
+    {
+      "name": "1st",
+      "ok": false
+    },
+    {
+      "name": "-x",
+      "ok": false
+    },
+    {
+      "name": "",
+      "ok": false
+    },
+    {
+      "name": "in voices",
+      "ok": false
+    },
+    {
+      "name": "invoices_x",
+      "ok": false
+    },
+    {
+      "name": "été",
+      "ok": false
+    },
+    {
+      "name": "../etc",
+      "ok": false
+    }
+  ]
+}

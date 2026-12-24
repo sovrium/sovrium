@@ -13,7 +13,6 @@ import {
   ENGINE_KEY_PREFIX,
   INTERPRETER_UI_STRINGS,
   LEGACY_BARE_ENGINE_KEYS,
-  RENAMED_ENGINE_KEYS,
 } from './interpreter-ui-strings'
 import type { Languages } from '@/domain/models/app/languages'
 
@@ -101,8 +100,8 @@ const LEGACY_BARE_KEYS: ReadonlySet<string> = new Set(LEGACY_BARE_ENGINE_KEYS)
 
 /**
  * The author's override of an engine key in one language's dictionary: the
- * prefixed spelling, else — for a renamed key — the prefixed old name, else —
- * for a legacy key only — the bare one.
+ * prefixed spelling, else — for a legacy key only — the bare one. A key's
+ * former name is never read: a config writing it is refused.
  */
 const engineOverrideIn = (
   key: string,
@@ -111,10 +110,6 @@ const engineOverrideIn = (
   if (dictionary === undefined) return undefined
   const prefixed = dictionary[`${ENGINE_KEY_PREFIX}${key}`]
   if (prefixed) return prefixed
-  const renamed = RENAMED_ENGINE_KEYS[key]
-  const formerly =
-    renamed === undefined ? undefined : dictionary[`${ENGINE_KEY_PREFIX}${renamed.from}`]
-  if (formerly) return formerly
   return LEGACY_BARE_KEYS.has(key) ? dictionary[key] || undefined : undefined
 }
 

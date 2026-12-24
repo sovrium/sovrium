@@ -52,3 +52,30 @@ export const resolveAuthSecret = (): string => {
   }
   return derived.secret
 }
+
+/** The shortest `AUTH_SECRET` that starts without a warning (refused below it from 0.52.0). */
+export const AUTH_SECRET_MIN_LENGTH = 32
+
+/**
+ * Signing secrets published in examples and guides: Better Auth's documented
+ * default, which a copied snippet carries. Long enough to pass the length
+ * rule, and known to everyone.
+ */
+const PUBLISHED_PLACEHOLDERS: ReadonlySet<string> = new Set([
+  'better-auth-secret-12345678901234567890',
+  'better-auth-secret-123456789',
+])
+
+/**
+ * Why an operator's `AUTH_SECRET` is weak, in words for the startup warning,
+ * or `undefined` when it is not. Unset or empty is never weak: the secret is
+ * then derived, and strong. The value itself is never part of the reason.
+ */
+export const weakAuthSecretReason = (value: string | undefined): string | undefined => {
+  if (value === undefined || value.length === 0) return undefined
+  if (PUBLISHED_PLACEHOLDERS.has(value.trim())) return 'it is a value published in examples'
+  if (value.length < AUTH_SECRET_MIN_LENGTH) {
+    return `it is shorter than ${AUTH_SECRET_MIN_LENGTH.toString()} characters`
+  }
+  return undefined
+}

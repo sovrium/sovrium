@@ -29,6 +29,10 @@
  * `catalog.yaml`: their catalogue entry is copied verbatim and their tree under
  * `src/templates/<slug>/` is left alone.
  *
+ * Every entry, overlay or handWritten, carries `jobs` (what the template does,
+ * by need, in English and French), checked by `template-jobs.ts` and written
+ * as the entry's last key.
+ *
  * The output is byte-stable: every walk is sorted, nothing reads a clock or a
  * version, and a file is rewritten only when its bytes change. Stale files in
  * an overlay's output directory are deleted, except the design records
@@ -51,7 +55,10 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { dirname, extname, join, resolve } from 'node:path'
+import { TEMPLATE_NEEDS } from '@/cli/commands/templates-needs'
 import { printStderr } from '@/infrastructure/logging/cli-output'
+import { checkJobs, toolNamesOf } from './template-jobs'
+import type { TemplateJobs } from './template-jobs'
 
 const ROOT = resolve(import.meta.dir, '..', '..')
 
@@ -83,6 +90,8 @@ const OVERLAY_KEYS = [
   'headless',
   'importFrom',
   'replaces',
+  'formerly',
+  'jobs',
   'drop',
   'substitutions',
 ] as const
@@ -163,6 +172,9 @@ interface Overlay {
   readonly headless: boolean
   readonly importFrom: readonly string[]
   readonly replaces: readonly string[]
+  readonly formerly: readonly string[]
+  /** As written; {@link checkAllJobs} decides whether it holds. */
+  readonly jobs: unknown
   readonly drop: readonly string[]
   readonly substitutions: Readonly<Record<string, string>>
 }
@@ -257,6 +269,8 @@ const readOverlay = (root: string, slug: string): Overlay => {
     headless: headless === true,
     importFrom: stringList(raw['importFrom'], `${label}: importFrom`),
     replaces: stringList(raw['replaces'], `${label}: replaces`),
+    formerly: stringList(raw['formerly'], `${label}: formerly`),
+    jobs: raw['jobs'],
     drop: stringList(raw['drop'], `${label}: drop`),
     substitutions: substitutions as Readonly<Record<string, string>>,
   }
@@ -281,6 +295,30 @@ const engineVocabulary = async (): Promise<ImportVocabulary> => {
 const duplicates = (values: readonly string[]): readonly string[] =>
   [...new Set(values.filter((value, index) => values.indexOf(value) !== index))].toSorted(byName)
 
+/**
+ * A `formerly` slug still scaffolds its template, so it must name nothing else:
+ * no live template, no other overlay's former name, no retired (`replaces`) name.
+ */
+const validateFormerly = (
+  overlays: readonly Overlay[],
+  live: readonly string[],
+  replaced: readonly string[]
+): void => {
+  const former = overlays.flatMap((overlay) => [...new Set(overlay.formerly)])
+  const formerLive = former.filter((slug) => live.includes(slug))
+  if (formerLive.length > 0) {
+    refuse(`A formerly slug is still a live template: ${formerLive.join(', ')}.`)
+  }
+  const formerTwice = duplicates(former)
+  if (formerTwice.length > 0) {
+    refuse(`A formerly slug is claimed by two overlays: ${formerTwice.join(', ')}.`)
+  }
+  const formerReplaced = former.filter((slug) => replaced.includes(slug))
+  if (formerReplaced.length > 0) {
+    refuse(`A formerly slug is also a replaced slug: ${formerReplaced.join(', ')}.`)
+  }
+}
+
 const validate = (
   root: string,
   catalog: CatalogSource,
@@ -291,7 +329,9 @@ const validate = (
   const handWrittenNames = Object.keys(catalog.handWritten)
   const live = [...overlayNames, ...handWrittenNames]
 
-  const badSlugs = [...live, ...overlays.flatMap((o) => o.replaces)].filter((s) => !KEBAB.test(s))
+  const badSlugs = [...live, ...overlays.flatMap((o) => [...o.replaces, ...o.formerly])].filter(
+    (s) => !KEBAB.test(s)
+  )
   if (badSlugs.length > 0) refuse(`Slugs must be kebab-case: ${badSlugs.join(', ')}.`)
 
   const both = overlayNames.filter((slug) => handWrittenNames.includes(slug))
@@ -329,6 +369,7 @@ const validate = (
   if (replacedLive.length > 0) {
     refuse(`A replaced slug is still a live template: ${replacedLive.join(', ')}.`)
   }
+  validateFormerly(overlays, live, replaced)
 
   overlays.forEach((overlay) => {
     const notTools = overlay.importFrom.filter((tool) => !vocabulary.tools.includes(tool))
@@ -351,6 +392,34 @@ const validate = (
       )
     }
   }
+}
+
+/**
+ * Every entry's jobs, checked against the needs and the tool names (each
+ * catalogue name ending in ` alternative`), keyed by slug.
+ */
+const checkAllJobs = (
+  catalog: CatalogSource,
+  overlays: readonly Overlay[]
+): ReadonlyMap<string, TemplateJobs> => {
+  const sources: readonly (readonly [string, string, unknown, unknown])[] = [
+    ...Object.entries(catalog.handWritten).map(
+      ([slug, entry]) =>
+        [slug, `catalog.yaml handWritten.${slug}`, entry['name'], entry['jobs']] as const
+    ),
+    ...overlays.map(
+      (overlay) => [overlay.slug, `overlays/${overlay.slug}`, overlay.name, overlay.jobs] as const
+    ),
+  ]
+  const toolNames = toolNamesOf(
+    sources.flatMap(([, , name]) => (typeof name === 'string' ? [name] : []))
+  )
+  return new Map(
+    sources.map(([slug, label, , jobs]) => {
+      const checked = checkJobs(jobs, TEMPLATE_NEEDS, toolNames)
+      return [slug, typeof checked === 'string' ? refuse(`${label}: ${checked}.`) : checked]
+    })
+  )
 }
 
 const decodeManifests = async (root: string, overlays: readonly Overlay[]): Promise<void> => {
@@ -420,7 +489,7 @@ const composeOverlay = (root: string, overlay: Overlay): ReadonlyMap<string, Buf
   )
 }
 
-const catalogEntry = (overlay: Overlay): CatalogEntry => ({
+const catalogEntry = (overlay: Overlay, jobs: TemplateJobs | undefined): CatalogEntry => ({
   name: overlay.name,
   description: overlay.description,
   category: overlay.category,
@@ -429,7 +498,15 @@ const catalogEntry = (overlay: Overlay): CatalogEntry => ({
   archetype: overlay.archetype,
   ...(overlay.importFrom.length > 0 ? { importFrom: overlay.importFrom } : {}),
   ...(overlay.replaces.length > 0 ? { replaces: overlay.replaces } : {}),
+  ...(overlay.formerly.length > 0 ? { formerly: overlay.formerly } : {}),
+  jobs,
 })
+
+/** A handWritten entry as written, with its checked jobs moved to the last key. */
+const handWrittenEntry = (entry: CatalogEntry | undefined, jobs: TemplateJobs | undefined) => {
+  const { jobs: _written, ...rest } = entry ?? {}
+  return { ...rest, jobs }
+}
 
 // ---------------------------------------------------------------------------
 // The catalogue's JSON, in the formatter's shape
@@ -523,6 +600,7 @@ export const generateTemplates = async (
   const catalog = readCatalog(root)
   const overlays = overlaySlugs(root).map((slug) => readOverlay(root, slug))
   validate(root, catalog, overlays, options.vocabulary ?? (await engineVocabulary()))
+  const jobs = checkAllJobs(catalog, overlays)
   await decodeManifests(root, overlays)
 
   const composed = overlays.map((overlay) => [overlay, composeOverlay(root, overlay)] as const)
@@ -534,7 +612,12 @@ export const generateTemplates = async (
     Object.fromEntries(
       catalog.order.map((slug) => {
         const overlay = byOverlay.get(slug)
-        return [slug, overlay === undefined ? catalog.handWritten[slug] : catalogEntry(overlay)]
+        return [
+          slug,
+          overlay === undefined
+            ? handWrittenEntry(catalog.handWritten[slug], jobs.get(slug))
+            : catalogEntry(overlay, jobs.get(slug)),
+        ]
       })
     )
   )

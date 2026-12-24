@@ -28,7 +28,7 @@ export const IMPORT_USAGE = [
   'Usage:',
   '  sovrium import fetch <source-uri> [--out <dir>] [--token-env <VAR>] [--only <parts>] [--skip-attachments]',
   '  sovrium import <snapshot|file> [--config <file>] [--from <tool>] [--only <parts>]',
-  '                 [--dry-run | --write] [--apply] [--pages] [--prefix <p>] [--json] [--report <file>]',
+  '                 [--dry-run | --write] [--apply] [--pages] [--prefix <p>] [--json | --ci] [--report <file>]',
 ].join('\n')
 
 /**
@@ -60,6 +60,8 @@ export interface ConvertRequest {
   readonly prefix: string | undefined
   /** Whether to write a starter page per imported table. */
   readonly pages: boolean
+  /** One JSON event per line on standard output, the report on standard error. */
+  readonly ci?: boolean
 }
 
 /** What a fetch run was asked for. */
@@ -88,6 +90,7 @@ export const importFlags = defineFlags({
   out: flag.value('--out'),
   skipAttachments: flag.switch('--skip-attachments'),
   pages: flag.switch('--pages'),
+  ci: flag.switch('--ci'),
 })
 
 /** {@link importFlags}, read. */
@@ -173,6 +176,7 @@ export const readConvertRequest = (
     report: flags.report,
     prefix: flags.prefix,
     pages: flags.pages,
+    ci: flags.ci,
   }
 }
 

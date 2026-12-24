@@ -208,6 +208,7 @@ export default function FileUploadIsland(props: FileUploadIslandProps): ReactEle
         disabled={controlsDisabled}
         buttonText={buttonText}
         describedBy={uploadDescribedBy(props, inputId)}
+        behindDropZone={dropZone}
         onChange={upload.handleChange}
       />
       <FileUploadFeedback

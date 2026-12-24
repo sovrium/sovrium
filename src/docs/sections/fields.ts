@@ -6,16 +6,6 @@
  */
 
 import { BaseFieldSchema } from '@/domain/models/app/tables/fields/field-types'
-import {
-  CreatedAtFieldSchema,
-  DateFieldSchema,
-  DateTimeFieldSchema,
-  DeletedAtFieldSchema,
-  DurationFieldSchema,
-  TimeFieldSchema,
-  UpdatedAtFieldSchema,
-} from '@/domain/models/app/tables/fields/field-types/date-time'
-import datetimeFieldsBody from '@/domain/models/app/tables/fields/field-types/date-time/date-time.docs.md' with { type: 'file' }
 import fieldTypesOverviewBody from '@/domain/models/app/tables/fields/field-types/field-types.docs.md' with { type: 'file' }
 import {
   BarcodeFieldSchema,
@@ -24,6 +14,7 @@ import {
   SingleAttachmentFieldSchema,
 } from '@/domain/models/app/tables/fields/field-types/media'
 import attachmentFieldsBody from '@/domain/models/app/tables/fields/field-types/media/media.docs.md' with { type: 'file' }
+import signatureFieldsBody from '@/domain/models/app/tables/fields/field-types/media/signature.docs.md' with { type: 'file' }
 import {
   CurrencyFieldSchema,
   DecimalFieldSchema,
@@ -39,8 +30,10 @@ import {
   RollupFieldSchema,
 } from '@/domain/models/app/tables/fields/field-types/relational'
 import linkRulesBody from '@/domain/models/app/tables/fields/field-types/relational/link-rules.docs.md' with { type: 'file' }
+import lookupFieldsBody from '@/domain/models/app/tables/fields/field-types/relational/lookup.docs.md' with { type: 'file' }
 import readStateBody from '@/domain/models/app/tables/fields/field-types/relational/read-state.docs.md' with { type: 'file' }
 import relationalFieldsBody from '@/domain/models/app/tables/fields/field-types/relational/relational.docs.md' with { type: 'file' }
+import rollupFieldsBody from '@/domain/models/app/tables/fields/field-types/relational/rollup.docs.md' with { type: 'file' }
 import {
   CheckboxFieldSchema,
   MultiSelectFieldSchema,
@@ -54,8 +47,10 @@ import {
   UpdatedByFieldSchema,
   UserFieldSchema,
 } from '@/domain/models/app/tables/fields/field-types/user'
+import peoplePickersBody from '@/domain/models/app/tables/fields/field-types/user/user-picker.docs.md' with { type: 'file' }
 import userAuditFieldsBody from '@/domain/models/app/tables/fields/field-types/user/user.docs.md' with { type: 'file' }
 import { defineArticle, defineSection } from './define'
+import { dateFieldArticles } from './fields-dates'
 import { derivedFieldArticles } from './fields-derived'
 import { textFieldArticles } from './fields-text'
 
@@ -77,7 +72,7 @@ export const section = defineSection({
       slug: 'field-types-overview',
       title: 'Field Types Overview',
       description:
-        'Every field type a table column can declare, grouped into ten categories — and the base properties all of them share.',
+        'Every field type a table column can declare, grouped into nine categories, and the base properties all of them share.',
       keywords: [
         'sovrium',
         'field types',
@@ -108,7 +103,7 @@ export const section = defineSection({
       slug: 'number-fields',
       title: 'Number Fields',
       description:
-        'The numeric field types — integer, decimal (also spelled number), currency, percentage, rating and progress.',
+        'The numeric field types: integer, decimal (also spelled number), currency, percentage, rating and progress.',
       keywords: [
         'sovrium',
         'numeric fields',
@@ -143,52 +138,12 @@ export const section = defineSection({
         'US-TABLES-FIELD-TYPES-SPECIAL-RATING',
       ],
     }),
-    defineArticle({
-      slug: 'datetime-fields',
-      title: 'Date & Time Fields',
-      description:
-        'The seven date and time field types — date, datetime, time, duration, and the system audit timestamps created-at, updated-at and deleted-at.',
-      keywords: [
-        'sovrium',
-        'date fields',
-        'datetime',
-        'time',
-        'duration',
-        'created-at',
-        'updated-at',
-        'deleted-at',
-        'timezone',
-        'soft delete',
-      ],
-      order: 2230,
-      sidebarLabel: 'Date & Time Fields',
-      body: datetimeFieldsBody,
-      documents: [
-        DateFieldSchema,
-        DateTimeFieldSchema,
-        TimeFieldSchema,
-        DurationFieldSchema,
-        CreatedAtFieldSchema,
-        UpdatedAtFieldSchema,
-        DeletedAtFieldSchema,
-      ],
-      stories: [
-        'US-DESIGN-SYSTEM-FIELD-TYPES-DATE-TIME',
-        'US-TABLES-FIELD-TYPES-CROSS-CUTTING-TIMEZONE-HANDLING',
-        'US-TABLES-FIELD-TYPES-DATETIME-DATE',
-        'US-TABLES-FIELD-TYPES-DATETIME-DATETIME',
-        'US-TABLES-FIELD-TYPES-DATETIME-DURATION',
-        'US-TABLES-FIELD-TYPES-DATETIME-TIME',
-        'US-TABLES-FIELD-TYPES-SYSTEM-CREATED-AT',
-        'US-TABLES-FIELD-TYPES-SYSTEM-DELETED-AT',
-        'US-TABLES-FIELD-TYPES-SYSTEM-UPDATED-AT',
-      ],
-    }),
+    ...dateFieldArticles,
     defineArticle({
       slug: 'selection-fields',
       title: 'Selection Fields',
       description:
-        'The four selection field types — checkbox, single-select, multi-select and status.',
+        'The four selection field types: checkbox, single-select, multi-select and status.',
       keywords: [
         'sovrium',
         'selection fields',
@@ -221,29 +176,49 @@ export const section = defineSection({
       slug: 'relational-fields',
       title: 'Relational Fields',
       description:
-        'The three relational field types — relationship, lookup and rollup — that link tables and derive data without duplicating it.',
+        'The three relational field types (relationship, lookup and rollup) that link tables and derive data without duplicating it, and the `relationship` field itself.',
       keywords: [
         'sovrium',
         'relational fields',
         'relationship',
-        'lookup',
-        'rollup',
+        'link',
         'foreign key',
-        'cardinality',
+        'many-to-many',
         'onDelete',
         'displayField',
-        'aggregation',
       ],
       order: 2250,
       sidebarLabel: 'Relational Fields',
       body: relationalFieldsBody,
-      documents: [RelationshipFieldSchema, LookupFieldSchema, RollupFieldSchema],
+      documents: [RelationshipFieldSchema],
       stories: [
         'US-DESIGN-SYSTEM-FIELD-TYPES-RELATIONAL',
-        'US-TABLES-FIELD-TYPES-ADVANCED-LOOKUP',
         'US-TABLES-FIELD-TYPES-ADVANCED-RELATIONSHIP',
-        'US-TABLES-FIELD-TYPES-ADVANCED-ROLLUP',
       ],
+    }),
+    defineArticle({
+      slug: 'lookup-fields',
+      title: 'Lookup Fields',
+      description:
+        "The `lookup` field: show a field of a linked record, such as the client's city on each order, without copying it.",
+      keywords: ['sovrium', 'lookup', 'relatedField', 'relationshipField', 'linked record'],
+      order: 2251,
+      sidebarLabel: 'Lookup Fields',
+      body: lookupFieldsBody,
+      documents: [LookupFieldSchema],
+      stories: ['US-TABLES-FIELD-TYPES-ADVANCED-LOOKUP'],
+    }),
+    defineArticle({
+      slug: 'rollup-fields',
+      title: 'Rollup Fields',
+      description:
+        "The `rollup` field: total, average, minimum or maximum of a field across the linked records, such as the total of an order's lines.",
+      keywords: ['sovrium', 'rollup', 'aggregation', 'sum', 'average', 'total'],
+      order: 2253,
+      sidebarLabel: 'Rollup Fields',
+      body: rollupFieldsBody,
+      documents: [RollupFieldSchema],
+      stories: ['US-TABLES-FIELD-TYPES-ADVANCED-ROLLUP'],
     }),
     defineArticle({
       slug: 'link-capacity-and-choices',
@@ -273,7 +248,7 @@ export const section = defineSection({
       slug: 'user-audit-fields',
       title: 'User & Audit Fields',
       description:
-        'The four user and audit field types — user, created-by, updated-by and deleted-by — that reference accounts and record who did what.',
+        'The four user and audit field types (user, created-by, updated-by and deleted-by) that reference accounts and record who did what.',
       keywords: [
         'sovrium',
         'user fields',
@@ -305,10 +280,22 @@ export const section = defineSection({
       ],
     }),
     defineArticle({
+      slug: 'people-pickers',
+      title: 'People Pickers and Candidates',
+      description:
+        'Limit who a people field may hold to some roles, and what the people picker and its directory show.',
+      keywords: ['sovrium', 'candidates', 'people picker', 'directory', 'assignee', 'roles'],
+      order: 2262,
+      sidebarLabel: 'People Pickers',
+      body: peoplePickersBody,
+      documents: [],
+      stories: [],
+    }),
+    defineArticle({
       slug: 'attachment-fields',
       title: 'Attachment Fields',
       description:
-        'File uploads with bucket, MIME, size and thumbnail controls — plus the barcode field that shares their directory.',
+        'File uploads with bucket, MIME, size and thumbnail controls, plus the barcode field that shares their directory.',
       keywords: [
         'sovrium',
         'attachment fields',
@@ -322,12 +309,7 @@ export const section = defineSection({
       order: 2270,
       sidebarLabel: 'Attachment Fields',
       body: attachmentFieldsBody,
-      documents: [
-        SingleAttachmentFieldSchema,
-        MultipleAttachmentsFieldSchema,
-        BarcodeFieldSchema,
-        SignatureFieldSchema,
-      ],
+      documents: [SingleAttachmentFieldSchema, MultipleAttachmentsFieldSchema, BarcodeFieldSchema],
       stories: [
         'US-DESIGN-SYSTEM-FIELD-TYPES-MEDIA',
         'US-TABLES-FIELD-TYPES-ATTACHMENT-ATTACHMENT-UPLOAD-INTEGRATION',
@@ -335,6 +317,18 @@ export const section = defineSection({
         'US-TABLES-FIELD-TYPES-ATTACHMENT-SINGLE-ATTACHMENT',
         'US-TABLES-FIELD-TYPES-SPECIAL-BARCODE',
       ],
+    }),
+    defineArticle({
+      slug: 'signature-fields',
+      title: 'Signature Fields',
+      description:
+        'The `signature` field: one signature per record, drawn or typed, with its signer, instant and statement, written once.',
+      keywords: ['sovrium', 'signature', 'sign', 'signature-pad', 'consent', 'evidence'],
+      order: 2272,
+      sidebarLabel: 'Signature Fields',
+      body: signatureFieldsBody,
+      documents: [SignatureFieldSchema],
+      stories: [],
     }),
     ...derivedFieldArticles,
   ],

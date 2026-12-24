@@ -13,9 +13,10 @@
  * handed to triggers), and a secret handed to triggers in an app that declares
  * none.
  *
- * Pure, and free of any other slug: the app is read in the minimal shapes below.
+ * Pure: the app is read in the minimal shapes below.
  */
 
+import { isReservedVariable } from '@/domain/models/app/env-reserved-variables'
 import type { PostgresSecret } from './secret'
 
 /** A declared variable, as the secret checks read it. */
@@ -37,26 +38,12 @@ export interface SecretChecksInput {
 }
 
 /**
- * The variables Sovrium reads for its own access, which a secret for SQL may
- * not name: every `SOVRIUM_` variable, and these.
+ * Whether Sovrium reads `key` for its own access, so a secret for SQL may not
+ * name it: every variable the server keeps for itself, and every other
+ * `SOVRIUM_` one.
  */
-const ENGINE_ACCESS_VARIABLES: ReadonlySet<string> = new Set([
-  'DATABASE_URL',
-  'DATABASE_READ_REPLICA_URLS',
-  'AUTH_SECRET',
-  'VAULT_TOKEN',
-  'AWS_ACCESS_KEY_ID',
-  'AWS_SECRET_ACCESS_KEY',
-  'AWS_SESSION_TOKEN',
-  'S3_ACCESS_KEY_ID',
-  'S3_SECRET_ACCESS_KEY',
-  'STORAGE_S3_ACCESS_KEY_ID',
-  'STORAGE_S3_SECRET_ACCESS_KEY',
-])
-
-/** Whether Sovrium reads `key` for its own access. */
 export const isEngineAccessVariable = (key: string): boolean =>
-  key.startsWith('SOVRIUM_') || ENGINE_ACCESS_VARIABLES.has(key)
+  key.startsWith('SOVRIUM_') || isReservedVariable(key)
 
 /** The refusal of the variable a secret reads, or `undefined`. */
 const variableRefusal = (

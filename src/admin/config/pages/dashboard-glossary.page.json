@@ -1,0 +1,163 @@
+{
+  "id": "dashboard-glossary",
+  "name": "dashboard-glossary",
+  "path": "/glossary",
+  "meta": {
+    "title": "$t:admin.meta.glossary"
+  },
+  "components": [
+    {
+      "component": "console-shell",
+      "key": "container-1",
+      "vars": {
+        "bodyClass": "flex min-w-0 flex-1 flex-col gap-3 px-4 py-4 lg:px-6 min-h-0"
+      },
+      "slots": {
+        "trail": [
+          {
+            "type": "breadcrumb",
+            "separator": "›",
+            "props": {
+              "className": "min-w-0 flex-initial overflow-hidden [&_ol]:min-w-0 [&_ol]:flex-nowrap [&_li]:shrink-0 [&_li:first-child]:min-w-0 [&_li:first-child]:shrink-[100] [&_li:first-child>*]:block [&_li:first-child>*]:truncate [&_li:last-child]:min-w-0 [&_li:last-child]:shrink [&_li:last-child>*]:block [&_li:last-child>*]:truncate max-sm:[&_li:not(:first-child):not(:nth-last-child(-n+2))]:hidden",
+              "data-testid": "breadcrumb"
+            },
+            "derive": "path",
+            "home": {
+              "label": "$app.label"
+            },
+            "labels": {
+              "glossary": "$t:admin.crumb.glossary"
+            }
+          },
+          {
+            "component": "console-header-end",
+            "key": "chrome-end"
+          }
+        ]
+      },
+      "children": [
+        {
+          "type": "container",
+          "key": "header",
+          "element": "header",
+          "props": {
+            "className": "flex flex-col gap-1"
+          },
+          "children": [
+            {
+              "type": "text",
+              "element": "h1",
+              "props": {
+                "className": "text-foreground text-xl md:text-2xl font-semibold tracking-tight"
+              },
+              "content": "$t:admin.glossary.heading"
+            },
+            {
+              "type": "text",
+              "element": "p",
+              "props": {
+                "className": "text-muted-foreground max-w-3xl text-sm"
+              },
+              "content": "$t:admin.glossary.blurb"
+            }
+          ]
+        },
+        {
+          "type": "container",
+          "key": "admin-surface-content-2-2",
+          "element": "div",
+          "props": {
+            "className": "flex min-h-0 min-w-0 flex-1 flex-col [&>[role=toolbar]]:mb-3"
+          },
+          "children": [
+            {
+              "type": "container",
+              "key": "admin-toolbar-row",
+              "element": "div",
+              "props": {
+                "className": "flex min-h-10 flex-wrap items-center gap-2",
+                "data-testid": "admin-toolbar-row",
+                "role": "toolbar",
+                "aria-label": "$t:admin.common.gridControls"
+              },
+              "children": [
+                {
+                  "component": "console-toolbar-search",
+                  "key": "toolbar-search",
+                  "vars": {
+                    "ariaLabel": "$t:admin.glossary.search",
+                    "placeholder": "$t:admin.glossary.search",
+                    "publishes": {
+                      "bindTo": "glossary-filter",
+                      "param": "q"
+                    }
+                  }
+                },
+                {
+                  "type": "text",
+                  "element": "p",
+                  "props": {
+                    "className": "text-foreground-subtle text-sm"
+                  },
+                  "content": "$t:admin.glossary.provenance"
+                }
+              ]
+            },
+            {
+              "component": "console-grid",
+              "key": "grid",
+              "vars": {
+                "id": "admin-glossary-register",
+                "ariaLabel": "$t:admin.glossary.register.region",
+                "dataSource": {
+                  "system": {
+                    "endpoint": "/api/admin/glossary",
+                    "rowsKey": "entries",
+                    "idKey": "text",
+                    "bindTo": "glossary-filter",
+                    "sharedFilter": {}
+                  }
+                },
+                "columns": [
+                  {
+                    "field": "text",
+                    "label": "$t:admin.glossary.word"
+                  },
+                  {
+                    "field": "meaning",
+                    "label": "$t:admin.glossary.meaning"
+                  },
+                  {
+                    "field": "standsFor",
+                    "label": "$t:admin.glossary.standsFor"
+                  },
+                  {
+                    "field": "avoid",
+                    "label": "$t:admin.glossary.avoid"
+                  },
+                  {
+                    "field": "kind",
+                    "label": "$t:admin.glossary.kind",
+                    "width": 110,
+                    "valueLabels": {
+                      "term": "$t:admin.glossary.kind.term",
+                      "rule": "$t:admin.glossary.kind.rule"
+                    }
+                  }
+                ],
+                "emptyMessage": "$t:admin.glossary.emptyRegister",
+                "noMatchMessage": "$t:admin.glossary.noMatch",
+                "layout": "fill",
+                "viewOptions": "toolbar",
+                "countLabel": {
+                  "one": "$t:admin.count.glossary.one",
+                  "other": "$t:admin.count.glossary.other"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -184,24 +184,25 @@ export function buildTimelineItems(
 /**
  * Groups timeline items into swimlanes by their `group` value, each headed by
  * its group's resolved label when it has one. Lane order follows
- * first-appearance order in the item list. Returns a single lane
- * with key `''` when `groupBy` is not configured.
+ * first-appearance order in the item list, then each lane the server counted
+ * (`counted`, value to title) that no item drawn falls in, titled as the server
+ * labelled it and with no item: a lane whose items all lie past the timeline's
+ * bound. Returns a single lane with key `''` when `groupBy` is not configured.
  */
 export function buildTimelineLanes(
   items: readonly TimelineItem[],
-  groupBy: string | undefined
+  groupBy: string | undefined,
+  counted: ReadonlyMap<string, string | undefined> = new Map()
 ): readonly TimelineLane[] {
   if (!groupBy) return [{ key: '', label: '', items }]
 
-  const order = items.reduce<readonly string[]>((acc, item) => {
-    const key = item.group ?? ''
-    return acc.includes(key) ? acc : [...acc, key]
-  }, [])
+  // A set keeps first-appearance order in one pass: the counted lanes can run to thousands.
+  const order = new Set([...items.map((item) => item.group ?? ''), ...counted.keys()])
 
-  return order.map((key) => {
+  return [...order].map((key) => {
     const laneItems = items.filter((item) => (item.group ?? '') === key)
-    const label = laneItems.find((item) => item.groupLabel !== undefined)?.groupLabel ?? key
-    return { key, label, items: laneItems }
+    const held = laneItems.find((item) => item.groupLabel !== undefined)?.groupLabel
+    return { key, label: held ?? counted.get(key) ?? key, items: laneItems }
   })
 }
 

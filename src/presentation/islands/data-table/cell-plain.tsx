@@ -54,18 +54,25 @@ export const renderPlainCell = ({ getValue }: DataTableCellContext): React.React
   return isMissing(value) ? EMPTY_VALUE : String(value)
 }
 
-/** An entry naming a place in words: `{ kind, words }`. */
+/** An entry naming a place in words: `{ kind, words }`, with the noun its count prints when sent. */
 const isWordedPlace = (
   entry: unknown
-): entry is { readonly kind: string; readonly words: string } =>
-  isObjectEntry(entry) && typeof entry['kind'] === 'string' && typeof entry['words'] === 'string'
+): entry is { readonly kind: string; readonly noun?: string; readonly words: string } =>
+  isObjectEntry(entry) &&
+  typeof entry['kind'] === 'string' &&
+  typeof entry['words'] === 'string' &&
+  (entry['noun'] === undefined || typeof entry['noun'] === 'string')
 
 /** A list of places, counted by kind with what each one shows; `undefined` for any other list. */
 const placesOf = (
   value: readonly unknown[]
 ): { readonly count: string; readonly places: readonly string[] } | undefined => {
   if (value.every(isWordedPlace)) {
-    const count = countPlacesByKind(value.map((place) => place.kind))
+    // Counted by the stable kind; each count prints the noun the read sent for it.
+    const count = countPlacesByKind(
+      value.map((place) => place.kind),
+      (kind) => value.find((place) => place.kind === kind)?.noun
+    )
     return count === undefined ? undefined : { count, places: value.map((place) => place.words) }
   }
   if (!value.every((entry) => typeof entry === 'string')) return undefined

@@ -11,15 +11,17 @@ import { resolveTranslationTokensDeep } from '@/domain/models/app/languages/tran
 import { resolveClasses } from '@/presentation/design/resolve-classes'
 import { StaticMarkup } from '@/presentation/design/static-markup'
 import { hostComponentType } from '@/presentation/render/registry/island-host-attributes'
-import { AccordionSkeleton } from './accordion-skeleton'
+import { ACCORDION_SKELETON_CLASSES, AccordionSkeleton } from './accordion-skeleton'
 import { renderBottomBarNav } from './bottom-bar-nav'
 import { buildAccordionItems } from './island-accordion-items'
-import { baseProps, controlLabel, pickFromComponent } from './island-form-props'
-import { renderSsrNavItem } from './island-nav-ssr'
+import { baseProps, controlLabel, pickFromComponent, standInClass } from './island-form-props'
+import { islandNavItems, renderSsrNavItem } from './island-nav-ssr'
 import { islandTabsComponent } from './island-tabs-component'
+import { islandToggleComponents } from './island-toggle-components'
 import { menuPanelPartClasses } from './menu-panel-parts'
 import { recordPickerComponent } from './record-picker-component'
 import { selectComponents } from './select-component'
+import { sliderComponent } from './slider-component'
 import type { ComponentRegistry } from './component-dispatch-config'
 import type { ElemProps, RawProps } from './island-form-props'
 import type { SsrNavItem } from './island-nav-ssr'
@@ -58,7 +60,10 @@ export const islandFormComponents: ComponentRegistry = {
         data-island-props={JSON.stringify(props)}
         data-testid={elementProps['data-testid'] as string | undefined}
       >
-        <AccordionSkeleton rawChildren={c.children} />
+        <AccordionSkeleton
+          rawChildren={c.children}
+          className={standInClass(elementProps, ACCORDION_SKELETON_CLASSES)}
+        />
       </div>
     )
   },
@@ -74,7 +79,12 @@ export const islandFormComponents: ComponentRegistry = {
         data-island-props={JSON.stringify(checkboxProps)}
         data-testid={elementProps['data-testid'] as string | undefined}
       >
-        <label className="inline-flex items-center gap-2 text-sm leading-none font-medium select-none">
+        <label
+          className={standInClass(
+            elementProps,
+            'inline-flex items-center gap-2 text-sm leading-none font-medium select-none'
+          )}
+        >
           <input
             type="checkbox"
             defaultChecked={checkboxProps.checked as boolean | undefined}
@@ -107,7 +117,7 @@ export const islandFormComponents: ComponentRegistry = {
         data-island-props={JSON.stringify(props)}
         data-testid={elementProps['data-testid'] as string | undefined}
       >
-        <fieldset className="flex flex-col gap-2">
+        <fieldset className={standInClass(elementProps, 'flex flex-col gap-2')}>
           <div className="bg-muted h-5 w-32 animate-pulse rounded" />
           <div className="bg-muted h-5 w-28 animate-pulse rounded" />
         </fieldset>
@@ -115,138 +125,9 @@ export const islandFormComponents: ComponentRegistry = {
     )
   },
 
-  switch: ({ rawProps, elementProps, component }) => {
-    const c = component // `checked` and `size` are top-level fields (switch.ts)
-    const props = {
-      checked: pickFromComponent(c, rawProps, 'checked'),
-      disabled: rawProps?.disabled,
-      size: pickFromComponent(c, rawProps, 'size'),
-      label: controlLabel(rawProps),
-      name: rawProps?.name,
-      ariaLabelledBy: rawProps?.['aria-labelledby'],
-      ariaLabel: elementProps['aria-label'] as string | undefined,
-      publishes: pickFromComponent(c, rawProps, 'publishes'),
-      ...baseProps(elementProps),
-    }
-    return (
-      <div
-        data-island="switch"
-        data-component-type={hostComponentType(elementProps)}
-        data-island-props={JSON.stringify(props)}
-        data-testid={elementProps['data-testid'] as string | undefined}
-      >
-        <label className="inline-flex items-center gap-2 text-sm leading-none font-medium select-none">
-          <div className="bg-input h-[18.4px] w-[32px] animate-pulse rounded-full" />
-          <span>{controlLabel(rawProps) ?? ''}</span>
-        </label>
-      </div>
-    )
-  },
+  ...islandToggleComponents,
 
-  slider: ({ rawProps, elementProps, component }) => {
-    const c = component // `min`…`showValue` are top-level fields (slider.ts)
-    const props = {
-      min: pickFromComponent(c, rawProps, 'min'),
-      max: pickFromComponent(c, rawProps, 'max'),
-      step: pickFromComponent(c, rawProps, 'step'),
-      defaultValue: pickFromComponent(c, rawProps, 'defaultValue'),
-      showValue: pickFromComponent(c, rawProps, 'showValue'),
-      disabled: rawProps?.disabled,
-      label: rawProps?.label ?? rawProps?.fieldLabel,
-      publishes: pickFromComponent(c, rawProps, 'publishes'),
-      ...baseProps(elementProps),
-    }
-    return (
-      <div
-        data-island="slider"
-        data-component-type={hostComponentType(elementProps)}
-        data-island-props={JSON.stringify(props)}
-        data-testid={elementProps['data-testid'] as string | undefined}
-      >
-        <div className="bg-muted h-1 w-full overflow-hidden rounded-full">
-          <div className="bg-primary h-full w-1/2" />
-        </div>
-      </div>
-    )
-  },
-
-  toggle: ({ rawProps, elementProps, component }) => {
-    // `pressed`, `toggleType`, `size` and `toggleVariant` are top-level fields (toggle.ts).
-    const c = component
-    const props = {
-      pressed: pickFromComponent(c, rawProps, 'pressed'),
-      disabled: rawProps?.disabled,
-      variant:
-        pickFromComponent(c, rawProps, 'toggleVariant') ??
-        pickFromComponent(c, rawProps, 'variant'),
-      size: pickFromComponent(c, rawProps, 'size'),
-      label: controlLabel(rawProps) ?? rawProps?.['aria-label'],
-      publishes: pickFromComponent(c, rawProps, 'publishes'),
-      ...baseProps(elementProps),
-    }
-    return (
-      <div
-        data-island="toggle"
-        data-component-type={hostComponentType(elementProps)}
-        data-island-props={JSON.stringify(props)}
-        data-testid={elementProps['data-testid'] as string | undefined}
-      >
-        <button
-          type="button"
-          disabled
-          className="inline-flex h-8 min-w-8 items-center justify-center rounded-lg px-2.5 text-sm font-medium whitespace-nowrap"
-        >
-          {controlLabel(rawProps) ?? 'Toggle'}
-        </button>
-      </div>
-    )
-  },
-
-  'toggle-group': ({ rawProps, elementProps, component }) => {
-    // `OptionsSchema` `{ label, value }` becomes the island's `{ id, label }` items.
-    const c = component
-    const rawOptions = pickFromComponent(c, rawProps, 'options') ?? rawProps?.items
-    const items = Array.isArray(rawOptions)
-      ? rawOptions.map((option) => {
-          const o = option as {
-            readonly value?: unknown
-            readonly id?: unknown
-            readonly label?: unknown
-            readonly disabled?: unknown
-          }
-          return {
-            id: (o.value ?? o.id ?? '') as string,
-            label: (o.label ?? o.value ?? o.id ?? '') as string,
-            disabled: o.disabled as boolean | undefined,
-          }
-        })
-      : undefined
-    const props = {
-      items,
-      toggleType: pickFromComponent(c, rawProps, 'toggleType'),
-      orientation: pickFromComponent(c, rawProps, 'orientation'),
-      size: pickFromComponent(c, rawProps, 'size'),
-      variant: pickFromComponent(c, rawProps, 'toggleVariant'),
-      spacing: pickFromComponent(c, rawProps, 'spacing'),
-      label: rawProps?.['aria-label'],
-      defaultValue: pickFromComponent(c, rawProps, 'defaultValue'),
-      publishes: pickFromComponent(c, rawProps, 'publishes'),
-      ...baseProps(elementProps),
-    }
-    return (
-      <div
-        data-island="toggle-group"
-        data-component-type={hostComponentType(elementProps)}
-        data-island-props={JSON.stringify(props)}
-        data-testid={elementProps['data-testid'] as string | undefined}
-      >
-        <div className="inline-flex gap-2">
-          <div className="bg-muted h-8 w-16 animate-pulse rounded-lg" />
-          <div className="bg-muted h-8 w-16 animate-pulse rounded-lg" />
-        </div>
-      </div>
-    )
-  },
+  slider: sliderComponent,
 
   menubar: ({ rawProps, elementProps, component }) => {
     // `menus` is a top-level schema field (a sibling of `props`), read like
@@ -264,7 +145,7 @@ export const islandFormComponents: ComponentRegistry = {
       >
         <div
           role="menubar"
-          className="border-border flex rounded-md border"
+          className={standInClass(elementProps, 'border-border flex rounded-md border')}
         >
           <div className="bg-muted h-8 w-16 animate-pulse rounded" />
           <div className="bg-muted h-8 w-16 animate-pulse rounded" />
@@ -306,7 +187,7 @@ export const islandFormComponents: ComponentRegistry = {
     // The panel is drawn outside the menu, so its `content` and `item` parts cross on their own.
     const panelParts = menuPanelPartClasses(designStyles)
     const props = {
-      navItems,
+      navItems: navItems === undefined ? undefined : islandNavItems(navItems),
       openOnHover,
       triggerClassName,
       ...panelParts,

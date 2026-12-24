@@ -30,7 +30,10 @@
  */
 
 import { StepRail } from '@/presentation/design/step-rail'
-import { hostComponentType } from '@/presentation/render/registry/island-host-attributes'
+import {
+  hostClassName,
+  hostComponentType,
+} from '@/presentation/render/registry/island-host-attributes'
 import {
   computeProgressBarClasses,
   computeProgressCircleBarStroke,
@@ -38,6 +41,7 @@ import {
   computeProgressLabelClasses,
   computeProgressTrackClasses,
 } from '../../design/feedback-default-classes'
+import { mergePrestyle } from './interactive-prestyle-builders'
 import type { ComponentRenderer } from './component-dispatch-config'
 import type { ComponentOfType } from '@/domain/models/app/pages/components'
 import type { StepRailStep } from '@/presentation/design/step-rail'
@@ -68,6 +72,8 @@ interface ProgressFields {
   readonly labelText: string | undefined
   /** The type stamp every rendered component carries. */
   readonly componentType: string | undefined
+  /** The type's design entry, then the node's `props.className`, for the root. */
+  readonly className?: string
 }
 
 /** Resolve the numeric value/max/percent triple from the component fields. */
@@ -148,7 +154,7 @@ function renderCircle(f: ProgressFields): ReactElement {
       data-component="progress"
       data-component-type={f.componentType}
       data-progress-variant="circle"
-      className="relative inline-flex items-center justify-center"
+      className={mergePrestyle('relative inline-flex items-center justify-center', f.className)}
       style={{ width: diameter, height: diameter }}
     >
       <svg
@@ -194,7 +200,7 @@ function renderLinear(f: ProgressFields): ReactElement {
   return (
     <div
       data-slot="progress"
-      className="flex items-center gap-2"
+      className={mergePrestyle('flex items-center gap-2', f.className)}
       data-component-type={f.componentType}
     >
       <div
@@ -253,7 +259,7 @@ function renderSteps(f: ProgressFields): ReactElement {
       data-component="progress"
       data-component-type={f.componentType}
       data-progress-variant="steps"
-      className="flex items-center"
+      className={mergePrestyle('flex items-center', f.className)}
     >
       <StepRail
         steps={f.steps}
@@ -272,7 +278,10 @@ export const progressComponent: ComponentRenderer<'progress'> = ({
   rawProps,
   elementProps,
 }) => {
-  const fields = resolveProgressFields(component, rawProps, hostComponentType(elementProps))
+  const fields = {
+    ...resolveProgressFields(component, rawProps, hostComponentType(elementProps)),
+    className: hostClassName(elementProps),
+  }
   if (fields.variant === 'steps') return renderSteps(fields)
   return fields.variant === 'circle' ? renderCircle(fields) : renderLinear(fields)
 }

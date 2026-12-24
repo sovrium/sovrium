@@ -279,9 +279,9 @@ export const handleCommentModerate: ActionHandler = (action, app, automation) =>
     // A person who does not moderate the table meets the refusal of a missing comment.
     if (access === undefined || access.moderates === false) return COMMENT_REFUSAL
     const { commentId, target } = addressed
-    if (!(yield* isOfThread(access.session, commentId, target))) return COMMENT_REFUSAL
     const moderated = yield* updateCommentStatusProgram({
       ...{ session: access.session, commentId, tableName: target.table.name, status },
+      address: { recordId: target.recordId, tableKeys: commentTableKeysOf(target.table) },
     })
     return moderated === undefined
       ? COMMENT_REFUSAL

@@ -21,7 +21,7 @@
 
 import { sql, type SQL } from 'drizzle-orm'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
-import { listMemberFragmentOn } from './table-queries/server-operator-fragment'
+import { listMemberFragmentOn, sqliteListEntries } from './table-queries/server-operator-fragment'
 import type { Dialect, TransactionOn } from './drizzle/layer'
 
 /** "`column` lists `userId`", on `dialect`. */
@@ -29,10 +29,10 @@ export const listNamesUser = (dialect: Dialect, column: string, userId: string):
   listMemberFragmentOn(dialect.kind, sql.identifier(column), userId)
 
 /** `column` less every occurrence of `userId`, keeping the others in their order. */
-const listWithout = (dialect: Dialect, column: string, userId: string): Readonly<SQL> => {
+export const listWithout = (dialect: Dialect, column: string, userId: string): Readonly<SQL> => {
   const list = sql.identifier(column)
   return dialect.kind === 'sqlite'
-    ? sql`(SELECT json_group_array(value) FROM (SELECT value FROM json_each(${list}) WHERE value <> ${userId} ORDER BY key))`
+    ? sql`(SELECT json_group_array(kept.member) FROM (SELECT e.value AS member FROM ${sqliteListEntries(list)} WHERE CAST(e.value AS TEXT) <> ${userId} ORDER BY e.key) AS kept)`
     : sql`array_remove(${list}, ${userId})`
 }
 

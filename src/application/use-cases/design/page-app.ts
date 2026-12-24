@@ -27,6 +27,7 @@ import {
   type RowPredicate,
   type TableLike,
 } from '@/domain/models/app/tables/read-access-plan-service'
+import { withHeldFields } from '@/domain/models/app/tables/row-rule-held-fields-service'
 import { seededAccountOf, type PageDrawOptions } from './page-boards'
 import { exportTextContextOf } from './page-record-text'
 import { prototypeViewOf, storeTextsOf } from './page-record-view'
@@ -82,18 +83,23 @@ const writesOf = (app: App): PrototypeStore['writes'] =>
         ])
       )
 
-/** The account a role is played as, as a row rule reads `$currentUser`. */
+/** The account a role is played as, as a row rule of `table` reads `$currentUser`. */
 const rowContextOf = (
   app: App,
+  table: TableLike,
   role: string,
   viewer: PageSeedAccount | undefined
-): CurrentUserContext => ({
-  userId: viewer?.id ?? '',
-  email: viewer?.email,
-  role,
-  isUnrestricted: isAdminEquivalent(role, app),
-  assignments: new Map(),
-})
+): CurrentUserContext =>
+  withHeldFields(
+    {
+      userId: viewer?.id ?? '',
+      email: viewer?.email,
+      role,
+      isUnrestricted: isAdminEquivalent(role, app),
+      assignments: new Map<string, readonly string[]>(),
+    },
+    table
+  )
 
 /** The rows a read plan admits, as the board compares them. */
 const rowsOf = (allowed: boolean, predicate: RowPredicate): PrototypeRead['rows'] => {
@@ -123,7 +129,7 @@ const readOf = (
     table,
     principal: { role, effectiveRoles: [role], isAuthenticated: true },
     policy: CANONICAL_READ_POLICY,
-    rowContext: rowContextOf(app, role, viewer),
+    rowContext: rowContextOf(app, table, role, viewer),
   })
   const rows = rowsOf(plan.allowed, plan.rowPredicate)
   if (rows === 'none') return { rows, hidden: [] }

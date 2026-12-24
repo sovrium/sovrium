@@ -31,6 +31,12 @@ export const POSTGRES_ENTRY = 'database/dump.sql'
 export const KEY_ENTRY = 'encryption-key'
 export const PROJECT_PREFIX = 'project/'
 export const STORAGE_PREFIX = 'storage/'
+/**
+ * A file the config read from a folder it lists under `sharedFolders`, as
+ * `shared/<folder name>/<path>`. Carried for the record and checked on
+ * restore, never written: a shared folder belongs to every app that lists it.
+ */
+export const SHARED_PREFIX = 'shared/'
 
 /** The variable an environment-supplied key is read from. */
 export const KEY_ENVIRONMENT_VARIABLE = 'SOVRIUM_ENCRYPTION_KEY'
@@ -86,7 +92,7 @@ export type BackupManifest = Schema.Schema.Type<typeof BackupManifestSchema>
 export type BackupManifestStorage = Schema.Schema.Type<typeof StorageSchema>
 
 /**
- * Whether an entry path is one restore may write: under a known prefix, or one
+ * Whether an entry path is one restore may read: under a known prefix, or one
  * of the two fixed entries, and never climbing out with `..` or starting at `/`.
  *
  * A crafted archive naming `project/../../etc/passwd` is not a Sovrium backup,
@@ -98,14 +104,18 @@ export const isRestorableEntry = (path: string): boolean => {
     !path.startsWith('/') &&
     !path.includes('\\') &&
     segments.every((segment) => segment !== '..' && segment !== '.' && segment !== '')
-  const known =
-    path === SQLITE_ENTRY ||
-    path === POSTGRES_ENTRY ||
-    path === KEY_ENTRY ||
-    (path.startsWith(PROJECT_PREFIX) && path.length > PROJECT_PREFIX.length) ||
-    (path.startsWith(STORAGE_PREFIX) && path.length > STORAGE_PREFIX.length)
-  return safe && known
+  return safe && isKnownEntry(path, segments.length)
 }
+
+/** Under a known prefix, or one of the fixed entries; a shared entry names its folder and a file. */
+const isKnownEntry = (path: string, segmentCount: number): boolean =>
+  FIXED_ENTRIES.has(path) ||
+  [PROJECT_PREFIX, STORAGE_PREFIX].some(
+    (prefix) => path.startsWith(prefix) && path.length > prefix.length
+  ) ||
+  (path.startsWith(SHARED_PREFIX) && segmentCount >= 3)
+
+const FIXED_ENTRIES: ReadonlySet<string> = new Set([SQLITE_ENTRY, POSTGRES_ENTRY, KEY_ENTRY])
 
 /**
  * Read `manifest.json` bytes into a manifest, or `undefined` when they are not

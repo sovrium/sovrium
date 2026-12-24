@@ -30,6 +30,11 @@ import { Schema } from 'effect'
  *   hosts and sessions of the agent's `tools.browser`
  * - **Manual**: Search the Sovrium manual this binary carries (`manual.search`)
  *   and read one of its articles (`manual.read`), for a help agent
+ * - **Computer**: List, read, search and file documents in the folders of the
+ *   agent's `tools.computer`, and tell, open or copy things on the person's
+ *   computer (`computer.list`, `computer.read`, `computer.search`,
+ *   `computer.notify`; `computer.write`, `computer.move`, `computer.copy`,
+ *   `computer.open` and `computer.clipboard` always wait for approval)
  */
 export const AgentActionSchema = Schema.Literals(
   // Record operations
@@ -62,6 +67,15 @@ export const AgentActionSchema = Schema.Literals(
     'browser.use',
     'manual.search',
     'manual.read',
+    'computer.list',
+    'computer.read',
+    'computer.search',
+    'computer.notify',
+    'computer.write',
+    'computer.move',
+    'computer.copy',
+    'computer.open',
+    'computer.clipboard',
   ]
 ).pipe(
   Schema.annotate({
@@ -131,11 +145,65 @@ export const AgentBrowserCapabilitiesSchema = Schema.Struct({
 /** @public */
 export type AgentBrowserCapabilities = Schema.Schema.Type<typeof AgentBrowserCapabilitiesSchema>
 
+/**
+ * A folder name an agent may be granted. The same rule as a `computer` step's
+ * `folder` (`automations/actions/computer/folder.ts`), repeated because one
+ * property never imports another.
+ */
+const AGENT_COMPUTER_FOLDER_PATTERN = /^[a-z][a-z0-9-]{0,62}$/
+
+/**
+ * The folders an agent granted a `computer.*` tool may reach: the second gate
+ * of those tools, held by the engine, never by the model.
+ */
+export const AgentComputerCapabilitiesSchema = Schema.Struct({
+  folders: Schema.Array(
+    Schema.String.pipe(
+      Schema.annotate({
+        description:
+          'A folder name: lower-case letters, digits and -, starting with a letter. It names a folder the person grants in the desktop app, or one an environment variable binds on a server, never a path on the machine.',
+      }),
+      Schema.check(
+        Schema.makeFilter((name: string) =>
+          AGENT_COMPUTER_FOLDER_PATTERN.test(name)
+            ? true
+            : `'${name}' is refused: a folder name is lower-case letters, digits and -, starts with a letter, and holds at most 63 characters (contracts, contracts-filed); it names a folder, never a path to one`
+        )
+      )
+    )
+  ).pipe(
+    Schema.annotate({
+      description:
+        'The folders an unattended agent’s `computer.*` tools may reach; a path in any other folder is refused as a tool error, whatever the model asks. Writing, moving, copying and opening always wait for approval. An agent that reads files and can send data out must list that action in `approval.required`.',
+      examples: [['contracts', 'contracts-filed']],
+    }),
+    Schema.check(Schema.isMinLength(1))
+  ),
+}).pipe(
+  Schema.annotate({
+    identifier: 'AgentComputerCapabilities',
+    title: 'Agent Computer Capabilities',
+    description:
+      'The folders an agent granted a `computer.*` tool may reach. Required with any `computer.*` action, refused without one.',
+  })
+)
+
+/** @public */
+export type AgentComputerCapabilities = Schema.Schema.Type<typeof AgentComputerCapabilitiesSchema>
+
 /** `browser.use` and `tools.browser` come together, or not at all. */
 const browserGrantIsWhole = (capabilities: {
   readonly actions: ReadonlyArray<string>
   readonly browser?: unknown
 }): boolean => capabilities.actions.includes('browser.use') === (capabilities.browser !== undefined)
+
+/** Any `computer.*` action and `tools.computer` come together, or not at all. */
+const computerGrantIsWhole = (capabilities: {
+  readonly actions: ReadonlyArray<string>
+  readonly computer?: unknown
+}): boolean =>
+  capabilities.actions.some((action) => action.startsWith('computer.')) ===
+  (capabilities.computer !== undefined)
 
 /**
  * AgentCapabilitiesSchema defines what an agent's unattended runs may use.
@@ -147,7 +215,7 @@ const browserGrantIsWhole = (capabilities: {
  * In a chat the agent acts as the person talking to it: the data tools cover
  * every table that person may use, whatever `tables` lists, while `actions`
  * still decides the agent's non-data actions (email, HTTP, AI, files, browser,
- * manual, state, auth).
+ * manual, state, auth, computer).
  */
 export const AgentCapabilitiesSchema = Schema.Struct({
   /** Tables an unattended run may use (must reference tables defined in the schema) */
@@ -172,7 +240,7 @@ export const AgentCapabilitiesSchema = Schema.Struct({
   actions: Schema.Array(AgentActionSchema).pipe(
     Schema.annotate({
       description:
-        'Action types the agent may perform. The `record.*` actions bind unattended runs only: in a chat the data tools follow the person’s tables. The other actions (email, HTTP, AI, files, browser, manual, state, auth) are the agent’s in a chat as in an unattended run.',
+        'Action types the agent may perform. The `record.*` actions bind unattended runs only: in a chat the data tools follow the person’s tables. The other actions (email, HTTP, AI, files, browser, manual, state, auth, computer) are the agent’s in a chat as in an unattended run.',
       examples: [['record.read', 'record.update']],
     }),
     Schema.check(Schema.isMinLength(1))
@@ -180,6 +248,9 @@ export const AgentCapabilitiesSchema = Schema.Struct({
 
   /** Hosts and sessions for `browser.use` (required with it, refused without it) */
   browser: Schema.optional(AgentBrowserCapabilitiesSchema),
+
+  /** Folders for the `computer.*` actions (required with one, refused without any) */
+  computer: Schema.optional(AgentComputerCapabilitiesSchema),
 }).pipe(
   Schema.annotate({
     identifier: 'AgentCapabilities',
@@ -191,6 +262,12 @@ export const AgentCapabilitiesSchema = Schema.Struct({
     Schema.makeFilter(browserGrantIsWhole, {
       message:
         '`browser.use` in `actions` requires `browser: { allowedHosts }`, and `browser` is refused without `browser.use`',
+    })
+  ),
+  Schema.check(
+    Schema.makeFilter(computerGrantIsWhole, {
+      message:
+        'a `computer.*` action in `actions` requires `computer: { folders }`, and `computer` is refused without a `computer.*` action',
     })
   )
 )

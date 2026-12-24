@@ -23,6 +23,7 @@ import { embeddedFilePaths } from './embedded-file-path'
 import {
   BRAND_MARK_FILES as RAW_BRAND_MARKS,
   DESIGN_SYSTEM_SAMPLE_FILES as RAW_SAMPLES,
+  ENGINE_GLYPH_FILES as RAW_ENGINE_GLYPHS,
   MIGRATION_FILES as RAW_MIGRATIONS,
   TEMPLATE_FILES as RAW_TEMPLATES,
 } from './embedded-static-assets.generated'
@@ -52,6 +53,7 @@ const MIGRATIONS = RAW_MIGRATIONS as Readonly<Record<EmbeddedDialect, MigrationS
 const TEMPLATES = embeddedFilePaths(RAW_TEMPLATES)
 const SAMPLES = RAW_SAMPLES as Readonly<Record<string, string>>
 const BRAND_MARKS = RAW_BRAND_MARKS as Readonly<Record<string, string>>
+const ENGINE_GLYPHS = RAW_ENGINE_GLYPHS as Readonly<Record<string, string>>
 
 /**
  * Materialize a dialect's embedded migration files into a fresh temp directory
@@ -210,3 +212,20 @@ export const readEmbeddedBrandMark = async (key: string): Promise<EmbeddedAsset 
   if (embeddedPath === undefined) return undefined
   return { bytes: await Bun.file(embeddedPath).bytes(), contentType: inferMimeFromKey(key) }
 }
+
+/**
+ * One engine glyph by basename (`circle-check.svg`), the drawings the engine's
+ * own stylesheet paints through a CSS `mask`, or `undefined` for any other
+ * name. Flat like {@link readEmbeddedSample}: a property read on the generated
+ * map, so a name with a separator is an ordinary miss, never a path. These are
+ * committed repository SVGs embedded at build time, served as `image/svg+xml`
+ * for the same reason {@link readEmbeddedBrandMark} gives.
+ */
+export const readEmbeddedGlyph = async (name: string): Promise<EmbeddedAsset | undefined> => {
+  const embeddedPath = ENGINE_GLYPHS[name]
+  if (embeddedPath === undefined) return undefined
+  return { bytes: await Bun.file(embeddedPath).bytes(), contentType: inferMimeFromKey(name) }
+}
+
+/** Every engine glyph's basename (`circle-check.svg`, …): the files its route can serve. */
+export const ENGINE_GLYPH_NAMES: readonly string[] = Object.keys(ENGINE_GLYPHS)

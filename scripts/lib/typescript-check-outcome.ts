@@ -77,7 +77,7 @@ import { readFileSync } from 'node:fs'
  * The alias carries its own `bin.tsc`, and the installer links it LAST:
  *
  * ```text
- * node_modules/.bin/tsc -> ../@typescript/native/bin/tsc   # TypeScript 7.0.2
+ * node_modules/.bin/tsc -> ../@typescript/native/bin/tsc   # TypeScript 7.1.2
  * ```
  *
  * So `bunx tsc`, `bun tsc` and a bare `tsc` all run **TypeScript 7**. Since the
@@ -147,20 +147,27 @@ export const DECLARATION_CHECK_PROJECT = 'tsconfig.declaration-check.json'
 
 /**
  * argv for the TypeScript gate: `bun check`, Bun's port of the TypeScript 7
- * checker. Type-check only — it emits nothing, keeps no incremental
- * cache, and reads the root `tsconfig.json` like `tsc --noEmit` does.
+ * checker. Type-check only — it emits nothing and reads the root
+ * `tsconfig.json` like `tsc --noEmit` does.
  *
  * `--no-pretty` gives tsc's one-line `file(line,col): error TS####: …` shape on
  * stdout and puts the summary (`checked N files`) on stderr, which is what
- * {@link bunCheckRun} reads. There is no `--incremental` to switch off, so
- * `--no-cache` changes nothing here: every run is a whole-program check.
+ * {@link bunCheckRun} reads.
+ *
+ * `--force` keeps the gate a whole-program check. Since Bun 1.5.0 `bun check`
+ * honours `incremental: true` from `tsconfig.json`: it writes
+ * `tsconfig.bun-check.tsbuildinfo` beside `tsBuildInfoFile` and TRUSTS it on the
+ * next run (a no-change run drops from ~2.4 s to ~80 ms). [internal ref] deleted the
+ * cache-trust verdict because a checker with no cache cannot answer for another
+ * tree; `--force` keeps that true at the ADR's measured cost, so `--no-cache`
+ * still changes nothing here.
  *
  * Same spelling in `package.json`'s `typecheck` and in CI, so the three can be
  * compared by eye.
  *
  * @public
  */
-export const BUN_CHECK_COMMAND: readonly string[] = ['bun', 'check', '--no-pretty']
+export const BUN_CHECK_COMMAND: readonly string[] = ['bun', 'check', '--no-pretty', '--force']
 
 /**
  * `tsc` argv for the Declaration Emit gate.

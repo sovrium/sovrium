@@ -14,6 +14,7 @@
 import { useEffect, type RefObject } from 'react'
 import { subscribe } from '@/presentation/islands/runtime/event-bus'
 import { addressedRecordId, NEW_RECORD_ADDRESS, writeDrawerAddress } from './record-drawer-address'
+import { askOpeningList } from './record-drawer-opening-list'
 import { toFormValue } from './record-drawer-values'
 
 /** Open the drawer on a record id, or on a new record for {@link NEW_RECORD_ADDRESS}. */
@@ -74,6 +75,8 @@ export function useDeepLinkOpen(
       const target = addressedRecordId(id, deepLink)
       if (!target) return false
       openOn(target)
+      // The grid that opens this drawer hands the list a click on the row would.
+      if (id !== undefined && target !== NEW_RECORD_ADDRESS) askOpeningList(id, target)
       return true
     }
     if (tryOpen()) return undefined

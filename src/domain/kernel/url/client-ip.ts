@@ -144,6 +144,24 @@ export const parseForwardedForChain = (header: string | undefined): readonly str
         .map((entry) => entry.trim())
         .filter((entry) => entry !== '')
 
+/**
+ * The entry a declared proxy wrote in a forwarding list: the one `hops` from
+ * the right, or `undefined` when no proxy is declared (`hops` below 1) or the
+ * list is shorter than `hops`. Proxies append, so the entry `hops` from the
+ * right is the one the outermost declared proxy wrote; anything further left
+ * came from before it. Every line of the header reaches here as one value,
+ * joined by commas, so repeated lines read as one list. The one rule for
+ * `X-Forwarded-For`, `X-Forwarded-Host` and `X-Forwarded-Proto`.
+ */
+export const forwardedEntryByHops = (
+  header: string | undefined,
+  hops: number
+): string | undefined => {
+  if (!Number.isInteger(hops) || hops < 1) return undefined
+  const chain = parseForwardedForChain(header)
+  return chain.length < hops ? undefined : chain[chain.length - hops]
+}
+
 /** The address the named header holds, when it holds exactly one. */
 const namedHeaderAddress = (value: string | undefined): string | undefined =>
   value === undefined || value.length > MAX_NAMED_HEADER_LENGTH ? undefined : toClientAddress(value)
@@ -161,8 +179,7 @@ export const resolveVouchedAddress = (
   if (settings.clientIpHeader !== undefined) {
     return namedHeaderAddress(header(settings.clientIpHeader))
   }
-  const chain = parseForwardedForChain(header(FORWARDED_FOR))
-  return toClientAddress(chain[chain.length - settings.trustedProxyHops])
+  return toClientAddress(forwardedEntryByHops(header(FORWARDED_FOR), settings.trustedProxyHops))
 }
 
 /** The direct peer as an address, kept as given when it does not parse as one. */

@@ -29,8 +29,10 @@ import { TableRepository } from '@/application/ports/repositories/tables/table-r
 import { logError } from '@/infrastructure/logging/logger'
 import { buildGuestSession } from '../../build-guest-session'
 import { runReadAccess, type RunReadAccess } from './caller-gate'
+import { emptyExclusionRefusal } from './empty-exclusion'
 import { declaredFilterFields, extractIdFromFilter, toQueryFilter } from './filter-shape'
 import { filterFieldRefusal, resolveActionTargetIds, rowIdsOf, type ActionTargets } from './filters'
+import { linksReadForRun } from './link-conditions'
 import { listableFields, listForRun, READ_REFUSAL, scopedListFilter } from './read-scope'
 import type { AutomationContext } from '../shared'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
@@ -69,7 +71,11 @@ export const starterTargetIds = (input: {
     if (queryFilter === undefined) return NO_TARGET
     const readable = listableFields(app, tableName, access)
     if (filterFieldRefusal(tableName, queryFilter, readable) !== undefined) return REFUSED
-    const filter = scopedListFilter(queryFilter, access)
+    const empty = emptyExclusionRefusal(app, tableName, queryFilter)
+    if (empty !== undefined) return yield* Effect.fail(empty)
+    const asked = { filter: queryFilter, use: 'changes' as const }
+    const linked = yield* linksReadForRun({ app, automation, tableName, ...asked })
+    const filter = scopedListFilter(linked, access)
     if (filter === 'nothing') return NO_TARGET
     const rows = yield* listForRun({
       ...{ app, tableName, access, automation, filter },
@@ -126,8 +132,7 @@ export const resolveRunTargetIds = (input: {
   Effect.gen(function* () {
     const { app, automation, tableName, filter, idFastPath } = input
     const system = resolveActionTargetIds({
-      ...{ operator: input.operator, tableName, filter, idFastPath },
-      declared: declaredFilterFields(app, tableName),
+      ...{ operator: input.operator, app, tableName, filter, idFastPath },
     })
     if (idFastPath !== undefined && idFastPath !== '') return yield* system
     const filterId = extractIdFromFilter(filter)

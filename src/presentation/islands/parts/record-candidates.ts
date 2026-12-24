@@ -211,15 +211,18 @@ export async function fetchLinkedLabels(args: {
   readonly relatedTable: string
   readonly displayField: string | undefined
   readonly ids: readonly string[]
+  /** The lookup's query signal: every label read stops with it. */
+  readonly signal: AbortSignal
 }): Promise<readonly ListboxCandidate[]> {
-  const { relatedTable, displayField, ids } = args
+  const { relatedTable, displayField, ids, signal } = args
   if (ids.length === 0) return []
   const settled = await Promise.all(
     ids.map(async (id): Promise<ListboxCandidate> => {
       const fallback: ListboxCandidate = { value: id, label: id }
       try {
         const res = await readAddress(
-          `/api/tables/${encodeURIComponent(relatedTable)}/records/${encodeURIComponent(id)}`
+          `/api/tables/${encodeURIComponent(relatedTable)}/records/${encodeURIComponent(id)}`,
+          { signal }
         )
         if (!res.ok) return fallback
         return rowToCandidate((await res.json()) as RecordRow, displayField)

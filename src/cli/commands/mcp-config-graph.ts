@@ -24,8 +24,9 @@
 import { resolve } from 'node:path'
 import { lazyImportSchema } from '@/cli/runtime/lazy-modules'
 import { detectFormat } from '@/domain/kernel/config-parsing/format-detection'
+import { readRootConfig, rootConfigAlone } from '@/infrastructure/config/landing-read'
 import { computeConfigHash } from '@/infrastructure/server/lock-file'
-import type { ConfigGraphOverlay } from '@/infrastructure/config'
+import type { ConfigGraphOverlay, ConfigRefAdmission } from '@/infrastructure/config'
 
 /** The bytes, the files, the `$ref` sources and the hash, in one read. */
 export interface LoadedMcpGraph {
@@ -35,11 +36,14 @@ export interface LoadedMcpGraph {
   readonly files: ReadonlyArray<string>
   /** Which partial each top-level entry came from, for finding attribution. */
   readonly refSources: ReadonlyMap<string, string>
-  /** The root file's bytes — the overlay's, when one stood in for it. */
+  /** The root file's bytes, those `parsed` came from: the overlay's, when one stood in for it. */
   readonly rootText: string
   /** The hash the lock file records and `X-Sovrium-Config` publishes. */
   readonly configHash: string
 }
+
+/** The root config alone, for a listing whose graph will not load. */
+export { rootConfigAlone }
 
 const dirOf = (filePath: string): string => resolve(filePath, '..')
 
@@ -60,21 +64,29 @@ const parseRawRoot = async (content: string, format: 'json' | 'yaml'): Promise<u
  * finding can name. It also arms bound 4 for free — the `$ref` jail lives in the
  * resolver, so a candidate that introduces a reference out of the project
  * directory THROWS here rather than being written and discovered at the next
- * boot.
+ * boot. `env`, when given, names that jail for this one load: the several-apps
+ * form serves each app in its own, never through the process environment.
+ * `admitRef` is asked of every `$ref` before its file is read, and throws to
+ * refuse it.
  *
  * @throws Error when a file is missing, unparsable, or reaches out of the jail
  * @public
  */
 export const loadConfigGraph = async (
   configPath: string,
-  overlay?: ConfigGraphOverlay | undefined
+  overlay?: ConfigGraphOverlay | undefined,
+  env?: Readonly<Record<string, string | undefined>> | undefined,
+  admitRef?: ConfigRefAdmission | undefined
 ): Promise<LoadedMcpGraph> => {
   const { loadSchemaGraphFromFile, collectRefSources } = await lazyImportSchema()
-  const graph = await loadSchemaGraphFromFile(
-    configPath,
-    overlay === undefined ? {} : { readFile: overlay }
-  )
-  const rootText = overlay?.(resolve(configPath)) ?? (await Bun.file(configPath).text())
+  const graph = await loadSchemaGraphFromFile(configPath, {
+    ...(overlay === undefined ? {} : { readFile: overlay }),
+    ...(env === undefined ? {} : { env }),
+    ...(admitRef === undefined ? {} : { admitRef }),
+  })
+  // The text the graph was parsed from: a second read could be of a file saved since, and a
+  // change planned on one would be written into the other. Only a `.ts` root is read here.
+  const rootText = graph.rootText ?? (await readRootConfig(configPath, env ?? process.env)) ?? ''
   const format = detectFormat(configPath)
   // A `.ts` config has no `$ref` graph to attribute against — its partials are
   // ordinary module imports, which carry their own filenames.

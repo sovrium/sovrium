@@ -30,12 +30,18 @@
 
 import { Schema } from 'effect'
 import { optionalField } from '@/domain/kernel/config-parsing/optional-field'
+import { LIST_PARAMETER_MAX_LENGTH } from './list-parameter-bounds'
 
 /** The most entries one batch may carry; a batch with more is refused whole. */
 export const BATCH_READS_MAX_ENTRIES = 50
 
+/** One query value: at most what a `GET` address carries, so an entry never carries more. */
+const queryTextSchema = Schema.String.pipe(
+  Schema.check(Schema.isMaxLength(LIST_PARAMETER_MAX_LENGTH))
+)
+
 /** One query parameter: a value, or the repeated values of a parameter sent several times. */
-const queryValueSchema = Schema.Union([Schema.String, Schema.Array(Schema.String)])
+const queryValueSchema = Schema.Union([queryTextSchema, Schema.Array(queryTextSchema)])
 
 /** One read of a batch: the `GET` it stands for, and the key its answer is returned under. */
 export const batchReadEntrySchema = Schema.Struct({
@@ -46,7 +52,7 @@ export const batchReadEntrySchema = Schema.Struct({
   }).pipe(Schema.check(Schema.isMinLength(1), Schema.isMaxLength(200))),
   path: Schema.String.annotate({
     description:
-      'The path of the GET this entry stands for, without a query: a records list, one record, an aggregate, or a view’s records under /api/tables. Any other path is answered as an unknown address.',
+      'The path of the GET this entry stands for, without a query: a records list, one record, an aggregate, a view’s records or a record’s comment count under /api/tables, or a read model. Any other path is answered as an unknown address.',
     examples: ['/api/tables/deals/aggregate'],
   }).pipe(Schema.check(Schema.isMinLength(1), Schema.isMaxLength(2000))),
   query: optionalField(

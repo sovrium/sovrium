@@ -28,6 +28,7 @@ body:
         - cli
         - design
         - design-system
+        - desktop
         - ecoconception
         - footprint
         - forms
@@ -43,7 +44,6 @@ body:
         - templates
         - theming
         - user-management
-        - desktop
         - docs
         - toolchain
     validations:

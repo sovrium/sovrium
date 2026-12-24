@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { LIST_FILTER_MAX_VALUE_LENGTH } from '@/domain/models/api/tables/list-parameter-bounds'
 import type { ReadModelParam } from './read-model'
 
 /**
@@ -41,7 +42,7 @@ const NUMBER = /^-?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?$/i
 
 /** What each type expects, in the words a refusal uses. */
 const EXPECTED: Readonly<Record<ReadModelParam['type'], string>> = {
-  text: 'text',
+  text: `text of at most ${String(LIST_FILTER_MAX_VALUE_LENGTH)} characters`,
   number: 'a number, such as 42',
   date: 'a date, such as 2026-01-31',
   boolean: 'true or false',
@@ -52,7 +53,8 @@ const EXPECTED: Readonly<Record<ReadModelParam['type'], string>> = {
 const READERS: Readonly<
   Record<ReadModelParam['type'], (raw: string) => ReadModelParamValue | undefined>
 > = {
-  text: (raw) => raw,
+  // A compared value, held to the length a list's filter compares.
+  text: (raw) => (raw.length <= LIST_FILTER_MAX_VALUE_LENGTH ? raw : undefined),
   // A number the engines cannot hold exactly (1e400 is Infinity) is not one.
   number: (raw) => {
     const value = NUMBER.test(raw.trim()) ? Number(raw) : Number.NaN

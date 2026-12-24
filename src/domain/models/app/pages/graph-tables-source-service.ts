@@ -23,6 +23,12 @@
  * one from a relationship field meet the same node.
  */
 
+import { parseJsonText } from '@/domain/kernel/format/json-text'
+import {
+  LIST_MEMBER_OPERATOR,
+  LIST_NON_MEMBER_OPERATOR,
+} from '@/domain/kernel/matching/held-values'
+import { LINKED_RECORDS_OPERATOR } from '@/domain/models/app/tables/linked-records-filter-service'
 import type { DataFilter } from './components/data-source'
 import type { GraphTablesSource } from './components/graph-tables-source'
 
@@ -87,6 +93,55 @@ export const relationshipIndexOf = (
     ])
   )
 
+/** The multi-select fields of each table: `table -> fields`, whose values are lists. */
+export type ListFieldIndex = ReadonlyMap<string, ReadonlySet<string>>
+
+/** The multi-select fields of every table of an app's `tables`. */
+export const listFieldIndexOf = (
+  tables: readonly { readonly name: string; readonly fields: readonly unknown[] }[] | undefined
+): ListFieldIndex =>
+  new Map(
+    (tables ?? []).map((table) => [
+      table.name,
+      new Set(
+        table.fields.flatMap((field) => {
+          const f = field as { readonly name?: unknown; readonly type?: unknown }
+          return f.type === 'multi-select' && typeof f.name === 'string' ? [f.name] : []
+        })
+      ),
+    ])
+  )
+
+/** How a link table's operations read in the page: its list fields, and the page language. */
+export interface OpsWords {
+  readonly listFields: ListFieldIndex
+  /** The page language's BCP 47 locale, whose list format joins a list ("Reads and Writes"). */
+  readonly locale: string | undefined
+}
+
+/** A stored list as its strings: an array, or (SQLite) its JSON text. */
+const listItemsOf = (value: unknown): readonly string[] | undefined => {
+  const list = typeof value === 'string' && value.startsWith('[') ? parseJsonText(value) : value
+  return Array.isArray(list)
+    ? list.filter((item): item is string => typeof item === 'string')
+    : undefined
+}
+
+/**
+ * The operations of one link row, in words. A multi-select reads as a list
+ * joined the page language's way; any other field prints as written.
+ */
+const opsTextOf = (row: Row, edge: LinkEdge, words: OpsWords | undefined): string | undefined => {
+  if (edge.opsField === undefined) return undefined
+  const value = row[edge.opsField]
+  const isList = Array.isArray(value) || words?.listFields.get(edge.table)?.has(edge.opsField)
+  if (isList !== true) return textOf(value)
+  // A list cell whose stored text is not a list reads as no operations, like an empty one.
+  const items = listItemsOf(value)
+  if (items === undefined || items.length === 0) return undefined
+  return new Intl.ListFormat(words?.locale ?? 'en', { type: 'conjunction' }).format(items)
+}
+
 /** The key of a cell value: a relationship holds an id, a number or a string. */
 const keyOf = (value: unknown): string | undefined =>
   typeof value === 'string' || typeof value === 'number' ? String(value) : undefined
@@ -145,6 +200,7 @@ const linkEdgesOf = (
   ctx: {
     readonly relationships: RelationshipIndex
     readonly addresses: ReadonlyMap<string, string>
+    readonly words: OpsWords | undefined
   }
 ): readonly Row[] => {
   const fields = ctx.relationships.get(edge.table)
@@ -159,7 +215,7 @@ const linkEdgesOf = (
     const to = ctx.addresses.get(qualified(toTable, toKey))
     if (from === undefined || to === undefined) return []
     const kind = cellText(row, edge.kindField) ?? edge.kind
-    const ops = cellText(row, edge.opsField)
+    const ops = opsTextOf(row, edge, ctx.words)
     return [
       {
         id: qualified(edge.table, row['id']),
@@ -216,11 +272,13 @@ const fieldEdgesOf = (
 /**
  * The `{ nodes, edges }` envelope of one table source, from the rows read for
  * it. A row read twice (two entries over one table) is one node, the first.
+ * `words` says a multi-select `opsField` in the page language.
  */
 export const buildGraphTablesEnvelope = (
   source: GraphTablesSource,
   rows: GraphTablesRows,
-  relationships: RelationshipIndex
+  relationships: RelationshipIndex,
+  words?: OpsWords
 ): { readonly nodes: readonly Row[]; readonly edges: readonly Row[] } => {
   const addresses = addressesOf(source, rows.nodeRows)
   const allNodes = source.nodes.flatMap((entry, index) =>
@@ -231,7 +289,7 @@ export const buildGraphTablesEnvelope = (
   )
   const edges = (source.edges ?? []).flatMap((edge, index) =>
     isLinkEdge(edge)
-      ? linkEdgesOf(edge, rows.linkRows.get(index) ?? [], { relationships, addresses })
+      ? linkEdgesOf(edge, rows.linkRows.get(index) ?? [], { relationships, addresses, words })
       : fieldEdgesOf(edge, {
           source,
           rows,
@@ -257,6 +315,14 @@ const OPERATOR_TRANSLATION: Readonly<Record<string, DataFilter['operator']>> = {
   isNotEmpty: 'isNotEmpty',
   isNull: 'isEmpty',
   isNotNull: 'isNotEmpty',
+  // What the shared filter walkers write: a list column's membership, and a
+  // many-to-many read through its links. A page read compiles them as they are.
+  ...(Object.fromEntries(
+    [LIST_MEMBER_OPERATOR, LIST_NON_MEMBER_OPERATOR, LINKED_RECORDS_OPERATOR].map((written) => [
+      written,
+      written,
+    ])
+  ) as Readonly<Record<string, DataFilter['operator']>>),
 }
 
 /**

@@ -5,8 +5,9 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { Cron, DateTime, Effect, Fiber, Ref, Result, Schedule, Layer } from 'effect'
+import { Cron, DateTime, Duration, Effect, Fiber, Ref, Result, Schedule, Layer } from 'effect'
 import { CronScheduler, CronSchedulerError } from '@/application/ports/services/cron-scheduler'
+import { tickOf } from '@/domain/models/app/automations/cron-tick-service'
 import { logError } from '@/infrastructure/logging/logger'
 import { resolveOperatorTimezone } from '@/infrastructure/process/operator-timezone'
 import type { Scope } from 'effect'
@@ -98,7 +99,8 @@ const runCallbackSafely = (
  * `callback` is called afresh at each fire, so the Effect it returns is built
  * at that fire.
  *
- * Built on `Schedule.toStepWithSleep` rather than `Effect.repeat`, because
+ * Built on `Schedule.toStepWithMetadata` (a step that sleeps, then answers when
+ * it measured from and how long it waited) rather than `Effect.repeat`, because
  * `repeat` runs its effect FIRST and delays afterwards — which would fire every
  * cron automation once at boot. A sleeping step inverts that to wait-then-run,
  * which is the contract callers depend on.
@@ -109,18 +111,27 @@ const runCallbackSafely = (
 export const cronJobLoop = (
   jobId: string,
   cron: Cron.Cron,
-  callback: () => Effect.Effect<void, unknown>
+  callback: (tick: Readonly<Date>) => Effect.Effect<void, unknown>
 ): Effect.Effect<void> =>
   Effect.gen(function* () {
     // `Schedule.cron` recomputes `Cron.next(cron, now)` on every step, so the
     // timezone baked into the parsed `Cron` is honoured and a tick missed while
     // the process was suspended is skipped rather than replayed.
-    const step = yield* Schedule.toStepWithSleep(Schedule.cron(cron))
+    const step = yield* Schedule.toStepWithMetadata(Schedule.cron(cron))
     // `suspend`: `callback()` is called on EVERY tick. Built once, outside it,
     // each fire would re-run the Effect of the first call, and with it every
     // instant, window or state that call captured when it built its Effect.
+    // The tick is the instant the step measured its wait from plus that wait: exactly the
+    // `Cron.next` it slept towards, read from the step itself rather than from a second clock
+    // read a stalled fiber could set apart. A server that wakes late still hands the callback
+    // the tick the schedule named, so every server derives the same one.
+    const nextTick = Effect.map(step(undefined), (meta) =>
+      tickOf(new Date(meta.now + Duration.toMillis(meta.duration)))
+    )
     return yield* Effect.forever(
-      step(undefined).pipe(Effect.andThen(Effect.suspend(() => runCallbackSafely(jobId, callback))))
+      Effect.flatMap(nextTick, (tick) =>
+        Effect.suspend(() => runCallbackSafely(jobId, () => callback(tick)))
+      )
     )
   }).pipe(
     // The schedule's declared `CronParseError` is unreachable here (the `Cron`
@@ -192,7 +203,7 @@ const scheduleImpl =
   (jobs: JobRegistry, scope: Scope.Scope) =>
   (
     cronExpression: string,
-    callback: () => Effect.Effect<void, unknown>,
+    callback: (tick: Readonly<Date>) => Effect.Effect<void, unknown>,
     options?: { readonly jobId?: string; readonly timezone?: string }
   ): Effect.Effect<string, CronSchedulerError> =>
     // The `Cron.parse + zoneMakeNamedUnsafe` triplet is duplicated here, in the

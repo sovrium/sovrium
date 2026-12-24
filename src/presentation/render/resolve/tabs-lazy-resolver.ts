@@ -74,7 +74,7 @@ function childrenOf(node: Record<string, unknown>): readonly unknown[] | undefin
 
 /** The declared query property a node's `defaultTab` binds to, if it binds to one at all. */
 function boundParam(
-  node: Record<string, unknown>,
+  node: Readonly<Record<string, unknown>>,
   declared: ReadonlySet<string>
 ): string | undefined {
   if (node['type'] !== 'tabs') return undefined
@@ -88,6 +88,16 @@ function boundParam(
   // `page.query` exists to close.
   return name !== undefined && declared.has(name) ? name : undefined
 }
+
+/**
+ * Whether `node` is a tab set that is an address: its `defaultTab` binds to one
+ * of the `declared` query properties. Such a tab set is a region of its page
+ * (`region-render.ts`), so opening a tab asks for it alone.
+ */
+export const isAddressedTabSet = (
+  node: Readonly<Record<string, unknown>>,
+  declared: ReadonlySet<string>
+): boolean => boundParam(node, declared) !== undefined
 
 /** Annotate one node and, whatever it is, its children. */
 function annotate(node: unknown, declared: ReadonlySet<string>): unknown {

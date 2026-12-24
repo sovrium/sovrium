@@ -5,14 +5,14 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { declaredContentDir } from '@/domain/models/process-env/content-dir'
+import { contentBaseDir } from '@/infrastructure/markdown/page-files'
 import { renderEnv } from '@/presentation/render/page/render-env'
 
 /**
- * Content base-directory anchor for relative markdown/contentDir paths.
+ * Content base-directory anchor for the paths a page reads files by.
  *
- * Markdown sources declared via `markdown.file`, `page.source.file`, and
- * `contentDir.directory` are RELATIVE paths in the schema. Anchoring them to
+ * Files declared via `markdown.file`, `page.source.file`, `customHTML.htmlSrc`
+ * and `contentDir.directory` are RELATIVE paths in the schema. Anchoring them to
  * `process.cwd()` only works when the server happens to be started from the
  * config-file directory. The deployed binary (and the E2E harness, which spawns
  * the CLI from the repo root with an inline `APP_SCHEMA`) run from an arbitrary
@@ -37,4 +37,4 @@ import { renderEnv } from '@/presentation/render/page/render-env'
  * `SOVRIUM_CONTENT_DIR` env override when set, otherwise `process.cwd()`
  * (the historical default).
  */
-export const getContentBaseDir = (): string => declaredContentDir(renderEnv()) ?? process.cwd()
+export const getContentBaseDir = (): string => contentBaseDir(renderEnv())

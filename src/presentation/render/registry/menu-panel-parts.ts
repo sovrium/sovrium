@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import type { DesignPartName } from '@/domain/models/app/design/component-parts'
 import type { ComponentDesignResolution } from '@/presentation/design/resolve-component-classes'
 
 /**
@@ -25,9 +26,13 @@ export interface MenuPanelPartClasses {
   readonly itemClassName?: string
 }
 
-const partOf = (
-  styles: ComponentDesignResolution | undefined,
-  part: 'content' | 'item'
+/**
+ * One part's classes as an island prop: the author's part, its states folded
+ * in, then the floor that keeps it usable; `undefined` when both are empty.
+ */
+export const designPartClass = (
+  styles: Pick<ComponentDesignResolution, 'parts' | 'partFloors'> | undefined,
+  part: DesignPartName
 ): string | undefined => {
   const classes = [styles?.parts[part], styles?.partFloors[part]]
     .filter((value) => value !== undefined && value !== '')
@@ -44,8 +49,8 @@ const partOf = (
 export const menuPanelPartClasses = (
   styles: ComponentDesignResolution | undefined
 ): MenuPanelPartClasses => {
-  const contentClassName = partOf(styles, 'content')
-  const itemClassName = partOf(styles, 'item')
+  const contentClassName = designPartClass(styles, 'content')
+  const itemClassName = designPartClass(styles, 'item')
   return {
     ...(contentClassName === undefined ? {} : { contentClassName }),
     ...(itemClassName === undefined ? {} : { itemClassName }),

@@ -20,13 +20,14 @@
  * `createBundle` use-case.
  */
 
-import { resolve } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import { Effect } from 'effect'
 import { createBundle } from '@/application/use-cases/server/bundle-programs'
 import { refuseCommand } from '@/cli/runtime/run-command'
 import { BackupWorkspaceLive } from '@/infrastructure/filesystem/backup-workspace-live'
 import { formatBytes, inflect, printLine, printStderr } from '@/infrastructure/logging/cli-output'
 import { discoverConfigFile } from './app-prelude'
+import { appDatabaseEnv } from './app-prelude-record-counts'
 import { isPublicDirOptOut, readPublicDirEnv, resolveDefaultPublicDir } from './option-parsing'
 import { getCurrentVersion } from './update'
 import {
@@ -100,6 +101,7 @@ export const buildValidatedBundle = async (request: BuildBundleRequest): Promise
       workingDirectory: process.cwd(),
       publicDirectory: resolvePublicDirectory(configPath),
       engineVersion: await getCurrentVersion(),
+      env: await appDatabaseEnv(dirname(configPath), process.env),
       now: new Date(),
     }).pipe(Effect.provide(BackupWorkspaceLive), Effect.result)
   )

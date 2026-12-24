@@ -5,7 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { and, eq, gt, isNull } from 'drizzle-orm'
+import { and, eq, gt, isNull, sql } from 'drizzle-orm'
 import { Effect } from 'effect'
 import {
   BootstrapTokenDatabaseError,
@@ -25,6 +25,8 @@ import {
 import { sovriumBootstrapTokens as sovriumBootstrapTokensPg } from '@/infrastructure/database/drizzle/schema/bootstrap-tokens'
 import { sovriumBootstrapTokens as sovriumBootstrapTokensSqlite } from '@/infrastructure/database/drizzle/schema-sqlite/bootstrap-tokens'
 import { makeDbWrap } from '@/infrastructure/database/sql/db-effect'
+import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
+import { withPromiseTransaction } from '@/infrastructure/database/transaction'
 
 const sovriumBootstrapTokens = resolveDialectSchema(
   sovriumBootstrapTokensPg,
@@ -57,6 +59,14 @@ const decodeRow = (row: Readonly<Record<string, unknown>>): BootstrapToken => {
   }
 }
 
+/**
+ * The transaction-scoped PostgreSQL lock every replacement takes before its
+ * delete, so two at the same moment run one after the other and leave one
+ * row. SQLite takes none: its transaction is already serialised against every
+ * other statement on the one connection.
+ */
+const REPLACE_LOCK_SQL = sql`SELECT pg_advisory_xact_lock(hashtextextended(${'sovrium_bootstrap_tokens.replace'}, 0))`
+
 const members: MembersOverDatabase<typeof BootstrapTokenRepository> = {
   create:
     (db) =>
@@ -68,6 +78,24 @@ const members: MembersOverDatabase<typeof BootstrapTokenRepository> = {
           .returning()
         return decodeRow((row ?? {}) as Record<string, unknown>)
       }),
+
+  replaceAll:
+    (db, dialect) =>
+    ({ tokenHash, expiresAt }) =>
+      withPromiseTransaction(
+        db,
+        async (tx) => {
+          if (!dialect.sql.singleWriter) await executeRawOn(dialect.kind, tx, REPLACE_LOCK_SQL)
+          // eslint-disable-next-line drizzle/enforce-delete-with-where -- intentional: the new token replaces every earlier one
+          await tx.delete(sovriumBootstrapTokens)
+          const [row] = await tx
+            .insert(sovriumBootstrapTokens)
+            .values({ tokenHash, expiresAt })
+            .returning()
+          return decodeRow((row ?? {}) as Record<string, unknown>)
+        },
+        (cause) => new BootstrapTokenDatabaseError({ cause })
+      ),
 
   findClaimable: (db) => (tokenHash: string) =>
     Effect.gen(function* () {

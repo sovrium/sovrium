@@ -12,7 +12,14 @@ import {
   type PatternUnjudged,
 } from '@/domain/models/app/automations/comparison-operators'
 import { resolveFileRef } from '../document/file-ref'
-import { fillFields, fillLocator, fillValue, readsEnv, type StepValueScope } from './step-values'
+import {
+  envValuesOf,
+  fillFields,
+  fillLocator,
+  fillValue,
+  readsEnv,
+  type StepValueScope,
+} from './step-values'
 import type { StepRequirements } from '../../run/types'
 import type { BrowserRunScope } from './run-scope'
 import type { BrowserStep, StepOf } from './settings'
@@ -182,6 +189,7 @@ const fillStep: Verb<StepOf<'fill'>> = (run, step) =>
       target: targetOf(run, step),
       text,
       sensitive,
+      secretParts: envValuesOf(run.values, step.value),
       timeoutMs: run.timeoutMs,
     })
     return { value: sensitive ? '***' : text } satisfies VerbResult

@@ -59,7 +59,6 @@ export const entry = defineLibraryEntry({
               dateField: p('dateField'),
               labelField: p('labelField'),
               defaultView: 'month',
-              maxEventsPerDay: 3,
             },
           ],
           'gap-4'

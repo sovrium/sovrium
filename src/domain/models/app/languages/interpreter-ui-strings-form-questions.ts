@@ -12,7 +12,8 @@
  * format under a masked field and the refusal of an answer that does not fill
  * it, the refusal of a calculation the other answers do not give, and the
  * status of a question whose chosen option another answer withdrew, and the
- * boxes of a duration and a date range with how each answer reads. Part of {@link INTERPRETER_UI_STRINGS}.
+ * boxes of a duration and a date range with how each answer reads, and the word
+ * after an optional field's label. Part of {@link INTERPRETER_UI_STRINGS}.
  * English is the default, French is built in, and an author renames any key
  * under `sovrium.<key>`.
  */
@@ -71,4 +72,6 @@ export const FORM_QUESTION_UI_STRINGS: Readonly<Record<string, Readonly<Record<s
       en: 'The choices for {label} changed',
       fr: 'Les choix de {label} ont changé',
     },
+    /** The word after an optional field's label, in a form that marks its optional fields. */
+    'form.optional': { en: 'Optional', fr: 'Facultatif' },
   }

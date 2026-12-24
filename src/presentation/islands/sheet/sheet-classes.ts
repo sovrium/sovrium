@@ -10,6 +10,8 @@
  * Copyright (c) 2023 shadcn. MIT License: licenses/MIT-shadcn-ui.txt
  */
 
+import { createContext } from 'react'
+
 /**
  * The base-nova recipes the sheet island draws its controls with: the input
  * (Name box, Formula bar, a tab being renamed), the ghost icon button (Add
@@ -45,13 +47,18 @@ export const SHEET_RENAME_BOX = `${SHEET_INPUT} h-7 w-36 shrink-0`
 export const SHEET_ICON_BUTTON =
   "inline-flex size-7 shrink-0 items-center justify-center rounded-[min(var(--radius-md),12px)] border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none hover:bg-muted hover:text-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 dark:hover:bg-muted/50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
 
-/** base-nova `DropdownMenuContent`, placed by the island at a fixed point. */
-export const SHEET_MENU =
-  'fixed z-50 min-w-48 overflow-hidden rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none'
-
 /** base-nova `DropdownMenuItem`: the accent fill marks the row with the keyboard or the pointer. */
 export const SHEET_MENU_ITEM =
   'relative flex w-full cursor-default items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-sm outline-hidden select-none hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground focus-visible:ring-0 data-disabled:pointer-events-none data-disabled:opacity-50'
 
 /** base-nova's destructive menu item: Delete row, Delete column. */
 export const SHEET_MENU_ITEM_DESTRUCTIVE = `${SHEET_MENU_ITEM} data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/10 data-[variant=destructive]:focus:text-destructive dark:data-[variant=destructive]:focus:bg-destructive/20`
+
+/**
+ * The tool buttons' and the menus' classes with the `button` and `context-menu`
+ * entries, resolved by the server (`button`, `menu`); absent where the app gives
+ * the type no entry.
+ */
+export const SheetDrawnClasses = createContext<Readonly<Record<string, string>> | undefined>(
+  undefined
+)

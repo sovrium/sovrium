@@ -28,11 +28,11 @@ import { createAggregateRecordsProgram } from '@/application/use-cases/tables/ag
 import { isAggregatePercentile } from '@/domain/models/app/tables/aggregate-percentile-service'
 import { logError } from '@/infrastructure/logging/logger'
 import { buildSystemSession } from '../../build-guest-session'
-import { actionAttributes, stringProp } from '../shared'
+import { actionAttributes, stringProp, tableProp } from '../shared'
 import { callerLinkReader, runReadAccess, type RunReadAccess } from './caller-gate'
 import { declaredFilterFields, toQueryFilter } from './filter-shape'
 import { filterFieldRefusal } from './filters'
-import { READ_REFUSAL, runFieldSets, scopedListFilter } from './read-scope'
+import { filterForRun, READ_REFUSAL, runFieldSets } from './read-scope'
 import type { ActionHandler, ActionOutcome, AutomationContext } from '../shared'
 import type {
   AggregateConfig,
@@ -169,7 +169,7 @@ const rowsOf = (
 export const handleRecordAggregate: ActionHandler = (action, app, automation) =>
   Effect.gen(function* () {
     const props = (action['props'] as Record<string, unknown> | undefined) ?? {}
-    const tableName = stringProp(props, 'table').trim()
+    const tableName = tableProp(props).trim()
     if (tableName === '') {
       return { status: 'failure', error: 'record.aggregate requires a table name' } as const
     }
@@ -180,8 +180,10 @@ export const handleRecordAggregate: ActionHandler = (action, app, automation) =>
     if (refusal !== undefined) return { status: 'failure', error: refusal } as const
     const groupBy = stringProp(props, 'groupBy').trim() || undefined
     const queryFilter = toQueryFilter(props['filter'], declaredFilterFields(app, tableName).table)
-    const filter = scopedListFilter(queryFilter, access)
-    if (filter === 'nothing') {
+    const asked = { app, automation, tableName, queryFilter, access }
+    const read = yield* filterForRun({ operator: 'record.aggregate', ...asked })
+    if (!read.resolved) return read.outcome
+    if (read.filter === 'nothing') {
       return { status: 'success', output: { rows: emptyRows(groupBy, aggregations) } } as const
     }
     const reader = yield* readerOf(app, automation, access)
@@ -190,7 +192,7 @@ export const handleRecordAggregate: ActionHandler = (action, app, automation) =>
         ...reader,
         app,
         tableName,
-        filter,
+        filter: read.filter,
         aggregate: aggregateConfigOf(aggregations),
         groupBy,
       })

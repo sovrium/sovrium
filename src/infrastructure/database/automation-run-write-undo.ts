@@ -17,27 +17,33 @@
  *
  * - a created record is deleted for good, unless any row holds a key to it
  *   (a relationship field of another record, a link row): it is then left.
- *   Its AI-field statuses and its translation memory go with it, in the same
- *   transaction, as with every record removed for good;
+ *   Its AI-field statuses, its translation memory and its comments go with
+ *   it, in the same transaction, as with every record removed for good;
  * - an updated record gets back the stored values the write replaced, only in
  *   columns it may write (never a generated or computed one: those follow);
  *   a translate step's update also puts back the translation memory of the
  *   fields and languages it wrote, as it was before the run;
- * - a deleted record still in the trash is taken out of it, with the records
- *   its deletion's cascade put there, each still as the cascade left it. A
- *   record no row holds any more (purged, erased) is never inserted again.
+ * - a deleted record still in the trash is taken out of it, its stamps set
+ *   back to those the deletion replaced, with the records its deletion's
+ *   cascade put there, each still as the cascade left it. A record no row
+ *   holds any more (purged, erased) is never inserted again.
  *
- * An update stamp a trigger sets again on the restore cannot be set back: the
- * undo answers what it holds now, and the caller compares an older write of the
- * same record with that value where it expected the stamp the update replaced.
+ * So a record the run wrote before deleting it is found by that earlier
+ * write's undo as the run left it, never as written since. A stamp a trigger
+ * sets again on a restore cannot be set back: the undo answers what it holds
+ * now, and rewrites, in the same transaction, the older entries of the run on
+ * that record to expect it where they left the stamp the undone write replaced
+ * (`run-write-restamp-service.ts`).
  *
- * The journal entry goes in the same transaction, so an undo interrupted and
- * run again counts each write once. These statements are the engine's own:
+ * The journal entry is deleted first, in the same transaction, and the record
+ * restored only when that deletion took it: an undo interrupted and run again,
+ * or two undoes of one journal at once, restore and count each write once. These statements are the engine's own:
  * they go through no record write road, so they start no record automation
  * and send no webhook; the rows they change are answered for the change stream.
  */
 
 import { sql } from 'drizzle-orm'
+import { journalValueText } from '@/domain/models/app/automations/run-write-restamp-service'
 import { forgetAiComputeStatuses } from '@/infrastructure/database/ai-compute-status-sql'
 import {
   isRecordReferenced,
@@ -51,6 +57,7 @@ import {
   type RunWriteRelation,
   type RunWriteTables,
 } from '@/infrastructure/database/automation-run-write-relation'
+import { restampOlderEntries } from '@/infrastructure/database/automation-run-write-restamp'
 import { forgetBookingLinks } from '@/infrastructure/database/booking-link-memory-sql'
 import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
 import { activityLogs as activityLogsPg } from '@/infrastructure/database/drizzle/schema/activity-log'
@@ -59,6 +66,7 @@ import {
   forgetCascadedActivityValues,
   forgetRecordActivityValues,
 } from '@/infrastructure/database/record-activity-values-sql'
+import { forgetRecordComments } from '@/infrastructure/database/record-comments-memory-sql'
 import {
   forgetRecordTranslations,
   restoreRecordTranslations,
@@ -73,7 +81,8 @@ const activityLogs = resolveDialectSchema(activityLogsPg, activityLogsSqlite)
 
 /** What the undo did to one record, and the rows it changed. */
 export interface UndoWriteResult {
-  readonly outcome: 'undone' | 'left'
+  /** `gone`: another undo of the same journal took this entry first, so this one did nothing. */
+  readonly outcome: 'undone' | 'left' | 'gone'
   readonly changes: readonly CommittedRowChange[]
   /**
    * For an undone update: the columns the restore could not set back, as
@@ -81,15 +90,11 @@ export interface UndoWriteResult {
    * the same record is compared with what this undo left there.
    */
   readonly restamped?: Readonly<Record<string, unknown>>
+  /** For an undone create: the files of the record's comments, whose bytes go after the commit. */
+  readonly commentFiles?: readonly string[]
 }
 
 const LEFT: UndoWriteResult = { outcome: 'left', changes: [] }
-
-/** A value as the journal keeps it and compares it: JSON, a large integer as text. */
-export const journalValueText = (value: unknown): string =>
-  JSON.stringify(value === undefined ? null : value, (_key, inner: unknown) =>
-    typeof inner === 'bigint' ? String(inner) : inner
-  )
 
 /**
  * Whether every column of `expected` is still in `row` holding that value. A
@@ -109,6 +114,9 @@ export const holdsWritten = (
 export interface UndoWriteInput {
   /** The journal entry, deleted in the undo's transaction. */
   readonly entryId: string
+  /** The entry's run and position, whose older entries of the record a restamp rewrites. */
+  readonly runId: string
+  readonly seq: number
   /** The app the record belongs to, which keys its AI-field statuses. */
   readonly appId: string
   readonly tables: RunWriteTables
@@ -147,17 +155,18 @@ const lockStoredRow = async (
   return rows.length > 0
 }
 
-/** Delete a created record nobody depends on, with its AI-field statuses and translation memory. */
+/** Delete a created record nobody depends on, with its AI-field statuses, translation memory and comments. */
 const undoCreate = async (
   tx: Readonly<PortableTx>,
   dialect: Dialect,
   relation: RunWriteRelation,
-  input: { readonly appId: string; readonly recordId: string }
+  input: Pick<UndoWriteInput, 'appId' | 'recordId' | 'tables'>
 ): Promise<UndoWriteResult> => {
   const { recordId } = input
   if (await isRecordReferenced(tx, dialect, relation.physical, recordId)) return LEFT
   const previous = await readTypedRecord(tx, dialect, relation, recordId)
-  await forgetCascadedActivityValues(tx, dialect, relation.physical, { ids: [recordId] })
+  const removed = { ids: [recordId] }
+  const cascaded = await forgetCascadedActivityValues(tx, dialect, relation.physical, removed)
   await executeRawOn(
     dialect.kind,
     tx,
@@ -168,9 +177,12 @@ const undoCreate = async (
   await forgetRecordTranslations(tx, dialect, { tableName }, [recordId])
   await forgetRecordActivityValues(tx, dialect, { tableName }, [recordId])
   await forgetBookingLinks(tx, dialect, { tableName }, [recordId])
+  const comments = { tables: input.tables, tableName, cascaded }
+  const commentFiles = await forgetRecordComments({ tx, dialect }, comments, [recordId])
   return {
     outcome: 'undone',
-    changes: [{ tableName: relation.tableName, event: 'delete', recordId, previous }],
+    changes: [{ tableName, event: 'delete', recordId, previous }],
+    commentFiles,
   }
 }
 
@@ -208,6 +220,29 @@ const writeBack = async (
   return [{ tableName, event: input.event, recordId: input.recordId, row, previous }]
 }
 
+/**
+ * The columns of `restored` the record does not hold after the restore, as it
+ * holds them: an update stamp a trigger set again. `undefined` when none.
+ */
+const restampedColumns = async (
+  tx: Readonly<PortableTx>,
+  dialect: Dialect,
+  relation: RunWriteRelation,
+  input: { readonly recordId: string; readonly restored: Readonly<Record<string, unknown>> }
+): Promise<Readonly<Record<string, unknown>> | undefined> => {
+  const { restored } = input
+  const now = await readFaithfulRecord(tx, dialect, relation, input.recordId)
+  if (now === undefined) return undefined
+  const moved = Object.keys(restored).filter(
+    (column) =>
+      Object.hasOwn(now, column) &&
+      journalValueText(now[column]) !== journalValueText(restored[column])
+  )
+  return moved.length === 0
+    ? undefined
+    : Object.fromEntries(moved.map((column) => [column, now[column]]))
+}
+
 /** The values that take a record out of the trash. */
 const OUT_OF_TRASH = { deleted_at: null, deleted_by: null } as const
 
@@ -234,16 +269,22 @@ const restoreChild = async (
   })
 }
 
-/** Take a deleted record out of the trash, with the records its cascade put there. */
+/**
+ * Take a deleted record out of the trash with the stamps its deletion replaced
+ * (an entry journalled before they were kept has none: only the trash columns
+ * are cleared), and the records its cascade put there.
+ */
 const undoDelete = async (
   tx: Readonly<PortableTx>,
   dialect: Dialect,
   relation: RunWriteRelation,
   input: UndoWriteInput
 ): Promise<UndoWriteResult> => {
+  const restored = { ...OUT_OF_TRASH, ...input.before }
+  const { recordId } = input
   const own = await writeBack(tx, dialect, relation, {
-    recordId: input.recordId,
-    values: OUT_OF_TRASH,
+    recordId,
+    values: restored,
     event: 'insert',
   })
   if (own.length === 0) return LEFT
@@ -255,30 +296,9 @@ const undoDelete = async (
     ],
     Promise.resolve([])
   )
-  return { outcome: 'undone', changes: [...own, ...children] }
-}
-
-/**
- * The columns of `restored` the record does not hold after the restore, as it
- * holds them: an update stamp a trigger set again. `undefined` when none.
- */
-const restampedColumns = async (
-  tx: Readonly<PortableTx>,
-  dialect: Dialect,
-  relation: RunWriteRelation,
-  input: { readonly recordId: string; readonly restored: Readonly<Record<string, unknown>> }
-): Promise<Readonly<Record<string, unknown>> | undefined> => {
-  const { restored } = input
-  const now = await readFaithfulRecord(tx, dialect, relation, input.recordId)
-  if (now === undefined) return undefined
-  const moved = Object.keys(restored).filter(
-    (column) =>
-      Object.hasOwn(now, column) &&
-      journalValueText(now[column]) !== journalValueText(restored[column])
-  )
-  return moved.length === 0
-    ? undefined
-    : Object.fromEntries(moved.map((column) => [column, now[column]]))
+  const restamped = await restampedColumns(tx, dialect, relation, { recordId, restored })
+  const changes = [...own, ...children]
+  return { outcome: 'undone', changes, ...(restamped === undefined ? {} : { restamped }) }
 }
 
 /** Change the record back when it is still as the run left it (see the module header). */
@@ -339,22 +359,31 @@ const recordActivity = async (
   )
 }
 
+const GONE: UndoWriteResult = { outcome: 'gone', changes: [] }
+
 /**
  * Undo one journalled write inside `tx` (see the module header), and delete
- * its journal entry with it. A record changed back gets one activity entry by
- * the engine (no account), naming no value.
+ * its journal entry with it. The entry is deleted FIRST, and the record
+ * restored only when that deletion took it: two undoes of one journal (a stop's
+ * guard and the stuck-run sweep, say) never both restore one write, and the
+ * second, which waits on the first's deletion, answers `gone` and counts
+ * nothing. A record changed back gets one activity entry by the engine (no
+ * account), naming no value.
  */
 export const undoRecordWriteIn = async (
   tx: Readonly<PortableTx>,
   dialect: Dialect,
   input: UndoWriteInput
 ): Promise<UndoWriteResult> => {
-  const result = await restoreRecordIn(tx, dialect, input)
-  await executeRawOn(
+  const taken = await executeRawOn(
     dialect.kind,
     tx,
-    sql`DELETE FROM ${dialect.sql.systemTableRef('automation_run_writes')} WHERE id = ${input.entryId}`
+    sql`DELETE FROM ${dialect.sql.systemTableRef('automation_run_writes')} WHERE id = ${input.entryId} RETURNING id`
   )
+  if (taken.length === 0) return GONE
+  const result = await restoreRecordIn(tx, dialect, input)
+  if (result.restamped !== undefined)
+    await restampOlderEntries(tx, dialect, input, result.restamped)
   await recordActivity(tx, input, result.changes)
   return result
 }

@@ -362,6 +362,9 @@ export const realtimeNotificationsChangedSchema = Schema.Struct({
  * content: a subscriber RE-READS the thread, so what she sees is what the list
  * answers her (a comment pending moderation reaches moderators and its author
  * only). A subscriber who may not read the record receives none.
+ *
+ * `mutationId` follows the rule of {@link realtimeChangeEventSchema}: set only
+ * on the frames sent to the writing session's connections.
  */
 export const realtimeCommentEventSchema = Schema.Struct({
   type: Schema.Literal('comment').annotate({ description: 'Event type identifier' }),
@@ -371,6 +374,12 @@ export const realtimeCommentEventSchema = Schema.Struct({
   table: Schema.String.annotate({ description: 'Table of the record the thread belongs to' }),
   recordId: Schema.String.annotate({ description: 'Record the thread belongs to' }),
   commentId: Schema.String.annotate({ description: 'The comment that changed' }),
+  mutationId: optionalField(
+    Schema.String.annotate({
+      description:
+        'The mutation id of the write that caused this event, present only on connections opened with the writing session, so a page recognises its own change and does not read it twice',
+    }).pipe(Schema.check(Schema.isPattern(MUTATION_ID_PATTERN)))
+  ),
   timestamp: looseIsoDateTime({ description: 'When the change happened' }),
 })
 

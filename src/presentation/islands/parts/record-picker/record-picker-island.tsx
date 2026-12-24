@@ -5,12 +5,24 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
-import { useId, type ReactElement } from 'react'
+import { lazy, Suspense, useId, type ReactElement } from 'react'
 import { LinkedChips } from '../crud-form/record-picker-chrome'
-import { LinkCountStrip, PickerSearchRow, ReadOnlyLinks } from './record-picker-chrome'
+import {
+  CandidateFooter,
+  LinkCountStrip,
+  PickerSearchRow,
+  ReadOnlyLinks,
+} from './record-picker-chrome'
 import { PickerSuggestions } from './record-picker-suggestions'
 import { useStandalonePicker, type StandalonePicker } from './use-standalone-picker'
+import type { ListboxCandidate } from '../option-listbox'
 import type { CandidateScope } from '../record-candidates'
+
+/** The several-link picker's chips and panel: Base UI's Combobox, fetched only when drawn. */
+const RecordPickerChips = lazy(() => import('./record-picker-chips'))
+
+/** The footer and count the chips draw, from this chunk rather than one of their own. */
+const CHIPS_CHROME = { CandidateFooter, LinkCountStrip }
 
 /**
  * `record-picker` — search another table and link the row you find.
@@ -41,10 +53,14 @@ interface RecordPickerIslandProps {
   readonly placeholder?: string
   readonly readOnly?: boolean
   readonly label?: string
+  /** The records it starts on (`defaultValue`), named by the server as the reader may read them. */
+  readonly startingLinks?: readonly ListboxCandidate[]
   /** The picker's words in the page language (`recordPicker.*`, `picker.*`), where they differ from English. */
   readonly uiStrings?: Readonly<Record<string, string>>
   readonly className?: string
   readonly id?: string
+  /** The open list's part classes (`content`, `item`, `count`), resolved server-side. */
+  readonly parts?: Readonly<Record<string, string>>
 }
 
 /** The author's narrowing and paging, as the shared candidate fetch takes it. */
@@ -89,17 +105,17 @@ function LinkedRow({
 function PickerBody({
   picker,
   displayField,
-  multiple,
   maxLinked,
   placeholder,
   words,
+  parts,
 }: {
   readonly picker: StandalonePicker
   readonly displayField: string | undefined
-  readonly multiple: boolean
   readonly maxLinked: number | undefined
   readonly placeholder: string | undefined
   readonly words: RecordPickerIslandProps['uiStrings']
+  readonly parts: RecordPickerIslandProps['parts']
 }): ReactElement {
   const listboxId = useId()
   const searchKey = displayField === undefined ? 'recordPicker.searchById' : 'recordPicker.search'
@@ -112,20 +128,18 @@ function PickerBody({
       {!picker.atCap && (
         <PickerSearchRow
           listboxId={listboxId}
-          term={picker.search.term}
-          expanded={picker.open}
+          picker={picker}
           hasDisplayField={displayField !== undefined}
           searchLabel={words?.[searchKey]}
-          onTerm={picker.setTerm}
-          onOpen={picker.openPopup}
         />
       )}
       {!picker.atCap && picker.open && (
         <PickerSuggestions
           listboxId={listboxId}
           picker={picker}
-          multiple={multiple}
+          multiple={false}
           words={words}
+          parts={parts}
         />
       )}
       {picker.createError !== undefined && (
@@ -155,9 +169,11 @@ export default function RecordPickerIsland({
   placeholder,
   readOnly,
   label,
+  startingLinks,
   uiStrings,
   className,
   id,
+  parts,
 }: RecordPickerIslandProps): ReactElement {
   const displayField = dataSource?.displayField
   const picker = useStandalonePicker({
@@ -167,6 +183,7 @@ export default function RecordPickerIsland({
     allowCreate: allowCreate === true,
     multiple: multiple === true,
     maxLinked,
+    startingLinks: startingLinks ?? [],
   })
 
   if (readOnly === true) {
@@ -181,21 +198,26 @@ export default function RecordPickerIsland({
     )
   }
 
+  const body = { picker, displayField, maxLinked, placeholder, words: uiStrings, parts }
   return (
     <div
       id={id}
       className={`flex flex-col gap-1.5 ${className ?? ''}`}
-      onClick={picker.openPopup}
+      // The chips' own combobox opens its panel; the single-link search opens on a press anywhere.
+      {...(multiple === true ? {} : { onClick: picker.openPopup })}
     >
       {label !== undefined && <span className="text-foreground text-sm font-medium">{label}</span>}
-      <PickerBody
-        picker={picker}
-        displayField={displayField}
-        multiple={multiple === true}
-        maxLinked={maxLinked}
-        placeholder={placeholder}
-        words={uiStrings}
-      />
+      {multiple === true ? (
+        <Suspense>
+          <RecordPickerChips
+            {...body}
+            label={label}
+            chrome={CHIPS_CHROME}
+          />
+        </Suspense>
+      ) : (
+        <PickerBody {...body} />
+      )}
     </div>
   )
 }

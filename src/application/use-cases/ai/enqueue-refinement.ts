@@ -28,6 +28,7 @@
 
 import { Cause, Effect } from 'effect'
 import { AiComputeStatusRepository } from '@/application/ports/repositories/ai/ai-compute-status-repository'
+import { AiService } from '@/application/ports/services/ai-service'
 import {
   applyBaselineGuard,
   areSourcesEmpty,
@@ -42,7 +43,6 @@ import { logError } from '@/infrastructure/logging/logger'
 import { refineAiComputeField, type RefineAiComputeFieldInput } from './refine-field'
 import { describeRefinementFailure } from './refinement-failure-log'
 import type { AiComputeStoreError } from '@/application/ports/repositories/ai/ai-compute-status-repository'
-import type { AiService } from '@/application/ports/services/ai-service'
 import type { RefinementPacing } from '@/application/ports/services/refinement-pacing'
 import type { App, Table } from '@/domain/models/app'
 import type { Fields } from '@/domain/models/app/tables/fields'
@@ -287,11 +287,14 @@ export const signalAiComputeWritePhase = (params: {
 
   // Computed → enqueue the worker only where the store has no listener of its
   // own to refine the write (the store answers which; this phase never asks
-  // which database it runs on).
+  // which database it runs on), and only with a provider to call: with none,
+  // nothing refines, as the PostgreSQL listener does not listen. The write's own
+  // `pending` mark stays for the boot resume to pick up once one is configured.
   const computedBranch =
     computed.length > 0
       ? labelled(
           Effect.gen(function* () {
+            if (!(yield* AiService).isConfigured()) return
             if (!(yield* (yield* AiComputeStatusRepository).refinesWritesInProcess)) return
             yield* Effect.forEach(
               computed.map((d) =>

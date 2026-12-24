@@ -45,12 +45,14 @@ import type { AiService } from '@/application/ports/services/ai-service'
 import type { AppSelfSeeder } from '@/application/ports/services/app-self-seeder'
 import type { AutomationFiberBridge } from '@/application/ports/services/automation-fiber-bridge'
 import type { AutomationScheduler } from '@/application/ports/services/automation-scheduler'
+import type { ComputerHost } from '@/application/ports/services/computer-host'
 import type { DocumentRenderer } from '@/application/ports/services/document-renderer'
 import type { FailureAlertHoldBack } from '@/application/ports/services/failure-alert-hold-back'
 import type { FileTransfer } from '@/application/ports/services/file-transfer'
 import type { HostResources } from '@/application/ports/services/host-resources'
 import type { HourlySendCounts } from '@/application/ports/services/hourly-send-counts'
 import type { InstanceSupervisor } from '@/application/ports/services/instance-supervisor'
+import type { KeyedTurns } from '@/application/ports/services/keyed-turns'
 import type { OAuthClientRegistrar } from '@/application/ports/services/oauth-client-registrar'
 import type { OAuthTokenClient } from '@/application/ports/services/oauth-token-client'
 import type { OfficeConverter } from '@/application/ports/services/office-converter'
@@ -107,6 +109,7 @@ export type StepRequirements =
   | AiComputeStatusRepository
   | RefinementPacing // the pace the refinements a record step's write starts reach the provider at
   | AutomationFiberBridge // the sandbox's Promise boundary; the tracked background (AI compute, events)
+  | KeyedTurns // the line of a record a step writes: its events start their automations in write order
   | OAuthTokenClient
   | ConfigAccountProvisioner
   | OAuthClientRegistrar
@@ -114,6 +117,7 @@ export type StepRequirements =
   | HostResources // `instance/hostResources`: one statfs per managed directory, memory and CPUs
   | AppSelfSeeder // `app/seed`: the seeder `sovrium start` installs
   | BrowserStepRequirements
+  | ComputerHost // `computer/*`: the desktop app's channel, the OS adapters and the runs' keep-awake holds
   | AgentToolRequirements // an `ai:agent` step's tool calls go through the agent's gates
   | SignatureStepRequirements // `signature/send` and `signature/cancel`: requests, intake
   | HourlySendCounts // the server's counts behind the approval-email and sms hourly ceilings

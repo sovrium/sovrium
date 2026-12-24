@@ -29,17 +29,15 @@
 
 import { escapeHtmlAttribute } from '@/domain/kernel/sanitize/html-escaping'
 import { serverNow } from '@/domain/models/process-env/dev-clock'
-import { dropOptions, isOptionsHash, optionalStr, toNumber, toStr } from './helper-coercion'
 import {
-  flatten,
-  getPath,
-  includes,
-  omitKeys,
-  pickKeys,
-  reverseArray,
-  sizeOf,
-  switchCase,
-} from './helper-collections'
+  dropOptions,
+  isOptionsHash,
+  operands,
+  optionalStr,
+  toNumber,
+  toStr,
+} from './helper-coercion'
+import * as collections from './helper-collections'
 import {
   dateDiffInDays,
   dayOfWeekHelper,
@@ -65,6 +63,7 @@ import {
   ifHelper,
   inlineIf,
   isBlank,
+  orFallback,
   regexHelper,
   safeUriDecode,
   tryParseUrl,
@@ -158,7 +157,9 @@ const registerStringHelpers = (hbs: Hbs): void => {
     dropOptions(args).map(toStr).join('')
   )
   hbs.registerHelper('wordCount', (v: unknown) => wordCount(toStr(v)))
-  hbs.registerHelper('contains', (hay: unknown, needle: unknown) => includes(hay, needle))
+  hbs.registerHelper('contains', (hay: unknown, needle: unknown) =>
+    collections.includes(hay, needle)
+  )
   hbs.registerHelper('startsWith', (v: unknown, prefix: unknown) =>
     toStr(v).startsWith(toStr(prefix))
   )
@@ -330,30 +331,28 @@ const registerSequenceHelpers = (hbs: Hbs): void => {
     const target: readonly unknown[] | string = Array.isArray(v) ? v : toStr(v)
     return Number.isFinite(e) ? target.slice(s, e) : target.slice(s)
   })
-  hbs.registerHelper('unique', (v: unknown) => (Array.isArray(v) ? [...new Set(v)] : v))
-  hbs.registerHelper('includes', (hay: unknown, needle: unknown) => includes(hay, needle))
-  hbs.registerHelper('flatten', (v: unknown) => flatten(v))
-  hbs.registerHelper('reverseArray', (v: unknown) => reverseArray(v))
-  hbs.registerHelper('length', (v: unknown) => sizeOf(v))
-  hbs.registerHelper('count', (v: unknown) => sizeOf(v))
+  hbs.registerHelper('unique', operands(collections.uniqueOf))
+  hbs.registerHelper('includes', (hay: unknown, needle: unknown) =>
+    collections.includes(hay, needle)
+  )
+  hbs.registerHelper('flatten', operands(collections.flatten))
+  hbs.registerHelper('reverseArray', (v: unknown) => collections.reverseArray(v))
+  hbs.registerHelper('length', (v: unknown) => collections.sizeOf(v))
+  hbs.registerHelper('count', (v: unknown) => collections.sizeOf(v))
 }
 
 const registerObjectHelpers = (hbs: Hbs): void => {
-  hbs.registerHelper('keys', (v: unknown) =>
-    v !== null && typeof v === 'object' ? Object.keys(v) : []
-  )
-  hbs.registerHelper('values', (v: unknown) =>
-    v !== null && typeof v === 'object' ? Object.values(v) : []
-  )
+  hbs.registerHelper('keys', operands(collections.keysOf))
+  hbs.registerHelper('values', operands(collections.valuesOf))
   hbs.registerHelper('pick', (...args: readonly unknown[]) => {
     const ops = dropOptions(args)
-    return pickKeys(ops[0], ops.slice(1).map(toStr))
+    return collections.pickKeys(ops[0], ops.slice(1).map(toStr))
   })
   hbs.registerHelper('omit', (...args: readonly unknown[]) => {
     const ops = dropOptions(args)
-    return omitKeys(ops[0], ops.slice(1).map(toStr))
+    return collections.omitKeys(ops[0], ops.slice(1).map(toStr))
   })
-  hbs.registerHelper('get', (source: unknown, path: unknown) => getPath(source, toStr(path)))
+  hbs.registerHelper('get', operands(collections.getPath))
   // Guarded rather than a bare `JSON.stringify`: these two are the only
   // helpers that serialise their argument directly, so they are the only ones
   // `toStr`'s options-hash guard does not already cover.
@@ -365,16 +364,16 @@ const registerObjectHelpers = (hbs: Hbs): void => {
 
 const registerBranchHelpers = (hbs: Hbs): void => {
   hbs.registerHelper('if', ifHelper)
-  hbs.registerHelper('ifValue', inlineIf)
-  hbs.registerHelper('default', (v: unknown, fallback: unknown) => (isBlank(v) ? fallback : v))
-  hbs.registerHelper('ifEmpty', (v: unknown, fallback: unknown) => (isBlank(v) ? fallback : v))
+  hbs.registerHelper('ifValue', operands(inlineIf))
+  hbs.registerHelper('default', operands(orFallback))
+  hbs.registerHelper('ifEmpty', operands(orFallback))
   hbs.registerHelper('coalesce', (...args: readonly unknown[]) => {
     const found = dropOptions(args).find((value) => !isBlank(value))
     return found ?? ''
   })
   hbs.registerHelper('switch', (...args: readonly unknown[]) => {
     const ops = dropOptions(args)
-    return switchCase(ops[0], ops.slice(1))
+    return collections.switchCase(ops[0], ops.slice(1))
   })
 }
 

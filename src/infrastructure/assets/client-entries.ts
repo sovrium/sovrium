@@ -178,6 +178,9 @@ const buildDevClientBundle = async (): Promise<ClientBundle> => {
     outdir: DEV_CLIENT_OUT_DIR,
     target: 'browser',
     minify: isProduction,
+    // Bun 1.5 builds for production unless told otherwise: a server not run
+    // with NODE_ENV=production keeps React's development build, as before.
+    development: !isProduction,
     format: 'esm',
     splitting: true,
     naming: { entry: CLIENT_ENTRY_FILE, chunk: `${CLIENT_CHUNK_DIR}/[name]-[hash].js` },

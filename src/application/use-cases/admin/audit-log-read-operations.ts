@@ -43,7 +43,12 @@ import {
   auditLogListResponseSchema,
   auditLogQuerySchema,
 } from '@/domain/models/api/admin/audit-log'
+import {
+  CURSOR_MAX_LENGTH,
+  EXACT_MATCH_MAX_LENGTH,
+} from '@/domain/models/api/text-parameter-bounds'
 import { parseSovriumTimezone } from '@/domain/models/process-env/timezone'
+import { withTextBounds } from './admin-read-bounds'
 
 /** A filter value as the route reads it: a non-empty string, else no filter. */
 const filterValue = (value: unknown): string | undefined =>
@@ -261,7 +266,15 @@ const auditLogList = defineAdminRead<AuditLogRead>({
     responseDescription: 'The matching audit entries',
   },
   subject: 'audit-log response',
-  decode: (raw, _app, env) => decodeAuditLogPage(raw, parseSovriumTimezone(env).zoneId),
+  decode: withTextBounds(
+    {
+      actorId: EXACT_MATCH_MAX_LENGTH,
+      action: EXACT_MATCH_MAX_LENGTH,
+      resourceType: EXACT_MATCH_MAX_LENGTH,
+      cursor: CURSOR_MAX_LENGTH,
+    },
+    (raw, _app, env) => decodeAuditLogPage(raw, parseSovriumTimezone(env).zoneId)
+  ),
   // No admin audit event for a page: reading the trail must not grow it. The
   // CSV export, a copy that leaves the console, records itself.
   // The page is read in the database, one page of rows at a time; the cursor

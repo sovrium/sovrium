@@ -7,6 +7,8 @@
 
 import { mapObjectNodes, objectNodes } from '@/domain/kernel/config-parsing/config-node-walk'
 import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
+import { SEARCH_TERM_MAX_LENGTH } from '@/domain/models/api/search-term'
+import { LIST_SEARCH_MAX_LENGTH } from '@/domain/models/api/tables/list-parameter-bounds'
 import type { Page } from '@/domain/models/app/pages'
 
 /**
@@ -19,6 +21,11 @@ import type { Page } from '@/domain/models/app/pages'
  * (or its `system` source) carries `bindTo` + `sharedFilter` and that has an
  * id to point at. The ids land on the publisher's `publishes` as `controls`,
  * a space-separated list, read by the island that draws the control.
+ *
+ * Beside them lands `maxLength`, the longest term the channel's reads accept:
+ * 500 characters when a subscriber reads a records table, 200 when every one
+ * reads a console or system source. A search box stops there, so it never
+ * sends a term its list refuses.
  */
 
 type Node = Readonly<Record<string, unknown>>
@@ -31,6 +38,19 @@ const listenedChannel = (source: unknown): string | undefined => {
   return typeof bindTo === 'string' && source['sharedFilter'] !== undefined ? bindTo : undefined
 }
 
+/** The longest search term a subscriber's read accepts: a table's list, or a system source's. */
+const termLimitOf = (source: unknown): number =>
+  isRecord(source) && isRecord(source['system']) ? SEARCH_TERM_MAX_LENGTH : LIST_SEARCH_MAX_LENGTH
+
+/** Each channel's longest accepted term: the widest any of its subscribers under `value` reads. */
+const termLimitsUnder = (value: unknown): ReadonlyMap<string, number> =>
+  objectNodes(value).reduce((limits, node) => {
+    const channel = listenedChannel(node['dataSource'])
+    if (channel === undefined) return limits
+    const limit = Math.max(limits.get(channel) ?? 0, termLimitOf(node['dataSource']))
+    return new Map([...limits, [channel, limit]])
+  }, new Map<string, number>())
+
 /** Every `[channel, id]` a subscriber under `value` declares. */
 const subscribersUnder = (value: unknown): readonly (readonly [string, string])[] =>
   objectNodes(value).flatMap((node) => {
@@ -40,18 +60,36 @@ const subscribersUnder = (value: unknown): readonly (readonly [string, string])[
     return channel !== undefined && typeof id === 'string' ? [[channel, id] as const] : []
   })
 
-/** `node` naming its channel's subscribers when it publishes on a known channel. */
-const withControls = (node: Node, controls: ReadonlyMap<string, string>): Node => {
-  const { publishes } = node
-  if (!isRecord(publishes)) return node
-  const ids = controls.get(String(publishes['bindTo']))
-  return ids === undefined ? node : { ...node, publishes: { ...publishes, controls: ids } }
+/** What a publisher learns of its channel's subscribers: their ids, and the term they accept. */
+interface ChannelFacts {
+  readonly controls: ReadonlyMap<string, string>
+  readonly termLimits: ReadonlyMap<string, number>
 }
 
-/** The page, its publishers stamped with the ids of the data components they narrow. */
+/** `node` naming its channel's subscribers and their term limit when it publishes on a known channel. */
+const withControls = (node: Node, { controls, termLimits }: ChannelFacts): Node => {
+  const { publishes } = node
+  if (!isRecord(publishes)) return node
+  const channel = String(publishes['bindTo'])
+  const ids = controls.get(channel)
+  // Only a search box types a term; every other publisher sends a choice.
+  const maxLength = node['type'] === 'search-input' ? termLimits.get(channel) : undefined
+  if (ids === undefined && maxLength === undefined) return node
+  return {
+    ...node,
+    publishes: {
+      ...publishes,
+      ...(ids === undefined ? {} : { controls: ids }),
+      ...(maxLength === undefined ? {} : { maxLength }),
+    },
+  }
+}
+
+/** The page, its publishers stamped with the data components they narrow and the term they accept. */
 export function stampChannelControls(page: Page): Page {
   const pairs = subscribersUnder(page.components)
-  if (pairs.length === 0) return page
+  const termLimits = termLimitsUnder(page.components)
+  if (pairs.length === 0 && termLimits.size === 0) return page
   const controls = new Map(
     [...new Set(pairs.map(([channel]) => channel))].map((channel) => [
       channel,
@@ -64,7 +102,7 @@ export function stampChannelControls(page: Page): Page {
   return {
     ...page,
     components: mapObjectNodes(page.components, (node) =>
-      withControls(node, controls)
+      withControls(node, { controls, termLimits })
     ) as Page['components'],
   }
 }

@@ -16,8 +16,8 @@ import { effectJsonResponse, effectParameters } from '@/presentation/api/openapi
 import { type RouteSpec } from '../openapi/route-spec'
 
 /**
- * Record routes that read a record without changing it: its call room and the
- * approval requests raised on it, and the approval requests raised on a whole
+ * Record routes that read a record without changing it: its call room, the
+ * files of its comments, the approval requests raised on it, and the approval requests raised on a whole
  * table. Kept beside the record group's own list,
  * which spreads them in.
  */
@@ -26,6 +26,22 @@ import { type RouteSpec } from '../openapi/route-spec'
 const callButtonParamSchema = Schema.Struct({
   recordId: Schema.String.annotate({ description: 'Record identifier' }),
   fieldName: Schema.String.annotate({ description: 'Name of the call button field' }),
+})
+
+/** A comment and one of its files. */
+const commentFileParamSchema = Schema.Struct({
+  recordId: Schema.String.annotate({ description: 'Record identifier' }),
+  commentId: Schema.String.annotate({ description: 'Comment identifier' }),
+  attachmentId: Schema.String.annotate({ description: 'Attachment identifier' }),
+})
+
+/** `?width=`: an image's thumbnail width, in pixels. */
+const commentFileQuerySchema = Schema.Struct({
+  width: Schema.optional(
+    Schema.String.annotate({
+      description: "An image's thumbnail width in pixels, served as WebP",
+    })
+  ),
 })
 
 const errorResponse = (description: string) => effectJsonResponse(errorResponseSchema, description)
@@ -57,6 +73,23 @@ export const recordReadExtraRoutes: readonly RouteSpec[] = [
       200: effectJsonResponse(recordApprovalsResponseSchema, 'The approval requests'),
       401: errorResponse('Unauthorized'),
       404: errorResponse('Record not found, or the caller may not read it'),
+    },
+  },
+  {
+    method: 'get',
+    pathTemplate:
+      '/api/tables/{tableSlug}/records/{recordId}/comments/{commentId}/attachments/{attachmentId}',
+    summary: "Download a comment's file",
+    description:
+      "A file attached to a comment, served as the type its content was judged to be when it was stored. `?width=` answers an image's thumbnail as WebP. Answered to whoever may read the comment; anyone else, a visitor included, is answered 404.",
+    operationIdBase: 'getCommentAttachment',
+    parameters: [
+      ...effectParameters(commentFileParamSchema, 'path'),
+      ...effectParameters(commentFileQuerySchema, 'query'),
+    ],
+    responses: {
+      200: { description: 'The file' },
+      404: errorResponse('Comment or file not found, or the caller may not read it'),
     },
   },
   {

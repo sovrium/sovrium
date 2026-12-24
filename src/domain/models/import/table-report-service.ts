@@ -18,6 +18,7 @@
  *   have is reported with its full name.
  */
 
+import { secondsOfClockText } from '@/domain/models/app/tables/record-write-values-validation'
 import { SOURCE_ID_FIELD, UNMAPPED_FIELD_TYPE } from './field-type-mappings'
 import { MAX_NAME_LENGTH } from './import-names-service'
 import { renamedSystemColumn } from './system-column-names-service'
@@ -57,7 +58,66 @@ const tooLong = (full: string): string =>
 const where = (table: CanonicalTable, row: Row) =>
   `${table.name}.${row.field.name} (${row.field.sourceType})`
 
+/** What a date, a date and time and a time are called in a sentence. */
+const CALENDAR_WORDS = {
+  date: 'date',
+  datetime: 'date and time',
+  time: 'time of day',
+} as const
+
+/** The most characters of a file's own text a note quotes. */
+const MAX_QUOTED_LENGTH = 64
+
+/**
+ * Text from the imported file as a note quotes it: cut to
+ * {@link MAX_QUOTED_LENGTH} characters, every control character and line
+ * separator written as its `\u` escape, so a cell can neither flood the
+ * report nor drive the terminal it is printed in.
+ */
+const quotedFromFile = (text: string): string => {
+  const characters = [...text]
+  const cut =
+    characters.length > MAX_QUOTED_LENGTH
+      ? `${characters.slice(0, MAX_QUOTED_LENGTH).join('')}…`
+      : text
+  return cut.replace(
+    /[\p{Cc}\u2028\u2029]/gu,
+    (character) => `\\u${(character.codePointAt(0) ?? 0).toString(16).padStart(4, '0')}`
+  )
+}
+
+/**
+ * What the note tells the operator to do. A clock column made text by a value
+ * a duration reads (`36:00`) may hold durations, which have no spelling of
+ * their own below 24 hours: the note names the type that reads it.
+ */
+const remedyOf = (refused: {
+  readonly kind: keyof typeof CALENDAR_WORDS
+  readonly value: string
+}): string => {
+  const fix = `the value in the file and convert again to get a ${refused.kind} column.`
+  return refused.kind === 'time' && secondsOfClockText(refused.value) !== undefined
+    ? `If the column holds durations, give it the type duration, which reads 36:00 as 36 hours; otherwise fix ${fix}`
+    : `Fix ${fix}`
+}
+
+/** The note on a column typed as text because of a value its field would refuse. */
+const refusedValueNote = (one: Decided, row: Row): readonly Unmapped[] => {
+  const refused = row.field.refusedValue
+  if (refused === undefined) return []
+  return [
+    {
+      domain: 'tables' as const,
+      source: `${one.name}.${row.name}`,
+      kind: 'field-type' as const,
+      reason: `Imported as text, not as a ${refused.kind} field: "${quotedFromFile(refused.value)}" (${quotedFromFile(refused.record)}) is not a real ${CALENDAR_WORDS[refused.kind]}, and the field would refuse it. ${remedyOf(refused)}`,
+      fallback: row.decision.type,
+    },
+  ]
+}
+
 export const unmappedOf = (one: Decided): readonly Unmapped[] => [
+  ...one.rows.flatMap((row) => refusedValueNote(one, row)),
   ...one.rows
     .filter((row) => row.decision.outcome === 'unmapped')
     .map((row) => ({

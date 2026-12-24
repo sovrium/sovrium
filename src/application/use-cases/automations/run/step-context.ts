@@ -82,6 +82,24 @@ export const withRunLedgers = <T extends { readonly ledgers?: RunLedgers }>(
   input: T
 ): T & { readonly ledgers: RunLedgers } => ({ ...input, ledgers: ledgersOrFresh(input.ledgers) })
 
+/** The run's marks about its starter: who it acts as, and who reads what it answers. */
+const starterMarksOf = (input: {
+  readonly startedByHand?: boolean
+  readonly startedAsGuest?: boolean
+  readonly shownToPresser?: true
+}): Pick<AutomationContext, 'startedByHand' | 'startedAsGuest' | 'shownToPresser'> => ({
+  // Kept even without a caller: a hand-started run whose caller is gone (an
+  // account erased while the run waited on an approval) must write nothing,
+  // never fall back to writing as the system.
+  ...(input.startedByHand === true ? { startedByHand: true as const } : {}),
+  // A visitor's run acts as a visitor who is not signed in, never as the system.
+  ...(input.startedByHand === true && input.startedAsGuest === true
+    ? { startedAsGuest: true as const }
+    : {}),
+  // Who reads the answer of a press the system runs; it changes nothing the run may do.
+  ...(input.shownToPresser === true ? { shownToPresser: true as const } : {}),
+})
+
 /**
  * The identity a step's handlers see: the automation, its caller (if any), the
  * persisted run id, and whether the caller started it by hand — the marker that
@@ -94,6 +112,7 @@ const toAutomationContext = (input: {
   readonly runId?: string
   readonly startedByHand?: boolean
   readonly startedAsGuest?: boolean
+  readonly shownToPresser?: true
   readonly writeOnly?: WriteOnlyInheritance
   readonly ledgers?: RunLedgers
   readonly trigger: Trigger
@@ -110,20 +129,13 @@ const toAutomationContext = (input: {
   ...(isConfidentialRun(input) ? { confidential: true as const } : {}),
   ...(input.userId !== undefined ? { userId: input.userId } : {}),
   ...(input.runId !== undefined ? { runId: input.runId } : {}),
-  // Kept even without a caller: a hand-started run whose caller is gone (an
-  // account erased while the run waited on an approval) must write nothing,
-  // never fall back to writing as the system.
-  ...(input.startedByHand === true ? { startedByHand: true as const } : {}),
+  ...starterMarksOf(input),
   // Received mail started the run's chain: its mark (`mail-origin-service.ts`).
   ...mailOriginOverlay(input),
   // The account a `runAs` run acts as, handed on by a call (`run/run-as-account.ts`).
   ...(input.runAs === undefined ? {} : { runAs: input.runAs }),
   // What the run that fed it had read: handed on with whatever it hands on.
   ...(input.fedReads === undefined ? {} : { fedReads: input.fedReads }),
-  // A visitor's run acts as a visitor who is not signed in, never as the system.
-  ...(input.startedByHand === true && input.startedAsGuest === true
-    ? { startedAsGuest: true as const }
-    : {}),
   // A run its trigger started reads write-only values (as the system, unless a
   // person started it); a called run inherits its caller's standing and ledger.
   writeOnly: input.writeOnly ?? { blind: false, called: createCalledWriteOnlyValues() },
@@ -154,6 +166,7 @@ interface BuildStepContextInput {
   readonly userId: string | undefined
   readonly startedByHand?: boolean
   readonly startedAsGuest?: boolean
+  readonly shownToPresser?: true
   readonly writeOnly?: WriteOnlyInheritance
   readonly callDepth?: number
   readonly recordEventDepth?: number

@@ -11,7 +11,9 @@ import {
   ConfigApplyRepository,
   type QueuedConfigAppliedRunInput,
 } from '@/application/ports/repositories/automations/config-apply-repository'
+import { RunOwner } from '@/application/ports/services/run-owner'
 import { DatabaseError } from '@/domain/errors'
+import { ownedFromNow } from '@/infrastructure/database/automation-run-lease'
 import { resolveDialectSchema } from '@/infrastructure/database/drizzle/dialect-schema'
 import { Database } from '@/infrastructure/database/drizzle/layer'
 import { automationRuns as automationRunsPg } from '@/infrastructure/database/drizzle/schema/automation'
@@ -144,7 +146,7 @@ const recordAndQueue = (
 
 export const ConfigApplyRepositoryLive = Layer.effect(
   ConfigApplyRepository,
-  Effect.map(Database, ({ client: db }) =>
+  Effect.map(Effect.all([Database, RunOwner]), ([{ client: db }, owner]) =>
     ConfigApplyRepository.of({
       latest: wrap(() =>
         db
@@ -180,7 +182,7 @@ export const ConfigApplyRepositoryLive = Layer.effect(
         wrap(async () => {
           const claimed = await db
             .update(automationRuns)
-            .set({ status: 'running', startedAt: at })
+            .set({ status: 'running', startedAt: at, ...ownedFromNow(owner.name) })
             .where(and(eq(automationRuns.id, runId), eq(automationRuns.status, 'queued')))
             .returning({ id: automationRuns.id })
           await db.delete(configApplyRuns).where(eq(configApplyRuns.runId, runId))

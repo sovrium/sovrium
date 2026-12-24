@@ -214,7 +214,16 @@ export function createAggregateRecordsProgram(
       { filter, aggregate: aggregate as Readonly<Record<string, unknown>>, groupBy }
     )
     // A plain count of the rows a grid of the same page plan counts is that grid's statement.
-    const counted = { session, tableName, filter, includeDeleted, aggregate, lookupMasks }
+    // A table with computed columns: its figures are computed on its stored rows.
+    const counted = {
+      session,
+      tableName,
+      filter,
+      includeDeleted,
+      aggregate,
+      lookupMasks,
+      tables: app.tables,
+    }
     const computed = yield* countRowsOnce(counted, repo.computeAggregations(counted))
     const raw = answerOrderedAggregations(computed, orderedAnswerFor(app, tableName))
     const aggregations = aggregate.shortcut ? reshapeShortcutAggregations(raw, aggregate) : raw

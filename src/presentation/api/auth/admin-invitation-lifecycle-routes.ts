@@ -51,7 +51,10 @@ import {
 import { readableName } from '@/domain/models/app/auth/readable-name-service'
 import { LANGUAGE_PREFERENCE_COOKIE } from '@/domain/models/app/languages/language-detection'
 import { logError } from '@/infrastructure/logging/logger'
-import { requireAdminCaller } from '@/presentation/api/auth/admin-invitation-guard'
+import {
+  invitationLinkBase,
+  requireAdminCaller,
+} from '@/presentation/api/auth/admin-invitation-guard'
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
 import { respondWith, runHandlerEffect } from '@/presentation/api/runtime/run-effect'
 import type { InvitationServices } from '@/application/ports/contracts/invitation-services'
@@ -133,13 +136,7 @@ const roleLabelForCaller = (
  * `resendInvitation` for why.
  */
 const createResendInvitationHandler =
-  ({
-    authInstance,
-    emailHandlers,
-    app,
-    resolveBaseURL,
-    invitations,
-  }: InvitationLifecycleRouteDeps) =>
+  ({ authInstance, emailHandlers, app, invitations }: InvitationLifecycleRouteDeps) =>
   (c: Context) =>
     runHandlerEffect(
       c,
@@ -152,7 +149,7 @@ const createResendInvitationHandler =
           const resend = resendInvitation({
             authConfig: app?.auth,
             emailHandlers,
-            baseURL: resolveBaseURL(c),
+            baseURL: yield* invitationLinkBase,
             inviterName: authorized.session.user.name ?? 'An administrator',
             id: c.req.param('id') ?? '',
             pages: [...(app?.pages ?? []), ...(invitations.linkPages ?? [])],
@@ -221,12 +218,6 @@ export interface InvitationLifecycleRouteDeps {
   readonly emailHandlers: EmailHandlers
   /** The invitation store, built at the composition root. */
   readonly invitations: InvitationServices
-  /**
-   * Passed in rather than re-derived so the accept link a resend delivers is
-   * built exactly the way the original issue path built it.
-   */
-
-  readonly resolveBaseURL: (c: Context) => string
   readonly app?: Readonly<App> | undefined
 }
 

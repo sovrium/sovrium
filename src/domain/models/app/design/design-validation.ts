@@ -34,6 +34,7 @@
 import { REM_BASE_PX } from './adapters/adapter-units'
 import { validateCodeTokenColors } from './code-token-validation'
 import { DENSITY_FLOORS } from './density'
+import { followRampChain, RAMP_REF_PATTERN } from './role-color-tokens-service'
 
 /** The projection of an app config these rules read. Deliberately not `App`. */
 interface DesignValidationInput {
@@ -102,10 +103,12 @@ interface DesignValidationInput {
  *
  * The palette is `design.colors`, which is the one position it is declared at.
  */
-/** An entry that says what the role RESOLVES TO defines it, so it points at nothing. */
-const rolePointsAtAToken = (
-  role: { readonly value?: string; readonly dark?: string } | undefined
-): boolean => role?.value === undefined && role?.dark === undefined
+/**
+ * An entry with a `value` defines its token, so it points at nothing. A `dark`
+ * alone defines nothing (no light value): it documents a palette colour.
+ */
+const rolePointsAtAToken = (role: { readonly value?: string } | undefined): boolean =>
+  role?.value === undefined
 
 /** The declared palette. */
 const declaredPalette = (app: DesignValidationInput): ReadonlySet<string> =>
@@ -142,21 +145,25 @@ const validateColorRoleReferences = (app: DesignValidationInput): string | true 
  * A literal is never a reference — `ColorValueSchema` requires a `#`, `rgb(`,
  * `hsl(` or `oklch(` prefix — so the two are told apart by shape rather than
  * by position, and a config that declares no ramps at all is untouched.
+ *
+ * Each reference is followed to its END, from the step that holds it (its own
+ * name, `plum-500`) or from the role value: a chain that leads back to itself
+ * never ends at a colour, so it is refused with its steps in order, even when
+ * no role reads it. A reference missing further down is reported where it is
+ * written.
  */
-const RAMP_REF_PATTERN = /^([a-z][a-z0-9]*(?:-[a-z0-9]+)*)-(\d{2,3})$/
-
 const findUnresolvedRampRef = (
   ramps: Readonly<Record<string, Readonly<Record<string, string>> | undefined>>,
   value: string | undefined,
-  where: string
+  where: string,
+  start: string | undefined = value
 ): string | true => {
-  if (value === undefined) return true
-  const match = RAMP_REF_PATTERN.exec(value)
-  if (match === null) return true
-
-  const [, rampName = '', step = ''] = match
-  const ramp = ramps[rampName]
-  if (ramp?.[step] !== undefined) return true
+  if (value === undefined || start === undefined || !RAMP_REF_PATTERN.test(value)) return true
+  const end = followRampChain(start, ramps)
+  if (end.kind === 'loop') {
+    return `${where} references '${value}', which leads back to itself: ${end.steps.join(' → ')}. A step must end at a colour.`
+  }
+  if (end.kind !== 'missing' || end.reference !== value) return true
 
   const declared = Object.keys(ramps).toSorted()
   const available =
@@ -176,7 +183,12 @@ const validateRampReferences = (app: DesignValidationInput): string | true => {
   const stepMiss = Object.entries(declaredRamps)
     .flatMap(([rampName, steps]) =>
       Object.entries(steps ?? {}).map(([step, value]) =>
-        findUnresolvedRampRef(declaredRamps, value, `\`design.ramps.${rampName}.${step}\``)
+        findUnresolvedRampRef(
+          declaredRamps,
+          value,
+          `\`design.ramps.${rampName}.${step}\``,
+          `${rampName}-${step}`
+        )
       )
     )
     .find((result) => result !== true)

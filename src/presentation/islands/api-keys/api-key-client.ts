@@ -60,8 +60,10 @@ const JSON_POST = {
  * Scoping is the endpoint's job, never the client's: the plugin filters on the
  * session's own `referenceId`, so there is no query parameter here to get wrong.
  */
-export async function fetchApiKeys(): Promise<readonly ApiKeySummary[] | undefined> {
-  const response = await fetch(LIST_URL, { credentials: 'same-origin' })
+export async function fetchApiKeys(
+  signal: AbortSignal
+): Promise<readonly ApiKeySummary[] | undefined> {
+  const response = await fetch(LIST_URL, { credentials: 'same-origin', signal })
   if (!response.ok) return undefined
   const body = (await response.json()) as { readonly apiKeys?: readonly ApiKeySummary[] }
   return body.apiKeys ?? []

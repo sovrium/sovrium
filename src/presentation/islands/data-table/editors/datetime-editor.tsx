@@ -6,13 +6,14 @@
  */
 
 import { useState } from 'react'
-import { computeTableAddRowInputClasses } from '@/presentation/design/table-default-classes'
 import {
   fromLocalInputValue,
   LOCAL_ZONE,
   toLocalInputValue,
-} from '@/presentation/design/zoned-datetime'
+} from '@/domain/kernel/time/zoned-datetime'
+import { computeTableAddRowInputClasses } from '@/presentation/design/table-default-classes'
 import { resolvePageLocale } from '../../runtime/page-locale'
+import { resolvePageTimezone } from '../../runtime/page-timezone'
 import { useGridString } from '../island/grid-strings'
 import { editMetaOf, type CellEditorProps } from './editor-contract'
 import { EditorPopover } from './editor-popover'
@@ -34,16 +35,26 @@ import type { ReactElement } from 'react'
  * anywhere; it is inert, and it is deliberately not forwarded to the browser so
  * that configuring it cannot look like it works.
  *
- * The zone arithmetic lives in `design/zoned-datetime`, shared with the form's
+ * A column that names no zone, or names `local`, reads and writes on the
+ * operator zone the page was served with (`<html data-timezone>`, from
+ * `SOVRIUM_TIMEZONE`), as the cell beside it prints and as an edit form reads
+ * it: never on the reader's browser clock, which would store another instant
+ * for the same typed time.
+ *
+ * The zone arithmetic lives in `kernel/time/zoned-datetime`, shared with the form's
  * `datetime` control so the two surfaces agree on which instant a reading means.
  */
 
 export function DateTimeEditor(props: CellEditorProps): ReactElement {
   const { value, commit, cancel, tabNext, fieldMeta, fieldName } = props
-  const zone = editMetaOf(fieldMeta).timeZone ?? LOCAL_ZONE
+  const declared = editMetaOf(fieldMeta).timeZone
+  const zone =
+    (declared === LOCAL_ZONE ? undefined : declared) ?? resolvePageTimezone() ?? LOCAL_ZONE
   const [local, setLocal] = useState(() => toLocalInputValue(value, zone))
 
-  const commitLocal = (): void => commit(fromLocalInputValue(local, zone))
+  // An empty or unreadable reading clears the cell.
+  const instantOf = (): string | null => fromLocalInputValue(local, zone) ?? null
+  const commitLocal = (): void => commit(instantOf())
 
   return (
     <EditorPopover
@@ -51,7 +62,7 @@ export function DateTimeEditor(props: CellEditorProps): ReactElement {
         field: fieldName ?? 'date and time',
       })}
       cancel={cancel}
-      tabValue={() => fromLocalInputValue(local, zone)}
+      tabValue={instantOf}
       {...(tabNext && { tabNext })}
     >
       <input

@@ -14,17 +14,13 @@ import {
   type AdminSearchUpsertRow,
 } from '@/application/ports/repositories/admin-search-repository'
 import { toFiniteCount } from '@/domain/kernel/sql/count-coercion'
-import { sanitizeTableName } from '@/domain/kernel/sql/table-naming'
 import {
   layerOverDatabase,
-  type DatabaseService,
   type Dialect,
   type MembersOverDatabase,
 } from '@/infrastructure/database/drizzle/layer'
 import { makeDbWrap, SHARED_POOL_FANOUT_CONCURRENCY } from '@/infrastructure/database/sql/db-effect'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
-import { labelTextSqlOn } from '@/infrastructure/database/sql/translatable-value-sql'
-import { bestEffort } from '@/infrastructure/logging/best-effort'
 import {
   readConversations,
   readFiles,
@@ -33,7 +29,6 @@ import {
   readUsers,
 } from './admin-search-fixed-sources'
 import { adminSearchContentTableRef, pruneAdminIndex, searchAdminIndex } from './admin-search-query'
-import { recordIndexKey } from './admin-search-record-key'
 import type { PortableDb } from '@/infrastructure/database/drizzle/db'
 
 /**
@@ -42,9 +37,9 @@ import type { PortableDb } from '@/infrastructure/database/drizzle/db'
  * Three raw concerns over the dedicated `_admin_search_index` store:
  *
  *   - `indexStaleness` — `count(*)` + `max(updated_at)` to gate the lazy rebuild.
- *   - `rebuildIndex`   — read each entity kind's EXISTING source (records of the
- *     operator tables, form submissions, automation runs, users, file names,
- *     agent conversations) and upsert one secret-free row per entity, plus the
+ *   - `rebuildIndex`   — read each entity kind's EXISTING source (form
+ *     submissions, automation runs, users, file names, agent conversations)
+ *     and upsert one secret-free row per entity, plus the
  *     config-derived connection rows the use case supplies. Idempotent upsert on
  *     `(type, entity_id)`; on PostgreSQL the generated `content_tsv` refreshes
  *     automatically, on SQLite the FTS5 sync triggers fire.
@@ -67,51 +62,6 @@ const updatedAtValue = (dialect: Dialect, date: Date): SQL => dialect.sql.bindIn
 // is built once and read by operators in every language, so the kind travels as
 // `type` and is named at read time, in the reader's language.
 
-/**
- * Read one operator table's records into index rows (id + first text column
- * label). A translatable column (`languageColumns`) gives its default-language
- * text: its stored language map would title the record on SQLite and, on
- * PostgreSQL, a `jsonb` operand beside `varchar` ones fails the whole read.
- */
-const readTableRecords = (
-  { client: db, dialect }: DatabaseService,
-  displayName: string,
-  textColumns: readonly string[],
-  languageColumns: Readonly<Record<string, string>> = {}
-): Promise<readonly AdminSearchUpsertRow[]> => {
-  const physical = sanitizeTableName(displayName)
-  // Build a label expression: COALESCE over the text columns, falling back to id.
-  const labelExpr =
-    textColumns.length > 0
-      ? sql.join(
-          textColumns.map((column) => labelTextSqlOn(dialect.kind, column, languageColumns)),
-          sql`, `
-        )
-      : sql`id`
-  return bestEffort('[admin-search] search source unreadable', {
-    source: 'records',
-    table: displayName,
-  }).promise(
-    executeRawOn(
-      dialect.kind,
-      db,
-      sql`SELECT id AS entity_id, COALESCE(${labelExpr}, CAST(id AS TEXT)) AS title
-        FROM ${sql.identifier(physical)}
-        LIMIT 500`
-    ).then((rows) =>
-      rows.map((row): AdminSearchUpsertRow => ({
-        type: 'record',
-        entityId: recordIndexKey(displayName, String(row['entity_id'])),
-        title: typeof row['title'] === 'string' ? row['title'] : String(row['entity_id']),
-        body: '',
-        href: `/_admin/records/${displayName}?record=${encodeURIComponent(String(row['entity_id']))}`,
-        updatedAt: new Date(),
-      }))
-    ),
-    []
-  )
-}
-
 /** Upsert one index row (idempotent on `(type, entity_id)`). */
 const upsertRow = (db: PortableDb, dialect: Dialect, row: AdminSearchUpsertRow): Promise<unknown> =>
   executeRawOn(
@@ -128,51 +78,12 @@ const upsertRow = (db: PortableDb, dialect: Dialect, row: AdminSearchUpsertRow):
 
 // ─── Bounded rebuild fan-outs ─────────────────────────────────────────────────
 //
-// All three stages of `rebuildIndex` fan out over the SHARED connection pool via
+// Both stages of `rebuildIndex` fan out over the SHARED connection pool via
 // the `db` facade, and `rebuildIndex` runs INLINE ON THE REQUEST PATH — the
 // admin-search use case calls it lazily when `indexStaleness` reports the index
 // empty or stale, so it competes with every other in-flight request for the same
 // ten default pool slots. Each stage therefore states a ceiling; see
 // `SHARED_POOL_FANOUT_CONCURRENCY` for why that ceiling is 2.
-
-/**
- * Read each operator table's records into index rows.
- *
- * FAN-OUT WIDTH: `SHARED_POOL_FANOUT_CONCURRENCY`. The width here is
- * CONFIG-bounded (one `LIMIT 500` read per configured table), which is exactly
- * the provenance a production pool-exhaustion incident had, and exactly why provenance is not a
- * safety argument: ten configured tables is an ordinary app and ten is the whole
- * pool.
- *
- * ERRORS: `readTableRecords` ends in `bestEffort(...).promise(..., [])`, so a
- * missing or unreadable source is logged with its cause and degrades to an
- * empty contribution, and this fan-out never fails. Bounding does not change
- * that — `wrap` only sees a resolved promise.
- *
- * ORDER: `Effect.all` preserves array order exactly as `Promise.all` did, which
- * keeps the `.flat()` in `rebuildIndex` emitting rows in configured-table order.
- */
-const readAllTableRecords = (
-  { client: db, dialect }: DatabaseService,
-  tables: ReadonlyArray<{
-    readonly displayName: string
-    readonly textColumns: readonly string[]
-    readonly languageColumns?: Readonly<Record<string, string>>
-  }>
-) =>
-  Effect.forEach(
-    tables,
-    (table) =>
-      wrap(() =>
-        readTableRecords(
-          { client: db, dialect },
-          table.displayName,
-          table.textColumns,
-          table.languageColumns
-        )
-      ),
-    { concurrency: SHARED_POOL_FANOUT_CONCURRENCY }
-  )
 
 /**
  * Read the five fixed non-table sources into index rows.
@@ -182,8 +93,8 @@ const readAllTableRecords = (
  * change, not a config change — so it can never GROW into the incident. It is
  * still capped, for two reasons: five concurrent reads is already half the
  * default pool on a request path, and leaving one stage of the rebuild at 5
- * while the other two are at 2 would make 5 the rebuild's real peak and the
- * other two ceilings decorative.
+ * while the other is at 2 would make 5 the rebuild's real peak and the other
+ * ceiling decorative.
  *
  * ERRORS / ORDER: as above — every reader ends in a logged `bestEffort`, and
  * `Effect.all` preserves the tuple positions the caller destructures.
@@ -211,8 +122,8 @@ const readFixedSources = (
  * FAN-OUT WIDTH: `SHARED_POOL_FANOUT_CONCURRENCY`. This is the widest fan-out in
  * the repository layer and the only one whose width is INPUT-SIZE bounded rather
  * than config-bounded: one statement per row, so roughly
- * `500 × |tables| + 5 × 500 + |extraRows|` — thousands of statements for an
- * ordinary app, every one of them competing for a slot in a pool of ten.
+ * `5 × 500 + |extraRows|` — up to 2,500 statements and more for an ordinary
+ * app, every one of them competing for a slot in a pool of ten.
  *
  * The tempting argument for leaving it unbounded — "`bun:sqlite` runs the
  * statements synchronously so this is effectively sequential despite the
@@ -225,11 +136,10 @@ const readFixedSources = (
  * NOT COLLAPSED INTO A MULTI-ROW `INSERT … VALUES (…), (…)`: that would cut the
  * statement count by ~100x, but it is not correct here. `_admin_search_index`
  * carries `unique(type, entity_id)`, and the config-derived rows are not
- * de-duplicated against the sources (records are keyed `table:id`, so tables do
- * not collide). One statement per row resolves a collision by last-write-wins; a batched
- * `ON CONFLICT DO UPDATE` cannot, because PostgreSQL rejects a statement that
+ * de-duplicated against the sources. One statement per row resolves a
+ * collision by last-write-wins; a batched `ON CONFLICT DO UPDATE` cannot, because PostgreSQL rejects a statement that
  * proposes the same conflict key twice ("cannot affect row a second time"). So
- * batching would hard-fail the rebuild for essentially every multi-table app.
+ * batching could hard-fail the rebuild.
  * Collapsing the count is still worth doing, but it needs a de-duplication pass
  * that decides the winner explicitly — a separate change from bounding a width.
  *
@@ -276,15 +186,14 @@ const members: MembersOverDatabase<typeof AdminSearchRepository> = {
       return { isEmpty: count === 0, lastBuiltAt }
     }),
 
-  // Three sequential stages, each a fan-out with a stated ceiling — see the
+  // Two sequential stages, each a fan-out with a stated ceiling — see the
   // "Bounded rebuild fan-outs" section above. They run one after another, so the
   // rebuild's peak pool usage is the widest single stage, not their sum.
   rebuildIndex:
     (db, dialect) =>
-    ({ tables, extraRows, formTitles, producedKinds, configKinds }) =>
+    ({ extraRows, formTitles, producedKinds, configKinds }) =>
       Effect.gen(function* () {
         const now = new Date()
-        const perTable = yield* readAllTableRecords({ client: db, dialect }, tables)
         const [submissions, runs, users, files, conversations] = yield* readFixedSources(
           db,
           dialect,
@@ -292,7 +201,6 @@ const members: MembersOverDatabase<typeof AdminSearchRepository> = {
           now
         )
         const allRows = [
-          ...perTable.flat(),
           ...submissions,
           ...runs,
           ...users,

@@ -6,8 +6,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react'
-import { toApiConditions } from '../runtime/records-api'
-import { createRecordsClient, createViewRecordsClient } from '../runtime/rpc-client'
+import { recordsClient, toApiConditions, viewRecordsClient } from '../runtime/records-api'
 import type { DataFilter } from '@/domain/models/app/pages/components/data-source'
 
 /** What a counted tab binds to: a table, and its filter or view. */
@@ -26,10 +25,6 @@ export interface TabCountLabel {
   readonly other: string
 }
 
-const origin = typeof window === 'undefined' ? '' : window.location.origin
-const records = createRecordsClient(origin)
-const views = createViewRecordsClient(origin)
-
 /**
  * Ask for a count: through a view, its records route counts what the view
  * serves this reader (`pagination.total`, one row asked for); bound to the
@@ -41,8 +36,8 @@ const askCount = (source: TabCountSource) => {
   const filter = conditions.length > 0 ? { filter: JSON.stringify({ and: conditions }) } : {}
   const tableId = encodeURIComponent(source.table)
   return source.view === undefined
-    ? records.api.tables[':tableId'].aggregate.$get({ param: { tableId }, query: filter })
-    : views.api.tables[':tableId'].views[':viewId'].records.$get({
+    ? recordsClient.api.tables[':tableId'].aggregate.$get({ param: { tableId }, query: filter })
+    : viewRecordsClient.api.tables[':tableId'].views[':viewId'].records.$get({
         param: { tableId, viewId: encodeURIComponent(source.view) },
         query: { limit: '1', ...filter },
       })

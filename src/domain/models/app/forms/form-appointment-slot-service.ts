@@ -104,6 +104,19 @@ export const appointmentRulesOf = (field: AppointmentField): AppointmentRules | 
   }
 }
 
+/** The forms with an appointment question, whatever table they book into. */
+export const bookingFormNames = (
+  forms:
+    | ReadonlyArray<{
+        readonly name: string
+        readonly fields: ReadonlyArray<{ readonly kind: string }>
+      }>
+    | undefined
+): readonly string[] =>
+  (forms ?? [])
+    .filter((form) => form.fields.some((field) => field.kind === 'appointment'))
+    .map((form) => form.name)
+
 /**
  * The forms booking into a table: those with an appointment question whose
  * `submitTo.table` it is. A row of that table deleted for good takes their
@@ -119,13 +132,7 @@ export const formsBookingInto = (
     | undefined,
   tableName: string
 ): readonly string[] =>
-  (forms ?? [])
-    .filter(
-      (form) =>
-        form.submitTo.table === tableName &&
-        form.fields.some((field) => field.kind === 'appointment')
-    )
-    .map((form) => form.name)
+  bookingFormNames((forms ?? []).filter((form) => form.submitTo.table === tableName))
 
 // ── Calendar dates ─────────────────────────────────────────────────────────
 

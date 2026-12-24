@@ -32,15 +32,24 @@
  */
 
 import { Data, Effect } from 'effect'
+import { ServerOrigin } from '@/application/ports/services/server-origin'
 import { getUserRole } from '@/application/use-cases/tables/user-role'
-import { canInviteRole, isAdminEquivalent } from '@/domain/models/app/auth/roles'
+import { adminPlaneNeedsPasskey } from '@/domain/models/app/auth/passkeys-service'
+import { canInviteRole, isAdminEquivalent, isAdminTier } from '@/domain/models/app/auth/roles'
 import { notFound } from '@/presentation/api/runtime/auth-helpers'
-import { resolveRequestBaseUrl } from '@/presentation/api/runtime/request-origin'
 import type { AdminRoleResolvable, App } from '@/domain/models/app'
-import type { createAuthInstance } from '@/infrastructure/auth/better-auth/auth'
 import type { Context } from 'hono'
 
-type AuthInstance = Readonly<ReturnType<typeof createAuthInstance>>
+/**
+ * What the guards read of the auth instance: whose session a request carries.
+ * Structural, so a route holding the instance through a narrower type of its
+ * own shares these guards.
+ */
+interface SessionReader {
+  readonly api: {
+    readonly getSession: (context: { readonly headers: Headers }) => Promise<unknown>
+  }
+}
 
 /** Better Auth did not answer whose session a request carries. */
 export class CallerSessionError extends Data.TaggedError('CallerSessionError')<{
@@ -49,25 +58,26 @@ export class CallerSessionError extends Data.TaggedError('CallerSessionError')<{
 
 export interface SessionLike {
   readonly user: { readonly id: string; readonly name?: string }
-  readonly session: { readonly userId: string }
+  readonly session: { readonly userId: string; readonly signInMethod?: string | null }
 }
 
 /**
- * Compute the absolute base URL an emailed invitation link points at.
+ * The absolute base URL an emailed invitation link points at: the instance's
+ * own origin (`ServerOrigin`), the one every other mail of the engine names.
  *
  *   1. The configured `BASE_URL` environment variable, when set.
- *   2. Otherwise the request's own address (`resolveRequestBaseUrl`): a
- *      forwarded host and scheme only behind a declared proxy
- *      (`TRUSTED_PROXY_HOPS`), else the `Host` the request was sent to, over
- *      `http`.
+ *   2. Otherwise the address the server is bound to.
  *
- * The inviter's `Origin` and `Referer` are deliberately NOT read. Both are text
- * the calling browser (or any script) sets, and a link built from them lets
- * whoever issues the invitation mail a stranger an accept link on a domain of
- * their choosing, signed by this instance. The link names THIS instance, the
- * way every other address it prints does.
+ * Nothing the request carries is read: not its `Host`, forwarded or not, and
+ * not the inviter's `Origin` or `Referer`. All of them are text the caller
+ * writes, while the link is mailed to someone else; it names THIS instance.
+ * Shared by the issue and resend routes so both build the link the same way.
  */
-export const resolveBaseURL = (c: Context): string => resolveRequestBaseUrl(c)
+export const invitationLinkBase: Effect.Effect<string, never, ServerOrigin> = Effect.gen(
+  function* () {
+    return yield* (yield* ServerOrigin).current
+  }
+)
 
 /**
  * Resolve the admin caller's session and verify their role is admin-EQUIVALENT
@@ -92,10 +102,10 @@ export const resolveBaseURL = (c: Context): string => resolveRequestBaseUrl(c)
  * has access to the inviter's display name.
  */
 export const requireAdminCaller = (
-  authInstance: AuthInstance,
+  authInstance: SessionReader,
 
   c: Context,
-  app: Readonly<App> | undefined
+  app: Readonly<AdminRoleResolvable> | undefined
 ) =>
   Effect.map(resolveCaller(authInstance, c, app ?? {}), (caller) => {
     if (caller instanceof Response) return caller
@@ -116,12 +126,16 @@ const denyNotFound = (c: Context): Response => notFound(c, 'Not Found')
 /**
  * Resolve the caller's session and stored role, or the refusal that replaces
  * them: 401 with no session at all, 404 for a session whose user carries no
- * resolvable role.
+ * resolvable role, and 404 for an admin-tier account's session the app's
+ * passkey requirement holds at the door (`auth.passkeys.requireForAdmin`: a
+ * session she did not open with a passkey), as the rest of the admin plane
+ * holds it.
  *
- * Extracted so both guards below share ONE authentication path. They differ only
- * in the authorization predicate they then apply.
+ * Extracted so both guards below share ONE authentication path, and so the
+ * passkey requirement is checked once for every door they guard. They differ
+ * only in the authorization predicate they then apply.
  */
-const resolveCaller = (authInstance: AuthInstance, c: Context, app: AdminRoleResolvable) =>
+const resolveCaller = (authInstance: SessionReader, c: Context, app: AdminRoleResolvable) =>
   Effect.gen(function* () {
     const callerSession = (yield* Effect.tryPromise({
       try: () => authInstance.api.getSession({ headers: c.req.raw.headers }),
@@ -137,6 +151,9 @@ const resolveCaller = (authInstance: AuthInstance, c: Context, app: AdminRoleRes
 
     const role = yield* getUserRole(callerSession.session.userId, app)
     if (role === undefined) return denyNotFound(c)
+    if (isAdminTier(role, app) && adminPlaneNeedsPasskey(app, callerSession.session.signInMethod)) {
+      return denyNotFound(c)
+    }
 
     return { session: callerSession, role }
   })
@@ -164,7 +181,7 @@ const resolveCaller = (authInstance: AuthInstance, c: Context, app: AdminRoleRes
  * inviter, and their assignments are what the invitee inherits.
  */
 export const requireInviteCaller = (
-  authInstance: AuthInstance,
+  authInstance: SessionReader,
 
   c: Context,
   app: Readonly<App> | undefined,

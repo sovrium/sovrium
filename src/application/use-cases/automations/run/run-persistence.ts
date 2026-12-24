@@ -9,14 +9,6 @@
 
 import { Effect } from 'effect'
 import { AutomationRunRepository } from '@/application/ports/repositories/automations/automation-run-repository'
-import { currentWriteMark } from '@/application/ports/services/write-context'
-import { resolveActorUserId } from '@/domain/models/app/auth/guest-session'
-import { isConfidentialRun } from '@/domain/models/app/automations/confidential-run-service'
-import {
-  mailOriginColumns,
-  mailOriginOf,
-  type MailOrigin,
-} from '@/domain/models/app/automations/mail-origin-service'
 import { boundStoredTriggerBody } from '@/domain/models/app/automations/stored-trigger-body-service'
 import {
   dropsRunHistory,
@@ -24,15 +16,15 @@ import {
   hasRunEnded,
   hasRunSucceeded,
   storesBodyOnPause,
-  triggerDataUnderWay,
 } from '@/domain/models/app/automations/trigger/trigger-history-service'
 import { triggerEntryName } from '@/domain/models/app/automations/trigger-list-validation'
 import { logError } from '@/infrastructure/logging/logger'
-import { devTimelineCreatedAt, onDevTimeline } from '@/infrastructure/process/server-boot-instant'
+import { onDevTimeline } from '@/infrastructure/process/server-boot-instant'
 import * as confidential from './confidential-run-storage'
 import { endHandOff } from './handed-values'
 import { pausedLedgerOverlay } from './run-ledger-persistence'
 import { handRefsToCaller, readsOfRun, refsOverlay } from './run-refs-hand-over'
+import { runActorOverlay } from './run-row-start'
 import { toApiStatus, type EngineRunStatus } from './run-status'
 import { buildStepsInput } from './run-step-rows'
 import { withHandedMasked, type WriteOnlyInheritance } from './write-only-values'
@@ -45,124 +37,6 @@ import type { App } from '@/domain/models/app'
 import type { RunReads } from '@/domain/models/app/automations/run-record-refs-service'
 import type { RunRelay } from '@/domain/models/app/automations/run-relay-service'
 import type { Trigger } from '@/domain/models/app/automations/trigger'
-
-/**
- * Build the actor overlay for a run insert: `{ triggeredByUserId }` when a real
- * person drove the trigger, `{}` otherwise so the column defaults to SQL NULL.
- *
- * The spread-or-nothing shape (rather than an explicit `null`) is what keeps
- * "the system caused this" and "a user caused this but we lost the id"
- * indistinguishable-by-construction: there is no third value to write.
- */
-const runActorOverlay = (
-  userId: string | undefined,
-  startedByHand?: boolean,
-  startedAsGuest?: boolean
-): {
-  readonly triggeredByUserId?: string
-  readonly startedByHand?: true
-  readonly startedAsGuest?: true
-} => {
-  const actorId = resolveActorUserId(userId)
-  // The marker survives a missing actor: a hand-started run that lost its
-  // caller keeps refusing its writes, through every later approval. A
-  // visitor's run records nobody, and says it was a visitor's.
-  const guest = startedAsGuest === true ? { startedAsGuest: true as const } : {}
-  const hand = startedByHand === true ? { startedByHand: true as const, ...guest } : {}
-  return actorId === undefined ? hand : { triggeredByUserId: actorId, ...hand }
-}
-
-/**
- * Persist an early `'queued'` row for a run before the scheduler admits
- * it to the in-flight pool. Returns the DB-generated UUID so the trigger
- * dispatcher can surface it in the immediate response (an API automation runs spec:
- * the async webhook must return a runId that the cancel endpoint can find
- * via {@link AutomationRunRepository.findById}).
- *
- * The row is inserted with no `startedAt`: `createdAt` records when it was
- * queued, and {@link markRunRunning} writes `startedAt` when the scheduler
- * admits it, so `durationMs` measures active execution and never the wait for
- * a concurrency slot. `completedAt`/`durationMs`/`steps` are left undefined —
- * the scheduler transitions the row to `'running'`, then to a terminal status,
- * via subsequent `updateStatus` calls. Step rows are persisted only at
- * finalisation time so the loop output (input/output, status, durationMs)
- * is captured atomically.
- *
- * Returns `undefined` if the insert failed; callers fall back to a synthetic id.
- *
- * `userId` is the raw session id of whoever drove the trigger, narrowed through
- * {@link runActorOverlay} so the guest and system sentinels land as SQL NULL.
- * `startedByHand` is recorded beside it, so a paused run resumes as its starter,
- * and the confidential mark, so the run keeps no value once it ends.
- */
-export const persistQueuedRun = (input: {
-  readonly automationId: string
-  /** The trigger entry that started the run, recorded by name. */
-  readonly trigger: Trigger
-  readonly triggerData: TriggerData
-  readonly userId: string | undefined
-  readonly startedByHand?: boolean
-  readonly startedAsGuest?: boolean
-  /** The run that handed this one its trigger data, recorded by id. */
-  readonly relay?: RunRelay | undefined
-  /** Its automation and its inherited mark: a confidential run is marked so on its row. */
-  readonly automation?: { readonly confidential?: boolean | undefined }
-  readonly confidential?: boolean
-  /** The mail mark it was handed; an email trigger's own run marks itself (`mail-origin-service.ts`). */
-  readonly mailOrigin?: MailOrigin
-  /** What an in-process start handed the run: listed on its row while it may go on (`handed-values.ts`). */
-  readonly writeOnly?: Pick<WriteOnlyInheritance, 'handed'> | undefined
-}): Effect.Effect<string | undefined, never, AutomationRunRepository> =>
-  Effect.gen(function* () {
-    const repo = yield* AutomationRunRepository
-    // The mutation id of the request that started it: kept while the run may go on.
-    const writeMark = yield* currentWriteMark
-    const result = yield* Effect.result(
-      repo.create({
-        automationId: input.automationId,
-        status: 'queued',
-        ...(writeMark === undefined ? {} : { writeMark }),
-        triggerName: triggerEntryName(input.trigger),
-        // A minimal or none run keeps no body while under way: it runs on the one in memory.
-        triggerData: boundStoredTriggerBody(
-          triggerDataUnderWay(input.trigger, input.triggerData)
-        ) as unknown,
-        // Kept whole while the run may go on: the values it was handed are listed, masked at read.
-        ...(input.writeOnly?.handed === undefined ? {} : { handedValues: input.writeOnly.handed }),
-        ...runActorOverlay(input.userId, input.startedByHand, input.startedAsGuest),
-        ...(input.relay === undefined ? {} : { relay: input.relay }),
-        ...(isConfidentialRun(input) ? { confidential: true } : {}),
-        ...mailOriginColumns(mailOriginOf(input), () => crypto.randomUUID()),
-        // A pinned development host stamps the run on its timeline.
-        ...devTimelineCreatedAt(),
-      })
-    )
-    if (result._tag === 'Failure') {
-      logError('[automation] failed to persist queued run row', result.failure)
-      return undefined
-    }
-    return result.success.id
-  }).pipe(Effect.withSpan('automations.persist-queued-run'))
-
-/**
- * Promote a persisted `'queued'` row to `'running'` and stamp `startedAt` with
- * the admission instant. Best-effort: a missing row (e.g. cancellation while in
- * queue) becomes a no-op so the scheduler can short-circuit cleanly. Errors are
- * logged and swallowed — a run must not fail because its status write did.
- */
-export const markRunRunning = (
-  runId: string,
-  admittedAt: Readonly<Date>
-): Effect.Effect<void, never, AutomationRunRepository> =>
-  Effect.gen(function* () {
-    const repo = yield* AutomationRunRepository
-    const result = yield* Effect.result(
-      repo.updateStatus({ id: runId, status: 'running', startedAt: onDevTimeline(admittedAt) })
-    )
-    if (result._tag === 'Failure') {
-      logError('[automation] failed to mark run as running', result.failure)
-    }
-  }).pipe(Effect.withSpan('automations.mark-run-running'))
 
 export type FinaliseRunInput = {
   readonly runId: string
@@ -177,16 +51,13 @@ export type FinaliseRunInput = {
   readonly segment?: { readonly stepIndexBase: number; readonly priorActiveMs: number }
   /** The step executions the run performed, its segments before a pause included (`step-budget.ts`). */
   readonly stepExecutions?: number
+  /** Its writes stay: its journal is deleted with its end, or the end is not written. */
+  readonly forgetsWrites?: RunAccumulator['forgetsWrites']
   readonly triggerData: TriggerData
   readonly startedAt: Date
   readonly finishedAt: Date
   readonly steps: ReadonlyArray<ExecutedStep>
-  /**
-   * Raw session id of whoever drove the trigger, carried purely so the
-   * fallback INSERT below can re-attribute the replacement row. The primary
-   * path never needs it — that row already carries the actor from
-   * {@link persistQueuedRun}, and finalisation only touches status + timings.
-   */
+  /** Whoever drove the trigger (raw session id): only the fallback INSERT re-attributes with it. */
   readonly userId: string | undefined
   /** A person started the run by hand: the fallback row keeps the marker, as the queued row did. */
   readonly startedByHand?: boolean
@@ -233,8 +104,13 @@ const triggerOf = (input: FinaliseRunInput): Trigger | undefined => input.source
 /** The step rows a finalisation appends from position `base`: none when a minimal or none run ends. */
 const storedSteps = (input: FinaliseRunInput, base: number) => {
   if (minimalEnd(input)) return []
-  const rows = buildStepsInput(input.steps, input.startedAt, input.finishedAt, base)
-  return confidential.confidentialEnd(input) ? rows.map(confidential.withheldStepRow) : rows
+  if (!confidential.confidentialEnd(input)) {
+    return buildStepsInput(input.steps, input.startedAt, input.finishedAt, base)
+  }
+  const outlined = input.steps.map(confidential.outlinedComputerStep)
+  return buildStepsInput(outlined, input.startedAt, input.finishedAt, base).map(
+    confidential.withheldStepRow
+  )
 }
 
 /** Whether the ended run drops its refs: a minimal or none run that succeeded (a failed one keeps them). */
@@ -262,13 +138,31 @@ const keptRefsOverlay = (input: FinaliseRunInput, reads: RunReads | undefined, h
   dropsRefs(input) && handed ? {} : refsOverlay(reads)
 
 /**
- * Fallback path: the queued/running row vanished (race with manual delete,
- * truncate). Insert a fresh row + steps via the legacy `repo.create` path
- * so the run still lands in the DB even though its id is now different
- * from the one the trigger response surfaced.
+ * Whether the run's row is still there, ended by another server: its end is then not written.
+ * A lookup that fails counts as still there: a second row would split the run's log.
+ */
+const closedMeanwhile = (runId: string) =>
+  Effect.gen(function* () {
+    const row = yield* Effect.result((yield* AutomationRunRepository).findById(runId))
+    if (row._tag === 'Failure') {
+      // effect-swallow: logged with its cause; the row stays as it is (see above).
+      logError('[automation] could not read a run whose end was not written', row.failure, {
+        'sovrium.automation.run_id': runId,
+      })
+      return true
+    }
+    const closed = row.success !== undefined
+    if (closed) logError('[automation] run closed meanwhile; its end is not written', runId)
+    return closed
+  })
+
+/**
+ * Fallback path: the queued/running row vanished (a manual delete, a truncate): a fresh row
+ * and its steps are inserted, under a new id. A row still there was closed meanwhile.
  */
 const finaliseRunFallback = (input: FinaliseRunInput) =>
   Effect.gen(function* () {
+    logError('[automation] run row missing at its end; inserting it again', input.runId)
     const reads = readsOfRun(input)
     const handed = yield* handOverDroppedRefs(input, reads)
     // A `none` run that succeeded keeps no row: there is nothing to re-insert.
@@ -301,17 +195,23 @@ const finaliseRunFallback = (input: FinaliseRunInput) =>
     return fallback.success.id
   })
 
+/** A run whose row did not move: it keeps how another server closed it, or is inserted again. */
+const finaliseGoneRun = (input: FinaliseRunInput) =>
+  Effect.flatMap(closedMeanwhile(input.runId), (closed) =>
+    closed ? Effect.succeed(input.runId) : finaliseRunFallback(input)
+  )
+
 /**
  * The run row's park overlay: a parked run keeps no completion time and stores
  * when and where it resumes; the repository clears both on any other status.
  */
 const parkOverlay = (input: FinaliseRunInput) => ({
   ...(input.filesLedger === undefined ? {} : { filesLedger: input.filesLedger }),
-  // A minimal or none run pausing stores the body its resume reads (`run-body-storage.ts`).
-  // Whole: the row still lists the values it was handed (`handed-values.ts`).
+  // A minimal or none run pausing stores the body its resume reads, whole (`run-body-storage.ts`);
+  // one ending drops it in this write, so no reader sees it ended with data it does not keep.
   ...(storesBodyOnPause(triggerOf(input), input.engineStatus)
     ? { triggerData: boundStoredTriggerBody(input.triggerData) }
-    : {}),
+    : minimalEnd(input) && { triggerData: null }),
   ...parkedOrCompleted(input),
 })
 
@@ -326,26 +226,15 @@ const parkedOrCompleted = (input: FinaliseRunInput) =>
         },
       }
 
-/**
- * Finalise an in-flight run: write the terminal status, the
- * timings, the error string, and the per-step rows. Uses
- * `updateStatus` (in-place row update) when `existingRunId` is provided —
- * keeping the row's id stable across the queued → running → terminal
- * lifecycle so the cancel endpoint and external API consumers see the
- * same id throughout. Step rows are inserted via a separate query path
- * (no `replaceSteps` API yet); on a fresh DB this is "insert N steps for
- * `runId`" which the engine does atomically inside
- * `repo.create`. Here we update status on the existing row and then
- * INSERT step rows directly using a tiny SQL helper to keep the path
- * compatible with both Postgres and SQLite.
- *
- * Returns `undefined` if the finalisation failed (matching `persistRun`'s
- * contract); callers fall back to the in-memory id.
- */
 /** An ended run keeps none of the values it was handed in plaintext (`handed-values.ts`). */
 const endedHandOff = (input: FinaliseRunInput, row: PersistedRun) =>
   hasRunEnded(input.engineStatus) ? endHandOff(row) : Effect.void
 
+/**
+ * Finalise an in-flight run on its own row (its id stays stable from queued to ended): the
+ * end, the steps and the refs in one write. `undefined` when it failed; the caller keeps the
+ * in-memory id.
+ */
 export const finaliseRun = (
   raw: FinaliseRunInput
 ): Effect.Effect<string | undefined, never, AutomationRunRepository> =>
@@ -367,20 +256,28 @@ export const finaliseRun = (
         status: toApiStatus(input.engineStatus),
         durationMs: activeMs + (input.segment?.priorActiveMs ?? 0),
         ...(input.stepExecutions === undefined ? {} : { stepExecutions: input.stepExecutions }),
+        ...(input.forgetsWrites === undefined ? {} : { forgetWrites: input.forgetsWrites }),
         ...parkOverlay(input),
         ...confidential.withheldOverlay(input),
         steps: storedSteps(input, base),
         ...refsOverlay(reads),
       })
     )
-    if (finalised._tag === 'Failure' || finalised.success === undefined) {
+    if (finalised._tag === 'Failure') {
+      // effect-swallow: the one write rolled back, so the row keeps its `running` status; the
+      // stuck-run sweep closes it as timed out once past its timeout (`sweep-stuck-runs.ts`),
+      // or the boot reaper after a restart. A second row would split the run's log.
       logError(
-        '[automation] failed to finalise run on existing row; falling back to insert',
-        finalised._tag === 'Failure' ? finalised.failure : 'row missing'
+        '[automation] failed to finalise run; it stays running until the stuck-run sweep closes it',
+        finalised.failure,
+        { 'sovrium.automation.run_id': input.runId }
       )
-      // A resumed run's row was there when it was claimed: a second row would split its log.
-      return input.segment === undefined ? yield* finaliseRunFallback(input) : undefined
+      return undefined
     }
+    // No row moved: it is gone, or another server closed it meanwhile (see the fallback).
+    // A resumed run's row was there when it was claimed: a second row would split its log.
+    if (finalised.success === undefined)
+      return input.segment === undefined ? yield* finaliseGoneRun(input) : undefined
     yield* endedHandOff(input, finalised.success)
     yield* handKeptRefsBack(input, reads)
     yield* confidential.dropEndedHistoryOf(input)

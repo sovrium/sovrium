@@ -7,7 +7,6 @@
 
 import {
   engineHoldingOf,
-  engineThatCannotCreate,
   type EngineHolding,
 } from '@/domain/models/app/tables/engine-relation-names'
 import {
@@ -16,31 +15,22 @@ import {
   type NamedTable,
 } from '@/domain/models/app/tables/table-derived-name-validation'
 
-/** The release from which a warned engine name is refused on every engine. */
-const REFUSED_FROM = '0.50.0'
-
-/** Where a warning says the engine holds the name. */
+/** Where a refusal says the engine holds the name. */
 const HELD: Readonly<Record<EngineHolding, string>> = {
   sqlite: 'on SQLite',
   postgres: 'on PostgreSQL',
   'on-demand': 'once the app declares a webhook',
 }
 
-const ENGINE_NAME: Readonly<Record<'sqlite' | 'postgres', string>> = {
-  sqlite: 'SQLite',
-  postgres: 'PostgreSQL',
-}
-
 /**
- * The relations the tables derive under a name the engine holds that some
- * configuration can still use today (an index over one of its tables, or a
- * name under SQLite's own `sqlite_` prefix), each with where the engine holds
- * it.
+ * The relations the tables derive under a name the engine holds on some
+ * engine or on demand (an index over one of its tables, or a name under
+ * SQLite's own `sqlite_` prefix), each with where the engine holds it.
  *
- * The names no configuration can use are refused when the config is decoded
+ * The names the engine holds everywhere are refused by the derived-name rule
  * (`table-derived-name-validation.ts`), never here.
  */
-const warnedRelationsOf = (
+const reservedRelationsOf = (
   tables: ReadonlyArray<NamedTable>
 ): ReadonlyArray<DerivedRelation & { readonly holding: EngineHolding }> =>
   derivedRelationsOf(tables).flatMap((relation) => {
@@ -49,29 +39,14 @@ const warnedRelationsOf = (
   })
 
 /**
- * Why a start on `dialect` refuses the tables: one sentence per relation
- * stored under a warned name that engine cannot create (an engine index name
- * on SQLite). The start is
- * refused before anything is migrated, rather than half-way through on a raw
- * database error. A name the engine holds only on demand starts where it
- * starts, as before.
+ * One refusal per relation stored under a name the engine keeps, on every
+ * engine: a config that starts on one engine and not on the other is one an
+ * author can only find out about by moving it.
  */
-export const engineNameStartRefusals = (
-  tables: ReadonlyArray<NamedTable>,
-  dialect: 'sqlite' | 'postgres'
-): readonly string[] =>
-  warnedRelationsOf(tables)
-    .filter((relation) => engineThatCannotCreate(relation.stored) === dialect)
-    .map(
-      (relation) =>
-        `${relation.storedAs}, a name reserved for the engine on ${ENGINE_NAME[dialect]}, where it cannot be created. ${relation.rename}`
-    )
-
-/** One warning per relation stored under a warned engine name (refused from 0.50.0). */
-export const engineNameWarnings = (tables: ReadonlyArray<NamedTable>): readonly string[] =>
-  warnedRelationsOf(tables).map(
+export const engineNameRefusals = (tables: ReadonlyArray<NamedTable>): readonly string[] =>
+  reservedRelationsOf(tables).map(
     (relation) =>
-      `${relation.storedAs}, a name reserved for the engine ${HELD[relation.holding]}; it is refused from ${REFUSED_FROM}. ${relation.rename}`
+      `${relation.storedAs}, a name reserved for the engine ${HELD[relation.holding]}. ${relation.rename}`
   )
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
@@ -116,13 +91,9 @@ const rawTable = (raw: Readonly<Record<string, unknown>>): readonly NamedTable[]
 }
 
 /**
- * {@link engineNameWarnings} on a RAW config, before it is decoded: the
- * deprecation warnings `sovrium validate`, `sovrium start` and `sovrium build`
- * print read it there, so the three print the same line on either engine.
+ * {@link engineNameRefusals} on the config as written: the decode's cross-field
+ * checks read it there, so `sovrium validate`, a start and a build refuse the
+ * same names with the same sentence, on either engine.
  */
-export const collectEngineNameWarnings = (
-  config: unknown
-): ReadonlyArray<{ readonly message: string }> =>
-  engineNameWarnings(isRecord(config) ? recordsOf(config['tables']).flatMap(rawTable) : []).map(
-    (message) => ({ message })
-  )
+export const collectEngineNameRefusals = (config: unknown): readonly string[] =>
+  engineNameRefusals(isRecord(config) ? recordsOf(config['tables']).flatMap(rawTable) : [])

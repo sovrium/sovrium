@@ -26,6 +26,7 @@ import {
   type Answered,
 } from './replica-health-check'
 import { isCurrentPool, leaveOutSilent, markDown, type ReplicaState } from './replica-state'
+import { abandonableStatement } from './statement-abandonment'
 
 /**
  * The read replicas of one instance (`DATABASE_READ_REPLICA_URLS`), and the
@@ -295,9 +296,15 @@ const routeReadsOf = (
       return (statement: string, parameters?: unknown[]): unknown => {
         if (!isReadOnlyStatement(statement) && !writesSigningKeys(statement)) noteWrite()
         const replica = mayAnswerOnReplica(statement) ? pick() : undefined
+        // A replica's pool is not gated: its read is stopped with its request here, as the
+        // primary's is by its gate (which a read the primary answers instead goes through).
+        const send = (client: SQL) =>
+          client === target
+            ? client.unsafe(statement, parameters)
+            : abandonableStatement(statement, () => client.unsafe(statement, parameters))()
         return replica === undefined
           ? target.unsafe(statement, parameters)
-          : readWithFallback((client) => client.unsafe(statement, parameters), replica, target)
+          : readWithFallback(send, replica, target)
       }
     },
   })

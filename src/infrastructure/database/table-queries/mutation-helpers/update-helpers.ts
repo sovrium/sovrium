@@ -21,7 +21,7 @@ import { encodeColumnValue, givenEntries } from './column-value-encoding'
 import { rowAfterTriggers } from './record-fetch-helpers'
 import type { EncryptedColumns } from '@/domain/models/app/tables/write-only-field-service'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
-import type { Dialect } from '@/infrastructure/database/drizzle/layer'
+import type { Dialect, TransactionOn } from '@/infrastructure/database/drizzle/layer'
 
 /**
  * Validate fields object is not empty
@@ -254,6 +254,15 @@ async function refuseUnwrittenRow(
   throw new Error(`Record not found or access denied`)
 }
 
+/** The row an UPDATE answers with: as it returned it, or as read after its triggers. */
+const answeredRow = async (
+  on: TransactionOn,
+  tableName: string,
+  row: Readonly<Record<string, unknown>>,
+  readsRowAgain: boolean | undefined
+): Promise<Readonly<Record<string, unknown>>> =>
+  readsRowAgain === false ? row : rowAfterTriggers(on, tableName, row)
+
 /**
  * Execute the UPDATE of one record, optionally guarded by its optimistic-lock
  * token. Promise-based for transaction use.
@@ -283,6 +292,8 @@ export async function executeRecordUpdateCRUD(
     readonly emptyColumns?: readonly string[]
     /** Sheet columns the write holds only while their document keeps its version. */
     readonly fieldVersions?: readonly FieldVersionCondition[]
+    /** `false` when the `RETURNING` row is the stored row (see `update-returning-answer.ts`). */
+    readonly readsRowAgain?: boolean
   },
   setClause: Readonly<ReturnType<typeof sql.join>>
 ): Promise<Record<string, unknown>> {
@@ -298,7 +309,7 @@ export async function executeRecordUpdateCRUD(
       sql`UPDATE ${tableIdentifier(tableName)} SET ${setClause} WHERE id = ${recordId}${tokenGuard}${emptyColumnsGuard(emptyColumns)}${fieldVersionsGuard(dialect, fieldVersions)} RETURNING *`
     )
     if (result.length === 0) await refuseUnwrittenRow(tx, dialect, target, emptyColumns)
-    return { ...(await rowAfterTriggers({ tx, dialect }, tableName, result[0]!)) }
+    return { ...(await answeredRow({ tx, dialect }, tableName, result[0]!, target.readsRowAgain)) }
   } catch (error) {
     if (error instanceof StaleWriteError || error instanceof ValidationError) throw error
     // Preserve "not found" or "access denied" in wrapper message for API error handling

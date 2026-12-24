@@ -107,12 +107,7 @@ export const parseShutdownOnStdinClose = (
 /**
  * True when `candidate` (absolute) is `root` itself or sits beneath it.
  *
- * Pure path arithmetic, with no `realpath`: both sides are compared in the form
- * they were given, so a symlinked temp directory (`/var` → `/private/var` on
- * macOS) does not read as an escape merely because one side was canonicalised
- * and the other was not. The cost of that choice is recorded where it bites — a
- * symlink INSIDE the root pointing out of it reads as contained, so this
- * confines the path graph rather than the inode graph.
+ * Compares the two paths as written; to confine, pass both at their real path (`landingPathOf`).
  *
  * BOTH clauses of the negative are load-bearing, which is the reason this is
  * shared rather than re-typed at each site. `..` catches the ordinary escape;

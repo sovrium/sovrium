@@ -24,6 +24,7 @@ import {
 } from '@/presentation/api/runtime/run-effect'
 import { withDispatchedRowCounts } from '@/presentation/api/runtime/shared-row-counts'
 import { validateAggregateParam, validateGroupByParam } from './field-permission-validation'
+import { listBoundsRefusal } from './list-bounds-validation'
 import { parseFilter } from './list-records-filter'
 import { buildSearchFilter } from './list-records-search'
 import { parseAggregateParam, unknownPercentileIn, valueCountWithoutFieldIn } from './param-parsers'
@@ -184,6 +185,9 @@ const aggregateGrammarRefusal = (raw: string | undefined): string | undefined =>
 /** The filter, the figures and the grouping, each checked as the list endpoint checks it. */
 export const readQuestion = (c: Context, access: ReadAccess): ReadAggregateQuestion => {
   const { app, tableName, userRole, userGroups } = access
+  // The read gates have passed: the bounds come before any parameter is parsed.
+  const overBound = listBoundsRefusal(c)
+  if (overBound) return overBound
   const filter = parseFilter(c, app, tableName, { userRole, userGroups })
   if (filter.error) return filter.response ?? badRequest(c, 'Invalid filter')
   const grammar = aggregateGrammarRefusal(c.req.query('aggregate'))

@@ -147,7 +147,9 @@ const OVERLAY_CLIENT = `
  * noticed any other way), or a `connected` preamble whose `generation` differs
  * from the last one seen (a full restart, observed on reconnect).
  * sessionStorage remembers the last-seen generation across the page reload so
- * the freshly-loaded page does not reload again. Heartbeats are ignored.
+ * the freshly-loaded page does not reload again; a pushed reload forgets it,
+ * because the swap that pushed it also changed the generation. Heartbeats are
+ * ignored.
  */
 const buildClientScript = (): string =>
   `(function () {
@@ -173,6 +175,10 @@ ${OVERLAY_CLIENT}
         // a refusal on screen over an app that has already been corrected —
         // and a permanent alarm over a healthy page is worse than no alarm.
         clearOverlay()
+        // A hot swap builds a new app, so it also answers a new generation. The
+        // page loaded by this reload already serves it: it takes that generation
+        // as its own, never as a second change to reload for.
+        sessionStorage.removeItem(KEY)
         location.reload()
         return
       }

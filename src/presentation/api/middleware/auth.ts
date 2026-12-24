@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { markApiTimingCaller } from '@/application/ports/contracts/api-timing-caller'
 import { GUEST_USER_ID } from '@/domain/models/app/auth/guest-session'
 import {
   isOpenToEveryone,
@@ -18,8 +19,8 @@ import { logError, logWarning } from '@/infrastructure/logging/logger'
 import { runDomainPromise } from '@/infrastructure/logging/request-effect'
 import { adoptBatchedReadSession } from '@/presentation/api/runtime/batched-read-caller'
 import { withKeyScope } from './api-key-scope-gate'
-import { isFeedRead } from './calendar-feed-read'
 import { getRequestTrustedClientIp } from './client-ip'
+import { isSelfGatedRead } from './comment-file-read'
 import { isPublicViewRead, matchViewAggregateRead } from './public-view-read'
 import { carriesCredential } from './request-credential'
 import { releaseCallerFacts, resolveRequestSession, type SessionReader } from './stamped-session'
@@ -62,12 +63,10 @@ function processSessionResult(
     return
   }
 
-  // The vouched address only, never the transport peer. `session.ipAddress` is
-  // the client address the server handed Better Auth when the session opened,
-  // so the two are compared only when a declared proxy vouched for this one.
-  // Feeding the peer in here makes a session look relocated whenever the peer
-  // differs from what was recorded, and `isSessionBindingValid` then rejects
-  // valid sessions.
+  // The vouched address only, never the transport peer: `session.ipAddress` is
+  // the client address handed to Better Auth when the session opened. Feeding
+  // the peer in makes a session look relocated, and `isSessionBindingValid`
+  // then rejects valid sessions.
   const currentIP = getRequestTrustedClientIp(c)
   const currentUserAgent = c.req.header('user-agent')
 
@@ -78,6 +77,7 @@ function processSessionResult(
     })
   ) {
     c.set('session', sessionResult.session as UserSession)
+    markApiTimingCaller(c, true) // signed in: her API answers may carry their timing
   } else {
     // Session binding validation failed - log for security monitoring
     logWarning(
@@ -203,7 +203,7 @@ async function requireAuthHandler(c: ContextWithSession, next: Next) {
 /**
  * Anonymous carve-outs for the otherwise-auth-gated `/api/tables/*` surface.
  *
- * Four exemptions let unauthenticated traffic reach a table handler; every other
+ * Five exemptions let unauthenticated traffic reach a table handler; every other
  * path under `/api/tables/*` still gets the normal 401:
  *
  * 1. **PG-02 guest comments** — `GET`/`POST /api/tables/:t/records/:r/comments`
@@ -224,6 +224,7 @@ async function requireAuthHandler(c: ContextWithSession, next: Next) {
  *    under `/views` (the catalogue stays 401). See `public-view-read.ts`.
  * 4. **Feed read** — a calendar feed (`GET …/calendar-feed/{token}.ics`) or a view
  *    feed (`…/feed.csv?key=`), each checked by its own route (`calendar-feed-read.ts`).
+ * 5. **Comment file read** — a comment's file, judged by its route (`comment-file-read.ts`).
  *
  * Every branch injects the same minimal synthetic `guest` principal so
  * downstream middleware (`enrichUserRole`, `validateTable`) and the handlers
@@ -243,7 +244,7 @@ export function requireAuthOrGuestComment(app: TablesApp | undefined) {
     const isPublicRead =
       (isPublicTableRecordReadRequest(c) && tableOpensToEveryone(c, app, 'read')) ||
       isPublicViewRead(c, app) ||
-      isFeedRead(c)
+      isSelfGatedRead(c)
     const isPublicCreate = isRecordCreateRequest(c) && tableOpensToEveryone(c, app, 'create')
     if (isGuestComment || isPublicRead || isPublicCreate) {
       injectGuestPrincipal(c)
@@ -280,14 +281,11 @@ export function injectGuestPrincipal(c: ContextWithSession): void {
 
 function isGuestCommentCreateRequest(c: Context): boolean {
   // PG-02 guest exemption covers BOTH listing (GET) and posting (POST)
-  // comments. If a table allows unauthenticated POST to /comments, it
-  // would be inconsistent to require auth on GET — guests viewing a
-  // public blog post need to see existing comments alongside their own.
+  // comments: guests viewing a public post see the comments beside their own.
   // PATCH/DELETE on `/comments/{id}` stay auth-gated (anchored below).
   if (c.req.method !== 'POST' && c.req.method !== 'GET') return false
-  // Hono request path is the path portion (no query string). Match the
-  // canonical comments-list/create shape:
-  //   `/api/tables/{X}/records/{Y}/comments`.
+  // The path portion (no query string), in the list/create shape
+  // `/api/tables/{X}/records/{Y}/comments`.
   // Use a regex anchored to the full path so subroute collisions (e.g.
   // `/comments/{commentId}`) don't accidentally bypass auth.
   return /^\/api\/tables\/[^/]+\/records\/[^/]+\/comments\/?$/.test(c.req.path)
@@ -318,10 +316,10 @@ function findRequestedTable(
  * `guestComments: true` opens the thread to a guest only where the record is
  * itself open to her: the table's gate wins. Reading the thread (`GET`) needs
  * the table's `read` to be `'all'` — the one rung an anonymous caller reads a
- * record on — and posting (`POST`) needs, on top, a `comment` grant
- * of `'all'` or none at all (the `comments` block then opens it). An
- * `'authenticated'` rung or a role list on either means a signed-in caller, so
- * the visitor gets the same `401` the record gives her, and nothing is written.
+ * record on — and posting (`POST`) needs, on top, a `comment` grant of `'all'`.
+ * An `'authenticated'` rung, a role list or no grant at all means a signed-in
+ * caller, so the visitor gets the same `401` the record gives her, and nothing
+ * is written.
  */
 /** The guest carve-out of a comment thread: the one rule a page's comment box follows too. */
 function guestThreadOpens(c: Context, app: TablesApp | undefined): boolean {
@@ -388,13 +386,11 @@ function isRecordCreateRequest(c: Context): boolean {
 function tableOpensToEveryone(
   c: Context,
   app: TablesApp | undefined,
-  operation: 'read' | 'create' | 'comment',
-  options: { readonly omittedIsOpen?: boolean } = {}
+  operation: 'read' | 'create'
 ): boolean {
   const resolved = resolveRequestedTableGrants(c, app)
   if (resolved === 'closed') return false
   const grant = resolved?.[operation]
-  if (grant === undefined && options.omittedIsOpen === true) return true
   // Deliberately ONE rung, not the ladder: only the `'all'` literal opens a
   // table to anonymous callers. `'authenticated'` and role arrays must
   // keep the normal 401 so anti-enumeration is preserved.

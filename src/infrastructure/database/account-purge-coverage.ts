@@ -51,6 +51,7 @@
 
 import { PURGED_AUTH_TABLES } from './account-purge-auth-tables'
 import { AUTOMATION_ERASURE_COVERAGE } from './account-purge-automation-coverage'
+import { DERIVED_ERASURE_COVERAGE } from './account-purge-derived-coverage'
 import { PERSONAL_STORE_TABLES } from './account-purge-personal-stores'
 import { SIGN_IN_ERASURE_COVERAGE } from './account-purge-sign-in-coverage'
 import { SIGNATURE_ERASURE_COVERAGE } from './account-purge-signature-coverage'
@@ -143,6 +144,14 @@ export const PURGED_SYSTEM_TABLES = [
       'row takes the bytea row with it; local or S3 bytes go by key after the commit. ' +
       'Signed-in uploads write the column (a form upload not yet); unattributed files stay.',
   },
+  {
+    table: 'record_comment_attachments',
+    column: 'user_id',
+    reason:
+      'Which of her comments holds which of her files. Cascades with her account and ' +
+      'with her comments; named. The files themselves are her uploads, deleted with ' +
+      '`file_storage_metadata` above, bytes included.',
+  },
 ] as const
 
 /**
@@ -209,15 +218,7 @@ export const ERASURE_COVERAGE: Readonly<Record<string, ErasureCoverageEntry>> = 
       "`caller_type IN ('oauth', 'user')` so a token tag colliding with a user id is never swept.",
   },
   ...SIGN_IN_ERASURE_COVERAGE,
-  'system._admin_search_index': {
-    verdict: 'delete',
-    columns: [],
-    reason:
-      'A DERIVED projection whose `title` holds the erased address, rebuilt by an ' +
-      "upsert that never prunes. Matched on `type = 'user' AND entity_id`. Carries " +
-      'no user-shaped column, so the schema scan does not flag it — listed anyway ' +
-      'because the census is what an operator reads.',
-  },
+  ...DERIVED_ERASURE_COVERAGE,
   'system.inbound_emails': {
     verdict: 'delete',
     columns: ['from_address'],
@@ -333,19 +334,6 @@ export const ERASURE_COVERAGE: Readonly<Record<string, ErasureCoverageEntry>> = 
       '`oauth_client.id`, which the plugin never writes, so this cascade did not fire and the ' +
       'links would have outlived the client. Nothing to add to the sweep; the dependency is ' +
       'recorded so a future change to either key is read as touching erasure.',
-  },
-  'system.ai_embeddings': {
-    verdict: 'exempt',
-    columns: [],
-    reason:
-      'NO user linkage. `source_type` is only ever `document` or `table` (see ' +
-      '`ai/document-sync.ts` and `ai/knowledge-sync.ts`), so an embedding indexes ' +
-      'CONTENT, never a person. An embedding of a table record the erased user ' +
-      "authored does not survive the record's deletion: the purge's `DELETE` " +
-      'reaches the knowledge listener (`ai-knowledge-listener.ts`), which removes ' +
-      "the record's chunks (`removeKnowledgeRecordEmbeddings`), as for any deleted " +
-      'record; a record moved to the trash leaves the index the same way. Nothing ' +
-      'to sweep here.',
   },
   'system.webhook_deliveries': {
     verdict: 'exempt',

@@ -163,7 +163,7 @@ const VALIDATE_HELP_TEXT = [
 ].join('\n')
 
 const MCP_HELP_TEXT = [
-  'Usage: sovrium mcp [--project <dir>]',
+  'Usage: sovrium mcp [--project <dir> | --apps <file> [--app <id>]]',
   '',
   "Serve this project's configuration to an AI client over stdio, read-only.",
   'Speaks newline-delimited JSON-RPC on stdin/stdout; every diagnostic goes to',
@@ -175,11 +175,12 @@ const MCP_HELP_TEXT = [
   'Tools (namespaced by your app name):',
   '  <app>_config_read             The configuration, with declared secrets redacted',
   '  <app>_config_validate         Findings for the config on disk, as `validate --json`',
-  '  <app>_config_schema           The JSON Schema, whole or at a dotted config path',
+  '  <app>_config_schema           The top-level keys, or the JSON Schema at a dotted config path',
   '  <app>_config_status           What a running instance is doing, from status.json',
   '',
   'Options:',
   '  --project <dir>               Directory to read the config from (default: cwd)',
+  '  --apps <file> [--app <id>]    Serve every app a list names (sovrium_apps), or only app <id>',
   '  --help, -h                    Show this help message',
   '',
   'Environment variables:',
@@ -191,7 +192,6 @@ const MCP_HELP_TEXT = [
   '      "command": "sovrium", "args": ["mcp", "--project", "/path/to/my-app"] } } }',
   '',
   'Examples:',
-  '  sovrium mcp --project .',
   '  sovrium mcp --project ~/apps/crm',
 ].join('\n')
 

@@ -199,10 +199,10 @@ export const componentTypeDetail = (
  * The types `design.components` has a key for, as a set for O(1) lookup.
  *
  * Derived from the registry rather than restated, which is the whole point:
- * the excluded set is two names today (`command-palette`, `customHTML` — see
- * `UNSTYLEABLE_COMPONENT_TYPES` for why each owns no engine-drawn element), and
- * a third one added there must reach the wire without anyone remembering this
- * file exists. Restating the pair here would go wrong silently, in the
+ * the excluded set is one name today (`customHTML` — see
+ * `UNSTYLEABLE_COMPONENT_TYPES` for why it owns no engine-drawn element), and
+ * another one added there must reach the wire without anyone remembering this
+ * file exists. Restating the set here would go wrong silently, in the
  * direction that offers a reader a key AppSchema refuses.
  *
  * `readonly string[]` -> `Set<string>` deliberately: the caller holds a route

@@ -106,7 +106,10 @@ const momentDefaultClause = (
   const iso = formattedDateDefaultOf(field, defaultValue)
   if (iso !== undefined) return ` DEFAULT '${iso}'`
   if (!isMomentDefault(field.type, defaultValue)) return undefined
-  if (momentDefaultOf(defaultValue) === 'today') return ' DEFAULT CURRENT_DATE'
+  // A date holds a day whatever moment it names: the engine fills it on its own writes
+  // (`withMomentDefaults`), so this answers only a row written outside the engine.
+  const day = momentDefaultOf(defaultValue) === 'today' || field.type === 'date'
+  if (day) return ' DEFAULT CURRENT_DATE'
   return dialect === 'sqlite' ? ` DEFAULT (${SQLITE_ISO_NOW})` : ' DEFAULT NOW()'
 }
 
@@ -161,9 +164,6 @@ const formatSpecialDefault = (
 const autoTimestampDefaultClause = (dialect: DatabaseDialect): string =>
   dialect === 'sqlite' ? ` DEFAULT (${SQLITE_ISO_NOW})` : ' DEFAULT CURRENT_TIMESTAMP'
 
-/**
- * Generate DEFAULT clause
- */
 /** The DEFAULT a field type implies whatever its config says, or `undefined`. */
 const typeImpliedDefaultClause = (
   field: Fields[number],

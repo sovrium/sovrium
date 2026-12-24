@@ -11,7 +11,7 @@ import {
   computeTableSortButtonClasses,
   computeTableSortRowClasses,
 } from '@/presentation/design/table-default-classes'
-import { headerLabelAlignClass } from '../column-align'
+import { headerLabelAlignClass, sortButtonOrderClass } from '../column-align'
 import { useGridString } from '../island/grid-strings'
 import { SortGlyph } from './sort-glyph'
 import { buildSortClick, sortActionLabel } from './sort-state'
@@ -67,7 +67,7 @@ export function HeaderLabel({
         type="button"
         data-sort-control="true"
         title={action}
-        className={computeTableSortButtonClasses()}
+        className={`${computeTableSortButtonClasses()} ${sortButtonOrderClass(meta?.align)}`.trim()}
         onClick={buildSortClick(header.column.getToggleSortingHandler())}
       >
         {label}

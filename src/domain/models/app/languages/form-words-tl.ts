@@ -20,6 +20,7 @@ export const FORM_WORDS_TL: Readonly<Record<string, string>> = {
   'form.invalidUrlNamed': 'Dapat ay wastong URL ang {label}',
   'form.takenNamed': 'Ginagamit na ang halaga ng {label}',
   'form.requiredLegend': 'Kailangang sagutan ang mga field na may *',
+  'form.optional': 'Opsyonal',
   'form.npsMinLabel': 'Hindi talaga malamang',
   'form.npsMaxLabel': 'Lubos na malamang',
   'form.moveUp': 'Ilipat pataas ang {label}',
@@ -49,6 +50,7 @@ export const FORM_WORDS_TL: Readonly<Record<string, string>> = {
   'form.belowMinNamed': 'Dapat ay hindi bababa sa {min} ang {label}',
   'form.aboveMaxNamed': 'Dapat ay hindi hihigit sa {max} ang {label}',
   'form.tooLongNamed': 'Hanggang {max} na character lamang ang {label}',
+  'form.tooShortNamed': 'Kailangang may hindi bababa sa {min} na character ang {label}',
   'form.invalidNumberNamed': 'Dapat ay numero ang {label}',
   'form.wholeNumberNamed': 'Dapat ay buong numero ang {label}',
   'form.invalidPhoneNamed': 'Dapat ay wastong numero ng telepono ang {label}',
@@ -254,6 +256,7 @@ export const FORM_WORDS_TL: Readonly<Record<string, string>> = {
   'forms.limitReached': 'Naabot na ng form na ito ang maximum na bilang ng sagot',
   'forms.closed': 'Hindi na tumatanggap ng sagot ang form na ito',
   'forms.rateLimited': 'Masyadong maraming pagpasa. Subukang muli maya-maya.',
+  'forms.busy': 'Abala ang app na ito ngayon. Subukang muli pagkalipas ng {seconds} segundo.',
   'forms.rejected': 'Tinanggihan ang pagpasang ito',
   'form.rankingUnset':
     'Ayusin ang mga ito ayon sa gusto mo, o lagyan ng tsek ang Panatilihin ang ayos na ito.',

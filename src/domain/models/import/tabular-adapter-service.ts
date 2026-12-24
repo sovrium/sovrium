@@ -24,6 +24,7 @@ import {
   convertCell,
   inferColumnKind,
   isEmptyCell,
+  refusedCalendarValueOf,
   stripFormulaGuard,
   type InferredKind,
   type RawCell,
@@ -136,18 +137,32 @@ export const adaptTabularGrid = (
       rows.map((row) => row[column.index])
     )
   )
+  const recordKey = (rowIndex: number): string =>
+    idColumn === undefined ? `row-${String(rowIndex + 1)}` : cellText(rows[rowIndex]?.[idColumn])
   const fields = columns.map((column, position) => {
     const options = declared[column.index]?.options
+    const refused =
+      kinds[position] === 'text'
+        ? refusedCalendarValueOf(rows.map((row) => row[column.index]))
+        : undefined
     return {
       sourceId: `col${String(column.index + 1)}`,
       name: column.label,
       sourceType: kinds[position] ?? 'text',
       ...(options === undefined ? {} : { options }),
+      ...(refused === undefined
+        ? {}
+        : {
+            refusedValue: {
+              kind: refused.kind,
+              value: refused.value,
+              record: recordKey(refused.index),
+            },
+          }),
     }
   })
   const records: readonly CanonicalRecord[] = rows.map((row, rowIndex) => {
-    const sourceId =
-      idColumn === undefined ? `row-${String(rowIndex + 1)}` : cellText(row[idColumn])
+    const sourceId = recordKey(rowIndex)
     const values = Object.fromEntries(
       columns.flatMap((column, position) => {
         const value = convertCell(kinds[position] ?? 'text', row[column.index])

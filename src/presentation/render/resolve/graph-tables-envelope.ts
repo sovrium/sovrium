@@ -34,6 +34,7 @@ import { servesMountedOperator } from '@/domain/models/app/auth/anonymous-grant-
 import { isGuestSession } from '@/domain/models/app/auth/guest-session'
 import {
   buildGraphTablesEnvelope,
+  listFieldIndexOf,
   fieldEdgeParts,
   isLinkEdge,
   relationshipIndexOf,
@@ -90,6 +91,8 @@ interface ReadContext {
   readonly app: App
   readonly session: SessionInfo | undefined
   readonly db: DataSourceDb
+  /** The page language's BCP 47 locale: a multi-select `opsField` is joined its way. */
+  readonly locale?: string
 }
 
 /** The rows of one table the visitor may read, narrowed by `filter`. */
@@ -122,7 +125,7 @@ const entryFilters = (
   const { session } = ctx
   const reader = session === undefined || isGuestSession(session.userId) ? undefined : session
   return viewFiltersAsDataFilters(
-    viewFiltersForReader(view.filters, reader, renderDateClock(), table?.fields)
+    viewFiltersForReader(view.filters, reader, renderDateClock(), table)
   )
 }
 
@@ -212,7 +215,10 @@ export const readTablesEnvelope = async (
       )
     ),
   }
-  return buildGraphTablesEnvelope(source, rows, relationships)
+  return buildGraphTablesEnvelope(source, rows, relationships, {
+    listFields: listFieldIndexOf(ctx.app.tables),
+    locale: ctx.locale,
+  })
 }
 
 /** The reader the page's graph and matrix passes are handed, for one visitor. */

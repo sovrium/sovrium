@@ -50,20 +50,31 @@ import type { Context, Hono } from 'hono'
 export type McpBearerScreener = (c: Context) => Promise<McpBearerScreen>
 
 /**
+ * Each request's screen, so the admission line and the door screen its token
+ * once between them. Keyed by the raw `Request`, which lives exactly as long
+ * as the request, so nothing needs clearing.
+ */
+const screenedRequests = new WeakMap<Request, Promise<McpBearerScreen>>()
+
+/**
  * The screener bound to the server's auth instance and the runtime's screen.
  * Without them (never once mounted: MCP requires auth) every token is
  * `unsure`, so it is counted and then refused by the full check.
  */
 export const mcpBearerScreenerFor =
   (auth: McpAuth | undefined): McpBearerScreener =>
-  async (c) =>
-    auth === undefined
-      ? { kind: 'unsure' }
-      : auth.tokens.screenMcpAccessToken(
-          auth.instance,
-          c.req.raw,
-          mcpTokenExpectations(auth.tokens)
-        )
+  async (c) => {
+    if (auth === undefined) return { kind: 'unsure' }
+    const known = screenedRequests.get(c.req.raw)
+    if (known !== undefined) return known
+    const screened = auth.tokens.screenMcpAccessToken(
+      auth.instance,
+      c.req.raw,
+      mcpTokenExpectations(auth.tokens)
+    )
+    screenedRequests.set(c.req.raw, screened)
+    return screened
+  }
 
 /** Count a request against its address; the seconds to wait when it is past the ceiling. */
 type AddressCounter = (c: Context) => number | undefined

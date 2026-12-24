@@ -22,7 +22,7 @@ import {
 import { toLanguageMap } from '@/domain/models/app/tables/translatable-field-service'
 import { translatableFieldNamesOf } from '@/domain/models/app/tables/translatable-write-service'
 import { resolveAiProvider } from '@/domain/models/process-env/ai/ai-providers'
-import { numberProp, stringProp } from './action-props'
+import { numberProp, stringProp, tableProp } from './action-props'
 import type { ChatInput } from '@/application/ports/services/ai-service'
 import type { App } from '@/domain/models/app'
 import type { TranslationSettings } from '@/domain/models/app/languages/translation-settings'
@@ -79,7 +79,7 @@ export const translatePlanOf = (
   app: App,
   env: Readonly<Record<string, string | undefined>>
 ): TranslatePlan | { readonly error: string } => {
-  const table = stringProp(props, 'table')
+  const table = tableProp(props)
   const recordId = stringProp(props, 'record')
   const { languages } = app
   if (table === '' || recordId === '')

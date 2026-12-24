@@ -64,6 +64,7 @@ import { chainFavoriteRoutes } from '@/presentation/api/search/favorites-routes'
 import { type PageReaderResolver } from '@/presentation/api/search/page-reader'
 import { chainPageSearchRoutes } from '@/presentation/api/search/page-search-routes'
 import { chainRecentRoutes } from '@/presentation/api/search/recent-routes'
+import { chainRecordSearchRoutes } from '@/presentation/api/search/record-search-routes'
 import { chainCommandSearchRoutes } from '@/presentation/api/search/routes'
 import { chainSignatureRoutes } from '@/presentation/api/signatures/routes'
 import { chainActivityRoutes } from '@/presentation/api/tables/activity-feed-routes'
@@ -266,9 +267,11 @@ const apiRouteSteps = (
     (hono) =>
       hono
         .use('/api/command-search', commandSearchRateLimitMiddleware)
-        .use('/api/search/pages', commandSearchRateLimitMiddleware),
+        .use('/api/search/pages', commandSearchRateLimitMiddleware)
+        .use('/api/search/records', commandSearchRateLimitMiddleware),
     (hono) => chainCommandSearchRoutes(hono, app, getSession),
     (hono) => chainPageSearchRoutes(hono, app, getSession),
+    (hono) => chainRecordSearchRoutes(hono, app),
     (hono) => chainRealtimeRoutes(hono, app, getSession),
     // SCIM provisioning, registered only when `auth.scim` is declared.
     (hono) => chainScimRoutes(hono, app, auth, { runAsServerWrite, env }),

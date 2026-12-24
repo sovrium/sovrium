@@ -24,7 +24,7 @@
 import { inferMimeFromKey } from '@/domain/kernel/identity/mime-types'
 import {
   isCanonicalStorageKey,
-  isChatAttachmentKey,
+  isPrivateAttachmentKey,
   isStagingName,
   isStoreMarkName,
   STORAGE_KEY_MAX_BYTES,
@@ -32,6 +32,7 @@ import {
   STORAGE_KEY_UUID_PREFIX_LENGTH,
 } from '@/domain/kernel/identity/storage-key'
 import { isAdmittedBy, judgeUpload } from '@/domain/kernel/identity/upload-claims'
+import { resolveGlobalMaxFileSize } from '@/domain/models/process-env/storage/storage-file-size'
 import type { ProcessEnvShape } from '@/application/ports/services/process-env'
 import type { ByteSample } from '@/domain/kernel/identity/attachment-content-type'
 import type { Bucket } from '@/domain/models/app/buckets'
@@ -52,9 +53,6 @@ export interface UploadCandidate {
   readonly size: number
   readonly type: string
 }
-
-/** Default 100MB when no env var or bucket-level limit is configured. */
-const DEFAULT_MAX_FILE_SIZE = 104_857_600
 
 /**
  * The longest filename a stored key can carry: the `<uuid>-` prefix shares the
@@ -159,11 +157,12 @@ const checkPathSpelling = (path: string): UploadRejection | undefined => {
 /**
  * Reject an explicit upload `path` — the storage key a file is stored at,
  * verbatim — whose spelling a provider would rewrite (see the check above), or
- * which falls under the chat attachment prefix: those keys are written by the
- * chat's own route alone, so no bucket upload may create or replace one.
+ * which falls under the chat or comment attachment prefix: those keys are
+ * written by the chat's or the comment's own route alone, so no bucket upload
+ * may create or replace one.
  */
 export const checkUploadPath = (path: string): UploadRejection | undefined => {
-  if (isChatAttachmentKey(path)) {
+  if (isPrivateAttachmentKey(path)) {
     return { reason: 'invalid-path', message: 'Invalid path: this prefix is reserved' }
   }
   // Named before the spelling rules, which refuse it too but would not say why.
@@ -240,10 +239,28 @@ export const resolveMaxFileSize = (
   env: ProcessEnvShape
 ): { readonly limit: number; readonly tier: 'bucket' | 'global' } | undefined => {
   if (bucket.maxFileSize !== undefined) return { limit: bucket.maxFileSize, tier: 'bucket' }
-  const globalMaxEnv = env['STORAGE_MAX_FILE_SIZE']
-  const globalMax = globalMaxEnv ? parseInt(globalMaxEnv, 10) : DEFAULT_MAX_FILE_SIZE
-  if (!Number.isFinite(globalMax) || globalMax <= 0) return undefined
-  return { limit: globalMax, tier: 'global' }
+  const globalMax = resolveGlobalMaxFileSize(env)
+  return globalMax === undefined ? undefined : { limit: globalMax, tier: 'global' }
+}
+
+/**
+ * The rules a file stored in no bucket (a comment's file) is held to before
+ * its content is read: its name, then the instance's size cap, as large as it
+ * may be ({@link checkUploadSize}).
+ */
+export const checkUnbucketedUploadShape = (
+  file: Readonly<Pick<UploadCandidate, 'name' | 'size'>>,
+  env: ProcessEnvShape
+): UploadRejection | undefined => {
+  const named = checkUploadFilename(file.name)
+  if (named !== undefined) return named
+  const limit = resolveGlobalMaxFileSize(env)
+  return limit === undefined || file.size <= limit
+    ? undefined
+    : {
+        reason: 'file-too-large',
+        message: `File size ${file.size} bytes exceeds global limit of ${limit} bytes`,
+      }
 }
 
 /**

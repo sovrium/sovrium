@@ -508,6 +508,12 @@ export default {
   'admin.decisions.register.region': 'Registre des décisions',
   'admin.decisions.provenance':
     'Déclarée dans ton fichier de config. Change-la là-bas, puis redéploie.',
+  'admin.glossary.heading': 'Glossaire',
+  'admin.glossary.blurb':
+    'Les mots appris par ton app et ce que chacun veut dire. L’IA les emploie quand elle modifie ton app.',
+  'admin.glossary.register.region': 'Registre du glossaire',
+  'admin.glossary.provenance':
+    'Déclaré dans ton fichier de config. Change-le là-bas, puis redéploie.',
   'admin.decisions.one.heading': 'Décision',
   'admin.decisions.one.blurb':
     'Une décision du registre : la situation, le choix, et ce qui en découle.',

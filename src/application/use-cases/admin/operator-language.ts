@@ -20,6 +20,7 @@ import { AccountRepository } from '@/application/ports/repositories/auth/account
 import { groupLabelFor, roleLabelFor } from '@/domain/models/app/auth/readable-name-service'
 import { findDeclaredLanguageCode } from '@/domain/models/app/languages/language-detection'
 import { resolveTranslationPattern } from '@/domain/models/app/languages/translation-resolver'
+import { logError } from '@/infrastructure/logging/logger'
 import { signInMethodLabelOf } from './sign-in-method-labels'
 import type { AccountDatabaseError } from '@/application/ports/repositories/auth/account-repository'
 import type { AdminReadRequest } from '@/application/use-cases/admin/admin-read-operation'
@@ -65,6 +66,29 @@ export const resolveOperatorLanguage = (
       asConsoleLanguage(profile?.language) ?? asConsoleLanguage(request.preferredLanguage) ?? 'en'
     )
   }).pipe(Effect.withSpan('admin.resolve-operator-language'))
+
+/**
+ * The caller's console language, or English when the account profile cannot
+ * be read. For a read whose subject is not the language (the Environment
+ * read, its MCP tool): a failed profile lookup only changes the words, so it
+ * must not fail the read. The cause is logged before it is swallowed (E6).
+ */
+export const resolveOperatorLanguageOrEnglish = (
+  request: Pick<AdminReadRequest, 'actorUserId' | 'preferredLanguage'>
+): Effect.Effect<ConsoleLanguage, never, AccountRepository> =>
+  resolveOperatorLanguage(request).pipe(
+    Effect.tapCause((cause) =>
+      Effect.sync(() =>
+        logError(
+          '[admin] operator language: profile read failed, phrasing the read in English',
+          cause
+        )
+      )
+    ),
+    // effect-swallow: the language only chooses words; English is a complete answer.
+    Effect.orElseSucceed((): ConsoleLanguage => 'en'),
+    Effect.withSpan('admin.resolve-operator-language-or-english')
+  )
 
 /** What the console calls a role and a group, for one reader. */
 export interface ConsoleLabels {

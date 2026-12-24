@@ -5,6 +5,8 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { LOCAL_ZONE, toLocalInputValue } from '@/domain/kernel/time/zoned-datetime'
+import { parseSovriumTimezone } from '@/domain/models/process-env/timezone'
 import {
   nativeInputTypeOf,
   numericAdornmentOf,
@@ -14,7 +16,7 @@ import {
 } from '@/presentation/design/field-control-attributes'
 import { fieldDescribedBy } from '@/presentation/design/field-display'
 import { fieldWidgetOf } from '@/presentation/design/field-type-behavior'
-import { LOCAL_ZONE, toLocalInputValue } from '@/presentation/design/zoned-datetime'
+import { renderEnv } from '@/presentation/render/page/render-env'
 import type { ReactElement } from 'react'
 
 /**
@@ -37,6 +39,19 @@ export function inputTypeOf(field: TypedInputField & { readonly control?: string
  */
 export function typedInputAttributes(field: TypedInputField): Record<string, unknown> {
   return fieldWidgetOf(field.type) === 'number' ? numericInputAttributes(field) : {}
+}
+
+/**
+ * The zone a `datetime` reading is drawn in: the column's `timeZone`, else the
+ * operator zone (`SOVRIUM_TIMEZONE`, UTC when unset) the page stamps on
+ * `<html data-timezone>`, never the server process's own. A `local` zone has no
+ * reader yet, so it is the operator zone too: the one the route reads a
+ * scriptless post back in.
+ */
+function readingZoneOf(field: TypedInputField): string {
+  const declared = field.timeZone
+  if (declared !== undefined && declared !== LOCAL_ZONE) return declared
+  return parseSovriumTimezone(renderEnv()).zoneId
 }
 
 /** The state a skeleton control carries whatever its widget: what {@link controlStateAttributes} reads. */
@@ -75,7 +90,7 @@ export function controlStateAttributes(field: ControlStateField): Record<string,
 export function inputValueOf(field: TypedInputField, value: string): string {
   const widget = fieldWidgetOf(field.type)
   if (widget === 'date') return toDateInputValue(value)
-  if (widget === 'datetime') return toLocalInputValue(value, field.timeZone ?? LOCAL_ZONE)
+  if (widget === 'datetime') return toLocalInputValue(value, readingZoneOf(field))
   return value
 }
 

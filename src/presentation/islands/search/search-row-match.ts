@@ -9,6 +9,7 @@ import {
   substituteRecordVars,
   withRecordText,
 } from '@/domain/models/app/pages/substitute-record-vars'
+import { matchesWithinOneEdit } from '@/domain/models/app/tables/typo-search-service'
 import type { ChildTemplate, ItemTemplate } from './search-list-renderers'
 
 /**
@@ -71,4 +72,22 @@ export function rowMatchesQuery(row: Row, query: string, input: RowMatchInput): 
   // so a match only in a column the row never prints is not kept.
   if (childTemplate.length === 0) return true
   return templateText(childTemplate, row).toLowerCase().includes(lowerQuery)
+}
+
+/**
+ * Whether `row` answers `query` on a second try, one typo tolerated per word:
+ * the same text {@link rowMatchesQuery} reads, asked only when no row of the
+ * page matched exactly.
+ */
+export function rowMatchesWithinOneEdit(row: Row, query: string, input: RowMatchInput): boolean {
+  const { searchFields, childTemplate, itemTemplate } = input
+  if (searchFields.length === 0) {
+    return matchesWithinOneEdit(shownText(row, childTemplate, itemTemplate), query)
+  }
+  const fieldMatch = searchFields.some((field) => {
+    const value = row[field]
+    return value !== undefined && matchesWithinOneEdit(String(value), query)
+  })
+  if (!fieldMatch || childTemplate.length === 0) return fieldMatch
+  return matchesWithinOneEdit(templateText(childTemplate, row), query)
 }

@@ -27,11 +27,20 @@ import {
  * `pollIntervalMs` reads the board again on its interval (`useLiveRefresh`); a
  * board over a table follows it over the page's connection.
  */
-export function useKanbanRecords(dataSource: RecordsDataSource | undefined) {
-  const shared = useLazySharedFilter(
+export function useKanbanRecords(
+  dataSource: RecordsDataSource | undefined,
+  counts?: Readonly<Record<string, string>>
+) {
+  const filtered = useLazySharedFilter(
     { bindTo: dataSource?.bindTo, sharedFilter: dataSource?.sharedFilter },
     buildFilterParam(dataSource?.filter)
   )
+  // The columns the server counts beside the cards (`?groupBy=`, and `?groupLimit=` over a
+  // field with open values), as the page plan asked them.
+  const shared =
+    counts === undefined
+      ? filtered
+      : { ...filtered, extraParams: { ...filtered.extraParams, ...counts } }
   const query = useRecordsQuery('kanban', dataSource, shared)
   useLiveRefresh(dataSource, query.refetch)
   // What the board last read, for the buttons that follow it (`hiddenWhenRead`).

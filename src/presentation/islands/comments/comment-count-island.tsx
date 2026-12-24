@@ -6,97 +6,91 @@
  */
 
 import { useEffect, useState } from 'react'
-import { fetchCoalesced } from '../runtime/coalesced-read'
+import {
+  commentCountLabel,
+  type CountFormatForms,
+} from '@/domain/models/app/pages/comment-count-label-service'
+import { derivedReads, pageReads, type DerivedRead } from '../runtime/page-write-state'
 import type { ReactElement } from 'react'
 
 /**
- * Comment count island — fetches the total comment count for a record
- * from the existing comments API (`GET /api/tables/:tableName/records/
- * :recordId/comments?limit=0`) and renders the user-facing label.
+ * Comment count island: the user-facing label of a record's comment total.
  *
  * Props (from SSR `data-island-props` JSON):
  * - `tableName` — table identifier (name OR id; the API resolves both)
  * - `recordId`  — record identifier
- * - `format`    — display template, e.g. "{count} comments"
- * - `emptyText` — copy when count === 0
- * - `emptyTextWasCustomized` — true when the page author explicitly set
- *   `emptyText`. When false the renderer falls back to substituting `0`
- *   into the default format (so "0 comments" appears on first paint).
+ * - `count`     — the total the server drew in the page; absent only where the
+ *   render had no reader of comments (a static build), the island then reads it
+ * - `format`    — the author's display template, e.g. "{count} notes"; absent,
+ *   `words` (the page language's "{count} comment" / "{count} comments", its
+ *   plural rule picking one for the live number)
+ * - `emptyText` — the author's copy for zero, when set
  *
- * When `tableName` or `recordId` is missing the island shows the
- * already-rendered SSR label (it cannot fetch a count without both).
- *
- * @see [internal ref] … 035 in
+ * @see the comment count specs in
  * `[internal ref]`
  */
 interface CommentCountIslandProps {
   readonly tableName?: string
   readonly recordId?: string
-  readonly format: string
-  readonly emptyText: string
-  readonly emptyTextWasCustomized: boolean
+  readonly count?: number
+  readonly format?: string | CountFormatForms
+  readonly emptyText?: string
+  readonly words: { readonly one: string; readonly other: string; readonly locale?: string }
   readonly 'data-testid'?: string
 }
 
-interface CommentsListResponse {
-  readonly comments: ReadonlyArray<{ readonly id: string }>
-  readonly pagination?: {
-    readonly total: number
-    readonly limit: number
-    readonly offset: number
-    readonly hasMore: boolean
-  }
-}
-
 /**
- * The record's comment count: read once on mount, with a plain request shared
- * with any identical one in flight. No query cache: the figure is one number,
- * and the query observer would weigh more than the island. No write of the page
- * changes it (comments are no table's rows), so nothing registers it for a
- * re-read. A refused or failed read is zero, matching the anti-enumeration 404
- * of the comments list.
+ * The record's comment count. It starts from the number the server drew and
+ * reads nothing at mount. It is a figure of the page's write state
+ * (`runtime/page-write-state.ts`): a comment written in a thread of the same
+ * record, once answered, or someone else's change to that thread heard on the
+ * page's connection, reads it again through the write runtime, in the batched
+ * read the page's figures share. The figure is the server's published total,
+ * never moved in the browser; a refused read is zero (the 404 of a record
+ * hidden from the reader). Where the server drew no number (a static build),
+ * it is read at mount.
  */
-function useCommentCount(tableName: string | undefined, recordId: string | undefined): number {
-  const [count, setCount] = useState(0)
+function useCommentCount(props: CommentCountIslandProps): number {
+  const { tableName, recordId } = props
+  const [count, setCount] = useState(props.count ?? 0)
+  const drawn = props.count !== undefined
   useEffect(() => {
     if (!tableName || !recordId) return undefined
     const state = { live: true }
-    void fetchCoalesced(`/api/tables/${tableName}/records/${recordId}/comments?limit=1&offset=0`)
-      .then(async (response) =>
-        response.ok ? ((await response.json()) as CommentsListResponse) : undefined
-      )
-      .catch(() => undefined)
-      .then((data) => {
-        if (state.live) setCount(data?.pagination?.total ?? data?.comments?.length ?? 0)
-      })
+    const address = `/api/tables/${tableName}/records/${encodeURIComponent(recordId)}/comments/count`
+    const take = async (response: Response): Promise<void> => {
+      const body = response.ok ? ((await response.json()) as { readonly count?: unknown }) : {}
+      if (state.live) setCount(typeof body.count === 'number' ? body.count : 0)
+    }
+    const figure: DerivedRead = {
+      reads: [],
+      thread: { table: tableName, recordId },
+      batches: true,
+      refresh: (read) => read(address).then(take, () => undefined),
+    }
+    derivedReads.add(figure)
+    // The read stops with the island: a record left before its count came asks for nothing more.
+    const stop = new AbortController()
+    // A static build drew no number: it is read once, in the page's batched read.
+    if (!drawn) {
+      void import('../runtime/batched-read')
+        .then(() => pageReads.batched?.(address, stop.signal))
+        .then((response) => (response === undefined ? undefined : take(response)))
+        .catch(() => undefined)
+    }
     return () => {
       state.live = false
+      stop.abort()
+      derivedReads.delete(figure)
     }
-  }, [tableName, recordId])
+  }, [tableName, recordId, drawn])
   return count
 }
 
-function resolveCountLabel(
-  count: number,
-  format: string,
-  emptyText: string,
-  emptyTextWasCustomized: boolean
-): string {
-  if (count === 0 && emptyTextWasCustomized) return emptyText
-  if (count === 0 && format === '{count} comments') return emptyText
-  return format.replace('{count}', String(count))
-}
-
-export default function CommentCountIsland({
-  tableName,
-  recordId,
-  format,
-  emptyText,
-  emptyTextWasCustomized,
-  'data-testid': testId,
-}: CommentCountIslandProps): ReactElement {
-  const count = useCommentCount(tableName, recordId)
-  const label = resolveCountLabel(count, format, emptyText, emptyTextWasCustomized)
+export default function CommentCountIsland(props: CommentCountIslandProps): ReactElement {
+  const { tableName, recordId, format, 'data-testid': testId } = props
+  const count = useCommentCount(props)
+  const label = commentCountLabel(count, props)
 
   return (
     // UNNAMED on purpose: `createRoot(host)` renders this INSIDE the SSR
@@ -112,7 +106,7 @@ export default function CommentCountIsland({
     <span
       data-component="comment-count"
       data-component-type="comment-count"
-      data-comment-count-format={format}
+      data-comment-count-format={typeof format === 'string' ? format : undefined}
       data-comment-count-table={tableName}
       data-comment-count-record-id={recordId}
       data-testid={testId}

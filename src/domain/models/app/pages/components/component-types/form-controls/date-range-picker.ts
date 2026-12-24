@@ -49,6 +49,7 @@ import { SharedFilterRangePublisherSchema } from '../../data-source-publishers'
 import { coreFields } from '../modules/core'
 import { i18nFields } from '../modules/i18n'
 import { visibilityFields } from '../modules/visibility'
+import { WeekStartsOnSchema } from './day-calendar'
 
 export const DateRangePickerTypeLiteral = Schema.Literal('date-range-picker')
 
@@ -183,6 +184,8 @@ export const dateRangePickerFields = {
       examples: [['today', 'last-7-days', 'this-month', 'last-month']],
     })
   ),
+  /** The first column of both calendars; the page language decides without it. */
+  weekStartsOn: Schema.optional(WeekStartsOnSchema),
   /**
    * Narrow the data components on a channel to the picked period: two
    * conditions on one date field (`{ bindTo, field }`, both ends included), or

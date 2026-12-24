@@ -25,14 +25,15 @@ export const resolveToastDismissName = (lang: string, languages: Languages | und
   resolveInterpreterString(TOAST_DISMISS_KEY, lang, languages)
 
 /**
- * The words a page says about its own writes (`write.*`), in the page language,
- * those that differ from the English the browser falls back on. Empty on an
- * English page with no override, so its markup is unchanged.
+ * The words a page says about its own writes (`write.*`, and `forms.busy` after
+ * a write the server was too busy to take), in the page language, those that
+ * differ from the English the browser falls back on. Empty on an English page
+ * with no override, so its markup is unchanged.
  */
 const writeWordsOf = (lang: string, languages: Languages | undefined): Record<string, string> => {
-  const differing = Object.keys(WRITE_UI_STRINGS)
+  const differing = [...Object.keys(WRITE_UI_STRINGS), 'forms.busy']
     .map((key) => [key, resolveInterpreterString(key, lang, languages)] as const)
-    .filter(([key, word]) => word !== WRITE_UI_STRINGS[key]?.['en'])
+    .filter(([key, word]) => word !== resolveInterpreterString(key, 'en', undefined))
   return differing.length === 0
     ? {}
     : { 'data-write-words': JSON.stringify(Object.fromEntries(differing)) }
@@ -68,6 +69,20 @@ const toastVariantClasses = (design: Design, style: ComponentStyle): Record<stri
  *    variant's toasts, with that variant's classes added. A renderer uses the
  *    variant's entry when there is one, else the general one.
  */
+/**
+ * The classes of the parts a raised toast draws (`icon`, `title`,
+ * `description`), each only when the design styles it.
+ */
+const toastPartClasses = (
+  parts: Readonly<Partial<Record<string, string>>>
+): Record<string, string> =>
+  Object.fromEntries(
+    (['icon', 'title', 'description'] as const).flatMap((part) => {
+      const classes = parts[part] ?? ''
+      return classes === '' ? [] : [[`data-toast-class-${part}`, classes] as const]
+    })
+  )
+
 export function pageToastAttributes(
   design: Design | undefined,
   lang: string,
@@ -84,10 +99,11 @@ export function pageToastAttributes(
     'toast'
   ]
   if (design === undefined || style === undefined) return label
-  const { root } = resolveComponentStyle(design, 'toast')
+  const { root, parts } = resolveComponentStyle(design, 'toast')
   return {
     ...label,
     ...(root === '' ? {} : { 'data-toast-class': root }),
     ...toastVariantClasses(design, style),
+    ...toastPartClasses(parts),
   }
 }

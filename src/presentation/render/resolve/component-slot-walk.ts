@@ -201,9 +201,11 @@ export function componentEntryLists(
  * `specimen` draws (`component`, a single component like `card.action`).
  *
  * These are NOT slots: a card template is filled per card by the island, with
- * the card's own record, so the passes that fill `$record.*` or expand a
- * reference must leave it alone. They are walked only by the passes that judge
- * who READS the page (the prune passes in `visibility-filter.ts`), because the
+ * the card's own record, so the passes that fill `$record.*` must leave it
+ * alone. They are walked by the reference expansion (a template placed in a
+ * card is expanded, its `$record.*` tokens left for each card) and by the
+ * passes that judge who READS the page (the prune passes in
+ * `visibility-filter.ts`), because the
  * island serialises its template into the HTML for every reader: a gate a card
  * template kept unjudged ships its text to everyone. Only `visibility.record`
  * stays for the island, judged per card.

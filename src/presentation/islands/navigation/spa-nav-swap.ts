@@ -46,7 +46,8 @@ export interface SwapIslands {
   readonly unmountIslandsWithin: (root: ParentNode) => void
   readonly staleInactivePageQueries: () => void
   readonly preloadIslandsWithin: (root: ParentNode) => Promise<void>
-  readonly mountIslandsWithin: (root: ParentNode) => void
+  /** `arrived`, when given, says which of the hosts found are mounted. */
+  readonly mountIslandsWithin: (root: ParentNode, arrived?: (host: HTMLElement) => boolean) => void
 }
 
 /**
@@ -85,8 +86,14 @@ export type SpaSwapOutcome =
  * The incoming region element of an `app`-scope partial, parsed BEFORE the
  * outgoing surface is torn down — so a partial that does not hold the region
  * falls back to a full navigation with the current surface still intact.
+ * It carries when it was asked for (`asked`), before any island reads its
+ * data block: a write answered since keeps the block from seeding
+ * (`seed-page-data.ts`).
  */
-function parseIncomingRegion(html: string, regionId: string): HTMLElement | undefined {
+function parseIncomingRegion(
+  { html, asked }: PartialAnswer,
+  regionId: string
+): HTMLElement | undefined {
   const template = document.createElement('template')
   // SECURITY: the partial is server-rendered through the same trusted page
   // pipeline as the full document — not user input. A `<template>` parses it
@@ -98,7 +105,9 @@ function parseIncomingRegion(html: string, regionId: string): HTMLElement | unde
   // runs JavaScript, so the fallback has no reader: drop it.
   template.content.querySelectorAll('noscript').forEach((fallback) => fallback.remove())
   const incoming = template.content.getElementById(regionId)
-  return incoming instanceof HTMLElement ? incoming : undefined
+  if (!(incoming instanceof HTMLElement)) return undefined
+  incoming.dataset.asked = `${asked}`
+  return incoming
 }
 
 /**
@@ -221,8 +230,7 @@ export async function swapFetched(
   if (signal?.aborted) return { swapped: false, fallbackUrl: url }
 
   const { answer } = fetched
-  const incoming =
-    region.scope === 'app' ? parseIncomingRegion(answer.html, region.regionId) : undefined
+  const incoming = region.scope === 'app' ? parseIncomingRegion(answer, region.regionId) : undefined
   if (region.scope === 'app' && incoming === undefined) {
     return { swapped: false, fallbackUrl: answer.url }
   }

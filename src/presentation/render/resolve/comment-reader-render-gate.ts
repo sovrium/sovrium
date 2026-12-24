@@ -23,6 +23,7 @@
 import { servesNoAuthVisitor } from '@/domain/models/app/auth/anonymous-grant-service'
 import { GUEST_USER_ID } from '@/domain/models/app/auth/guest-session'
 import { SIGNED_OUT_VISITOR_ROLE } from '@/domain/models/app/auth/permission-evaluation'
+import { appLabelOf } from '@/domain/models/app/pages/app-vars'
 import {
   callerReaderFromSession,
   effectiveRolesOnTable,
@@ -88,6 +89,26 @@ export const stampedCanComment = (
   return typeof stamp?.canComment === 'boolean' ? stamp.canComment : undefined
 }
 
+/** Whether the reader is drawn the guest form, as the page pass stamped it; `false` unstamped. */
+export const stampedGuestForm = (props: Readonly<Record<string, unknown>> | undefined): boolean =>
+  (props?.[COMMENT_RIGHTS_KEY] as { readonly guestForm?: unknown } | undefined)?.guestForm === true
+
+/** Where « Sign in to comment » leads, as the page pass stamped it; `undefined` unstamped. */
+export const stampedSignInHref = (
+  props: Readonly<Record<string, unknown>> | undefined
+): string | undefined => {
+  const stamp = props?.[COMMENT_RIGHTS_KEY] as { readonly signInHref?: unknown } | undefined
+  return typeof stamp?.signInHref === 'string' ? stamp.signInHref : undefined
+}
+
+/** The app's name a comment it wrote is signed with, as the page pass stamped it; `undefined` unstamped. */
+export const stampedAppName = (
+  props: Readonly<Record<string, unknown>> | undefined
+): string | undefined => {
+  const stamp = props?.[COMMENT_RIGHTS_KEY] as { readonly appName?: unknown } | undefined
+  return typeof stamp?.appName === 'string' ? stamp.appName : undefined
+}
+
 /**
  * The reader a page's data reader judges by: her session as it stands, or —
  * where the session the page will overlay with her assignment roles is not
@@ -97,6 +118,24 @@ export type CommentReader = SessionInfo | undefined | (() => Promise<SessionInfo
 
 const readerOf = async (reader: CommentReader): Promise<SessionInfo | undefined> =>
   typeof reader === 'function' ? reader() : reader
+
+type Summaries = Awaited<ReturnType<NonNullable<DataSourceDb['readCommentSummaries']>>>
+
+/** Each summary with the app's comments named after the app, as its thread signs them. */
+const signedByTheApp = (summaries: Summaries, app: App, canComment?: boolean): Summaries => {
+  const appName = appLabelOf(app)
+  return new Map(
+    [...summaries].map(([id, facts]) => [
+      id,
+      {
+        ...facts,
+        lastRepliers: facts.lastRepliers.map((name) => name ?? appName),
+        appName,
+        ...(canComment === undefined ? {} : { canComment }),
+      },
+    ])
+  )
+}
 
 /**
  * The page's data reader with the reply summaries of a table kept out for a
@@ -114,15 +153,12 @@ export const withCommentReadersApplied = (
   if (read === undefined) return db
   return {
     ...db,
-    readCommentSummaries: async (table, recordIds) => {
+    readCommentSummaries: async (table, recordIds, what) => {
       const declared = app.tables?.find((candidate) => candidate.name === table.name)
-      if (declared === undefined) return read(table, recordIds)
+      if (declared === undefined) return signedByTheApp(await read(table, recordIds, what), app)
       const rights = commentRightsOf(declared, app, await readerOf(reader))
       if (!rights.canReadComments) return new Map()
-      const summaries = await read(table, recordIds)
-      return new Map(
-        [...summaries].map(([id, facts]) => [id, { ...facts, canComment: rights.canComment }])
-      )
+      return signedByTheApp(await read(table, recordIds, what), app, rights.canComment)
     },
   }
 }

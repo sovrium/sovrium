@@ -156,6 +156,7 @@ export function CategoryBarChart(args: CategoryChartProps): ReactElement {
       tooltip={callout}
       accessibleName={args.accessibleName ?? 'Bar chart'}
       timeScale={xAxis?.scale === 'time'}
+      dataLabels={fields.dataLabels}
     />
   )
 }

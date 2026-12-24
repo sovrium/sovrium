@@ -33,6 +33,7 @@ import { useCallback, useMemo, useState, type ReactElement } from 'react'
 import { toSafeRedirectPath } from '@/domain/kernel/url/redirect-safety'
 import { consoleHref } from '@/presentation/islands/runtime/mount-base-path'
 import { requestSpaNavigation } from '../navigation/spa-nav-request'
+import { CommandClassesContext, NO_COMMAND_CLASSES } from '../parts/command-classes-context'
 import { Command, CommandDialog, CommandInput, CommandList } from '../parts/command-primitives'
 import {
   pageMatches,
@@ -69,6 +70,8 @@ interface CommandIslandProps {
   readonly pages?: readonly PalettePage[]
   /** SEARCH mode: the Pages and Quick actions groups' words, in the page language. */
   readonly strings?: Readonly<Record<string, string>>
+  /** The slots `design.components.command` styles, merged with the recipe server-side. */
+  readonly classes?: typeof NO_COMMAND_CLASSES
 }
 
 /** A search palette declaring no groups draws none above its results. */
@@ -218,7 +221,7 @@ export default function CommandIsland(host: CommandIslandProps): ReactElement {
   )
 
   return (
-    <>
+    <CommandClassesContext.Provider value={host.classes ?? NO_COMMAND_CLASSES}>
       <CommandDialog
         open={isOpen}
         onOpenChange={setIsOpen}
@@ -242,6 +245,6 @@ export default function CommandIsland(host: CommandIslandProps): ReactElement {
           onOpenChange={closeCreate}
         />
       )}
-    </>
+    </CommandClassesContext.Provider>
   )
 }

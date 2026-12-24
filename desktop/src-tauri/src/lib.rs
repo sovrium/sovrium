@@ -21,7 +21,15 @@
 //! | [`bundle_import`] | A `bundle=` link: the engine's inspection, then one consent dialog |
 //! | [`nav_guard`]    | Where the window may go, and where everything else goes instead   |
 //! | [`windows`]      | The two windows, and why the settings one is separate             |
+//! | [`app_windows`]  | App windows, the Welcome window, opening an app from the panel    |
+//! | [`local_models`] | Downloading a proposed local model through the person's Ollama    |
+//! | [`own_runtime`]  | Sovrium's own signed model runtime, downloaded on first use       |
+//! | [`words`]        | A native refusal as one sentence, in French or English            |
 //! | [`commands`]     | The whole IPC surface, in one readable list                       |
+//! | [`computer`]     | The engine-to-desktop channel's protocol (ADR-115 D4), pure       |
+//! | [`computer_host`] | What the shell does on that channel: notify, the per-app switch  |
+//! | [`folder_grants`] | The person's folder grants: refusals, the file `open` names       |
+//! | [`notifications`] | Showing one: permission, delivery, the click (UserNotifications) |
 //! | [`updater`]      | Checking for a new shell, and the bounds on that request          |
 //! | [`smoke`]        | The headless self-test CI runs against a built bundle             |
 //!
@@ -35,17 +43,54 @@
 //!   transmit one, and ships no model. The connection is between the user's AI
 //!   client and the user's own machine.
 
+pub mod app_pane;
+pub mod app_secrets;
+pub mod app_windows;
+pub mod apps;
+pub mod apps_menu;
+pub mod builder;
+pub mod builder_channel;
+pub mod builders;
 pub mod bundle_import;
 pub mod claude_desktop;
+pub mod clipboard;
 pub mod commands;
+pub mod computer;
+pub mod computer_host;
 pub mod deeplink;
+pub mod desktop_session;
+pub mod engine_stdin;
+pub mod folder_grants;
+pub mod keys;
+pub mod local_models;
+pub mod machine;
 pub mod nav_guard;
+pub mod notifications;
+pub mod own_runtime;
+pub mod own_runtime_catalogue;
+pub mod own_runtime_fetch;
+pub mod own_runtime_install;
+pub mod own_runtime_process;
+#[cfg(all(test, unix))]
+mod own_runtime_tests;
+#[cfg(test)]
+mod permissions_tests;
+pub mod quarantine;
+pub mod quick_actions;
+pub mod quick_actions_host;
+#[cfg(feature = "scripted-ui")]
+pub mod scripted_ui;
 pub mod settings;
 pub mod sidecar;
 pub mod smoke;
+pub mod start_doors;
 pub mod tray;
 pub mod updater;
 pub mod windows;
+#[cfg(all(test, not(windows)))]
+mod windows_tests;
+pub mod wire;
+pub mod words;
 
 use std::sync::{Arc, Mutex};
 
@@ -58,6 +103,10 @@ use tauri::{Manager, RunEvent, WindowEvent};
 /// the shim is what lets the lib keep the crate's own name.
 pub fn run() {
     #[allow(unused_mut)]
+    // `main`'s supervisor: managed on its own for the callers written for one
+    // window, and the first entry of the per-window registry.
+    let main_supervisor: sidecar::SharedSupervisor =
+        Arc::new(Mutex::new(sidecar::Supervisor::default()));
     let mut builder = tauri::Builder::default();
 
     // FIRST, and this ordering is the one thing in this file that is not
@@ -92,6 +141,15 @@ pub fn run() {
                 deeplink::handle(app, link);
             }
         }));
+        // The person's one global shortcut for a manual automation of the open
+        // app (quick_actions_host.rs). Rust only: no JS package and no
+        // capability, so no page can register or listen to a shortcut. It
+        // registers nothing by itself; `sync_shortcut` does, per app.
+        builder = builder.plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(quick_actions_host::on_shortcut)
+                .build(),
+        );
     }
 
     builder
@@ -149,11 +207,25 @@ pub fn run() {
         // today and the tray's "Check for updates" item is disabled, so the
         // path is unreachable either way.
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .manage::<sidecar::SharedSupervisor>(Arc::new(Mutex::new(sidecar::Supervisor::default())))
-        .manage(nav_guard::LoopbackPort::default())
+        .manage::<sidecar::SharedSupervisor>(main_supervisor.clone())
+        .manage(sidecar::WindowSupervisors::with_main(main_supervisor))
         .manage(updater::Available::default())
         .manage(commands::PendingClientWrite::default())
         .manage(bundle_import::PendingBundle::default())
+        .manage(computer_host::SharedNotifyLimits::default())
+        .manage(computer_host::SharedSession::default())
+        .manage(computer_host::SharedFolderNames::default())
+        .manage(quick_actions_host::RegisteredShortcut::default())
+        .manage(quick_actions_host::InFlight::default())
+        .manage(builders::Builders::default())
+        .manage(builders::AppFaces::default())
+        .manage(app_pane::Panes::default())
+        .manage(app_windows::WelcomeWindow::default())
+        .manage(local_models::Pulls::default())
+        .manage(own_runtime::OwnRuntime::default())
+        .manage(start_doors::StartRuns::default())
+        .manage(start_doors::PickedFiles::default())
+        .manage(start_doors::PendingLink::default())
         .invoke_handler(tauri::generate_handler![
             commands::shell_snapshot,
             commands::shell_logs,
@@ -181,6 +253,53 @@ pub fn run() {
             commands::undo_restore,
             commands::reset_to_template,
             commands::validate_config,
+            commands::computer_access_read,
+            commands::set_computer_access,
+            commands::computer_folders_read,
+            commands::computer_folder_grant,
+            commands::computer_folder_revoke,
+            commands::quick_actions_read,
+            commands::set_quick_actions_tray,
+            commands::set_quick_actions_shortcut,
+            builders::builder_send,
+            builders::builder_stop,
+            builders::builder_finish,
+            builders::builder_consent,
+            builders::builder_decline,
+            builders::builder_undo,
+            builders::builder_restore,
+            builders::builder_read,
+            builders::builder_rename,
+            builders::ai_choice_read,
+            builders::ai_choice_write,
+            builders::ai_key_forget,
+            builders::ui_locale_write,
+            app_pane::app_pane_show,
+            app_pane::app_pane_layout,
+            app_pane::app_pane_sign_in_retry,
+            machine::machine_facts,
+            machine::local_model_check,
+            machine::open_external,
+            apps_menu::apps_list,
+            apps_menu::reveal_app_folder,
+            apps_menu::apps_remove,
+            app_windows::open_welcome_window,
+            app_windows::apps_open_existing,
+            app_windows::apps_open,
+            app_windows::app_create,
+            local_models::local_model_pull,
+            local_models::local_model_cancel,
+            own_runtime::own_runtime_status,
+            own_runtime::own_model_install,
+            own_runtime::own_model_cancel,
+            start_doors::start_tools_list,
+            start_doors::start_ready_list,
+            start_doors::start_tool_file,
+            start_doors::start_cancel,
+            start_doors::start_link_pending,
+            app_secrets::app_secrets_list,
+            app_secrets::app_secret_write,
+            app_secrets::app_secret_remove,
         ])
         .setup(setup)
         .on_window_event(|window, event| {
@@ -193,7 +312,32 @@ pub fn run() {
                 if window.label() == "main" {
                     api.prevent_close();
                     let _ = window.hide();
+                } else {
+                    // The person closed an app window: its app is not
+                    // reopened tomorrow. A quit sends no `CloseRequested`, so
+                    // what is open at quit comes back.
+                    app_windows::window_closing(window.app_handle(), window.label());
                 }
+            }
+            // A panel-and-pane window keeps its two webviews side by side.
+            if let WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } = event {
+                app_pane::layout(window.app_handle(), window.label());
+            }
+            // A window that is gone stops its builder: a stop, so what is done
+            // is kept and listed the next time the app opens.
+            // An app window that is gone also stops its engine and forgets
+            // its pane; `main` lives as long as the process.
+            if let WindowEvent::Destroyed = event {
+                let app = window.app_handle().clone();
+                let label = window.label().to_string();
+                std::thread::spawn(move || {
+                    builders::stop_for_window(&app, &label);
+                    if app_windows::is_app_window(&label) {
+                        sidecar::stop_in(&app, &label);
+                        sidecar::forget_window(&app, &label);
+                    }
+                    app_pane::window_closed(&app, &label);
+                });
             }
         })
         .build(tauri::generate_context!())
@@ -210,7 +354,11 @@ pub fn run() {
             // stop is forwarded to this exiting process and starts nothing; it
             // cannot start beside an engine that still holds the port.
             if matches!(event, RunEvent::Exit) {
-                sidecar::stop(app);
+                builders::stop_all(app);
+                sidecar::stop_all(app);
+                // After the builders: nothing is left to ask it for a model,
+                // and once closed it is never started again.
+                own_runtime::stop_all(app);
             }
         });
 }
@@ -222,6 +370,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // platform and by build (`tauri://localhost`, `http://tauri.localhost`,
     // `http://localhost:1420`), and re-deriving it later is how the shell would
     // fail to find its way home on exactly one OS.
+    // holds-no-pane: no app is open yet, so no pane was made.
     if let Some(window) = app.get_webview_window("main") {
         if let Ok(url) = window.url() {
             app.manage(sidecar::ShellUrl(url));
@@ -243,6 +392,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             "SOVRIUM_DESKTOP_SMOKE is set; running the self-test in {:?}",
             config.dir
         );
+        // holds-no-pane: the self-test opens no app pane.
         if let Some(window) = app.get_webview_window("main") {
             let _ = window.hide();
         }
@@ -250,7 +400,15 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         return Ok(());
     }
 
+    // The `@desktop-bundle` test tier's driver: compiled only with the
+    // `scripted-ui` feature, which no shipped build enables (scripted_ui.rs).
+    #[cfg(feature = "scripted-ui")]
+    if let Some(config) = scripted_ui::config() {
+        scripted_ui::start(&handle, config);
+    }
+
     tray::init(&handle)?;
+    computer_host::listen_for_clicks(&handle);
 
     {
         use tauri_plugin_deep_link::DeepLinkExt;
@@ -293,10 +451,19 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         }
     }
 
+    // A scripted run is handed its launching link through its session folder,
+    // never through the operating system, whose handler may be another copy
+    // of the app.
+    #[cfg(feature = "scripted-ui")]
+    if let Some(link) = scripted_ui::scripted_open_link() {
+        deeplink::handle(&handle, link);
+    }
+
     // Reopen whatever was open last. A desktop app that forgets which project
     // it was running is a launcher, and the user would have to re-pick a folder
     // every morning.
-    if let Some(project) = settings::load(&handle).active_project {
+    let last = settings::load(&handle).active_project;
+    if let Some(project) = last.clone() {
         if project.config_path().exists() {
             let for_boot = handle.clone();
             std::thread::spawn(move || {
@@ -308,6 +475,18 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             log::info!("the last project's config file is gone; starting on the gallery");
         }
     }
+    // And every app that was open in a window of its own, each in its own
+    // window again: a person who works on two apps side by side finds both.
+    app_windows::reopen_at_launch(&handle, last.as_ref().map(|p| p.dir.as_path()));
+    // A model download running at quit resumes by itself, and every window
+    // draws its steps (DEC-1955 point 5).
+    local_models::resume_at_launch(&handle);
+    // A runtime that ends on its own is withdrawn and said (ADR-166 D5);
+    // set before anything can start one.
+    own_runtime::watch_exits(&handle);
+    // The own runtime, when it is the kept choice, starts in the background
+    // so it listens by the first message (ADR-166 D5).
+    own_runtime::warm_start(&handle);
 
     // Version parity, per ADR-036's "two runtimes to keep in step". A warning
     // in the log and a line in the settings window — never a block, because the

@@ -37,6 +37,7 @@ import {
   buildEnvLookup,
   resolveSecretInString,
 } from '@/application/use-cases/automations/resolve-env-vars'
+import { mediaTypeOf } from '@/domain/kernel/format/media-type'
 import { inboundEmailRelayResponseSchema } from '@/domain/models/api/automations/ingest/inbound-email'
 import { triggerOfType } from '@/domain/models/app/automations/trigger-entries-service'
 import { resolveInboundEmailBounds } from '@/domain/models/process-env/inbound-email'
@@ -62,7 +63,7 @@ import type { Context } from 'hono'
 type Automation = NonNullable<App['automations']>[number]
 
 /** A live email relay, its token checked. */
-interface OpenedRelay {
+export interface OpenedRelay {
   readonly automation: Automation
   readonly trigger: EmailTrigger
 }
@@ -70,7 +71,7 @@ interface OpenedRelay {
 const BEARER = 'Bearer '
 
 /** The automation behind `name` when it is an enabled email relay; else nothing. */
-const emailRelayOf = (app: App, name: string | undefined): OpenedRelay | undefined => {
+export const emailRelayOf = (app: App, name: string | undefined): OpenedRelay | undefined => {
   const automation = app.automations?.find((candidate) => candidate.name === name)
   if (automation === undefined || automation.enabled === false) return undefined
   const trigger = triggerOfType(automation, 'email')
@@ -78,7 +79,7 @@ const emailRelayOf = (app: App, name: string | undefined): OpenedRelay | undefin
 }
 
 /** Whether the request's bearer is the relay's token, compared in constant time. */
-const carriesToken = (c: Context, app: App, trigger: EmailTrigger): boolean => {
+export const carriesToken = (c: Context, app: App, trigger: EmailTrigger): boolean => {
   const expected = resolveSecretInString(
     trigger.source.token,
     buildEnvLookup(app.env, requestEnv(c))
@@ -99,14 +100,11 @@ const openRelay = (c: Context, app: App): OpenedRelay | Response => {
   return relayNotFound(c)
 }
 
-/** The media type of the request, without its parameters. */
-const mediaTypeOf = (c: Context): string =>
-  (c.req.header('content-type') ?? '').split(';')[0]?.trim().toLowerCase() ?? ''
-
 /** The body, read up to the operator's message bound; a `413` or `415` when it cannot be. */
 const readMessage = (c: Context) =>
   Effect.gen(function* () {
-    if (mediaTypeOf(c) !== 'message/rfc822') return relayUnsupportedMediaType(c)
+    if (mediaTypeOf(c.req.header('content-type')) !== 'message/rfc822')
+      return relayUnsupportedMediaType(c)
     const limit = resolveInboundEmailBounds(yield* ProcessEnv).messageBytes
     if (Number(c.req.header('content-length') ?? '0') > limit) return relayTooLarge(c)
     // effect-promise: total -- a body the client stopped sending is read as an empty message.

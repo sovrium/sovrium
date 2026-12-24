@@ -48,6 +48,8 @@ import {
   storedLayoutOf,
 } from '@/domain/models/app/tables/fields/field-types/advanced/sheet-layout-copy-service'
 import { cn } from '@/presentation/design/class-merge'
+import { SHEET_MENU, SHEET_TOOL_BUTTON } from '@/presentation/design/spreadsheet-default-classes'
+import { engineDrawnClassesProp } from '@/presentation/render/props/engine-drawn-classes'
 import { islandUiStrings } from './island-loading-label'
 import type { ComponentDispatchConfig, ComponentRenderer } from './component-dispatch-config'
 import type { SheetDocument } from '@/domain/models/app/tables/fields/field-types/advanced/sheet-field-document'
@@ -256,6 +258,12 @@ function fieldCeilings(config: ComponentDispatchConfig<'spreadsheet'>): {
   }
 }
 
+/** The tool buttons and the menus the sheet draws, each styled by its type's entry. */
+const SHEET_PRIMITIVES = {
+  button: { type: 'button', variant: 'ghost', recipe: SHEET_TOOL_BUTTON },
+  menu: { type: 'context-menu', recipe: SHEET_MENU },
+} as const
+
 /** The island's props: the served document, the record and field it belongs to, the field's ceilings. */
 function islandProps(
   config: ComponentDispatchConfig<'spreadsheet'>,
@@ -274,6 +282,7 @@ function islandProps(
         ([key]) => !SERVER_ONLY_KEYS.has(key)
       )
     ),
+    ...engineDrawnClassesProp(config.design, SHEET_PRIMITIVES),
   }
 }
 
@@ -293,6 +302,9 @@ export const spreadsheetComponent: ComponentRenderer<'spreadsheet'> = (config) =
       ) : (
         <div
           data-island="spreadsheet"
+          // The sheet keeps its record as it stands and saves as the reader types: the
+          // page's navigation never draws the page again around it (`spa-nav-regions.ts`).
+          data-holds-record=""
           data-island-props={JSON.stringify(islandProps(config, document))}
         >
           {servedFrame(first, words)}

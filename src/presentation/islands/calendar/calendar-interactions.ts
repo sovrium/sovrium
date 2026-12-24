@@ -6,7 +6,6 @@
  */
 
 import { cardPathClick, openCardDrawer } from '../runtime/card-click'
-import { renderToast } from '../runtime/toast'
 import {
   buildDropPatch,
   inclusiveDayEnd,
@@ -57,7 +56,7 @@ export const eventRecord = (id: string, snapshot: TableRecord | undefined): Tabl
 
 /**
  * FullCalendar's drop callback fires AFTER the event has visually moved.
- * We mirror the new position to the persisted record. If the PATCH fails
+ * We mirror the new position to the persisted record. If the write is refused
  * (network, validation, permission), `info.revert()` rolls the FullCalendar
  * state back so the UI matches the database again.
  */
@@ -93,11 +92,12 @@ export function buildEventDropHandler(args: {
             endDateField === undefined ? undefined : zoneOf?.(endDateField)
           )
     const patch = buildDropPatch({ dateField, endDateField, start, end })
-    void persistEventDrop({ tableName, recordId, patch }).then((result) => {
-      if (result.ok) return
-      info.revert()
-      if (result.refusal !== undefined) renderToast(result.refusal, 'error')
-    })
+    // The write says why it was refused; the calendar puts its own event back.
+    void persistEventDrop({ tableName, recordId, patch })
+      .catch(() => false)
+      .then((saved) => {
+        if (!saved) info.revert()
+      })
   }
 }
 

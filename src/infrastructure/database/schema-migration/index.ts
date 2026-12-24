@@ -44,12 +44,8 @@ export {
 export { splitSharedLinkTables } from './link-table-splits'
 
 // Type utilities
-export {
-  normalizeDataType,
-  doesColumnTypeMatch,
-  findDriftedFormulaColumns,
-  generateAlterColumnTypeStatement,
-} from './type-utils'
+export { normalizeDataType, doesColumnTypeMatch, findDriftedFormulaColumns } from './type-utils'
+export { generateAlterColumnTypeStatement } from './column-type-conversion'
 
 // Column detection
 export {

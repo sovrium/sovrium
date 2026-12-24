@@ -7,6 +7,7 @@
 
 import { Context, Data, type Effect } from 'effect'
 import type { McpInternalListQuery } from './mcp-internals-repository'
+import type { Table } from '@/domain/models/app/tables'
 
 /** Database error for the MCP tool-call audit trail. */
 export class McpAuditDatabaseError extends Data.TaggedError('McpAuditDatabaseError')<{
@@ -39,6 +40,27 @@ export interface McpToolCallAuditEntry {
    * integer ([internal ref] [internal ref]) — callers pass the raw measurement.
    */
   readonly latencyMs: number
+  /**
+   * The records the call named or answered, by their table's configured name:
+   * deleting one of them for good clears the call's input and output.
+   */
+  readonly records: ReadonlyArray<McpToolCallRecord>
+  /**
+   * The tables of `records`, when the row must be ordered against a delete for
+   * good of one of them: each listed record of these tables still present is
+   * held while the row is written, table by table then id by id, so a delete
+   * waits for the row and then clears it. The row keeps no input or output when
+   * a listed record is already gone, when its hold cannot be taken within a
+   * bound, or when the call named more records than the list keeps. Empty for
+   * a call that removed its own record, or failed.
+   */
+  readonly heldTables?: readonly Table[]
+}
+
+/** One record a tool call named or answered. */
+export interface McpToolCallRecord {
+  readonly tableName: string
+  readonly recordId: string
 }
 
 /**

@@ -38,6 +38,8 @@ interface NavChild {
   readonly badge?: NavBadge
   readonly target?: '_self' | '_blank' | '_parent' | '_top'
   readonly rel?: string
+  /** The page being read: the server marked it, and the link says so (`aria-current`). */
+  readonly current?: boolean
 }
 
 export interface NavItem {
@@ -48,6 +50,7 @@ export interface NavItem {
   readonly badge?: NavBadge
   readonly target?: '_self' | '_blank' | '_parent' | '_top'
   readonly rel?: string
+  readonly current?: boolean
   readonly children?: readonly NavChild[]
 }
 
@@ -68,6 +71,7 @@ function NavDropdownChild({
   return (
     <NavigationMenu.Link
       href={child.href ?? '#'}
+      active={child.current === true}
       target={child.target}
       rel={child.rel}
       aria-describedby={child.target === '_blank' ? 'sovrium-new-tab-notice' : undefined}

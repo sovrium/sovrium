@@ -12,7 +12,6 @@ import { FieldFormatError, FieldValidationError, ValidationContext } from '../mi
 import {
   validateEngineKeptColumns,
   validateReadonlyComputedFields,
-  validateRequiredFields,
   filterAllowedFields,
   validateFieldWritePermissions,
   validateFieldFormats,
@@ -26,6 +25,7 @@ import {
   validateMultiSelectSelectionLimits,
 } from './multi-select-rules'
 import { validateRelationshipLinkLimits } from './relationship-rules'
+import { validateRequiredFields } from './required-field-rules'
 import { validateReviewedAiValues } from './reviewed-ai-value-rules'
 import { validateSingleSelectOptions } from './single-select-rules'
 import type { FieldPermissionError, FieldStorageError } from '../middleware/validation'

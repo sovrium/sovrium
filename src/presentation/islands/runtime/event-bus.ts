@@ -39,6 +39,9 @@ export type SovriumEventName =
   | 'sovrium:fill'
   | 'sovrium:navigated'
   | 'sovrium:open-drawer'
+  | 'sovrium:opening-list'
+  | 'sovrium:opening-list-change'
+  | 'sovrium:opening-list-request'
   | 'sovrium:page-connection'
   | 'sovrium:refetch'
   | 'sovrium:row-event'
@@ -117,6 +120,46 @@ export interface OpenDrawerDetail {
 }
 
 /**
+ * Payload shape for `sovrium:opening-list`: the list a click on the row of
+ * `record` would hand drawer `id`, announced by a grid that opens that drawer
+ * and shows the record the address names (`?record=`), so a drawer opened from
+ * its address steps through it as if the row had been clicked. `rank` is the
+ * grid's place in the page: the first grid showing the record wins.
+ */
+export interface OpeningListDetail {
+  readonly id: string
+  readonly record: string
+  readonly siblings: readonly string[]
+  readonly offset?: number
+  readonly total?: number
+  readonly rank: number
+}
+
+/**
+ * Payload shape for `sovrium:opening-list-change`: a grid that opens drawer
+ * `id` drew other rows (someone's change reached it through the page's
+ * connection, or its own read), so a drawer walking the list it handed
+ * (`before`) walks `siblings` now. The rows are the ones the grid already
+ * holds: nothing is read for it.
+ */
+export interface OpeningListChangeDetail {
+  readonly id: string
+  readonly before: readonly string[]
+  readonly siblings: readonly string[]
+  readonly offset?: number
+  readonly total?: number
+}
+
+/**
+ * Payload shape for `sovrium:opening-list-request`: drawer `id` opened from
+ * its address on `record` and asks the grids that open it for their list.
+ */
+export interface OpeningListRequestDetail {
+  readonly id: string
+  readonly record: string
+}
+
+/**
  * Payload shape for `sovrium:fill`. Fired by an island whose row click or drop
  * hook resolves to a `fill` action (a list item, a board drop), with `value`
  * already resolved against that record. The always-loaded client runtime
@@ -171,6 +214,9 @@ export interface SovriumEventPayloads {
   readonly 'sovrium:fill': FillDetail
   readonly 'sovrium:navigated': NavigatedDetail
   readonly 'sovrium:open-drawer': OpenDrawerDetail
+  readonly 'sovrium:opening-list': OpeningListDetail
+  readonly 'sovrium:opening-list-change': OpeningListChangeDetail
+  readonly 'sovrium:opening-list-request': OpeningListRequestDetail
   /**
    * The page's app connection changed state; the state is on the root
    * element's `data-page-connection`. Raised by the inline connection script

@@ -9,7 +9,7 @@
  * Form-control SSR renderers — small focused helpers extracted from
  * `interactive-renderers.tsx` to keep that file under the 300-line cap.
  * Each renderer emits either a fully-functional native HTML control
- * (`renderTimePicker`, `renderNumberInput`) or an SSR placeholder paired
+ * (`renderNumberInput`) or an SSR placeholder paired
  * with an `data-island` marker for client-side hydration
  * (`renderFileUploadIsland`, `renderDatePickerIsland`,
  * `renderNumberInputIsland`).
@@ -17,15 +17,11 @@
 
 import { type ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { ClockGlyph, MinusGlyph, PlusGlyph } from '@/presentation/design/control-glyphs'
+import { MinusGlyph, PlusGlyph } from '@/presentation/design/control-glyphs'
 import {
   computeDateTriggerClasses,
   DATE_CONTROL_ROOT_CLASSES,
 } from '@/presentation/design/date-trigger-default-classes'
-import {
-  computeFieldClasses,
-  computeFieldLabelClasses,
-} from '@/presentation/design/field-default-classes'
 import {
   fileUploadDropzoneHint,
   computeFileUploadDropzoneClasses,
@@ -41,7 +37,6 @@ import {
   computeInputGroupLabelClasses,
   computeInputGroupRootClasses,
 } from '@/presentation/design/input-group-default-classes'
-import { resolveClasses } from '@/presentation/design/resolve-classes'
 import { StaticMarkup } from '@/presentation/design/static-markup'
 import { hostComponentType } from '@/presentation/render/registry/island-host-attributes'
 import type { ElementProps } from './html-element-renderer'
@@ -126,91 +121,6 @@ export function renderFileUploadIsland(config: RenderFileUploadIslandConfig): Re
   )
 }
 
-/**
- * Configuration for {@link renderTimePicker}.
- *
- * `props.id` carries through as the input's id (already wired via `elementProps`).
- * `label` is mirrored into both `aria-label` and a sibling `<label>` so
- * `getByLabel(label)` and `getByRole('textbox', { name: label })` both resolve.
- * `timeFormat` ('12h' | '24h'): when '12h' we emit a non-interactive AM/PM
- * indicator text alongside the input. The native HTML5 `<input type="time">`
- * always uses the browser's locale-based formatting internally, so the
- * indicator text is purely a visual cue for the schema-author intent — the
- * spec asserts the literal string "AM" or "PM" is somewhere on the page.
- */
-export interface RenderTimePickerConfig {
-  readonly props: ElementProps
-  readonly label?: string
-  readonly timeFormat?: string
-  readonly minTime?: string
-  readonly maxTime?: string
-  readonly stepSeconds?: number
-}
-
-export function renderTimePicker(config: RenderTimePickerConfig): ReactElement {
-  const { props, label, timeFormat, minTime, maxTime, stepSeconds } = config
-  const id = props.id as string | undefined
-  const authorClassName = props.className as string | undefined
-  const testId = props['data-testid'] as string | undefined
-  const ariaLabel = label ?? (props['aria-label'] as string | undefined)
-  const showAmPm = timeFormat === '12h'
-
-  // shadcn/ui `Field` around one `InputGroup`: the label sits ABOVE the group,
-  // and the group is the one bordered box holding the time input and a clock
-  // in an end addon. The author's className joins the field's through
-  // `resolveClasses`, so it wins any same-property conflict with the recipe.
-  return (
-    <div
-      className={resolveClasses(computeFieldClasses(), authorClassName)}
-      data-slot="field"
-      data-testid={testId}
-      data-component="time-picker"
-      data-component-type={props['data-component-type'] as string | undefined}
-    >
-      {label !== undefined && (
-        <label
-          htmlFor={id}
-          data-slot="field-label"
-          className={computeFieldLabelClasses()}
-        >
-          {label}
-        </label>
-      )}
-      <div
-        role="group"
-        data-slot="input-group"
-        className={computeInputGroupClasses()}
-      >
-        <input
-          id={id}
-          type="time"
-          aria-label={ariaLabel}
-          min={minTime}
-          max={maxTime}
-          step={stepSeconds}
-          data-slot="input-group-control"
-          className={`${computeInputGroupFieldClasses()} appearance-none [&::-webkit-calendar-picker-indicator]:hidden`}
-        />
-        <div
-          data-slot="input-group-addon"
-          data-align="inline-end"
-          className={computeInputGroupAddonClasses({ align: 'inline-end' })}
-        >
-          {showAmPm && (
-            <span
-              aria-hidden="true"
-              data-time-format="12h"
-            >
-              AM / PM
-            </span>
-          )}
-          <ClockGlyph />
-        </div>
-      </div>
-    </div>
-  )
-}
-
 // NOTE: there is no plain SSR `renderNumberInput`; the only call site uses
 // `renderNumberInputIsland`.
 
@@ -247,11 +157,7 @@ export function renderDatePickerIsland(config: RenderDatePickerIslandConfig): Re
   const className = props.className as string | undefined
   const testId = props['data-testid'] as string | undefined
   const depicted = openPopup !== undefined
-  const buttonLabel = label
-    ? placeholder
-      ? `${label} — ${placeholder}`
-      : label
-    : (placeholder ?? 'Pick a date')
+  const buttonLabel = placeholder ?? 'Pick a date' // the label names it, never shown in it
   // The id is the trigger's, never the host's: the island's trigger carries it too (RGAA 8.2).
   const trigger = (
     <button
@@ -264,6 +170,7 @@ export function renderDatePickerIsland(config: RenderDatePickerIslandConfig): Re
       // control this is the island's job; here it is the one attribute that
       // keeps the drawn trigger and the drawn panel telling the same story.
       aria-expanded={depicted ? 'true' : undefined}
+      aria-label={label ? `${label}, ${buttonLabel}` : undefined}
       className={depicted ? undefined : computeDateTriggerClasses()}
     >
       {buttonLabel}

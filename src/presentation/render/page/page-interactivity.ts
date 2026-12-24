@@ -14,8 +14,10 @@ import { extractComponentMetaFromSections } from '@/presentation/render/page/ext
 // this file keeps only interactive-runtime detection, which shares the same
 // reference-aware walker so a template-hosted action button also ships client.js.
 import { rowListChannel } from '@/presentation/render/resolve/channel-row-lists'
-import { componentFields } from '@/presentation/render/resolve/component-rewrite'
+import { componentFields, keyOf } from '@/presentation/render/resolve/component-rewrite'
 import { someComponentInTree } from '@/presentation/render/resolve/component-template-walker'
+import { LIST_WINDOW_DRAWN } from '@/presentation/render/resolve/list-window-read'
+import { ROWS_PENDING_ATTRIBUTE } from '@/presentation/render/resolve/system-rows-template-resolver'
 import type { Components } from '@/domain/models/app/components'
 import type { Page } from '@/domain/models/app/pages'
 
@@ -102,16 +104,24 @@ function componentDispatchesFill(record: Record<string, unknown>): boolean {
 /**
  * True for a component the vanilla runtime serves with no action of its own:
  * a session-bound text, a publishing control, an island handing it a `fill`,
- * or a list the server draws on a channel, redrawn when the channel changes.
+ * a list the server draws on a channel, redrawn when the channel changes, a
+ * section drawn loading, drawn again once the page has loaded, or a paged
+ * list whose window controls are followed in place.
  */
 function componentLeansOnRuntime(record: Record<string, unknown>): boolean {
   return (
     componentIsSessionBound(record) ||
     componentIsVanillaPublisher(record) ||
     componentDispatchesFill(record) ||
-    rowListChannel(record) !== undefined
+    rowListChannel(record) !== undefined ||
+    keyOf(record['props'], ROWS_PENDING_ATTRIBUTE) !== undefined ||
+    drawsWindowControls(keyOf(record['props'], LIST_WINDOW_DRAWN))
   )
 }
+
+/** True for a paged list's drawn window with controls, which the runtime follows in place. */
+const drawsWindowControls = (drawn: unknown): boolean =>
+  typeof keyOf(drawn, 'pages') === 'number' && (keyOf(drawn, 'pages') as number) > 1
 
 /** True if THIS component (ignoring children) is interactive. */
 function componentSelfIsInteractive(record: Record<string, unknown>): boolean {

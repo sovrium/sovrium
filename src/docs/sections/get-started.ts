@@ -6,6 +6,8 @@
  */
 
 import conceptsBody from '@/docs/get-started/concepts.md' with { type: 'file' }
+import desktopAppLinksBody from '@/docs/get-started/desktop-app-links.md' with { type: 'file' }
+import desktopAppSettingsBody from '@/docs/get-started/desktop-app-settings.md' with { type: 'file' }
 import desktopAppBody from '@/docs/get-started/desktop-app.md' with { type: 'file' }
 import installationBody from '@/docs/get-started/installation.md' with { type: 'file' }
 import introductionBody from '@/docs/get-started/introduction.md' with { type: 'file' }
@@ -14,6 +16,7 @@ import troubleshootingDesktopBody from '@/docs/get-started/troubleshooting-deskt
 import troubleshootingRuntimeBody from '@/docs/get-started/troubleshooting-runtime.md' with { type: 'file' }
 import troubleshootingBody from '@/docs/get-started/troubleshooting.md' with { type: 'file' }
 import { defineArticle, defineSection } from './define'
+import { getStartedDetailArticles } from './get-started-detail'
 
 /**
  * Get started — the section manifest.
@@ -61,16 +64,18 @@ export const section = defineSection({
         'macOS',
         'Linux',
         'Windows',
-        'PowerShell',
-        'install.ps1',
         'Homebrew',
-        'Scoop',
         'docker',
         'cloud',
-        'scalingo',
         'database',
         'PostgreSQL',
         'getting started',
+        'laptop',
+        'computer',
+        'Mac',
+        'PC',
+        'my machine',
+        'install it',
       ],
       order: 1010,
       sidebarLabel: 'Installation',
@@ -82,7 +87,7 @@ export const section = defineSection({
       slug: 'desktop-app',
       title: 'The Sovrium App',
       description:
-        'The desktop app: installing it, what the first run asks, where the project folder and its data live, what settings hold, and the one request it makes.',
+        'The desktop app: make an app by describing your business to an AI, on this computer or with your own account, and watch it change beside the chat.',
       keywords: [
         'sovrium',
         'desktop app',
@@ -92,12 +97,34 @@ export const section = defineSection({
         'Linux',
         'AppImage',
         'project folder',
-        'app settings',
-        'updates',
       ],
       order: 1015,
       sidebarLabel: 'The Sovrium App',
       body: desktopAppBody,
+      documents: [],
+      stories: [],
+    }),
+    defineArticle({
+      slug: 'desktop-app-settings',
+      title: 'The Sovrium App: Settings',
+      description:
+        "The desktop app's settings: the app's name, the AI it uses, the language, where the app lives, and updates.",
+      keywords: ['sovrium', 'desktop app', 'settings', 'app settings', 'language', 'updates'],
+      order: 1016,
+      sidebarLabel: 'Settings',
+      body: desktopAppSettingsBody,
+      documents: [],
+      stories: [],
+    }),
+    defineArticle({
+      slug: 'desktop-app-links',
+      title: 'The Sovrium App: Open From a Link',
+      description:
+        'Open a ready-made app, a published configuration or a starter app in the desktop app from one sovrium:// link, after the person agrees.',
+      keywords: ['sovrium', 'desktop app', 'link', 'sovrium://', 'template', 'bundle', 'open'],
+      order: 1017,
+      sidebarLabel: 'Open from a link',
+      body: desktopAppLinksBody,
       documents: [],
       stories: [],
     }),
@@ -154,7 +181,7 @@ export const section = defineSection({
       slug: 'troubleshooting',
       title: 'Troubleshooting: Startup & Config',
       description:
-        'Why Sovrium will not start: command not found, port in use, a stale lock, a bad DATABASE_URL, a failed validation, an unwritable data directory or bad config.',
+        'Why Sovrium will not start: command not found, port in use, a stale lock, a bad DATABASE_URL or an unwritable data directory.',
       keywords: [
         'sovrium',
         'troubleshooting',
@@ -167,12 +194,9 @@ export const section = defineSection({
         'port in use',
         'server already running',
         'DATABASE_URL',
-        'validation failed',
         'SOVRIUM_ENCRYPTION_KEY',
         'encryption key',
         'data directory',
-        'file not found',
-        'failed to parse',
       ],
       order: 1040,
       sidebarLabel: 'Troubleshooting: Startup',
@@ -184,7 +208,7 @@ export const section = defineSection({
       slug: 'troubleshooting-runtime',
       title: 'Troubleshooting: Auth, Email & MCP',
       description:
-        'Warnings once Sovrium runs: signing keys and credentials it cannot read, email or AI disabled while the config needs them, and MCP refusing a retired variable.',
+        'Warnings once Sovrium runs: signing keys and credentials it cannot read, and email or AI disabled while the config needs them.',
       keywords: [
         'sovrium',
         'troubleshooting',
@@ -197,10 +221,6 @@ export const section = defineSection({
         'email disabled',
         'AI disabled',
         'AI_PROVIDER not set',
-        'MCP_TOKEN_ADMIN',
-        'MCP_AUTH_STRATEGY',
-        'MCP static tokens removed',
-        'MCP_ENABLED requires app.auth',
       ],
       order: 1044,
       sidebarLabel: 'Troubleshooting: Runtime',
@@ -216,16 +236,13 @@ export const section = defineSection({
       slug: 'troubleshooting-desktop',
       title: 'Troubleshooting: the Sovrium App',
       description:
-        'The warnings an operating system shows on a fresh download, a window that opens on nothing, and the two places to look when a change does not appear.',
+        'A window that opens on nothing, a project that never starts, a change that does not appear, and an app whose two halves disagree about the version.',
       keywords: [
         'sovrium',
         'troubleshooting',
-        'Gatekeeper',
-        'developer cannot be verified',
-        'SmartScreen',
-        'AppImage',
-        'libfuse2',
         'WebKitGTK',
+        'What Sovrium said',
+        'change did not appear',
         'blank window',
         'open in browser',
         'version mismatch',
@@ -236,5 +253,6 @@ export const section = defineSection({
       documents: [],
       stories: [],
     }),
+    ...getStartedDetailArticles,
   ],
 })

@@ -63,6 +63,7 @@ export interface GenerateStaticOptions {
   readonly generateRobotsTxt?: boolean
   readonly bundleOptimization?: 'split' | 'none'
   readonly publicDir?: string // Directory containing static assets to copy
+  readonly sharedPublicDirs?: readonly string[] // Listed shared folders' public/, copied first
   /**
    * Also write the compiled CSS to the pre-compiled artifact path
    * (`SOVRIUM_CSS_FILE`, else `output.css` in the data directory) so a later
@@ -401,8 +402,7 @@ export const generateStatic = (
       services.fs,
       options.emitPrecompiledCss ?? true
     )
-    const assetFiles = yield* copyPublicAssets(options.publicDir, outputDir)
-
+    const assetFiles = yield* copyPublicAssets(options, outputDir)
     const generatedFiles = [...htmlFiles, cssFile, ...assetFiles] as readonly string[]
 
     // Step 6: Optimize HTML files

@@ -7,13 +7,7 @@
 
 import {
   AuthTriggerSchema,
-  AutomationCallTriggerSchema,
-  AutomationFailureTriggerSchema,
-  CommentTriggerFilterSchema,
-  CommentTriggerSchema,
-  CronTriggerSchema,
   EmailTriggerSchema,
-  FormTriggerSchema,
   ManualTriggerSchema,
   RecordTriggerSchema,
   WebhookTriggerSchema,
@@ -26,6 +20,9 @@ import triggerWebhookAuthBody from '@/domain/models/app/automations/trigger/webh
 import triggerWebhookCronBody from '@/domain/models/app/automations/trigger/webhook-cron-triggers.docs.md' with { type: 'file' }
 import triggerWebhookFunctionBody from '@/domain/models/app/automations/trigger/webhook-function-endpoints.docs.md' with { type: 'file' }
 import triggerWebhookTelemetryBody from '@/domain/models/app/automations/trigger/webhook-telemetry-triggers.docs.md' with { type: 'file' }
+import { isRegroupedAutomationArticle } from './automation-groups'
+import { triggerDetailArticles } from './automation-triggers-detail'
+import { folderTriggerArticles } from './automation-triggers-folder'
 import { defineArticle, defineSection } from './define'
 
 export const automationTriggers = defineSection({
@@ -38,7 +35,7 @@ export const automationTriggers = defineSection({
       slug: 'trigger-record-comment',
       title: 'Record & Comment Triggers',
       description:
-        'Fire an automation when data changes or when someone comments — watched tables and fields, change conditions, and comment moderation and mention filters.',
+        'Start an automation when a record of a table is created, changed, deleted or restored, with the fields to watch and the condition the record must meet.',
       keywords: [
         'sovrium',
         'record trigger',
@@ -56,12 +53,9 @@ export const automationTriggers = defineSection({
       order: 5100,
       sidebarLabel: 'Record & Comment',
       body: triggerRecordCommentBody,
-      documents: [RecordTriggerSchema, CommentTriggerSchema, CommentTriggerFilterSchema],
+      documents: [RecordTriggerSchema],
       stories: [
-        'US-AUTOMATIONS-TRIGGERS-COMMENT-EVENT-TOP-ROLE-READ-GATE',
-        'US-AUTOMATIONS-TRIGGERS-COMMENT-POSTED',
         'US-AUTOMATIONS-TRIGGERS-RECORD',
-        'US-AUTOMATIONS-TRIGGERS-RECORD-DATA-PERMISSIONS',
         'US-AUTOMATIONS-TRIGGERS-RECORD-CONDITION-FIELDS',
       ],
     }),
@@ -69,7 +63,7 @@ export const automationTriggers = defineSection({
       slug: 'trigger-webhook-cron',
       title: 'Webhook & Cron Triggers',
       description:
-        'Start an automation from an inbound HTTP request or a schedule: methods, deduplication, rate limits, answers, and cron expressions with timezones.',
+        "Start an automation when another system calls the app's webhook address: methods, deduplication, rate limits, and what the run reads of the request.",
       keywords: [
         'sovrium',
         'webhook trigger',
@@ -87,7 +81,7 @@ export const automationTriggers = defineSection({
       order: 5110,
       sidebarLabel: 'Webhook & Cron',
       body: triggerWebhookCronBody,
-      documents: [WebhookTriggerSchema, CronTriggerSchema],
+      documents: [WebhookTriggerSchema],
       stories: ['US-AUTOMATIONS-TRIGGERS-WEBHOOK'],
     }),
     defineArticle({
@@ -110,11 +104,7 @@ export const automationTriggers = defineSection({
       sidebarLabel: 'Webhook Authentication',
       body: triggerWebhookAuthBody,
       documents: [],
-      stories: [
-        'US-AUTOMATIONS-TRIGGERS-WEBHOOK-SIGNATURES',
-        'US-AUTOMATIONS-TRIGGERS-WEBHOOK-VERIFICATION',
-        'US-AUTOMATIONS-TRIGGERS-WEBHOOK-SESSION',
-      ],
+      stories: ['US-AUTOMATIONS-TRIGGERS-WEBHOOK-SESSION'],
     }),
     defineArticle({
       slug: 'trigger-webhook-function',
@@ -192,7 +182,7 @@ export const automationTriggers = defineSection({
       slug: 'trigger-auth-form',
       title: 'Auth & Form Triggers',
       description:
-        'Fire an automation from something a person did — the six authentication lifecycle events, and top-level form submissions referenced by name.',
+        'Start an automation on a sign-up, a sign-in, a sign-out, a password reset, a verified address or an accepted invitation.',
       keywords: [
         'sovrium',
         'auth trigger',
@@ -210,14 +200,14 @@ export const automationTriggers = defineSection({
       order: 5120,
       sidebarLabel: 'Auth & Form',
       body: triggerAuthFormBody,
-      documents: [AuthTriggerSchema, FormTriggerSchema],
-      stories: ['US-AUTOMATIONS-TRIGGERS-AUTH', 'US-AUTOMATIONS-TRIGGERS-FORM'],
+      documents: [AuthTriggerSchema],
+      stories: ['US-AUTOMATIONS-TRIGGERS-AUTH'],
     }),
     defineArticle({
       slug: 'trigger-manual-chained',
       title: 'Manual, Sub-Automation & Failure Triggers',
       description:
-        'The three triggers nothing external starts — an operator pressing a button, one automation calling another, and a workflow reacting to a failed run.',
+        'Run an automation on demand: from the chat, the MCP tool or its endpoint, with the input the caller gives and the role it needs.',
       keywords: [
         'sovrium',
         'manual trigger',
@@ -233,13 +223,10 @@ export const automationTriggers = defineSection({
       order: 5130,
       sidebarLabel: 'Manual & Chained',
       body: triggerManualChainedBody,
-      documents: [ManualTriggerSchema, AutomationCallTriggerSchema, AutomationFailureTriggerSchema],
-      stories: [
-        'US-AUTOMATIONS-TRIGGERS-AUTOMATION-CALL',
-        'US-AUTOMATIONS-TRIGGERS-AUTOMATION-FAILURE',
-        'US-AUTOMATIONS-TRIGGERS-MANUAL',
-        'US-SECURITY-AUTOMATION-ENTRY-POINT-GATES',
-      ],
+      documents: [ManualTriggerSchema],
+      stories: ['US-AUTOMATIONS-TRIGGERS-MANUAL', 'US-SECURITY-AUTOMATION-ENTRY-POINT-GATES'],
     }),
+    ...triggerDetailArticles.filter((article) => !isRegroupedAutomationArticle(article)),
+    ...folderTriggerArticles,
   ],
 })

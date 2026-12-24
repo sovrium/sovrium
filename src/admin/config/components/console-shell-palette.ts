@@ -153,6 +153,12 @@ export const consoleShellPalette: TemplateNodeEncoded = {
           visibility: { declares: 'decisions' },
         },
         {
+          label: '$t:admin.crumb.glossary',
+          description: '$t:admin.nav.group.instance',
+          icon: 'book-open',
+          href: '/glossary',
+        },
+        {
           label: '$t:admin.crumb.footprint',
           description: '$t:admin.nav.group.instance',
           icon: 'leaf',

@@ -18,6 +18,7 @@ import { RecordTranslationMemoryRepositoryLive } from './repositories/ai/record-
 import { ActivityRepositoryLive } from './repositories/analytics/activity-repository-live'
 import { AuthRepositoryLive } from './repositories/auth/auth-repository-live'
 import { UserDirectoryRepositoryLive } from './repositories/auth/user-directory-repository-live'
+import { CommentAttachmentRepositoryLive } from './repositories/comment-attachment-repository-live'
 import { CommentRepositoryLive } from './repositories/comment-repository-live'
 import { BatchRepositoryLive } from './repositories/tables/batch-repository-live'
 import { DataSourceRepositoryLive } from './repositories/tables/data-source-repository-live'
@@ -44,6 +45,8 @@ export const TableLive = Layer.mergeAll(
   TableRepositoryLive,
   BatchRepositoryLive,
   CommentRepositoryLive,
+  // The files of comments, read with their threads and deleted with them.
+  CommentAttachmentRepositoryLive,
   ActivityRepositoryLive,
   DataSourceRepositoryLive,
   AuthRepositoryLive,

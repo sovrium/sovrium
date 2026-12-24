@@ -17,14 +17,34 @@
  *    hand): only the FIRST record-bound drawer the page declares opens, in
  *    document order, never every one of them on an id that belongs to one.
  *
+ * The sheet's open tab is named `tab`, or — on a page whose `query` declares
+ * its own `tab` — `drawerTab`, the name the server marks the page with
+ * (`data-sheet-tab`), so the sheet never touches the page's own parameter.
+ *
  * The address is replaced, not pushed: opening a drawer is not a navigation,
  * and Back should leave the page rather than walk through every record read.
  * Built with `URLSearchParams`, so every other parameter survives untouched.
  */
 
+import { PAGE_OWNS_TAB_PARAM } from '@/presentation/design/sheet-tab-param'
+
 const RECORD_PARAM = 'record'
 const DRAWER_PARAM = 'drawer'
+/** The name a sheet's open tab takes, unless the server names another. */
 const TAB_PARAM = 'tab'
+
+/**
+ * The name the sheet's open tab takes on this page: the one the server marked
+ * the page with, where the page owns `tab`, else `tab`. Read at each write, so
+ * a page reached in place answers for itself. The mark is read off the
+ * document, so it is taken only as one of the two names the engine writes:
+ * markup can never make a sheet write or delete a parameter of its choosing.
+ */
+export const sheetTabParam = (): string =>
+  typeof document !== 'undefined' &&
+  document.querySelector('[data-sheet-tab]')?.getAttribute('data-sheet-tab') === PAGE_OWNS_TAB_PARAM
+    ? PAGE_OWNS_TAB_PARAM
+    : TAB_PARAM
 
 /** The `record` a sheet opened to create one carries: `?record=new`. */
 export const NEW_RECORD_ADDRESS = 'new'
@@ -48,7 +68,7 @@ function replaceQuery(params: URLSearchParams): void {
 export function writeDrawerAddress(drawerId: string, recordId: string): void {
   if (typeof window === 'undefined') return
   const params = new URLSearchParams(window.location.search)
-  if (params.get(RECORD_PARAM) !== recordId) params.delete(TAB_PARAM)
+  if (params.get(RECORD_PARAM) !== recordId) params.delete(sheetTabParam())
   params.set(RECORD_PARAM, recordId)
   params.set(DRAWER_PARAM, drawerId)
   replaceQuery(params)
@@ -61,18 +81,15 @@ export function writeDrawerAddress(drawerId: string, recordId: string): void {
  */
 export function writeDrawerTab(tab: string | undefined): void {
   if (typeof window === 'undefined') return
+  const tabParam = sheetTabParam()
   const entries = [...new URLSearchParams(window.location.search)].filter(
-    ([name]) => name !== TAB_PARAM
+    ([name]) => name !== tabParam
   )
   const at = entries.findIndex(([name]) => name === RECORD_PARAM)
   const withTab =
     tab === undefined || at === -1
       ? entries
-      : [
-          ...entries.slice(0, at + 1),
-          [TAB_PARAM, tab] as [string, string],
-          ...entries.slice(at + 1),
-        ]
+      : [...entries.slice(0, at + 1), [tabParam, tab] as [string, string], ...entries.slice(at + 1)]
   replaceQuery(new URLSearchParams(withTab))
 }
 
@@ -80,7 +97,7 @@ export function writeDrawerTab(tab: string | undefined): void {
 export const addressedTab = (): string | undefined =>
   typeof window === 'undefined'
     ? undefined
-    : (new URLSearchParams(window.location.search).get(TAB_PARAM) ?? undefined)
+    : (new URLSearchParams(window.location.search).get(sheetTabParam()) ?? undefined)
 
 /**
  * Take the drawer out of the address when it closes — only when the address
@@ -90,10 +107,11 @@ export function clearDrawerAddress(drawerId: string): void {
   if (typeof window === 'undefined') return
   const params = new URLSearchParams(window.location.search)
   if (params.get(DRAWER_PARAM) !== drawerId) return
+  const tabParam = sheetTabParam()
   replaceQuery(
     new URLSearchParams(
       [...params].filter(
-        ([name]) => name !== RECORD_PARAM && name !== DRAWER_PARAM && name !== TAB_PARAM
+        ([name]) => name !== RECORD_PARAM && name !== DRAWER_PARAM && name !== tabParam
       )
     )
   )

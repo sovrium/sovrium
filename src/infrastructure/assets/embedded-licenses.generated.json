@@ -12,15 +12,23 @@
     },
     {
       "name": "argparse",
-      "version": "3.0.4",
+      "version": "3.0.5",
       "license": "PSF-2.0",
       "source": "npm argparse — https://github.com/nodeca/argparse",
       "file": "licenses/PSF-2.0-argparse.txt",
       "text": "argparse — a JavaScript port of Python's argparse module, by the nodeca authors\n(https://github.com/nodeca/argparse), redistributed under the Python Software\nFoundation License Version 2, which requires this notice to be retained.\n\nSovrium's production dependency tree includes this package UNMODIFIED, through\nmarkdown-it. `sovrium licenses` prints the exact version this binary carries.\n\n\n-----------------------------------------------------------\nPYTHON SOFTWARE FOUNDATION LICENSE VERSION 2\n\n1. This LICENSE AGREEMENT is between the Python Software Foundation\n(\"PSF\"), and the Individual or Organization (\"Licensee\") accessing and\notherwise using this software (\"Python\") in source or binary form and\nits associated documentation.\n\n2. Subject to the terms and conditions of this License Agreement, PSF hereby\ngrants Licensee a nonexclusive, royalty-free, world-wide license to reproduce,\nanalyze, test, perform and/or display publicly, prepare derivative works,\ndistribute, and otherwise use Python alone or in any derivative version,\nprovided, however, that PSF's License Agreement and PSF's notice of copyright,\ni.e., \"Copyright (c) 2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010,\n2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019 Python Software Foundation;\nAll Rights Reserved\" are retained in Python alone or in any derivative version\nprepared by Licensee.\n\n3. In the event Licensee prepares a derivative work that is based on\nor incorporates Python or any part thereof, and wants to make\nthe derivative work available to others as provided herein, then\nLicensee hereby agrees to include in any such work a brief summary of\nthe changes made to Python.\n\n4. PSF is making Python available to Licensee on an \"AS IS\"\nbasis.  PSF MAKES NO REPRESENTATIONS OR WARRANTIES, EXPRESS OR\nIMPLIED.  BY WAY OF EXAMPLE, BUT NOT LIMITATION, PSF MAKES NO AND\nDISCLAIMS ANY REPRESENTATION OR WARRANTY OF MERCHANTABILITY OR FITNESS\nFOR ANY PARTICULAR PURPOSE OR THAT THE USE OF PYTHON WILL NOT\nINFRINGE ANY THIRD PARTY RIGHTS.\n\n5. PSF SHALL NOT BE LIABLE TO LICENSEE OR ANY OTHER USERS OF PYTHON\nFOR ANY INCIDENTAL, SPECIAL, OR CONSEQUENTIAL DAMAGES OR LOSS AS\nA RESULT OF MODIFYING, DISTRIBUTING, OR OTHERWISE USING PYTHON,\nOR ANY DERIVATIVE THEREOF, EVEN IF ADVISED OF THE POSSIBILITY THEREOF.\n\n6. This License Agreement will automatically terminate upon a material\nbreach of its terms and conditions.\n\n7. Nothing in this License Agreement shall be deemed to create any\nrelationship of agency, partnership, or joint venture between PSF and\nLicensee.  This License Agreement does not grant permission to use PSF\ntrademarks or trade name in a trademark sense to endorse or promote\nproducts or services of Licensee, or any third party.\n\n8. By copying, installing or otherwise using Python, Licensee\nagrees to be bound by the terms and conditions of this License\nAgreement.\n"
     },
     {
+      "name": "Brevo API description (library operation set)",
+      "version": null,
+      "license": "MIT",
+      "source": "https://api.brevo.com/v3/swagger_definition_v3.yml, whose info.license states MIT (verified 2026-12-18), from which src/library/generated/brevo.json.gz is derived",
+      "file": "licenses/MIT-brevo-api.txt",
+      "text": "Brevo API description (swagger_definition_v3.yml) — MIT, as the document states it.\n\nThe document's own info.license reads `name: MIT`, `url: http://opensource.org/licenses/MIT`\n(published at https://api.brevo.com/v3/swagger_definition_v3.yml, verified 2026-12-18).\nIt names no copyright holder; its publisher is Brevo (info.contact: Brevo Support,\ncontact@brevo.com). The MIT licence text follows, with that holder in place of a\ncopyright line the document does not give.\nThe Sovrium binary ships an operation set DERIVED from this description: the name, method,\npath, parameters and pagination of each endpoint, never the vendor's prose\n(src/library/generated/brevo.json.gz, read by `sovrium library`).\n\nMIT License\n\nCopyright (c) Brevo (no year or holder line stated in the document)\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n"
+    },
+    {
       "name": "bun",
-      "version": "1.4.5",
+      "version": "1.5.0",
       "license": "MIT",
       "source": "the Bun runtime the binary is compiled with — https://github.com/oven-sh/bun",
       "file": "licenses/MIT-bun-runtime.txt",
@@ -28,7 +36,7 @@
     },
     {
       "name": "es-toolkit",
-      "version": "1.53.2",
+      "version": "1.54.0",
       "license": "MIT",
       "source": "npm es-toolkit — https://github.com/toss/es-toolkit; MIT with a NOTICE (its compat layer derives from Lodash), both carried; reached through recharts",
       "file": "licenses/MIT-es-toolkit.txt",
@@ -46,7 +54,7 @@
       "name": "Inter (font)",
       "version": null,
       "license": "OFL-1.1",
-      "source": "Inter 4.001 (https://github.com/rsms/inter), variable, latin subset, self-hosted by the typeform template as public/fonts/inter-latin.woff2 with its OFL text beside it, embedded with the template files; Inter declares no Reserved Font Name",
+      "source": "Inter 4.001 (https://github.com/rsms/inter), variable, latin subset, self-hosted by the typeform-alternative template as public/fonts/inter-latin.woff2 with its OFL text beside it, embedded with the template files; Inter declares no Reserved Font Name",
       "file": "licenses/OFL-1.1-inter.txt",
       "text": "Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter) Inter-Italic[opsz,wght].ttf: Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)\n\nThis Font Software is licensed under the SIL Open Font License, Version 1.1.\nThis license is copied below, and is also available with a FAQ at:\nhttp://scripts.sil.org/OFL\n\n\n-----------------------------------------------------------\nSIL OPEN FONT LICENSE Version 1.1 - 26 February 2007\n-----------------------------------------------------------\n\nPREAMBLE\nThe goals of the Open Font License (OFL) are to stimulate worldwide\ndevelopment of collaborative font projects, to support the font creation\nefforts of academic and linguistic communities, and to provide a free and\nopen framework in which fonts may be shared and improved in partnership\nwith others.\n\nThe OFL allows the licensed fonts to be used, studied, modified and\nredistributed freely as long as they are not sold by themselves. The\nfonts, including any derivative works, can be bundled, embedded,\nredistributed and/or sold with any software provided that any reserved\nnames are not used by derivative works. The fonts and derivatives,\nhowever, cannot be released under any other type of license. The\nrequirement for fonts to remain under this license does not apply\nto any document created using the fonts or their derivatives.\n\nDEFINITIONS\n\"Font Software\" refers to the set of files released by the Copyright\nHolder(s) under this license and clearly marked as such. This may\ninclude source files, build scripts and documentation.\n\n\"Reserved Font Name\" refers to any names specified as such after the\ncopyright statement(s).\n\n\"Original Version\" refers to the collection of Font Software components as\ndistributed by the Copyright Holder(s).\n\n\"Modified Version\" refers to any derivative made by adding to, deleting,\nor substituting -- in part or in whole -- any of the components of the\nOriginal Version, by changing formats or by porting the Font Software to a\nnew environment.\n\n\"Author\" refers to any designer, engineer, programmer, technical\nwriter or other person who contributed to the Font Software.\n\nPERMISSION & CONDITIONS\nPermission is hereby granted, free of charge, to any person obtaining\na copy of the Font Software, to use, study, copy, merge, embed, modify,\nredistribute, and sell modified and unmodified copies of the Font\nSoftware, subject to the following conditions:\n\n1) Neither the Font Software nor any of its individual components,\nin Original or Modified Versions, may be sold by itself.\n\n2) Original or Modified Versions of the Font Software may be bundled,\nredistributed and/or sold with any software, provided that each copy\ncontains the above copyright notice and this license. These can be\nincluded either as stand-alone text files, human-readable headers or\nin the appropriate machine-readable metadata fields within text or\nbinary files as long as those fields can be easily viewed by the user.\n\n3) No Modified Version of the Font Software may use the Reserved Font\nName(s) unless explicit written permission is granted by the corresponding\nCopyright Holder. This restriction only applies to the primary font name as\npresented to the users.\n\n4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font\nSoftware shall not be used to promote, endorse or advertise any\nModified Version, except to acknowledge the contribution(s) of the\nCopyright Holder(s) and the Author(s) or with their explicit written\npermission.\n\n5) The Font Software, modified or unmodified, in part or in whole,\nmust be distributed entirely under this license, and must not be\ndistributed under any other license. The requirement for fonts to\nremain under this license does not apply to any document created\nusing the Font Software.\n\nTERMINATION\nThis license becomes null and void if any of the above conditions are\nnot met.\n\nDISCLAIMER\nTHE FONT SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT\nOF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE\nCOPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,\nINCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL\nDAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING\nFROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM\nOTHER DEALINGS IN THE FONT SOFTWARE.\n"
     },
@@ -59,12 +67,36 @@
       "text": "lightningcss — Copyright (c) the Lightning CSS authors (https://github.com/parcel-bundler/lightningcss).\n\nThe Sovrium binary bundles this package's JavaScript bindings (`node/*.js`) UNMODIFIED,\nas resolved by Sovrium's lockfile (through @tailwindcss/node); its platform-specific\nnative addons (`lightningcss-<platform>`) are installed beside it at build time. It is\nused under the Mozilla Public License 2.0, copied below and also available at\nhttps://mozilla.org/MPL/2.0/.\n\nSource Code Form (MPL-2.0 section 3.2(a)) of the Covered Software is available at:\n  - https://github.com/parcel-bundler/lightningcss (every released version is tagged)\n  - https://www.npmjs.com/package/lightningcss (the published packages)\n\n`sovrium licenses` prints the exact version this binary carries.\n\nMPL-2.0 is file-level copyleft: it covers these files only and does not extend to\nthe rest of Sovrium, which is licensed separately (see LICENSE.md).\n\n\n-----------------------------------------------------------\nMozilla Public License Version 2.0\n==================================\n\n1. Definitions\n--------------\n\n1.1. \"Contributor\"\nmeans each individual or legal entity that creates, contributes to\nthe creation of, or owns Covered Software.\n\n1.2. \"Contributor Version\"\nmeans the combination of the Contributions of others (if any) used\nby a Contributor and that particular Contributor's Contribution.\n\n1.3. \"Contribution\"\nmeans Covered Software of a particular Contributor.\n\n1.4. \"Covered Software\"\nmeans Source Code Form to which the initial Contributor has attached\nthe notice in Exhibit A, the Executable Form of such Source Code\nForm, and Modifications of such Source Code Form, in each case\nincluding portions thereof.\n\n1.5. \"Incompatible With Secondary Licenses\"\nmeans\n\n(a) that the initial Contributor has attached the notice described\nin Exhibit B to the Covered Software; or\n\n(b) that the Covered Software was made available under the terms of\nversion 1.1 or earlier of the License, but not also under the\nterms of a Secondary License.\n\n1.6. \"Executable Form\"\nmeans any form of the work other than Source Code Form.\n\n1.7. \"Larger Work\"\nmeans a work that combines Covered Software with other material, in\na separate file or files, that is not Covered Software.\n\n1.8. \"License\"\nmeans this document.\n\n1.9. \"Licensable\"\nmeans having the right to grant, to the maximum extent possible,\nwhether at the time of the initial grant or subsequently, any and\nall of the rights conveyed by this License.\n\n1.10. \"Modifications\"\nmeans any of the following:\n\n(a) any file in Source Code Form that results from an addition to,\ndeletion from, or modification of the contents of Covered\nSoftware; or\n\n(b) any new file in Source Code Form that contains any Covered\nSoftware.\n\n1.11. \"Patent Claims\" of a Contributor\nmeans any patent claim(s), including without limitation, method,\nprocess, and apparatus claims, in any patent Licensable by such\nContributor that would be infringed, but for the grant of the\nLicense, by the making, using, selling, offering for sale, having\nmade, import, or transfer of either its Contributions or its\nContributor Version.\n\n1.12. \"Secondary License\"\nmeans either the GNU General Public License, Version 2.0, the GNU\nLesser General Public License, Version 2.1, the GNU Affero General\nPublic License, Version 3.0, or any later versions of those\nlicenses.\n\n1.13. \"Source Code Form\"\nmeans the form of the work preferred for making modifications.\n\n1.14. \"You\" (or \"Your\")\nmeans an individual or a legal entity exercising rights under this\nLicense. For legal entities, \"You\" includes any entity that\ncontrols, is controlled by, or is under common control with You. For\npurposes of this definition, \"control\" means (a) the power, direct\nor indirect, to cause the direction or management of such entity,\nwhether by contract or otherwise, or (b) ownership of more than\nfifty percent (50%) of the outstanding shares or beneficial\nownership of such entity.\n\n2. License Grants and Conditions\n--------------------------------\n\n2.1. Grants\n\nEach Contributor hereby grants You a world-wide, royalty-free,\nnon-exclusive license:\n\n(a) under intellectual property rights (other than patent or trademark)\nLicensable by such Contributor to use, reproduce, make available,\nmodify, display, perform, distribute, and otherwise exploit its\nContributions, either on an unmodified basis, with Modifications, or\nas part of a Larger Work; and\n\n(b) under Patent Claims of such Contributor to make, use, sell, offer\nfor sale, have made, import, and otherwise transfer either its\nContributions or its Contributor Version.\n\n2.2. Effective Date\n\nThe licenses granted in Section 2.1 with respect to any Contribution\nbecome effective for each Contribution on the date the Contributor first\ndistributes such Contribution.\n\n2.3. Limitations on Grant Scope\n\nThe licenses granted in this Section 2 are the only rights granted under\nthis License. No additional rights or licenses will be implied from the\ndistribution or licensing of Covered Software under this License.\nNotwithstanding Section 2.1(b) above, no patent license is granted by a\nContributor:\n\n(a) for any code that a Contributor has removed from Covered Software;\nor\n\n(b) for infringements caused by: (i) Your and any other third party's\nmodifications of Covered Software, or (ii) the combination of its\nContributions with other software (except as part of its Contributor\nVersion); or\n\n(c) under Patent Claims infringed by Covered Software in the absence of\nits Contributions.\n\nThis License does not grant any rights in the trademarks, service marks,\nor logos of any Contributor (except as may be necessary to comply with\nthe notice requirements in Section 3.4).\n\n2.4. Subsequent Licenses\n\nNo Contributor makes additional grants as a result of Your choice to\ndistribute the Covered Software under a subsequent version of this\nLicense (see Section 10.2) or under the terms of a Secondary License (if\npermitted under the terms of Section 3.3).\n\n2.5. Representation\n\nEach Contributor represents that the Contributor believes its\nContributions are its original creation(s) or it has sufficient rights\nto grant the rights to its Contributions conveyed by this License.\n\n2.6. Fair Use\n\nThis License is not intended to limit any rights You have under\napplicable copyright doctrines of fair use, fair dealing, or other\nequivalents.\n\n2.7. Conditions\n\nSections 3.1, 3.2, 3.3, and 3.4 are conditions of the licenses granted\nin Section 2.1.\n\n3. Responsibilities\n-------------------\n\n3.1. Distribution of Source Form\n\nAll distribution of Covered Software in Source Code Form, including any\nModifications that You create or to which You contribute, must be under\nthe terms of this License. You must inform recipients that the Source\nCode Form of the Covered Software is governed by the terms of this\nLicense, and how they can obtain a copy of this License. You may not\nattempt to alter or restrict the recipients' rights in the Source Code\nForm.\n\n3.2. Distribution of Executable Form\n\nIf You distribute Covered Software in Executable Form then:\n\n(a) such Covered Software must also be made available in Source Code\nForm, as described in Section 3.1, and You must inform recipients of\nthe Executable Form how they can obtain a copy of such Source Code\nForm by reasonable means in a timely manner, at a charge no more\nthan the cost of distribution to the recipient; and\n\n(b) You may distribute such Executable Form under the terms of this\nLicense, or sublicense it under different terms, provided that the\nlicense for the Executable Form does not attempt to limit or alter\nthe recipients' rights in the Source Code Form under this License.\n\n3.3. Distribution of a Larger Work\n\nYou may create and distribute a Larger Work under terms of Your choice,\nprovided that You also comply with the requirements of this License for\nthe Covered Software. If the Larger Work is a combination of Covered\nSoftware with a work governed by one or more Secondary Licenses, and the\nCovered Software is not Incompatible With Secondary Licenses, this\nLicense permits You to additionally distribute such Covered Software\nunder the terms of such Secondary License(s), so that the recipient of\nthe Larger Work may, at their option, further distribute the Covered\nSoftware under the terms of either this License or such Secondary\nLicense(s).\n\n3.4. Notices\n\nYou may not remove or alter the substance of any license notices\n(including copyright notices, patent notices, disclaimers of warranty,\nor limitations of liability) contained within the Source Code Form of\nthe Covered Software, except that You may alter any license notices to\nthe extent required to remedy known factual inaccuracies.\n\n3.5. Application of Additional Terms\n\nYou may choose to offer, and to charge a fee for, warranty, support,\nindemnity or liability obligations to one or more recipients of Covered\nSoftware. However, You may do so only on Your own behalf, and not on\nbehalf of any Contributor. You must make it absolutely clear that any\nsuch warranty, support, indemnity, or liability obligation is offered by\nYou alone, and You hereby agree to indemnify every Contributor for any\nliability incurred by such Contributor as a result of warranty, support,\nindemnity or liability terms You offer. You may include additional\ndisclaimers of warranty and limitations of liability specific to any\njurisdiction.\n\n4. Inability to Comply Due to Statute or Regulation\n---------------------------------------------------\n\nIf it is impossible for You to comply with any of the terms of this\nLicense with respect to some or all of the Covered Software due to\nstatute, judicial order, or regulation then You must: (a) comply with\nthe terms of this License to the maximum extent possible; and (b)\ndescribe the limitations and the code they affect. Such description must\nbe placed in a text file included with all distributions of the Covered\nSoftware under this License. Except to the extent prohibited by statute\nor regulation, such description must be sufficiently detailed for a\nrecipient of ordinary skill to be able to understand it.\n\n5. Termination\n--------------\n\n5.1. The rights granted under this License will terminate automatically\nif You fail to comply with any of its terms. However, if You become\ncompliant, then the rights granted under this License from a particular\nContributor are reinstated (a) provisionally, unless and until such\nContributor explicitly and finally terminates Your grants, and (b) on an\nongoing basis, if such Contributor fails to notify You of the\nnon-compliance by some reasonable means prior to 60 days after You have\ncome back into compliance. Moreover, Your grants from a particular\nContributor are reinstated on an ongoing basis if such Contributor\nnotifies You of the non-compliance by some reasonable means, this is the\nfirst time You have received notice of non-compliance with this License\nfrom such Contributor, and You become compliant prior to 30 days after\nYour receipt of the notice.\n\n5.2. If You initiate litigation against any entity by asserting a patent\ninfringement claim (excluding declaratory judgment actions,\ncounter-claims, and cross-claims) alleging that a Contributor Version\ndirectly or indirectly infringes any patent, then the rights granted to\nYou by any and all Contributors for the Covered Software under Section\n2.1 of this License shall terminate.\n\n5.3. In the event of termination under Sections 5.1 or 5.2 above, all\nend user license agreements (excluding distributors and resellers) which\nhave been validly granted by You or Your distributors under this License\nprior to termination shall survive termination.\n\n************************************************************************\n* *\n* 6. Disclaimer of Warranty *\n* ------------------------- *\n* *\n* Covered Software is provided under this License on an \"as is\" *\n* basis, without warranty of any kind, either expressed, implied, or *\n* statutory, including, without limitation, warranties that the *\n* Covered Software is free of defects, merchantable, fit for a *\n* particular purpose or non-infringing. The entire risk as to the *\n* quality and performance of the Covered Software is with You. *\n* Should any Covered Software prove defective in any respect, You *\n* (not any Contributor) assume the cost of any necessary servicing, *\n* repair, or correction. This disclaimer of warranty constitutes an *\n* essential part of this License. No use of any Covered Software is *\n* authorized under this License except under this disclaimer. *\n* *\n************************************************************************\n\n************************************************************************\n* *\n* 7. Limitation of Liability *\n* -------------------------- *\n* *\n* Under no circumstances and under no legal theory, whether tort *\n* (including negligence), contract, or otherwise, shall any *\n* Contributor, or anyone who distributes Covered Software as *\n* permitted above, be liable to You for any direct, indirect, *\n* special, incidental, or consequential damages of any character *\n* including, without limitation, damages for lost profits, loss of *\n* goodwill, work stoppage, computer failure or malfunction, or any *\n* and all other commercial damages or losses, even if such party *\n* shall have been informed of the possibility of such damages. This *\n* limitation of liability shall not apply to liability for death or *\n* personal injury resulting from such party's negligence to the *\n* extent applicable law prohibits such limitation. Some *\n* jurisdictions do not allow the exclusion or limitation of *\n* incidental or consequential damages, so this exclusion and *\n* limitation may not apply to You. *\n* *\n************************************************************************\n\n8. Litigation\n-------------\n\nAny litigation relating to this License may be brought only in the\ncourts of a jurisdiction where the defendant maintains its principal\nplace of business and such litigation shall be governed by laws of that\njurisdiction, without reference to its conflict-of-law provisions.\nNothing in this Section shall prevent a party's ability to bring\ncross-claims or counter-claims.\n\n9. Miscellaneous\n----------------\n\nThis License represents the complete agreement concerning the subject\nmatter hereof. If any provision of this License is held to be\nunenforceable, such provision shall be reformed only to the extent\nnecessary to make it enforceable. Any law or regulation which provides\nthat the language of a contract shall be construed against the drafter\nshall not be used to construe this License against a Contributor.\n\n10. Versions of the License\n---------------------------\n\n10.1. New Versions\n\nMozilla Foundation is the license steward. Except as provided in Section\n10.3, no one other than the license steward has the right to modify or\npublish new versions of this License. Each version will be given a\ndistinguishing version number.\n\n10.2. Effect of New Versions\n\nYou may distribute the Covered Software under the terms of the version\nof the License under which You originally received the Covered Software,\nor under the terms of any subsequent version published by the license\nsteward.\n\n10.3. Modified Versions\n\nIf you create software not governed by this License, and you want to\ncreate a new license for such software, you may create and use a\nmodified version of this License if you rename the license and remove\nany references to the name of the license steward (except to note that\nsuch modified license differs from this License).\n\n10.4. Distributing Source Code Form that is Incompatible With Secondary\nLicenses\n\nIf You choose to distribute Source Code Form that is Incompatible With\nSecondary Licenses under the terms of this version of the License, the\nnotice described in Exhibit B of this License must be attached.\n\nExhibit A - Source Code Form License Notice\n-------------------------------------------\n\nThis Source Code Form is subject to the terms of the Mozilla Public\nLicense, v. 2.0. If a copy of the MPL was not distributed with this\nfile, You can obtain one at https://mozilla.org/MPL/2.0/.\n\nIf it is not possible or desirable to put the notice in a particular\nfile, then You may include the notice in a location (such as a LICENSE\nfile in a relevant directory) where a recipient would be likely to look\nfor such a notice.\n\nYou may add additional accurate notices of copyright ownership.\n\nExhibit B - \"Incompatible With Secondary Licenses\" Notice\n---------------------------------------------------------\n\nThis Source Code Form is \"Incompatible With Secondary Licenses\", as\ndefined by the Mozilla Public License, v. 2.0.\n"
     },
     {
+      "name": "Lucca API reference (library operation set)",
+      "version": null,
+      "license": "Apache-2.0",
+      "source": "https://developers.luccasoftware.com/openapi-specs/lucca-api@2024-11-01.json, whose info.license states Apache 2.0 (verified 2026-12-18), from which src/library/generated/lucca.json.gz is derived",
+      "file": "licenses/Apache-2.0-lucca-api.txt",
+      "text": "Lucca API reference (lucca-api-2024-11-01.json) — Apache License 2.0, as the document states it.\n\nThe document's own info.license reads `name: Apache 2.0`,\n`url: https://www.apache.org/licenses/LICENSE-2.0` (published at\nhttps://developers.luccasoftware.com/openapi-specs/lucca-api@2024-11-01.json, verified\n2026-12-18). Its publisher is Lucca (info.contact: https://www.luccasoftware.com). No\nNOTICE file is published with it. The licence text follows, as published at\nhttps://www.apache.org/licenses/LICENSE-2.0.txt.\nThe Sovrium binary ships an operation set DERIVED from this description: the name, method,\npath, parameters and pagination of each endpoint, never the vendor's prose\n(src/library/generated/lucca.json.gz, read by `sovrium library`).\n\n                                 Apache License\n                           Version 2.0, January 2004\n                        http://www.apache.org/licenses/\n\n   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n   1. Definitions.\n\n      \"License\" shall mean the terms and conditions for use, reproduction,\n      and distribution as defined by Sections 1 through 9 of this document.\n\n      \"Licensor\" shall mean the copyright owner or entity authorized by\n      the copyright owner that is granting the License.\n\n      \"Legal Entity\" shall mean the union of the acting entity and all\n      other entities that control, are controlled by, or are under common\n      control with that entity. For the purposes of this definition,\n      \"control\" means (i) the power, direct or indirect, to cause the\n      direction or management of such entity, whether by contract or\n      otherwise, or (ii) ownership of fifty percent (50%) or more of the\n      outstanding shares, or (iii) beneficial ownership of such entity.\n\n      \"You\" (or \"Your\") shall mean an individual or Legal Entity\n      exercising permissions granted by this License.\n\n      \"Source\" form shall mean the preferred form for making modifications,\n      including but not limited to software source code, documentation\n      source, and configuration files.\n\n      \"Object\" form shall mean any form resulting from mechanical\n      transformation or translation of a Source form, including but\n      not limited to compiled object code, generated documentation,\n      and conversions to other media types.\n\n      \"Work\" shall mean the work of authorship, whether in Source or\n      Object form, made available under the License, as indicated by a\n      copyright notice that is included in or attached to the work\n      (an example is provided in the Appendix below).\n\n      \"Derivative Works\" shall mean any work, whether in Source or Object\n      form, that is based on (or derived from) the Work and for which the\n      editorial revisions, annotations, elaborations, or other modifications\n      represent, as a whole, an original work of authorship. For the purposes\n      of this License, Derivative Works shall not include works that remain\n      separable from, or merely link (or bind by name) to the interfaces of,\n      the Work and Derivative Works thereof.\n\n      \"Contribution\" shall mean any work of authorship, including\n      the original version of the Work and any modifications or additions\n      to that Work or Derivative Works thereof, that is intentionally\n      submitted to Licensor for inclusion in the Work by the copyright owner\n      or by an individual or Legal Entity authorized to submit on behalf of\n      the copyright owner. For the purposes of this definition, \"submitted\"\n      means any form of electronic, verbal, or written communication sent\n      to the Licensor or its representatives, including but not limited to\n      communication on electronic mailing lists, source code control systems,\n      and issue tracking systems that are managed by, or on behalf of, the\n      Licensor for the purpose of discussing and improving the Work, but\n      excluding communication that is conspicuously marked or otherwise\n      designated in writing by the copyright owner as \"Not a Contribution.\"\n\n      \"Contributor\" shall mean Licensor and any individual or Legal Entity\n      on behalf of whom a Contribution has been received by Licensor and\n      subsequently incorporated within the Work.\n\n   2. Grant of Copyright License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      copyright license to reproduce, prepare Derivative Works of,\n      publicly display, publicly perform, sublicense, and distribute the\n      Work and such Derivative Works in Source or Object form.\n\n   3. Grant of Patent License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      (except as stated in this section) patent license to make, have made,\n      use, offer to sell, sell, import, and otherwise transfer the Work,\n      where such license applies only to those patent claims licensable\n      by such Contributor that are necessarily infringed by their\n      Contribution(s) alone or by combination of their Contribution(s)\n      with the Work to which such Contribution(s) was submitted. If You\n      institute patent litigation against any entity (including a\n      cross-claim or counterclaim in a lawsuit) alleging that the Work\n      or a Contribution incorporated within the Work constitutes direct\n      or contributory patent infringement, then any patent licenses\n      granted to You under this License for that Work shall terminate\n      as of the date such litigation is filed.\n\n   4. Redistribution. You may reproduce and distribute copies of the\n      Work or Derivative Works thereof in any medium, with or without\n      modifications, and in Source or Object form, provided that You\n      meet the following conditions:\n\n      (a) You must give any other recipients of the Work or\n          Derivative Works a copy of this License; and\n\n      (b) You must cause any modified files to carry prominent notices\n          stating that You changed the files; and\n\n      (c) You must retain, in the Source form of any Derivative Works\n          that You distribute, all copyright, patent, trademark, and\n          attribution notices from the Source form of the Work,\n          excluding those notices that do not pertain to any part of\n          the Derivative Works; and\n\n      (d) If the Work includes a \"NOTICE\" text file as part of its\n          distribution, then any Derivative Works that You distribute must\n          include a readable copy of the attribution notices contained\n          within such NOTICE file, excluding those notices that do not\n          pertain to any part of the Derivative Works, in at least one\n          of the following places: within a NOTICE text file distributed\n          as part of the Derivative Works; within the Source form or\n          documentation, if provided along with the Derivative Works; or,\n          within a display generated by the Derivative Works, if and\n          wherever such third-party notices normally appear. The contents\n          of the NOTICE file are for informational purposes only and\n          do not modify the License. You may add Your own attribution\n          notices within Derivative Works that You distribute, alongside\n          or as an addendum to the NOTICE text from the Work, provided\n          that such additional attribution notices cannot be construed\n          as modifying the License.\n\n      You may add Your own copyright statement to Your modifications and\n      may provide additional or different license terms and conditions\n      for use, reproduction, or distribution of Your modifications, or\n      for any such Derivative Works as a whole, provided Your use,\n      reproduction, and distribution of the Work otherwise complies with\n      the conditions stated in this License.\n\n   5. Submission of Contributions. Unless You explicitly state otherwise,\n      any Contribution intentionally submitted for inclusion in the Work\n      by You to the Licensor shall be under the terms and conditions of\n      this License, without any additional terms or conditions.\n      Notwithstanding the above, nothing herein shall supersede or modify\n      the terms of any separate license agreement you may have executed\n      with Licensor regarding such Contributions.\n\n   6. Trademarks. This License does not grant permission to use the trade\n      names, trademarks, service marks, or product names of the Licensor,\n      except as required for reasonable and customary use in describing the\n      origin of the Work and reproducing the content of the NOTICE file.\n\n   7. Disclaimer of Warranty. Unless required by applicable law or\n      agreed to in writing, Licensor provides the Work (and each\n      Contributor provides its Contributions) on an \"AS IS\" BASIS,\n      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or\n      implied, including, without limitation, any warranties or conditions\n      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A\n      PARTICULAR PURPOSE. You are solely responsible for determining the\n      appropriateness of using or redistributing the Work and assume any\n      risks associated with Your exercise of permissions under this License.\n\n   8. Limitation of Liability. In no event and under no legal theory,\n      whether in tort (including negligence), contract, or otherwise,\n      unless required by applicable law (such as deliberate and grossly\n      negligent acts) or agreed to in writing, shall any Contributor be\n      liable to You for damages, including any direct, indirect, special,\n      incidental, or consequential damages of any character arising as a\n      result of this License or out of the use or inability to use the\n      Work (including but not limited to damages for loss of goodwill,\n      work stoppage, computer failure or malfunction, or any and all\n      other commercial damages or losses), even if such Contributor\n      has been advised of the possibility of such damages.\n\n   9. Accepting Warranty or Additional Liability. While redistributing\n      the Work or Derivative Works thereof, You may choose to offer,\n      and charge a fee for, acceptance of support, warranty, indemnity,\n      or other liability obligations and/or rights consistent with this\n      License. However, in accepting such obligations, You may act only\n      on Your own behalf and on Your sole responsibility, not on behalf\n      of any other Contributor, and only if You agree to indemnify,\n      defend, and hold each Contributor harmless for any liability\n      incurred by, or claims asserted against, such Contributor by reason\n      of your accepting any such warranty or additional liability.\n\n   END OF TERMS AND CONDITIONS\n\n   APPENDIX: How to apply the Apache License to your work.\n\n      To apply the Apache License to your work, attach the following\n      boilerplate notice, with the fields enclosed by brackets \"[]\"\n      replaced with your own identifying information. (Don't include\n      the brackets!)  The text should be enclosed in the appropriate\n      comment syntax for the file format. We also recommend that a\n      file or class name and description of purpose be included on the\n      same \"printed page\" as the copyright notice for easier\n      identification within third-party archives.\n\n   Copyright [yyyy] [name of copyright owner]\n\n   Licensed under the Apache License, Version 2.0 (the \"License\");\n   you may not use this file except in compliance with the License.\n   You may obtain a copy of the License at\n\n       http://www.apache.org/licenses/LICENSE-2.0\n\n   Unless required by applicable law or agreed to in writing, software\n   distributed under the License is distributed on an \"AS IS\" BASIS,\n   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n   See the License for the specific language governing permissions and\n   limitations under the License.\n"
+    },
+    {
       "name": "shadcn/ui (registry snapshot and adapted component source)",
       "version": null,
       "license": "MIT",
       "source": "https://github.com/shadcn-ui/ui (LICENSE.md, fetched 2026-10-12): the registry items pinned under scripts/baselines/shadcn-registry/ and every component file adapted from them (ADR-045 D10)",
       "file": "licenses/MIT-shadcn-ui.txt",
       "text": "MIT License\n\nCopyright (c) 2023 shadcn\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n"
+    },
+    {
+      "name": "Stripe OpenAPI specification (library operation set)",
+      "version": null,
+      "license": "MIT",
+      "source": "https://github.com/stripe/openapi (LICENSE, verified 2026-12-18): spec3.json at 06c88694, from which src/library/generated/stripe.json.gz is derived",
+      "file": "licenses/MIT-stripe-openapi.txt",
+      "text": "Stripe OpenAPI specification — Copyright (c) 2011- Stripe, Inc. (https://stripe.com), MIT.\n\nSource: https://github.com/stripe/openapi at 06c88694e985cda4c9601ce697dd59ea9ce6eeed\n(openapi/spec3.json; LICENSE verified 2026-12-18).\nThe Sovrium binary ships an operation set DERIVED from this description: the name, method,\npath, parameters and pagination of each endpoint, never the vendor's prose\n(src/library/generated/stripe.json.gz, read by `sovrium library`).\n\nThe MIT License\n\nCopyright (c) 2011- Stripe, Inc. (https://stripe.com)\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in\nall copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN\nTHE SOFTWARE.\n"
+    },
+    {
+      "name": "WhatsApp Business Messaging API description (library operation set)",
+      "version": null,
+      "license": "MIT",
+      "source": "https://github.com/facebook/openapi (LICENSE, verified 2026-12-18; the file's own info.license names the Meta Platform Terms, an unresolved conflict): business-messaging-api_v23.0.yaml at e96a1c9d, from which src/library/generated/whatsapp.json.gz is derived",
+      "file": "licenses/MIT-facebook-openapi.txt",
+      "text": "WhatsApp Business Messaging API description — Copyright (c) Meta Platforms, Inc. and affiliates, MIT.\n\nSource: https://github.com/facebook/openapi at e96a1c9dbf240c2937b6a95920685230458e346b\n(business-messaging-api_v23.0.yaml; the repository LICENSE, verified 2026-12-18, is MIT). The\nfile's own info.license names the Meta Platform Terms (https://developers.facebook.com/terms);\nthat conflict is recorded as unresolved.\nThe Sovrium binary ships an operation set DERIVED from this description: the name, method,\npath, parameters and pagination of each endpoint, never the vendor's prose\n(src/library/generated/whatsapp.json.gz, read by `sovrium library`).\n\nMIT License\n\nCopyright (c) Meta Platforms, Inc. and affiliates.\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n"
     }
   ],
   "texts": [
@@ -137,10 +169,6 @@
       "text": "ISC License\n\nPermission to use, copy, modify, and/or distribute this software for any\npurpose with or without fee is hereby granted, provided that the above\ncopyright notice and this permission notice appear in all copies.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\" AND THE AUTHOR DISCLAIMS ALL WARRANTIES\nWITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF\nMERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR\nANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES\nWHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN\nACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF\nOR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.\n\n---\n\nThe following Lucide icons are derived from the Feather project:\n\nairplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out\n\nThe MIT License (MIT) (for the icons listed above)\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE."
     },
     {
-      "id": "4dd4ef93d5d38d3d",
-      "text": "Permission to use, copy, modify, and/or distribute this software for any\npurpose with or without fee is hereby granted, provided that the above\ncopyright notice and this permission notice appear in all copies.\n\nTHE SOFTWARE IS PROVIDED “AS IS” AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH\nREGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND\nFITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,\nINDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM\nLOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR\nOTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR\nPERFORMANCE OF THIS SOFTWARE."
-    },
-    {
       "id": "5709490b2eadbfd3",
       "text": "The MIT License (MIT)\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of\nthis software and associated documentation files (the \"Software\"), to deal in\nthe Software without restriction, including without limitation the rights to\nuse, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software is furnished to do so,\nsubject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS\nFOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR\nIN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN\nCONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
     },
@@ -199,10 +227,6 @@
     {
       "id": "c3fdbb1676f58f6a",
       "text": "MIT License\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the “Software”), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
-    },
-    {
-      "id": "c963879647034d6c",
-      "text": "MIT License\n\nCopyright (c) <year> <copyright holders>\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and\nassociated documentation files (the \"Software\"), to deal in the Software without restriction, including\nwithout limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the\nfollowing conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial\nportions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT\nLIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO\nEVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER\nIN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE\nUSE OR OTHER DEALINGS IN THE SOFTWARE."
     },
     {
       "id": "cd6cb0bef44d3d8a",
@@ -278,7 +302,7 @@
     },
     {
       "name": "@asteasolutions/zod-to-openapi",
-      "version": "9.1.0",
+      "version": "9.3.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -298,7 +322,7 @@
     },
     {
       "name": "@babel/runtime",
-      "version": "7.29.15",
+      "version": "7.29.20",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -308,7 +332,7 @@
     },
     {
       "name": "@base-ui/react",
-      "version": "1.9.0",
+      "version": "1.10.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -318,7 +342,7 @@
     },
     {
       "name": "@base-ui/utils",
-      "version": "0.5.0",
+      "version": "0.6.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -328,7 +352,7 @@
     },
     {
       "name": "@better-auth/api-key",
-      "version": "1.7.28",
+      "version": "1.7.31",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -338,7 +362,7 @@
     },
     {
       "name": "@better-auth/cimd",
-      "version": "1.7.28",
+      "version": "1.7.31",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -348,7 +372,7 @@
     },
     {
       "name": "@better-auth/core",
-      "version": "1.7.28",
+      "version": "1.7.31",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -358,7 +382,7 @@
     },
     {
       "name": "@better-auth/drizzle-adapter",
-      "version": "1.7.28",
+      "version": "1.7.31",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -368,7 +392,7 @@
     },
     {
       "name": "@better-auth/kysely-adapter",
-      "version": "1.7.28",
+      "version": "1.7.31",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -378,7 +402,7 @@
     },
     {
       "name": "@better-auth/mcp",
-      "version": "1.7.28",
+      "version": "1.7.31",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -388,7 +412,7 @@
     },
     {
       "name": "@better-auth/memory-adapter",
-      "version": "1.7.28",
+      "version": "1.7.31",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -398,7 +422,7 @@
     },
     {
       "name": "@better-auth/mongo-adapter",
-      "version": "1.7.28",
+      "version": "1.7.31",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -408,7 +432,7 @@
     },
     {
       "name": "@better-auth/oauth-provider",
-      "version": "1.7.28",
+      "version": "1.7.31",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -418,7 +442,7 @@
     },
     {
       "name": "@better-auth/passkey",
-      "version": "1.7.28",
+      "version": "1.7.31",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -428,7 +452,7 @@
     },
     {
       "name": "@better-auth/prisma-adapter",
-      "version": "1.7.28",
+      "version": "1.7.31",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -438,7 +462,7 @@
     },
     {
       "name": "@better-auth/sso",
-      "version": "1.7.28",
+      "version": "1.7.31",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -448,7 +472,7 @@
     },
     {
       "name": "@better-auth/telemetry",
-      "version": "1.7.28",
+      "version": "1.7.31",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -459,6 +483,16 @@
     {
       "name": "@better-auth/utils",
       "version": "0.5.1",
+      "spdx": "MIT",
+      "declared": "MIT",
+      "copyright": [
+        "Copyright (c) 2024 - present, Bereket Engida"
+      ],
+      "textId": "7c9b48b52decb983"
+    },
+    {
+      "name": "@better-auth/utils",
+      "version": "0.5.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -498,7 +532,7 @@
     },
     {
       "name": "@codemirror/commands",
-      "version": "6.11.1",
+      "version": "6.11.2",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -548,7 +582,7 @@
     },
     {
       "name": "@codemirror/lang-markdown",
-      "version": "6.5.2",
+      "version": "6.5.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -578,7 +612,7 @@
     },
     {
       "name": "@codemirror/lang-yaml",
-      "version": "6.1.3",
+      "version": "6.1.4",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -608,7 +642,7 @@
     },
     {
       "name": "@codemirror/search",
-      "version": "6.7.2",
+      "version": "6.7.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -648,7 +682,7 @@
     },
     {
       "name": "@codemirror/view",
-      "version": "6.43.15",
+      "version": "6.44.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -728,7 +762,7 @@
     },
     {
       "name": "@effect/ai-openai-compat",
-      "version": "4.1.5",
+      "version": "4.2.1",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -782,7 +816,7 @@
     },
     {
       "name": "@full-ui/headless-calendar",
-      "version": "7.1.5",
+      "version": "7.2.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -792,7 +826,7 @@
     },
     {
       "name": "@fullcalendar/core",
-      "version": "7.1.5",
+      "version": "7.2.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -802,7 +836,7 @@
     },
     {
       "name": "@fullcalendar/react",
-      "version": "7.1.5",
+      "version": "7.2.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -821,8 +855,18 @@
       "textId": "dcdd5bec314a2c06"
     },
     {
+      "name": "@hono/bun",
+      "version": "1.0.2",
+      "spdx": "MIT",
+      "declared": "MIT",
+      "copyright": [
+        "Copyright (c) 2021 - present, Yusuke Wada and Hono contributors"
+      ],
+      "textId": "7c9b48b52decb983"
+    },
+    {
       "name": "@hono/zod-openapi",
-      "version": "1.6.3",
+      "version": "1.6.4",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -892,7 +936,7 @@
     },
     {
       "name": "@levischuck/tiny-cbor",
-      "version": "0.2.11",
+      "version": "0.2.13",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -902,7 +946,7 @@
     },
     {
       "name": "@lezer/common",
-      "version": "1.5.6",
+      "version": "1.5.7",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -932,7 +976,7 @@
     },
     {
       "name": "@lezer/html",
-      "version": "1.3.13",
+      "version": "1.3.14",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -942,7 +986,7 @@
     },
     {
       "name": "@lezer/javascript",
-      "version": "1.5.6",
+      "version": "1.5.8",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -962,7 +1006,7 @@
     },
     {
       "name": "@lezer/lr",
-      "version": "1.4.12",
+      "version": "1.4.14",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -972,7 +1016,7 @@
     },
     {
       "name": "@lezer/markdown",
-      "version": "1.8.1",
+      "version": "1.8.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -982,7 +1026,7 @@
     },
     {
       "name": "@lezer/python",
-      "version": "1.1.19",
+      "version": "1.1.22",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -992,7 +1036,7 @@
     },
     {
       "name": "@lezer/yaml",
-      "version": "1.0.4",
+      "version": "1.1.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1012,7 +1056,7 @@
     },
     {
       "name": "@modelcontextprotocol/core",
-      "version": "2.4.0",
+      "version": "2.6.0",
       "spdx": "Apache-2.0",
       "declared": "Apache-2.0",
       "copyright": [
@@ -1022,7 +1066,7 @@
     },
     {
       "name": "@modelcontextprotocol/server",
-      "version": "2.4.0",
+      "version": "2.6.0",
       "spdx": "Apache-2.0",
       "declared": "Apache-2.0",
       "copyright": [
@@ -1032,7 +1076,7 @@
     },
     {
       "name": "@noble/ciphers",
-      "version": "2.4.0",
+      "version": "2.5.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1043,7 +1087,7 @@
     },
     {
       "name": "@noble/curves",
-      "version": "2.4.0",
+      "version": "2.5.1",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1053,7 +1097,7 @@
     },
     {
       "name": "@noble/hashes",
-      "version": "2.4.0",
+      "version": "2.5.1",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1070,6 +1114,14 @@
         "Copyright (c) 2026 Nodable"
       ],
       "textId": "7c9b48b52decb983"
+    },
+    {
+      "name": "@opentelemetry/api",
+      "version": "1.9.1",
+      "spdx": "Apache-2.0",
+      "declared": "Apache-2.0",
+      "copyright": [],
+      "textId": "0ffddef9e48f8a09"
     },
     {
       "name": "@peculiar/asn1-android",
@@ -1093,7 +1145,7 @@
     },
     {
       "name": "@peculiar/asn1-cms",
-      "version": "3.1.0",
+      "version": "3.1.1",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1123,7 +1175,7 @@
     },
     {
       "name": "@peculiar/asn1-ess",
-      "version": "3.1.0",
+      "version": "3.1.1",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1143,7 +1195,7 @@
     },
     {
       "name": "@peculiar/asn1-pfx",
-      "version": "3.1.0",
+      "version": "3.1.1",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1163,7 +1215,7 @@
     },
     {
       "name": "@peculiar/asn1-pkcs8",
-      "version": "3.1.0",
+      "version": "3.1.1",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1183,7 +1235,7 @@
     },
     {
       "name": "@peculiar/asn1-pkcs9",
-      "version": "3.1.0",
+      "version": "3.1.1",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1203,7 +1255,7 @@
     },
     {
       "name": "@peculiar/asn1-rsa",
-      "version": "3.1.0",
+      "version": "3.1.1",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1223,7 +1275,7 @@
     },
     {
       "name": "@peculiar/asn1-schema",
-      "version": "3.1.0",
+      "version": "3.1.1",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1233,7 +1285,7 @@
     },
     {
       "name": "@peculiar/asn1-tsp",
-      "version": "3.1.0",
+      "version": "3.1.1",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1253,7 +1305,7 @@
     },
     {
       "name": "@peculiar/asn1-x509",
-      "version": "3.1.0",
+      "version": "3.1.1",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1273,7 +1325,7 @@
     },
     {
       "name": "@peculiar/asn1-x509-attr",
-      "version": "3.1.0",
+      "version": "3.1.1",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1312,18 +1364,8 @@
       "textId": "7c9b48b52decb983"
     },
     {
-      "name": "@radix-ui/primitive",
-      "version": "1.2.0",
-      "spdx": "MIT",
-      "declared": "MIT",
-      "copyright": [
-        "Copyright (c) 2022 WorkOS"
-      ],
-      "textId": "7c9b48b52decb983"
-    },
-    {
       "name": "@radix-ui/react-compose-refs",
-      "version": "1.1.5",
+      "version": "1.1.7",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1333,7 +1375,7 @@
     },
     {
       "name": "@radix-ui/react-context",
-      "version": "1.3.0",
+      "version": "1.3.2",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1343,7 +1385,7 @@
     },
     {
       "name": "@radix-ui/react-dialog",
-      "version": "1.3.1",
+      "version": "1.3.6",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1353,7 +1395,7 @@
     },
     {
       "name": "@radix-ui/react-dismissable-layer",
-      "version": "1.2.1",
+      "version": "1.2.5",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1363,7 +1405,7 @@
     },
     {
       "name": "@radix-ui/react-focus-guards",
-      "version": "1.2.0",
+      "version": "1.2.2",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1373,7 +1415,7 @@
     },
     {
       "name": "@radix-ui/react-focus-scope",
-      "version": "1.3.1",
+      "version": "1.3.5",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1383,7 +1425,7 @@
     },
     {
       "name": "@radix-ui/react-id",
-      "version": "1.1.4",
+      "version": "1.1.7",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1393,7 +1435,7 @@
     },
     {
       "name": "@radix-ui/react-portal",
-      "version": "1.2.0",
+      "version": "1.3.1",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1403,7 +1445,7 @@
     },
     {
       "name": "@radix-ui/react-presence",
-      "version": "1.1.11",
+      "version": "1.1.15",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1413,7 +1455,7 @@
     },
     {
       "name": "@radix-ui/react-primitive",
-      "version": "2.2.0",
+      "version": "2.2.4",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1423,7 +1465,7 @@
     },
     {
       "name": "@radix-ui/react-slot",
-      "version": "1.5.0",
+      "version": "1.5.4",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1433,7 +1475,7 @@
     },
     {
       "name": "@radix-ui/react-use-callback-ref",
-      "version": "1.1.5",
+      "version": "1.1.7",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1443,7 +1485,7 @@
     },
     {
       "name": "@radix-ui/react-use-controllable-state",
-      "version": "1.3.0",
+      "version": "1.3.4",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1453,7 +1495,7 @@
     },
     {
       "name": "@radix-ui/react-use-effect-event",
-      "version": "0.0.5",
+      "version": "0.0.7",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1463,7 +1505,17 @@
     },
     {
       "name": "@radix-ui/react-use-layout-effect",
-      "version": "1.1.4",
+      "version": "1.1.6",
+      "spdx": "MIT",
+      "declared": "MIT",
+      "copyright": [
+        "Copyright (c) 2022 WorkOS"
+      ],
+      "textId": "7c9b48b52decb983"
+    },
+    {
+      "name": "@radix-ui/utils",
+      "version": "0.0.6",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1473,7 +1525,7 @@
     },
     {
       "name": "@reduxjs/toolkit",
-      "version": "2.15.0",
+      "version": "2.16.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1483,7 +1535,7 @@
     },
     {
       "name": "@scalar/client-side-rendering",
-      "version": "0.4.23",
+      "version": "0.4.33",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1493,7 +1545,7 @@
     },
     {
       "name": "@scalar/helpers",
-      "version": "0.19.0",
+      "version": "0.21.5",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1503,7 +1555,7 @@
     },
     {
       "name": "@scalar/hono-api-reference",
-      "version": "0.12.24",
+      "version": "0.12.34",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1513,7 +1565,7 @@
     },
     {
       "name": "@scalar/schemas",
-      "version": "0.20.0",
+      "version": "0.25.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1523,7 +1575,7 @@
     },
     {
       "name": "@scalar/types",
-      "version": "0.32.0",
+      "version": "0.37.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1533,7 +1585,7 @@
     },
     {
       "name": "@scalar/validation",
-      "version": "0.6.9",
+      "version": "0.6.11",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1553,7 +1605,7 @@
     },
     {
       "name": "@shikijs/core",
-      "version": "4.6.0",
+      "version": "4.6.1",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1564,7 +1616,7 @@
     },
     {
       "name": "@shikijs/engine-javascript",
-      "version": "4.6.0",
+      "version": "4.6.1",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1575,7 +1627,7 @@
     },
     {
       "name": "@shikijs/engine-oniguruma",
-      "version": "4.6.0",
+      "version": "4.6.1",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1586,7 +1638,7 @@
     },
     {
       "name": "@shikijs/langs",
-      "version": "4.6.0",
+      "version": "4.6.1",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1597,7 +1649,7 @@
     },
     {
       "name": "@shikijs/primitive",
-      "version": "4.6.0",
+      "version": "4.6.1",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1608,7 +1660,7 @@
     },
     {
       "name": "@shikijs/themes",
-      "version": "4.6.0",
+      "version": "4.6.1",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1619,7 +1671,7 @@
     },
     {
       "name": "@shikijs/types",
-      "version": "4.6.0",
+      "version": "4.6.1",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1710,7 +1762,7 @@
     },
     {
       "name": "@tanstack/query-core",
-      "version": "5.108.4",
+      "version": "5.108.9",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1720,7 +1772,7 @@
     },
     {
       "name": "@tanstack/react-query",
-      "version": "5.108.4",
+      "version": "5.108.9",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1750,7 +1802,7 @@
     },
     {
       "name": "@tanstack/react-virtual",
-      "version": "3.14.28",
+      "version": "3.15.4",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1780,7 +1832,7 @@
     },
     {
       "name": "@tanstack/virtual-core",
-      "version": "3.19.13",
+      "version": "3.22.2",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1790,7 +1842,7 @@
     },
     {
       "name": "@tiptap/core",
-      "version": "3.35.0",
+      "version": "3.35.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1800,7 +1852,7 @@
     },
     {
       "name": "@tiptap/extension-blockquote",
-      "version": "3.35.0",
+      "version": "3.35.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1810,7 +1862,7 @@
     },
     {
       "name": "@tiptap/extension-bold",
-      "version": "3.35.0",
+      "version": "3.35.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1820,7 +1872,7 @@
     },
     {
       "name": "@tiptap/extension-bubble-menu",
-      "version": "3.35.0",
+      "version": "3.35.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1830,7 +1882,7 @@
     },
     {
       "name": "@tiptap/extension-bullet-list",
-      "version": "3.35.0",
+      "version": "3.35.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1840,7 +1892,7 @@
     },
     {
       "name": "@tiptap/extension-character-count",
-      "version": "3.35.0",
+      "version": "3.35.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1850,7 +1902,7 @@
     },
     {
       "name": "@tiptap/extension-code",
-      "version": "3.35.0",
+      "version": "3.35.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1860,7 +1912,7 @@
     },
     {
       "name": "@tiptap/extension-code-block",
-      "version": "3.35.0",
+      "version": "3.35.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1870,7 +1922,7 @@
     },
     {
       "name": "@tiptap/extension-document",
-      "version": "3.35.0",
+      "version": "3.35.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1880,7 +1932,7 @@
     },
     {
       "name": "@tiptap/extension-dropcursor",
-      "version": "3.35.0",
+      "version": "3.35.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1890,7 +1942,7 @@
     },
     {
       "name": "@tiptap/extension-floating-menu",
-      "version": "3.35.0",
+      "version": "3.35.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1900,7 +1952,7 @@
     },
     {
       "name": "@tiptap/extension-gapcursor",
-      "version": "3.35.0",
+      "version": "3.35.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1910,7 +1962,7 @@
     },
     {
       "name": "@tiptap/extension-hard-break",
-      "version": "3.35.0",
+      "version": "3.35.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1920,7 +1972,7 @@
     },
     {
       "name": "@tiptap/extension-heading",
-      "version": "3.35.0",
+      "version": "3.35.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1930,7 +1982,7 @@
     },
     {
       "name": "@tiptap/extension-horizontal-rule",
-      "version": "3.35.0",
+      "version": "3.35.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1940,7 +1992,7 @@
     },
     {
       "name": "@tiptap/extension-image",
-      "version": "3.35.0",
+      "version": "3.35.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1950,7 +2002,7 @@
     },
     {
       "name": "@tiptap/extension-italic",
-      "version": "3.35.0",
+      "version": "3.35.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1960,7 +2012,7 @@
     },
     {
       "name": "@tiptap/extension-link",
-      "version": "3.35.0",
+      "version": "3.35.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1970,7 +2022,7 @@
     },
     {
       "name": "@tiptap/extension-list",
-      "version": "3.35.0",
+      "version": "3.35.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1980,7 +2032,7 @@
     },
     {
       "name": "@tiptap/extension-list-item",
-      "version": "3.35.0",
+      "version": "3.35.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -1990,7 +2042,7 @@
     },
     {
       "name": "@tiptap/extension-list-keymap",
-      "version": "3.35.0",
+      "version": "3.35.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -2000,7 +2052,7 @@
     },
     {
       "name": "@tiptap/extension-ordered-list",
-      "version": "3.35.0",
+      "version": "3.35.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -2010,7 +2062,7 @@
     },
     {
       "name": "@tiptap/extension-paragraph",
-      "version": "3.35.0",
+      "version": "3.35.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -2020,7 +2072,7 @@
     },
     {
       "name": "@tiptap/extension-placeholder",
-      "version": "3.35.0",
+      "version": "3.35.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -2030,7 +2082,7 @@
     },
     {
       "name": "@tiptap/extension-strike",
-      "version": "3.35.0",
+      "version": "3.35.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -2040,7 +2092,7 @@
     },
     {
       "name": "@tiptap/extension-table",
-      "version": "3.35.0",
+      "version": "3.35.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -2050,7 +2102,7 @@
     },
     {
       "name": "@tiptap/extension-text",
-      "version": "3.35.0",
+      "version": "3.35.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -2060,7 +2112,7 @@
     },
     {
       "name": "@tiptap/extension-underline",
-      "version": "3.35.0",
+      "version": "3.35.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -2070,7 +2122,7 @@
     },
     {
       "name": "@tiptap/extensions",
-      "version": "3.35.0",
+      "version": "3.35.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -2080,7 +2132,7 @@
     },
     {
       "name": "@tiptap/pm",
-      "version": "3.35.0",
+      "version": "3.35.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -2090,7 +2142,7 @@
     },
     {
       "name": "@tiptap/react",
-      "version": "3.35.0",
+      "version": "3.35.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -2100,7 +2152,7 @@
     },
     {
       "name": "@tiptap/starter-kit",
-      "version": "3.35.0",
+      "version": "3.35.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -2240,7 +2292,7 @@
     },
     {
       "name": "@uiw/codemirror-extensions-basic-setup",
-      "version": "4.25.13",
+      "version": "4.25.15",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -2250,7 +2302,7 @@
     },
     {
       "name": "@uiw/react-codemirror",
-      "version": "4.25.13",
+      "version": "4.25.15",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -2321,16 +2373,6 @@
       "textId": "7c9b48b52decb983"
     },
     {
-      "name": "aria-hidden",
-      "version": "1.2.6",
-      "spdx": "MIT",
-      "declared": "MIT",
-      "copyright": [
-        "Copyright (c) 2017 Anton Korzunov"
-      ],
-      "textId": "7c9b48b52decb983"
-    },
-    {
       "name": "asn1",
       "version": "0.2.6",
       "spdx": "MIT",
@@ -2386,7 +2428,7 @@
     },
     {
       "name": "better-auth",
-      "version": "1.7.28",
+      "version": "1.7.31",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -2566,7 +2608,7 @@
     },
     {
       "name": "css-what",
-      "version": "6.2.2",
+      "version": "8.1.0",
       "spdx": "BSD-2-Clause",
       "declared": "BSD-2-Clause",
       "copyright": [
@@ -2805,7 +2847,7 @@
     },
     {
       "name": "dom-serializer",
-      "version": "3.1.1",
+      "version": "3.2.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -2855,17 +2897,7 @@
     },
     {
       "name": "domutils",
-      "version": "3.2.2",
-      "spdx": "BSD-2-Clause",
-      "declared": "BSD-2-Clause",
-      "copyright": [
-        "Copyright (c) Felix Böhm"
-      ],
-      "textId": "2b4817b033ee45e8"
-    },
-    {
-      "name": "domutils",
-      "version": "4.0.2",
+      "version": "4.1.2",
       "spdx": "BSD-2-Clause",
       "declared": "BSD-2-Clause",
       "copyright": [
@@ -2883,7 +2915,7 @@
     },
     {
       "name": "effect",
-      "version": "4.1.5",
+      "version": "4.2.1",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -2934,7 +2966,7 @@
     },
     {
       "name": "enhanced-resolve",
-      "version": "5.27.0",
+      "version": "5.27.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -2945,16 +2977,6 @@
     {
       "name": "entities",
       "version": "4.5.0",
-      "spdx": "BSD-2-Clause",
-      "declared": "BSD-2-Clause",
-      "copyright": [
-        "Copyright (c) Felix Böhm"
-      ],
-      "textId": "2b4817b033ee45e8"
-    },
-    {
-      "name": "entities",
-      "version": "6.0.1",
       "spdx": "BSD-2-Clause",
       "declared": "BSD-2-Clause",
       "copyright": [
@@ -3036,7 +3058,7 @@
     },
     {
       "name": "fast-equals",
-      "version": "5.4.5",
+      "version": "5.4.8",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -3066,7 +3088,7 @@
     },
     {
       "name": "fflate",
-      "version": "0.8.3",
+      "version": "0.8.4",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -3124,7 +3146,7 @@
     },
     {
       "name": "hono",
-      "version": "4.13.21",
+      "version": "5.0.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -3173,16 +3195,6 @@
       "textId": "fe2a9817987f862e"
     },
     {
-      "name": "htmlparser2",
-      "version": "9.1.0",
-      "spdx": "MIT",
-      "declared": "MIT",
-      "copyright": [
-        "Copyright 2010, 2011, Chris Winberry <chris@winberry.net>. All rights reserved."
-      ],
-      "textId": "fe2a9817987f862e"
-    },
-    {
       "name": "iconv-lite",
       "version": "0.6.3",
       "spdx": "MIT",
@@ -3194,7 +3206,7 @@
     },
     {
       "name": "immer",
-      "version": "11.2.10",
+      "version": "11.2.15",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -3254,7 +3266,7 @@
     },
     {
       "name": "jose",
-      "version": "6.2.18",
+      "version": "6.3.1",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -3264,7 +3276,7 @@
     },
     {
       "name": "juice",
-      "version": "12.2.6",
+      "version": "12.2.9",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -3274,7 +3286,7 @@
     },
     {
       "name": "kysely",
-      "version": "0.29.9",
+      "version": "0.29.10",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -3284,7 +3296,7 @@
     },
     {
       "name": "launder",
-      "version": "1.7.2",
+      "version": "1.7.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -3294,7 +3306,7 @@
     },
     {
       "name": "ldapts",
-      "version": "9.3.3",
+      "version": "9.3.6",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -3304,7 +3316,7 @@
     },
     {
       "name": "linkify-it",
-      "version": "6.1.0",
+      "version": "6.1.2",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -3324,7 +3336,7 @@
     },
     {
       "name": "lucide-react",
-      "version": "1.79.0",
+      "version": "1.94.0",
       "spdx": "ISC",
       "declared": "ISC",
       "copyright": [
@@ -3335,7 +3347,7 @@
     },
     {
       "name": "magic-string",
-      "version": "1.4.5",
+      "version": "1.5.1",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -3345,7 +3357,7 @@
     },
     {
       "name": "markdown-it",
-      "version": "15.0.3",
+      "version": "15.1.1",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -3530,7 +3542,7 @@
     },
     {
       "name": "nodemailer",
-      "version": "10.6.1",
+      "version": "10.6.8",
       "spdx": "MIT-0",
       "declared": "MIT-0",
       "copyright": [
@@ -3570,7 +3582,7 @@
     },
     {
       "name": "openapi3-ts",
-      "version": "4.6.2",
+      "version": "4.6.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -3590,18 +3602,8 @@
       "textId": "fe2a9817987f862e"
     },
     {
-      "name": "parse-srcset",
-      "version": "1.0.2",
-      "spdx": "MIT",
-      "declared": "MIT",
-      "copyright": [
-        "Copyright (c) 2014 Alex Bell"
-      ],
-      "textId": "dcdd5bec314a2c06"
-    },
-    {
       "name": "parse5",
-      "version": "7.3.0",
+      "version": "8.1.1",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -3640,86 +3642,6 @@
       "textId": "7c9b48b52decb983"
     },
     {
-      "name": "pg",
-      "version": "8.23.1",
-      "spdx": "MIT",
-      "declared": "MIT",
-      "copyright": [
-        "Copyright (c) 2010 - 2021 Brian Carlson"
-      ],
-      "textId": "7c9b48b52decb983"
-    },
-    {
-      "name": "pg-cloudflare",
-      "version": "1.4.1",
-      "spdx": "MIT",
-      "declared": "MIT",
-      "copyright": [
-        "Copyright (c) 2010 - 2021 Brian Carlson"
-      ],
-      "textId": "7c9b48b52decb983"
-    },
-    {
-      "name": "pg-connection-string",
-      "version": "2.14.1",
-      "spdx": "MIT",
-      "declared": "MIT",
-      "copyright": [
-        "Copyright (c) 2014 Iced Development"
-      ],
-      "textId": "dcdd5bec314a2c06"
-    },
-    {
-      "name": "pg-int8",
-      "version": "1.0.1",
-      "spdx": "ISC",
-      "declared": "ISC",
-      "copyright": [
-        "Copyright © 2017, Charmander <~@charmander.me>"
-      ],
-      "textId": "4dd4ef93d5d38d3d"
-    },
-    {
-      "name": "pg-pool",
-      "version": "3.14.0",
-      "spdx": "MIT",
-      "declared": "MIT",
-      "copyright": [
-        "Copyright (c) 2017 Brian M. Carlson"
-      ],
-      "textId": "7c9b48b52decb983"
-    },
-    {
-      "name": "pg-protocol",
-      "version": "1.16.1",
-      "spdx": "MIT",
-      "declared": "MIT",
-      "copyright": [
-        "Copyright (c) 2010 - 2021 Brian Carlson"
-      ],
-      "textId": "7c9b48b52decb983"
-    },
-    {
-      "name": "pg-types",
-      "version": "2.2.0",
-      "spdx": "MIT",
-      "declared": "MIT",
-      "copyright": [
-        "Copyright (c) Brian M. Carlson"
-      ],
-      "textId": "c963879647034d6c"
-    },
-    {
-      "name": "pgpass",
-      "version": "1.0.5",
-      "spdx": "MIT",
-      "declared": "MIT",
-      "copyright": [
-        "Copyright (c) Hannes Hörl"
-      ],
-      "textId": "c963879647034d6c"
-    },
-    {
       "name": "picocolors",
       "version": "1.1.1",
       "spdx": "ISC",
@@ -3741,7 +3663,7 @@
     },
     {
       "name": "postcss",
-      "version": "8.5.33",
+      "version": "8.5.35",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -3782,48 +3704,8 @@
       "textId": "fe2a9817987f862e"
     },
     {
-      "name": "postgres-array",
-      "version": "2.0.0",
-      "spdx": "MIT",
-      "declared": "MIT",
-      "copyright": [
-        "Copyright (c) Ben Drucker <bvdrucker@gmail.com> (bendrucker.me)"
-      ],
-      "textId": "dcdd5bec314a2c06"
-    },
-    {
-      "name": "postgres-bytea",
-      "version": "1.0.1",
-      "spdx": "MIT",
-      "declared": "MIT",
-      "copyright": [
-        "Copyright (c) Ben Drucker <bvdrucker@gmail.com> (bendrucker.me)"
-      ],
-      "textId": "dcdd5bec314a2c06"
-    },
-    {
-      "name": "postgres-date",
-      "version": "1.0.7",
-      "spdx": "MIT",
-      "declared": "MIT",
-      "copyright": [
-        "Copyright (c) Ben Drucker <bvdrucker@gmail.com> (bendrucker.me)"
-      ],
-      "textId": "dcdd5bec314a2c06"
-    },
-    {
-      "name": "postgres-interval",
-      "version": "1.2.0",
-      "spdx": "MIT",
-      "declared": "MIT",
-      "copyright": [
-        "Copyright (c) Ben Drucker <bvdrucker@gmail.com> (bendrucker.me)"
-      ],
-      "textId": "dcdd5bec314a2c06"
-    },
-    {
       "name": "prettier",
-      "version": "3.10.1",
+      "version": "3.10.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -3843,7 +3725,7 @@
     },
     {
       "name": "prosemirror-changeset",
-      "version": "2.4.6",
+      "version": "2.4.7",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -3883,7 +3765,7 @@
     },
     {
       "name": "prosemirror-history",
-      "version": "1.5.2",
+      "version": "1.5.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -3953,7 +3835,7 @@
     },
     {
       "name": "prosemirror-transform",
-      "version": "1.12.7",
+      "version": "1.13.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -3963,7 +3845,7 @@
     },
     {
       "name": "prosemirror-view",
-      "version": "1.44.0",
+      "version": "1.44.4",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -4013,7 +3895,7 @@
     },
     {
       "name": "react-day-picker",
-      "version": "10.0.2",
+      "version": "10.0.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -4073,7 +3955,7 @@
     },
     {
       "name": "react-resizable-panels",
-      "version": "4.24.1",
+      "version": "4.27.5",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -4093,7 +3975,7 @@
     },
     {
       "name": "recharts",
-      "version": "3.11.1",
+      "version": "3.11.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -4221,7 +4103,7 @@
     },
     {
       "name": "sanitize-html",
-      "version": "2.18.2",
+      "version": "2.19.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -4251,7 +4133,7 @@
     },
     {
       "name": "shiki",
-      "version": "4.6.0",
+      "version": "4.6.1",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -4272,7 +4154,7 @@
     },
     {
       "name": "source-map-js",
-      "version": "1.2.4",
+      "version": "1.3.0",
       "spdx": "BSD-3-Clause",
       "declared": "BSD-3-Clause",
       "copyright": [
@@ -4291,16 +4173,6 @@
       "textId": "22bbdccb3ee2c1a5"
     },
     {
-      "name": "split2",
-      "version": "4.2.0",
-      "spdx": "ISC",
-      "declared": "ISC",
-      "copyright": [
-        "Copyright (c) 2014-2018, Matteo Collina <hello@matteocollina.com>"
-      ],
-      "textId": "4829cc8e654be69d"
-    },
-    {
       "name": "sqlite-vec",
       "version": "0.1.9",
       "spdx": "MIT OR Apache-2.0",
@@ -4312,7 +4184,7 @@
     },
     {
       "name": "ssh2",
-      "version": "1.17.0",
+      "version": "2.0.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -4372,7 +4244,7 @@
     },
     {
       "name": "tailwind-merge",
-      "version": "3.7.1",
+      "version": "3.7.3",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -4392,7 +4264,7 @@
     },
     {
       "name": "tapable",
-      "version": "2.3.4",
+      "version": "2.3.6",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -4402,7 +4274,7 @@
     },
     {
       "name": "temporal-polyfill",
-      "version": "1.0.8",
+      "version": "1.0.9",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -4422,7 +4294,7 @@
     },
     {
       "name": "temporal-utils",
-      "version": "1.0.4",
+      "version": "1.0.5",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -4442,7 +4314,7 @@
     },
     {
       "name": "tldts",
-      "version": "7.5.5",
+      "version": "7.6.9",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -4452,7 +4324,7 @@
     },
     {
       "name": "tldts-core",
-      "version": "7.5.5",
+      "version": "7.6.9",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -4502,7 +4374,7 @@
     },
     {
       "name": "tw-animate-css",
-      "version": "1.4.0",
+      "version": "1.5.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -4558,7 +4430,7 @@
     },
     {
       "name": "undici",
-      "version": "7.30.2",
+      "version": "7.30.5",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -4618,7 +4490,7 @@
     },
     {
       "name": "unpdf",
-      "version": "2.2.2",
+      "version": "3.1.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -4698,7 +4570,7 @@
     },
     {
       "name": "victory-vendor",
-      "version": "37.4.1",
+      "version": "38.2.1",
       "spdx": "MIT AND ISC AND BSD-3-Clause",
       "declared": "MIT AND ISC AND BSD-3-Clause",
       "copyright": [
@@ -4727,7 +4599,7 @@
     },
     {
       "name": "web-resource-inliner",
-      "version": "8.0.0",
+      "version": "9.0.0",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -4798,7 +4670,7 @@
     },
     {
       "name": "xml-naming",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "spdx": "MIT",
       "declared": "MIT",
       "copyright": [
@@ -4825,16 +4697,6 @@
         "Copyright (c) 2018 Cameron McCormack"
       ],
       "textId": "7c9b48b52decb983"
-    },
-    {
-      "name": "xtend",
-      "version": "4.0.2",
-      "spdx": "MIT",
-      "declared": "MIT",
-      "copyright": [
-        "Copyright (c) 2012-2014 Raynos."
-      ],
-      "textId": "dcdd5bec314a2c06"
     },
     {
       "name": "yaml",

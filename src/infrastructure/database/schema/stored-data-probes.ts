@@ -107,7 +107,7 @@ const linkTablesPresent = async (
 }
 
 /**
- * Whether no SQLite table still holds a datetime, time or duration written
+ * Whether no SQLite table still holds a date, datetime, time or duration written
  * before the write path stored them in one form. The rewrite runs in the full migration
  * (`normaliseSqliteDateValues`); without this check a deployment that upgrades
  * without editing its config would take the fast path and keep its old text.
@@ -130,7 +130,7 @@ const sqliteDateValuesStored = async (
   }, Promise.resolve(undefined))
   if (legacy === undefined) return true
   logDebug(
-    '[schema] checksum matches but a table holds a datetime, time or duration in its pre-upgrade form — full migration',
+    '[schema] checksum matches but a table holds a date, datetime, time or duration in its pre-upgrade form — full migration',
     { table: legacy }
   )
   return false

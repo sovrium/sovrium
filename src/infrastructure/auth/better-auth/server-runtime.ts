@@ -24,6 +24,7 @@
  *   - `presentation/api/mcp/`, `auth/auth-intercept-routes.ts` → the MCP resource's identity (`mcpResourcePath`, `mcpResourceIdentifier`, `mcpTokenIssuer`)
  *   - `presentation/api/auth/oauth-failure-doors.ts` → `isSignedAuthorizeRequest`
  *   - `presentation/api/auth/scim-store.ts`     → `runAsServerWrite`
+ *   - `server/desktop-session-serving.ts`       → `makeDesktopSessionIssuer`, `endLeftoverDesktopSessions`
  *
  * Each of those uses an `import type` (erased at transpile) plus a value that
  * arrives as a PARAMETER: the composition root hands each the runtime below.
@@ -47,6 +48,10 @@
 
 import type { createAuthInstance as CreateAuthInstance } from './auth'
 import type { isSignedAuthorizeRequest as IsSignedAuthorizeRequest } from './authorize-request-signature'
+import type {
+  endLeftoverDesktopSessions as EndLeftoverDesktopSessions,
+  makeDesktopSessionIssuer as MakeDesktopSessionIssuer,
+} from './desktop-session-issuer'
 import type { rekeyUnreadableJwks as RekeyUnreadableJwks } from './jwks-rekey'
 import type {
   mcpResourceIdentifier as McpResourceIdentifier,
@@ -70,6 +75,7 @@ export {
 } from '@better-auth/oauth-provider'
 export { createAuthInstance } from './auth'
 export { isSignedAuthorizeRequest } from './authorize-request-signature'
+export { endLeftoverDesktopSessions, makeDesktopSessionIssuer } from './desktop-session-issuer'
 export { rekeyUnreadableJwks } from './jwks-rekey'
 export { checkMcpAccessToken, mcpTokenChallenge } from './mcp-token-check'
 export { mcpResourceIdentifier, mcpResourcePath, mcpTokenIssuer } from './mcp-resource-identity'
@@ -102,4 +108,6 @@ export interface AuthRuntime {
   readonly runAsServerWrite: typeof RunAsServerWrite
   readonly createAuthInstance: typeof CreateAuthInstance
   readonly rekeyUnreadableJwks: typeof RekeyUnreadableJwks
+  readonly makeDesktopSessionIssuer: typeof MakeDesktopSessionIssuer
+  readonly endLeftoverDesktopSessions: typeof EndLeftoverDesktopSessions
 }

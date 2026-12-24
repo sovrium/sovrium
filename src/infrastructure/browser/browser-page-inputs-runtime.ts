@@ -5,14 +5,18 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { installPageCovers } from './browser-page-covers-runtime'
+import { pageNames } from './browser-page-names-runtime'
+import { installPagePins } from './browser-page-pins-runtime'
 import { installPageRuntime } from './browser-page-runtime'
 import { toScriptLiteral } from './browser-script-literal'
 
 /**
  * The input half of the page script ([internal ref] D6): what a step does to the
  * element `window.__sovrium` last resolved — clear and mark a field, choose an
- * option, set a box, attach files through `DataTransfer` — and the covers a
- * screenshot paints over sensitive fields.
+ * option, set a box, attach files through `DataTransfer` — and the stamp that
+ * tells one document from the next. The covers a screenshot paints are
+ * {@link installPageCovers}, installed only by the calls that draw or check them.
  *
  * Like {@link installPageRuntime}, it is sent to the page as its own source,
  * so it references nothing outside its body; it adds its methods to the object
@@ -29,15 +33,14 @@ export function installPageInputs(): void {
   if (core['clearTarget'] !== undefined) return
   const target = core['target'] as () => HTMLElement
   const norm = core['norm'] as (s: string | null | undefined) => string
-  const documents = core['documents'] as () => {
-    docs: { doc: Document; x: number; y: number }[]
-  }
   const fire = (el: Element, type: string): void => {
     el.dispatchEvent(new Event(type, { bubbles: true }))
   }
   Object.assign(core, {
     clearTarget: (sensitive: boolean): string => {
       const el = target() as HTMLInputElement
+      // Whatever it held, the field is no longer known to hold the engine's own text.
+      el.removeAttribute('data-sovrium-own')
       if (sensitive) el.setAttribute('data-sovrium-sensitive', '1')
       el.focus()
       if ('value' in el && el.value !== '') {
@@ -59,11 +62,68 @@ export function installPageInputs(): void {
       fire(el, 'change')
       return true
     },
-    /** Whether the field holds exactly `text`. Answers a boolean so the value never leaves the page. */
-    holdsValue: (text: string): boolean => {
+    /** Type `text` where the target's document has its focus, as the native typing does. */
+    insertText: (text: string): boolean =>
+      target().ownerDocument.execCommand('insertText', false, text),
+    /**
+     * Put `text` in the target, set (`assignValue`) or typed (`insertText`),
+     * only on the document stamped `expected`, the one the field was found on.
+     * Another answers `null`, and nothing is put anywhere.
+     */
+    putOn: (expected: string, how: 'assignValue' | 'insertText', text: string): boolean | null =>
+      core['stamped'] === expected ? (core[how] as (text: string) => boolean)(text) : null,
+    /**
+     * What the element last filled holds, read back for the engine to compare
+     * with what it typed (it is never handed what was typed): a field answers
+     * its value, any other element its drawn text. Only on the document stamped
+     * `expected`; another answers `null`.
+     */
+    filledValueOn: (expected: string): { field: boolean; read: string } | null => {
+      if (core['stamped'] !== expected) return null
       const el = target()
-      if ('value' in el) return String((el as HTMLInputElement).value) === text
-      return norm(el.innerText) === norm(text)
+      if ('value' in el) return { field: true, read: String((el as HTMLInputElement).value) }
+      return { field: false, read: el.innerText }
+    },
+    /**
+     * Mark the field last filled as holding a plain text the engine typed,
+     * once the engine checked it kept it. Only on the document stamped
+     * `expected`, and never a field marked sensitive; answers whether it did.
+     */
+    markOwnOn: (expected: string): boolean => {
+      const el = target()
+      if (core['stamped'] !== expected || el.hasAttribute('data-sovrium-sensitive')) return false
+      el.setAttribute('data-sovrium-own', '1')
+      return true
+    },
+    /** Make the focused element the target, looking into same-origin frames and open components. */
+    focusAsTarget: (): boolean => {
+      const frameDocument = (el: Element): Document | null => {
+        try {
+          return (el as HTMLIFrameElement).contentDocument
+        } catch {
+          return null
+        }
+      }
+      const deepest = (el: Element | null): Element | null => {
+        if (el === null) return null
+        const inShadow = el.shadowRoot?.activeElement ?? null
+        if (inShadow !== null) return deepest(inShadow)
+        const framed = el.tagName === 'IFRAME' || el.tagName === 'FRAME' ? frameDocument(el) : null
+        return framed?.activeElement === null || framed === null
+          ? el
+          : deepest(framed.activeElement)
+      }
+      const el = deepest(document.activeElement)
+      ;(core['setTarget'] as (el: Element | undefined) => void)(el ?? undefined)
+      return el !== null
+    },
+    /** Whether the target carries the engine's secret mark, and the value it holds (never logged by the engine). */
+    secretState: (): { marked: boolean; value: string | null } => {
+      const el = target()
+      return {
+        marked: el.hasAttribute('data-sovrium-sensitive'),
+        value: 'value' in el ? String((el as HTMLInputElement).value) : null,
+      }
     },
     focusTarget: (): boolean => {
       target().focus()
@@ -105,25 +165,14 @@ export function installPageInputs(): void {
       fire(el, 'change')
       return el.files?.length ?? 0
     },
-    /** Cover every field holding a sensitive value; answers how many were covered. */
-    mask: (): number => {
-      let count = 0
-      for (const { doc, x, y } of documents().docs) {
-        for (const el of Array.from(doc.querySelectorAll('[data-sovrium-sensitive]'))) {
-          const rect = el.getBoundingClientRect()
-          const cover = document.createElement('div')
-          cover.setAttribute('data-sovrium-mask', '1')
-          cover.style.cssText = `position:fixed;left:${String(x + rect.left)}px;top:${String(y + rect.top)}px;width:${String(rect.width)}px;height:${String(rect.height)}px;background:#1f2933;z-index:2147483647;pointer-events:none`
-          document.documentElement.appendChild(cover)
-          count += 1
-        }
-      }
-      return count
-    },
-    unmask: (): boolean => {
-      for (const cover of Array.from(document.querySelectorAll('[data-sovrium-mask]')))
-        cover.remove()
-      return true
+    /**
+     * This document's stamp: the first `token` it was given, kept until the
+     * document goes. A new document answers the token of this call, so the
+     * engine tells it from the one its secrets were typed on.
+     */
+    stamp: (token: string): string => {
+      if (typeof core['stamped'] !== 'string') core['stamped'] = token
+      return core['stamped'] as string
     },
   })
 }
@@ -133,20 +182,64 @@ export function installPageInputs(): void {
 type PageMethod =
   | 'assignValue'
   | 'attachFiles'
+  | 'clearPins'
   | 'clearTarget'
+  | 'coversHold'
+  | 'coversHoldOn'
+  | 'filledValueOn'
+  | 'focusAsTarget'
   | 'focusTarget'
-  | 'holdsValue'
   | 'href'
+  | 'insertText'
   | 'isChecked'
+  | 'markOwnOn'
   | 'mask'
+  | 'maskOn'
+  | 'pin'
   | 'read'
   | 'resolve'
+  | 'secretState'
+  | 'usePin'
+  | 'putOn'
   | 'selectOption'
   | 'setChecked'
+  | 'stamp'
   | 'unmask'
+
+/** The methods {@link installPagePins} adds: only their calls carry its source. */
+const PIN_METHODS: ReadonlySet<PageMethod> = new Set(['clearPins', 'pin', 'usePin'])
+
+/** The methods {@link installPageCovers} adds: only their calls carry its source. */
+const COVER_METHODS: ReadonlySet<PageMethod> = new Set([
+  'coversHold',
+  'coversHoldOn',
+  'mask',
+  'maskOn',
+  'unmask',
+])
+
+/** A page-side call, as two scripts. */
+export interface PageCall {
+  /** The call alone; answers {@link NOT_INSTALLED} in a document without the page script. */
+  readonly alone: string
+  /** The call, installing the page script first when the document lacks it. */
+  readonly installing: string
+}
+
+/** What a document without the page script answers to a call made alone. */
+export const NOT_INSTALLED = 'sovrium: not installed'
+
+/** The page-side call `method(...args)`, alone and installing the page script first. */
+export const pageCallOf = (method: PageMethod, ...args: readonly unknown[]): PageCall => {
+  const call = `window.__sovrium.${method}(${args.map((arg) => toScriptLiteral(arg)).join(', ')})`
+  return {
+    alone: `window.__sovrium?.${method} === undefined ? ${toScriptLiteral(NOT_INSTALLED)} : ${call}`,
+    installing: `(() => { (${String(installPageRuntime)})(${String(pageNames)}); (${String(installPageInputs)})(); ${
+      COVER_METHODS.has(method) ? `(${String(installPageCovers)})(); ` : ''
+    }${PIN_METHODS.has(method) ? `(${String(installPagePins)})(); ` : ''}return ${call} })()`,
+  }
+}
 
 /** The page-side call `method(...args)`, installing the page script first when the document lacks it. */
 export const pageCall = (method: PageMethod, ...args: readonly unknown[]): string =>
-  `(() => { (${String(installPageRuntime)})(); (${String(installPageInputs)})(); return window.__sovrium.${method}(${args
-    .map((arg) => toScriptLiteral(arg))
-    .join(', ')}) })()`
+  pageCallOf(method, ...args).installing

@@ -30,6 +30,7 @@ import { isRecord } from '@/domain/kernel/config-parsing/plain-object'
 import { redactEmail } from '@/domain/kernel/sanitize/email-redaction'
 import { hasTriggerOfType } from '@/domain/models/app/automations/trigger-entries-service'
 import { singleUserFieldNames } from './hydrated-field-reference'
+import { outputWithAttemptErrors, type AttemptClientErrorsField } from './run/client-error'
 import { maskValues, runValuesToMask } from './run/write-only-values'
 import { lastOutputWithoutAdminOnlyLines } from './run-admin-only-output'
 import type { App } from '@/domain/models/app'
@@ -228,7 +229,8 @@ export const lastOutputWithMaskedAddresses = (
  * record step read; whole otherwise when she reads every run
  * (an admin-equivalent); otherwise each expanded person's address masked, and
  * without the journal lines a health or a logs step keeps for an admin
- * (`run-admin-only-output.ts`).
+ * (`run-admin-only-output.ts`), and with each attempt of a retried step reading
+ * as the run's detail shows it to her (`run/client-error.ts`).
  */
 export const lastOutputAsSeenBy = (
   app: App,
@@ -239,7 +241,7 @@ export const lastOutputAsSeenBy = (
       readonly actions: Readonly<Record<string, unknown>>
       readonly lastOutput?: unknown
       readonly calledWriteOnly?: readonly string[]
-    }
+    } & AttemptClientErrorsField
   }
 ): unknown => {
   const { automationName, readsWhole, result } = input
@@ -259,7 +261,7 @@ export const lastOutputAsSeenBy = (
     stepNames: Object.keys(result.actions),
     output: lastOutputWithoutAdminOnlyLines(app, automationName, {
       actions: result.actions,
-      output: lastOutput,
+      output: outputWithAttemptErrors(lastOutput, result.attemptClientErrors),
     }),
   })
 }

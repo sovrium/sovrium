@@ -240,6 +240,10 @@ export function handleCancelRun(c: Context, app: App): Promise<Response> | Respo
   return runHandlerEffect(c, cancelRunProgram(c, app, id))
 }
 
+/** The 409 a cancel of a run that already ended answers: it keeps its status. */
+const alreadyEnded = (c: Context, status: string) =>
+  c.json({ success: false, message: `Run already ${status}`, status }, 409)
+
 /** Cancel the run, once the caller may act on it and it can still be cancelled. */
 const cancelRunProgram = (c: Context, app: App, id: string) =>
   Effect.gen(function* () {
@@ -247,14 +251,14 @@ const cancelRunProgram = (c: Context, app: App, id: string) =>
     const gate = yield* gateActionableRun(c, app, id)
     if (!gate.ok) return gate.response
     const current = gate.value.run.status
-    if (!CANCELLABLE_RUN_STATUSES.has(current)) {
-      return c.json({ success: false, message: `Run already ${current}`, status: current }, 409)
-    }
+    if (!CANCELLABLE_RUN_STATUSES.has(current)) return alreadyEnded(c, current)
 
     const result = yield* Effect.result(closeCancelledRun(app, id, gate.value.run))
     // A store that did not answer is not a run that does not exist (E5).
     if (result._tag === 'Failure') return toErrorResponse(c, result.failure)
     if (result.success === undefined) return notFound(c, 'Run not found')
+    // Its own end landed between the read and the cancel: refused as any ended run is.
+    if (result.success.status !== 'cancelled') return alreadyEnded(c, result.success.status)
     return yield* respondWith(
       c,
       Effect.succeed({ id, status: 'cancelled' }),

@@ -159,13 +159,15 @@ export const resultBadge = (type: string): string =>
  */
 export async function fetchAdminSearch(
   query: string,
-  endpoint: string
+  endpoint: string,
+  signal: AbortSignal
 ): Promise<AdminSearchResponse | undefined> {
   try {
     const separator = endpoint.includes('?') ? '&' : '?'
     const response = await fetch(`${endpoint}${separator}q=${encodeURIComponent(query)}`, {
       credentials: 'include',
       headers: { Accept: 'application/json' },
+      signal,
     })
     if (!response.ok) return undefined
     return (await response.json()) as AdminSearchResponse

@@ -33,7 +33,7 @@
  *  - the read is sorted as each copy's is, and a group keeps the order read.
  *
  * Only an `eq` on a column holding ONE value per row (`id`, a many-to-one or
- * one-to-one relationship) is widened, and only for copies alike in every
+ * one-to-one relationship, an `integer` field) is widened, and only for copies alike in every
  * other condition, their sort and their page. Any other shape (an `in`, a
  * many-to-many field, two conditions that differ, a binding the page rewrote
  * since) is read per copy, as before. So is a group whose rows do not all
@@ -174,12 +174,22 @@ function groupsOf(nodes: readonly Component[]): readonly BatchGroup[] {
   })
 }
 
-/** Whether `field` of `tableName` holds one value per row, compared as its text by `eq`. */
-function holdsOneValue(app: App, tableName: string, field: string): boolean {
+/** A value an integer column compares equal to exactly when their texts are equal. */
+const isIntegerText = (value: string | number): boolean => /^-?(0|[1-9]\d*)$/.test(String(value))
+
+/**
+ * Whether `field` of `tableName` holds one value per row, compared as its text
+ * by `eq`: an `id`, a many-to-one or one-to-one relationship, or an `integer`
+ * field whose `values` are all written as the column reads them back (`7`,
+ * never `07`), so the group splits its rows exactly as each copy's `eq` would.
+ */
+function holdsOneValue(app: App, group: BatchGroup): boolean {
+  const { tableName, field } = group
   if (field === 'id') return true
   const table = (app.tables ?? []).find((candidate) => candidate.name === tableName)
   const declared = table?.fields.find((candidate) => candidate.name === field) as
     { readonly type?: string; readonly relationType?: string } | undefined
+  if (declared?.type === 'integer') return group.values.every(isIntegerText)
   return (
     declared?.type === 'relationship' &&
     (declared.relationType === 'many-to-one' || declared.relationType === 'one-to-one')
@@ -313,8 +323,7 @@ export function planNestedListBatch(
   app: App
 ): NestedListBatch | undefined {
   const groups = groupsOf(nodes).filter(
-    (group) =>
-      group.values.length <= MAX_BATCHED_VALUES && holdsOneValue(app, group.tableName, group.field)
+    (group) => group.values.length <= MAX_BATCHED_VALUES && holdsOneValue(app, group)
   )
   if (groups.length === 0) return undefined
   const reads = new Map<string, Promise<ReadonlyMap<string, ValueRows> | undefined>>()

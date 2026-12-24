@@ -13,6 +13,8 @@ import { BadgeSchema } from '@/domain/models/app/badge'
 import badgeBody from '@/domain/models/app/badge/badge.docs.md' with { type: 'file' }
 import { DecisionSchema } from '@/domain/models/app/decisions'
 import decisionsBody from '@/domain/models/app/decisions/decisions.docs.md' with { type: 'file' }
+import { GlossaryRuleSchema, GlossaryTermSchema } from '@/domain/models/app/glossary'
+import glossaryBody from '@/domain/models/app/glossary/glossary.docs.md' with { type: 'file' }
 import { InstallSchema } from '@/domain/models/app/install'
 import installBody from '@/domain/models/app/install/install.docs.md' with { type: 'file' }
 import { LanguagesSchema } from '@/domain/models/app/languages'
@@ -28,6 +30,7 @@ import { RedirectSchema } from '@/domain/models/app/redirects'
 import redirectsBody from '@/domain/models/app/redirects/redirects.docs.md' with { type: 'file' }
 import schemaOverviewBody from '@/domain/models/app/schema-overview.docs.md' with { type: 'file' }
 import { defineArticle, defineSection } from './define'
+import { appSchemaSiteArticles, languageArticles } from './site-details'
 
 /**
  * App Schema — the section manifest.
@@ -47,7 +50,7 @@ export const section = defineSection({
       slug: 'schema-overview',
       title: 'Schema Overview',
       description:
-        'The root properties of a Sovrium app config — what each one declares, how they are validated together, and the three formats you can write them in.',
+        'The root properties of a Sovrium app config: what each one declares, how they are validated together, and the three formats you can write them in.',
       keywords: [
         'sovrium',
         'app schema',
@@ -109,7 +112,7 @@ export const section = defineSection({
       slug: 'badge',
       title: 'Built with Sovrium Badge',
       description:
-        'The `badge` root property — the small "Built with Sovrium" link every page carries by default, where it sits, and the one line that removes it.',
+        'The `badge` root property: the small "Built with Sovrium" link every page carries by default, where it sits, and the one line that removes it.',
       keywords: [
         'sovrium',
         'badge',
@@ -150,7 +153,6 @@ export const section = defineSection({
         'US-I18N-MULTI-LANGUAGE-APPS-001',
         'US-I18N-MULTI-LANGUAGE-APPS-002',
         'US-I18N-MULTI-LANGUAGE-APPS-003',
-        'US-I18N-MULTI-LANGUAGE-APPS-004',
         'US-I18N-MULTI-LANGUAGE-APPS-005',
         'US-I18N-PER-LANGUAGE-COMPONENTS',
         'US-I18N-PER-LANGUAGE-PUBLISHING',
@@ -172,7 +174,7 @@ export const section = defineSection({
       slug: 'redirects',
       title: 'URL Redirects',
       description:
-        'Retire a URL without breaking the links that point at it — declare redirect rules that answer old paths with a 301 before page resolution.',
+        'Retire a URL without breaking the links that point at it: declare redirect rules that answer old paths with a 301 before page resolution.',
       keywords: [
         'sovrium',
         'redirects',
@@ -231,11 +233,8 @@ export const section = defineSection({
       body: shortLinksBody,
       documents: [LinkSchema, LinkLifecycleSchema],
       stories: [
-        'US-LINKS-ADVANCED-ROUTING',
-        'US-LINKS-CLICK-EVENTS',
         'US-LINKS-LIFECYCLE',
         'US-LINKS-ORGANISATION',
-        'US-LINKS-QR-CODES',
         'US-LINKS-SHORT-LINKS',
         'US-LINKS-UTM-BUILDER',
       ],
@@ -264,7 +263,7 @@ export const section = defineSection({
       slug: 'decisions',
       title: 'Decision Records',
       description:
-        "Declare the architecture decision records behind your configuration — why the app is the way it is, in Nygard's four parts, versioned with the config.",
+        "Declare the architecture decision records behind your configuration: why the app is the way it is, in Nygard's four parts, versioned with the config.",
       keywords: [
         'sovrium',
         'decision records',
@@ -285,10 +284,31 @@ export const section = defineSection({
       stories: ['US-ADMIN-DASHBOARD-SYSTEM-CONFIG-MOUNT', 'US-ADMIN-DECISIONS-CATALOG'],
     }),
     defineArticle({
+      slug: 'glossary',
+      title: 'Business Glossary',
+      description:
+        "Record the business's own words: what it calls things, what they mean, what they stand for in the app and the words it never uses.",
+      keywords: [
+        'sovrium',
+        'glossary',
+        'vocabulary',
+        'business words',
+        'terms',
+        'synonyms',
+        'meaning',
+        'avoid',
+      ],
+      order: 9055,
+      sidebarLabel: 'Business Glossary',
+      body: glossaryBody,
+      documents: [GlossaryTermSchema, GlossaryRuleSchema],
+      stories: ['US-AI-GLOSSARY', 'US-AI-REMEMBER'],
+    }),
+    defineArticle({
       slug: 'llms-txt',
       title: 'Publish llms.txt',
       description:
-        "Serve your app's documentation to AI assistants at `/llms.txt` and `/llms-full.txt` — auto-derived from your content pages, with optional overrides.",
+        "Serve your app's documentation to AI assistants at `/llms.txt` and `/llms-full.txt`: auto-derived from your content pages, with optional overrides.",
       keywords: [
         'sovrium',
         'llms.txt',
@@ -329,5 +349,7 @@ export const section = defineSection({
       documents: [InstallSchema],
       stories: ['US-PAGES-META-INSTALL'],
     }),
+    ...appSchemaSiteArticles,
+    ...languageArticles,
   ],
 })

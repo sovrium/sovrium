@@ -184,13 +184,13 @@ const flowOf = (
 const LOGIC: NeverImportable = {
   what: 'Webflow Logic flows',
   reason:
-    'Webflow switched Logic off on 2025-06-27 and its API exposes none; a site’s form webhooks are the only automations left to import.',
+    "Webflow's Data API has no endpoint for Logic flows, so none are imported; a site's form-submission webhooks are.",
 }
 
 const DASHBOARD_WEBHOOKS: NeverImportable = {
   what: 'Webhooks added in the Webflow dashboard',
   reason:
-    'Webflow’s API documents only the webhooks apps created; one added under Site settings › Integrations may be missing from the list. Check that page.',
+    "Webflow's API reference describes its webhook list as the webhooks apps created; one added under Site settings › Integrations may not be in it. Check that page.",
 }
 
 /** A trigger type with no Sovrium counterpart, once per type. */

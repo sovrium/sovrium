@@ -5,25 +5,42 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import { isReservedVariable } from './env-reserved-variables'
 import type { EnvVar } from './env'
 
 /**
  * Build the lookup every `$env.NAME` reference in the configuration resolves
- * against. Only variables DECLARED in `app.env` enter it, each resolved in
- * this order:
+ * against. Only variables DECLARED in `app.env` enter it, resolved as
+ * {@link declaredEnvValues} resolves them.
+ *
+ * A variable the app does not declare is absent, and so is one the server
+ * keeps for itself (`isReservedVariable`), declared or not and with or without
+ * a `default`: a name worked out at run time finds neither. A caller reads
+ * this lookup and nothing behind it.
+ */
+export const buildEnvLookup = (
+  envVars: ReadonlyArray<EnvVar> | undefined,
+  processEnv: Readonly<Record<string, string | undefined>>
+): Readonly<Record<string, string>> =>
+  declaredEnvValues(
+    envVars?.filter((variable) => !isReservedVariable(variable.key)),
+    processEnv
+  )
+
+/**
+ * The value of every variable `app.env` declares, those the server keeps for
+ * itself included: what run history masks. Never what a config reads, which is
+ * {@link buildEnvLookup}. Each value is, in this order:
  *
  *   1. the operator's environment (`processEnv[key]`), when set and non-empty
  *   2. the declared `default`
  *   3. `''`
  *
- * A variable the app does not declare is absent, so config can never read an
- * arbitrary operator variable (`DATABASE_URL`, `AUTH_SECRET`, …) by naming it.
- *
  * Pure: the caller hands in the environment, which keeps the domain free of
  * `process` and lets every layer — the automation runner, the HTTP routes and
  * the outgoing-webhook sender — share this one resolver.
  */
-export const buildEnvLookup = (
+export const declaredEnvValues = (
   envVars: ReadonlyArray<EnvVar> | undefined,
   processEnv: Readonly<Record<string, string | undefined>>
 ): Readonly<Record<string, string>> => {

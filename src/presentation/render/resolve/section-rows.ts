@@ -37,6 +37,8 @@ export interface SectionReader {
   readonly search?: PageSearchValue | undefined
   /** The section is a copy nested in each row of another component: its own bound is smaller. */
   readonly nestedInRows?: boolean | undefined
+  /** The window of a paged list the page address names: this page of rows, and their total. */
+  readonly window?: { readonly page: number; readonly pageSize: number } | undefined
 }
 
 /**
@@ -87,6 +89,15 @@ function readSameRowsOnce<A>(
   return reading
 }
 
+/** The label reader a batch labels its rows with, once, when the drawing has one. */
+const labelsOf = (ctx: SectionReader, tableName: string) => {
+  const { readRecordLabels } = ctx.db
+  return (
+    readRecordLabels &&
+    ((rows: readonly RecordRow[]) => readRecordLabels(ctx.app, tableName, rows, ctx.session))
+  )
+}
+
 /**
  * A section's rows and their total: through its view's route when it names one
  * (no batch of the table's reads shares those), else through the records gate,
@@ -107,6 +118,7 @@ export async function sectionRows(
     ...bindingQuery(dataSource, ctx.requestedFields),
     ...searched,
     pageSize: window.size,
+    ...ctx.window,
   }
   const bound = boundViewOf(ctx.app, dataSource)
   const read = (asked: CallerRowsQuery, withTotal: boolean) =>
@@ -116,13 +128,16 @@ export async function sectionRows(
         ...{ tableName, query: asked, withTotal },
       })
     )
+  // A paged list's window is one read of its rows and one count, drawn once on its page.
+  if (ctx.window !== undefined) return { ...(await read(query, true)), bounded: false }
   // A batch groups copies by their filter alone, so a searched read is its own.
   const batch = bound === undefined && ctx.search === undefined ? ctx.nestedListBatch : undefined
-  const { readRecordLabels } = ctx.db
-  const label =
-    readRecordLabels &&
-    ((rows: readonly RecordRow[]) => readRecordLabels(ctx.app, tableName, rows, ctx.session))
-  const batched = await batch?.(tableName, query, (asked) => read(asked, false), label)
+  const batched = await batch?.(
+    tableName,
+    query,
+    (asked) => read(asked, false),
+    labelsOf(ctx, tableName)
+  )
   if (batched !== undefined) return { ...batched, bounded: window.bounded }
   if (!window.bounded) {
     return {

@@ -27,6 +27,7 @@ interface DayCalendarIslandProps {
   }
   readonly months?: number
   readonly captionLayout?: 'label' | 'dropdown'
+  /** The first day of the week, 0 Sunday to 6 Saturday, worked out on the server. */
   readonly weekStartsOn?: number
   readonly name?: string
   /** The page language's BCP 47 locale, for the caption and the weekday names. */
@@ -87,19 +88,6 @@ const matchersOf = (props: DayCalendarIslandProps): readonly Matcher[] => {
   ]
 }
 
-/** The first day of the week the page language uses: Monday in French, Sunday in American English. */
-const localeWeekStart = (locale: string): number => {
-  const info =
-    (
-      new Intl.Locale(locale) as Intl.Locale & {
-        readonly getWeekInfo?: () => { readonly firstDay: number }
-        readonly weekInfo?: { readonly firstDay: number }
-      }
-    ).getWeekInfo?.() ??
-    (new Intl.Locale(locale) as { readonly weekInfo?: { readonly firstDay: number } }).weekInfo
-  return info === undefined ? 0 : info.firstDay % 7
-}
-
 /**
  * The weekday row, exposed to assistive technology. react-day-picker hides its
  * `thead` from it, leaving a reader with day numbers and no column names; the
@@ -138,7 +126,7 @@ export default function DayCalendarIsland(props: DayCalendarIslandProps): ReactE
     lang: locale,
     numberOfMonths: props.months ?? 1,
     captionLayout: props.captionLayout ?? 'label',
-    weekStartsOn: (props.weekStartsOn ?? localeWeekStart(locale)) as 0 | 1 | 2 | 3 | 4 | 5 | 6,
+    weekStartsOn: props.weekStartsOn as 0 | 1 | 2 | 3 | 4 | 5 | 6 | undefined,
     disabled: [...matchersOf(props)],
     defaultMonth: initialMonth(selection),
     startMonth: toDate(props.minDate),

@@ -20,7 +20,9 @@ import {
   type ChartCategoryOptionInput,
 } from './resolve-chart-field-context'
 import {
+  chartSeriesOf,
   resolveFieldOptionColors,
+  resolveRecordViewOptionColors,
   resolveKanbanColumnColors,
   resolveKanbanColumnOptions,
   resolveKanbanSwimlaneOptions,
@@ -169,13 +171,18 @@ function resolveKanbanInputs(
 function resolveRecordViewInputs(
   type: 'event-calendar' | 'timeline',
   component: Component,
-  tables: Tables | undefined
+  tables: Tables | undefined,
+  chartColors: Readonly<Record<string, string>> | undefined
 ): TypeSpecificResolvedInputs {
   const table = resolveSourceTable(component, tables)
   if (!table) return EMPTY_RESOLVED
   return {
     ...EMPTY_RESOLVED,
-    colorFieldColors: resolveFieldOptionColors(table, resolveRecordViewColorField(type, component)),
+    colorFieldColors: resolveRecordViewOptionColors(
+      table,
+      resolveRecordViewColorField(type, component),
+      chartSeriesOf(chartColors)
+    ),
     ...resolveCalendarDateInputs(table, component),
     ...labelDataSourceOf(type, table, component, tables ?? []),
     ...predecessorsOf(type, table, component),
@@ -226,14 +233,19 @@ function resolveFigureInputs(
  * @param type - The component type literal
  * @param component - The (variable-substituted) component
  * @param tables - The app's tables (used to resolve the referenced table)
+ * @param design - The design's badge form, and its colours for a record view's chart series
  * @returns The resolved inputs consumed by `buildTypeSpecificElementProps`
  */
 export function resolveTypeSpecificInputs(
   type: string,
   component: Component,
   tables: Tables | undefined,
-  badgeForm?: BadgeForm
+  design?: {
+    readonly badgeForm?: BadgeForm | undefined
+    readonly colors?: Readonly<Record<string, string>> | undefined
+  }
 ): TypeSpecificResolvedInputs {
+  const badgeForm = design?.badgeForm
   if (type === 'table') {
     const table = resolveSourceTable(component, tables)
     if (!table) return resolveSystemSourceColumnInputs(component)
@@ -258,7 +270,7 @@ export function resolveTypeSpecificInputs(
   if (type === 'chart' || type === 'kpi') return resolveFigureInputs(type, component, tables)
 
   if (type === 'event-calendar' || type === 'timeline') {
-    return resolveRecordViewInputs(type, component, tables)
+    return resolveRecordViewInputs(type, component, tables, design?.colors)
   }
 
   return EMPTY_RESOLVED

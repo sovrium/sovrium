@@ -12,6 +12,8 @@ import {
   USE_RECORD_INTERVAL_SECONDS,
 } from '@/domain/models/app/auth/session-limits-service'
 import { refuseSessionOutsideAllowedDomains } from './allowed-domains-guard'
+import { capDesktopSessionRefresh } from './desktop-session-issuer'
+import { inheritedDesktopMark } from './desktop-session-reads'
 import { grantClaimRoleAtSignIn } from './domain-capture-hooks'
 import { refuseSessionOfUnacceptedInvitee, type InviteeQuery } from './invitee-sign-in-gate'
 import { refuseSessionOutsideNetwork } from './network-session-guard'
@@ -74,6 +76,10 @@ export const sessionOptionsOf = (authConfig: Auth | undefined) =>
  *    `sessionLength` reads. A confirmed account of a claimed
  *    domain still holding no role receives the claim's role first
  *    (`domain-capture-hooks.ts`).
+ *    A session opened during a request whose own session is a desktop one
+ *    stays a desktop session (`desktop-session-reads.ts`).
+ *  - `update.before` holds a desktop session the library extends to at most
+ *    12 hours from now (`desktop-session-issuer.ts`).
  *  - `delete.after` closes the realtime connections opened with a session that
  *    is gone. Better Auth runs it for every session it deletes — sign-out, a
  *    revocation, a ban, an admin-set password, an expired session cleaned up
@@ -119,10 +125,14 @@ export const buildSessionHooks = (
           ...session,
           activeOrganizationId: SOVRIUM_ORGANIZATION_ID,
           ...signInMethodOf(ctx),
+          // Opened from a desktop session: it stays one (12 hours at most).
+          ...(await inheritedDesktopMark(session)),
         },
       }
     },
   },
+  // A desktop session is never extended past 12 hours from its last use.
+  update: { before: capDesktopSessionRefresh },
   delete: {
     after: (session: unknown) => {
       const token = sessionToken(session)

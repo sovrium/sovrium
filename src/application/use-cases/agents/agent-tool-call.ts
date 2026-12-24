@@ -17,7 +17,8 @@
  *  2. **rate limit**, then 3. **limits** — the agent's action ceiling and its
  *     `maxActionsPerMinute` window ({@link AgentGuard});
  *  4. **approval** — a call the agent's approval rule covers is held as a
- *     pending approval named after the action, and the turn pauses; on a chat
+ *     pending approval named after the action, and the turn pauses (a change
+ *     to the owner's computer is held alone and the turn goes on); on a chat
  *     turn, a side effect outside the app always is, and a record write is
  *     unless the agent declares `approval: { mode: 'none' }`;
  *  5. **execution** — through the automation engine's handler for the action,
@@ -36,11 +37,12 @@ import { AgentApprovalStore } from '@/application/ports/services/agent-approval-
 import { AgentGuard } from '@/application/ports/services/agent-guard'
 import { mirrorApprovalCreate, mirrorRecordOf } from '@/application/use-cases/agents/approval'
 import { recordAiActivity } from '@/application/use-cases/ai/record-ai-activity'
-import { agentActionFailureText } from '@/domain/models/app/agents/agent-action-failure-service'
 import {
   agentToolRefusal,
   isCallerDeniedAgentAction,
   resolveAgentLimits,
+  isHeldAlone,
+  ungrantedComputerFolder,
   waitsForHuman,
   type AgentToolRefusal,
 } from '@/domain/models/app/agents/agent-gate-validation'
@@ -49,7 +51,11 @@ import {
   buildApprovalRecord,
   type ApprovalOrigin,
 } from '@/domain/models/app/agents/approval-record-service'
-import { logWarning } from '@/infrastructure/logging/logger'
+import {
+  computerFileFacts,
+  type ComputerFileFacts,
+} from '@/domain/models/app/agents/computer-agent-service'
+import { executedContent, failedContent } from './agent-tool-call-content'
 import { runAdmittedAction } from './manual-tools'
 import { bestEffort, runOtherTool } from './surface-tool-call'
 import type { AiActivityLogRepository } from '@/application/ports/repositories/ai/ai-activity-log-repository'
@@ -120,12 +126,22 @@ export interface AgentToolResult {
   readonly table?: string | undefined
   /** Set when the call is held for a human. */
   readonly approvalId?: string | undefined
+  /** Set when the call is held alone: the turn goes on, its approval runs only it. */
+  readonly heldAlone?: true | undefined
+  /** The file a computer tool reached, as run history keeps it: never its content. */
+  readonly file?: ComputerFileFacts | undefined
   /** Set when the call asked the person a question, which the turn waits on. */
   readonly elicitation?: PendingElicitation | undefined
   /** Set when the call named an MCP server the environment does not declare. */
   readonly undeclaredServer?: string | undefined
   /** Why the call was refused, when it was refused by the agent's gates. */
-  readonly refusal?: AgentToolRefusal | 'caller-denied' | 'rate-limited' | 'queued' | undefined
+  readonly refusal?:
+    | AgentToolRefusal
+    | 'caller-denied'
+    | 'rate-limited'
+    | 'queued'
+    | 'folder-not-granted'
+    | undefined
 }
 
 /** Who and what one tool call is judged for. */
@@ -172,6 +188,7 @@ const REFUSAL_TEXT: Readonly<Record<NonNullable<AgentToolResult['refusal']>, str
   'caller-denied': TABLE_NOT_ALLOWED,
   'rate-limited': 'the agent has exceeded its action rate limit; try again later',
   queued: 'the agent has used its actions for this minute; try again later',
+  'folder-not-granted': 'this folder is not one the agent may reach',
 }
 
 const refused = (
@@ -185,6 +202,15 @@ const refused = (
   content: `Error: permission denied — ${REFUSAL_TEXT[refusal]}.`,
   table,
   refusal,
+})
+
+/** A computer call naming a folder outside the agent's grant: refused unread, naming the folder. */
+const folderRefused = (call: ChatToolCall, folder: string): AgentToolResult => ({
+  id: call.id,
+  name: call.name,
+  outcome: 'denied',
+  content: `Error: permission denied — the folder "${folder}" is not one this agent may reach.`,
+  refusal: 'folder-not-granted',
 })
 
 /** The gates of steps 1–3: allowlist and role (or her standing in a chat), rate limit, window. */
@@ -250,59 +276,6 @@ const holdForApproval = (
     } satisfies AgentToolResult
   })
 
-/**
- * What the model is handed for an executed action. A created record is read
- * back so the model sees the record as stored — its id and every value its
- * reader may read — not an acknowledgement. When the read-back finds nothing
- * (a row-level rule hides the new row from her), the model is handed the id
- * alone: the values the call wrote are never echoed, since a field may be one
- * she may write but not read.
- */
-const executedContent = <R>(
-  call: ChatToolCall,
-  output: Readonly<Record<string, unknown>>,
-  runAction: AgentActionRunner<R>
-): Effect.Effect<string, never, R> => {
-  const table = toolCallTable(call.arguments)
-  const { id } = output
-  if (call.name !== 'record.create' || table === undefined || id === undefined) {
-    return Effect.succeed(JSON.stringify(output))
-  }
-  return Effect.map(runAction('record.read', { table, id: String(id) }), (read) =>
-    JSON.stringify(read.ok ? read.output : { record: { id } })
-  )
-}
-
-/**
- * What the model is handed for an action that ran and did not succeed: one
- * client-safe sentence naming the action, its table and at most the column
- * refused, or how a request it sent failed (`agentActionFailureText`). The action's own reason — on a record
- * write, the database's sentence, which can quote the value — is logged for
- * the operator first and goes no further: on a chat turn the person reading
- * receives exactly what the model is handed.
- */
-const failedContent = (
-  agent: Agent,
-  call: ChatToolCall,
-  table: string | undefined,
-  result: Extract<AgentActionResult, { readonly ok: false }>
-): Effect.Effect<string> =>
-  Effect.sync(() => {
-    logWarning('[agent-runtime] agent action did not complete', {
-      agent: agent.name,
-      action: call.name,
-      ...(table !== undefined && { table }),
-      reason: result.error,
-    })
-    return agentActionFailureText({
-      action: call.name,
-      table,
-      refusedWrite: result.refusedWrite,
-      requestFailure: result.requestFailure,
-      explanation: result.explanation,
-    })
-  })
-
 /** What running an admitted call needs besides the surface's own runner. */
 type ActionRunRequirements = AgentApprovalStore | AiActivityLogRepository | EmbeddedManual
 
@@ -338,12 +311,14 @@ export const runAgentAction = <R>(
         typeof recordId === 'string' || typeof recordId === 'number' ? String(recordId) : undefined,
       runStartedById: context.requestedById,
     })
+    const file = result.ok ? computerFileFacts(call.name, call.arguments, result.output) : undefined
     return {
       id: call.id,
       name: call.name,
       outcome: result.ok ? 'ok' : 'failed',
       content,
       table,
+      ...(file !== undefined && { file }),
     } satisfies AgentToolResult
   }).pipe(Effect.withSpan('agents.run-agent-action', { attributes: { 'agent.tool': call.name } }))
 
@@ -384,8 +359,15 @@ export const executeAgentToolCall = <R>(
     }
     const refusal = yield* gateRefusal(agent, call, context)
     if (refusal !== undefined) return refused(call, refusal, toolCallTable(call.arguments))
+    const ungranted = ungrantedComputerFolder(agent, call.name, call.arguments)
+    if (ungranted !== undefined) return folderRefused(call, ungranted)
     if (waitsForHuman(agent, call.name, context.caller !== undefined)) {
-      return yield* holdForApproval(agent, call, context, continuation)
+      if (!isHeldAlone(call.name)) return yield* holdForApproval(agent, call, context, continuation)
+      const held = yield* holdForApproval(agent, call, context, {
+        ...continuation,
+        remainingSteps: 0,
+      })
+      return { ...held, heldAlone: true as const }
     }
     return yield* runAgentAction(agent, call, context)
   }).pipe(

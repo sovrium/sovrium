@@ -42,7 +42,7 @@ import { runErrorOutcome, runSuccessOutcome } from './action-outcome'
 import { sendPress, type PressFollowUp } from './automation-press-headers'
 import { delegate, bindActionButtons, parseActionInput } from './client-event-delegate'
 import { warnInBrowser } from './client-log'
-import { showToast } from './client-toast'
+import { showOutcomeToast, showToast } from './client-toast'
 import { setupClipboardHandlers } from './clipboard-runtime'
 import { applyFetchSuccessEffects } from './fetch-action-effects'
 import { substituteResponse } from './fetch-action-substitution'
@@ -109,17 +109,6 @@ function setupFilterFormHandlers(): void {
     const actionMethod = form.getAttribute('data-action-method') || 'search'
     handleFilterAction(actionMethod, Object.fromEntries(new FormData(form)))
   })
-}
-
-/**
- * Show the toast a button's `data-on-<outcome>-*` attributes declare, if any.
- * `started` is the server's own words for an awaited run that outlasts the request.
- */
-function showOutcomeToast(button: Element, outcome: 'success' | 'error' | 'started'): void {
-  const message = button.getAttribute(`data-on-${outcome}-message`)
-  if (message) {
-    showToast(message, { variant: button.getAttribute(`data-on-${outcome}-variant`) ?? undefined })
-  }
 }
 
 /**
@@ -280,13 +269,14 @@ function adoptFormFlashToasts(): void {
 }
 
 /**
- * A list the server draws through a row template, on a shared-filter channel,
- * redrawn in place when the channel changes (`channel-region-refresh.ts`). A
+ * A list the server draws through a row template, redrawn in place when its
+ * channel changes, its window moves, or once it was drawn loading, each marked
+ * `data-redraw` by the server (`channel-region-refresh.ts`). A
  * split chunk that follows the page's regions as it loads, fetched only on a
  * page holding one, as few do.
  */
 function followChannelRegions(): void {
-  if (document.querySelector('[data-channel-region]'))
+  if (document.querySelector('[data-redraw]'))
     void import('./channel-region-refresh').catch(reloadOnceForStaleChunk)
 }
 

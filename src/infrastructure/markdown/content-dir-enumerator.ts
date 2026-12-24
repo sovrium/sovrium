@@ -24,17 +24,18 @@
  * domain `splitFrontmatter` + `matchesContentDirFilter` primitives so the
  * file-discovery semantics stay consistent.
  *
- * Reads `SOVRIUM_CONTENT_DIR` directly (same env anchor the presentation
- * `content-base-dir` resolver uses) so relative `contentDir.directory` paths
- * resolve identically in the deployed binary and the E2E harness.
+ * Every file is located and read as every page file is (`page-files`), so the
+ * listing holds only files that really are in the project folder.
  */
 
 import { stat } from 'node:fs/promises'
-import { isAbsolute, resolve } from 'node:path'
+import { resolve, sep } from 'node:path'
 import { splitFrontmatter } from '@/domain/kernel/markdown/markdown-renderer'
 import { matchesContentDirFilter } from '@/domain/models/app/pages/content-dir-filter'
 import { deriveContentDirIndexBasePath } from '@/domain/models/app/pages/content-dir-index-base-path'
+import { landProjectFiles } from '@/infrastructure/filesystem/project-files'
 import { accessOverlay, lastmodOverlay } from '@/infrastructure/markdown/content-dir-front-matter'
+import { contentBaseDir, readLandedPageFile } from '@/infrastructure/markdown/page-files'
 import type {
   ContentDirBody,
   ContentDirEntry,
@@ -60,15 +61,6 @@ const stripLeadingSlash = (value: string): string =>
   value.startsWith('/') ? value.slice(1) : value
 
 /**
- * Resolve the base directory relative `contentDir.directory` paths anchor to.
- * Mirrors the presentation `getContentBaseDir` env contract.
- */
-const getContentBaseDir = (): string => {
-  const override = process.env['SOVRIUM_CONTENT_DIR']
-  return typeof override === 'string' && override.length > 0 ? override : process.cwd()
-}
-
-/**
  * Derive the URL slug for a file. `filename` mode (default) uses the basename
  * without `.md` (so `guides/setup.md` → `setup`); `filepath` mode keeps the
  * nested path (so `guides/setup.md` → `guides/setup`).
@@ -92,45 +84,48 @@ const buildPath = (pagePath: string, slug: string): string => {
 }
 
 /**
- * The files a `contentDir` reads below an absolute directory, relative to it,
- * shared by the server and `sovrium bundle`. Symbolic links are never listed,
- * nor a file behind a `..` segment, which `Bun.Glob` follows when `include`
- * writes one; rejects with `ENOENT` when the directory is missing.
+ * The files a `contentDir` reads below an absolute directory, relative to it
+ * and written with `/`, shared by the server and `sovrium bundle`. A wildcard
+ * never lists a symbolic link, nor is a file behind a `..` segment listed, which
+ * `Bun.Glob` follows when `include` writes one; rejects with `ENOENT` when the
+ * directory is missing.
  */
 export const scanContentDirFiles = async (absoluteDir: string, include: string | undefined) =>
-  (await Array.fromAsync(new Bun.Glob(include ?? '**/*.md').scan({ cwd: absoluteDir }))).filter(
-    (relativePath) => !relativePath.split(/[\\/]/).includes('..')
-  )
+  (await Array.fromAsync(new Bun.Glob(include ?? '**/*.md').scan({ cwd: absoluteDir })))
+    .map((relativePath) => relativePath.replaceAll(sep, '/'))
+    .filter((relativePath) => !relativePath.split('/').includes('..'))
 
-/** Glob-scan a directory for `.md` files (relative paths). */
+/** One file of a content directory: its path below it, and its real path. */
+interface CorpusFile {
+  readonly relativePath: string
+  readonly landing: string
+}
+
+/** Glob-scan a content directory for the files of the project it holds. */
 const scanMarkdownFiles = async (
   directory: string,
   include: string | undefined
-): Promise<readonly string[]> => {
-  try {
-    const absoluteDir = isAbsolute(directory) ? directory : resolve(getContentBaseDir(), directory)
-    return await scanContentDirFiles(absoluteDir, include)
-  } catch {
-    return []
-  }
+): Promise<readonly CorpusFile[]> => {
+  const projectDir = contentBaseDir(process.env)
+  const [landedDirectory] = await landProjectFiles(projectDir, [directory])
+  if (landedDirectory === undefined) return []
+  const relativePaths = await scanContentDirFiles(landedDirectory, include).catch(() => [])
+  const landings = await landProjectFiles(
+    projectDir,
+    relativePaths.map((relativePath) => `${directory}/${relativePath}`)
+  )
+  return relativePaths.flatMap((relativePath, index) => {
+    const landing = landings[index]
+    return landing === undefined ? [] : [{ relativePath, landing }]
+  })
 }
 
 /** Read + parse a single markdown file's frontmatter. */
-const readFile = async (
-  directory: string,
-  relativePath: string
-): Promise<ParsedFile | undefined> => {
-  try {
-    const absolutePath = isAbsolute(directory)
-      ? `${directory}/${relativePath}`
-      : resolve(getContentBaseDir(), directory, relativePath)
-    const file = Bun.file(absolutePath)
-    if (!(await file.exists())) return undefined
-    const { frontmatter, body } = splitFrontmatter(await file.text())
-    return { relativePath, frontmatter, body }
-  } catch {
-    return undefined
-  }
+const readFile = async (file: CorpusFile): Promise<ParsedFile | undefined> => {
+  const text = await readLandedPageFile(file.landing)
+  return text === undefined
+    ? undefined
+    : { relativePath: file.relativePath, ...splitFrontmatter(text) }
 }
 
 /**
@@ -223,26 +218,19 @@ const corpusCache = new Map<string, CachedCorpus>()
 
 const isProductionEnv = (): boolean => process.env['NODE_ENV'] === 'production'
 
-/** Resolve the absolute directory a `contentDir.directory` points at. */
-const resolveAbsoluteDir = (directory: string): string =>
-  isAbsolute(directory) ? directory : resolve(getContentBaseDir(), directory)
-
 /** `path:mtimeMs:size` for every scanned file, joined — order-stable. */
-const computeStatSignature = async (
-  absoluteDir: string,
-  relativePaths: readonly string[]
-): Promise<string> => {
+const computeStatSignature = async (files: readonly CorpusFile[]): Promise<string> => {
   const stats = await Promise.all(
-    [...relativePaths].toSorted().map(async (relativePath) => {
+    files.map(async ({ relativePath, landing }) => {
       try {
-        const s = await stat(`${absoluteDir}/${relativePath}`)
+        const s = await stat(landing)
         return `${relativePath}:${s.mtimeMs}:${s.size}`
       } catch {
         return `${relativePath}:missing`
       }
     })
   )
-  return stats.join('|')
+  return stats.toSorted().join('|')
 }
 
 /**
@@ -270,9 +258,8 @@ export const computeContentDirCorpusChecksum = async (
   directory: string,
   include?: string
 ): Promise<string> => {
-  const normalised = normaliseDirectory(directory)
-  const relativePaths = await scanMarkdownFiles(normalised, include)
-  const signature = await computeStatSignature(resolveAbsoluteDir(normalised), relativePaths)
+  const files = await scanMarkdownFiles(normaliseDirectory(directory), include)
+  const signature = await computeStatSignature(files)
   return Bun.hash(signature).toString(36)
 }
 
@@ -295,15 +282,15 @@ export const loadContentDirCorpus = async (
   include?: string
 ): Promise<readonly ParsedFile[]> => {
   const normalised = normaliseDirectory(directory)
-  const cacheKey = `${resolveAbsoluteDir(normalised)}::${include ?? '**/*.md'}`
+  const cacheKey = `${resolve(contentBaseDir(process.env), normalised)}::${include ?? '**/*.md'}`
   const cached = corpusCache.get(cacheKey)
   if (cached !== undefined && isProductionEnv()) return cached.files
 
-  const relativePaths = await scanMarkdownFiles(normalised, include)
-  const signature = await computeStatSignature(resolveAbsoluteDir(normalised), relativePaths)
+  const scanned = await scanMarkdownFiles(normalised, include)
+  const signature = await computeStatSignature(scanned)
   if (cached !== undefined && cached.signature === signature) return cached.files
 
-  const parsed = await Promise.all(relativePaths.map((path) => readFile(normalised, path)))
+  const parsed = await Promise.all(scanned.map(readFile))
   const files = parsed.filter((file): file is ParsedFile => file !== undefined)
   corpusCache.set(cacheKey, { files, signature })
   return files

@@ -18,6 +18,7 @@ import {
   aggregateRecordsResponseSchema,
 } from '@/domain/models/api/tables/aggregate'
 import {
+  commentCountResponseSchema,
   createCommentResponseSchema,
   discardedCommentResponseSchema,
   getCommentResponseSchema,
@@ -58,12 +59,10 @@ import { recordReadExtraRoutes } from './openapi-record-extras'
 import { recordVersionRoutes } from './openapi-record-versions'
 
 /**
- * Record CRUD, trash, history, and comment routes.
- *
- * Resource-scoped to `app.tables`: each configured table expands into a
- * concrete copy of every route below, tagged `Table: <name>`. The table id is
- * baked into the concrete path, so `request.params` here omits it — see the
- * `*OnlyParamSchema` schemas in `domain/models/api/tables/params.ts`.
+ * Record CRUD, trash, history, and comment routes. Resource-scoped to
+ * `app.tables`: each configured table expands into a concrete copy of every
+ * route below, tagged `Table: <name>`. The table id is baked into the concrete
+ * path, so `request.params` here omits it (see `domain/models/api/tables/params.ts`).
  */
 
 /** The record and the `signature` field a signature is given to. */
@@ -300,7 +299,8 @@ const routes: readonly RouteSpec[] = [
     method: 'post',
     pathTemplate: '/api/tables/{tableSlug}/records/{recordId}/comments',
     summary: 'Create a comment',
-    description: 'Adds a comment to a record.',
+    description:
+      'Adds a comment; with files, as multipart (`content`, `files` repeated, at most 10).',
     operationIdBase: 'createComment',
     parameters: effectParameters(recordOnlyParamSchema, 'path'),
     request: { body: effectJsonBody(commentBodySchema) },
@@ -311,6 +311,20 @@ const routes: readonly RouteSpec[] = [
       401: errorResponse('Unauthorized'),
       404: errorResponse('Record not found'),
       409: loopRefusal,
+    },
+  },
+  {
+    method: 'get',
+    pathTemplate: '/api/tables/{tableSlug}/records/{recordId}/comments/count',
+    summary: "Count a record's published comments",
+    description:
+      'The approved, live comments of a record: the same number for every caller who may read its comments, whatever she wrote or moderates. Readable inside a batch of reads (`POST /api/reads`).',
+    operationIdBase: 'countComments',
+    parameters: effectParameters(recordOnlyParamSchema, 'path'),
+    responses: {
+      200: effectJsonResponse(commentCountResponseSchema, 'Published comment count'),
+      401: errorResponse('Unauthorized'),
+      404: errorResponse('Record not found'),
     },
   },
   {
@@ -373,9 +387,7 @@ const routes: readonly RouteSpec[] = [
   ...recordReadExtraRoutes,
 ]
 
-/**
- * Record route group — resource-scoped to the configured tables.
- */
+/** Record route group — resource-scoped to the configured tables. */
 export const recordsGroupSpec: ResourceGroupSpec = {
   tagPrefix: 'Table',
   genericTag: 'Records',

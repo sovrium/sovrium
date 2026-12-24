@@ -12,7 +12,6 @@ import {
 } from '@/infrastructure/database/lookup/admin-search-fts-ddl'
 import { executeRawOn } from '@/infrastructure/database/sql/dialect-execute'
 import { dialectSqlStrategyFor } from '@/infrastructure/database/sql/dialect-sql-strategy'
-import { entityIdOfIndexRow } from './admin-search-record-key'
 import type { AdminSearchIndexHit } from '@/application/ports/repositories/admin-search-repository'
 import type { AdminSearchEntityType } from '@/domain/models/api/admin/search/search'
 import type { DatabaseDialect } from '@/domain/models/process-env/database/database-dialect'
@@ -46,7 +45,7 @@ const toFtsMatch = (query: string): string =>
 /** Map a raw index row to the port's hit shape. */
 const toHit = (row: Readonly<Record<string, unknown>>): AdminSearchIndexHit => ({
   type: String(row['type']) as AdminSearchEntityType,
-  entityId: entityIdOfIndexRow(row['type'], String(row['entity_id'])),
+  entityId: String(row['entity_id']),
   title: typeof row['title'] === 'string' ? row['title'] : '',
   href: typeof row['href'] === 'string' ? row['href'] : '',
   updatedAt: row['updated_at'] as Date | string | number,

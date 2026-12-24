@@ -359,7 +359,7 @@ export function DataRow({
     selected,
     clickable: rowIsClickable,
   })
-  const write = useRowWriteMarks(ctx.tableName, row.original.id)
+  const write = useRowWriteMarks(ctx.tableName, row.original.id, ctx)
 
   return (
     <tr

@@ -8,6 +8,9 @@
 import { exportNodeIdOf } from '@/domain/models/app/pages/node-identity'
 import type { ReactElement } from 'react'
 
+/** The placeholder's frame: the accordion's border and dividers. */
+export const ACCORDION_SKELETON_CLASSES = 'divide-border border-border divide-y rounded-lg border'
+
 const PULSE_WIDE = 'bg-muted h-5 w-48 animate-pulse rounded'
 const PULSE_NARROW = 'bg-muted h-5 w-40 animate-pulse rounded'
 
@@ -26,11 +29,14 @@ const itemChildrenOf = (rawChildren: unknown): readonly unknown[] =>
  */
 export function AccordionSkeleton({
   rawChildren,
+  className,
 }: {
   readonly rawChildren: unknown
+  /** The placeholder's classes with the accordion root's merged after them. */
+  readonly className?: string | undefined
 }): ReactElement {
   return (
-    <div className="divide-border border-border divide-y rounded-lg border">
+    <div className={className ?? ACCORDION_SKELETON_CLASSES}>
       {itemChildrenOf(rawChildren).map((child, index) => (
         <div
           key={index}

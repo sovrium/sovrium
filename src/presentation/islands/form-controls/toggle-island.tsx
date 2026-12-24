@@ -7,7 +7,7 @@
 
 import { Toggle } from '@base-ui/react/toggle'
 import { resolveClasses } from '@/presentation/design/resolve-classes'
-import { computeToggleClasses } from '@/presentation/islands/form-controls/toggle-default-classes'
+import { computeToggleClasses } from '@/presentation/design/toggle-default-classes'
 import { useLazySharedFilterPublisher } from '@/presentation/islands/hooks/use-lazy-shared-filter-publisher'
 import type { SharedFilterPublisherConfig } from '@/presentation/islands/hooks/use-shared-filter-publisher'
 import type { ReactElement } from 'react'
@@ -53,6 +53,7 @@ export default function ToggleIsland({
       data-testid={testId}
       data-slot="toggle"
       data-variant={variant}
+      data-label={label}
       aria-label={label}
     >
       {label}

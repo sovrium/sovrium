@@ -18,8 +18,10 @@
  * The README has one fixed outline: the title and tagline, a "Built with
  * Sovrium" line, then "Use this template", "What's inside" (the manifest's),
  * any extra sections of the manifest, "What to try" when the manifest has one,
- * and three sections rendered from facts alone: "Run locally", "Deploy" and
- * "About this repository".
+ * the "Coming from <tool>" section and the "Product names" notice when the
+ * manifest has a `migrate` block (a template named after a tool), and three
+ * sections rendered from facts alone: "Run locally", "Deploy" and "About this
+ * repository".
  */
 
 import { migrateSection } from './template-migrate-section'
@@ -31,6 +33,25 @@ const TEMPLATE_SOURCE_ROOT = 'src/templates'
 const ENGINE_REPOSITORY = 'https://github.com/sovrium/sovrium'
 
 const section = (heading: string, body: string): string => `## ${heading}\n\n${body}\n`
+
+/**
+ * The non-affiliation notice, word for word the "Third-party trademarks"
+ * section of the repository's `TRADEMARK.md`. A template named after a tool
+ * names that tool, so its README carries the notice; `Competitor Name Drift`
+ * fails when either copy drifts.
+ */
+export const THIRD_PARTY_TRADEMARK_NOTICE =
+  'Product names such as Airtable, Notion or Zapier are trademarks of their respective owners. ' +
+  'Sovrium is not affiliated with, endorsed by or sponsored by them; the names are used only to ' +
+  'identify the products Sovrium can replace or import data from.'
+
+/** The "Product names" section, for a template named after a tool (one with a `migrate` block). */
+export const productNamesSection = (
+  manifest: Pick<TemplateManifest, 'migrate'>
+): string | undefined =>
+  manifest.migrate === undefined
+    ? undefined
+    : section('Product names', THIRD_PARTY_TRADEMARK_NOTICE)
 
 const fence = (lines: readonly string[]): string => ['```bash', ...lines, '```'].join('\n')
 
@@ -149,6 +170,7 @@ export const renderTemplateReadme = (
     ...[migrateSection(manifest)].flatMap((kept) =>
       kept === undefined ? [] : [section(kept.heading, kept.body.replace(/\n$/, ''))]
     ),
+    ...[productNamesSection(manifest)].flatMap((kept) => (kept === undefined ? [] : [kept])),
     runLocally(facts),
     deploy(facts),
     aboutThisRepository(slug),

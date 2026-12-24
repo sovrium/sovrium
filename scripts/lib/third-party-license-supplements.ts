@@ -38,7 +38,7 @@ export interface LicenseSupplement {
 export const LICENSE_SUPPLEMENTS: readonly LicenseSupplement[] = [
   {
     ecosystem: 'npm',
-    packages: ['@hono/zod-openapi', '@hono/zod-validator'],
+    packages: ['@hono/zod-validator'],
     files: ['honojs-middleware.txt'],
     source:
       'https://github.com/honojs/middleware (repository license file; the published package ships none)',
@@ -95,27 +95,11 @@ export const LICENSE_SUPPLEMENTS: readonly LicenseSupplement[] = [
   },
   {
     ecosystem: 'npm',
-    packages: ['pg-types'],
-    files: ['spdx-mit.txt'],
-    source:
-      'https://github.com/brianc/node-pg-types declares MIT but ships no license file; canonical SPDX text, holder from the manifest',
-    holder: 'Brian M. Carlson',
-  },
-  {
-    ecosystem: 'npm',
     packages: ['strict-event-emitter-types'],
     files: ['spdx-isc.txt'],
     source:
       'https://github.com/bterlson/strict-event-emitter-types declares ISC but ships no license file, nor does its repository; canonical SPDX text, holder from the manifest. Reached through ldapts (ADR-066)',
     holder: 'Brian Terlson',
-  },
-  {
-    ecosystem: 'npm',
-    packages: ['pgpass'],
-    files: ['spdx-mit.txt'],
-    source:
-      'https://github.com/hoegaarden/pgpass declares MIT but ships no license file; canonical SPDX text, holder from the manifest',
-    holder: 'Hannes Hörl',
   },
   {
     ecosystem: 'npm',
@@ -144,6 +128,7 @@ export const LICENSE_SUPPLEMENTS: readonly LicenseSupplement[] = [
       'tauri-plugin-deep-link',
       'tauri-plugin-dialog',
       'tauri-plugin-fs',
+      'tauri-plugin-global-shortcut',
       'tauri-plugin-log',
       'tauri-plugin-opener',
       'tauri-plugin-shell',
@@ -176,6 +161,7 @@ export const LICENSE_SUPPLEMENTS: readonly LicenseSupplement[] = [
       'objc2-osa-kit',
       'objc2-quartz-core',
       'objc2-ui-kit',
+      'objc2-uniform-type-identifiers',
       'objc2-user-notifications',
       'objc2-web-kit',
     ],

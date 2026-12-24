@@ -27,6 +27,7 @@ import {
   syncCheckConstraints,
   syncIndexes,
 } from '../schema-migration'
+import { findEmptyColumnDrops } from '../schema-migration/empty-column-drops'
 import {
   resolvedDefaultStatements,
   staleResolvedDefaults,
@@ -71,39 +72,51 @@ type ExistingColumns = ReadonlyMap<
   { dataType: string; isNullable: string; columnDefault: string | null }
 >
 
+/** What a field-type change is judged against: the table, its live columns, and the previous schema. */
+interface TypeChangeParams {
+  readonly tx: TransactionLike
+  readonly table: Table
+  readonly existingColumns: ExistingColumns
+  readonly previousSchema?: { readonly tables: readonly object[] }
+}
+
+/** The refusals of a field-type change over the live rows; none when no type changes. */
+const typeChangeRefusals = (
+  params: TypeChangeParams
+): Effect.Effect<readonly string[], SQLExecutionError> => {
+  const { tx, table, existingColumns, previousSchema } = params
+  const probes = planTypeChangeProbes({ table, existingColumns, previousSchema })
+  if (probes.length === 0) return Effect.succeed([])
+  return detectUnconvertibleRows({
+    query: (sql) => executeSQL(tx, sql),
+    tableName: table.name,
+    physicalTableName: getPhysicalTableName(table),
+    idColumn: resolveProbeIdColumn(existingColumns),
+    probes,
+  })
+}
+
 /**
- * Refuse a SQLite rebuild whose field-type change would silently store values
- * the new type cannot represent.
+ * Refuse a rebuild whose field-type change meets a value the new type cannot
+ * represent: SQLite would store it as is, and PostgreSQL's copy would fail on it.
  *
  * Runs immediately BEFORE the rebuild's first statement, at the decision site
  * rather than inside `recreateTableWithDataEffect` — by the time that function
  * could scan anything it has already emitted `CREATE TABLE …_migration_temp`,
  * and "Nothing has been changed" would be a claim about a rollback rather than
- * about what ran. Here it is literally true.
+ * about what ran. Here it is literally true, on both engines, and the message
+ * names the table, the field and the rows, as `--check` does.
  *
- * Postgres already refuses at driver level (`invalid input syntax`): parity of
- * OUTCOME, not of message. A boot that changes no field type plans zero probes,
- * so every other recreate (constraint, primary key, FK, display-only) is unaffected.
+ * An in-place PostgreSQL `ALTER COLUMN … TYPE` is not refused here: the driver
+ * refuses it (`invalid input syntax`), and {@link runAlters} adds the rows to
+ * that refusal. A boot that changes no field type plans zero probes, so every
+ * other recreate (constraint, primary key, FK, display-only) is unaffected.
  */
-const guardSqliteTypeChanges = (params: {
-  readonly tx: TransactionLike
-  readonly table: Table
-  readonly existingColumns: ExistingColumns
-  readonly previousSchema?: { readonly tables: readonly object[] }
-}): Effect.Effect<void, SQLExecutionError> =>
+const guardRebuildTypeChanges = (
+  params: TypeChangeParams
+): Effect.Effect<void, SQLExecutionError> =>
   Effect.gen(function* () {
-    const { tx, table, existingColumns, previousSchema } = params
-    if (tx.dialect !== 'sqlite') return
-    const probes = planTypeChangeProbes({ table, existingColumns, previousSchema })
-    if (probes.length === 0) return
-
-    const refusals = yield* detectUnconvertibleRows({
-      query: (sql) => executeSQL(tx, sql),
-      tableName: table.name,
-      physicalTableName: getPhysicalTableName(table),
-      idColumn: resolveProbeIdColumn(existingColumns),
-      probes,
-    })
+    const refusals = yield* typeChangeRefusals(params)
     if (refusals.length === 0) return
 
     // `yield*` on the error value directly: a tagged error is yieldable, and
@@ -131,12 +144,15 @@ const resolvedDefaultFixes = (params: {
     if (stale.length === 0) return []
     if (tx.dialect !== 'sqlite')
       return resolvedDefaultStatements(getPhysicalTableName(table), stale)
-    yield* guardSqliteTypeChanges({ tx, table, existingColumns, previousSchema })
+    yield* guardRebuildTypeChanges({ tx, table, existingColumns, previousSchema })
     yield* recreateTableWithDataEffect({ tx, table, existingColumns, ...inputs })
     return 'rebuilt' as const
   })
 
-/** The column-level ALTERs a table needs, then the date defaults to set, and the drops among them. */
+/**
+ * The column-level ALTERs a table needs, then the date defaults to set, and the drops among
+ * them; a column no record fills drops without `allowDestructive`.
+ */
 const alterPlanOf = (
   params: {
     readonly tx: TransactionLike
@@ -146,19 +162,48 @@ const alterPlanOf = (
     readonly inputs: TableDdlOptions
   },
   defaultFixes: readonly string[]
-) => {
-  const { tx, table, existingColumns, previousSchema, inputs } = params
-  const generated = generateAlterTableStatements({
-    dialect: tx.dialect,
-    table,
-    existingColumns,
-    previousSchema,
-    tablePrimaryKeyTypes: inputs.tablePrimaryKeyTypes,
-    hasAuthConfig: inputs.hasAuthConfig,
-    physicalTableName: getPhysicalTableName(table),
+) =>
+  Effect.map(
+    findEmptyColumnDrops({ ...params, source: getPhysicalTableName(params.table) }),
+    (emptyColumns) => {
+      const { tx, table, existingColumns, previousSchema, inputs } = params
+      const generated = generateAlterTableStatements({
+        dialect: tx.dialect,
+        table,
+        existingColumns,
+        previousSchema,
+        tablePrimaryKeyTypes: inputs.tablePrimaryKeyTypes,
+        hasAuthConfig: inputs.hasAuthConfig,
+        physicalTableName: getPhysicalTableName(table),
+        emptyColumns,
+      })
+      return { statements: [...generated.statements, ...defaultFixes], drops: generated.drops }
+    }
+  )
+
+/**
+ * Run a table's column-level ALTERs. On PostgreSQL a type change over a value
+ * it cannot convert is refused by the driver (`invalid input syntax`), which
+ * names neither the table nor the field: the rows the same pre-flight as
+ * `--check` finds, read before the first ALTER, are added to that refusal.
+ */
+const runAlters = (
+  params: TypeChangeParams & { readonly statements: readonly string[] }
+): Effect.Effect<void, SQLExecutionError> =>
+  Effect.gen(function* () {
+    const refusals = params.tx.dialect === 'sqlite' ? [] : yield* typeChangeRefusals(params)
+    yield* executeSQLStatements(params.tx, params.statements).pipe(
+      Effect.mapError((error) =>
+        refusals.length === 0
+          ? error
+          : new SQLExecutionError({
+              message: [error.message, ...refusals].join('\n\n'),
+              ...(error.sql === undefined ? {} : { sql: error.sql }),
+              cause: error.cause,
+            })
+      )
+    )
   })
-  return { statements: [...generated.statements, ...defaultFixes], drops: generated.drops }
-}
 
 /**
  * Bring one existing table's STRUCTURE up to date: recreate, ALTER, or skip.
@@ -191,18 +236,18 @@ const reconcileTableStructure = (params: {
     ) {
       // Incompatible change (an `id` type disagreeing with the primary key, a
       // formula column changing kind or once converted to TEXT): recreate.
-      yield* guardSqliteTypeChanges({ tx, table, existingColumns, previousSchema })
+      yield* guardRebuildTypeChanges({ tx, table, existingColumns, previousSchema })
       yield* recreateTableWithDataEffect({ tx, table, existingColumns, ...inputs })
       return
     }
 
     const defaultFixes = yield* resolvedDefaultFixes(params)
     if (defaultFixes === 'rebuilt') return
-    const { statements: alterStatements, drops } = alterPlanOf(params, defaultFixes)
+    const { statements: alterStatements, drops } = yield* alterPlanOf(params, defaultFixes)
     if (alterStatements.length > 0) {
       // Incremental, column-level migration, less any drop SQLite would refuse.
       const plan = yield* planSqliteDrops({ tx, table, alterStatements, drops })
-      yield* executeSQLStatements(tx, plan.statements)
+      yield* runAlters({ ...params, statements: plan.statements })
       // SQLite carries CHECK and UNIQUE only in the CREATE TABLE text, which no
       // ALTER rewrites, and a withheld drop leaves its column: rebuild from the
       // columns as they stand AFTER the ALTERs (a renamed one under its new name).
@@ -223,7 +268,7 @@ const reconcileTableStructure = (params: {
       // A definition change no ALTER expresses (a CHECK/UNIQUE constraint added
       // or removed): recreate, idempotently — temp-scoped constraint names, so it
       // never collides with the live catalog (idempotent re-initialisation fix #2).
-      yield* guardSqliteTypeChanges({ tx, table, existingColumns, previousSchema })
+      yield* guardRebuildTypeChanges({ tx, table, existingColumns, previousSchema })
       yield* recreateTableWithDataEffect({ tx, table, existingColumns, ...inputs })
       return
     }
@@ -254,7 +299,7 @@ const rebuildIfSqliteChecksStale = (params: {
     const { tx, table, previousSchema, inputs } = params
     if (params.force !== true && !(yield* sqliteConstraintsStale(tx, table))) return
     const existingColumns = yield* getExistingColumns(tx, getPhysicalTableName(table))
-    yield* guardSqliteTypeChanges({ tx, table, existingColumns, previousSchema })
+    yield* guardRebuildTypeChanges({ tx, table, existingColumns, previousSchema })
     yield* recreateTableWithDataEffect({ tx, table, existingColumns, ...inputs })
   })
 

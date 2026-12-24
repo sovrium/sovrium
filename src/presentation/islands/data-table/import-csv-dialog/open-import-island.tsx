@@ -36,9 +36,11 @@ const NO_WORDS: Readonly<Record<string, string>> = {}
  * A button that opens the CSV import dialog for one table — the `openImport`
  * action. The server drew it only for a reader the table lets create records.
  *
- * Once the rows are written, every data component on the page bound to the
- * table hears it on the same channel a record form's create announces itself
- * on, and reads again: the imported rows appear without a reload.
+ * The import is a write of the page: once the rows are written, every element
+ * reading the table reads again from the write's own answer, and the imported
+ * rows appear without a reload. It is also announced on the channel a record
+ * form's create announces itself on, for what listens there only; the write
+ * runtime does not apply it twice.
  */
 export default function OpenImportIsland({
   table,

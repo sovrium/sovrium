@@ -49,6 +49,18 @@ import type { Tables } from '@/domain/models/app/tables'
 import type { ComponentDesignResolution } from '@/presentation/design/resolve-component-classes'
 import type { ReactElement } from 'react'
 
+/**
+ * The list's loading, failure, rate-limit and paused chrome, by key prefix:
+ * a busy next page reuses the grid's "Updating paused" and "Retry".
+ */
+const LIST_STRING_PREFIXES = [
+  'list.',
+  'rateLimit.',
+  'component.readFailure.',
+  'datatable.updatingPaused',
+  'datatable.retry',
+] as const
+
 export interface ListDisplayProps {
   readonly itemTemplate?: Record<string, unknown>
   readonly emptyMessage?: string
@@ -303,11 +315,7 @@ export function renderListIsland(
     ...shell,
     // The list's loading and failure chrome in the page language, sent only
     // where it differs from the English the island is written in.
-    uiStrings: resolveInterpreterStringOverrides(
-      ['list.', 'rateLimit.', 'component.readFailure.'],
-      currentLang,
-      languages
-    ),
+    uiStrings: resolveInterpreterStringOverrides(LIST_STRING_PREFIXES, currentLang, languages),
     // The list's accessible name, which only the island's `<ul>` can carry, and
     // whether its items are the reader's sessions (each then marked current or not).
     ariaLabel: elementProps['aria-label'],

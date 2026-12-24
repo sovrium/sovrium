@@ -95,7 +95,7 @@ const NOTION: readonly RollupAggregationMapping[] = [
   mapped(
     'count_values',
     'COUNTA',
-    'Notion counts each value of a multi-value property; Sovrium counts each linked record that has one'
+    "Sovrium counts each linked record that has a value, which may differ from the source's count over a multi-value property"
   ),
   mapped('show_unique', 'ARRAYUNIQUE'),
   unsupported(
@@ -127,7 +127,7 @@ const BASEROW: readonly RollupAggregationMapping[] = [
   mapped(
     'count',
     'COUNTA',
-    'Baserow counts each linked value; Sovrium counts each linked record that has one'
+    "Sovrium counts each linked record that has a value, which may differ from the source's count of linked values"
   ),
   unsupported('every', NO_LOGICAL_AGGREGATION),
   unsupported('any', NO_LOGICAL_AGGREGATION),
@@ -179,7 +179,7 @@ export const inferRollupAggregation = (
     return unsupported(
       '',
       tool === 'airtable'
-        ? "Airtable's API does not expose a rollup's aggregation, so it cannot be rebuilt"
+        ? "Airtable's API does not return a rollup's aggregation, so it cannot be rebuilt"
         : 'The rollup states no aggregation'
     )
   }

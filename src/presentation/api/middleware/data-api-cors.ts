@@ -10,19 +10,26 @@
  * lists: the records routes (`/api/tables*`) and the files routes
  * (`/api/buckets/*`). Nothing else under `/api/*` answers another origin.
  *
- * Mounted AHEAD of every session lookup, so a preflight is answered `204`
- * before `authMiddleware` could refuse it `401`. An origin the list does not
+ * Mounted by the server's guard chain right after the cross-site guard, AHEAD
+ * of the per-address ceiling, the admission line and every session lookup: a
+ * preflight is answered `204` before `authMiddleware` could refuse it `401`,
+ * without waiting in line, and a `429` or busy `503` still carries the headers
+ * that let the listed origin's script read it. An origin the list does not
  * name gets no CORS header here: the browser enforces the denial on a read,
  * and `cross-site-request-guard.ts` refuses a write. With the variable unset,
- * nothing is mounted at all.
+ * the link passes every request on untouched.
  */
 
 import { cors } from 'hono/cors'
 import { resolveCorsOrigins } from '@/infrastructure/process/security-posture'
-import type { Hono, MiddlewareHandler } from 'hono'
+import type { MiddlewareHandler } from 'hono'
 
-/** The data API families a listed origin may call. */
-const DATA_API_PATHS = ['/api/tables', '/api/tables/*', '/api/buckets/*'] as const
+/** Whether `path` is one of the data API families a listed origin may call. */
+const isDataApiPath = (path: string): boolean =>
+  path === '/api/tables' ||
+  path.startsWith('/api/tables/') ||
+  path === '/api/buckets' ||
+  path.startsWith('/api/buckets/')
 
 /**
  * Hono's `cors` answers a listed origin. It is only ever called for a listed
@@ -48,14 +55,14 @@ const listedOriginCors = (origins: readonly string[]): MiddlewareHandler => {
 }
 
 /**
- * Mount the listed-origin answer on every data API family. A no-op when the
- * operator lists no origin. A cookie-bearing write from an origin the list
- * does not name is refused ahead of this, on every route, by
- * `cross-site-request-guard.ts`.
+ * The listed-origin answer on every data API family, as the guard chain's one
+ * link; a pass-through when the operator lists no origin. A cookie-bearing
+ * write from an origin the list does not name is refused ahead of this, on
+ * every route, by `cross-site-request-guard.ts`.
  */
-export const applyDataApiCors = <T extends Hono>(honoApp: T): T => {
+export const dataApiCorsLink = (): MiddlewareHandler => {
   const origins = resolveCorsOrigins()
-  if (origins.length === 0) return honoApp
+  if (origins.length === 0) return async (_c, next) => next()
   const answer = listedOriginCors(origins)
-  return DATA_API_PATHS.reduce<T>((app, path) => app.use(path, answer) as T, honoApp)
+  return async (c, next) => (isDataApiPath(c.req.path) ? answer(c, next) : next())
 }

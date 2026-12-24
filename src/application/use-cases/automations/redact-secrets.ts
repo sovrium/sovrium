@@ -6,7 +6,7 @@
  */
 
 import { mapStringsDeep } from '@/domain/kernel/config-parsing/map-strings-deep'
-import { buildEnvLookup, ENV_REFERENCE_PATTERN } from './resolve-env-vars'
+import { declaredEnvValues, ENV_REFERENCE_PATTERN } from '@/domain/models/app/env-reference-service'
 import type { EnvVar } from '@/domain/models/app/env'
 
 /**
@@ -96,7 +96,7 @@ const collectDeclaredVisibleValues = (
     .filter((d): d is string => typeof d === 'string' && d.length > 0)
   if (declaredVisible.length === 0) return new Set()
 
-  const lookup = buildEnvLookup(
+  const lookup = declaredEnvValues(
     envVars.filter((v) => v.secret !== false),
     processEnv
   )
@@ -109,8 +109,9 @@ const collectDeclaredVisibleValues = (
  * mirroring the shape we use elsewhere in the runtime.
  *
  * Resolution rules (OS env beats schema default beats empty string) live in
- * `buildEnvLookup`; redaction reuses that single source of truth so the two
- * helpers cannot drift out of sync.
+ * `declaredEnvValues`; redaction reuses that single source of truth so the two
+ * helpers cannot drift out of sync. It holds the variables the server keeps for
+ * itself too: no config reads one, and a run that prints one still masks it.
  *
  * A variable declared `secret: false` is dropped from the scrub list rather
  * than added to it — see {@link collectDeclaredVisibleValues}. Without that,
@@ -134,7 +135,7 @@ const envSecrets = (
   whateverSource: boolean
 ): readonly string[] => {
   if (!envVars || envVars.length === 0) return []
-  const lookup = withoutUnresolvedReferences(buildEnvLookup(envVars, processEnv), processEnv)
+  const lookup = withoutUnresolvedReferences(declaredEnvValues(envVars, processEnv), processEnv)
   const visible = collectDeclaredVisibleValues(envVars, processEnv, whateverSource)
   return collectSecrets(lookup).filter((v) => !visible.has(v))
 }
@@ -143,7 +144,7 @@ const envSecrets = (
  * Drop lookup entries whose value is a `$env.X` reference the AUTHOR declared as
  * a default.
  *
- * `buildEnvLookup` reads `default` verbatim and resolves nothing, so a variable
+ * `declaredEnvValues` reads `default` verbatim and resolves nothing, so a variable
  * declared `default: $env.DISPATCH_TOKEN` contributes the literal token
  * `'$env.DISPATCH_TOKEN'` as if it were a credential — and the substring pass then
  * paints `***` over every occurrence of the variable NAME.
@@ -166,7 +167,7 @@ const envSecrets = (
  * silently opt that secret out of redaction for the rest of the run, which is the
  * one direction this function must never fail in.
  *
- * Provenance is decided the same way `buildEnvLookup` decides the value itself and
+ * Provenance is decided the same way `declaredEnvValues` decides the value itself and
  * the same way {@link collectDeclaredVisibleValues} decides which default is in
  * force: a non-empty OS value wins. So an entry is dropped only when the value in
  * force IS the declared default.
@@ -216,7 +217,7 @@ const SECRET_PROP_KEYS_BY_TYPE: Readonly<Record<string, readonly string[]>> = {
 /**
  * Walk `app.connections[]` and extract every literal secret string. Values
  * that look like `$env.VAR_NAME` references are skipped — they will be
- * picked up by `buildEnvLookup` and scrubbed via the env-redaction path.
+ * picked up by `declaredEnvValues` and scrubbed via the env-redaction path.
  *
  * Returns plain strings (no key/name metadata) — the redactor only needs
  * the values to do `split/join` substring replacement.

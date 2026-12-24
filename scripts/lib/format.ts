@@ -70,10 +70,13 @@ export const countListedFiles = (stdout: string): number =>
 export class FormatError extends Error {
   constructor(
     readonly filepath: string,
-    readonly exitCode: number,
+    /** `null` when a signal ended `bun fmt` rather than an exit code. */
+    readonly exitCode: number | null,
     readonly stderr: string
   ) {
-    super(`bun fmt could not format ${filepath} (exit ${exitCode}): ${stderr.trim()}`)
+    super(
+      `bun fmt could not format ${filepath} (${exitCode === null ? 'killed by a signal' : `exit ${exitCode}`}): ${stderr.trim()}`
+    )
     this.name = 'FormatError'
   }
 }

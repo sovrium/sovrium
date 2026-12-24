@@ -6,7 +6,8 @@
  */
 
 import { dirname } from 'node:path'
-import { getCurrentVersion, checkForUpdatesInBackground } from '@/cli/commands/update'
+import { getCurrentVersion } from '@/cli/commands/update'
+import { checkForUpdatesInBackground } from '@/cli/commands/update-notice'
 import { START_HELP_TEXT } from '@/cli/runtime/command-help'
 import { warnDeprecatedKeys } from '@/cli/runtime/config-deprecation-warnings'
 import { offerFailureReport, withoutSecretValues } from '@/cli/runtime/failure-report'
@@ -20,6 +21,7 @@ import { anonymousWebhookDestinationWarnings } from '@/domain/models/app/automat
 import { sessionWebhookCacheWarnings } from '@/domain/models/app/automations/trigger/webhook-session-validation'
 import { missingSignInPageWarnings } from '@/domain/models/app/pages/built-in-sign-in-page-service'
 import { formUserFieldOptionWarnings } from '@/domain/models/app/pages/form-user-field-options-validation'
+import { isDesktopEnv } from '@/domain/models/process-env/browser'
 import {
   isStrictPortBoot,
   resolveBindHost,
@@ -28,7 +30,10 @@ import {
 } from '@/domain/models/process-env/server-lifecycle'
 import { formatLine, printLine, printStderr } from '@/infrastructure/logging/cli-output'
 import { formatRuntimeError } from '@/infrastructure/logging/format-runtime-error'
-import { activateLogFormat } from '@/infrastructure/logging/log-format'
+import {
+  activateLogFormat,
+  reserveStdoutForDesktopFrames,
+} from '@/infrastructure/logging/log-format'
 import { installAppSelfSeedRunner } from '@/infrastructure/process/app-self-seeder-live'
 import {
   isProcessRunning,
@@ -43,6 +48,7 @@ import {
   portInUseMessage,
   resolveHostAddresses,
 } from '@/infrastructure/server/port-availability'
+import { declareReloadsOnSave } from '@/infrastructure/server/status-file'
 import {
   isPublicDirOptOut,
   missingNamedPublicDir,
@@ -50,6 +56,7 @@ import {
   resolveDefaultPublicDir,
 } from './option-parsing'
 import { resolveConfigAnchor } from './reload-server'
+import { loadProjectSecrets } from './secret-store'
 import { holdReloadPath } from './start-watch'
 import { collectConfigAttribution } from './validate'
 import type { StartOptions } from '@/application/use-cases/server/start-server-options'
@@ -96,7 +103,7 @@ const parseStartOptions = (): StartOptions => {
   // The public-assets directory may be configured purely via the env var,
   // with no PORT set, so it must be read independently of the port. The bind
   // host is not read here: `createServer` resolves it (`resolveBindHost`), so
-  // the deprecated-`HOSTNAME` notice is printed by the one place that binds.
+  // the retired-`HOSTNAME` line is printed by the one place that binds.
   const publicDir = readPublicDirEnv()
 
   const parsedPort = port ? parseInt(port, 10) : undefined
@@ -195,6 +202,8 @@ const runStart = async (
 ): Promise<StartedSession> => {
   // Before anything prints: every line this server writes follows the format.
   activateLogFormat(resolveSovriumLogFormat(process.env))
+  // Under the desktop app, stdout carries the channel's frames alone ([internal ref] D4).
+  if (isDesktopEnv(process.env)) reserveStdoutForDesktopFrames()
 
   const { start } = await lazyImportIndex()
   const { logDebug } = await lazyImportLogger()
@@ -210,6 +219,8 @@ const runStart = async (
   const { app, configFile, bootConfigText, bootReadStartedAt, bootGraph } = warnDeprecatedKeys(
     await resolveAppSchema('start', filePath)
   )
+  // The values `sovrium secret set` kept for this project, where the environment sets none.
+  if (configFile !== undefined) await loadProjectSecrets(configFile)
   // A per-caller answer a shared cache may keep: told once, at boot, never refused.
   sessionWebhookCacheWarnings(app).forEach((warning) => printStderr(`Warning: ${warning}`))
   // A step that sets who made or changed a record still loads; the value is never written.
@@ -336,6 +347,7 @@ const runStart = async (
       ...(options.publicDir !== undefined && { publicDir: options.publicDir }),
     })
   const deferBanner = embedding.deferBanner === true
+  declareReloadsOnSave(watchMode && configFile !== undefined)
   const server = await start(
     app,
     { ...options, configHash, configPath, ...(deferBanner ? { deferBanner } : {}) },
@@ -351,10 +363,10 @@ const runStart = async (
     return stopCommand(1)
   })
 
-  // Non-blocking background update check (binary installs only, 24h cooldown)
+  // Non-blocking background release check (at most daily; see update-notice.ts)
   const version = await getCurrentVersion()
 
-  checkForUpdatesInBackground(version)
+  void checkForUpdatesInBackground(version)
 
   // The reload path, on every start from a config file: `sovrium reload`
   // (SIGUSR1) runs it, and under --watch every save of the config graph does.

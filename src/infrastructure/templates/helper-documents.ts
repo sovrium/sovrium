@@ -29,7 +29,10 @@ import { TemplateRefusal } from './helper-encoding'
  */
 
 /** The key of the render state in the Handlebars `data` frame. */
-export const RENDER_STATE_KEY = 'sovriumRender'
+const RENDER_STATE_KEY = 'sovriumRender'
+
+/** Where the frame's entry holds the state: a symbol, which no template path can name. */
+const RENDER_STATE = Symbol('sovrium.renderState')
 
 /**
  * The key an email step's own body render sets in the Handlebars `data` frame
@@ -47,6 +50,11 @@ export interface DocumentRenderState {
   readonly media: { current: ReadonlyArray<DocumentMediaRequest> }
 }
 
+/** The `data` frame that hands `state` to the helpers, and nothing of it to the template. */
+export const renderStateFrame = (
+  state: DocumentRenderState
+): Readonly<Record<string, unknown>> => ({ [RENDER_STATE_KEY]: { [RENDER_STATE]: state } })
+
 interface HelperOptions {
   readonly hash?: Readonly<Record<string, unknown>>
   readonly data?: Readonly<Record<string, unknown>>
@@ -63,7 +71,10 @@ const optionsOf = (args: readonly unknown[]): HelperOptions =>
 
 /** The render state of the call, or `undefined` outside a document render. */
 export const renderStateOf = (args: readonly unknown[]): DocumentRenderState | undefined =>
-  optionsOf(args).data?.[RENDER_STATE_KEY] as DocumentRenderState | undefined
+  (
+    optionsOf(args).data?.[RENDER_STATE_KEY] as
+      { readonly [RENDER_STATE]?: DocumentRenderState } | undefined
+  )?.[RENDER_STATE]
 
 /** The locale a formatting helper uses: the one it names, else the render's. */
 export const helperLocale = (

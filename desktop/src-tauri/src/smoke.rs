@@ -476,14 +476,14 @@ mod tests {
             template: "hello-world".into(),
             project_dir: "/tmp/run/project".into(),
             port: 5173,
-            origin: "http://[::1]:5173".into(),
+            origin: "http://127.0.0.1:5173".into(),
             elapsed_ms: 1234,
             failure: None,
             tail: vec![],
         };
         let json = serde_json::to_string(&report).expect("serializes");
         assert!(json.contains(r#""ok":true"#));
-        assert!(json.contains(r#""origin":"http://[::1]:5173""#));
+        assert!(json.contains(r#""origin":"http://127.0.0.1:5173""#));
         assert!(
             !json.contains("failure") && !json.contains("tail"),
             "a passing report must not carry empty failure fields: {json}"

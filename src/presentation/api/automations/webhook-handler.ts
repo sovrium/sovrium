@@ -25,7 +25,7 @@ import { headersToRecord, recordedHeaders, runWebhookAuth } from './webhook-auth
 import { readWebhookBody } from './webhook-body'
 import { resolveWebhookCaller, sessionWebhookRefuses } from './webhook-caller'
 import { checkAndRecordDedup } from './webhook-dedup'
-import { dispatchAsync, dispatchSync, type DispatchInput } from './webhook-dispatch'
+import { dispatchAsync, dispatchWithinBudget, type DispatchInput } from './webhook-dispatch'
 import { allowedMethodsFor, isMethod, type Method, type Trigger } from './webhook-methods'
 import { isRateLimited, webhookBudgetOf } from './webhook-rate-limit'
 import {
@@ -54,8 +54,10 @@ import type { Context } from 'hono'
  * handler:
  *   1. Resolves the automation by name and rejects disabled / non-webhook
  *      automations with 404 (no information leakage).
- *   2. Gates by allowed HTTP method (`405 method_not_allowed`).
- *   3. Runs the configured auth scheme (`webhook-auth.ts`; `session` in `webhook-caller.ts`).
+ *   2. Runs the configured auth scheme (`webhook-auth.ts`; `session` in `webhook-caller.ts`).
+ *   3. Gates by allowed HTTP method (`405 method_not_allowed`) — after the
+ *      caller is judged, so only a caller the webhook admits learns which
+ *      method it takes; anyone else gets her POST answer whatever she sends.
  *   4. Enforces per-IP budgets (`webhook-rate-limit.ts`) and the queue
  *      bound (`webhook-admission.ts`).
  *   5. Validates body / query against optional JSON-Schema-like shapes
@@ -78,14 +80,14 @@ type WebhookTrigger = Extract<Trigger, { type: 'webhook' }>
  *
  * THIS GATE IS LOAD-BEARING FOR ANTI-ENUMERATION, not a duplicate of the
  * downstream resolver in `run-automation.ts`. It runs inside
- * {@link lookupAndMethodGate}, which {@link runWebhookGates} calls BEFORE the
+ * {@link lookupGate}, which {@link runWebhookGates} calls BEFORE the
  * auth gate and BEFORE rate limiting. If the off-state check here read only
  * `enabled`, a PAUSED automation would fall through to auth and answer `401`
  * to a bad secret, while a CONFIG-DISABLED one answers `404` without auth ever
  * being attempted — an oracle telling an attacker the automation exists and is
  * merely paused (S1; an automation pause spec pins both to 404).
  */
-const findWebhookAutomation = (app: App, name: string, pausedNames: ReadonlySet<string>) => {
+export const findWebhookAutomation = (app: App, name: string, pausedNames: ReadonlySet<string>) => {
   const automation = app.automations?.find((a) => a.name === name)
   if (automation === undefined) return undefined
   if (!isAutomationOperationallyEnabled(automation, pausedNames)) return undefined
@@ -158,11 +160,11 @@ export const runRateLimitGate = (
 }
 
 /**
- * Synchronous lookup + method gate. Returns either the resolved trigger
- * context or a 4xx response — extracted so {@link runWebhookGates} stays
- * inside the `max-statements` budget.
+ * Synchronous lookup, with the method verdict kept for after the caller is
+ * judged. Returns either the resolved trigger context or a 4xx response —
+ * extracted so {@link runWebhookGates} stays inside the `max-statements` budget.
  */
-const lookupAndMethodGate = (
+const lookupGate = (
   c: Context,
   app: App,
   pausedNames: ReadonlySet<string>
@@ -172,7 +174,8 @@ const lookupAndMethodGate = (
       readonly status: 'pass'
       readonly name: string
       readonly trigger: WebhookTrigger
-      readonly method: Method
+      /** The request's method when the webhook takes it, else its 405. */
+      readonly method: Method | Response
     } => {
   const name = c.req.param('name')
   if (name === undefined) return { status: 'reject', response: webhookInvalidRequest(c) }
@@ -182,10 +185,13 @@ const lookupAndMethodGate = (
   const handshake = answerVerificationHandshake(c, app, trigger, allowed.includes('GET'))
   if (handshake !== undefined) return { status: 'reject', response: handshake }
   const method = c.req.method.toUpperCase()
-  if (!isMethod(method) || !allowed.includes(method)) {
-    return { status: 'reject', response: webhookMethodNotAllowed(c, method, allowed) }
+  const taken = isMethod(method) && allowed.includes(method)
+  return {
+    status: 'pass',
+    name,
+    trigger,
+    method: taken ? method : webhookMethodNotAllowed(c, method, allowed),
   }
-  return { status: 'pass', name, trigger, method }
 }
 
 /**
@@ -236,24 +242,43 @@ export const readRawBody = (c: Context, method: Method) =>
         )
       ).pipe(Effect.map((bytes) => ({ bytes, text: new TextDecoder().decode(bytes) })))
 
+/**
+ * The caller, then the method: a caller the webhook refuses gets her POST
+ * answer whatever method she sends, so only one it admits learns, by a 405,
+ * which method it takes. The body is read whatever the method, for auth.
+ */
+const admitCaller = (
+  c: Context,
+  app: App,
+  request: { readonly trigger: WebhookTrigger; readonly method: Method | Response }
+) =>
+  Effect.gen(function* () {
+    const { trigger, method } = request
+    const caller = yield* resolveWebhookCaller(c, app, trigger)
+    if (sessionWebhookRefuses(trigger, app, caller)) {
+      return { status: 'reject' as const, response: webhookNotFound(c) }
+    }
+    const raw = yield* readRawBody(c, method instanceof Response ? 'POST' : method)
+    const envLookup = buildEnvLookup(app.env, yield* ProcessEnv)
+    if (!runWebhookAuth(c, trigger, raw.text, envLookup).ok) {
+      return { status: 'reject' as const, response: webhookUnauthorized(c) }
+    }
+    if (method instanceof Response) return { status: 'reject' as const, response: method }
+    return { status: 'admitted' as const, caller, raw, envLookup, method }
+  })
+
 const runWebhookGates = (c: Context, app: App) =>
   Effect.gen(function* (): Effect.fn.Return<GateResult, WebhookGateFailure, DomainServices> {
     // The operational-pause read has to happen HERE, before the lookup gate, so
     // the paused and config-disabled off-states are decided at the same point in
     // the chain — i.e. before auth can turn one of them into a 401.
     const pausedNames = yield* loadPausedAutomationNames
-    const initial = lookupAndMethodGate(c, app, pausedNames)
+    const initial = lookupGate(c, app, pausedNames)
     if (initial.status === 'reject') return initial
-    const { name, trigger, method } = initial
-    const caller = yield* resolveWebhookCaller(c, app, trigger)
-    if (sessionWebhookRefuses(trigger, app, caller)) {
-      return { status: 'reject', response: webhookNotFound(c) }
-    }
-    const raw = yield* readRawBody(c, method)
-    const envLookup = buildEnvLookup(app.env, yield* ProcessEnv)
-    if (!runWebhookAuth(c, trigger, raw.text, envLookup).ok) {
-      return { status: 'reject', response: webhookUnauthorized(c) }
-    }
+    const { name, trigger } = initial
+    const admitted = yield* admitCaller(c, app, { trigger, method: initial.method })
+    if (admitted.status === 'reject') return admitted
+    const { caller, raw, envLookup, method } = admitted
     const rateLimited = runRateLimitGate(c, name, trigger) ?? (yield* refuseFullQueue(c, name))
     if (rateLimited !== undefined) return { status: 'reject', response: rateLimited }
     // effect-promise: total -- readWebhookBody never rejects.
@@ -313,7 +338,7 @@ const webhookResponse = (c: Context, app: App) =>
       ...(gate.ctx.pausedNames !== undefined ? { pausedNames: gate.ctx.pausedNames } : {}),
     }
     return trigger.respondImmediately === true
-      ? // effect-promise: total -- settles on the run's id, or a stand-in when the run never queued.
+      ? // effect-promise: total -- settles on the 202 naming the run's row, or its start failure.
         yield* Effect.promise(() => dispatchAsync(c, input))
-      : yield* dispatchSync(c, { ...input, trigger })
+      : yield* dispatchWithinBudget(c, { ...input, trigger })
   })

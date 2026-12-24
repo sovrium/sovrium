@@ -13,9 +13,9 @@ import { getDevNoticeDisplayConfig, type DevNoticeDisplayConfig } from './dev-no
 import { getDevNoticeLabels, type DevNoticeLabels } from './dev-notice-labels'
 
 /**
- * The ONE deliberate, scoped exception to the notice's zero-JS discipline: a
- * tiny inline SSR script that powers the credential-prefill button. It is not an
- * island and never hydrates React.
+ * One of the notice's two deliberate, scoped inline scripts (the other keeps
+ * the panel's open or closed state): a tiny inline SSR script that powers the
+ * credential-prefill button. It is not an island and never hydrates React.
  *
  * At parse time (before `DOMContentLoaded`, so before any auth-form island
  * mounts) it looks for a sign-in form — `form[data-action-type="auth"]` carrying
@@ -62,6 +62,48 @@ const DEV_NOTICE_PREFILL_SCRIPT = `(function () {
     if (submit) submit.focus();
     else if (email) email.focus();
   });
+})();`
+
+/**
+ * The second inline script, emitted right BEFORE the `<details>` it reads: the
+ * panel remembers whether its reader closed it, in that browser only.
+ *
+ * A script after the panel could run a frame late: the browser may paint the
+ * part of the page it has parsed before reaching it, panel open. So this one
+ * reads the kept state first and watches the document; the watcher runs as
+ * soon as the panel is parsed, before anything is painted, and closes it there
+ * when the reader closed it. A browser that never chose keeps it open.
+ *
+ * It reads one `localStorage` key and writes only `open` or `closed` there,
+ * when the reader presses the panel's summary (a click, which Enter and Space
+ * on it also are), during the press: `toggle` fires a task later, after a
+ * reader who leaves at once is gone. Nothing from the environment or the
+ * config reaches it. Storage that throws (a private mode refusing it) leaves
+ * the panel as drawn.
+ */
+const DEV_NOTICE_STATE_SCRIPT = `(function () {
+  var key = 'sovrium_dev_panel';
+  var closed = false;
+  try {
+    closed = localStorage.getItem(key) === 'closed';
+  } catch (e) {}
+  function arm(panel) {
+    if (closed) panel.open = false;
+    panel.addEventListener('click', function (event) {
+      var summary = event.target instanceof Element ? event.target.closest('summary') : null;
+      if (!summary || summary.parentElement !== panel) return;
+      try {
+        localStorage.setItem(key, panel.open ? 'closed' : 'open');
+      } catch (e) {}
+    });
+  }
+  var watcher = new MutationObserver(function () {
+    var panel = document.querySelector('[data-testid="dev-notice"]');
+    if (!panel) return;
+    watcher.disconnect();
+    arm(panel);
+  });
+  watcher.observe(document.documentElement, { childList: true, subtree: true });
 })();`
 
 /**
@@ -240,9 +282,10 @@ function DevNoticePanel({
  * disposable, which account to sign in with, and where to read more.
  *
  * Design contract (mirrors `ui/badge/sovrium-badge.tsx` — do not relitigate):
- * - Pure SSR: a native `<details>` disclosure, no island, no client JS, no
- *   hydration. Collapse/expand is the browser's own `<summary>` behaviour, which
- *   also carries full keyboard and screen-reader semantics without authored ARIA.
+ * - Pure SSR: a native `<details>` disclosure, no island, no hydration.
+ *   Collapse/expand is the browser's own `<summary>` behaviour, which also
+ *   carries full keyboard and screen-reader semantics without authored ARIA;
+ *   one inline script keeps the reader's last choice ({@link DEV_NOTICE_STATE_SCRIPT}).
  * - Fixed bottom-LEFT at `z-40` (below the `z-50` dialog/skip-link layer). The
  *   badge holds bottom-RIGHT, so the two chrome elements never collide.
  * - Hidden in print (`print:hidden`), same as the badge.
@@ -276,6 +319,7 @@ export function DevNotice({
 
   return (
     <>
+      <script dangerouslySetInnerHTML={{ __html: DEV_NOTICE_STATE_SCRIPT }} />
       <details
         data-testid="dev-notice"
         open={true}

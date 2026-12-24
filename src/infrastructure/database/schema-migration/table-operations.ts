@@ -18,6 +18,7 @@ import {
   SQLExecutionError,
   type TransactionLike,
 } from '../sql/sql-execution'
+import { oweDroppedTablesFiles, type DropOptions } from './dropped-table-files'
 import { planLinkTableRenames } from './link-table-renames'
 import { detectAmbiguousTableRenames, detectTableRenames } from './rename-detection'
 import { runViewTopologyStep } from './renamed-relation-triggers'
@@ -270,24 +271,22 @@ export const obsoleteTableDropStatement = (tableName: string, dialect: DatabaseD
 
 /**
  * Drop tables that exist in the database but that the config no longer owns —
- * and REFUSE, before writing anything, when one of them still holds rows.
+ * and REFUSE, before writing anything, when one of them still holds rows. The
+ * keys of the files their records held, owed a delete, go to `onDroppedFiles`.
+ * A removed table has no config node left to carry a consent, so the consent
+ * is the one-shot `sovrium migrate --allow-destructive` flag: the boot passes
+ * none and never drops a populated table. An EMPTY obsolete table drops
+ * without asking: config clean-up must not wedge on tables with nothing in them.
  *
- * A table removed from the config has no config node left to carry a consent,
- * so the consent is a flag on the one-shot `sovrium migrate --allow-destructive`
- * and nothing else: the boot passes no option and therefore never drops a
- * populated table. An EMPTY obsolete table still drops without asking — config
- * clean-up must not wedge on tables with nothing in them.
- *
- * SECURITY NOTE: the names reaching the `DROP`/`COUNT` statements are not user
- * input. They come from the engine's own catalog query (`pg_tables` scoped to
- * `public`, or `sqlite_master`), are compared against names derived from the
- * validated config, and are quoted with `quoteSqlIdentifier` in the count probe.
- * Managed Better Auth / system tables are excluded before either statement.
+ * SECURITY NOTE: the names reaching the `DROP`/`COUNT` statements come from the
+ * engine's own catalog query (`pg_tables` in `public`, or `sqlite_master`), are
+ * compared against names derived from the validated config, and are quoted
+ * with `quoteSqlIdentifier`; managed auth and system tables are excluded first.
  */
 export const dropObsoleteTables = (
   tx: TransactionLike,
   tables: readonly Table[],
-  options: { readonly allowDestructive?: boolean } = {},
+  options: DropOptions = {},
   previousSchema?: { readonly tables: readonly object[] }
 ): Effect.Effect<void, SQLExecutionError> =>
   Effect.gen(function* () {
@@ -308,7 +307,8 @@ export const dropObsoleteTables = (
       })
     }
 
-    // Their records go for good, then the drops, in the order found (SQLite has no CASCADE).
+    // Their files (comments' first), records, then the drops, in the order found (no CASCADE in SQLite).
+    options.onDroppedFiles?.(yield* oweDroppedTablesFiles(tx, tables, obsolete, previousSchema))
     yield* forgetDroppedTablesCarriers(tx, tables, obsolete, previousSchema)
     const dropStatements = obsolete.map((entry) => dropTableStatement(entry.table, tx.dialect))
     yield* executeSQLStatements(tx, dropStatements)

@@ -118,8 +118,18 @@ const CANONICAL_RING = ['ring-ring'] as const
  * tailwind-merge instance extended with Sovrium's canonical role tokens. Each
  * token is registered into its color conflict group so a later token (or a
  * built-in palette class) in the same group wins.
+ *
+ * A font size never evicts an earlier `leading-*`: under Tailwind CSS v4 a
+ * plain `text-sm` reads the leading variable first, so `leading-snug text-sm` keeps
+ * the snug line height, and both classes stay. tailwind-merge 3.7.3 restored
+ * its Tailwind v3 rule (a font size removes an earlier leading) for projects
+ * that relied on it; the empty list is its documented opt-in to the v4 merge,
+ * the one Sovrium's pages were drawn with.
  */
 const twMergeCanonical = extendTailwindMerge({
+  override: {
+    conflictingClassGroups: { 'font-size': [] },
+  },
   extend: {
     classGroups: {
       'bg-color': [...CANONICAL_BG],

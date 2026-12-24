@@ -29,7 +29,9 @@ import {
 } from '@/presentation/design/file-upload-default-classes'
 import { RequiredMark } from '../parts/crud-form/field-label'
 import { useFileField } from '../parts/crud-form/use-file-field'
+import { EntryHeading } from './record-drawer-form-parts'
 import { trackUpload } from './record-drawer-uploads'
+import { answeredAddressOf } from './record-drawer-values'
 import type { FieldDef } from '../parts/crud-form/field-def'
 import type { DrawerTypedEntry, TypedFieldProps } from './record-drawer-typed-input'
 
@@ -74,14 +76,20 @@ function Prompt({
   )
 }
 
-/** Why a file was refused, then the files the field holds, each with its Remove. */
+/**
+ * Why a file was refused, then the files the field holds, each with its Remove.
+ * A stored file opens by the address the records API answered for it (`stored`,
+ * its signed link for a private bucket); a file just uploaded by its own.
+ */
 function HeldFiles({
   files,
+  stored,
   error,
   disabled,
   onRemove,
 }: {
   readonly files: ReturnType<typeof useFileField>['files']
+  readonly stored: unknown
   readonly error: string | undefined
   readonly disabled: boolean
   readonly onRemove: (index: number) => void
@@ -105,7 +113,7 @@ function HeldFiles({
               className={computeFileUploadFileRowClasses()}
             >
               <a
-                href={toSafeAssetUrl(file.meta.url)}
+                href={toSafeAssetUrl(answeredAddressOf(stored, file.key) ?? file.meta.url)}
                 className={computeFileUploadFileNameClasses()}
               >
                 {file.meta.name}
@@ -180,6 +188,7 @@ function AttachmentZone(props: TypedFieldProps): ReactElement {
       </div>
       <HeldFiles
         files={upload.files}
+        stored={props.stored}
         error={upload.error}
         disabled={disabled}
         onRemove={upload.removeAt}
@@ -200,10 +209,10 @@ export function AttachmentField(props: TypedFieldProps): ReactElement {
       data-field={field.name}
       className="flex flex-col gap-1 text-sm"
     >
-      <span className="text-muted-foreground">
+      <EntryHeading>
         {label}
         <RequiredMark marked={field.requiredMark} />
-      </span>
+      </EntryHeading>
       <AttachmentZone
         key={disabled ? 'pending' : props.value === '' ? 'empty' : 'held'}
         {...props}

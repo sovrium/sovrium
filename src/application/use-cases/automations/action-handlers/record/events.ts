@@ -22,6 +22,7 @@ import {
   type RecordAutomationDispatch,
 } from '@/application/use-cases/tables/record-create-orchestration'
 import { deleteRecordVia } from '@/application/use-cases/tables/record-delete-orchestration'
+import { withoutEngineDateValues } from '@/domain/models/app/tables/engine-date-name-service'
 import { normalizeTemplatedWriteValuesIn } from '@/domain/models/app/tables/templated-write-value-service'
 import type { buildSyntheticSession, buildSystemSession } from '../../build-guest-session'
 import type { RecordWriteEvent } from '../../run/record-event-channel'
@@ -106,7 +107,8 @@ const writtenRecordId = (written: unknown): string | undefined => {
  * the channel. Every write a step makes passes here or through
  * {@link updateAndAnnounce}, so a templated value is read as its column expects
  * (an empty number or key is `null`, JSON text in a `json` column its structure)
- * once, for create, update, upsert and the batch operators alike.
+ * once, for create, update, upsert and the batch operators alike, and a value
+ * sent for a date the engine stamps is left unwritten.
  */
 export const createAndAnnounce = (input: {
   readonly session: ReturnType<typeof buildSyntheticSession>
@@ -115,7 +117,11 @@ export const createAndAnnounce = (input: {
   readonly fields: Readonly<Record<string, unknown>>
   readonly runContext: ActionRunContext | undefined
 }) => {
-  const fields = normalizeTemplatedWriteValuesIn(input.app.tables, input.tableName, input.fields)
+  const fields = normalizeTemplatedWriteValuesIn(
+    input.app.tables,
+    input.tableName,
+    withoutEngineDateValues(input.app.tables, input.tableName, input.fields)
+  )
   return journalled(
     input.runContext,
     { tableName: input.tableName, kind: 'create', fields },
@@ -166,7 +172,7 @@ export const updateAndAnnounce = (input: {
   const fields = normalizeTemplatedWriteValuesIn(
     input.app.tables,
     input.tableName,
-    withAbsentValuesEmpty(input.fields)
+    withAbsentValuesEmpty(withoutEngineDateValues(input.app.tables, input.tableName, input.fields))
   )
   return journalled(
     input.runContext,

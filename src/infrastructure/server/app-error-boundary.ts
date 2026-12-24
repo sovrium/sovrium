@@ -27,6 +27,7 @@ import {
   apiErrorMessage,
   isApiPath,
 } from '@/infrastructure/server/api-error-envelope'
+import { readerLeft } from '@/infrastructure/server/middleware/statement-abandonment'
 import type { HonoAppConfig } from '@/application/ports/contracts/hono-app-config'
 import type { App } from '@/domain/models/app'
 import type { ApiNotFoundBody } from '@/infrastructure/server/app-guard-chain'
@@ -38,6 +39,29 @@ export interface ErrorBoundaryInputs {
   readonly renderNotFoundPage: HonoAppConfig['renderNotFoundPage']
   readonly renderErrorPage: HonoAppConfig['renderErrorPage']
   readonly notFoundBody: ApiNotFoundBody
+}
+
+/**
+ * The value a handler actually threw.
+ *
+ * Hono hands `onError` an `Error` whatever was thrown: a thrown value that is
+ * not an `Error` (a tagged failure object, a string) arrives wrapped in a plain
+ * `Error` whose `cause` is that value. The failure's classifiers (operator
+ * actionable or not, its class and stack in the kept report) read the thrown
+ * object itself, so an object is unwrapped; a thrown primitive keeps its
+ * wrapper, whose message and stack say more than the bare value. A plain
+ * `Error` raised with no message and an object `cause` reads the same as the
+ * wrapper and is unwrapped too: its cause is the only part that names anything.
+ */
+export const thrownValueOf = (error: Error): unknown => {
+  const { cause } = error
+  const isHonoWrapper =
+    Object.getPrototypeOf(error) === Error.prototype &&
+    error.message === '' &&
+    typeof cause === 'object' &&
+    cause !== null &&
+    !(cause instanceof Error)
+  return isHonoWrapper ? cause : error
 }
 
 /** The request id the `hono/request-id` middleware set, if it ran. */
@@ -85,12 +109,15 @@ export const attachErrorBoundary = (
           : c.html(await renderNotFoundPage(app, undefined, requestedPath(c.req.url)), 404)
       )
       .onError(async (error, c) => {
+        // A read whose reader left, its program interrupted: the answer reaches nobody.
+        if (readerLeft()) return new Response(null, { status: 499 })
         // A body let go once its request was decided: the caller has its answer
         // (the cut, logged and reported once), and this one is never sent.
         if (isReleasedBodyFailure(error)) return c.body(null, 503)
         // A write stopped because a deadline answered in its place: logged once where it stopped.
         if (isAnsweredRollback(error)) return c.body(null, 504)
-        reportRequestFailure(c.req.raw, error)
+        const thrown = thrownValueOf(error)
+        reportRequestFailure(c.req.raw, thrown)
 
         // An `HTTPException` carries its OWN status (and, when the raiser supplied
         // one, its own response). Honour it — this handler REPLACES Hono's default
@@ -102,10 +129,10 @@ export const attachErrorBoundary = (
         // names the id and either the fix (a failure the operator can fix) or
         // the signature and `sovrium report --request-id` — never an issue address.
         const internalRequestId = status === 500 ? requestIdOf(c.get('requestId')) : undefined
-        const kept = internalErrorLogSuffix(error, internalRequestId)
+        const kept = internalErrorLogSuffix(thrown, internalRequestId)
         logError(
           `[server] ${c.req.method} ${loggedRequestPath(c.req.raw, c.req.path)} → ${status}${kept}`,
-          error
+          thrown
         )
 
         // Page routes keep the human-facing rendered error page.

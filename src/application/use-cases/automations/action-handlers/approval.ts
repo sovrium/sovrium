@@ -316,6 +316,7 @@ const emailInBackground = (
   env: Readonly<Record<string, string | undefined>> | undefined
 ) =>
   startInTrackedBackground(
+    'approval',
     emailApprovalRequest({
       ...email,
       emailsPerHour: resolveAutomationApprovalEmailsPerHour(env ?? {}),

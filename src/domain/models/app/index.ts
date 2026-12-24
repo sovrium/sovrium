@@ -18,6 +18,7 @@ export * from './components'
 export * from './connections'
 export * from './consent'
 export * from './decisions'
+export * from './glossary'
 export * from './description'
 export * from './design'
 export * from './display-name'
@@ -34,6 +35,7 @@ export * from './links'
 export * from './read-models'
 export * from './redirects'
 export * from './requires-email'
+export * from './shared-folders'
 // `./requires-ai` (`appRequiresAi`) and `./requires-storage` (`appUsesStorage`)
 // are deliberately NOT re-exported here. They are derived PREDICATES over a
 // decoded `App` — questions asked about the config — not schema properties of

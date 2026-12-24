@@ -45,6 +45,7 @@ import { resolveCreatedCommentMentions, type CommentMention } from './comment-me
 import type { CreatedCommentWithGuestEmail } from './comment-query-programs'
 import type { UserMetadataWithOptionalImage } from '@/application/ports/contracts/user-metadata'
 import type { UserSession } from '@/application/ports/contracts/user-session'
+import type { NewCommentAttachment } from '@/application/ports/repositories/comment-attachment-repository'
 import type { TriggerCommentEventInput } from '@/application/use-cases/automations/trigger-comment-event'
 import type { DatabaseError } from '@/domain/errors'
 import type { App, Table } from '@/domain/models/app'
@@ -83,6 +84,8 @@ export interface PostCommentInput<R> {
   readonly guestName?: string | undefined
   readonly guestEmail?: string | undefined
   readonly author: CommentAuthor
+  /** The files already stored for it, written with the comment or not at all. */
+  readonly attachments?: readonly NewCommentAttachment[]
   /** The caller's verdict (the API's spam and moderation gates); omitted, the moderation policy alone. */
   readonly status?: CommentVerdict
   /** Where a published comment is announced: run now (the API) or in the background (a step). */
@@ -206,6 +209,21 @@ const eventOf = <R>(
   }
 }
 
+/**
+ * A step after the comment is saved: it may fail, even as a defect, without
+ * turning the saved post into a failure. The failure is logged with its cause.
+ */
+const afterSave = <R>(step: string, effect: Effect.Effect<void, never, R>) =>
+  effect.pipe(
+    Effect.tapCause((cause) =>
+      Effect.sync(() =>
+        logError(`[comments] a saved comment failed after the save, ${step}`, cause)
+      )
+    ),
+    // effect-swallow: the comment is saved and answered as created; the failure is logged above.
+    Effect.ignoreCause
+  )
+
 /** Post one comment on a record's thread: see the module doc for the sequence. */
 export const postCommentProgram = <R>(
   input: PostCommentInput<R>
@@ -228,15 +246,19 @@ export const postCommentProgram = <R>(
       guestEmail: input.guestEmail,
       status: verdictOf(input, session),
       ...(input.author.kind === 'system' ? { actor: 'system' as const } : {}),
+      ...(input.attachments === undefined ? {} : { attachments: input.attachments }),
     })
-    yield* announceCommentChange({
-      ...{ appId: input.app.name, table: input.table.name, recordId: input.recordId },
-      ...{ commentId: created.comment.id, event: 'created', status: created.comment.status },
-      authorId: created.comment.userId,
-    })
+    yield* afterSave(
+      'announcing it',
+      announceCommentChange({
+        ...{ appId: input.app.name, table: input.table.name, recordId: input.recordId },
+        ...{ commentId: created.comment.id, event: 'created', status: created.comment.status },
+        authorId: created.comment.userId,
+      })
+    )
     const mentioned = yield* mentionedReadersOf(input, session)
     const event = eventOf(input, session, { ...created, mentionIds: mentioned.ids })
-    if (event !== undefined) yield* input.announce(event)
+    if (event !== undefined) yield* afterSave('running its automations', input.announce(event))
     return { ...created, mentioned }
   }).pipe(
     Effect.withSpan('tables.post-comment-program', {

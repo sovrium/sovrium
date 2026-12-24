@@ -43,8 +43,12 @@
 import type { MatrixTwinRowView } from '@/presentation/render/resolve/matrix-projection'
 import type { ReactElement } from 'react'
 
-const HEADER_CELL = 'border-b border-border py-1 pr-3 text-left font-medium text-muted-foreground'
-const BODY_CELL = 'border-b border-border py-1 pr-3 text-foreground'
+// The line under each row is drawn on the ROW, never on its cells: in a
+// collapsed table a cell's border covers its row's, so a cell line would hide
+// the row line a `design.components.matrix` entry draws.
+const ROW_LINE = 'border-b border-border'
+const HEADER_CELL = 'py-1 pr-3 text-left font-medium text-muted-foreground'
+const BODY_CELL = 'py-1 pr-3 text-foreground'
 
 /**
  * Render the twin under its four column headings, in order, as the page
@@ -79,7 +83,7 @@ export function MatrixTwin({
       className="mt-3 w-full border-collapse text-sm"
     >
       <thead>
-        <tr className="text-xs">
+        <tr className={`${ROW_LINE} text-xs`}>
           {headings.map((heading) => (
             <th
               key={heading}
@@ -96,6 +100,7 @@ export function MatrixTwin({
           <tr
             key={`${row.rowLabel}:${row.columnLabel}`}
             data-matrix-twin-row=""
+            className={ROW_LINE}
           >
             <th
               scope="row"

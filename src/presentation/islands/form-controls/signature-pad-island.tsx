@@ -16,7 +16,7 @@
  * … on …", which is what the server renders for a signed field from then on.
  */
 
-import { useEffect, useRef, useState, type ReactElement } from 'react'
+import { useEffect, useId, useRef, useState, type ReactElement } from 'react'
 import {
   canvasPng,
   clearCanvas,
@@ -92,7 +92,9 @@ function clear(canvas: HTMLCanvasElement | null, setInked: (inked: boolean) => v
 }
 
 export default function SignaturePadIsland(props: SignaturePadIslandProps): ReactElement {
+  const { uiStrings: strings, allowTyped } = props
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const toggleId = useId()
   const [typed, setTyped] = useState(false)
   const [name, setName] = useState('')
   const [inked, setInked] = useState(false)
@@ -107,12 +109,11 @@ export default function SignaturePadIsland(props: SignaturePadIslandProps): Reac
   if (status.kind === 'signed') {
     return (
       <SignedReading
-        signerName={status.signerName}
-        signedAt={status.signedAt}
+        {...status}
+        strings={strings}
         statement={props.statement}
         lang={props.lang}
         classes={props.signedClasses}
-        strings={props.uiStrings}
       />
     )
   }
@@ -131,21 +132,18 @@ export default function SignaturePadIsland(props: SignaturePadIslandProps): Reac
     >
       <PadStatement statement={props.statement} />
       <SignatureInput
-        {...{ typed, name, setName, canvasRef }}
+        {...{ typed, name, setName, canvasRef, strings }}
+        toggleId={allowTyped ? toggleId : undefined}
         height={props.height}
-        strings={props.uiStrings}
       />
-      {status.kind === 'failed' && <SaveFailed strings={props.uiStrings} />}
+      {status.kind === 'failed' && <SaveFailed strings={strings} />}
       <PadActions
-        typed={typed}
-        inked={inked}
+        {...{ typed, inked, toggleId, allowTyped, strings }}
         ready={typed ? name.trim().length > 0 : inked}
         saving={status.kind === 'saving'}
-        allowTyped={props.allowTyped}
         onClear={() => clear(canvasRef.current, setInked)}
         onToggle={() => setTyped(!typed)}
         onSign={() => void sign()}
-        strings={props.uiStrings}
       />
     </div>
   )

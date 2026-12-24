@@ -16,7 +16,10 @@ import {
   TwitterCardSchema,
 } from '@/domain/models/app/pages/meta'
 import seoCrawlersBody from '@/domain/models/app/pages/seo-crawlers.docs.md' with { type: 'file' }
+import seoFaviconsBody from '@/domain/models/app/pages/seo-favicons.docs.md' with { type: 'file' }
+import seoFeedsBody from '@/domain/models/app/pages/seo-feeds.docs.md' with { type: 'file' }
 import seoMetaBody from '@/domain/models/app/pages/seo-meta.docs.md' with { type: 'file' }
+import seoSharingCardsBody from '@/domain/models/app/pages/seo-sharing-cards.docs.md' with { type: 'file' }
 import seoStructuredDataBody from '@/domain/models/app/pages/seo-structured-data.docs.md' with { type: 'file' }
 import { defineArticle, defineSection } from './define'
 
@@ -38,7 +41,7 @@ export const section = defineSection({
       slug: 'seo-meta',
       title: 'SEO & Metadata',
       description:
-        'The page `meta` block — title, description and canonical URL, plus Open Graph and social-card metadata for sharing.',
+        'The page `meta` block: title, description, canonical URL, translations and `noindex`, so each page and each record reads right in search results.',
       keywords: [
         'sovrium',
         'SEO',
@@ -48,18 +51,36 @@ export const section = defineSection({
         'canonical',
         'robots',
         'noindex',
-        'Open Graph',
-        'social cards',
         'i18n metadata',
       ],
       order: 3020,
       sidebarLabel: 'SEO & Metadata',
       body: seoMetaBody,
-      documents: [MetaSchema, OpenGraphSchema, TwitterCardSchema],
+      documents: [MetaSchema],
       stories: [
         'US-PAGES-META-BASIC-META',
-        'US-PAGES-META-OPEN-GRAPH',
         'US-PAGES-META-PERFORMANCE-HINTS-ANALYTICS-INTEGRATION',
+      ],
+    }),
+    defineArticle({
+      slug: 'seo-sharing-cards',
+      title: 'Social Sharing Cards',
+      description:
+        'The card a shared link shows on LinkedIn, X, Slack or iMessage, with `meta.openGraph` and `meta.twitter`.',
+      keywords: [
+        'sovrium',
+        'Open Graph',
+        'og:image',
+        'twitter card',
+        'social cards',
+        'link preview',
+      ],
+      order: 3022,
+      sidebarLabel: 'Sharing Cards',
+      body: seoSharingCardsBody,
+      documents: [OpenGraphSchema, TwitterCardSchema],
+      stories: [
+        'US-PAGES-META-OPEN-GRAPH',
         'US-PAGES-META-TWITTER-CARDS-001',
         'US-PAGES-META-TWITTER-CARDS-002',
       ],
@@ -68,7 +89,7 @@ export const section = defineSection({
       slug: 'seo-structured-data',
       title: 'Structured Data & Favicons',
       description:
-        'Emit Schema.org JSON-LD by hand or synthesise it per article, declare favicons for every device, and see which resource hints the engine writes for a page.',
+        "Describe a page to search engines with Schema.org JSON-LD: written by hand, keyed by type, built from a table's rows, or per article of a content directory.",
       keywords: [
         'sovrium',
         'structured data',
@@ -76,22 +97,11 @@ export const section = defineSection({
         'schema.org',
         'TechArticle',
         'breadcrumbs',
-        'favicons',
-        'apple touch icon',
-        'resource hints',
-        'preconnect',
-        'customElements',
       ],
       order: 3024,
       sidebarLabel: 'Structured Data & Icons',
       body: seoStructuredDataBody,
-      documents: [
-        StructuredDataSchema,
-        ItemListSourceSchema,
-        FaviconsConfigSchema,
-        FaviconItemSchema,
-        CustomElementSchema,
-      ],
+      documents: [StructuredDataSchema, ItemListSourceSchema],
       stories: [
         'US-PAGES-META-STRUCTURED-DATA-001',
         'US-PAGES-META-STRUCTURED-DATA-002',
@@ -100,20 +110,37 @@ export const section = defineSection({
         'US-PAGES-META-STRUCTURED-DATA-005',
         'US-PAGES-META-STRUCTURED-DATA-006',
         'US-PAGES-META-STRUCTURED-DATA-007',
-        'US-PAGES-META-FAVICONS',
-        'US-PAGES-META-PERFORMANCE-HINTS-RESOURCE-HINTS',
       ],
+    }),
+    defineArticle({
+      slug: 'seo-favicons',
+      title: 'Favicons and Head Tags',
+      description:
+        'Declare the browser and phone icons with `meta.favicons`, add any other head tag with `customElements`, and see which resource hints the engine writes itself.',
+      keywords: [
+        'sovrium',
+        'favicons',
+        'apple touch icon',
+        'resource hints',
+        'preconnect',
+        'customElements',
+        'theme-color',
+      ],
+      order: 3026,
+      sidebarLabel: 'Favicons & Head Tags',
+      body: seoFaviconsBody,
+      documents: [FaviconsConfigSchema, FaviconItemSchema, CustomElementSchema],
+      stories: ['US-PAGES-META-FAVICONS', 'US-PAGES-META-PERFORMANCE-HINTS-RESOURCE-HINTS'],
     }),
     defineArticle({
       slug: 'seo-crawlers',
       title: 'Crawlers, Sitemaps & Feeds',
       description:
-        "The machine-readable files an app serves (/sitemap.xml, /robots.txt, /feed.xml, each article's Markdown twin): what fills them, what `sovrium build` writes.",
+        'The files every app serves to crawlers (`/sitemap.xml`, `/robots.txt`, Markdown twins), what fills them, and what `sovrium build` writes.',
       keywords: [
         'sovrium',
         'sitemap',
         'robots.txt',
-        'RSS feed',
         'hreflang',
         'BASE_URL',
         'markdown',
@@ -124,6 +151,18 @@ export const section = defineSection({
       order: 3028,
       sidebarLabel: 'Crawlers & Sitemaps',
       body: seoCrawlersBody,
+      documents: [],
+      stories: [],
+    }),
+    defineArticle({
+      slug: 'seo-feeds',
+      title: 'RSS Feeds',
+      description:
+        "Publish a collection's newest records, or a changelog page's sections, as an RSS 2.0 feed with `rss`.",
+      keywords: ['sovrium', 'RSS', 'feed.xml', 'feed reader', 'changelog feed'],
+      order: 3029,
+      sidebarLabel: 'RSS Feeds',
+      body: seoFeedsBody,
       documents: [],
       stories: [],
     }),

@@ -11,6 +11,8 @@ import { parseEcoFormAnalytics } from '@/domain/models/process-env/eco/eco-form-
 import { isOutgoingEmailConfigured } from '@/domain/models/process-env/email-transport'
 import { isDebugLevel, parseLoggingConfig } from '@/domain/models/process-env/logging'
 import { resolveTrustedProxyHops } from '@/domain/models/process-env/proxy'
+import { resolveListenUnix } from '@/domain/models/process-env/server-lifecycle'
+import { weakAuthSecretReason } from '@/infrastructure/auth/auth-secret'
 import {
   isInsecureOptOut,
   isLoopbackHost,
@@ -171,19 +173,38 @@ export const collectPublicOriginWarning = (bindHost?: string): StartupPhase | un
 /**
  * Warn when a reverse proxy is declared (`TRUSTED_PROXY_HOPS` >= 1) in front
  * of a loopback socket while `BASE_URL` is unset or loopback: the server is
- * published, yet its posture still reads "local" — no CSRF checks, no `Secure`
- * cookies, links minted for the socket address. One line naming both
- * variables; silent without a proxy, so a plain local boot stays clean. A
- * reachable bind is {@link collectPublicOriginWarning}'s line instead.
+ * published, so its posture is strict (CSRF checks, `Secure` cookies), yet the
+ * links it mints name the socket address. One line naming both variables;
+ * silent without a proxy, so a plain local boot stays clean. A reachable bind
+ * is {@link collectPublicOriginWarning}'s line instead.
  */
 export const collectProxiedLoopbackWarning = (bindHost?: string): StartupPhase | undefined => {
   if (!isBehindDeclaredProxy(resolveTrustedProxyHops(env))) return undefined
+  // A socket boot has its own line ({@link collectUnixSocketOriginWarning}).
+  if (resolveListenUnix(env) !== undefined) return undefined
   if (bindHost !== undefined && !isLoopbackHost(bindHost)) return undefined
   const canonicalHost = resolveCanonicalHost()
   if (canonicalHost !== undefined && !isLoopbackHost(canonicalHost)) return undefined
   return {
     label:
-      'TRUSTED_PROXY_HOPS declares a reverse proxy while BASE_URL is unset or loopback — the server still behaves as if local: no CSRF checks, no Secure cookies, links minted for the socket address; set BASE_URL to the public origin',
+      'TRUSTED_PROXY_HOPS declares a reverse proxy while BASE_URL is unset or loopback — cookies are Secure and cross-site requests are refused, but links are minted for the socket address; set BASE_URL to the public origin, served over HTTPS',
+    type: 'warning' as const,
+  }
+}
+
+/**
+ * Warn when the server serves on a Unix socket (`SOVRIUM_LISTEN_UNIX`) while
+ * `BASE_URL` is unset or loopback: a socket has no host anyone reaches, so the
+ * links it mints (invitations, password resets, short links) name
+ * `http://localhost`. One line, whether or not a proxy is declared.
+ */
+export const collectUnixSocketOriginWarning = (): StartupPhase | undefined => {
+  if (resolveListenUnix(env) === undefined) return undefined
+  const canonicalHost = resolveCanonicalHost()
+  if (canonicalHost !== undefined && !isLoopbackHost(canonicalHost)) return undefined
+  return {
+    label:
+      'BASE_URL is unset or loopback while the server listens on a Unix socket — links it mints name http://localhost; set BASE_URL to the public origin',
     type: 'warning' as const,
   }
 }
@@ -211,11 +232,28 @@ export const collectUndeclaredProxyWarning = (): StartupPhase | undefined => {
   }
 }
 
+/**
+ * Warn when the operator's `AUTH_SECRET` is weak (shorter than 32 characters,
+ * or a placeholder published in examples): one line naming the variable, why,
+ * the command that generates a strong one and the release that refuses it.
+ * Never the value. Unset is never weak: the derived secret is strong.
+ */
+export const collectWeakAuthSecretWarning = (): StartupPhase | undefined => {
+  const reason = weakAuthSecretReason(env['AUTH_SECRET'])
+  if (reason === undefined) return undefined
+  return {
+    label: `AUTH_SECRET is weak: ${reason}. Generate a strong one with \`sovrium secret generate auth\` (replacing it signs everyone out); from 0.52.0 a weak AUTH_SECRET is refused at start`,
+    type: 'warning' as const,
+  }
+}
+
 /** Every posture `⚠` phase for `bindHost`, in banner order; empty on a safe posture. */
 export const collectPostureWarnings = (bindHost?: string): readonly StartupPhase[] =>
   [
     collectInsecureEnvWarning(bindHost),
     collectPublicOriginWarning(bindHost),
     collectProxiedLoopbackWarning(bindHost),
+    collectUnixSocketOriginWarning(),
     collectUndeclaredProxyWarning(),
+    collectWeakAuthSecretWarning(),
   ].filter((phase): phase is StartupPhase => phase !== undefined)

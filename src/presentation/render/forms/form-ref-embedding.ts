@@ -129,7 +129,8 @@ export function resolveEmbedPrefill(
   const resolved = resolveRecordPrefillMap(inlinePrefill, ctx.parentRecord, {
     session: ctx.session,
     query: ctx.query,
-    columns: prefillColumnsOf(app.tables, form.submitTo.table),
+    columns: prefillColumnsOf(app.tables, form.submitTo.table, form.submitTo.mapping),
+    sourceColumns: prefillColumnsOf(app.tables, ctx.parentTable),
   })
   // A duration the post cannot keep exactly starts empty rather than rounded (a locked one rides as is).
   const inline =

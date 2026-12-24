@@ -97,6 +97,7 @@ function renderStyledAggregate(
       : { ...args.yAxis, currency: fields.valueCurrency }
   return renderSeriesChart({
     ...args,
+    dataLabels: fields.dataLabels,
     records: rows,
     // The declared X axis keeps its `format`: a date axis of hour buckets reads as times.
     xAxis: { ...args.xAxis, field: chartAggregate.groupBy },

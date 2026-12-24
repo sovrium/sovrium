@@ -5,6 +5,7 @@
  * found in the LICENSE.md file in the root directory of this source tree.
  */
 
+import aiChatAttachmentsBody from '@/domain/models/app/pages/components/component-types/ai/ai-chat-attachments.docs.md' with { type: 'file' }
 import aiChatComponentBody from '@/domain/models/app/pages/components/component-types/ai/ai.docs.md' with { type: 'file' }
 import attachmentComponentBody from '@/domain/models/app/pages/components/component-types/content/attachment.docs.md' with { type: 'file' }
 import questionnaireComponentBody from '@/domain/models/app/pages/components/component-types/data/questionnaire.docs.md' with { type: 'file' }
@@ -36,7 +37,7 @@ export const componentsMore = defineSection({
       slug: 'ai-chat-component',
       title: 'The AI Chat Component',
       description:
-        'ai-chat — an embedded chat panel backed by one of the app’s configured agents, and how it gives way where AI cannot run.',
+        'ai-chat: an embedded chat panel backed by one of the app’s configured agents, and how it gives way where AI cannot run.',
       keywords: ['sovrium', 'ai-chat', 'agent', 'chat panel', 'assistant', 'runtime capability'],
       order: 3252,
       sidebarLabel: 'AI Chat',
@@ -45,10 +46,22 @@ export const componentsMore = defineSection({
       stories: [],
     }),
     defineArticle({
+      slug: 'ai-chat-attachments',
+      title: 'AI Chat Attachments and Voice',
+      description:
+        'Let a reader send files with a question to an ai-chat, within the accepted types and sizes, and dictate a question with a hold-to-talk microphone.',
+      keywords: ['sovrium', 'ai-chat', 'attachments', 'files', 'voice input', 'speech to text'],
+      order: 3253,
+      sidebarLabel: 'AI Chat Files & Voice',
+      body: aiChatAttachmentsBody,
+      documents: [],
+      stories: [],
+    }),
+    defineArticle({
       slug: 'bubble-component',
       title: 'The Bubble Component',
       description:
-        'bubble — the surface of one chat turn, its tail on the side of the thread it sits on.',
+        'bubble: the surface of one chat turn, its tail on the side of the thread it sits on.',
       keywords: ['sovrium', 'bubble', 'chat', 'message', 'speech bubble'],
       order: 3230,
       sidebarLabel: 'Bubble',
@@ -60,7 +73,7 @@ export const componentsMore = defineSection({
       slug: 'aspect-ratio-component',
       title: 'The Aspect Ratio Component',
       description:
-        'aspect-ratio — one image, video or map held at a fixed width-to-height shape at every screen width.',
+        'aspect-ratio: one image, video or map held at a fixed width-to-height shape at every screen width.',
       keywords: ['sovrium', 'aspect ratio', 'ratio', 'video', 'image', 'frame'],
       order: 3260,
       sidebarLabel: 'Aspect Ratio',
@@ -72,7 +85,7 @@ export const componentsMore = defineSection({
       slug: 'label-component',
       title: 'The Label Component',
       description:
-        'label — the name of one form control, wired to it so a click on the words focuses the control.',
+        'label: the name of one form control, wired to it so a click on the words focuses the control.',
       keywords: ['sovrium', 'label', 'form', 'accessible name', 'for'],
       order: 3261,
       sidebarLabel: 'Label',
@@ -84,7 +97,7 @@ export const componentsMore = defineSection({
       slug: 'collapsible-component',
       title: 'The Collapsible Component',
       description:
-        'collapsible — one region behind one trigger, shown or hidden in place, with or without a script.',
+        'collapsible: one region behind one trigger, shown or hidden in place, with or without a script.',
       keywords: ['sovrium', 'collapsible', 'disclosure', 'details', 'summary', 'show more'],
       order: 3262,
       sidebarLabel: 'Collapsible',
@@ -96,7 +109,7 @@ export const componentsMore = defineSection({
       slug: 'marker-component',
       title: 'The Marker Component',
       description:
-        'marker — an inline note in a thread or a list: a status, a system line, a labelled break, a link back.',
+        'marker: an inline note in a thread or a list, such as a status, a system line, a labelled break or a link back.',
       keywords: ['sovrium', 'marker', 'thread', 'status', 'separator', 'system message'],
       order: 3263,
       sidebarLabel: 'Marker',
@@ -108,7 +121,7 @@ export const componentsMore = defineSection({
       slug: 'attachment-component',
       title: 'The Attachment Component',
       description:
-        'attachment — a file shown as a chip: its icon or thumbnail, its name and size, and a link to open it.',
+        'attachment: a file shown as a chip, with its icon or thumbnail, its name and size, and a link to open it.',
       keywords: ['sovrium', 'attachment', 'file', 'chip', 'upload', 'download'],
       order: 3264,
       sidebarLabel: 'Attachment',
@@ -120,7 +133,7 @@ export const componentsMore = defineSection({
       slug: 'message-component',
       title: 'The Message Component',
       description:
-        'message — one turn of a conversation: who said it, when, on which side of the thread, around the bubble that holds it.',
+        'message: one turn of a conversation, with who said it, when, on which side of the thread, around the bubble that holds it.',
       keywords: ['sovrium', 'message', 'chat', 'conversation', 'thread', 'turn'],
       order: 3265,
       sidebarLabel: 'Message',
@@ -132,7 +145,7 @@ export const componentsMore = defineSection({
       slug: 'message-scroller-component',
       title: 'The Message Scroller Component',
       description:
-        'message-scroller — the scroll frame of a conversation: it opens at the latest turn and keeps its place.',
+        'message-scroller: the scroll frame of a conversation, which opens at the latest turn and keeps its place.',
       keywords: ['sovrium', 'message scroller', 'chat', 'thread', 'scroll', 'log'],
       order: 3266,
       sidebarLabel: 'Message Scroller',
@@ -144,7 +157,7 @@ export const componentsMore = defineSection({
       slug: 'questionnaire-component',
       title: 'The Questionnaire Component',
       description:
-        'questionnaire — one question per screen, answered by choosing, submitted once through a form of the app.',
+        'questionnaire: one question per screen, answered by choosing, submitted once through a form of the app.',
       keywords: ['sovrium', 'questionnaire', 'survey', 'quiz', 'onboarding', 'form'],
       order: 3267,
       sidebarLabel: 'Questionnaire',
@@ -156,7 +169,7 @@ export const componentsMore = defineSection({
       slug: 'drawer-component',
       title: 'The Drawer Component',
       description:
-        'drawer — a panel that rises from the bottom edge, rests at its snap points and is dragged down to dismiss.',
+        'drawer: a panel that rises from the bottom edge, rests at its snap points and is dragged down to dismiss.',
       keywords: ['sovrium', 'drawer', 'bottom sheet', 'mobile', 'overlay', 'snap points'],
       order: 3268,
       sidebarLabel: 'Drawer',
@@ -168,7 +181,7 @@ export const componentsMore = defineSection({
       slug: 'calendar-component',
       title: 'The Calendar Component',
       description:
-        'calendar — a month of days to pick one date, a range, or several, inline on the page, submitted as ISO text.',
+        'calendar: a month of days to pick one date, a range, or several, inline on the page, submitted as ISO text.',
       keywords: ['sovrium', 'calendar', 'date', 'range', 'day picker', 'booking'],
       order: 3269,
       sidebarLabel: 'Calendar',

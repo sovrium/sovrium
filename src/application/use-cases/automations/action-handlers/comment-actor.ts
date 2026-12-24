@@ -32,7 +32,7 @@ import { logError } from '@/infrastructure/logging/logger'
 import { buildSyntheticSession, buildSystemSession } from '../build-guest-session'
 import { CALLER_REFUSAL } from './record/caller-gate'
 import { resolveRunAsActor } from './record/record'
-import { stringProp, type ActionOutcome, type AutomationContext } from './shared'
+import { stringProp, tableProp, type ActionOutcome, type AutomationContext } from './shared'
 import type { UserSession } from '@/application/ports/contracts/user-session'
 import type { AuthRepository } from '@/application/ports/repositories/auth/auth-repository'
 import type { DataSourceRepository } from '@/application/ports/repositories/tables/data-source-repository'
@@ -158,7 +158,7 @@ export const commentTargetOf = (
   app: App,
   props: Readonly<Record<string, unknown>>
 ): CommentTarget | ActionOutcome => {
-  const tableName = stringProp(props, 'table').trim()
+  const tableName = tableProp(props).trim()
   const recordId = stringProp(props, 'recordId').trim()
   const table = findTableByName(app.tables, tableName)
   if (table === undefined) return commentFailure(operator, `no table named '${tableName}'`)

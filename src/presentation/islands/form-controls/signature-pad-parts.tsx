@@ -82,9 +82,22 @@ export function PadStatement({ statement }: { readonly statement: string }): Rea
   )
 }
 
-/** The way the signer makes the mark: a drawn well, or a typed full name. */
+/**
+ * The drawing well's classes. A pointer surface out of the tab order, so it
+ * draws no focus ring: a keyboard reader signs through the typed name, which
+ * the well's description names.
+ */
+const WELL_CLASS = 'bg-background text-foreground w-full touch-none rounded-lg border border-dashed'
+
+/**
+ * The way the signer makes the mark: a drawn well, or a typed full name. When
+ * the typed name is offered, the well is described by its visible switch
+ * (`toggleId`), so a screen reader reads the keyboard path from the control a
+ * reader can press.
+ */
 export function SignatureInput({
   typed,
+  toggleId,
   name,
   setName,
   canvasRef,
@@ -92,6 +105,7 @@ export function SignatureInput({
   strings,
 }: {
   readonly typed: boolean
+  readonly toggleId?: string
   readonly name: string
   readonly setName: (name: string) => void
   readonly canvasRef: React.RefObject<HTMLCanvasElement | null>
@@ -127,10 +141,12 @@ export function SignatureInput({
   return (
     <canvas
       ref={canvasRef}
+      role="img"
       data-signature-well=""
       data-slot="signature-pad-well"
       aria-label={padWord(strings, 'well')}
-      className="bg-background text-foreground focus-visible:ring-ring/50 w-full touch-none rounded-lg border border-dashed outline-none focus-visible:ring-3"
+      aria-describedby={toggleId}
+      className={WELL_CLASS}
       style={wellStyle}
     />
   )
@@ -143,6 +159,8 @@ export function PadActions(props: {
   readonly ready: boolean
   readonly saving: boolean
   readonly allowTyped: boolean
+  /** The switch's id, which the well names as its description. */
+  readonly toggleId: string
   readonly onClear: () => void
   readonly onToggle: () => void
   readonly onSign: () => void
@@ -169,6 +187,7 @@ export function PadActions(props: {
       {props.allowTyped && (
         <button
           type="button"
+          id={props.toggleId}
           data-slot="button"
           data-size="sm"
           className={TOGGLE}

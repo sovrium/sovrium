@@ -42,6 +42,8 @@ export type CommentQueryRow = {
   readonly guestEmail: string | null
   /** Stored moderation status (`approved` / `pending` / `rejected`). */
   readonly status: string
+  /** The app itself wrote it: no author account, no guest identity. */
+  readonly postedByApp: boolean
 }
 
 /**
@@ -68,6 +70,7 @@ export function transformCommentRow(row: {
   readonly guestName: string | null
   readonly guestEmail: string | null
   readonly status: string
+  readonly postedByApp: boolean
 }): {
   readonly id: string
   readonly tableId: string
@@ -81,6 +84,7 @@ export function transformCommentRow(row: {
   readonly guestName: string | null
   readonly guestEmail: string | null
   readonly status: CommentModerationStatus
+  readonly postedByApp: boolean
 } {
   return {
     id: row.id,
@@ -95,6 +99,7 @@ export function transformCommentRow(row: {
     guestName: row.guestName,
     guestEmail: row.guestEmail,
     status: row.status as CommentModerationStatus,
+    postedByApp: row.postedByApp,
   }
 }
 
@@ -122,5 +127,6 @@ export const buildCommentSelectFields = () => {
     guestName: recordComments.guestName,
     guestEmail: recordComments.guestEmail,
     status: recordComments.status,
+    postedByApp: recordComments.postedByApp,
   }
 }

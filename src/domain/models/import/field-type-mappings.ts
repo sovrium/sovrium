@@ -112,7 +112,7 @@ const AIRTABLE: readonly FieldTypeMapping[] = [
   {
     source: 'richText',
     sovrium: 'rich-text',
-    loss: 'Airtable rich text is Markdown; it is converted to the HTML subset a rich-text field keeps',
+    loss: 'Rich text is read as Markdown and converted to the HTML subset a rich-text field keeps',
   },
   { source: 'email', sovrium: 'email' },
   { source: 'url', sovrium: 'url' },
@@ -132,7 +132,7 @@ const AIRTABLE: readonly FieldTypeMapping[] = [
   {
     source: 'rollup',
     sovrium: 'rollup',
-    loss: "Airtable does not expose a rollup's formula; the aggregation is read from its options when stated, otherwise the field keeps its last values",
+    loss: "Airtable's API does not return a rollup's formula; the aggregation is read from its options when stated, otherwise the field keeps its last values",
   },
   { source: 'count', sovrium: 'count' },
   {

@@ -8,6 +8,13 @@
 import { Cause, Duration, Effect } from 'effect'
 import { describeWriteListenerUnavailable } from '@/domain/models/process-env/database/database-connection-plan'
 import { logWarning } from '@/infrastructure/logging/logger'
+import {
+  rememberSent,
+  verdictOf,
+  verdictWithin,
+  type ListenerRun,
+  type PostgresForeignWritesHandles,
+} from './foreign-writes-postgres-state'
 import { bumpNoticedTables, bumpWholeDatabase } from './write-generations'
 import {
   readNotificationKey,
@@ -15,12 +22,7 @@ import {
   WriteNoticeError,
   WRITES_CHANNEL,
 } from './write-notice'
-import type {
-  ForeignWritesShape,
-  ForeignWritesVerdict,
-} from '@/application/ports/services/foreign-writes'
-import type { NotificationKey } from '@/infrastructure/database/notification-signature'
-import type { SQL } from 'bun'
+import type { ForeignWritesShape } from '@/application/ports/services/foreign-writes'
 import type { Scope } from 'effect'
 
 /**
@@ -40,15 +42,23 @@ import type { Scope } from 'effect'
  * database every {@link HEARTBEAT_EVERY_MS} (`server-presence.ts`) is also this
  * listener's heartbeat: it is heard on the listener's own connection, and its
  * return is told here. The listener is **confirmed** while a heartbeat SENT
- * within the last {@link CONFIRMED_WITHIN_MS} has come back: PostgreSQL delivers
+ * within the last `CONFIRMED_WITHIN_MS` (750 ms) has come back: PostgreSQL delivers
  * notices in commit order, so every notice committed before that send has been
  * heard, and a listener that stopped hearing is known within a second, whatever
  * the failure. The window is read on two clocks, the monotonic one and the
  * wall clock, and either one past it is enough: the monotonic clock stops while
  * the machine sleeps, the wall clock does not. While it is not confirmed,
- * nothing kept may be served or stored (`unknown`). When it hears again (the
- * first heartbeat after a gap, or after `onlisten` ran again), every table
- * moves once, before it is confirmed: the notices lost meanwhile are covered.
+ * nothing kept may be served or stored (`unknown`).
+ *
+ * Every table moves once, before the listener is confirmed again, only when a
+ * notice may have been lost: a heartbeat number that never came back while a
+ * later one did, a reconnection `onlisten` reported, or the first proof after
+ * the subscription itself. A heartbeat that merely comes back late, in order,
+ * moves nothing: on one connection PostgreSQL delivers every notice in commit
+ * order, so it proves every notice committed before it was sent was heard,
+ * however late it arrives. It confirms the listener from its send, as any
+ * heartbeat does, and lateness alone only keeps the verdict `unknown` until a
+ * heartbeat sent within the window comes back (`catchUpWithin` waits for it).
  *
  * Neither the notices nor the heartbeat are data statements: the word goes on
  * the raw pool, through no drizzle logger, outside every request.
@@ -56,9 +66,6 @@ import type { Scope } from 'effect'
 
 /** How often a heartbeat is sent: with each word the server says. */
 export const HEARTBEAT_EVERY_MS = 250
-
-/** How recent the last heartbeat must be for the listener to count as hearing. */
-export const CONFIRMED_WITHIN_MS = 750
 
 /**
  * How long after a subscription failed the next one may be tried: a listener
@@ -69,56 +76,6 @@ export const RESUBSCRIBE_AFTER_MS = 30_000
 
 /** How long one heartbeat, or one subscription, may take before it counts as failed. */
 const STATEMENT_TIMEOUT = Duration.seconds(1)
-
-/** The handles the listener works through. Injected by the tests; production builds them. */
-export interface PostgresForeignWritesHandles {
-  /** Where the `LISTEN` connection is opened (its own connection, beside the pool). */
-  readonly listener: Pick<SQL, 'listen'>
-  /** Where the key is read: the primary's pool. */
-  readonly pool: SQL
-  /** The monotonic clock, in milliseconds. */
-  readonly now?: () => number
-  /** The wall clock, in milliseconds; `Date.now` by default. */
-  readonly wallNow?: () => number
-  /** How long after a failed subscription the next is tried; {@link RESUBSCRIBE_AFTER_MS} by default. */
-  readonly resubscribeAfterMs?: number
-  /** Where the operator's warning goes; the log by default. */
-  readonly warn?: (message: string) => void
-}
-
-/** When a heartbeat was sent, on both clocks. */
-interface SentAt {
-  readonly mono: number
-  readonly wall: number
-}
-
-/** How many sent heartbeats are remembered: far more than one window holds. */
-const SENT_REMEMBERED = 64
-
-/** What the listener knows, read by every check. */
-interface ListenerState {
-  key: NotificationKey | undefined
-  subscribed: boolean
-  /** `onlisten` ran again since the last heartbeat: notices may have been lost. */
-  relistened: boolean
-  /**
-   * When the latest heartbeat that came back had been SENT: every notice
-   * committed before that moment has been heard.
-   */
-  confirmedAt: SentAt | undefined
-  /** The number of the last heartbeat sent. */
-  sent: number
-  /** The number of the last heartbeat that came back. */
-  heard: number
-  /** When each recent heartbeat was sent, by number. */
-  sentAt: Map<number, SentAt>
-  /** When a subscription may be tried again after one failed, on the monotonic clock. */
-  retryAt: number
-  /** Whether the listener's failure to open was told: once, never per retry. */
-  warned: boolean
-  /** The unsigned notices dropped since the last warning, and when that warning was told. */
-  readonly dropped: { count: number; warnedAt: number | undefined }
-}
 
 /**
  * How often the warning about dropped notices is repeated at most: any role
@@ -152,59 +109,29 @@ const onNotice = (run: ListenerRun, raw: string): void => {
   else bumpNoticedTables(notice.tables)
 }
 
-/** Whether a heartbeat sent at `sent` still confirms the listener at `now`, on both clocks. */
-const isRecent = (sent: SentAt | undefined, now: SentAt): sent is SentAt =>
-  sent !== undefined &&
-  now.mono - sent.mono >= 0 &&
-  now.mono - sent.mono <= CONFIRMED_WITHIN_MS &&
-  now.wall - sent.wall >= 0 &&
-  now.wall - sent.wall <= CONFIRMED_WITHIN_MS
-
-/** Remember when heartbeat `number` was sent, forgetting the oldest past {@link SENT_REMEMBERED}. */
-const rememberSent = (state: ListenerState, number: number, at: SentAt): void => {
-  state.sentAt.set(number, at)
-  state.sentAt.delete(number - SENT_REMEMBERED)
-}
-
 /**
  * A heartbeat came back: the listener has heard every notice committed before
- * it was sent. After a gap, a reconnection, or a heartbeat that never came
- * back while a later one did (PostgreSQL delivers in commit order, so a missing
- * number is a lost notice, whether or not the driver said it reconnected),
- * every table moves first, then the listener counts as hearing again. Only a
- * number this process sent and still remembers counts, and only one sent after
- * the last one heard; anything else (an old one, anyone else's) proves nothing new.
+ * it was sent. After a reconnection, a heartbeat that never came back while a
+ * later one did (PostgreSQL delivers in commit order, so a missing number is a
+ * lost notice, whether or not the driver said it reconnected), or as the first
+ * proof since the subscription, every table moves first, then the listener
+ * counts as hearing again. One that is only late moves nothing. Only a number
+ * this process sent and still remembers counts, and only one sent after the
+ * last one heard; anything else (an old one, anyone else's) proves nothing new.
+ * Whoever waits for a proof is woken.
  */
-const onHeartbeat = (state: ListenerState, number: number, now: SentAt): void => {
+const onHeartbeat = (run: ListenerRun, number: number): void => {
+  const { state } = run
   const sent = state.sentAt.get(number)
   if (sent === undefined || number <= state.heard) return
   const skipped = number !== state.heard + 1
-  if (skipped || !isRecent(state.confirmedAt, now) || state.relistened) bumpWholeDatabase()
+  if (skipped || state.relistened || state.confirmedAt === undefined) bumpWholeDatabase()
   state.relistened = false
   state.heard = number
   state.confirmedAt = sent
-}
-
-/** Whether a kept answer may be trusted now. */
-const verdictOf = (state: ListenerState, now: SentAt): ForeignWritesVerdict =>
-  state.key !== undefined &&
-  state.subscribed &&
-  !state.relistened &&
-  isRecent(state.confirmedAt, now)
-    ? 'current'
-    : 'unknown'
-
-/** What the subscription and the heartbeat share. */
-interface ListenerRun {
-  readonly handles: PostgresForeignWritesHandles
-  readonly state: ListenerState
-  readonly now: () => number
-  /** Both clocks at once: when a heartbeat is sent, heard, or a verdict asked. */
-  readonly clocks: () => SentAt
-  readonly resubscribeAfterMs: number
-  readonly warn: (message: string) => void
-  /** How to remove the registrations made so far, replaced as a whole. */
-  readonly unlisteners: { list: readonly (() => Promise<void>)[] }
+  const waiting = [...run.proofWaiters]
+  run.proofWaiters.clear()
+  waiting.forEach((wake) => wake())
 }
 
 /** Remove every registration made so far. Never fails. */
@@ -231,7 +158,9 @@ const subscribe = (run: ListenerRun): Effect.Effect<void> =>
     if (state.key === undefined) state.key = yield* readNotificationKey(handles.pool)
     const onListen = (): void => {
       state.relistened = true
+      if (state.liveOnListen === onListen) state.listens.writes += 1
     }
+    state.liveOnListen = onListen
     const listen = (name: string, handle: (payload: string) => void) =>
       Effect.tryPromise({
         try: () => handles.listener.listen(name, handle, onListen),
@@ -247,11 +176,15 @@ const subscribe = (run: ListenerRun): Effect.Effect<void> =>
     yield* listen(WRITES_CHANNEL, (raw) => onNotice(run, raw))
     // The first `onlisten` is the subscription itself, not a reconnection.
     state.relistened = false
+    // Listened on now, on the connection the heartbeat's channel is listened on too.
+    state.listens.writes = Math.max(state.listens.writes, state.listens.heartbeat)
     state.subscribed = true
   }).pipe(
     Effect.tapCause((cause) =>
       Effect.sync(() => {
         const { state } = run
+        // A subscription given up on counts nothing should it land later.
+        state.liveOnListen = undefined
         state.retryAt = run.now() + run.resubscribeAfterMs
         if (state.warned) return
         state.warned = true
@@ -301,11 +234,17 @@ export interface WordHeartbeat {
   readonly next: Effect.Effect<number | undefined>
   /** The word carrying `number` came back through the listener. */
   readonly returned: (number: number) => void
+  /**
+   * The channel the words ride was listened on, at its subscription or after a
+   * reconnection (its `onlisten`): the listener is trusted again only once the
+   * write notices' channel has been listened on as often.
+   */
+  readonly listened: () => void
 }
 
 /** A server's write listener: what it knows of other processes' writes, and its heartbeat. */
 export interface PostgresForeignWrites {
-  readonly writes: Pick<ForeignWritesShape, 'catchUp'>
+  readonly writes: Pick<ForeignWritesShape, 'catchUp' | 'catchUpWithin'>
   /** Carried by the word the server says (`server-presence.ts`). */
   readonly heartbeat: WordHeartbeat
 }
@@ -335,21 +274,30 @@ export const makePostgresForeignWrites = (
         retryAt: 0,
         warned: false,
         dropped: { count: 0, warnedAt: undefined },
+        listens: { writes: 0, heartbeat: 0 },
+        liveOnListen: undefined,
       },
       now,
       clocks: () => ({ mono: now(), wall: wallNow() }),
       resubscribeAfterMs: handles.resubscribeAfterMs ?? RESUBSCRIBE_AFTER_MS,
       warn: handles.warn ?? ((message) => logWarning(message)),
       unlisteners: { list: [] },
+      proofWaiters: new Set(),
     }
     // The subscription is removed when the scope closes, whichever way it ends.
     yield* Effect.addFinalizer(() => unlistenAll(run))
     yield* subscribe(run)
     return {
-      writes: { catchUp: Effect.sync(() => verdictOf(run.state, run.clocks())) },
+      writes: {
+        catchUp: Effect.sync(() => verdictOf(run.state, run.clocks())),
+        catchUpWithin: (within: Duration.Duration) => verdictWithin(run, within),
+      },
       heartbeat: {
         next: nextHeartbeat(run),
-        returned: (number: number) => onHeartbeat(run.state, number, run.clocks()),
+        returned: (number: number) => onHeartbeat(run, number),
+        listened: () => {
+          run.state.listens.heartbeat += 1
+        },
       },
     }
   }).pipe(Effect.withSpan('cache.foreign-writes-listener'))

@@ -54,6 +54,7 @@ import { generatedModuleHeader, renderFileImports } from '../lib/embedded-file-m
 import { RECORD_ID } from '../lib/internal-reference'
 import { posixRelative } from '../lib/posix-path'
 import { parseUserStorySections, type AcceptanceCriterionRow } from '../lib/user-story-criteria'
+import { PERSONA_STORY_ROOTS } from '../lib/user-story-personas'
 
 /**
  * The two modules this generator writes, root-parameterized.
@@ -83,13 +84,11 @@ const REL_ROOT = '../../..'
  *
  * `business-apps/` is deliberately absent: those stories describe Sovrium's own
  * apps — the website, the partner app — not the platform the binary ships, so
- * they are out of the coverage denominator and out of the manual.
+ * they are out of the coverage denominator and out of the manual. The persona
+ * folders come from the one shared list, so the coverage gate and this
+ * generator cannot disagree about which stories exist.
  */
-export const STORY_ROOTS: readonly string[] = [
-  'docs/user-stories/as-developer',
-  'docs/user-stories/as-end-user',
-  'docs/user-stories/as-business-admin',
-]
+export const STORY_ROOTS: readonly string[] = PERSONA_STORY_ROOTS
 
 /**
  * Which of {@link STORY_ROOTS} exist under `root` — the question that decides

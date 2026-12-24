@@ -15,18 +15,22 @@
  * link table: a row matches when ANY of its links does.
  *
  * - `equals` and `in` take linked-record ids and keep the rows linked to one.
- * - `notEquals` keeps the rows with no link to the id, rows with no link at all
- *   included.
+ * - `notEquals` and `notIn` keep the rows linked to none of the ids, rows with
+ *   no link at all included.
  * - A link the reader may not read (`toManyLinksRefusedTo`) is left out of her
  *   records whole, so an id condition reads it as empty: `equals` and `in`
- *   match nothing, `notEquals` matches every row. Matching through it would
- *   tell her which of her rows link to a record she may not see.
+ *   match nothing, `notEquals` and `notIn` match every row. Matching through it
+ *   would tell her which of her rows link to a record she may not see.
  * - `contains`, `startsWith` and `endsWith` take text and keep the rows linked
  *   to a record whose display field matches it, under the related-value rule
  *   every other door shares (`mayReadRelatedField`). A reader that rule does
  *   not admit matches nothing by name; so does any reader short of an admin on
  *   a related table with row-level rules, since matching through a row she may
  *   not read would tell her its name.
+ *
+ * That is the reading of a filter a READER sends or a page applies. A view's own
+ * filter and a row rule compare the links as stored, whoever reads: see
+ * `stored-links-filter-service.ts`.
  */
 
 import { isAdminEquivalent } from '@/domain/models/app/auth/roles/role'
@@ -45,8 +49,20 @@ import type { SessionInfo } from '@/domain/models/app/auth/session-info'
 /** The operator a rewritten condition carries; its `field` is the relationship. */
 export const LINKED_RECORDS_OPERATOR = 'matchesLinkedRecords'
 
-const ID_OPERATORS = ['equals', 'in', 'notEquals'] as const
+const ID_OPERATORS = ['equals', 'in', 'notEquals', 'notIn'] as const
 const TEXT_OPERATORS = ['contains', 'startsWith', 'endsWith'] as const
+
+/** The operators a condition on a many-to-many field is read through its links for. */
+export const LINKED_RECORDS_FILTER_OPERATORS: readonly string[] = [
+  ...ID_OPERATORS,
+  ...TEXT_OPERATORS,
+]
+
+/**
+ * Who a condition is read for: a reader, held to the links she may read, or
+ * `'system'` (an automation run nobody started), from whom no link is withheld.
+ */
+export type LinkConditionReader = RelatedReader | 'system'
 
 /** What a rewritten condition carries. */
 export type LinkedRecordsValue =
@@ -58,6 +74,12 @@ export type LinkedRecordsValue =
       readonly linkTable: string
       /** The linked-record ids compared, as text. */
       readonly ids: readonly string[]
+      /**
+       * The links are compared as stored, whoever reads (a view's own filter, a
+       * row rule): no id is left out for the reader, and `notIn` keeps no row
+       * with no link at all.
+       */
+      readonly stored?: true
     }
   | {
       readonly operator: (typeof TEXT_OPERATORS)[number]
@@ -119,11 +141,21 @@ const idsOf = (value: unknown): readonly string[] | undefined => {
     : undefined
 }
 
+/** Whether `reader` may match the records of `related` by their display field. */
+const readsByName = (
+  app: App,
+  reader: RelatedReader,
+  related: Table,
+  displayField: string
+): boolean =>
+  (isAdminEquivalent(reader.role, app) || related.rowLevelPermissions === undefined) &&
+  mayReadRelatedField(app, reader, related.name, displayField)
+
 /** A text condition rewritten against the linked records' display field. */
 const textLeaf = (
   leaf: { readonly field: unknown; readonly operator: (typeof TEXT_OPERATORS)[number] },
   value: unknown,
-  context: { readonly app: App; readonly reader: RelatedReader; readonly table: Table },
+  context: { readonly app: App; readonly reader: LinkConditionReader; readonly table: Table },
   related: Table
 ): Readonly<Record<string, unknown>> | undefined => {
   const { app, reader, table } = context
@@ -134,8 +166,7 @@ const textLeaf = (
     }
   )?.displayField
   if (displayField === undefined) return undefined
-  const rowsOpen = isAdminEquivalent(reader.role, app) || related.rowLevelPermissions === undefined
-  const readable = rowsOpen && mayReadRelatedField(app, reader, related.name, displayField)
+  const readable = reader === 'system' || readsByName(app, reader, related, displayField)
   const ends = endsOf(table, String(leaf.field), related)
   const rewritten = {
     operator: leaf.operator,
@@ -150,7 +181,7 @@ const textLeaf = (
 /** One condition rewritten through the links, or `undefined` to keep it. */
 const rewriteLeaf = (
   leaf: Readonly<Record<string, unknown>>,
-  context: { readonly app: App; readonly reader: RelatedReader; readonly table: Table }
+  context: { readonly app: App; readonly reader: LinkConditionReader; readonly table: Table }
 ): Readonly<Record<string, unknown>> | undefined => {
   const { field, operator, value } = leaf
   const related = manyToManyTargetOf(
@@ -164,9 +195,9 @@ const rewriteLeaf = (
   const ids = idsOf(value)
   if (ids === undefined) return undefined
   const ends = endsOf(context.table, String(field), related)
-  const withheld = toManyLinksRefusedTo(context.app, context.table.name, context.reader).has(
-    String(field)
-  )
+  const { app, reader, table } = context
+  const withheld =
+    reader !== 'system' && toManyLinksRefusedTo(app, table.name, reader).has(String(field))
   const compared = withheld ? [] : ids
   return { field, operator: LINKED_RECORDS_OPERATOR, value: { operator, ...ends, ids: compared } }
 }
@@ -178,7 +209,7 @@ const rewriteLeaf = (
  */
 export function withLinkedRecordsConditions<T>(
   filter: T,
-  context: { readonly app: App; readonly tableName: string; readonly reader: RelatedReader }
+  context: { readonly app: App; readonly tableName: string; readonly reader: LinkConditionReader }
 ): T {
   const { app, tableName, reader } = context
   const table = app.tables?.find((candidate) => candidate.name === tableName)
@@ -203,13 +234,17 @@ const leavesOf = (node: unknown): readonly Readonly<Record<string, unknown>>[] =
   return 'operator' in record ? [record] : Object.values(record).flatMap(leavesOf)
 }
 
-/** The value of a rewritten id condition, or `undefined` for any other node. */
+/**
+ * The value of a rewritten id condition its reader's verdict narrows, or
+ * `undefined` for any other node: a condition on the links as stored is the
+ * same for every reader, so it is left whole.
+ */
 const linkedIdsValueOf = (
   leaf: Readonly<Record<string, unknown>>
 ): Extract<LinkedRecordsValue, { readonly ids: readonly string[] }> | undefined => {
   if (leaf['operator'] !== LINKED_RECORDS_OPERATOR) return undefined
   const { value } = leaf
-  return isLinkedRecordsValue(value) && 'ids' in value ? value : undefined
+  return isLinkedRecordsValue(value) && 'ids' in value && value.stored !== true ? value : undefined
 }
 
 /**
@@ -234,11 +269,35 @@ export const linkedIdsByRelatedTable = (
 }
 
 /**
+ * `filter` with the ids each rewritten id condition compares replaced by what
+ * `compared` answers for it. Every other node, and a condition on the links as
+ * stored, is returned as it came.
+ */
+export function withComparedLinkedIds<T>(
+  filter: T,
+  compared: (
+    value: Extract<LinkedRecordsValue, { readonly ids: readonly string[] }>
+  ) => readonly string[]
+): T {
+  const replace = (node: unknown): unknown => {
+    if (Array.isArray(node)) return node.map(replace)
+    if (typeof node !== 'object' || node === null) return node
+    const record = node as Readonly<Record<string, unknown>>
+    if (!('operator' in record)) {
+      return Object.fromEntries(Object.entries(record).map(([key, child]) => [key, replace(child)]))
+    }
+    const value = linkedIdsValueOf(record)
+    return value === undefined ? node : { ...record, value: { ...value, ids: compared(value) } }
+  }
+  return replace(filter) as T
+}
+
+/**
  * `filter` with each rewritten id condition comparing only the linked records
  * its reader may read: `readable` maps a related table to the ids she may read
  * there, or to `undefined` when that table hides none from her. An id she may
  * not read is compared as an id no record holds, so `equals` and `in` match no
- * row through it and `notEquals` leaves out no row for it. A related table
+ * row through it and `notEquals` and `notIn` leave out no row for it. A related table
  * `readable` does not name is judged as hiding every id. Every other node is
  * returned as it came.
  */
@@ -246,22 +305,10 @@ export function withReadableLinkedIds<T>(
   filter: T,
   readable: ReadonlyMap<string, ReadonlySet<string> | undefined>
 ): T {
-  const narrow = (node: unknown): unknown => {
-    if (Array.isArray(node)) return node.map(narrow)
-    if (typeof node !== 'object' || node === null) return node
-    const record = node as Readonly<Record<string, unknown>>
-    if (!('operator' in record)) {
-      return Object.fromEntries(Object.entries(record).map(([key, child]) => [key, narrow(child)]))
-    }
-    const value = linkedIdsValueOf(record)
-    if (value === undefined) return node
-    const verdict = readable.has(value.relatedTable)
-      ? readable.get(value.relatedTable)
-      : new Set<string>()
-    if (verdict === undefined) return node
-    return { ...record, value: { ...value, ids: value.ids.filter((id) => verdict.has(id)) } }
-  }
-  return narrow(filter) as T
+  return withComparedLinkedIds(filter, ({ relatedTable, ids }) => {
+    const verdict = readable.has(relatedTable) ? readable.get(relatedTable) : new Set<string>()
+    return verdict === undefined ? ids : ids.filter((id) => verdict.has(id))
+  })
 }
 
 /** A page filter's operator under the records API's name, for the operators it reads through links. */

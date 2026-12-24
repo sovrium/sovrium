@@ -31,6 +31,7 @@ import { storageErrorBody, notFound } from '@/presentation/api/runtime/auth-help
 import { getSessionContext } from '@/presentation/api/runtime/context-helpers'
 import { requestEnv } from '@/presentation/api/runtime/request-env'
 import { resolveRequestBaseUrl } from '@/presentation/api/runtime/request-origin'
+import { readRequestQuery } from '@/presentation/api/runtime/request-query'
 import {
   answerFailures,
   respondWith,
@@ -96,7 +97,7 @@ const uploaderOf = (query: Readonly<Record<string, string>>): string | undefined
  * expired.
  */
 function verifySignedUpload(c: Context, bucketName: string): SignedUploadParams | Response {
-  const query = c.req.query()
+  const query = readRequestQuery(c)
   const { path, token } = query
   const operation = query['op'] === 'upload' ? 'upload' : 'download'
   const expires = Number(query['expires'])

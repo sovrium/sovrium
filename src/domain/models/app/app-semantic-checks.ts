@@ -15,18 +15,23 @@ import { validateReadModels } from './app-read-model-validation'
 import { validateAssetReferences } from './asset-reference-validation'
 import { validateApprovalRecordLocks } from './automations/actions/approval/approval-record-lock-validation'
 import { validateApprovalTimeouts } from './automations/actions/approval/approval-timeout-validation'
+import { validateComputerNotifySteps } from './automations/actions/computer/computer-notify-validation'
+import { validateComputerPlaceTemplates } from './automations/actions/computer/computer-trigger-path-validation'
 import { validateDelayLimits } from './automations/actions/delay/delay-limits-validation'
 import { validateRecordAggregates } from './automations/actions/record/aggregate-validation'
 import { validateSshCommandSteps } from './automations/actions/ssh/ssh-command-validation'
 import { validateTransferSteps } from './automations/actions/transfer/transfer-trigger-path-validation'
 import { validateRecordEventLoops } from './automations/record-loop-validation'
+import { collectTemplateCycleRefusals } from './automations/template-cycle-validation'
 import { entriesOfType } from './automations/trigger-entries-service'
 import { validatePreviewOptionPaths } from './design/preview-option-validation'
 import { validateDocumentOutputBuckets } from './document-output-validation'
 import { validateFormAccessGates } from './forms/form-access-gate-validation'
 import { validateFormQuizzes } from './forms/form-quiz-validation'
 import { validateGrantActions } from './grant-action-validation'
+import { collectRenamedEngineKeyRefusals } from './languages/engine-key-prefix-validation'
 import { validateFormMessageOverrides } from './languages/form-message-override-validation'
+import { collectLinkDestinationOriginRefusals } from './links/link-destination-origin-validation'
 import { validateComponentFieldReferences } from './pages/components/component-field-references'
 import { validateComponentSemantics } from './pages/components/component-types/component-semantic-validation'
 import { validateComponentXorRules } from './pages/components/component-types/component-xor-rules'
@@ -45,16 +50,22 @@ import { validateRelativeDateFilters } from './pages/components/relative-date-fi
 import { validateDataSourcePollIntervals } from './pages/data-source-refresh-validation'
 import { validateDataSourceViewReferences } from './pages/data-source-view-validation'
 import { validateGraphTablesSources } from './pages/graph-tables-source-validation'
+import { collectMarkupPlacementRefusals } from './pages/markup-placement-validation'
 import { validatePageAiActions } from './pages/page-ai-action-validation'
 import { validatePageCalendarFeeds } from './pages/page-calendar-feed-validation'
 import { validatePageEmailExports } from './pages/page-email-export-validation'
 import { validatePagePrints } from './pages/page-print-validation'
 import { sharedComponentPrintViolations } from './pages/read-state-gate-validation'
+import { validateRecordSearchBoxes } from './pages/search-records-validation'
 import { validateTableNameReferences } from './pages/table-name-references'
 import { validateDataVisibilityGates } from './pages/visibility-data-validation'
+import { collectWriteOnlyControlRefusals } from './pages/write-only-control-condition-validation'
 import { validateComputedFieldForeignKeys } from './tables/computed-field-foreign-key-validation'
+import { collectEngineNameRefusals } from './tables/engine-relation-name-validation'
 import { validateOutsideTableRoads } from './tables/source-road-validation'
 import { validateOutsideTableSources } from './tables/source-validation'
+import { collectUniqueIndexNameRefusals } from './tables/unique-index-name-validation'
+import { collectViewRelativeDateRefusals } from './tables/views/view-relative-date-validation'
 import type { App } from './app'
 
 /**
@@ -111,6 +122,8 @@ export const APP_SEMANTIC_CHECKS: readonly AppSemanticCheck[] = [
   { id: 'dataSourceViewReferences', run: (_, raw) => validateDataSourceViewReferences(raw) },
   { id: 'dataSourcePollIntervals', run: (_, raw) => validateDataSourcePollIntervals(raw) },
   { id: 'graphTablesSources', run: (_, raw) => validateGraphTablesSources(raw) },
+  // A records search box names the tables it searches, each declared and indexed.
+  { id: 'recordSearchBoxes', run: (_, raw) => validateRecordSearchBoxes(raw) },
   { id: 'componentFieldReferences', run: (_, raw) => validateComponentFieldReferences(raw) },
   // A `visibility.data` gate's table and filter fields (`visibility-data-validation.ts`).
   { id: 'dataVisibilityGates', run: (_, raw) => validateDataVisibilityGates(raw) },
@@ -152,6 +165,10 @@ export const APP_SEMANTIC_CHECKS: readonly AppSemanticCheck[] = [
   { id: 'transferSteps', run: (_, raw) => validateTransferSteps(raw) },
   // An ssh step's connection, and the secrets and public data it may not pass (`ssh-command-validation.ts`).
   { id: 'sshCommandSteps', run: (_, raw) => validateSshCommandSteps(raw) },
+  // A notification title written longer than it may be shown (`computer-notify-validation.ts`).
+  { id: 'computerNotifySteps', run: (_, raw) => validateComputerNotifySteps(raw) },
+  // A computer step's places under a public trigger (`computer-trigger-path-validation.ts`).
+  { id: 'computerPlaceTemplates', run: (_, raw) => validateComputerPlaceTemplates(raw) },
   // Over-long delays (`delay-limits-validation.ts`).
   { id: 'delayLimits', run: (_, raw) => validateDelayLimits(raw) },
   // A figure over a missing or non-number field.
@@ -209,6 +226,22 @@ export const APP_SEMANTIC_CHECKS: readonly AppSemanticCheck[] = [
   { id: 'readModels', run: (decoded) => validateReadModels(decoded) },
   // A component bound to a read model: its name, params, columns, and nothing that writes.
   { id: 'readModelBindings', run: (decoded) => validateReadModelBindings(decoded) },
+  // A unique rule's index name another rule or one of the engine's own indexes holds.
+  { id: 'uniqueIndexNames', run: (_, raw) => collectUniqueIndexNameRefusals(raw) },
+  // A table, link table or view stored under a name the engine keeps, on every engine.
+  { id: 'engineRelationNames', run: (_, raw) => collectEngineNameRefusals(raw) },
+  // A control's `visibleWhen` / `disabledWhen` on a write-only field's own value.
+  { id: 'writeOnlyControlConditions', run: (_, raw) => collectWriteOnlyControlRefusals(raw) },
+  // Action templates reaching each other through `$ref`.
+  { id: 'templateCycles', run: (_, raw) => collectTemplateCycleRefusals(raw) },
+  // A filled value placed in author HTML where it is read as code or a name.
+  { id: 'markupPlacements', run: (_, raw) => collectMarkupPlacementRefusals(raw) },
+  // A short-link destination written as a path that a browser sends to another site.
+  { id: 'linkDestinationOrigins', run: (_, raw) => collectLinkDestinationOriginRefusals(raw) },
+  // A view, count, rollup or lookup filter value that looks like a relative date and is not one.
+  { id: 'viewRelativeDates', run: (_, raw) => collectViewRelativeDateRefusals(raw) },
+  // An engine interface text override under a key's former name, which is no longer read.
+  { id: 'renamedEngineKeys', run: (_, raw) => collectRenamedEngineKeyRefusals(raw) },
 ]
 
 /** Every message the registry refuses a config with, in registry order. Pure. */

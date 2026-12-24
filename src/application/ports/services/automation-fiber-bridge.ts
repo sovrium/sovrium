@@ -21,12 +21,48 @@
 
 import { Context, type Effect } from 'effect'
 
+/**
+ * What a unit of work the server finishes after its answer is, from a closed
+ * list: its statements are counted by kind (`background.work.*`), and a kind is
+ * never free text, so the series stay bounded.
+ */
+export const BACKGROUND_WORK_KINDS = [
+  'record-event',
+  'comment-event',
+  'signature-event',
+  'form',
+  'form-opening',
+  'config-applied',
+  'inbound-email',
+  'webhook',
+  'function-endpoint',
+  'telemetry-ingest',
+  'approval',
+  'mail',
+  'ai-compute',
+  'webhook-delivery',
+  'link-preview',
+  'auth-task',
+  'cron-tick',
+] as const
+
+/** One kind of {@link BACKGROUND_WORK_KINDS}. */
+export type BackgroundWorkKind = (typeof BACKGROUND_WORK_KINDS)[number]
+
 export class AutomationFiberBridge extends Context.Service<
   AutomationFiberBridge,
   {
     readonly promiseRunner: <R>(
       services: Context.Context<R>
     ) => <A, E>(program: Effect.Effect<A, E, R>) => Promise<A>
-    readonly trackBackground: <A, E, R>(program: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
+    /**
+     * `awaited`: the request that starts it waits for it within its answer
+     * budget, so what it counts before the answer is in the request's count.
+     */
+    readonly trackBackground: <A, E, R>(
+      kind: BackgroundWorkKind,
+      program: Effect.Effect<A, E, R>,
+      awaited?: 'awaited-by-request'
+    ) => Effect.Effect<A, E, R>
   }
 >()('AutomationFiberBridge') {}

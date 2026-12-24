@@ -34,7 +34,6 @@ import {
   isFieldVisible,
 } from '@/domain/models/app/forms/form-field-helpers'
 import { findWithheldChoice } from '@/domain/models/app/forms/form-option-subset-service'
-import { foldRepeatRows } from '@/domain/models/app/forms/form-repeat-service'
 import {
   recomputeCalculations,
   refuseAnswerShapes,
@@ -43,7 +42,7 @@ import {
 } from './submit-form-answer-checks'
 import { FormClosedError, FormFieldRequiredError, FormNotYetOpenError } from './submit-form-errors'
 import {
-  applyFieldDefaults,
+  answersWithDefaults,
   hiddenGroupFieldSet,
   stripHiddenFields,
   stripHiddenGroupFields,
@@ -347,7 +346,7 @@ export const processSubmissionBody = (
     const defaulted = withRichTextAnswersRead(
       app,
       form,
-      applyFieldDefaults(foldRepeatRows(form, body), form, { ...shaping, clocks })
+      answersWithDefaults(app, form, body, { ...shaping, clocks, env: yield* ProcessEnv })
     )
     // An Other choice's typed text is its question's answer from here on.
     const withDefaults = yield* readOtherChoices(reader, form, defaulted)

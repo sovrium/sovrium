@@ -45,7 +45,7 @@ import { bookingAnswerOf } from '@/domain/models/app/forms/form-booking-answer-s
 import { bookingSequence } from '@/domain/models/app/forms/form-booking-words-service'
 import { hashAccessToken, issueAccessToken } from '@/infrastructure/forms/access-token'
 import { isEmailConfigured } from '@/infrastructure/process/env'
-import { isOwnOrigin } from '@/presentation/api/middleware/cross-site-request-guard'
+import { isAppOwnOrigin } from '@/presentation/api/middleware/cross-site-request-guard'
 import { shapedJson } from '@/presentation/api/runtime/run-effect'
 import { validateRequest } from '@/presentation/api/runtime/validate-request'
 import { bookingFormOf, bookingNow, pastBookingCeiling } from './booking-gate'
@@ -94,7 +94,7 @@ const isForeignChange = (c: Context): boolean => {
   if (site === 'cross-site' || site === 'same-site') return true
   const origin = c.req.header('origin')
   if (origin === undefined) return false
-  return origin === 'null' ? site !== 'same-origin' : !isOwnOrigin(c, origin)
+  return origin === 'null' ? site !== 'same-origin' : !isAppOwnOrigin(c, origin)
 }
 
 /**

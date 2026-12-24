@@ -22,6 +22,7 @@
  *
  * The period TITLE is not here: it is a date, and FullCalendar formats it
  * through `Intl` once it is handed the page locale (`calendar-view.tsx`).
+ * A day named in a caption (`moreEvents`) arrives formatted the same way.
  */
 
 import { resolveForLanguage } from '@/domain/models/app/languages/locale-lookup-service'
@@ -35,6 +36,10 @@ export interface CalendarCaptions {
   readonly previousPeriod: string
   readonly nextPeriod: string
   readonly viewGroup: string
+  /** The name of a day's "+N more": the count it shows and the full day it opens. */
+  readonly moreEvents: (count: number, day: string) => string
+  /** The quiet line of a day's list while it reads a further page. */
+  readonly loadingMore: string
 }
 
 const EN_CAPTIONS: CalendarCaptions = {
@@ -44,6 +49,8 @@ const EN_CAPTIONS: CalendarCaptions = {
   previousPeriod: 'Previous period',
   nextPeriod: 'Next period',
   viewGroup: 'Calendar view',
+  moreEvents: (count, day) => `${count} more event${count === 1 ? '' : 's'} on ${day}`,
+  loadingMore: 'Loading more events',
 }
 
 const CALENDAR_CAPTIONS: Readonly<Record<string, CalendarCaptions>> = {
@@ -55,6 +62,8 @@ const CALENDAR_CAPTIONS: Readonly<Record<string, CalendarCaptions>> = {
     previousPeriod: 'Période précédente',
     nextPeriod: 'Période suivante',
     viewGroup: 'Vue du calendrier',
+    moreEvents: (count, day) => `${count} événement${count === 1 ? '' : 's'} en plus le ${day}`,
+    loadingMore: 'Chargement d’autres événements',
   },
 }
 

@@ -7,6 +7,7 @@
 
 import { isRecord, type Raw } from '@/domain/kernel/config-parsing/plain-object'
 import { isGuestSession } from '@/domain/models/app/auth/guest-session'
+import { filterBarKeysOf } from '@/domain/models/app/pages/components/component-types/data/filter-bar-view-state-key-service'
 import { collectDataTableComponents } from '@/domain/models/app/pages/components/component-types/data/table/table-components-service'
 import {
   stampedGridKeyOf,
@@ -58,7 +59,7 @@ export interface KeptGridState {
 }
 
 /** Who the page is drawn for, and through which reader. */
-interface KeptViewStateContext {
+export interface KeptViewStateContext {
   readonly app: App
   readonly session: SessionInfo | undefined
   readonly db: DataSourceDb
@@ -106,7 +107,7 @@ function frameOf(grid: Raw, ctx: KeptViewStateContext): GridArrangementFrame {
 }
 
 /** Whether `ctx` draws the page for a signed-in reader of the app itself. */
-const drawsForReader = (
+export const drawsForReader = (
   ctx: KeptViewStateContext
 ): ctx is KeptViewStateContext & {
   readonly session: SessionInfo
@@ -123,16 +124,16 @@ const keyedGridsOf = (page: Page): readonly { readonly grid: Raw; readonly key: 
   })
 
 /**
- * The keys {@link withKeptViewStates} may read for `page` drawn as `ctx`
- * says: none when it reads nothing (no reader of arrangements, no signed-in
- * reader of the app, no keyed grid). Read off the page before its passes run,
- * so a superset of the keys the pass asks: a grid a later pass removes only
- * names an arrangement of hers that is then not drawn.
+ * The keys {@link withKeptViewStates} and the filter bars' pass may read for
+ * `page` drawn as `ctx` says: none when it reads nothing (no reader of
+ * arrangements, no signed-in reader of the app, no keyed grid or bar). Read off
+ * the page before its passes run, so a superset of the keys the passes ask: a
+ * component a later pass removes only names a state of hers that is then not drawn.
  */
 export const keptViewStateKeysOf = (page: Page, ctx: KeptViewStateContext): readonly string[] =>
   ctx.db.readViewStates === undefined || !drawsForReader(ctx)
     ? []
-    : [...new Set(keyedGridsOf(page).map(({ key }) => key))]
+    : [...new Set([...keyedGridsOf(page).map(({ key }) => key), ...filterBarKeysOf(page).values()])]
 
 /** A reader's kept arrangements, as one read before the render fetched them. */
 interface KeptAlready {

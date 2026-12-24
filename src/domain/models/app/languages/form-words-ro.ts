@@ -23,6 +23,7 @@ export const FORM_WORDS_RO: Readonly<Record<string, string>> = {
   'form.invalidUrlNamed': 'Câmpul {label} trebuie să conțină un URL valid',
   'form.takenNamed': 'Valoarea din {label} este deja folosită',
   'form.requiredLegend': 'Câmpurile marcate cu * sunt obligatorii',
+  'form.optional': 'Opțional',
   'form.npsMinLabel': 'Deloc probabil',
   'form.npsMaxLabel': 'Extrem de probabil',
   'form.moveUp': 'Mutați {label} în sus',
@@ -52,6 +53,7 @@ export const FORM_WORDS_RO: Readonly<Record<string, string>> = {
   'form.belowMinNamed': 'Câmpul {label} trebuie să fie cel puțin {min}',
   'form.aboveMaxNamed': 'Câmpul {label} trebuie să fie cel mult {max}',
   'form.tooLongNamed': 'Numărul maxim de caractere pentru {label}: {max}',
+  'form.tooShortNamed': 'Numărul minim de caractere pentru {label}: {min}',
   'form.invalidNumberNamed': 'Câmpul {label} trebuie să conțină un număr',
   'form.wholeNumberNamed': 'Câmpul {label} trebuie să conțină un număr întreg',
   'form.invalidPhoneNamed': 'Câmpul {label} trebuie să conțină un număr de telefon valid',
@@ -263,6 +265,8 @@ export const FORM_WORDS_RO: Readonly<Record<string, string>> = {
   'forms.limitReached': 'Acest formular a atins numărul maxim de răspunsuri',
   'forms.closed': 'Acest formular nu mai acceptă răspunsuri',
   'forms.rateLimited': 'Prea multe trimiteri. Încercați din nou în câteva momente.',
+  'forms.busy':
+    'Aplicația este ocupată acum. Încercați din nou în curând (secunde de așteptat: {seconds}).',
   'forms.rejected': 'Această trimitere a fost refuzată',
   'form.rankingUnset':
     'Ordonați aceste elemente după preferință sau bifați Păstrați această ordine.',

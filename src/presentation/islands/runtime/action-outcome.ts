@@ -103,11 +103,11 @@ export function requestOverlayClose(control: Element): void {
  */
 export function toastShownAhead(
   awaited: boolean,
-  slot: { readonly toast?: { readonly message?: string; readonly variant?: string } } | undefined
+  slot: { readonly toast?: CarriedToast | Partial<CarriedToast> } | undefined
 ): CarriedToast | undefined {
   const toast = slot?.toast
   if (awaited || toast?.message === undefined || toast.message === '') return undefined
-  return { message: toast.message, variant: toast.variant }
+  return { message: toast.message, title: toast.title, variant: toast.variant }
 }
 
 /** The last toast on the page, whichever renderer drew it. */
@@ -127,12 +127,17 @@ function showSuccessToastFor(toast: (() => void) | undefined, address: string | 
   const before = lastToast()
   toast()
   const shown = lastToast()
-  if (shown === undefined || shown === before) return
+  if (shown !== undefined && shown !== before) carryShownToast(shown)
+}
+
+/** Keep a toast drawn on this page, read off its nodes, for the next one. */
+function carryShownToast(shown: Element): void {
   const message = shown.querySelector('[data-toast-message]')?.textContent ?? ''
   if (message === '') return
   const duration = Number(shown.getAttribute('data-duration'))
   carryToast({
     message,
+    title: shown.querySelector('[data-slot="toast-title"]')?.textContent ?? undefined,
     variant: shown.getAttribute('data-variant') ?? undefined,
     duration: duration > 0 ? duration : undefined,
   })

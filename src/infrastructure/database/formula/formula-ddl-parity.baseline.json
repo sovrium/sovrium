@@ -114,7 +114,7 @@
         "timeZone": "Europe/London"
       }
     ],
-    "sources": ["src/templates/baserow/config/tables/movements.yaml"],
+    "sources": ["src/templates/baserow-alternative/config/tables/movements.yaml"],
     "postgres": {
       "expression": "'#' || CAST(ref AS TEXT) || ' · ' || kind || ' ' || CAST(quantity AS TEXT)",
       "column": "summary TEXT GENERATED ALWAYS AS ('#' || CAST(ref AS TEXT) || ' · ' || kind || ' ' || CAST(quantity AS TEXT)) STORED"
@@ -307,7 +307,7 @@
         "type": "email"
       }
     ],
-    "sources": ["src/templates/notion/config/tables/tasks.yaml"],
+    "sources": ["src/templates/notion-alternative/config/tables/tasks.yaml"],
     "postgres": {
       "expression": "'LRK-' || LPAD(CAST(ref AS TEXT), 3, '0')",
       "column": "task_id TEXT GENERATED ALWAYS AS ('LRK-' || LPAD(CAST(ref AS TEXT), 3, '0')) STORED"
@@ -388,6 +388,19 @@
     }
   },
   {
+    "formula": "(quota_bytes / 4)",
+    "sources": [
+      "specs/cli/migrate-command.spec.ts",
+      "specs/migrations/schema-evolution/field-type-changes-over-populated-rows.spec.ts"
+    ],
+    "postgres": {
+      "expression": "(quota_bytes / 4)"
+    },
+    "sqlite": {
+      "expression": "(quota_bytes / 4)"
+    }
+  },
+  {
     "formula": "(score1 + score2 + score3) / 3",
     "sources": ["specs/tables/field-types/advanced/formula/math.spec.ts"],
     "postgres": {
@@ -395,6 +408,16 @@
     },
     "sqlite": {
       "expression": "(score1 + score2 + score3) / 3"
+    }
+  },
+  {
+    "formula": "(used_bytes * 100) / quota_bytes",
+    "sources": ["specs/migrations/schema-evolution/field-type-changes-over-populated-rows.spec.ts"],
+    "postgres": {
+      "expression": "(used_bytes * 100) / quota_bytes"
+    },
+    "sqlite": {
+      "expression": "(used_bytes * 100) / quota_bytes"
     }
   },
   {
@@ -760,7 +783,9 @@
         "type": "long-text"
       }
     ],
-    "sources": ["src/templates/microsoft-forms/config/tables/onboarding-check-responses.yaml"],
+    "sources": [
+      "src/templates/microsoft-forms-alternative/config/tables/onboarding-check-responses.yaml"
+    ],
     "postgres": {
       "expression": "CASE WHEN (CASE WHEN who_approves = 'Your manager' THEN 1 ELSE 0 END + CASE WHEN new_laptop = 'The equipment request form' THEN 1 ELSE 0 END + CASE WHEN old_laptop = 'Hand it back to operations' THEN 1 ELSE 0 END + CASE WHEN client_files = 'The company drive' THEN 1 ELSE 0 END) >= 3 THEN 'Passed' ELSE 'To go over' END",
       "column": "result TEXT GENERATED ALWAYS AS (CASE WHEN (CASE WHEN who_approves = 'Your manager' THEN 1 ELSE 0 END + CASE WHEN new_laptop = 'The equipment request form' THEN 1 ELSE 0 END + CASE WHEN old_laptop = 'Hand it back to operations' THEN 1 ELSE 0 END + CASE WHEN client_files = 'The company drive' THEN 1 ELSE 0 END) >= 3 THEN 'Passed' ELSE 'To go over' END) STORED"
@@ -836,7 +861,7 @@
         "type": "long-text"
       }
     ],
-    "sources": ["src/templates/google-sheets/config/tables/budgets.yaml"],
+    "sources": ["src/templates/google-sheets-alternative/config/tables/budgets.yaml"],
     "postgres": {
       "expression": "CASE WHEN COALESCE(spent, 0) > monthly_budget THEN 'Over budget' ELSE 'Within budget' END",
       "column": "state TEXT"
@@ -974,7 +999,7 @@
         "type": "long-text"
       }
     ],
-    "sources": ["src/templates/supabase/config/tables/notes.yaml"],
+    "sources": ["src/templates/supabase-alternative/config/tables/notes.yaml"],
     "postgres": {
       "expression": "CASE WHEN body IS NULL OR TRIM(body) = '' THEN 0 ELSE LENGTH(TRIM(body)) - LENGTH(REPLACE(TRIM(body), ' ', '')) + 1 END",
       "column": "word_count DECIMAL GENERATED ALWAYS AS (CASE WHEN body IS NULL OR TRIM(body) = '' THEN 0 ELSE LENGTH(TRIM(body)) - LENGTH(REPLACE(TRIM(body), ' ', '')) + 1 END) STORED"
@@ -1141,7 +1166,7 @@
         "type": "ai-generate"
       }
     ],
-    "sources": ["src/templates/zite/config/tables/equipment.yaml"],
+    "sources": ["src/templates/zite-alternative/config/tables/equipment.yaml"],
     "postgres": {
       "expression": "CASE WHEN condition IN ('In repair', 'Retired') THEN condition WHEN out_count > 0 THEN 'Checked out' ELSE 'Available' END",
       "column": "availability TEXT"
@@ -1237,7 +1262,7 @@
         "default": false
       }
     ],
-    "sources": ["src/templates/webflow/config/tables/case-studies.yaml"],
+    "sources": ["src/templates/webflow-alternative/config/tables/case-studies.yaml"],
     "postgres": {
       "expression": "CASE WHEN cover IS NULL THEN '' ELSE '/api/buckets/images/files/' || cover END",
       "column": "cover_url TEXT GENERATED ALWAYS AS (CASE WHEN cover IS NULL THEN '' ELSE '/api/buckets/images/files/' || cover END) STORED"
@@ -1390,7 +1415,7 @@
         "default": false
       }
     ],
-    "sources": ["src/templates/webflow/config/tables/posts.yaml"],
+    "sources": ["src/templates/webflow-alternative/config/tables/posts.yaml"],
     "postgres": {
       "expression": "CASE WHEN cover IS NULL THEN '' ELSE '/api/buckets/images/files/' || cover END",
       "column": "cover_url TEXT GENERATED ALWAYS AS (CASE WHEN cover IS NULL THEN '' ELSE '/api/buckets/images/files/' || cover END) STORED"
@@ -1577,7 +1602,7 @@
         "type": "updated-by"
       }
     ],
-    "sources": ["src/templates/baserow/config/tables/products.yaml"],
+    "sources": ["src/templates/baserow-alternative/config/tables/products.yaml"],
     "postgres": {
       "expression": "CASE WHEN \"on_hand\" < reorder_level THEN 'Reorder' ELSE 'In stock' END",
       "column": "stock_state TEXT"
@@ -1659,7 +1684,7 @@
         "default": false
       }
     ],
-    "sources": ["src/templates/webflow/config/tables/team.yaml"],
+    "sources": ["src/templates/webflow-alternative/config/tables/team.yaml"],
     "postgres": {
       "expression": "CASE WHEN photo IS NULL THEN '' ELSE '/api/buckets/images/files/' || photo END",
       "column": "photo_url TEXT GENERATED ALWAYS AS (CASE WHEN photo IS NULL THEN '' ELSE '/api/buckets/images/files/' || photo END) STORED"
@@ -1764,7 +1789,7 @@
         "default": false
       }
     ],
-    "sources": ["src/templates/webflow/config/tables/services.yaml"],
+    "sources": ["src/templates/webflow-alternative/config/tables/services.yaml"],
     "postgres": {
       "expression": "CASE WHEN \"price_from\" IS NULL THEN '' WHEN \"price_from\" < 1000 THEN '€' || CAST(CAST(\"price_from\" AS INTEGER) AS TEXT) ELSE '€' || CAST(CAST(\"price_from\" AS INTEGER) / 1000 AS TEXT) || ',' || SUBSTRING(CAST(1000 + CAST(\"price_from\" AS INTEGER) % 1000 AS TEXT) FROM 2 FOR 3) END",
       "column": "price_label TEXT GENERATED ALWAYS AS (CASE WHEN \"price_from\" IS NULL THEN '' WHEN \"price_from\" < 1000 THEN '€' || CAST(CAST(\"price_from\" AS INTEGER) AS TEXT) ELSE '€' || CAST(CAST(\"price_from\" AS INTEGER) / 1000 AS TEXT) || ',' || SUBSTRING(CAST(1000 + CAST(\"price_from\" AS INTEGER) % 1000 AS TEXT) FROM 2 FOR 3) END) STORED"
@@ -1859,7 +1884,7 @@
         "default": false
       }
     ],
-    "sources": ["src/templates/webflow/config/tables/services.yaml"],
+    "sources": ["src/templates/webflow-alternative/config/tables/services.yaml"],
     "postgres": {
       "expression": "CASE WHEN \"price_from\" IS NULL THEN '' WHEN \"price_from\" < 1000 THEN CAST(CAST(\"price_from\" AS INTEGER) AS TEXT) || ' €' ELSE CAST(CAST(\"price_from\" AS INTEGER) / 1000 AS TEXT) || ' ' || SUBSTRING(CAST(1000 + CAST(\"price_from\" AS INTEGER) % 1000 AS TEXT) FROM 2 FOR 3) || ' €' END",
       "column": "price_label_fr TEXT GENERATED ALWAYS AS (CASE WHEN \"price_from\" IS NULL THEN '' WHEN \"price_from\" < 1000 THEN CAST(CAST(\"price_from\" AS INTEGER) AS TEXT) || ' €' ELSE CAST(CAST(\"price_from\" AS INTEGER) / 1000 AS TEXT) || ' ' || SUBSTRING(CAST(1000 + CAST(\"price_from\" AS INTEGER) % 1000 AS TEXT) FROM 2 FOR 3) || ' €' END) STORED"
@@ -2012,7 +2037,7 @@
         "default": false
       }
     ],
-    "sources": ["src/templates/webflow/config/tables/posts.yaml"],
+    "sources": ["src/templates/webflow-alternative/config/tables/posts.yaml"],
     "postgres": {
       "expression": "CASE WHEN published_at IS NULL THEN '' ELSE CAST(SUBSTRING(CAST(published_at AS TEXT) FROM 9 FOR 2) AS INTEGER) || ' ' || CASE SUBSTRING(CAST(published_at AS TEXT) FROM 6 FOR 2) WHEN '01' THEN 'January' WHEN '02' THEN 'February' WHEN '03' THEN 'March' WHEN '04' THEN 'April' WHEN '05' THEN 'May' WHEN '06' THEN 'June' WHEN '07' THEN 'July' WHEN '08' THEN 'August' WHEN '09' THEN 'September' WHEN '10' THEN 'October' WHEN '11' THEN 'November' WHEN '12' THEN 'December' END || ' ' || SUBSTRING(CAST(published_at AS TEXT) FROM 1 FOR 4) END",
       "column": "date_label TEXT"
@@ -2165,7 +2190,7 @@
         "default": false
       }
     ],
-    "sources": ["src/templates/webflow/config/tables/posts.yaml"],
+    "sources": ["src/templates/webflow-alternative/config/tables/posts.yaml"],
     "postgres": {
       "expression": "CASE WHEN published_at IS NULL THEN '' ELSE CAST(SUBSTRING(CAST(published_at AS TEXT) FROM 9 FOR 2) AS INTEGER) || ' ' || CASE SUBSTRING(CAST(published_at AS TEXT) FROM 6 FOR 2) WHEN '01' THEN 'janvier' WHEN '02' THEN 'février' WHEN '03' THEN 'mars' WHEN '04' THEN 'avril' WHEN '05' THEN 'mai' WHEN '06' THEN 'juin' WHEN '07' THEN 'juillet' WHEN '08' THEN 'août' WHEN '09' THEN 'septembre' WHEN '10' THEN 'octobre' WHEN '11' THEN 'novembre' WHEN '12' THEN 'décembre' END || ' ' || SUBSTRING(CAST(published_at AS TEXT) FROM 1 FOR 4) END",
       "column": "date_label_fr TEXT"
@@ -2306,7 +2331,7 @@
         "type": "button"
       }
     ],
-    "sources": ["src/templates/google-forms/config/tables/workshops.yaml"],
+    "sources": ["src/templates/google-forms-alternative/config/tables/workshops.yaml"],
     "postgres": {
       "expression": "CASE WHEN seats - seats_taken < 0 THEN 0 ELSE seats - seats_taken END",
       "column": "seats_left DECIMAL"
@@ -2451,7 +2476,7 @@
         "type": "integer"
       }
     ],
-    "sources": ["src/templates/tally/config/tables/waitlist-responses.yaml"],
+    "sources": ["src/templates/tally-alternative/config/tables/waitlist-responses.yaml"],
     "postgres": {
       "expression": "CASE WHEN seats > 50 THEN 50 ELSE seats END + CASE team_size WHEN '11–50' THEN 10 WHEN '51–200' THEN 20 WHEN 'More than 200' THEN 30 ELSE 0 END + CASE WHEN ref IS NULL OR ref = '' THEN 0 ELSE 10 END",
       "column": "priority_score DECIMAL GENERATED ALWAYS AS (CASE WHEN seats > 50 THEN 50 ELSE seats END + CASE team_size WHEN '11–50' THEN 10 WHEN '51–200' THEN 20 WHEN 'More than 200' THEN 30 ELSE 0 END + CASE WHEN ref IS NULL OR ref = '' THEN 0 ELSE 10 END) STORED"
@@ -2538,7 +2563,7 @@
       {
         "id": 11,
         "name": "receipt",
-        "type": "url"
+        "type": "single-attachment"
       },
       {
         "id": 12,
@@ -2549,9 +2574,29 @@
         "id": 13,
         "name": "created_at",
         "type": "created-at"
+      },
+      {
+        "id": 14,
+        "name": "reference",
+        "type": "single-line-text"
+      },
+      {
+        "id": 15,
+        "name": "call",
+        "type": "button"
+      },
+      {
+        "id": 16,
+        "name": "suggested_category",
+        "type": "ai-categorize"
+      },
+      {
+        "id": 17,
+        "name": "justification",
+        "type": "ai-generate"
       }
     ],
-    "sources": ["src/templates/google-sheets/config/tables/expenses.yaml"],
+    "sources": ["src/templates/google-sheets-alternative/config/tables/expenses.yaml"],
     "postgres": {
       "expression": "CASE WHEN status = 'Approved' THEN amount ELSE 0 END",
       "column": "to_repay DECIMAL GENERATED ALWAYS AS (CASE WHEN status = 'Approved' THEN amount ELSE 0 END) STORED"
@@ -2680,7 +2725,7 @@
         "type": "long-text"
       }
     ],
-    "sources": ["src/templates/notion/config/tables/projects.yaml"],
+    "sources": ["src/templates/notion-alternative/config/tables/projects.yaml"],
     "postgres": {
       "expression": "CASE WHEN task_count > 0 THEN ROUND(done_count * 100.0 / task_count) ELSE 0 END",
       "column": "progress DECIMAL"
@@ -2795,7 +2840,7 @@
         "default": false
       }
     ],
-    "sources": ["src/templates/webflow/config/tables/services.yaml"],
+    "sources": ["src/templates/webflow-alternative/config/tables/services.yaml"],
     "postgres": {
       "expression": "CASE WHEN weeks = 1 THEN '1 semaine' ELSE weeks || ' semaines' END",
       "column": "length_label_fr TEXT GENERATED ALWAYS AS (CASE WHEN weeks = 1 THEN '1 semaine' ELSE weeks || ' semaines' END) STORED"
@@ -2890,7 +2935,7 @@
         "default": false
       }
     ],
-    "sources": ["src/templates/webflow/config/tables/services.yaml"],
+    "sources": ["src/templates/webflow-alternative/config/tables/services.yaml"],
     "postgres": {
       "expression": "CASE WHEN weeks = 1 THEN '1 week' ELSE weeks || ' weeks' END",
       "column": "length_label TEXT GENERATED ALWAYS AS (CASE WHEN weeks = 1 THEN '1 week' ELSE weeks || ' weeks' END) STORED"
@@ -2990,7 +3035,9 @@
         "type": "long-text"
       }
     ],
-    "sources": ["src/templates/microsoft-forms/config/tables/onboarding-check-responses.yaml"],
+    "sources": [
+      "src/templates/microsoft-forms-alternative/config/tables/onboarding-check-responses.yaml"
+    ],
     "postgres": {
       "expression": "CASE WHEN who_approves = 'Your manager' THEN 1 ELSE 0 END + CASE WHEN new_laptop = 'The equipment request form' THEN 1 ELSE 0 END + CASE WHEN old_laptop = 'Hand it back to operations' THEN 1 ELSE 0 END + CASE WHEN client_files = 'The company drive' THEN 1 ELSE 0 END",
       "column": "score DECIMAL GENERATED ALWAYS AS (CASE WHEN who_approves = 'Your manager' THEN 1 ELSE 0 END + CASE WHEN new_laptop = 'The equipment request form' THEN 1 ELSE 0 END + CASE WHEN old_laptop = 'Hand it back to operations' THEN 1 ELSE 0 END + CASE WHEN client_files = 'The company drive' THEN 1 ELSE 0 END) STORED"
@@ -3028,6 +3075,26 @@
     },
     "sqlite": {
       "expression": "CASE status WHEN 'pending' THEN 'Waiting' WHEN 'active' THEN 'In Progress' WHEN 'done' THEN 'Completed' ELSE 'Unknown' END"
+    }
+  },
+  {
+    "formula": "CAST(doubled AS INTEGER)",
+    "sources": ["specs/tables/field-types/advanced/formula/trigger-computed-cross-dialect.spec.ts"],
+    "postgres": {
+      "expression": "CAST(doubled AS INTEGER)"
+    },
+    "sqlite": {
+      "expression": "CAST(doubled AS INTEGER)"
+    }
+  },
+  {
+    "formula": "CAST(doubled AS NUMERIC)",
+    "sources": ["specs/tables/field-types/advanced/formula/trigger-computed-cross-dialect.spec.ts"],
+    "postgres": {
+      "expression": "CAST(doubled AS NUMERIC)"
+    },
+    "sqlite": {
+      "expression": "CAST(doubled AS NUMERIC)"
     }
   },
   {
@@ -3148,7 +3215,7 @@
         "type": "button"
       }
     ],
-    "sources": ["src/templates/google-forms/config/tables/workshops.yaml"],
+    "sources": ["src/templates/google-forms-alternative/config/tables/workshops.yaml"],
     "postgres": {
       "expression": "CAST(seats_taken AS TEXT) || ' of ' || CAST(seats AS TEXT) || ' seats taken' || CASE WHEN \"on_waitlist\" > 0 THEN ' · ' || CAST(\"on_waitlist\" AS TEXT) || ' waiting' ELSE '' END",
       "column": "seats_summary TEXT"
@@ -4067,6 +4134,30 @@
     }
   },
   {
+    "field": "state",
+    "formula": "IF(due_on < CURRENT_DATE, 'late', 'on time')",
+    "fields": [
+      {
+        "name": "due_on",
+        "type": "date"
+      },
+      {
+        "name": "state",
+        "type": "formula",
+        "formula": "IF(due_on < CURRENT_DATE, 'late', 'on time')"
+      }
+    ],
+    "sources": ["src/cli/commands/cli-validate-data-notices.docs.md"],
+    "postgres": {
+      "expression": "CASE WHEN \"due_on\" < CURRENT_DATE THEN 'late' ELSE 'on time' END",
+      "column": "state TEXT"
+    },
+    "sqlite": {
+      "expression": "CASE WHEN \"due_on\" < CURRENT_DATE THEN 'late' ELSE 'on time' END",
+      "column": "state TEXT"
+    }
+  },
+  {
     "field": "pain_band",
     "formula": "IF(pain_level >= 8, 'Severe', IF(pain_level >= 4, 'Moderate', IF(pain_level >= 1, 'Mild')))",
     "fields": [
@@ -4243,7 +4334,7 @@
         "type": "button"
       }
     ],
-    "sources": ["src/templates/jotform/config/tables/patient-intake-responses.yaml"],
+    "sources": ["src/templates/jotform-alternative/config/tables/patient-intake-responses.yaml"],
     "postgres": {
       "expression": "CASE WHEN pain_level >= 8 THEN 'Severe' ELSE CASE WHEN pain_level >= 4 THEN 'Moderate' ELSE CASE WHEN pain_level >= 1 THEN 'Mild' END END END",
       "column": "pain_band TEXT GENERATED ALWAYS AS (CASE WHEN pain_level >= 8 THEN 'Severe' ELSE CASE WHEN pain_level >= 4 THEN 'Moderate' ELSE CASE WHEN pain_level >= 1 THEN 'Mild' END END END) STORED"
@@ -4310,7 +4401,8 @@
         "id": 2,
         "name": "email",
         "type": "email",
-        "required": true
+        "required": true,
+        "unique": true
       },
       {
         "id": 3,
@@ -4381,9 +4473,64 @@
         "id": 15,
         "name": "submitted",
         "type": "created-at"
+      },
+      {
+        "id": 16,
+        "name": "home_address",
+        "type": "json"
+      },
+      {
+        "id": 17,
+        "name": "travel_from",
+        "type": "geolocation"
+      },
+      {
+        "id": 18,
+        "name": "start_time",
+        "type": "time"
+      },
+      {
+        "id": 19,
+        "name": "away_from",
+        "type": "date"
+      },
+      {
+        "id": 20,
+        "name": "away_until",
+        "type": "date"
+      },
+      {
+        "id": 21,
+        "name": "hourly_rate",
+        "type": "currency"
+      },
+      {
+        "id": 22,
+        "name": "best_drink",
+        "type": "single-select"
+      },
+      {
+        "id": 23,
+        "name": "cafe_ranking",
+        "type": "multi-select"
+      },
+      {
+        "id": 24,
+        "name": "cover_letter",
+        "type": "rich-text"
+      },
+      {
+        "id": 25,
+        "name": "voice_note",
+        "type": "single-attachment"
+      },
+      {
+        "id": 26,
+        "name": "voice_transcript",
+        "type": "long-text"
       }
     ],
-    "sources": ["src/templates/fillout/config/tables/application-responses.yaml"],
+    "sources": ["src/templates/fillout-alternative/config/tables/application-responses.yaml"],
     "postgres": {
       "expression": "CASE WHEN \"worked_in_cafe\" THEN 4 ELSE 0 END + LEAST(COALESCE(years_experience, 0), 6)",
       "column": "fit_score DECIMAL GENERATED ALWAYS AS (CASE WHEN \"worked_in_cafe\" THEN 4 ELSE 0 END + LEAST(COALESCE(years_experience, 0), 6)) STORED"
@@ -5303,7 +5450,7 @@
       {
         "id": 11,
         "name": "receipt",
-        "type": "url"
+        "type": "single-attachment"
       },
       {
         "id": 12,
@@ -5314,9 +5461,29 @@
         "id": 13,
         "name": "created_at",
         "type": "created-at"
+      },
+      {
+        "id": 14,
+        "name": "reference",
+        "type": "single-line-text"
+      },
+      {
+        "id": 15,
+        "name": "call",
+        "type": "button"
+      },
+      {
+        "id": 16,
+        "name": "suggested_category",
+        "type": "ai-categorize"
+      },
+      {
+        "id": 17,
+        "name": "justification",
+        "type": "ai-generate"
       }
     ],
-    "sources": ["src/templates/google-sheets/config/tables/expenses.yaml"],
+    "sources": ["src/templates/google-sheets-alternative/config/tables/expenses.yaml"],
     "postgres": {
       "expression": "ROUND(amount * vat_rate / (100 + vat_rate), 2)",
       "column": "vat DECIMAL GENERATED ALWAYS AS (ROUND(amount * CAST(vat_rate AS NUMERIC) / (100 + vat_rate), 2)) STORED"
@@ -5482,7 +5649,7 @@
         "type": "single-attachment"
       }
     ],
-    "sources": ["src/templates/zapier/config/tables/orders.yaml"],
+    "sources": ["src/templates/zapier-alternative/config/tables/orders.yaml"],
     "postgres": {
       "expression": "ROUND(total / NULLIF(items, 0), 2)",
       "column": "average_item_price DECIMAL GENERATED ALWAYS AS (ROUND(CAST(total AS NUMERIC) / NULLIF(items, 0), 2)) STORED"
@@ -5650,6 +5817,16 @@
     },
     "sqlite": {
       "expression": "SUBSTITUTE(title, \"o\", \"0\", 2)"
+    }
+  },
+  {
+    "formula": "SUBSTR(CAST(posted_at AS TEXT), 1, 10)",
+    "sources": ["specs/tables/field-types/advanced/formula/trigger-computed-cross-dialect.spec.ts"],
+    "postgres": {
+      "expression": "SUBSTRING(CAST(posted_at AS TEXT) FROM 1 FOR 10)"
+    },
+    "sqlite": {
+      "expression": "SUBSTR(CAST(posted_at AS TEXT), 1, 10)"
     }
   },
   {
@@ -6006,6 +6183,16 @@
     },
     "sqlite": {
       "expression": "UPPER(salary_band)"
+    }
+  },
+  {
+    "formula": "UPPER(text) || ' - ' || SUBSTR(CAST(posted_at AS TEXT), 1, 10)",
+    "sources": ["specs/tables/field-types/advanced/formula/trigger-computed-cross-dialect.spec.ts"],
+    "postgres": {
+      "expression": "UPPER(text) || ' - ' || SUBSTRING(CAST(posted_at AS TEXT) FROM 1 FOR 10)"
+    },
+    "sqlite": {
+      "expression": "UPPER(text) || ' - ' || SUBSTR(CAST(posted_at AS TEXT), 1, 10)"
     }
   },
   {
@@ -6548,7 +6735,7 @@
         "type": "integer"
       }
     ],
-    "sources": ["src/templates/airtable/config/tables/deals.yaml"],
+    "sources": ["src/templates/airtable-alternative/config/tables/deals.yaml"],
     "postgres": {
       "expression": "amount * probability / 100",
       "column": "weighted DECIMAL GENERATED ALWAYS AS (amount * CAST(probability AS NUMERIC) / 100) STORED"
@@ -7197,7 +7384,7 @@
         "type": "button"
       }
     ],
-    "sources": ["src/templates/jotform/config/tables/patient-intake-responses.yaml"],
+    "sources": ["src/templates/jotform-alternative/config/tables/patient-intake-responses.yaml"],
     "postgres": {
       "expression": "(CAST(CURRENT_DATE AS DATE) - CAST(date_of_birth AS DATE)) * 100 / 36525",
       "column": "age INTEGER"
@@ -7569,6 +7756,16 @@
     }
   },
   {
+    "formula": "integer + numeric + doubled",
+    "sources": ["specs/tables/field-types/advanced/formula/trigger-computed-cross-dialect.spec.ts"],
+    "postgres": {
+      "expression": "integer + numeric + doubled"
+    },
+    "sqlite": {
+      "expression": "integer + numeric + doubled"
+    }
+  },
+  {
     "formula": "len(first_word) & length(first_word) & LENGTH(first_word) & Len(first_word)",
     "sources": ["specs/tables/field-types/advanced/formula/catalogue.spec.ts"],
     "postgres": {
@@ -7714,7 +7911,7 @@
         "type": "long-text"
       }
     ],
-    "sources": ["src/templates/google-sheets/config/tables/budgets.yaml"],
+    "sources": ["src/templates/google-sheets-alternative/config/tables/budgets.yaml"],
     "postgres": {
       "expression": "monthly_budget - COALESCE(spent, 0)",
       "column": "remaining DECIMAL"
@@ -8061,6 +8258,19 @@
     }
   },
   {
+    "formula": "quota_bytes / 4",
+    "sources": [
+      "specs/cli/migrate-command.spec.ts",
+      "specs/migrations/schema-evolution/field-type-changes-over-populated-rows.spec.ts"
+    ],
+    "postgres": {
+      "expression": "quota_bytes / 4"
+    },
+    "sqlite": {
+      "expression": "quota_bytes / 4"
+    }
+  },
+  {
     "formula": "regex_replace(phone, '[ .]', '-')",
     "sources": ["specs/tables/field-types/advanced/formula/catalogue.spec.ts"],
     "postgres": {
@@ -8151,9 +8361,79 @@
         "id": 12,
         "name": "submitted",
         "type": "created-at"
+      },
+      {
+        "id": 13,
+        "name": "last_study",
+        "type": "date"
+      },
+      {
+        "id": 14,
+        "name": "interview_setting",
+        "type": "single-select"
+      },
+      {
+        "id": 15,
+        "name": "task_ranking",
+        "type": "multi-select"
+      },
+      {
+        "id": 16,
+        "name": "tools_rating",
+        "type": "json"
+      },
+      {
+        "id": 17,
+        "name": "research_plan",
+        "type": "single-attachment"
+      },
+      {
+        "id": 18,
+        "name": "video_answer",
+        "type": "single-attachment"
+      },
+      {
+        "id": 19,
+        "name": "may_contact",
+        "type": "checkbox"
+      },
+      {
+        "id": 20,
+        "name": "company_street",
+        "type": "single-line-text"
+      },
+      {
+        "id": 21,
+        "name": "company_city",
+        "type": "single-line-text"
+      },
+      {
+        "id": 22,
+        "name": "company_country",
+        "type": "single-line-text"
+      },
+      {
+        "id": 23,
+        "name": "interview_consent",
+        "type": "signature"
+      },
+      {
+        "id": 24,
+        "name": "interview_priority",
+        "type": "integer"
+      },
+      {
+        "id": 25,
+        "name": "segment",
+        "type": "single-select"
+      },
+      {
+        "id": 26,
+        "name": "volunteer_name",
+        "type": "single-line-text"
       }
     ],
-    "sources": ["src/templates/typeform/config/tables/research-survey-responses.yaml"],
+    "sources": ["src/templates/typeform-alternative/config/tables/research-survey-responses.yaml"],
     "postgres": {
       "expression": "research_frequency + satisfaction * 2",
       "column": "score DECIMAL GENERATED ALWAYS AS (research_frequency + satisfaction * 2) STORED"
@@ -8191,6 +8471,16 @@
     },
     "sqlite": {
       "expression": "salary * 12"
+    }
+  },
+  {
+    "formula": "score * 2",
+    "sources": ["specs/tables/field-types/advanced/formula/trigger-computed-cross-dialect.spec.ts"],
+    "postgres": {
+      "expression": "score * 2"
+    },
+    "sqlite": {
+      "expression": "score * 2"
     }
   },
   {
@@ -8609,7 +8899,7 @@
         "type": "button"
       }
     ],
-    "sources": ["src/templates/google-forms/config/tables/workshops.yaml"],
+    "sources": ["src/templates/google-forms-alternative/config/tables/workshops.yaml"],
     "postgres": {
       "expression": "title || ' · ' || CAST(SUBSTRING(CAST(starts_at AS TEXT) FROM 9 FOR 2) AS INTEGER) || ' ' || CASE SUBSTRING(CAST(starts_at AS TEXT) FROM 6 FOR 2) WHEN '01' THEN 'Jan' WHEN '02' THEN 'Feb' WHEN '03' THEN 'Mar' WHEN '04' THEN 'Apr' WHEN '05' THEN 'May' WHEN '06' THEN 'Jun' WHEN '07' THEN 'Jul' WHEN '08' THEN 'Aug' WHEN '09' THEN 'Sep' WHEN '10' THEN 'Oct' WHEN '11' THEN 'Nov' WHEN '12' THEN 'Dec' END || ' · ' || CASE WHEN seats - seats_taken <= 0 THEN 'full, join the waitlist' WHEN seats - seats_taken = 1 THEN '1 seat left' ELSE CAST(seats - seats_taken AS TEXT) || ' seats left' END",
       "column": "choice_label TEXT"
@@ -8717,7 +9007,7 @@
         "type": "button"
       }
     ],
-    "sources": ["src/templates/google-forms/config/tables/workshops.yaml"],
+    "sources": ["src/templates/google-forms-alternative/config/tables/workshops.yaml"],
     "postgres": {
       "expression": "title || ' · ' || CAST(SUBSTRING(CAST(starts_at AS TEXT) FROM 9 FOR 2) AS INTEGER) || ' ' || CASE SUBSTRING(CAST(starts_at AS TEXT) FROM 6 FOR 2) WHEN '01' THEN 'Jan' WHEN '02' THEN 'Feb' WHEN '03' THEN 'Mar' WHEN '04' THEN 'Apr' WHEN '05' THEN 'May' WHEN '06' THEN 'Jun' WHEN '07' THEN 'Jul' WHEN '08' THEN 'Aug' WHEN '09' THEN 'Sep' WHEN '10' THEN 'Oct' WHEN '11' THEN 'Nov' WHEN '12' THEN 'Dec' END",
       "column": "session_name TEXT"
@@ -8788,17 +9078,65 @@
       {
         "id": 7,
         "name": "placed_at",
-        "type": "datetime",
-        "required": true,
-        "default": "$now"
+        "type": "datetime"
       },
       {
         "id": 9,
         "name": "notes",
         "type": "long-text"
+      },
+      {
+        "id": 10,
+        "name": "pieces",
+        "type": "integer"
+      },
+      {
+        "id": 11,
+        "name": "white_glove",
+        "type": "checkbox"
+      },
+      {
+        "id": 12,
+        "name": "line_items",
+        "type": "json"
+      },
+      {
+        "id": 14,
+        "name": "dispatched_on",
+        "type": "date"
+      },
+      {
+        "id": 15,
+        "name": "delivery_date",
+        "type": "date"
+      },
+      {
+        "id": 16,
+        "name": "tracking_number",
+        "type": "single-line-text"
+      },
+      {
+        "id": 20,
+        "name": "carrier_status",
+        "type": "long-text"
+      },
+      {
+        "id": 17,
+        "name": "delivery_photo",
+        "type": "single-attachment"
+      },
+      {
+        "id": 18,
+        "name": "delivery_signature",
+        "type": "signature"
+      },
+      {
+        "id": 19,
+        "name": "invoice",
+        "type": "single-attachment"
       }
     ],
-    "sources": ["src/templates/retool/config/tables/orders.yaml"],
+    "sources": ["src/templates/retool-alternative/config/tables/orders.yaml"],
     "postgres": {
       "expression": "total - cost",
       "column": "margin DECIMAL GENERATED ALWAYS AS (total - cost) STORED"
@@ -8965,7 +9303,7 @@
         "type": "updated-by"
       }
     ],
-    "sources": ["src/templates/baserow/config/tables/products.yaml"],
+    "sources": ["src/templates/baserow-alternative/config/tables/products.yaml"],
     "postgres": {
       "expression": "unit_price * \"on_hand\"",
       "column": "stock_value DECIMAL"
@@ -9042,6 +9380,16 @@
     },
     "sqlite": {
       "expression": "upper(sku)"
+    }
+  },
+  {
+    "formula": "used_bytes * 100 / quota_bytes",
+    "sources": ["specs/migrations/schema-evolution/field-type-changes-over-populated-rows.spec.ts"],
+    "postgres": {
+      "expression": "used_bytes * 100 / quota_bytes"
+    },
+    "sqlite": {
+      "expression": "used_bytes * 100 / quota_bytes"
     }
   },
   {

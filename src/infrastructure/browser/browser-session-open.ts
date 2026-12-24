@@ -132,6 +132,9 @@ export const openWebkitSession = async (input: {
       : { directory: webkitStoreDir(input.dataDir, input.sessionName) }
   const view = new Bun.WebView({ backend: 'webkit', ...VIEWPORT, dataStore })
   const state = newPageState(view, undefined, input.allowedHosts)
+  view.onNavigated = () => {
+    state.documents += 1
+  }
   try {
     await withDeadline(view.navigate('about:blank'), OPEN_TIMEOUT_MS, 'the browser')
     return state
@@ -170,6 +173,7 @@ export const closeSession = async (state: PageState): Promise<void> => {
     // Swallowed: the permissions are granted per open and reset again by the next one.
     await state.send('Browser.resetPermissions', undefined, 2000).catch(() => undefined)
   }
+  state.typedSecrets = []
   state.closed = true
   closeView(state.view)
 }

@@ -30,6 +30,7 @@ import { INSTANCE_ENGINE_VERSION_PATTERN } from '@/domain/models/app/automations
 import { ENGINE_LINK_ENTRY } from '@/domain/models/app/automations/actions/instance/engine-version-service'
 import { INSTANCE_SLUG_PATTERN } from '@/domain/models/app/automations/actions/instance/instance-slug'
 import { resolveEnginesDir, resolveInstancesDir } from '@/domain/models/process-env/host-actions'
+import { blockedEntryOf, purgeFailureMessage } from './instance-blocked-entry'
 import { requireInstalledEngine, withEngineLinksLock } from './instance-engines'
 
 /**
@@ -304,11 +305,32 @@ export const rollbackRelease = (
     return after
   }).pipe(Effect.withSpan('instance.rollback-release'))
 
-/** Delete the app's whole instance directory. */
+/**
+ * Delete the app's whole instance directory; one already gone is removed. An
+ * entry the agent may not remove (its folder is not the agent's to write)
+ * fails the step naming that entry and its owner's uid: handing it back is the
+ * host's job, and the engine never removes as anyone else.
+ */
 export const removeRelease = (slug: string): Effect.Effect<void, InstanceSupervisorError> =>
   instanceDir(slug).pipe(
     Effect.flatMap((dir) =>
-      fsStep(`remove ${dir}`, () => rm(dir, { recursive: true, force: true }))
+      fsStep(`remove ${dir}`, () => rm(dir, { recursive: true, force: true })).pipe(
+        Effect.catch((error) =>
+          // effect-promise: total -- blockedEntryOf answers `undefined` for anything it cannot read.
+          Effect.promise(() => blockedEntryOf(dir)).pipe(
+            Effect.flatMap((search) =>
+              Effect.fail(
+                search === undefined
+                  ? error
+                  : new InstanceSupervisorError({
+                      message: purgeFailureMessage(error.message, describe(error.cause), search),
+                      cause: error.cause,
+                    })
+              )
+            )
+          )
+        )
+      )
     ),
     Effect.withSpan('instance.remove-release')
   )

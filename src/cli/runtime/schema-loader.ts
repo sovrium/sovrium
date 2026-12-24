@@ -36,6 +36,8 @@ import {
   fileExists,
   fetchRemoteSchema,
   discoverDefaultConfigFile,
+  readLanding,
+  rootConfigLanding,
 } from '@/infrastructure/config'
 import { printStderr, renderStderr } from '@/infrastructure/logging/cli-output'
 import { captureGraphBytes, type BootCapture } from './boot-graph-capture'
@@ -264,17 +266,18 @@ export interface ResolvedAppSchema {
 }
 
 /**
- * Read a config file's text, then load it: the text comes first so a save
- * made during the load shows as a difference rather than as what was loaded.
+ * Judge where a config file really lands, read its text there, then load it: the text comes
+ * first so a save made during the load shows as a difference rather than as what was loaded.
  */
 const loadAnchoredSchema = async (
   configFile: string,
   command: string
 ): Promise<ResolvedAppSchema> => {
+  const landing = await rootConfigLanding(configFile, process.env).catch((error: unknown) =>
+    stopCommand(1, `Error: ${error instanceof Error ? error.message : String(error)}`)
+  )
   const bootReadStartedAt = Date.now()
-  const bootConfigText = await Bun.file(configFile)
-    .text()
-    .catch(() => undefined)
+  const bootConfigText = await readLanding(landing, configFile).catch(() => undefined)
   const bootGraph = command === 'start' ? await captureGraphBytes(configFile) : undefined
   const app = await loadSchemaFromFile(configFile, command)
   return {

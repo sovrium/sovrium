@@ -15,19 +15,16 @@ import documentTemplateHelpersBody from '@/domain/models/app/automations/documen
 import { RetryConfigSchema } from '@/domain/models/app/automations/retry'
 import templateEscapingBody from '@/domain/models/app/automations/template-escaping.docs.md' with { type: 'file' }
 import templateHelpersBody from '@/domain/models/app/automations/template-helpers.docs.md' with { type: 'file' }
-import {
-  ApiKeyConnectionSchema,
-  BasicConnectionSchema,
-  BearerConnectionSchema,
-  ConnectionOperationSchema,
-  OAuth2ConnectionSchema,
-  TokenExchangeConnectionSchema,
-} from '@/domain/models/app/connections'
+import { ConnectionOperationSchema, OAuth2ConnectionSchema } from '@/domain/models/app/connections'
 import automationConnectionOperationsBody from '@/domain/models/app/connections/connection-operations.docs.md' with { type: 'file' }
 import automationConnectionsBody from '@/domain/models/app/connections/connections.docs.md' with { type: 'file' }
 import automationOAuth2ConnectionsBody from '@/domain/models/app/connections/oauth2-connections.docs.md' with { type: 'file' }
 import { EnvVarSchema } from '@/domain/models/app/env'
+import automationEnvSecretStoresBody from '@/domain/models/app/env/env-secret-stores.docs.md' with { type: 'file' }
 import automationEnvVarsBody from '@/domain/models/app/env/env.docs.md' with { type: 'file' }
+import { connectionArticles } from './automation-connections'
+import { isRegroupedAutomationArticle } from './automation-groups'
+import { automationDetailArticles } from './automations-detail'
 import { defineArticle, defineSection } from './define'
 
 export const automations = defineSection({
@@ -40,7 +37,7 @@ export const automations = defineSection({
       slug: 'automations-overview',
       title: 'Automations Overview',
       description:
-        'Event-driven workflows — a single trigger paired with an ordered list of actions, with data flowing between steps via template variables.',
+        'Event-driven workflows: a single trigger paired with an ordered list of actions, with data flowing between steps via template variables.',
       keywords: [
         'sovrium',
         'automations',
@@ -121,11 +118,7 @@ export const automations = defineSection({
       sidebarLabel: 'Document Template Helpers',
       body: documentTemplateHelpersBody,
       documents: [],
-      stories: [
-        'US-AUTOMATIONS-TEMPLATING-HELPERS',
-        'US-AUTOMATIONS-TEMPLATING-PARTIALS-AND-LAYOUTS',
-        'US-AUTOMATIONS-TEMPLATING-TRANSLATIONS',
-      ],
+      stories: ['US-AUTOMATIONS-TEMPLATING-HELPERS', 'US-AUTOMATIONS-TEMPLATING-TRANSLATIONS'],
     }),
     defineArticle({
       slug: 'automation-triggers',
@@ -152,17 +145,13 @@ export const automations = defineSection({
       sidebarLabel: 'Triggers Overview',
       body: automationTriggersBody,
       documents: [],
-      stories: [
-        'US-AUTOMATIONS-TRIGGERS-001',
-        'US-AUTOMATIONS-TRIGGERS-SCHEDULE',
-        'US-AUTOMATIONS-TRIGGERS-MULTIPLE-TRIGGERS',
-      ],
+      stories: ['US-AUTOMATIONS-TRIGGERS-001', 'US-AUTOMATIONS-TRIGGERS-MULTIPLE-TRIGGERS'],
     }),
     defineArticle({
       slug: 'automation-runs',
       title: 'Automation Runs',
       description:
-        'Monitor, debug, replay, and cancel automation executions via the runs API — with run and step statuses.',
+        'Monitor, debug, replay, and cancel automation executions via the runs API, with run and step statuses.',
       keywords: [
         'sovrium',
         'automation runs',
@@ -241,7 +230,7 @@ export const automations = defineSection({
       slug: 'automation-connections',
       title: 'Connections',
       description:
-        "Store an external service's credentials once and name them on a step: API key, basic auth, bearer token, token exchange, file servers and SSH hosts.",
+        "Store an external service's credentials once and name them on a step; what a step that names one may call, and a credential not yet set.",
       keywords: [
         'sovrium',
         'connections',
@@ -259,24 +248,17 @@ export const automations = defineSection({
       order: 5040,
       sidebarLabel: 'Connections',
       body: automationConnectionsBody,
-      documents: [
-        ApiKeyConnectionSchema,
-        BasicConnectionSchema,
-        BearerConnectionSchema,
-        TokenExchangeConnectionSchema,
-      ],
+      documents: [],
       stories: [
         'US-AUTOMATIONS-CONNECTIONS-ACTION-AUTH',
-        'US-AUTOMATIONS-CONNECTIONS-BASIC-EMPTY-USERNAME',
         'US-AUTOMATIONS-CONNECTIONS-CONFIGURATION',
-        'US-AUTOMATIONS-CONNECTIONS-TOKEN-EXCHANGE',
       ],
     }),
     defineArticle({
       slug: 'automation-oauth2-connections',
       title: 'OAuth2 Connections',
       description:
-        'OAuth2 connections: the authorization-code flow, shared or per-user tokens, client credentials, consent links for outsiders, and tokens that cannot renew.',
+        'Connect a service through its OAuth2 consent flow once: provider presets, the redirect address, and a token shared by the app or kept per person.',
       keywords: [
         'sovrium',
         'connections',
@@ -295,24 +277,19 @@ export const automations = defineSection({
       documents: [OAuth2ConnectionSchema],
       stories: [
         'US-AUTOMATIONS-CONNECTIONS-APP-SCOPED-TOKENS',
-        'US-AUTOMATIONS-CONNECTIONS-CLIENT-CREDENTIALS',
-        'US-AUTOMATIONS-CONNECTIONS-CREDENTIAL-REQUESTS',
         'US-AUTOMATIONS-CONNECTIONS-CUSTOM-PARAMS',
         'US-AUTOMATIONS-CONNECTIONS-DEFAULT-REDIRECT-URI',
-        'US-AUTOMATIONS-CONNECTIONS-LONG-LIVED-TOKEN',
         'US-AUTOMATIONS-CONNECTIONS-OAUTH2-FLOW',
         'US-AUTOMATIONS-CONNECTIONS-PER-USER-TOKENS',
         'US-AUTOMATIONS-CONNECTIONS-PROVIDER-SHORTHAND',
-        'US-AUTOMATIONS-CONNECTIONS-RECONNECT-NEEDED',
         'US-AUTOMATIONS-CONNECTIONS-TOKEN-REFRESH',
-        'US-AUTOMATIONS-CONNECTIONS-TOKEN-RESPONSE-FIELDS',
       ],
     }),
     defineArticle({
       slug: 'automation-connection-operations',
       title: 'Connection Operations',
       description:
-        "Declare a connected service's endpoints once (method, path, typed parameters, a field-encoded or written body, pagination) and call them by name from any step.",
+        "Declare a connected service's endpoints once (method, path, typed parameters, pagination) and call them by name from any automation step.",
       keywords: [
         'sovrium',
         'connections',
@@ -333,7 +310,7 @@ export const automations = defineSection({
       slug: 'automation-env-vars',
       title: 'Environment Variables',
       description:
-        'Declare environment variables and secrets for automations under app.env, then reference them with $env.VAR — never logged.',
+        'Declare environment variables and secrets for automations under app.env, then reference them with $env.VAR, never logged.',
       keywords: [
         'sovrium',
         'environment variables',
@@ -351,5 +328,27 @@ export const automations = defineSection({
       documents: [EnvVarSchema],
       stories: [],
     }),
+    defineArticle({
+      slug: 'automation-env-secret-stores',
+      title: 'Environment Variables: Secret Stores',
+      description:
+        'Read an app variable from HashiCorp Vault or AWS Secrets Manager with fromStore, and the operator variables that point the server at the store.',
+      keywords: [
+        'sovrium',
+        'secret store',
+        'fromStore',
+        'vault',
+        'aws secrets manager',
+        'SECRETS_PROVIDER',
+        'rotation',
+      ],
+      order: 5051,
+      sidebarLabel: 'Secret Stores',
+      body: automationEnvSecretStoresBody,
+      documents: [],
+      stories: [],
+    }),
+    ...connectionArticles,
+    ...automationDetailArticles.filter((article) => !isRegroupedAutomationArticle(article)),
   ],
 })

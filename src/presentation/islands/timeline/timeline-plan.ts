@@ -59,6 +59,8 @@ export interface GanttExtras {
 export interface TimelineViewProps {
   readonly items: readonly TimelineItem[]
   readonly groupBy: string | undefined
+  /** The lanes the server counted over every record, each to its title: drawn even when no item drawn falls in one. */
+  readonly laneKeys?: ReadonlyMap<string, string | undefined> | undefined
   /** `optionValue → #RRGGBB` declared on the `colorField`; absent when it declares none. */
   readonly colorFieldColors?: Readonly<Record<string, string>>
   /** How finely the time axis is ruled. Absent takes the schema's default. */
@@ -128,7 +130,7 @@ export function planTimeline(props: TimelineViewProps): TimelinePlan {
     props.showDependencies === true ? buildDependencyLinks(items, bounds) : NO_DEPENDENCY_LINKS
   return {
     bounds,
-    lanes: buildTimelineLanes(items, groupBy),
+    lanes: buildTimelineLanes(items, groupBy, props.laneKeys),
     showLaneHeaders,
     dependencyLinks,
     critical:

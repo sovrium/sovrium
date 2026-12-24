@@ -15,8 +15,10 @@
  */
 
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { Effect } from 'effect'
+import { Effect, MutableRef } from 'effect'
 import { logDebug, logError, logInfo, logWarning } from '@/infrastructure/logging/logger'
+import { countedCodeStepWorker } from '@/infrastructure/telemetry/automation-work-metrics'
+import { isTakenValueError } from './call-rejection'
 import {
   actionResult,
   decodeFromWorker,
@@ -27,6 +29,7 @@ import {
   type FromWorker,
   type ToWorker,
 } from './code-step-protocol'
+import { withoutSourceLines } from './unhandled-error'
 import type { createCodeLogCollector } from './code-log-collector'
 import type { ActionOutcome } from './shared'
 
@@ -90,6 +93,11 @@ export interface WorkerSession {
   readonly timeoutMs: number
   /** A confidential automation's step writes nothing it prints to the server's log. */
   readonly quiet?: boolean
+  /**
+   * Writes the detail of an error the script never handled to the server's
+   * log. Absent, nothing is written: the outcome says only the error's message.
+   */
+  readonly reportUnhandled?: (detail: readonly string[]) => void
   /** Run in the sealed realm a read model's code runs in (`code-step-sealed-realm.ts`). */
   readonly sealed?: boolean
   /**
@@ -112,12 +120,23 @@ const postTo = (worker: Readonly<Worker>, message: ToWorker): void => {
   }
 }
 
+/** One session while it runs: its worker, how it is ended, and what this side keeps of its calls. */
+interface Conversation {
+  readonly worker: Readonly<Worker>
+  readonly session: WorkerSession
+  readonly settle: (outcome: ActionOutcome) => void
+  /**
+   * The calls whose write was refused because another record holds the value,
+   * by id. Kept on this side alone: the script is not told, and an id this
+   * side did not put here means nothing.
+   */
+  readonly takenValueCalls: Set<string>
+}
+
 /** Answer one action call: refused outright (ending the run), or run and its answer posted back. */
 const answerAction = (
-  worker: Readonly<Worker>,
-  session: WorkerSession,
-  message: Extract<FromWorker, { readonly type: 'action' }>,
-  settle: (outcome: ActionOutcome) => void
+  { worker, session, settle, takenValueCalls }: Conversation,
+  message: Extract<FromWorker, { readonly type: 'action' }>
 ): void => {
   const refusal = session.refuse?.(message.target, message.props)
   if (refusal !== undefined) {
@@ -126,20 +145,40 @@ const answerAction = (
   }
   dispatchAction(session.dispatchers, message.target, message.props).then(
     (value) => postTo(worker, actionResult(message.id, { ok: true, value })),
-    (error: unknown) => postTo(worker, actionResult(message.id, { ok: false, error }))
+    (error: unknown) => {
+      // eslint-disable-next-line functional/immutable-data, functional/no-expression-statements -- the session's own note of the call, made before the script is answered
+      if (isTakenValueError(error)) takenValueCalls.add(message.id)
+      postTo(worker, actionResult(message.id, { ok: false, error }))
+    }
   )
 }
 
+/**
+ * How the step ended. A step ended by the error of a call whose write was
+ * refused for a taken value is that refusal, as a record step's own would be:
+ * without the column, which is the call's to know.
+ */
+const doneOutcome = (
+  message: Extract<FromWorker, { readonly type: 'done' }>,
+  takenValueCalls: ReadonlySet<string>
+): ActionOutcome => {
+  if (message.ok) return { status: 'success', output: message.output ?? {} }
+  const error = message.error ?? 'code action failed'
+  return message.failedCall !== undefined && takenValueCalls.has(message.failedCall)
+    ? { status: 'failure', error, refusedWrite: { unique: true } }
+    : { status: 'failure', error }
+}
+
+/** Hand the detail of an error the script never handled to whoever writes it, when there is one. */
+const reportUnhandled = (session: WorkerSession, detail: readonly string[] | undefined): void =>
+  detail === undefined ? undefined : session.reportUnhandled?.(detail)
+
 /** Answer one message from the worker; `done` settles the step. */
-const onWorkerMessage = (
-  worker: Readonly<Worker>,
-  session: WorkerSession,
-  message: FromWorker,
-  settle: (outcome: ActionOutcome) => void
-): void => {
+const onWorkerMessage = (conversation: Conversation, message: FromWorker): void => {
+  const { session, settle, takenValueCalls } = conversation
   switch (message.type) {
     case 'action':
-      answerAction(worker, session, message, settle)
+      answerAction(conversation, message)
       return
     case 'log':
       session.log[message.level](...message.args)
@@ -151,11 +190,8 @@ const onWorkerMessage = (
       return
     }
     case 'done':
-      settle(
-        message.ok
-          ? { status: 'success', output: message.output ?? {} }
-          : { status: 'failure', error: message.error ?? 'code action failed' }
-      )
+      reportUnhandled(session, message.unhandled)
+      settle(doneOutcome(message, takenValueCalls))
   }
 }
 
@@ -167,19 +203,27 @@ const converse = (worker: Readonly<Worker>, session: WorkerSession): Effect.Effe
   Effect.callback<ActionOutcome>((resume) => {
     // Calls arrive outside the step's async context: answered inside it, a request counts them.
     const inStep = AsyncLocalStorage.snapshot()
+    const settled = MutableRef.make(false)
     const settle = (outcome: ActionOutcome): void => {
       clearTimeout(clock)
+      // eslint-disable-next-line functional/no-expression-statements -- the session's own note that the step has ended
+      MutableRef.set(settled, true)
       resume(Effect.succeed(outcome))
     }
     const clock = setTimeout(() => {
       settle({ status: 'failure', error: timeoutMessage(session.timeoutMs) })
     }, session.timeoutMs)
+    const conversation: Conversation = { worker, session, settle, takenValueCalls: new Set() }
     worker.addEventListener('message', (event: Readonly<MessageEvent>) => {
       const message = decodeFromWorker(event.data)
-      if (message !== undefined) inStep(() => onWorkerMessage(worker, session, message, settle))
+      if (message !== undefined) inStep(() => onWorkerMessage(conversation, message))
     })
     worker.addEventListener('error', (event: Readonly<ErrorEvent>) => {
-      settle({ status: 'failure', error: event.message || 'code action failed' })
+      // The worker told how the step ended before it stopped; what reaches here
+      // untold is its own trouble, whose text quotes the script's source.
+      if (MutableRef.get(settled)) return
+      inStep(() => reportUnhandled(session, [withoutSourceLines(event.message)]))
+      settle({ status: 'failure', error: 'code action failed' })
     })
     return Effect.sync(() => clearTimeout(clock))
   })
@@ -221,4 +265,8 @@ export const runOnWorker = (session: WorkerSession): Effect.Effect<ActionOutcome
       )
       return yield* converse(worker, session)
     })
-  ).pipe(Effect.withSpan('automations.run-code-on-worker'))
+  ).pipe(
+    // Counted while it lives (`automation.code_step.workers`).
+    countedCodeStepWorker,
+    Effect.withSpan('automations.run-code-on-worker')
+  )

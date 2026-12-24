@@ -26,12 +26,13 @@ import {
   isFramablePreviewKey,
   servedDisposition,
 } from '@/domain/kernel/identity/mime-types'
-import { isChatAttachmentKey } from '@/domain/kernel/identity/storage-key'
+import { isPrivateAttachmentKey } from '@/domain/kernel/identity/storage-key'
 import { buildContentDisposition } from '@/domain/kernel/url/content-disposition'
 import { rangedFileResponse } from '@/presentation/api/buckets/ranged-response'
 import { storageErrorBody, notFound } from '@/presentation/api/runtime/auth-helpers'
 import { isNotFoundError } from '@/presentation/api/runtime/error-sanitizer'
 import { requestEnv } from '@/presentation/api/runtime/request-env'
+import { readRequestQuery } from '@/presentation/api/runtime/request-query'
 import { runHandlerEffect } from '@/presentation/api/runtime/run-effect'
 import { UNTRUSTED_FILE_CSP } from '@/presentation/api/runtime/untrusted-file-headers'
 import type { App } from '@/domain/models/app'
@@ -44,7 +45,7 @@ import type { Context } from 'hono'
  * signs or serves one.
  */
 export const fileExists = (path: string, bucket: string) =>
-  isChatAttachmentKey(path)
+  isPrivateAttachmentKey(path)
     ? Effect.succeed(false)
     : // effect-swallow: an unreadable object is one no signed URL can serve; the caller answers its 404.
       Effect.map(Effect.result(probeStoredFile(path, bucket)), (read) => read._tag === 'Success')
@@ -126,7 +127,7 @@ function streamSignedDownload(
   display: SignedUrlDisplay | undefined
 ): Promise<Response> | Response {
   // A chat attachment is served by the chat's own route only, as if absent here.
-  if (isChatAttachmentKey(path)) return notFound(c, 'File not found')
+  if (isPrivateAttachmentKey(path)) return notFound(c, 'File not found')
   return runHandlerEffect(
     c,
     Effect.match(Effect.all([readRecordedFile(path, bucket), storedTypeOf(path, bucket)]), {
@@ -156,7 +157,7 @@ export function createHandleSignedServe(app: App) {
       return notFound(c, 'Bucket not found')
     }
 
-    const query = c.req.query()
+    const query = readRequestQuery(c)
     const { path, token } = query
     const operation = query['op'] === 'upload' ? 'upload' : 'download'
     const expires = Number(query['expires'])

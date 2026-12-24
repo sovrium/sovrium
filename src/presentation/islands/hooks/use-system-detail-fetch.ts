@@ -52,7 +52,8 @@ export function parseSystemDetailEnvelope(
  */
 export async function fetchSystemDetailEndpoint(
   system: SystemDetailSource,
-  id: string
+  id: string,
+  signal: AbortSignal
 ): Promise<TableRecord> {
   const url = buildDetailEndpointUrl(system, id)
   // An address that is not one of this app's read endpoints is never requested:
@@ -60,7 +61,7 @@ export async function fetchSystemDetailEndpoint(
   if (url === undefined) {
     throw new Error('Failed to fetch system record: 404', { cause: { status: 404 } })
   }
-  const res = await readAddress(url)
+  const res = await readAddress(url, { signal })
 
   if (!res.ok) {
     // The status rides on `cause`, where the retry rule reads it: a refused read

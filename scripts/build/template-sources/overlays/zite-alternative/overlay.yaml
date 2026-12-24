@@ -1,0 +1,23 @@
+# The self-hosted alternative to an AI-first internal-app builder: linked tables for a
+# small production company's camera and sound kit, an assistant that reads and
+# edits the records, a loan flow that stamps its own dates, and a "My loans"
+# page for each borrower, built on the shared tables-base archetype.
+archetype: tables-base
+name: 'Zite alternative'
+description: 'Fieldnote Studios: kit loans in linked tables, with an assistant.'
+category: tables
+topics: ['sovrium', 'template', 'self-hosted', 'tables', 'internal-tools', 'assets', 'ai']
+importFrom: [zite]
+replaces: [assets]
+formerly: [zite]
+jobs:
+  need: keep-track
+  en:
+    name: 'Equipment loans'
+    does: 'Lend equipment and know who has what.'
+  fr:
+    name: 'Prêts de matériel'
+    does: 'Prête du matériel et sache qui a quoi.'
+substitutions:
+  'Tables Base App': 'Fieldnote Studios'
+  'tables-base-app': 'fieldnote'

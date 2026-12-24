@@ -9,19 +9,16 @@ import { substituteRecordVars } from '@/domain/models/app/pages/substitute-recor
 import { runErrorOutcome, runSuccessOutcome } from '../../runtime/action-outcome'
 import { writeClipboard } from '../../runtime/clipboard-runtime'
 import { copyRefusedAt } from '../../runtime/copy-courtesy'
-import { renderToast } from '../../runtime/toast'
+import { renderToast, type ActionToast } from '../../runtime/toast'
 import type { ClipboardAction } from '@/domain/models/app/pages/components/action-client'
 
 /** One outcome slot's toast, when it declares words. */
 const toastOf = (
   slot: ClipboardAction['onSuccess'] | ClipboardAction['onError']
 ): (() => void) | undefined => {
-  const toast = (slot as { readonly toast?: { message?: string; variant?: string } } | undefined)
-    ?.toast
+  const toast = (slot as { readonly toast?: ActionToast } | undefined)?.toast
   const message = toast?.message
-  return message === undefined || message === ''
-    ? undefined
-    : () => renderToast(message, toast?.variant)
+  return message ? () => renderToast(message, toast?.variant, toast?.duration, toast) : undefined
 }
 
 /**

@@ -457,7 +457,7 @@ export const emitMetric = (effect: Effect.Effect<void>): void => {
 
 /**
  * Run a request-scoped Effect on the active observability runtime, returning a
- * Promise (the request-edge entry point used by `runRequestEffect`).
+ * Promise (the entry point of `runRequestEffect`), interrupted when `signal` aborts.
  *
  * When traces (or logs/metrics) are armed the PRE-BUILT `full` runtime is active,
  * so the OTLP tracer is in scope for any `Effect.withSpan` seams AND logs emitted
@@ -466,8 +466,8 @@ export const emitMetric = (effect: Effect.Effect<void>): void => {
  * runtime runs it: `Effect.withSpan` resolves to the default no-op tracer, so
  * there is zero tracing overhead and nothing is exported.
  */
-export const runRequest = <A, E>(effect: Effect.Effect<A, E>): Promise<A> =>
-  activeRuntime().runPromise(effect)
+export const runRequest = <A, E>(effect: Effect.Effect<A, E>, signal?: AbortSignal): Promise<A> =>
+  activeRuntime().runPromise(effect, signal === undefined ? undefined : { signal })
 
 /** Flush + tear down the OTLP runtime on server shutdown. */
 export const disposeObsRuntime = async (): Promise<void> => {

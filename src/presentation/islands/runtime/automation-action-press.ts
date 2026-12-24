@@ -23,13 +23,13 @@
 
 import { runErrorOutcome, runSuccessOutcome, toastShownAhead } from './action-outcome'
 import { sendPress } from './automation-press-headers'
-import { renderToast } from './toast'
+import { renderToast, type ActionToast } from './toast'
 
 /** The toast an `onSuccess` / `onError` slot declares, and where a success leads. */
 export interface AutomationOutcomeSlot {
   readonly navigate?: string
   readonly close?: boolean
-  readonly toast?: { readonly message?: string; readonly variant?: string }
+  readonly toast?: ActionToast
 }
 
 /** The part of an `automation` action a press reads. */
@@ -61,7 +61,7 @@ export interface PressSurface {
 /** Raise the toast an `onSuccess` / `onError` slot declares. */
 function showSlotToast(slot: AutomationOutcomeSlot | undefined): void {
   const toast = slot?.toast
-  if (toast?.message) renderToast(toast.message, toast.variant)
+  if (toast?.message) renderToast(toast.message, toast.variant, toast.duration, toast)
 }
 
 /**

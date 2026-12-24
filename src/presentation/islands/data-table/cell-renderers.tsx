@@ -58,6 +58,7 @@ import {
 import { readsAsList, sheetNamesOf } from '../runtime/cell-value-semantics'
 import { EMPTY_VALUE, isMissing } from './cell-empty'
 import { LinkedRecordChips, ValueChipLine } from './chip-line'
+import { chipWordsClasses } from './chip-words'
 import type { FieldDisplayMeta } from '../hooks/use-inline-editing'
 
 // ──────────────────────────────────────────────────────────────────────────────
@@ -323,8 +324,9 @@ export function ArrayChipsCell({
       chips={items.map((item, i) => (
         <span
           key={`chip-${String(i)}`}
-          className={computeArrayChipClasses()}
+          className={chipWordsClasses(computeArrayChipClasses())}
           style={resolveChipPaint(item, fieldOptions?.selectOptions)?.style}
+          data-chip-text=""
         >
           {names[i]}
         </span>
@@ -349,7 +351,8 @@ export function SheetNamesCell({ value }: { value: unknown }): React.ReactNode {
           key={`sheet-${String(i)}`}
           data-slot="badge"
           data-variant="secondary"
-          className={computeArrayChipClasses()}
+          className={chipWordsClasses(computeArrayChipClasses())}
+          data-chip-text=""
         >
           {name}
         </span>

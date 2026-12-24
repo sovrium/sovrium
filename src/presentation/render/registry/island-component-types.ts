@@ -134,6 +134,8 @@ export const ISLAND_COMPONENT_TYPES: ReadonlySet<string> = new Set([
   // `number-input` is always hydrated (the stepper buttons + on-blur clamping
   // are JS-only behaviour beyond the native `<input type="number">`).
   'number-input',
+  // `time-picker` opens its list of allowed times on the server's time field.
+  'time-picker',
   // Form-control islands that ship `role="slider"` / `role="checkbox"` /
   // `role="switch"` / `role="radiogroup"` on hydration — Playwright specs
   // depend on those roles to resolve, so the page-level bundle must include

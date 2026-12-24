@@ -334,7 +334,7 @@ function useReadNextPage(
     const next = { ...resolved, pagination: { pageIndex: pageIndex + 1, pageSize } }
     readAhead(client, {
       queryKey: buildQueryKey(next, next.sortParam),
-      queryFn: (headers) => runDataTableFetch(next, headers),
+      queryFn: ({ headers, signal }) => runDataTableFetch(next, headers, false, signal),
       meta: gridReads(params, next),
     })
     // `key` names every input of `resolved`: the page shown and the question asked.
@@ -379,10 +379,17 @@ export function useDataTableQuery(params: UseDataTableQueryParams) {
     // showing data instead of an error in place of itself.
     placeholderData: keepPreviousData,
     retry: retryFaultsOnly,
-    queryFn: (): Promise<DataTableFetchResult> =>
+    // The query's signal goes with its read: a question replaced before its answer (a second
+    // sort) leaves this query without a reader, TanStack aborts it, and the server stops it.
+    queryFn: ({ signal }): Promise<DataTableFetchResult> =>
       readModelAddress === undefined
-        ? runDataTableFetch(resolved, undefined, readsPlannedKey(params.plannedRead, address))
-        : runReadModelFetch(resolved, resolved.system!),
+        ? runDataTableFetch(
+            resolved,
+            undefined,
+            readsPlannedKey(params.plannedRead, address),
+            signal
+          )
+        : runReadModelFetch(resolved, resolved.system!, signal),
   })
 
   // A placeholder's total is the previous question's: nothing is read ahead on it.

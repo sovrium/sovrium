@@ -11,7 +11,6 @@ import { messageAsConfigFinding } from '@/domain/kernel/config-parsing/decode-re
 import { configSqlRefusal } from '@/domain/models/app/config-sql-validation'
 import { describeOpenForms } from '@/domain/models/app/forms/forms-audience-validation'
 import { postgresBlockEngineRefusal } from '@/domain/models/app/postgres/postgres-validation'
-import { engineNameStartRefusals } from '@/domain/models/app/tables/engine-relation-name-validation'
 import { collectCurrentUserReferenceProblems } from '@/domain/models/app/tables/row-rule-reference-validation'
 import { parseDatabaseDialectConfig } from '@/domain/models/process-env/database/database-dialect'
 import { formsAudienceRefusal } from '@/domain/models/process-env/forms-audience'
@@ -99,22 +98,6 @@ const engineRefusals = (app: Readonly<App>): readonly string[] => {
   }
 }
 
-/**
- * The reads a START owes and `validate` does not: a table, link table or view
- * stored under a name the engine holds on the configured engine cannot be
- * created there (an engine index name on SQLite), so a start (or a reload)
- * refuses it before anything is migrated. `validate` warns about the same names on either engine instead
- * (refused from 0.50.0): the config still starts on the other engine.
- */
-const startEngineRefusals = (app: Readonly<App>): readonly string[] => {
-  try {
-    const { dialect } = parseDatabaseDialectConfig(process.env)
-    return engineNameStartRefusals(app.tables ?? [], dialect)
-  } catch {
-    return []
-  }
-}
-
 /** What a config's read checks are anchored on: where it was read from, and the directory its server serves. */
 export interface ConfigReadAnchor {
   /** The `$ref` source map, for attribution only: a problem names the partial it lives in. */
@@ -178,9 +161,6 @@ const configReadCheckGroups = async (
  * What needs the running environment (a variable's value, the database) stays
  * where it is: in the boot's own checks.
  *
- * One sweep is here and not in `validate`: a name only SQLite keeps for the
- * engine, refused when this process starts on SQLite (`validate` warns).
- *
  * Two of `validate`'s own sweeps are not here, on purpose: a `$currentUser`
  * value the engine does not resolve, which a start, a build and a reload print
  * as a warning and serve closed (an instance upgraded in place keeps serving),
@@ -194,7 +174,7 @@ export const configReadRefusals = async (
   anchor: ConfigReadAnchor
 ): Promise<readonly string[]> => {
   const { first, files } = await configReadCheckGroups(decoded, anchor)
-  return [...first, ...startEngineRefusals(decoded.app as Readonly<App>), ...files]
+  return [...first, ...files]
 }
 
 /**
